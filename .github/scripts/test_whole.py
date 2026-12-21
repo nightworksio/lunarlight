@@ -133,7 +133,7 @@ class Main(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(sorted(written), ["extension", "extension-total", "shards", "total", "wasm", "wasm-total"])
         self.assertEqual(json.loads(written["wasm"]), [2])
-        self.assertEqual(json.loads(written["extension"]), [2, 9])
+        self.assertEqual(json.loads(written["extension"])[:2], [2, 9])
         self.assertEqual(json.loads(written["shards"])[:2], [2, 9])
         self.assertIn("shards=[2,9,", printed)
 

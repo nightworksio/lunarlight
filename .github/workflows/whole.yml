@@ -8,7 +8,7 @@
 # The whole at once, 128 mutant shards of six hours, would hold every one
 # of them for a day and leave no runner to a push. So whole.py deals each
 # night the shards whose index modulo 7 is the day of the week, and
-# max-parallel keeps a night to 27 runners at most.
+# max-parallel keeps a night to 35 runners at most.
 name: whole
 # A night says which day's share it runs, so red.py and the release
 # train hold it to that day: one started by hand names it, and a scheduled
@@ -36,7 +36,7 @@ on:
 permissions:
   contents: read
 
-# A day's share takes about six hours, and one started while another of
+# A day's share takes about four hours, and one started while another of
 # the same day runs waits for it. Shares of other days run at once: the
 # release train starts each day main's head lacks, and in one group a
 # share waiting would be cancelled by the next one started. Shares at once
@@ -51,6 +51,9 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  # Each mutant links what it is tested in again, and no test reads the
+  # debug information, which is much of what is written and linked.
+  CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
   # The night's share: the shards of mutants-whole, of wasm-whole and of
@@ -179,7 +182,7 @@ jobs:
 
   # Every mutant of ext-lunarlight, about five thousand, each the library
   # built again and the PHP suite run with it (bindings/php/tests/suite.rs),
-  # so about 45 seconds each. They are dealt over fourteen shards, two a
+  # so about 45 seconds each. They are dealt over seventy shards, ten a
   # night (whole.py). A shard is the mutants action run in bindings/php,
   # with the PHP the suite starts, which the bound of memory on each test
   # holds as well (bounded.sh), and any missed mutant fails it.
@@ -191,7 +194,7 @@ jobs:
     timeout-minutes: 355
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 10
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.extension) }}
     steps:

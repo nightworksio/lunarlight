@@ -23,11 +23,12 @@ SHARDS = 128
 # About five thousand mutants of the extension, some 4,500 of them viable:
 # each the library built again and the PHP suite run with it, about 45
 # seconds on a hosted runner, and the rest refused by the compiler in about
-# ten. That is about 58 hours, so each of 14 shards, two a night, ends in
-# about four hours and a quarter, its unmutated baseline of some four
-# minutes included, within the 340 minutes the mutants action gives it. As
-# the extension grows, so does this, by sevens.
-EXTENSION_SHARDS = 14
+# ten. That is about 58 hours, so each of 70 shards, ten a night, ends in
+# about an hour, its setup and its unmutated baseline of some eight minutes
+# included, as a shard of the workspace does: the seven shares started at
+# once end together, none waiting on a few long shards. As the extension
+# grows, so does this, by sevens.
+EXTENSION_SHARDS = 70
 # About six hundred mutants of the glue built for a wasm target alone, each
 # the crate built for its target again and tested in its host: some seconds
 # each in Node, a minute or two inside workerd, Deno, wasmtime or Spin, and
