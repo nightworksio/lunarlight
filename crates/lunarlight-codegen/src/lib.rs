@@ -87,7 +87,7 @@ mod tables;
 mod writer;
 
 pub use casing::{Casing, words};
-pub use generate::{Collided, Collision, File, Generator, Unkept, Unread};
+pub use generate::{Collided, Collision, File, Generator, Opened, Unkept, Unread};
 pub use language::Language;
 pub use literal::{Quote, Style};
 pub use reserved::Place;

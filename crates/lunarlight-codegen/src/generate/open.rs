@@ -15,7 +15,79 @@
 
 use std::collections::BTreeSet;
 
-use super::plan::{Body, Item, Planned, Remaining};
+use lunarlight_schema::{Model, Shape, Type};
+
+use super::plan::{Body, Item, Plan, Planned, Remaining};
+use crate::language::Language;
+
+/// Which types of a model [`Generator::open`](super::Generator::open) opens,
+/// for what reads a value by the model rather than by the types, as a client
+/// in TypeScript does, which has no type when it runs.
+///
+/// It is asked of the parts of the model it was made of, and holds no other
+/// open, not even one that is equal: a set of strings is open where one
+/// field holds it and closed where another union is told apart by it.
+///
+/// ```
+/// use lunarlight_codegen::Opened;
+/// use lunarlight_schema::{Schema, Shape};
+///
+/// let schema = Schema::read(r#"{"$defs": {"Shape": {"oneOf": [
+///     {"type": "object", "properties": {"kind": {"const": "circle"}}, "required": ["kind"]},
+///     {"type": "object", "properties": {"kind": {"const": "square"}}, "required": ["kind"]}
+/// ]}}}"#)?;
+/// let model = schema.model()?;
+/// let opened = Opened::of(&model);
+/// let known = opened.known(&model.definitions()[0].shape);
+/// assert_eq!(known.map(<[String]>::len), Some(2));
+/// # Ok::<(), lunarlight_schema::Error>(())
+/// ```
+#[derive(Debug, Clone)]
+pub struct Opened<'m> {
+    words: Vec<&'m Type>,
+    unions: Vec<(&'m Shape, Vec<String>)>,
+}
+
+impl<'m> Opened<'m> {
+    /// Which types of `model` are opened, the same in every language.
+    #[must_use]
+    pub fn of(model: &'m Model) -> Self {
+        let (plan, sources) = Plan::sourced(model, Language::Rust, "", true);
+        let open = |id: usize| plan.item(id).filter(|item| item.open);
+        let words = sources.words.into_iter();
+        let unions = sources.unions.into_iter();
+        Self {
+            words: words
+                .filter(|(id, _)| open(*id).is_some())
+                .map(|(_, ty)| ty)
+                .collect(),
+            unions: unions
+                .filter_map(|(id, shape)| {
+                    let (_, known) = told_apart(&plan.items, &open(id)?.body)?;
+                    Some((shape, known))
+                })
+                .collect(),
+        }
+    }
+
+    /// Whether `ty`, a part of the model, is a closed set of strings, `null`
+    /// among them or not, that is opened, and so holds any string.
+    #[must_use]
+    pub fn holds_any(&self, ty: &Type) -> bool {
+        self.words.iter().any(|open| std::ptr::eq(*open, ty))
+    }
+
+    /// What the union `shape`, a part of the model, tells its values apart
+    /// by, where it is opened: the values of its tag, or, where it has none,
+    /// each string an option is and the name of each object's one member. A
+    /// value of any other is one the union does not name.
+    #[must_use]
+    pub fn known(&self, shape: &Shape) -> Option<&[String]> {
+        let mut unions = self.unions.iter();
+        let (_, known) = unions.find(|(open, _)| std::ptr::eq(*open, shape))?;
+        Some(known)
+    }
+}
 
 /// Whether each of `items`, by its place, is open where the generator is
 /// asked for open types.
@@ -64,6 +136,20 @@ pub(super) fn opened(items: &[Item]) -> Vec<bool> {
         }
     }
     open
+}
+
+/// What a union of `body` tells its values apart by: the values of its tag,
+/// beside the tag's name, or the keys of its options. None where it is no
+/// union, or not told apart.
+pub(super) fn told_apart(items: &[Item], body: &Body) -> Option<(Option<String>, Vec<String>)> {
+    match body {
+        Body::Tagged { tag, variants, .. } => {
+            let known = variants.iter().map(|choice| choice.value.clone());
+            Some((Some(tag.clone()), known.collect()))
+        }
+        Body::Untagged(options) => keys(items, options).map(|keys| (None, keys.concat())),
+        _ => None,
+    }
 }
 
 /// Adds to `closed` every item that those it holds reach, each once.

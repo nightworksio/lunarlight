@@ -35,7 +35,7 @@ use std::collections::BTreeMap;
 use lunarlight_schema::{Constant, Definition, Model, Rest, Shape, Struct, Type};
 
 use super::collision::Collision;
-use super::open::{keys, opened};
+use super::open::{opened, told_apart};
 use super::width::Width;
 use crate::casing::Casing;
 use crate::language::Language;
@@ -220,17 +220,37 @@ impl Planned {
     }
 }
 
+/// Where a plan's closed sets of strings and its unions are in the model, each
+/// beside its item's place.
+#[derive(Default)]
+pub(super) struct Sources<'m> {
+    pub(super) words: Vec<(usize, &'m Type)>,
+    pub(super) unions: Vec<(usize, &'m Shape)>,
+}
+
 impl Plan {
     /// The types of `model` to write in `language`, the document's type
     /// named `root` where the model names it nothing, each type `open` where
     /// a value it does not say can be told apart.
     pub(super) fn new(model: &Model, language: Language, root: &str, open: bool) -> Self {
+        Self::sourced(model, language, root, open).0
+    }
+
+    /// The types of `model` as [`new`](Self::new) plans them, and where each
+    /// closed set of strings and each union of them is in it.
+    pub(super) fn sourced<'m>(
+        model: &'m Model,
+        language: Language,
+        root: &str,
+        open: bool,
+    ) -> (Self, Sources<'m>) {
         let mut planner = Planner {
             language,
             items: Vec::new(),
             names: Vec::new(),
             named: BTreeMap::new(),
             collisions: Vec::new(),
+            sources: Sources::default(),
         };
         let defined: Vec<(&Definition, Reference)> = model
             .definitions()
@@ -254,17 +274,18 @@ impl Plan {
         if let Some((item, entry)) = entry {
             let body = match entry {
                 Type::Inline(shape) => planner.shape(shape, &item),
-                other => planner.shape(&Shape::Alias(other.clone()), &item),
+                other => planner.aliased(other, &item),
             };
             planner.set(&item, body);
         }
         if open {
             planner.open();
         }
-        Self {
+        let plan = Self {
             items: planner.items,
             collisions: planner.collisions,
-        }
+        };
+        (plan, planner.sources)
     }
 
     /// The item at `id`.
@@ -285,7 +306,7 @@ const fn reserved_stem(language: Language) -> Option<&'static str> {
 
 /// What makes a plan: the items so far, each name and stem taken, and the
 /// item of each of the model's names.
-struct Planner {
+struct Planner<'m> {
     language: Language,
     /// Each item, any value until it is read.
     items: Vec<Item>,
@@ -295,9 +316,11 @@ struct Planner {
     named: BTreeMap<String, Reference>,
     /// Each name that was taken when another wanted it.
     collisions: Vec<Collision>,
+    /// Where each closed set of strings and each union is in the model.
+    sources: Sources<'m>,
 }
 
-impl Planner {
+impl<'m> Planner<'m> {
     /// The item of the model's type `name`: the one taken for it, or a new
     /// one with `doc`. Every name is taken before anything refers to one,
     /// so a reference finds the item of its name.
@@ -330,16 +353,8 @@ impl Planner {
         }
         let mut unions = Vec::new();
         for (id, item) in self.items.iter().enumerate() {
-            let (tag, known) = match &item.body {
-                Body::Tagged { tag, variants, .. } => {
-                    let known = variants.iter().map(|choice| choice.value.clone());
-                    (Some(tag.clone()), known.collect())
-                }
-                Body::Untagged(options) => match keys(&self.items, options) {
-                    Some(keys) => (None, keys.concat()),
-                    None => continue,
-                },
-                _ => continue,
+            let Some((tag, known)) = told_apart(&self.items, &item.body) else {
+                continue;
             };
             let of = Reference {
                 id,
@@ -451,8 +466,11 @@ impl Planner {
     }
 
     /// What `shape`, the type of `item`, is.
-    fn shape(&mut self, shape: &Shape, item: &Reference) -> Body {
+    fn shape(&mut self, shape: &'m Shape, item: &Reference) -> Body {
         let name = &item.name;
+        if matches!(shape, Shape::Tagged(_) | Shape::Untagged(_)) {
+            self.sources.unions.push((item.id, shape));
+        }
         match shape {
             Shape::Struct(fields) => {
                 let members = self.members();
@@ -502,16 +520,23 @@ impl Planner {
                 }
                 Body::Untagged(planned)
             }
-            Shape::Alias(ty) => {
-                let texts = match ty {
-                    Type::Enum(values) => strings(values),
-                    _ => None,
-                };
-                match texts {
-                    Some(texts) => Body::Words(self.words(texts, name)),
-                    None => Body::Alias(self.planned(ty, &within(ty, name))),
-                }
+            Shape::Alias(ty) => self.aliased(ty, item),
+        }
+    }
+
+    /// What `ty`, named by `item`, is: the closed set of strings it is, or
+    /// another name of it.
+    fn aliased(&mut self, ty: &'m Type, item: &Reference) -> Body {
+        let texts = match ty {
+            Type::Enum(values) => strings(values),
+            _ => None,
+        };
+        match texts {
+            Some(texts) => {
+                self.sources.words.push((item.id, ty));
+                Body::Words(self.words(texts, &item.name))
             }
+            None => Body::Alias(self.planned(ty, &within(ty, &item.name))),
         }
     }
 
@@ -528,7 +553,7 @@ impl Planner {
 
     /// The fields of `fields`, named among `members`, the types in place in
     /// them named after `base`.
-    fn fields(&mut self, fields: &Struct, base: &str, mut members: Members) -> Fields {
+    fn fields(&mut self, fields: &'m Struct, base: &str, mut members: Members) -> Fields {
         let mut written = Vec::with_capacity(fields.fields.len());
         for field in &fields.fields {
             let taken = members.take(&field.name, "field", Place::Member);
@@ -581,7 +606,7 @@ impl Planner {
 
     /// `ty`, each type written in place in it an item named after `base`
     /// and where it is.
-    fn planned(&mut self, ty: &Type, base: &str) -> Planned {
+    fn planned(&mut self, ty: &'m Type, base: &str) -> Planned {
         match ty {
             Type::Any => Planned::Any,
             Type::Null => Planned::Null,
@@ -591,7 +616,7 @@ impl Planner {
             // same.
             Type::Number(_) => Planned::Number,
             Type::String(_) => Planned::String,
-            Type::Enum(values) => self.constants(values, base),
+            Type::Enum(values) => self.constants(ty, values, base),
             Type::List(item) => {
                 let item = self.planned(item, &format!("{base} item"));
                 Planned::List(Box::new(item))
@@ -623,9 +648,9 @@ impl Planner {
     /// A closed set of `values`: a type of its own where they are strings,
     /// that type or null where `null` is among them too, and otherwise the
     /// values themselves.
-    fn constants(&mut self, values: &[Constant], base: &str) -> Planned {
+    fn constants(&mut self, ty: &'m Type, values: &[Constant], base: &str) -> Planned {
         if let Some(texts) = strings(values) {
-            return self.word_item(texts, base);
+            return self.word_item(ty, texts, base);
         }
         // Where no null is among them, the values present are `values`,
         // which are not all strings: what is left are strings only where a
@@ -636,14 +661,15 @@ impl Planner {
             .cloned()
             .collect();
         if let Some(texts) = strings(&present) {
-            return Planned::Nullable(Box::new(self.word_item(texts, base)));
+            return Planned::Nullable(Box::new(self.word_item(ty, texts, base)));
         }
         Planned::Constants(values.to_vec())
     }
 
-    /// An item of the strings `texts`, named after `base`.
-    fn word_item(&mut self, texts: Vec<String>, base: &str) -> Planned {
+    /// An item of the strings `texts` of `ty`, named after `base`.
+    fn word_item(&mut self, ty: &'m Type, texts: Vec<String>, base: &str) -> Planned {
         let item = self.take(base, None);
+        self.sources.words.push((item.id, ty));
         let words = self.words(texts, &item.name);
         self.set(&item, Body::Words(words));
         Planned::Item(item)

@@ -1,4 +1,4 @@
-use lunarlight_schema::Schema;
+use lunarlight_schema::{Schema, Shape};
 use oxc_allocator::Allocator;
 use oxc_parser::{Parser, ParserReturn};
 use oxc_span::SourceType;
@@ -820,4 +820,48 @@ fn a_doc_follows_a_python_type_and_opens_a_class_of_no_members() {
     assert!(text(&python, "empty.py").contains("class Empty:\n    \"\"\"Nothing at all.\"\"\"\n"));
     let shape = text(&python, "shape_a.py");
     assert!(shape.contains("_dataclasses.field(default=\"a\", metadata={\"json\": \"kind-of\"})"));
+}
+
+#[test]
+fn what_is_opened_is_asked_of_the_parts_of_the_model() {
+    let model = model(
+        r##"{"$defs": {
+            "Colour": {"enum": ["red", "blue"]},
+            "Told": {"anyOf": [{"$ref": "#/$defs/Tone"}, {"type": "string"}]},
+            "Tone": {"enum": ["red", "blue"]},
+            "Reach": {"anyOf": [
+                {"enum": ["all"]},
+                {"type": "object", "properties": {"only": {"type": "string"}}, "required": ["only"]}
+            ]},
+            "Shape": {"oneOf": [
+                {"type": "object", "properties": {"kind": {"const": "dot"}}, "required": ["kind"]},
+                {"type": "object", "properties": {"kind": {"const": "line"}}, "required": ["kind"]}
+            ]}
+        }}"##,
+    );
+    let opened = Opened::of(&model);
+    let found: Vec<(&str, bool, Option<Vec<&str>>)> = model
+        .definitions()
+        .iter()
+        .map(|definition| {
+            let any = match &definition.shape {
+                Shape::Alias(ty) => opened.holds_any(ty),
+                _ => false,
+            };
+            let known = opened.known(&definition.shape);
+            let known = known.map(|known| known.iter().map(String::as_str).collect());
+            (definition.name.as_str(), any, known)
+        })
+        .collect();
+    // `Tone` is equal to `Colour`, and closed for `Told` to be read by.
+    assert_eq!(
+        found,
+        [
+            ("Colour", true, None),
+            ("Reach", false, Some(vec!["all", "only"])),
+            ("Shape", false, Some(vec!["dot", "line"])),
+            ("Told", false, None),
+            ("Tone", false, None),
+        ]
+    );
 }

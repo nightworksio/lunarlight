@@ -20,6 +20,7 @@ mod typescript;
 mod width;
 
 pub use collision::{Collided, Collision};
+pub use open::Opened;
 use plan::Plan;
 
 /// The comment each file opens with, so that a reader knows where a change
