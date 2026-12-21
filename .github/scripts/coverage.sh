@@ -30,6 +30,11 @@ elif [[ "$1" == --exclude ]]; then
 fi
 
 rm -f lcov.info
+# The report reads every test binary the target directory holds. One an
+# earlier run left of other sources, as a restored cache does where only a
+# part of the workspace is measured, names lines of files that have changed
+# since, which no test then runs. What the dependencies built is kept.
+cargo llvm-cov clean --workspace || exit 1
 cargo llvm-cov nextest "$@" --all-features --locked --profile ci --lcov --output-path lcov.info || exit 1
 
 # The floor, which names each line no instance runs when it is not met.
