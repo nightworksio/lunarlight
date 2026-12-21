@@ -106,6 +106,8 @@ others are in [L1 values](l1.md).
   ones before it left, and answers them as byte ranges of the text it was
   given: an untouched byte is in none, an undone edit leaves none, and a
   refused one leaves the text as it was. Its copies of the text are wiped.
+  It reads the text once and changes what it read, so a run of edits takes
+  time about in proportion to the text and the edits together.
 - `canonical` writes a value as RFC 8785, the JSON Canonicalization
   Scheme, writes it, for a hash or a signature over it. A value whose
   canonical form would not be what its author wrote has none: an object
