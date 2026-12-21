@@ -1,0 +1,84 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/open",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Colour\": {\"enum\": [\"red\", \"green\"]}, \"Shape\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"circle\"}, \"radius\": {\"type\": \"number\"}, \"colour\": {\"$ref\": \"#/$defs/Colour\"}}, \"required\": [\"kind\", \"radius\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"group\"}, \"inside\": {\"$ref\": \"#/$defs/Shape\"}}, \"required\": [\"kind\"], \"additionalProperties\": {\"type\": \"integer\"}}]}, \"Reach\": {\"oneOf\": [{\"enum\": [\"all\", \"none\"]}, {\"type\": \"object\", \"properties\": {\"only\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Colour\"}}}, \"required\": [\"only\"], \"additionalProperties\": false}]}, \"Confused\": {\"anyOf\": [{\"$ref\": \"#/$defs/Left\"}, {\"$ref\": \"#/$defs/Right\"}]}, \"Left\": {\"type\": \"object\", \"properties\": {\"side\": {\"enum\": [\"left\"]}, \"tint\": {\"$ref\": \"#/$defs/Tint\"}}, \"additionalProperties\": false}, \"Right\": {\"type\": \"object\", \"properties\": {\"side\": {\"enum\": [\"right\"]}}, \"additionalProperties\": false}, \"Tint\": {\"enum\": [\"dark\", \"light\"]}, \"Told\": {\"anyOf\": [{\"type\": \"string\"}, {\"$ref\": \"#/$defs/Held\"}]}, \"Held\": {\"type\": \"object\", \"properties\": {\"colour\": {\"$ref\": \"#/$defs/Colour\"}, \"reach\": {\"$ref\": \"#/$defs/Reach\"}, \"shapes\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Shape\"}}}, \"required\": [\"colour\"], \"additionalProperties\": false}}}"
+      ]
+    ],
+    "open": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "colour.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[non_exhaustive]\npub enum Colour {\n    #[serde(rename = \"red\")]\n    Red,\n    #[serde(rename = \"green\")]\n    Green,\n    /// A value this type was not generated with, as it came.\n    #[serde(untagged)]\n    Unrecognised(::std::string::String),\n}\n"
+        },
+        {
+          "path": "confused.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum Confused {\n    Left(super::Left),\n    Right(super::Right),\n}\n"
+        },
+        {
+          "path": "held.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct Held {\n    pub colour: super::Colour,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub reach: ::std::option::Option<super::Reach>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub shapes: ::std::option::Option<::std::vec::Vec<super::Shape>>,\n}\n"
+        },
+        {
+          "path": "left.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(deny_unknown_fields)]\npub struct Left {\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub side: ::std::option::Option<super::LeftSide>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub tint: ::std::option::Option<super::Tint>,\n}\n"
+        },
+        {
+          "path": "left_side.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::marker::Copy,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub enum LeftSide {\n    #[serde(rename = \"left\")]\n    Left,\n}\n"
+        },
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod colour;\nmod confused;\nmod held;\nmod left;\nmod left_side;\nmod reach;\nmod reach_option1;\nmod reach_option2;\nmod right;\nmod right_side;\nmod shape;\nmod shape_circle;\nmod shape_group;\nmod tint;\nmod told;\n\npub use self::colour::Colour;\npub use self::confused::Confused;\npub use self::held::Held;\npub use self::left::Left;\npub use self::left_side::LeftSide;\npub use self::reach::Reach;\npub use self::reach_option1::ReachOption1;\npub use self::reach_option2::ReachOption2;\npub use self::right::Right;\npub use self::right_side::RightSide;\npub use self::shape::Shape;\npub use self::shape_circle::ShapeCircle;\npub use self::shape_group::ShapeGroup;\npub use self::tint::Tint;\npub use self::told::Told;\n\n/// The string `value` holds under `tag`, which says which variant it is.\nfn tag_of<'a, E>(value: &'a ::serde_json::Value, tag: &'static str) -> ::std::result::Result<&'a str, E>\nwhere\n    E: ::serde::de::Error,\n{\n    match value.get(tag) {\n        ::std::option::Option::Some(::serde_json::Value::String(found)) => ::std::result::Result::Ok(found),\n        ::std::option::Option::Some(_) => ::std::result::Result::Err(E::custom(::std::format_args!(\"`{tag}` is not a string\"))),\n        ::std::option::Option::None => ::std::result::Result::Err(E::missing_field(tag)),\n    }\n}\n\n/// `value` without the member `tag`, as a variant's fields are written.\nfn without_tag(mut value: ::serde_json::Value, tag: &str) -> ::serde_json::Value {\n    if let ::std::option::Option::Some(members) = value.as_object_mut() {\n        members.remove(tag);\n    }\n    value\n}\n\n/// What says which variant `value` is: itself where it is a string, or the\n/// name of its one member.\nfn key_of<E>(value: &::serde_json::Value) -> ::std::result::Result<&str, E>\nwhere\n    E: ::serde::de::Error,\n{\n    let key = match value {\n        ::serde_json::Value::String(key) => ::std::option::Option::Some(key),\n        ::serde_json::Value::Object(members) if members.len() == 1 => members.keys().next(),\n        _ => ::std::option::Option::None,\n    };\n    key.map(::std::string::String::as_str)\n        .ok_or_else(|| E::custom(\"neither a string nor an object of one member\"))\n}\n\n/// `value`, read as what its tag or its key says it is.\nfn read_as<T, E>(value: ::serde_json::Value) -> ::std::result::Result<T, E>\nwhere\n    T: ::serde::de::DeserializeOwned,\n    E: ::serde::de::Error,\n{\n    ::serde_json::from_value(value).map_err(E::custom)\n}\n"
+        },
+        {
+          "path": "reach.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n)]\n#[non_exhaustive]\n#[serde(untagged)]\npub enum Reach {\n    ReachOption1(super::ReachOption1),\n    ReachOption2(super::ReachOption2),\n    /// A value this type was not generated with, as it came.\n    Unrecognised(::serde_json::Value),\n}\n\nimpl<'de> ::serde::Deserialize<'de> for Reach {\n    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>\n    where\n        D: ::serde::Deserializer<'de>,\n    {\n        let value = <::serde_json::Value as ::serde::Deserialize>::deserialize(deserializer)?;\n        match super::key_of::<D::Error>(&value)? {\n            \"all\" | \"none\" => super::read_as(value).map(Self::ReachOption1),\n            \"only\" => super::read_as(value).map(Self::ReachOption2),\n            _ => ::std::result::Result::Ok(Self::Unrecognised(value)),\n        }\n    }\n}\n"
+        },
+        {
+          "path": "reach_option1.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::marker::Copy,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub enum ReachOption1 {\n    #[serde(rename = \"all\")]\n    All,\n    #[serde(rename = \"none\")]\n    None,\n}\n"
+        },
+        {
+          "path": "reach_option2.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct ReachOption2 {\n    pub only: ::std::vec::Vec<super::Colour>,\n}\n"
+        },
+        {
+          "path": "right.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(deny_unknown_fields)]\npub struct Right {\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub side: ::std::option::Option<super::RightSide>,\n}\n"
+        },
+        {
+          "path": "right_side.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::marker::Copy,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub enum RightSide {\n    #[serde(rename = \"right\")]\n    Right,\n}\n"
+        },
+        {
+          "path": "shape.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n)]\n#[non_exhaustive]\n#[serde(tag = \"kind\")]\npub enum Shape {\n    #[serde(rename = \"circle\")]\n    Circle(super::ShapeCircle),\n    #[serde(rename = \"group\")]\n    Group(::std::boxed::Box<super::ShapeGroup>),\n    /// A value this type was not generated with, as it came.\n    #[serde(untagged)]\n    Unrecognised(::serde_json::Value),\n}\n\nimpl<'de> ::serde::Deserialize<'de> for Shape {\n    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>\n    where\n        D: ::serde::Deserializer<'de>,\n    {\n        let value = <::serde_json::Value as ::serde::Deserialize>::deserialize(deserializer)?;\n        match super::tag_of::<D::Error>(&value, \"kind\")? {\n            \"circle\" => super::read_as(super::without_tag(value, \"kind\")).map(Self::Circle),\n            \"group\" => super::read_as(super::without_tag(value, \"kind\")).map(Self::Group),\n            _ => ::std::result::Result::Ok(Self::Unrecognised(value)),\n        }\n    }\n}\n"
+        },
+        {
+          "path": "shape_circle.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct ShapeCircle {\n    pub radius: f64,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub colour: ::std::option::Option<super::Colour>,\n}\n"
+        },
+        {
+          "path": "shape_group.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct ShapeGroup {\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub inside: ::std::option::Option<::std::boxed::Box<super::Shape>>,\n    #[serde(flatten)]\n    pub rest: ::std::collections::BTreeMap<::std::string::String, i64>,\n}\n"
+        },
+        {
+          "path": "tint.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::marker::Copy,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub enum Tint {\n    #[serde(rename = \"dark\")]\n    Dark,\n    #[serde(rename = \"light\")]\n    Light,\n}\n"
+        },
+        {
+          "path": "told.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum Told {\n    String(::std::string::String),\n    Held(super::Held),\n}\n"
+        }
+      ]
+    }
+  }
+}

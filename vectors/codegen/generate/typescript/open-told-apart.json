@@ -1,0 +1,117 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/open-told-apart",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Set\": {\"enum\": [\"a\", \"b\"]}, \"Same\": {\"$ref\": \"#/$defs/Set\"}, \"Sole\": {\"type\": \"object\", \"properties\": {\"c\": {\"type\": \"string\"}}, \"required\": [\"c\"]}, \"Aliased\": {\"anyOf\": [{\"$ref\": \"#/$defs/Same\"}, {\"$ref\": \"#/$defs/Sole\"}]}, \"Twice\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"c\": {\"type\": \"string\"}}, \"required\": [\"c\"]}, {\"enum\": [\"c\"]}]}, \"Free\": {\"enum\": [\"x\"]}, \"Shut\": {\"enum\": [\"y\"]}, \"Numbers\": {\"anyOf\": [{\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Free\"}}, {\"type\": \"integer\"}, {\"type\": \"boolean\"}, {\"type\": \"null\"}]}, \"Inner\": {\"anyOf\": [{\"type\": \"string\"}, {\"type\": \"number\"}]}, \"Outer\": {\"anyOf\": [{\"$ref\": \"#/$defs/Inner\"}, {\"$ref\": \"#/$defs/Shut\"}]}, \"Maybe\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"d\": {\"type\": \"string\"}}}, {\"type\": \"object\", \"additionalProperties\": {\"type\": \"integer\"}}, {\"type\": \"string\"}]}, \"Kind\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"t\": {\"const\": \"unrecognised\"}}, \"required\": [\"t\"]}, {\"type\": \"object\", \"properties\": {\"t\": {\"const\": \"b\"}}, \"required\": [\"t\"]}]}, \"KindUnrecognised\": {\"type\": \"string\"}, \"Words\": {\"enum\": [\"unrecognised\", \"other\"]}}}"
+      ]
+    ],
+    "open": true,
+    "numbered": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "_unrecognised.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n/** A string a type was not generated with, which no string it names is. */\ndeclare enum _Unrecognised {\n  Value = \"_unrecognised\",\n}\n\nexport type { _Unrecognised };\n"
+        },
+        {
+          "path": "aliased-unrecognised.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { _Unrecognised } from \"./_unrecognised.js\";\n\n/** A `Aliased` this type was not generated with, as it came. */\nexport type AliasedUnrecognised = _Unrecognised | { [key: string]: unknown };\n"
+        },
+        {
+          "path": "aliased.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { AliasedUnrecognised } from \"./aliased-unrecognised.js\";\nimport type { Same } from \"./same.js\";\nimport type { Sole } from \"./sole.js\";\n\nexport type Aliased = Same | Sole | AliasedUnrecognised;\n"
+        },
+        {
+          "path": "free.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { _Unrecognised } from \"./_unrecognised.js\";\n\nexport type Free = \"x\" | _Unrecognised;\n"
+        },
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { _Unrecognised } from \"./_unrecognised.js\";\nexport type { Aliased } from \"./aliased.js\";\nexport type { AliasedUnrecognised } from \"./aliased-unrecognised.js\";\nexport type { Free } from \"./free.js\";\nexport type { Inner } from \"./inner.js\";\nexport type { Kind } from \"./kind.js\";\nexport type { KindB } from \"./kind-b.js\";\nexport type { KindUnrecognised } from \"./kind-unrecognised.js\";\nexport type { KindUnrecognised2 } from \"./kind-unrecognised2.js\";\nexport type { KindUnrecognised3 } from \"./kind-unrecognised3.js\";\nexport type { Maybe } from \"./maybe.js\";\nexport type { MaybeOption1 } from \"./maybe-option1.js\";\nexport type { Numbers } from \"./numbers.js\";\nexport type { NumbersValue } from \"./numbers-value.js\";\nexport type { Outer } from \"./outer.js\";\nexport type { Same } from \"./same.js\";\nexport type { Set } from \"./set.js\";\nexport type { Shut } from \"./shut.js\";\nexport type { Sole } from \"./sole.js\";\nexport type { Twice } from \"./twice.js\";\nexport type { TwiceOption1 } from \"./twice-option1.js\";\nexport type { TwiceOption2 } from \"./twice-option2.js\";\nexport type { Words } from \"./words.js\";\n"
+        },
+        {
+          "path": "inner.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type Inner = string | number;\n"
+        },
+        {
+          "path": "kind-b.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface KindB {\n  t: \"b\";\n}\n"
+        },
+        {
+          "path": "kind-unrecognised.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type KindUnrecognised = string;\n"
+        },
+        {
+          "path": "kind-unrecognised2.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface KindUnrecognised2 {\n  t: \"unrecognised\";\n}\n"
+        },
+        {
+          "path": "kind-unrecognised3.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { _Unrecognised } from \"./_unrecognised.js\";\n\n/** A `Kind` this type was not generated with, as it came. */\nexport interface KindUnrecognised3 {\n  t: _Unrecognised;\n  [key: string]: unknown;\n}\n"
+        },
+        {
+          "path": "kind.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { KindB } from \"./kind-b.js\";\nimport type { KindUnrecognised2 } from \"./kind-unrecognised2.js\";\nimport type { KindUnrecognised3 } from \"./kind-unrecognised3.js\";\n\nexport type Kind = KindUnrecognised2 | KindB | KindUnrecognised3;\n"
+        },
+        {
+          "path": "maybe-option1.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface MaybeOption1 {\n  d?: string;\n}\n"
+        },
+        {
+          "path": "maybe.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { MaybeOption1 } from \"./maybe-option1.js\";\n\nexport type Maybe = MaybeOption1 | { [key: string]: number } | string;\n"
+        },
+        {
+          "path": "numbers-value.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Free } from \"./free.js\";\n\nexport type NumbersValue = Free[] | number | boolean;\n"
+        },
+        {
+          "path": "numbers.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { NumbersValue } from \"./numbers-value.js\";\n\nexport type Numbers = NumbersValue | null;\n"
+        },
+        {
+          "path": "outer.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Inner } from \"./inner.js\";\nimport type { Shut } from \"./shut.js\";\n\nexport type Outer = Inner | Shut;\n"
+        },
+        {
+          "path": "same.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Set } from \"./set.js\";\n\nexport type Same = Set;\n"
+        },
+        {
+          "path": "set.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type Set = \"a\" | \"b\";\n"
+        },
+        {
+          "path": "shut.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type Shut = \"y\";\n"
+        },
+        {
+          "path": "sole.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface Sole {\n  c: string;\n}\n"
+        },
+        {
+          "path": "twice-option1.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface TwiceOption1 {\n  c: string;\n}\n"
+        },
+        {
+          "path": "twice-option2.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { _Unrecognised } from \"./_unrecognised.js\";\n\nexport type TwiceOption2 = \"c\" | _Unrecognised;\n"
+        },
+        {
+          "path": "twice.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { TwiceOption1 } from \"./twice-option1.js\";\nimport type { TwiceOption2 } from \"./twice-option2.js\";\n\nexport type Twice = TwiceOption1 | TwiceOption2;\n"
+        },
+        {
+          "path": "words.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { _Unrecognised } from \"./_unrecognised.js\";\n\nexport type Words = \"unrecognised\" | \"other\" | _Unrecognised;\n"
+        }
+      ]
+    }
+  }
+}

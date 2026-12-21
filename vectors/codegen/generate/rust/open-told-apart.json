@@ -1,0 +1,105 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/open-told-apart",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Set\": {\"enum\": [\"a\", \"b\"]}, \"Same\": {\"$ref\": \"#/$defs/Set\"}, \"Sole\": {\"type\": \"object\", \"properties\": {\"c\": {\"type\": \"string\"}}, \"required\": [\"c\"]}, \"Aliased\": {\"anyOf\": [{\"$ref\": \"#/$defs/Same\"}, {\"$ref\": \"#/$defs/Sole\"}]}, \"Twice\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"c\": {\"type\": \"string\"}}, \"required\": [\"c\"]}, {\"enum\": [\"c\"]}]}, \"Free\": {\"enum\": [\"x\"]}, \"Shut\": {\"enum\": [\"y\"]}, \"Numbers\": {\"anyOf\": [{\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Free\"}}, {\"type\": \"integer\"}, {\"type\": \"boolean\"}, {\"type\": \"null\"}]}, \"Inner\": {\"anyOf\": [{\"type\": \"string\"}, {\"type\": \"number\"}]}, \"Outer\": {\"anyOf\": [{\"$ref\": \"#/$defs/Inner\"}, {\"$ref\": \"#/$defs/Shut\"}]}, \"Maybe\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"d\": {\"type\": \"string\"}}}, {\"type\": \"object\", \"additionalProperties\": {\"type\": \"integer\"}}, {\"type\": \"string\"}]}, \"Kind\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"t\": {\"const\": \"unrecognised\"}}, \"required\": [\"t\"]}, {\"type\": \"object\", \"properties\": {\"t\": {\"const\": \"b\"}}, \"required\": [\"t\"]}]}, \"KindUnrecognised\": {\"type\": \"string\"}, \"Words\": {\"enum\": [\"unrecognised\", \"other\"]}}}"
+      ]
+    ],
+    "open": true,
+    "numbered": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "aliased.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n)]\n#[non_exhaustive]\n#[serde(untagged)]\npub enum Aliased {\n    Same(super::Same),\n    Sole(super::Sole),\n    /// A value this type was not generated with, as it came.\n    Unrecognised(::serde_json::Value),\n}\n\nimpl<'de> ::serde::Deserialize<'de> for Aliased {\n    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>\n    where\n        D: ::serde::Deserializer<'de>,\n    {\n        let value = <::serde_json::Value as ::serde::Deserialize>::deserialize(deserializer)?;\n        match super::key_of::<D::Error>(&value)? {\n            \"a\" | \"b\" => super::read_as(value).map(Self::Same),\n            \"c\" => super::read_as(value).map(Self::Sole),\n            _ => ::std::result::Result::Ok(Self::Unrecognised(value)),\n        }\n    }\n}\n"
+        },
+        {
+          "path": "free.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[non_exhaustive]\npub enum Free {\n    #[serde(rename = \"x\")]\n    X,\n    /// A value this type was not generated with, as it came.\n    #[serde(untagged)]\n    Unrecognised(::std::string::String),\n}\n"
+        },
+        {
+          "path": "inner.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum Inner {\n    String(::std::string::String),\n    Number(f64),\n}\n"
+        },
+        {
+          "path": "kind.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n)]\n#[non_exhaustive]\n#[serde(tag = \"t\")]\npub enum Kind {\n    #[serde(rename = \"unrecognised\")]\n    Unrecognised(super::KindUnrecognised2),\n    #[serde(rename = \"b\")]\n    B(super::KindB),\n    /// A value this type was not generated with, as it came.\n    #[serde(untagged)]\n    Unrecognised2(::serde_json::Value),\n}\n\nimpl<'de> ::serde::Deserialize<'de> for Kind {\n    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>\n    where\n        D: ::serde::Deserializer<'de>,\n    {\n        let value = <::serde_json::Value as ::serde::Deserialize>::deserialize(deserializer)?;\n        match super::tag_of::<D::Error>(&value, \"t\")? {\n            \"unrecognised\" => super::read_as(super::without_tag(value, \"t\")).map(Self::Unrecognised),\n            \"b\" => super::read_as(super::without_tag(value, \"t\")).map(Self::B),\n            _ => ::std::result::Result::Ok(Self::Unrecognised2(value)),\n        }\n    }\n}\n"
+        },
+        {
+          "path": "kind_b.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct KindB {}\n"
+        },
+        {
+          "path": "kind_unrecognised.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\npub type KindUnrecognised = ::std::string::String;\n"
+        },
+        {
+          "path": "kind_unrecognised2.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct KindUnrecognised2 {}\n"
+        },
+        {
+          "path": "maybe.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum Maybe {\n    MaybeOption1(super::MaybeOption1),\n    Map(::std::collections::BTreeMap<::std::string::String, i64>),\n    String(::std::string::String),\n}\n"
+        },
+        {
+          "path": "maybe_option1.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct MaybeOption1 {\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub d: ::std::option::Option<::std::string::String>,\n}\n"
+        },
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod aliased;\nmod free;\nmod inner;\nmod kind;\nmod kind_b;\nmod kind_unrecognised;\nmod kind_unrecognised2;\nmod maybe;\nmod maybe_option1;\nmod numbers;\nmod numbers_value;\nmod outer;\nmod same;\nmod set;\nmod shut;\nmod sole;\nmod twice;\nmod twice_option1;\nmod twice_option2;\nmod words;\n\npub use self::aliased::Aliased;\npub use self::free::Free;\npub use self::inner::Inner;\npub use self::kind::Kind;\npub use self::kind_b::KindB;\npub use self::kind_unrecognised::KindUnrecognised;\npub use self::kind_unrecognised2::KindUnrecognised2;\npub use self::maybe::Maybe;\npub use self::maybe_option1::MaybeOption1;\npub use self::numbers::Numbers;\npub use self::numbers_value::NumbersValue;\npub use self::outer::Outer;\npub use self::same::Same;\npub use self::set::Set;\npub use self::shut::Shut;\npub use self::sole::Sole;\npub use self::twice::Twice;\npub use self::twice_option1::TwiceOption1;\npub use self::twice_option2::TwiceOption2;\npub use self::words::Words;\n\n/// The string `value` holds under `tag`, which says which variant it is.\nfn tag_of<'a, E>(value: &'a ::serde_json::Value, tag: &'static str) -> ::std::result::Result<&'a str, E>\nwhere\n    E: ::serde::de::Error,\n{\n    match value.get(tag) {\n        ::std::option::Option::Some(::serde_json::Value::String(found)) => ::std::result::Result::Ok(found),\n        ::std::option::Option::Some(_) => ::std::result::Result::Err(E::custom(::std::format_args!(\"`{tag}` is not a string\"))),\n        ::std::option::Option::None => ::std::result::Result::Err(E::missing_field(tag)),\n    }\n}\n\n/// `value` without the member `tag`, as a variant's fields are written.\nfn without_tag(mut value: ::serde_json::Value, tag: &str) -> ::serde_json::Value {\n    if let ::std::option::Option::Some(members) = value.as_object_mut() {\n        members.remove(tag);\n    }\n    value\n}\n\n/// What says which variant `value` is: itself where it is a string, or the\n/// name of its one member.\nfn key_of<E>(value: &::serde_json::Value) -> ::std::result::Result<&str, E>\nwhere\n    E: ::serde::de::Error,\n{\n    let key = match value {\n        ::serde_json::Value::String(key) => ::std::option::Option::Some(key),\n        ::serde_json::Value::Object(members) if members.len() == 1 => members.keys().next(),\n        _ => ::std::option::Option::None,\n    };\n    key.map(::std::string::String::as_str)\n        .ok_or_else(|| E::custom(\"neither a string nor an object of one member\"))\n}\n\n/// `value`, read as what its tag or its key says it is.\nfn read_as<T, E>(value: ::serde_json::Value) -> ::std::result::Result<T, E>\nwhere\n    T: ::serde::de::DeserializeOwned,\n    E: ::serde::de::Error,\n{\n    ::serde_json::from_value(value).map_err(E::custom)\n}\n"
+        },
+        {
+          "path": "numbers.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\npub type Numbers = ::std::option::Option<super::NumbersValue>;\n"
+        },
+        {
+          "path": "numbers_value.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum NumbersValue {\n    List(::std::vec::Vec<super::Free>),\n    Integer(i64),\n    Boolean(bool),\n}\n"
+        },
+        {
+          "path": "outer.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum Outer {\n    Inner(super::Inner),\n    Shut(super::Shut),\n}\n"
+        },
+        {
+          "path": "same.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\npub type Same = super::Set;\n"
+        },
+        {
+          "path": "set.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::marker::Copy,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub enum Set {\n    #[serde(rename = \"a\")]\n    A,\n    #[serde(rename = \"b\")]\n    B,\n}\n"
+        },
+        {
+          "path": "shut.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::marker::Copy,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub enum Shut {\n    #[serde(rename = \"y\")]\n    Y,\n}\n"
+        },
+        {
+          "path": "sole.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct Sole {\n    pub c: ::std::string::String,\n}\n"
+        },
+        {
+          "path": "twice.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum Twice {\n    TwiceOption1(super::TwiceOption1),\n    TwiceOption2(super::TwiceOption2),\n}\n"
+        },
+        {
+          "path": "twice_option1.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct TwiceOption1 {\n    pub c: ::std::string::String,\n}\n"
+        },
+        {
+          "path": "twice_option2.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[non_exhaustive]\npub enum TwiceOption2 {\n    #[serde(rename = \"c\")]\n    C,\n    /// A value this type was not generated with, as it came.\n    #[serde(untagged)]\n    Unrecognised(::std::string::String),\n}\n"
+        },
+        {
+          "path": "words.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[non_exhaustive]\npub enum Words {\n    #[serde(rename = \"unrecognised\")]\n    Unrecognised,\n    #[serde(rename = \"other\")]\n    Other,\n    /// A value this type was not generated with, as it came.\n    #[serde(untagged)]\n    Unrecognised2(::std::string::String),\n}\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/open",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Colour\": {\"enum\": [\"red\", \"green\"]}, \"Shape\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"circle\"}, \"radius\": {\"type\": \"number\"}, \"colour\": {\"$ref\": \"#/$defs/Colour\"}}, \"required\": [\"kind\", \"radius\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"group\"}, \"inside\": {\"$ref\": \"#/$defs/Shape\"}}, \"required\": [\"kind\"], \"additionalProperties\": {\"type\": \"integer\"}}]}, \"Reach\": {\"oneOf\": [{\"enum\": [\"all\", \"none\"]}, {\"type\": \"object\", \"properties\": {\"only\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Colour\"}}}, \"required\": [\"only\"], \"additionalProperties\": false}]}, \"Confused\": {\"anyOf\": [{\"$ref\": \"#/$defs/Left\"}, {\"$ref\": \"#/$defs/Right\"}]}, \"Left\": {\"type\": \"object\", \"properties\": {\"side\": {\"enum\": [\"left\"]}, \"tint\": {\"$ref\": \"#/$defs/Tint\"}}, \"additionalProperties\": false}, \"Right\": {\"type\": \"object\", \"properties\": {\"side\": {\"enum\": [\"right\"]}}, \"additionalProperties\": false}, \"Tint\": {\"enum\": [\"dark\", \"light\"]}, \"Told\": {\"anyOf\": [{\"type\": \"string\"}, {\"$ref\": \"#/$defs/Held\"}]}, \"Held\": {\"type\": \"object\", \"properties\": {\"colour\": {\"$ref\": \"#/$defs/Colour\"}, \"reach\": {\"$ref\": \"#/$defs/Reach\"}, \"shapes\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Shape\"}}}, \"required\": [\"colour\"], \"additionalProperties\": false}}}"
+      ]
+    ],
+    "open": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "_unrecognised.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n/** A string a type was not generated with, which no string it names is. */\ndeclare enum _Unrecognised {\n  Value = \"_unrecognised\",\n}\n\nexport type { _Unrecognised };\n"
+        },
+        {
+          "path": "colour.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { _Unrecognised } from \"./_unrecognised.js\";\n\nexport type Colour = \"red\" | \"green\" | _Unrecognised;\n"
+        },
+        {
+          "path": "confused.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Left } from \"./left.js\";\nimport type { Right } from \"./right.js\";\n\nexport type Confused = Left | Right;\n"
+        },
+        {
+          "path": "held.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Colour } from \"./colour.js\";\nimport type { Reach } from \"./reach.js\";\nimport type { Shape } from \"./shape.js\";\n\nexport interface Held {\n  colour: Colour;\n  reach?: Reach;\n  shapes?: Shape[];\n}\n"
+        },
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { _Unrecognised } from \"./_unrecognised.js\";\nexport type { Colour } from \"./colour.js\";\nexport type { Confused } from \"./confused.js\";\nexport type { Held } from \"./held.js\";\nexport type { Left } from \"./left.js\";\nexport type { LeftSide } from \"./left-side.js\";\nexport type { Reach } from \"./reach.js\";\nexport type { ReachOption1 } from \"./reach-option1.js\";\nexport type { ReachOption2 } from \"./reach-option2.js\";\nexport type { ReachUnrecognised } from \"./reach-unrecognised.js\";\nexport type { Right } from \"./right.js\";\nexport type { RightSide } from \"./right-side.js\";\nexport type { Shape } from \"./shape.js\";\nexport type { ShapeCircle } from \"./shape-circle.js\";\nexport type { ShapeGroup } from \"./shape-group.js\";\nexport type { ShapeUnrecognised } from \"./shape-unrecognised.js\";\nexport type { Tint } from \"./tint.js\";\nexport type { Told } from \"./told.js\";\n"
+        },
+        {
+          "path": "left-side.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type LeftSide = \"left\";\n"
+        },
+        {
+          "path": "left.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { LeftSide } from \"./left-side.js\";\nimport type { Tint } from \"./tint.js\";\n\nexport interface Left {\n  side?: LeftSide;\n  tint?: Tint;\n}\n"
+        },
+        {
+          "path": "reach-option1.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type ReachOption1 = \"all\" | \"none\";\n"
+        },
+        {
+          "path": "reach-option2.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Colour } from \"./colour.js\";\n\nexport interface ReachOption2 {\n  only: Colour[];\n}\n"
+        },
+        {
+          "path": "reach-unrecognised.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { _Unrecognised } from \"./_unrecognised.js\";\n\n/** A `Reach` this type was not generated with, as it came. */\nexport type ReachUnrecognised = _Unrecognised | { [key: string]: unknown };\n"
+        },
+        {
+          "path": "reach.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { ReachOption1 } from \"./reach-option1.js\";\nimport type { ReachOption2 } from \"./reach-option2.js\";\nimport type { ReachUnrecognised } from \"./reach-unrecognised.js\";\n\nexport type Reach = ReachOption1 | ReachOption2 | ReachUnrecognised;\n"
+        },
+        {
+          "path": "right-side.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type RightSide = \"right\";\n"
+        },
+        {
+          "path": "right.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { RightSide } from \"./right-side.js\";\n\nexport interface Right {\n  side?: RightSide;\n}\n"
+        },
+        {
+          "path": "shape-circle.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Colour } from \"./colour.js\";\n\nexport interface ShapeCircle {\n  kind: \"circle\";\n  radius: number;\n  colour?: Colour;\n}\n"
+        },
+        {
+          "path": "shape-group.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Shape } from \"./shape.js\";\n\nexport interface ShapeGroup {\n  kind: \"group\";\n  inside?: Shape;\n  [key: string]: number | \"group\" | Shape | undefined;\n}\n"
+        },
+        {
+          "path": "shape-unrecognised.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { _Unrecognised } from \"./_unrecognised.js\";\n\n/** A `Shape` this type was not generated with, as it came. */\nexport interface ShapeUnrecognised {\n  kind: _Unrecognised;\n  [key: string]: unknown;\n}\n"
+        },
+        {
+          "path": "shape.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { ShapeCircle } from \"./shape-circle.js\";\nimport type { ShapeGroup } from \"./shape-group.js\";\nimport type { ShapeUnrecognised } from \"./shape-unrecognised.js\";\n\nexport type Shape = ShapeCircle | ShapeGroup | ShapeUnrecognised;\n"
+        },
+        {
+          "path": "tint.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type Tint = \"dark\" | \"light\";\n"
+        },
+        {
+          "path": "told.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Held } from \"./held.js\";\n\nexport type Told = string | Held;\n"
+        }
+      ]
+    }
+  }
+}

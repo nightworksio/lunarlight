@@ -1,0 +1,117 @@
+{
+  "component": "codegen",
+  "case": "generate/python/open-told-apart",
+  "input": {
+    "language": "python",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Set\": {\"enum\": [\"a\", \"b\"]}, \"Same\": {\"$ref\": \"#/$defs/Set\"}, \"Sole\": {\"type\": \"object\", \"properties\": {\"c\": {\"type\": \"string\"}}, \"required\": [\"c\"]}, \"Aliased\": {\"anyOf\": [{\"$ref\": \"#/$defs/Same\"}, {\"$ref\": \"#/$defs/Sole\"}]}, \"Twice\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"c\": {\"type\": \"string\"}}, \"required\": [\"c\"]}, {\"enum\": [\"c\"]}]}, \"Free\": {\"enum\": [\"x\"]}, \"Shut\": {\"enum\": [\"y\"]}, \"Numbers\": {\"anyOf\": [{\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Free\"}}, {\"type\": \"integer\"}, {\"type\": \"boolean\"}, {\"type\": \"null\"}]}, \"Inner\": {\"anyOf\": [{\"type\": \"string\"}, {\"type\": \"number\"}]}, \"Outer\": {\"anyOf\": [{\"$ref\": \"#/$defs/Inner\"}, {\"$ref\": \"#/$defs/Shut\"}]}, \"Maybe\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"d\": {\"type\": \"string\"}}}, {\"type\": \"object\", \"additionalProperties\": {\"type\": \"integer\"}}, {\"type\": \"string\"}]}, \"Kind\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"t\": {\"const\": \"unrecognised\"}}, \"required\": [\"t\"]}, {\"type\": \"object\", \"properties\": {\"t\": {\"const\": \"b\"}}, \"required\": [\"t\"]}]}, \"KindUnrecognised\": {\"type\": \"string\"}, \"Words\": {\"enum\": [\"unrecognised\", \"other\"]}}}"
+      ]
+    ],
+    "open": true,
+    "numbered": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "__init__.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom ._unset import _UNSET as _UNSET\nfrom ._unset import _Unset as _Unset\nfrom .aliased import Aliased as Aliased\nfrom .aliased_unrecognised import AliasedUnrecognised as AliasedUnrecognised\nfrom .free import Free as Free\nfrom .inner import Inner as Inner\nfrom .kind import Kind as Kind\nfrom .kind_b import KindB as KindB\nfrom .kind_unrecognised import KindUnrecognised as KindUnrecognised\nfrom .kind_unrecognised2 import KindUnrecognised2 as KindUnrecognised2\nfrom .kind_unrecognised3 import KindUnrecognised3 as KindUnrecognised3\nfrom .maybe import Maybe as Maybe\nfrom .maybe_option1 import MaybeOption1 as MaybeOption1\nfrom .numbers import Numbers as Numbers\nfrom .numbers_value import NumbersValue as NumbersValue\nfrom .outer import Outer as Outer\nfrom .same import Same as Same\nfrom .set import Set as Set\nfrom .shut import Shut as Shut\nfrom .sole import Sole as Sole\nfrom .twice import Twice as Twice\nfrom .twice_option1 import TwiceOption1 as TwiceOption1\nfrom .twice_option2 import TwiceOption2 as TwiceOption2\nfrom .words import Words as Words\n"
+        },
+        {
+          "path": "_unset.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nimport enum as _enum\nimport typing as _typing\n\n\nclass _Unset(_enum.Enum):\n    \"\"\"The value of a field that is left out, which no JSON value is.\"\"\"\n\n    UNSET = _enum.auto()\n\n\n_UNSET: _typing.Final = _Unset.UNSET\n\"\"\"A field that is left out.\"\"\"\n"
+        },
+        {
+          "path": "aliased.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .aliased_unrecognised import AliasedUnrecognised\n    from .same import Same\n    from .sole import Sole\n\n\ntype Aliased = Same | Sole | AliasedUnrecognised\n"
+        },
+        {
+          "path": "aliased_unrecognised.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass AliasedUnrecognised:\n    \"\"\"A `Aliased` this type was not generated with, as it came.\"\"\"\n\n    value: dict[str, _typing.Any] | str = _dataclasses.field(metadata={\"known\": [\"a\", \"b\", \"c\"]})\n"
+        },
+        {
+          "path": "free.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype Free = _typing.Literal[\"x\"] | str\n"
+        },
+        {
+          "path": "inner.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\n\ntype Inner = str | float\n"
+        },
+        {
+          "path": "kind.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .kind_b import KindB\n    from .kind_unrecognised2 import KindUnrecognised2\n    from .kind_unrecognised3 import KindUnrecognised3\n\n\ntype Kind = KindUnrecognised2 | KindB | KindUnrecognised3\n"
+        },
+        {
+          "path": "kind_b.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass KindB:\n    t: _typing.Literal[\"b\"] = \"b\"\n"
+        },
+        {
+          "path": "kind_unrecognised.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\n\ntype KindUnrecognised = str\n"
+        },
+        {
+          "path": "kind_unrecognised2.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass KindUnrecognised2:\n    t: _typing.Literal[\"unrecognised\"] = \"unrecognised\"\n"
+        },
+        {
+          "path": "kind_unrecognised3.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass KindUnrecognised3:\n    \"\"\"A `Kind` this type was not generated with, as it came.\"\"\"\n\n    value: dict[str, _typing.Any] = _dataclasses.field(metadata={\"known\": [\"unrecognised\", \"b\"], \"tag\": \"t\"})\n"
+        },
+        {
+          "path": "maybe.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .maybe_option1 import MaybeOption1\n\n\ntype Maybe = MaybeOption1 | dict[str, int] | str\n"
+        },
+        {
+          "path": "maybe_option1.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\n\nfrom ._unset import _UNSET, _Unset\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass MaybeOption1:\n    d: str | _Unset = _UNSET\n"
+        },
+        {
+          "path": "numbers.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .numbers_value import NumbersValue\n\n\ntype Numbers = NumbersValue | None\n"
+        },
+        {
+          "path": "numbers_value.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .free import Free\n\n\ntype NumbersValue = list[Free] | int | bool\n"
+        },
+        {
+          "path": "outer.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .inner import Inner\n    from .shut import Shut\n\n\ntype Outer = Inner | Shut\n"
+        },
+        {
+          "path": "same.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .set import Set\n\n\ntype Same = Set\n"
+        },
+        {
+          "path": "set.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype Set = _typing.Literal[\"a\", \"b\"]\n"
+        },
+        {
+          "path": "shut.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype Shut = _typing.Literal[\"y\"]\n"
+        },
+        {
+          "path": "sole.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass Sole:\n    c: str\n"
+        },
+        {
+          "path": "twice.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .twice_option1 import TwiceOption1\n    from .twice_option2 import TwiceOption2\n\n\ntype Twice = TwiceOption1 | TwiceOption2\n"
+        },
+        {
+          "path": "twice_option1.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass TwiceOption1:\n    c: str\n"
+        },
+        {
+          "path": "twice_option2.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype TwiceOption2 = _typing.Literal[\"c\"] | str\n"
+        },
+        {
+          "path": "words.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype Words = _typing.Literal[\"unrecognised\", \"other\"] | str\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "component": "codegen",
+  "case": "generate/php/open-told-apart",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Set\": {\"enum\": [\"a\", \"b\"]}, \"Same\": {\"$ref\": \"#/$defs/Set\"}, \"Sole\": {\"type\": \"object\", \"properties\": {\"c\": {\"type\": \"string\"}}, \"required\": [\"c\"]}, \"Aliased\": {\"anyOf\": [{\"$ref\": \"#/$defs/Same\"}, {\"$ref\": \"#/$defs/Sole\"}]}, \"Twice\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"c\": {\"type\": \"string\"}}, \"required\": [\"c\"]}, {\"enum\": [\"c\"]}]}, \"Free\": {\"enum\": [\"x\"]}, \"Shut\": {\"enum\": [\"y\"]}, \"Numbers\": {\"anyOf\": [{\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Free\"}}, {\"type\": \"integer\"}, {\"type\": \"boolean\"}, {\"type\": \"null\"}]}, \"Inner\": {\"anyOf\": [{\"type\": \"string\"}, {\"type\": \"number\"}]}, \"Outer\": {\"anyOf\": [{\"$ref\": \"#/$defs/Inner\"}, {\"$ref\": \"#/$defs/Shut\"}]}, \"Maybe\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"d\": {\"type\": \"string\"}}}, {\"type\": \"object\", \"additionalProperties\": {\"type\": \"integer\"}}, {\"type\": \"string\"}]}, \"Kind\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"t\": {\"const\": \"unrecognised\"}}, \"required\": [\"t\"]}, {\"type\": \"object\", \"properties\": {\"t\": {\"const\": \"b\"}}, \"required\": [\"t\"]}]}, \"KindUnrecognised\": {\"type\": \"string\"}, \"Words\": {\"enum\": [\"unrecognised\", \"other\"]}}}"
+      ]
+    ],
+    "open": true,
+    "numbered": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "AliasedUnrecognised.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** A `Aliased` this type was not generated with, as it came. */\nfinal readonly class AliasedUnrecognised\n{\n    /** @param array<string, mixed>|string $value */\n    public function __construct(\n        #[_Known(['a', 'b', 'c'])]\n        public array|string $value,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "Free.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum Free: string\n{\n    case X = 'x';\n}\n"
+        },
+        {
+          "path": "Kind.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\ninterface Kind\n{\n}\n"
+        },
+        {
+          "path": "KindB.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class KindB implements Kind\n{\n    /** @param 'b' $t */\n    public function __construct(\n        public string $t = 'b',\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "KindUnrecognised2.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class KindUnrecognised2 implements Kind\n{\n    /** @param 'unrecognised' $t */\n    public function __construct(\n        public string $t = 'unrecognised',\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "KindUnrecognised3.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** A `Kind` this type was not generated with, as it came. */\nfinal readonly class KindUnrecognised3 implements Kind\n{\n    /** @param array<string, mixed> $value */\n    public function __construct(\n        #[_Known(['unrecognised', 'b'], 't')]\n        public array $value,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "MaybeOption1.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class MaybeOption1\n{\n    public function __construct(\n        public string|_Unset $d = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "Set.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum Set: string\n{\n    case A = 'a';\n    case B = 'b';\n}\n"
+        },
+        {
+          "path": "Shut.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum Shut: string\n{\n    case Y = 'y';\n}\n"
+        },
+        {
+          "path": "Sole.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Sole\n{\n    public function __construct(\n        public string $c,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "TwiceOption1.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class TwiceOption1\n{\n    public function __construct(\n        public string $c,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "TwiceOption2.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum TwiceOption2: string\n{\n    case C = 'c';\n}\n"
+        },
+        {
+          "path": "Words.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum Words: string\n{\n    case Unrecognised = 'unrecognised';\n    case Other = 'other';\n}\n"
+        },
+        {
+          "path": "_Known.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** What a union tells its values apart by, which this one has none of: `$tag`, or a key of its own. */\n#[\\Attribute(\\Attribute::TARGET_PARAMETER | \\Attribute::TARGET_PROPERTY)]\nfinal readonly class _Known\n{\n    /** @param list<string> $values */\n    public function __construct(\n        public array $values,\n        public ?string $tag = null,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Unset.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The value of a field that is left out, which no JSON value is. */\nenum _Unset\n{\n    case Unset;\n}\n"
+        }
+      ]
+    }
+  }
+}

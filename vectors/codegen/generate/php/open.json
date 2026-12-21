@@ -1,0 +1,84 @@
+{
+  "component": "codegen",
+  "case": "generate/php/open",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Colour\": {\"enum\": [\"red\", \"green\"]}, \"Shape\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"circle\"}, \"radius\": {\"type\": \"number\"}, \"colour\": {\"$ref\": \"#/$defs/Colour\"}}, \"required\": [\"kind\", \"radius\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"group\"}, \"inside\": {\"$ref\": \"#/$defs/Shape\"}}, \"required\": [\"kind\"], \"additionalProperties\": {\"type\": \"integer\"}}]}, \"Reach\": {\"oneOf\": [{\"enum\": [\"all\", \"none\"]}, {\"type\": \"object\", \"properties\": {\"only\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Colour\"}}}, \"required\": [\"only\"], \"additionalProperties\": false}]}, \"Confused\": {\"anyOf\": [{\"$ref\": \"#/$defs/Left\"}, {\"$ref\": \"#/$defs/Right\"}]}, \"Left\": {\"type\": \"object\", \"properties\": {\"side\": {\"enum\": [\"left\"]}, \"tint\": {\"$ref\": \"#/$defs/Tint\"}}, \"additionalProperties\": false}, \"Right\": {\"type\": \"object\", \"properties\": {\"side\": {\"enum\": [\"right\"]}}, \"additionalProperties\": false}, \"Tint\": {\"enum\": [\"dark\", \"light\"]}, \"Told\": {\"anyOf\": [{\"type\": \"string\"}, {\"$ref\": \"#/$defs/Held\"}]}, \"Held\": {\"type\": \"object\", \"properties\": {\"colour\": {\"$ref\": \"#/$defs/Colour\"}, \"reach\": {\"$ref\": \"#/$defs/Reach\"}, \"shapes\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Shape\"}}}, \"required\": [\"colour\"], \"additionalProperties\": false}}}"
+      ]
+    ],
+    "open": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Colour.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum Colour: string\n{\n    case Red = 'red';\n    case Green = 'green';\n}\n"
+        },
+        {
+          "path": "Held.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Held\n{\n    /** @param list<Shape>|_Unset $shapes */\n    public function __construct(\n        public Colour|string $colour,\n        public ReachOption1|ReachOption2|ReachUnrecognised|_Unset $reach = _Unset::Unset,\n        public array|_Unset $shapes = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "Left.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Left\n{\n    public function __construct(\n        public LeftSide|_Unset $side = _Unset::Unset,\n        public Tint|_Unset $tint = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "LeftSide.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum LeftSide: string\n{\n    case Left = 'left';\n}\n"
+        },
+        {
+          "path": "ReachOption1.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum ReachOption1: string\n{\n    case All = 'all';\n    case None = 'none';\n}\n"
+        },
+        {
+          "path": "ReachOption2.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class ReachOption2\n{\n    /** @param list<Colour|string> $only */\n    public function __construct(\n        public array $only,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "ReachUnrecognised.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** A `Reach` this type was not generated with, as it came. */\nfinal readonly class ReachUnrecognised\n{\n    /** @param array<string, mixed>|string $value */\n    public function __construct(\n        #[_Known(['all', 'none', 'only'])]\n        public array|string $value,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "Right.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Right\n{\n    public function __construct(\n        public RightSide|_Unset $side = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "RightSide.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum RightSide: string\n{\n    case Right = 'right';\n}\n"
+        },
+        {
+          "path": "Shape.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\ninterface Shape\n{\n}\n"
+        },
+        {
+          "path": "ShapeCircle.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class ShapeCircle implements Shape\n{\n    /** @param 'circle' $kind */\n    public function __construct(\n        public float $radius,\n        public string $kind = 'circle',\n        public Colour|string|_Unset $colour = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "ShapeGroup.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class ShapeGroup implements Shape\n{\n    /**\n     * @param 'group' $kind\n     * @param array<string, int> $rest\n     */\n    public function __construct(\n        public string $kind = 'group',\n        public Shape|_Unset $inside = _Unset::Unset,\n        public array $rest = [],\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "ShapeUnrecognised.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** A `Shape` this type was not generated with, as it came. */\nfinal readonly class ShapeUnrecognised implements Shape\n{\n    /** @param array<string, mixed> $value */\n    public function __construct(\n        #[_Known(['circle', 'group'], 'kind')]\n        public array $value,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "Tint.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum Tint: string\n{\n    case Dark = 'dark';\n    case Light = 'light';\n}\n"
+        },
+        {
+          "path": "_Known.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** What a union tells its values apart by, which this one has none of: `$tag`, or a key of its own. */\n#[\\Attribute(\\Attribute::TARGET_PARAMETER | \\Attribute::TARGET_PROPERTY)]\nfinal readonly class _Known\n{\n    /** @param list<string> $values */\n    public function __construct(\n        public array $values,\n        public ?string $tag = null,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Unset.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The value of a field that is left out, which no JSON value is. */\nenum _Unset\n{\n    case Unset;\n}\n"
+        }
+      ]
+    }
+  }
+}

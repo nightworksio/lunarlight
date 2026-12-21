@@ -1,0 +1,96 @@
+{
+  "component": "codegen",
+  "case": "generate/python/open",
+  "input": {
+    "language": "python",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Colour\": {\"enum\": [\"red\", \"green\"]}, \"Shape\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"circle\"}, \"radius\": {\"type\": \"number\"}, \"colour\": {\"$ref\": \"#/$defs/Colour\"}}, \"required\": [\"kind\", \"radius\"], \"additionalProperties\": false}, {\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"group\"}, \"inside\": {\"$ref\": \"#/$defs/Shape\"}}, \"required\": [\"kind\"], \"additionalProperties\": {\"type\": \"integer\"}}]}, \"Reach\": {\"oneOf\": [{\"enum\": [\"all\", \"none\"]}, {\"type\": \"object\", \"properties\": {\"only\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Colour\"}}}, \"required\": [\"only\"], \"additionalProperties\": false}]}, \"Confused\": {\"anyOf\": [{\"$ref\": \"#/$defs/Left\"}, {\"$ref\": \"#/$defs/Right\"}]}, \"Left\": {\"type\": \"object\", \"properties\": {\"side\": {\"enum\": [\"left\"]}, \"tint\": {\"$ref\": \"#/$defs/Tint\"}}, \"additionalProperties\": false}, \"Right\": {\"type\": \"object\", \"properties\": {\"side\": {\"enum\": [\"right\"]}}, \"additionalProperties\": false}, \"Tint\": {\"enum\": [\"dark\", \"light\"]}, \"Told\": {\"anyOf\": [{\"type\": \"string\"}, {\"$ref\": \"#/$defs/Held\"}]}, \"Held\": {\"type\": \"object\", \"properties\": {\"colour\": {\"$ref\": \"#/$defs/Colour\"}, \"reach\": {\"$ref\": \"#/$defs/Reach\"}, \"shapes\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Shape\"}}}, \"required\": [\"colour\"], \"additionalProperties\": false}}}"
+      ]
+    ],
+    "open": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "__init__.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom ._unset import _UNSET as _UNSET\nfrom ._unset import _Unset as _Unset\nfrom .colour import Colour as Colour\nfrom .confused import Confused as Confused\nfrom .held import Held as Held\nfrom .left import Left as Left\nfrom .left_side import LeftSide as LeftSide\nfrom .reach import Reach as Reach\nfrom .reach_option1 import ReachOption1 as ReachOption1\nfrom .reach_option2 import ReachOption2 as ReachOption2\nfrom .reach_unrecognised import ReachUnrecognised as ReachUnrecognised\nfrom .right import Right as Right\nfrom .right_side import RightSide as RightSide\nfrom .shape import Shape as Shape\nfrom .shape_circle import ShapeCircle as ShapeCircle\nfrom .shape_group import ShapeGroup as ShapeGroup\nfrom .shape_unrecognised import ShapeUnrecognised as ShapeUnrecognised\nfrom .tint import Tint as Tint\nfrom .told import Told as Told\n"
+        },
+        {
+          "path": "_unset.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nimport enum as _enum\nimport typing as _typing\n\n\nclass _Unset(_enum.Enum):\n    \"\"\"The value of a field that is left out, which no JSON value is.\"\"\"\n\n    UNSET = _enum.auto()\n\n\n_UNSET: _typing.Final = _Unset.UNSET\n\"\"\"A field that is left out.\"\"\"\n"
+        },
+        {
+          "path": "colour.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype Colour = _typing.Literal[\"red\", \"green\"] | str\n"
+        },
+        {
+          "path": "confused.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .left import Left\n    from .right import Right\n\n\ntype Confused = Left | Right\n"
+        },
+        {
+          "path": "held.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nfrom ._unset import _UNSET, _Unset\n\nif _typing.TYPE_CHECKING:\n    from .colour import Colour\n    from .reach import Reach\n    from .shape import Shape\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass Held:\n    colour: Colour\n    reach: Reach | _Unset = _UNSET\n    shapes: list[Shape] | _Unset = _UNSET\n"
+        },
+        {
+          "path": "left.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nfrom ._unset import _UNSET, _Unset\n\nif _typing.TYPE_CHECKING:\n    from .left_side import LeftSide\n    from .tint import Tint\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass Left:\n    side: LeftSide | _Unset = _UNSET\n    tint: Tint | _Unset = _UNSET\n"
+        },
+        {
+          "path": "left_side.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype LeftSide = _typing.Literal[\"left\"]\n"
+        },
+        {
+          "path": "reach.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .reach_option1 import ReachOption1\n    from .reach_option2 import ReachOption2\n    from .reach_unrecognised import ReachUnrecognised\n\n\ntype Reach = ReachOption1 | ReachOption2 | ReachUnrecognised\n"
+        },
+        {
+          "path": "reach_option1.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype ReachOption1 = _typing.Literal[\"all\", \"none\"]\n"
+        },
+        {
+          "path": "reach_option2.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .colour import Colour\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass ReachOption2:\n    only: list[Colour]\n"
+        },
+        {
+          "path": "reach_unrecognised.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass ReachUnrecognised:\n    \"\"\"A `Reach` this type was not generated with, as it came.\"\"\"\n\n    value: dict[str, _typing.Any] | str = _dataclasses.field(metadata={\"known\": [\"all\", \"none\", \"only\"]})\n"
+        },
+        {
+          "path": "right.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nfrom ._unset import _UNSET, _Unset\n\nif _typing.TYPE_CHECKING:\n    from .right_side import RightSide\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass Right:\n    side: RightSide | _Unset = _UNSET\n"
+        },
+        {
+          "path": "right_side.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype RightSide = _typing.Literal[\"right\"]\n"
+        },
+        {
+          "path": "shape.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .shape_circle import ShapeCircle\n    from .shape_group import ShapeGroup\n    from .shape_unrecognised import ShapeUnrecognised\n\n\ntype Shape = ShapeCircle | ShapeGroup | ShapeUnrecognised\n"
+        },
+        {
+          "path": "shape_circle.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nfrom ._unset import _UNSET, _Unset\n\nif _typing.TYPE_CHECKING:\n    from .colour import Colour\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass ShapeCircle:\n    kind: _typing.Literal[\"circle\"] = \"circle\"\n    radius: float\n    colour: Colour | _Unset = _UNSET\n"
+        },
+        {
+          "path": "shape_group.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nfrom ._unset import _UNSET, _Unset\n\nif _typing.TYPE_CHECKING:\n    from .shape import Shape\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass ShapeGroup:\n    kind: _typing.Literal[\"group\"] = \"group\"\n    inside: Shape | _Unset = _UNSET\n    rest: dict[str, int] = _dataclasses.field(default_factory=dict, metadata={\"rest\": True})\n"
+        },
+        {
+          "path": "shape_unrecognised.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass ShapeUnrecognised:\n    \"\"\"A `Shape` this type was not generated with, as it came.\"\"\"\n\n    value: dict[str, _typing.Any] = _dataclasses.field(metadata={\"known\": [\"circle\", \"group\"], \"tag\": \"kind\"})\n"
+        },
+        {
+          "path": "tint.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype Tint = _typing.Literal[\"dark\", \"light\"]\n"
+        },
+        {
+          "path": "told.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .held import Held\n\n\ntype Told = str | Held\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,160 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/open-kinds",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Nothing\": {\"type\": \"null\"}, \"Mixed\": {\"anyOf\": [{\"$ref\": \"#/$defs/Words\"}, {\"type\": \"string\"}]}, \"Words\": {\"enum\": [\"w\"]}, \"Aliased\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Words2\"}}, \"Words2\": {\"enum\": [\"w2\"]}, \"Shaped\": {\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"string\"}, \"b\": {\"type\": \"string\"}}}, \"Listed\": {\"type\": [\"array\", \"null\"], \"items\": {\"type\": \"integer\"}}, \"SetApart\": {\"enum\": [\"apart-a\", \"apart-b\"]}, \"OfApart\": {\"anyOf\": [{\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/SetApart\"}}, {\"type\": \"integer\"}, {\"type\": \"boolean\"}, {\"type\": \"string\"}, {\"type\": \"object\", \"additionalProperties\": {\"type\": \"string\"}}]}, \"SetTuple\": {\"enum\": [\"tuple-a\", \"tuple-b\"]}, \"OfTuple\": {\"anyOf\": [{\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/SetTuple\"}}, {\"type\": \"array\", \"prefixItems\": [{\"type\": \"string\"}], \"items\": false, \"minItems\": 1}]}, \"SetMap\": {\"enum\": [\"map-a\", \"map-b\"]}, \"OfMap\": {\"anyOf\": [{\"type\": \"object\", \"additionalProperties\": {\"$ref\": \"#/$defs/SetMap\"}}, {\"$ref\": \"#/$defs/Shaped\"}]}, \"SetConstants\": {\"enum\": [\"constants-a\", \"constants-b\"]}, \"OfConstants\": {\"anyOf\": [{\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/SetConstants\"}}, {\"enum\": [1, \"x\"]}]}, \"SetAny\": {\"enum\": [\"any-a\", \"any-b\"]}, \"OfAny\": {\"anyOf\": [{\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/SetAny\"}}, true]}, \"SetNull\": {\"enum\": [\"null-a\", \"null-b\"]}, \"OfNull\": {\"anyOf\": [{\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/SetNull\"}}, {\"$ref\": \"#/$defs/Nothing\"}, {\"type\": \"string\"}]}, \"SetNullable\": {\"enum\": [\"nullable-a\", \"nullable-b\"]}, \"OfNullable\": {\"anyOf\": [{\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/SetNullable\"}}, {\"$ref\": \"#/$defs/Listed\"}]}, \"SetAlias\": {\"enum\": [\"alias-a\", \"alias-b\"]}, \"OfAlias\": {\"anyOf\": [{\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/SetAlias\"}}, {\"$ref\": \"#/$defs/Aliased\"}]}, \"SetNumbers\": {\"enum\": [\"numbers-a\", \"numbers-b\"]}, \"OfNumbers\": {\"anyOf\": [{\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/SetNumbers\"}}, {\"type\": \"integer\"}, {\"type\": \"number\"}]}, \"SetStrings\": {\"enum\": [\"strings-a\", \"strings-b\"]}, \"OfStrings\": {\"anyOf\": [{\"$ref\": \"#/$defs/SetStrings\"}, {\"$ref\": \"#/$defs/Mixed\"}]}, \"SetBools\": {\"enum\": [\"bools-a\", \"bools-b\"]}, \"OfBools\": {\"anyOf\": [{\"anyOf\": [{\"$ref\": \"#/$defs/SetBools\"}, {\"type\": \"boolean\"}]}, {\"type\": \"boolean\"}]}, \"SetNumber\": {\"enum\": [\"number-a\", \"number-b\"]}, \"OfNumber\": {\"anyOf\": [{\"anyOf\": [{\"$ref\": \"#/$defs/SetNumber\"}, {\"type\": \"number\"}]}, {\"type\": \"integer\"}]}}}"
+      ]
+    ],
+    "open": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "_unrecognised.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n/** A string a type was not generated with, which no string it names is. */\ndeclare enum _Unrecognised {\n  Value = \"_unrecognised\",\n}\n\nexport type { _Unrecognised };\n"
+        },
+        {
+          "path": "aliased.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Words2 } from \"./words2.js\";\n\nexport type Aliased = Words2[];\n"
+        },
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { _Unrecognised } from \"./_unrecognised.js\";\nexport type { Aliased } from \"./aliased.js\";\nexport type { Listed } from \"./listed.js\";\nexport type { Mixed } from \"./mixed.js\";\nexport type { Nothing } from \"./nothing.js\";\nexport type { OfAlias } from \"./of-alias.js\";\nexport type { OfAny } from \"./of-any.js\";\nexport type { OfApart } from \"./of-apart.js\";\nexport type { OfBools } from \"./of-bools.js\";\nexport type { OfBoolsOption1 } from \"./of-bools-option1.js\";\nexport type { OfConstants } from \"./of-constants.js\";\nexport type { OfMap } from \"./of-map.js\";\nexport type { OfNull } from \"./of-null.js\";\nexport type { OfNullable } from \"./of-nullable.js\";\nexport type { OfNumber } from \"./of-number.js\";\nexport type { OfNumberOption1 } from \"./of-number-option1.js\";\nexport type { OfNumbers } from \"./of-numbers.js\";\nexport type { OfStrings } from \"./of-strings.js\";\nexport type { OfTuple } from \"./of-tuple.js\";\nexport type { SetAlias } from \"./set-alias.js\";\nexport type { SetAny } from \"./set-any.js\";\nexport type { SetApart } from \"./set-apart.js\";\nexport type { SetBools } from \"./set-bools.js\";\nexport type { SetConstants } from \"./set-constants.js\";\nexport type { SetMap } from \"./set-map.js\";\nexport type { SetNull } from \"./set-null.js\";\nexport type { SetNullable } from \"./set-nullable.js\";\nexport type { SetNumber } from \"./set-number.js\";\nexport type { SetNumbers } from \"./set-numbers.js\";\nexport type { SetStrings } from \"./set-strings.js\";\nexport type { SetTuple } from \"./set-tuple.js\";\nexport type { Shaped } from \"./shaped.js\";\nexport type { Words } from \"./words.js\";\nexport type { Words2 } from \"./words2.js\";\n"
+        },
+        {
+          "path": "listed.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type Listed = number[] | null;\n"
+        },
+        {
+          "path": "mixed.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Words } from \"./words.js\";\n\nexport type Mixed = Words | string;\n"
+        },
+        {
+          "path": "nothing.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type Nothing = null;\n"
+        },
+        {
+          "path": "of-alias.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Aliased } from \"./aliased.js\";\nimport type { SetAlias } from \"./set-alias.js\";\n\nexport type OfAlias = SetAlias[] | Aliased;\n"
+        },
+        {
+          "path": "of-any.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { SetAny } from \"./set-any.js\";\n\nexport type OfAny = SetAny[] | unknown;\n"
+        },
+        {
+          "path": "of-apart.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { SetApart } from \"./set-apart.js\";\n\nexport type OfApart = SetApart[] | number | boolean | string | { [key: string]: string };\n"
+        },
+        {
+          "path": "of-bools-option1.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { SetBools } from \"./set-bools.js\";\n\nexport type OfBoolsOption1 = SetBools | boolean;\n"
+        },
+        {
+          "path": "of-bools.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { OfBoolsOption1 } from \"./of-bools-option1.js\";\n\nexport type OfBools = OfBoolsOption1 | boolean;\n"
+        },
+        {
+          "path": "of-constants.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { SetConstants } from \"./set-constants.js\";\n\nexport type OfConstants = SetConstants[] | 1 | \"x\";\n"
+        },
+        {
+          "path": "of-map.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { SetMap } from \"./set-map.js\";\nimport type { Shaped } from \"./shaped.js\";\n\nexport type OfMap = { [key: string]: SetMap } | Shaped;\n"
+        },
+        {
+          "path": "of-null.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Nothing } from \"./nothing.js\";\nimport type { SetNull } from \"./set-null.js\";\n\nexport type OfNull = SetNull[] | Nothing | string;\n"
+        },
+        {
+          "path": "of-nullable.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Listed } from \"./listed.js\";\nimport type { SetNullable } from \"./set-nullable.js\";\n\nexport type OfNullable = SetNullable[] | Listed;\n"
+        },
+        {
+          "path": "of-number-option1.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { SetNumber } from \"./set-number.js\";\n\nexport type OfNumberOption1 = SetNumber | number;\n"
+        },
+        {
+          "path": "of-number.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { OfNumberOption1 } from \"./of-number-option1.js\";\n\nexport type OfNumber = OfNumberOption1 | number;\n"
+        },
+        {
+          "path": "of-numbers.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { SetNumbers } from \"./set-numbers.js\";\n\nexport type OfNumbers = SetNumbers[] | number | number;\n"
+        },
+        {
+          "path": "of-strings.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Mixed } from \"./mixed.js\";\nimport type { SetStrings } from \"./set-strings.js\";\n\nexport type OfStrings = SetStrings | Mixed;\n"
+        },
+        {
+          "path": "of-tuple.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { SetTuple } from \"./set-tuple.js\";\n\nexport type OfTuple = SetTuple[] | [string];\n"
+        },
+        {
+          "path": "set-alias.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type SetAlias = \"alias-a\" | \"alias-b\";\n"
+        },
+        {
+          "path": "set-any.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type SetAny = \"any-a\" | \"any-b\";\n"
+        },
+        {
+          "path": "set-apart.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { _Unrecognised } from \"./_unrecognised.js\";\n\nexport type SetApart = \"apart-a\" | \"apart-b\" | _Unrecognised;\n"
+        },
+        {
+          "path": "set-bools.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type SetBools = \"bools-a\" | \"bools-b\";\n"
+        },
+        {
+          "path": "set-constants.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type SetConstants = \"constants-a\" | \"constants-b\";\n"
+        },
+        {
+          "path": "set-map.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type SetMap = \"map-a\" | \"map-b\";\n"
+        },
+        {
+          "path": "set-null.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { _Unrecognised } from \"./_unrecognised.js\";\n\nexport type SetNull = \"null-a\" | \"null-b\" | _Unrecognised;\n"
+        },
+        {
+          "path": "set-nullable.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type SetNullable = \"nullable-a\" | \"nullable-b\";\n"
+        },
+        {
+          "path": "set-number.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type SetNumber = \"number-a\" | \"number-b\";\n"
+        },
+        {
+          "path": "set-numbers.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { _Unrecognised } from \"./_unrecognised.js\";\n\nexport type SetNumbers = \"numbers-a\" | \"numbers-b\" | _Unrecognised;\n"
+        },
+        {
+          "path": "set-strings.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type SetStrings = \"strings-a\" | \"strings-b\";\n"
+        },
+        {
+          "path": "set-tuple.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type SetTuple = \"tuple-a\" | \"tuple-b\";\n"
+        },
+        {
+          "path": "shaped.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface Shaped {\n  a?: string;\n  b?: string;\n}\n"
+        },
+        {
+          "path": "words.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type Words = \"w\";\n"
+        },
+        {
+          "path": "words2.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type Words2 = \"w2\";\n"
+        }
+      ]
+    }
+  }
+}
