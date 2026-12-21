@@ -11,6 +11,10 @@
 //! with the `component` feature on `wasm32-wasip2`, so each crate's
 //! component of the test answers alike.
 //!
+//! [`Timers`] reads a Worker's count of the timers it set, and says what
+//! is wrong where a step set none or left one waiting, so that a Worker's
+//! test holds an adapter to leaving no timer behind.
+//!
 //! `egress_conformance`, with the `egress` and `http` features on a wasm
 //! target, is the suite of every host that connects by itself: each egress
 //! adapter's component of the test runs the one suite, so each host is
@@ -30,6 +34,10 @@ mod egress;
 
 #[cfg(all(feature = "egress", feature = "http", target_family = "wasm"))]
 pub use egress::{HeaderBytes, egress_conformance};
+
+mod timers;
+
+pub use timers::Timers;
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod component;
