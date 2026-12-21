@@ -9,6 +9,7 @@ use crate::language::Language;
 use crate::reserved::Place;
 
 mod collision;
+mod objects;
 mod open;
 mod php;
 mod plan;
@@ -21,6 +22,7 @@ mod typescript;
 mod width;
 
 pub use collision::{Collided, Collision};
+pub use objects::objects;
 pub use open::Opened;
 use plan::{Asked, Plan};
 

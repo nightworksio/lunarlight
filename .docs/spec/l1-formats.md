@@ -389,6 +389,16 @@ others are in [L1 values](l1.md).
   `PetTagsItem`, `ShapeCircle`). `mod.rs` and `index.ts` are no type's
   file, and every other name the generator keeps for itself starts with `_`
   and a letter, which no name made from words does.
+- An untagged union whose options written in place are each an object of
+  one member that is always there, no two of one member, as serde writes an
+  enum tagged by its variants' names, names each of those after its member
+  (`Answer` and `indexer-protocol` make `AnswerIndexerProtocol`), by the
+  casing the vectors of `casing/` hold. Any other union names an option by
+  its place (`AnswerOption2`).
+- `objects` (Rust alone, for a writer of clients) answers the name a
+  language writes each object a value of a named type is one of by: itself
+  where it is a struct or a tagged union, and of a union each option, named
+  or known by its member; none where a value may be something else.
 - Two names of a schema that the language writes alike are a `Collided`,
   which holds each `Collision`: two types' in any case, or a type's and a
   file's the generator keeps; two fields' of one type; two values' of one

@@ -10,7 +10,7 @@
 #[serde(untagged)]
 pub enum Reach {
     ReachOption1(super::ReachOption1),
-    ReachOption2(super::ReachOption2),
+    ReachOnly(super::ReachOnly),
     /// A value this type was not generated with, as it came.
     Unrecognised(::serde_json::Value),
 }
@@ -23,7 +23,7 @@ impl<'de> ::serde::Deserialize<'de> for Reach {
         let value = <::serde_json::Value as ::serde::Deserialize>::deserialize(deserializer)?;
         match super::key_of::<D::Error>(&value)? {
             "all" | "none" => super::read_as(value).map(Self::ReachOption1),
-            "only" => super::read_as(value).map(Self::ReachOption2),
+            "only" => super::read_as(value).map(Self::ReachOnly),
             _ => ::std::result::Result::Ok(Self::Unrecognised(value)),
         }
     }

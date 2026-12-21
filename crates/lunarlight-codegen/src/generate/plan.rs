@@ -10,7 +10,10 @@
 //! `Item` and its place from one, an option of a union by `Option` and
 //! its place from one, a variant of a tagged union by its tag's value
 //! (`ShapeCircle`), and what a named type is where it is not null by
-//! `Value`. A closed set of strings is a type of its own too, and so is
+//! `Value`. A union whose options written in place are each an object of
+//! one member that is always there, no two of one member, as serde writes
+//! an enum tagged by its variants' names, names each of those by its member
+//! instead (`Answer` and `indexer-protocol` make `AnswerIndexerProtocol`). A closed set of strings is a type of its own too, and so is
 //! each variant of a tagged union, as a struct of its fields.
 //!
 //! A name is unique among the types, in any case, and so is the file each
@@ -58,6 +61,8 @@ pub(super) struct Asked {
 /// Every type to write, each by its place.
 pub(super) struct Plan {
     pub(super) items: Vec<Item>,
+    /// The item of each of the model's names.
+    pub(super) named: BTreeMap<String, Reference>,
     /// Each name that was taken when another wanted it, which has a number.
     pub(super) collisions: Vec<Collision>,
 }
@@ -297,6 +302,7 @@ impl Plan {
         }
         let plan = Self {
             items: planner.items,
+            named: planner.named,
             collisions: planner.collisions,
         };
         (plan, planner.sources)
@@ -532,9 +538,16 @@ impl<'m> Planner<'m> {
                 }
             }
             Shape::Untagged(options) => {
+                let keys = keyed(options);
                 let mut planned = Vec::with_capacity(options.len());
                 for (at, option) in options.iter().enumerate() {
-                    let base = format!("{name} option {}", at.saturating_add(1));
+                    let key = keys
+                        .as_ref()
+                        .and_then(|keys| keys.get(at).copied().flatten());
+                    let base = key.map_or_else(
+                        || format!("{name} option {}", at.saturating_add(1)),
+                        |key| format!("{name} {key}"),
+                    );
                     planned.push(self.planned(option, &base));
                 }
                 Body::Untagged(planned)
@@ -693,6 +706,36 @@ impl<'m> Planner<'m> {
         self.set(&item, Body::Words(words));
         Planned::Item(item)
     }
+}
+
+/// The member each of a union's `options` written in place is known by,
+/// none for one that is not written in place: the one member of an object
+/// that is always there, as serde writes an enum tagged by the names of its
+/// variants. None where an option written in place is anything else, or two
+/// are known by one member.
+pub(super) fn keyed(options: &[Type]) -> Option<Vec<Option<&str>>> {
+    let mut keys: Vec<Option<&str>> = Vec::with_capacity(options.len());
+    for option in options {
+        let key = match option {
+            Type::Inline(shape) => match shape.as_ref() {
+                Shape::Struct(Struct {
+                    fields,
+                    rest: Rest::Closed | Rest::Open,
+                }) => match fields.as_slice() {
+                    [field] if field.required => Some(field.name.as_str()),
+                    _ => return None,
+                },
+                _ => return None,
+            },
+            Type::Nullable(inner) if matches!(inner.as_ref(), Type::Inline(_)) => return None,
+            _ => None,
+        };
+        if key.is_some() && keys.contains(&key) {
+            return None;
+        }
+        keys.push(key);
+    }
+    Some(keys)
 }
 
 /// What a type written in place in `ty`, which has the name `name`, is named

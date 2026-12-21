@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use self::types::{Colour, Confused, Held, Reach, ReachOption1, ReachOption2, Shape, Told};
+use self::types::{Colour, Confused, Held, Reach, ReachOnly, ReachOption1, Shape, Told};
 
 /// The types as they are written. They are written as the generator writes
 /// them, and not as rustfmt would.
@@ -29,13 +29,10 @@ const COMPILED: [(&str, &str); 16] = [
     ("left_side.rs", include_str!("open/types/left_side.rs")),
     ("mod.rs", include_str!("open/types/mod.rs")),
     ("reach.rs", include_str!("open/types/reach.rs")),
+    ("reach_only.rs", include_str!("open/types/reach_only.rs")),
     (
         "reach_option1.rs",
         include_str!("open/types/reach_option1.rs"),
-    ),
-    (
-        "reach_option2.rs",
-        include_str!("open/types/reach_option2.rs"),
     ),
     ("right.rs", include_str!("open/types/right.rs")),
     ("right_side.rs", include_str!("open/types/right_side.rs")),
@@ -126,12 +123,12 @@ fn a_key_a_union_does_not_name_is_kept_and_one_it_does_is_read() {
         kept::<Reach>(&json!("all")).unwrap(),
         Reach::ReachOption1(ReachOption1::All)
     );
-    let only = ReachOption2 {
+    let only = ReachOnly {
         only: vec![Colour::Green, Colour::Unrecognised("blue".to_owned())],
     };
     assert_eq!(
         kept::<Reach>(&json!({"only": ["green", "blue"]})).unwrap(),
-        Reach::ReachOption2(only)
+        Reach::ReachOnly(only)
     );
     for unknown in [json!("some"), json!({"except": ["red"]})] {
         assert_eq!(

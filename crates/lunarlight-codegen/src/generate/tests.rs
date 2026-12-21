@@ -581,6 +581,7 @@ fn a_value_a_union_was_not_generated_with_is_any_in_rust() {
     };
     let plan = Plan {
         collisions: Vec::new(),
+        named: std::collections::BTreeMap::new(),
         items: vec![planned(
             "Other",
             plan::Body::Unrecognised {
@@ -620,6 +621,7 @@ fn typescript_writes_an_alias_that_names_itself_bare_as_unknown() {
     let nullable = plan::Planned::Nullable(Box::new(named(0, "A")));
     let plan = Plan {
         collisions: Vec::new(),
+        named: std::collections::BTreeMap::new(),
         items: vec![
             planned("A", plan::Body::Alias(nullable)),
             planned(
@@ -660,6 +662,7 @@ fn rust_walks_a_cycle_of_aliases_an_alias_reaches_once() {
     let list = plan::Planned::List(Box::new(named(1, "Tree")));
     let plan = Plan {
         collisions: Vec::new(),
+        named: std::collections::BTreeMap::new(),
         items: vec![
             planned("Forest", plan::Body::Alias(named(1, "Tree"))),
             planned(

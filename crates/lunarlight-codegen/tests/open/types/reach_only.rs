@@ -7,6 +7,6 @@
     ::serde::Serialize,
     ::serde::Deserialize,
 )]
-pub struct ReachOption2 {
+pub struct ReachOnly {
     pub only: ::std::vec::Vec<super::Colour>,
 }
