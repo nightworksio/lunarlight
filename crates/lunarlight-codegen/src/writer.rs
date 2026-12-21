@@ -295,7 +295,7 @@ impl Writer {
 /// The lines of `text`, each without its end: `\n`, `\r\n` or `\r`. An end
 /// at the end of the text ends its last line and starts no other, and a
 /// text with nothing in it is one empty line.
-fn lines(text: &str) -> impl Iterator<Item = &str> {
+pub(crate) fn lines(text: &str) -> impl Iterator<Item = &str> {
     let text = text
         .strip_suffix("\r\n")
         .or_else(|| text.strip_suffix(['\n', '\r']))

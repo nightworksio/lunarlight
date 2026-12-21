@@ -412,6 +412,16 @@ others are in [L1 values](l1.md).
   A value of a tag that is named is read as it or refused with the reason:
   the type beside a union carries the tags it names, in `#[_Known(…)]` in
   PHP and in the field's metadata in Python, for a reader to go by.
+- `shapes` writes PHP as phpstan's types of the arrays `json_decode` gives,
+  for a client that builds no object: one file, `Shapes.php`, whose interface
+  carries a `@phpstan-type` for each type. A field is there by its name in the
+  JSON, so no two fields and no two words are written alike, and a number is
+  `float|int`.
+- phpstan tells the shapes of a union apart by their tag only where each says
+  every member it has, so a shape leaves out what the schema allows and does
+  not name. It has no type that holds itself, so a circle of types is `mixed`
+  where a later one names an earlier. What an open type holds beside what it
+  names is `_Unrecognised`, a string no value is.
 - Rust is serde's: a struct for each object, `deny_unknown_fields` where
   it is closed and a flattened map where its other members are typed;
   `#[serde(tag = ...)]` for a tagged union, each variant a struct of its

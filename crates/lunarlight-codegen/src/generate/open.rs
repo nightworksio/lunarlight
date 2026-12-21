@@ -17,7 +17,7 @@ use std::collections::BTreeSet;
 
 use lunarlight_schema::{Model, Shape, Type};
 
-use super::plan::{Body, Item, Plan, Planned, Remaining};
+use super::plan::{Asked, Body, Item, Plan, Planned, Remaining};
 use crate::language::Language;
 
 /// Which types of a model [`Generator::open`](super::Generator::open) opens,
@@ -52,7 +52,15 @@ impl<'m> Opened<'m> {
     /// Which types of `model` are opened, the same in every language.
     #[must_use]
     pub fn of(model: &'m Model) -> Self {
-        let (plan, sources) = Plan::sourced(model, Language::Rust, "", true);
+        let (plan, sources) = Plan::sourced(
+            model,
+            Language::Rust,
+            "",
+            Asked {
+                open: true,
+                shapes: false,
+            },
+        );
         let open = |id: usize| plan.item(id).filter(|item| item.open);
         let words = sources.words.into_iter();
         let unions = sources.unions.into_iter();

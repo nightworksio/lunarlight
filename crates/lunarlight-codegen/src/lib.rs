@@ -33,7 +33,8 @@
 //!   Python. A field that may be left out is told apart from one that may
 //!   be null in each. [`Generator::open`] writes types that hold a value
 //!   the schema does not name yet, for a client released apart from its
-//!   service. Two names a language writes alike are a [`Collided`],
+//!   service, and [`Generator::shapes`] writes PHP as phpstan's types of the
+//!   arrays `json_decode` gives. Two names a language writes alike are a [`Collided`],
 //!   and [`Generator::kept`] keeps no file the language's own grammar does
 //!   not read back.
 //!

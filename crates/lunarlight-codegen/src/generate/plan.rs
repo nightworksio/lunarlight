@@ -36,6 +36,7 @@ use lunarlight_schema::{Constant, Definition, Model, Rest, Shape, Struct, Type};
 
 use super::collision::Collision;
 use super::open::{opened, told_apart};
+use super::shapes;
 use super::width::Width;
 use crate::casing::Casing;
 use crate::language::Language;
@@ -44,6 +45,15 @@ use crate::reserved::Place;
 /// The built-in names a Python dataclass the generator writes refers to,
 /// which a field of the same name would hide from the fields after it.
 const PYTHON_BUILT_INS: [&str; 7] = ["bool", "dict", "float", "int", "list", "str", "tuple"];
+
+/// How the types are asked to be written.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct Asked {
+    /// Each open where a value the schema does not say can be told apart.
+    pub(super) open: bool,
+    /// As phpstan's types of the arrays `json_decode` gives.
+    pub(super) shapes: bool,
+}
 
 /// Every type to write, each by its place.
 pub(super) struct Plan {
@@ -230,10 +240,9 @@ pub(super) struct Sources<'m> {
 
 impl Plan {
     /// The types of `model` to write in `language`, the document's type
-    /// named `root` where the model names it nothing, each type `open` where
-    /// a value it does not say can be told apart.
-    pub(super) fn new(model: &Model, language: Language, root: &str, open: bool) -> Self {
-        Self::sourced(model, language, root, open).0
+    /// named `root` where the model names it nothing, as it is `asked`.
+    pub(super) fn new(model: &Model, language: Language, root: &str, asked: Asked) -> Self {
+        Self::sourced(model, language, root, asked).0
     }
 
     /// The types of `model` as [`new`](Self::new) plans them, and where each
@@ -242,10 +251,11 @@ impl Plan {
         model: &'m Model,
         language: Language,
         root: &str,
-        open: bool,
+        asked: Asked,
     ) -> (Self, Sources<'m>) {
         let mut planner = Planner {
             language,
+            shapes: asked.shapes,
             items: Vec::new(),
             names: Vec::new(),
             named: BTreeMap::new(),
@@ -278,8 +288,12 @@ impl Plan {
             };
             planner.set(&item, body);
         }
-        if open {
+        if asked.open {
             planner.open();
+        }
+        // A shape writes a field and a word as the JSON does, by no name.
+        if asked.shapes {
+            planner.collisions.retain(|found| found.within().is_none());
         }
         let plan = Self {
             items: planner.items,
@@ -308,6 +322,8 @@ const fn reserved_stem(language: Language) -> Option<&'static str> {
 /// item of each of the model's names.
 struct Planner<'m> {
     language: Language,
+    /// Whether a name is one of phpstan's types and not a class.
+    shapes: bool,
     /// Each item, any value until it is read.
     items: Vec<Item>,
     /// Every name taken, in lower case, with what took it.
@@ -420,7 +436,10 @@ impl<'m> Planner<'m> {
         };
         // Every text named here holds a letter, so each has a word.
         let named = |text: &str| {
-            let name = self.language.spelled(&Casing::Pascal.of(text), Place::Type);
+            let mut name = self.language.spelled(&Casing::Pascal.of(text), Place::Type);
+            if self.shapes {
+                name = shapes::unreserved(name);
+            }
             let stem = stem(self.language, &name);
             (name, stem)
         };

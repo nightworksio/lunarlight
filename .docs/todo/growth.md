@@ -18,7 +18,7 @@ stack of them.
 - [x] **P9.132 `codegen`: open unions.** (agent: `lunarlight-extractor`,
       M) A union told apart by a tag, and a closed set of strings, each
       with a place for a value the client was not generated with.
-- [ ] **P9.133 `codegen`: PHP as array shapes.** (agent:
+- [x] **P9.133 `codegen`: PHP as array shapes.** (agent:
       `lunarlight-extractor`, M) A phpstan type for each type of the
       model, for a client whose values are the arrays `json_decode`
       gives.

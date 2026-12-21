@@ -14,6 +14,7 @@ mod php;
 mod plan;
 mod python;
 mod rust;
+mod shapes;
 #[cfg(test)]
 mod tests;
 mod typescript;
@@ -21,7 +22,7 @@ mod width;
 
 pub use collision::{Collided, Collision};
 pub use open::Opened;
-use plan::Plan;
+use plan::{Asked, Plan};
 
 /// The comment each file opens with, so that a reader knows where a change
 /// belongs.
@@ -63,7 +64,8 @@ pub(crate) const NAMESPACE: &str = "Types";
 ///   a tagged union, which each variant's class implements. A field that
 ///   may be left out defaults to `_Unset::Unset`, so that it is told apart
 ///   from `null`; one named apart from the JSON carries the JSON's name in
-///   `#[_Json(…)]`.
+///   `#[_Json(…)]`. Or, by [`shapes`](Self::shapes), phpstan's types of the
+///   arrays `json_decode` gives.
 /// - **Python**: a `dataclass` for each object, with `kw_only`, and a
 ///   `type` statement (Python 3.12) for the rest. A field that may be left
 ///   out defaults to `_UNSET`, so that it is told apart from `None`; one
@@ -105,6 +107,7 @@ pub struct Generator {
     namespace: Vec<String>,
     numbered: bool,
     open: bool,
+    shapes: bool,
 }
 
 impl Generator {
@@ -118,6 +121,7 @@ impl Generator {
             namespace: vec![NAMESPACE.to_owned()],
             numbered: false,
             open: false,
+            shapes: false,
         }
     }
 
@@ -193,6 +197,32 @@ impl Generator {
         Self { open: true, ..self }
     }
 
+    /// This generator, writing PHP as phpstan's types of the arrays
+    /// `json_decode` makes of the JSON, for a client that hands those on and
+    /// builds no object of them: one file, `Shapes.php`, whose interface
+    /// carries a `@phpstan-type` for each type, for a class to take with
+    /// `@phpstan-import-type`. The other languages write what they do
+    /// without it.
+    ///
+    /// - An object is `array{…}` by the names the JSON has, a field that may
+    ///   be left out with `?`. A member the schema allows and does not name is
+    ///   no part of it, since phpstan tells the shapes of a union apart by
+    ///   their tag only where each is whole.
+    /// - A closed set of strings is a union of them, and a union is one of
+    ///   its shapes. A number is `float|int`, as `json_decode` reads one.
+    /// - What an [`open`](Self::open) type holds beside what it names has the
+    ///   type `_Unrecognised`, a string no value is, so that a comparison with
+    ///   one that is named leaves it out and a `match` needs its `default`.
+    /// - phpstan has no type that holds itself: where types name one another
+    ///   in a circle, it is `mixed` where it closes.
+    #[must_use]
+    pub fn shapes(self) -> Self {
+        Self {
+            shapes: true,
+            ..self
+        }
+    }
+
     /// The language it writes.
     #[must_use]
     pub const fn language(&self) -> Language {
@@ -207,13 +237,18 @@ impl Generator {
     /// with every such two, unless this generator is
     /// [`numbered`](Self::numbered).
     pub fn files(&self, model: &Model) -> Result<Vec<File>, Collided> {
-        let plan = Plan::new(model, self.language, &self.root, self.open);
+        let asked = Asked {
+            open: self.open,
+            shapes: self.shapes && self.language == Language::Php,
+        };
+        let plan = Plan::new(model, self.language, &self.root, asked);
         if !self.numbered && !plan.collisions.is_empty() {
             return Err(Collided::new(plan.collisions));
         }
         let mut files = match self.language {
             Language::Rust => rust::files(&plan),
             Language::TypeScript => typescript::files(&plan),
+            Language::Php if asked.shapes => shapes::files(&plan, &self.namespace.join("\\")),
             Language::Php => php::files(&plan, &self.namespace.join("\\")),
             Language::Python => python::files(&plan),
         };

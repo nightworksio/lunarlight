@@ -31,12 +31,13 @@
 //!   `blank`, `indent` or `dedent`, with `null`. `expect` is
 //!   `{ "ok": { "text" } }`, what was written.
 //! - `generate/<language>/…`: `input` is `{ "language", "documents" }`,
-//!   with `entry`, `root`, `namespace`, `numbered` and `open`. `documents` is a list of
-//!   `[name, text]` pairs, the schema's documents as `lunarlight-schema`'s
-//!   vectors give them, read from `entry`, or from the first where it is
-//!   left out; `root` and `namespace` are the generator's, its own where
-//!   they are left out. `numbered` has it number a name taken twice, and
-//!   `open` write open types, each `false` where it is left out. `expect`
+//!   with `entry`, `root`, `namespace`, `numbered`, `open` and `shapes`. `documents`
+//!   is a list of `[name, text]` pairs, the schema's documents as
+//!   `lunarlight-schema`'s vectors give them, read from `entry`, or from the
+//!   first where it is left out; `root` and `namespace` are the generator's,
+//!   its own where they are left out. `numbered` has it number a name taken
+//!   twice, `open` write open types, and `shapes` write PHP as phpstan's types
+//!   of arrays, each `false` where it is left out. `expect`
 //!   is `{ "ok": { "files": [...] } }`, each file `{ "path", "text" }`, in
 //!   the order of their paths, each read back by its language's grammar, or
 //!   `{ "error": "collided" }` where two names are written alike.
@@ -118,11 +119,13 @@ mod runner {
         #[serde(default)]
         namespace: Option<String>,
         #[serde(default)]
-        numbered: bool,
+        numbered: Option<bool>,
         #[serde(default)]
-        collisions: bool,
+        collisions: Option<bool>,
         #[serde(default)]
-        open: bool,
+        open: Option<bool>,
+        #[serde(default)]
+        shapes: Option<bool>,
     }
 
     fn language(name: &str) -> Language {
@@ -212,15 +215,20 @@ mod runner {
         if let Some(namespace) = &input.namespace {
             generator = generator.namespace(namespace);
         }
-        if input.numbered {
+        if input.numbered == Some(true) {
             generator = generator.numbered();
         }
-        if input.open {
+        if input.open == Some(true) {
             generator = generator.open();
+        }
+        if input.shapes == Some(true) {
+            generator = generator.shapes();
         }
         let kept = match generator.kept(&model, grammar(generator.language())) {
             Ok(kept) => kept,
-            Err(Unkept::Collided(collided)) if input.collisions => return told(&collided),
+            Err(Unkept::Collided(collided)) if input.collisions == Some(true) => {
+                return told(&collided);
+            }
             Err(Unkept::Collided(collided)) => return json!({ "error": collided.kind() }),
             Err(unread) => panic!("{unread}"),
         };

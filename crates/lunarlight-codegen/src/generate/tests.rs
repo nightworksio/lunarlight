@@ -865,3 +865,14 @@ fn what_is_opened_is_asked_of_the_parts_of_the_model() {
         ]
     );
 }
+
+#[test]
+fn a_language_with_no_shapes_of_its_own_writes_what_it_does_without_them() {
+    let text =
+        r#"{"type":"object","properties":{"id":{"type":"string"}},"additionalProperties":false}"#;
+    for language in [Language::Rust, Language::TypeScript, Language::Python] {
+        let plain = files(language, text);
+        let shapes = Generator::new(language).numbered().shapes();
+        assert_eq!(shapes.files(&model(text)), Ok(plain));
+    }
+}
