@@ -254,3 +254,16 @@ fn a_stream_alone_keeps_its_own_transcript() {
         "a write nobody waits for is not made"
     );
 }
+
+#[test]
+fn an_answer_never_read_is_left_and_named_by_its_text() {
+    let stream = ScriptedStream::default()
+        .answers("220 mail.example\r\n")
+        .ahead("250 ok\r\n");
+    assert_eq!(
+        stream.finish().unwrap_err().to_string(),
+        "what was asked is not what was scripted\n\
+         - scripted, and not asked: S: 220 mail.example\n\
+         - scripted, and not asked: S: 250 ok"
+    );
+}
