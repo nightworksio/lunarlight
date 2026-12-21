@@ -1,7 +1,7 @@
 use super::*;
 
 fn text(value: &str, old: Option<ScalarStyle>) -> String {
-    scalar(Scalar::Text(value), old, false)
+    scalar(Scalar::Text(value), old, false, Quoting::Core)
 }
 
 #[test]
@@ -44,9 +44,10 @@ fn text_a_reader_would_take_for_something_else_is_quoted() {
 
 #[test]
 fn in_a_flow_collection_its_punctuation_is_quoted() {
-    assert_eq!(scalar(Scalar::Text("a,b"), None, true), "'a,b'");
-    assert_eq!(scalar(Scalar::Text("a:b"), None, true), "'a:b'");
-    assert_eq!(scalar(Scalar::Text("a,b"), None, false), "a,b");
+    let written = |value, flow| scalar(Scalar::Text(value), None, flow, Quoting::Core);
+    assert_eq!(written("a,b", true), "'a,b'");
+    assert_eq!(written("a:b", true), "'a:b'");
+    assert_eq!(written("a,b", false), "a,b");
 }
 
 #[test]
@@ -64,11 +65,37 @@ fn what_does_not_stand_as_itself_is_escaped_in_double_quotes() {
 
 #[test]
 fn a_key_is_plain_unless_it_would_read_otherwise() {
+    let key = |name| key(name, Quoting::Core);
     assert_eq!(key("name"), "name");
     assert_eq!(key("<<"), "'<<'");
     assert_eq!(key("true"), "'true'");
+    assert_eq!(key("on"), "on");
     assert_eq!(key(""), "''");
     assert_eq!(key("a\u{1}"), "\"a\\x01\"");
+}
+
+#[test]
+fn what_yaml_1_1_reads_as_a_type_is_quoted_where_it_is_asked() {
+    let quoted = |value| scalar(Scalar::Text(value), None, false, Quoting::Yaml11);
+    for value in ["no", "1:30", "2001-12-14", "=", "true", "12"] {
+        assert_eq!(quoted(value), format!("'{value}'"));
+        assert_eq!(key(value, Quoting::Yaml11), format!("'{value}'"));
+    }
+    assert_eq!(quoted("nope"), "nope");
+    assert_eq!(key("nope", Quoting::Yaml11), "nope");
+    let typed = |value, quoting| scalar(value, None, false, quoting);
+    for value in [Scalar::Null, Scalar::Bool(false), Scalar::Integer(-7)] {
+        assert_eq!(
+            typed(value, Quoting::Yaml11),
+            typed(value, Quoting::Core),
+            "a value of a type is written as both readers read it"
+        );
+    }
+    let double = Some(ScalarStyle::DoubleQuoted);
+    assert_eq!(
+        scalar(Scalar::Text("no"), double, false, Quoting::Yaml11),
+        "\"no\""
+    );
 }
 
 #[test]

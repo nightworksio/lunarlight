@@ -87,6 +87,31 @@ fn a_plain_value_is_quoted_where_it_would_read_as_something_else() {
 }
 
 #[test]
+fn a_text_yaml_1_1_reads_as_a_type_is_quoted_where_it_is_asked() {
+    let options = Options::new().quoting(Quoting::Yaml11);
+    let written = |text: &str, path: &[&str], value| put(text, path, value, &options).unwrap();
+    let no = Scalar::Text("no");
+    assert_eq!(written("a: yes\n", &["a"], no), "a: 'no'\n");
+    assert_eq!(
+        written("a: no # x\n", &["a"], no),
+        "a: 'no' # x\n",
+        "a plain `no` says no text to a reader of YAML 1.1"
+    );
+    for same in ["a: 'no'\n", "a: \"no\"\n", "a: |-\n  no\n"] {
+        assert_eq!(written(same, &["a"], no), same);
+    }
+    assert_eq!(
+        written("a: b\n", &["a"], Scalar::Text("b")),
+        "a: b\n",
+        "a plain text of both readers says what it says"
+    );
+    assert_eq!(written("a: b\n", &["on"], no), "a: b\n'on': 'no'\n");
+    assert_eq!(written("a: b\n", &["a"], Scalar::Bool(false)), "a: false\n");
+    assert_eq!(written("a: >\n  b\n", &["a"], no), "a: >-\n  no\n");
+    assert_eq!(set_in("a: b\n", "a", no).unwrap(), "a: no\n");
+}
+
+#[test]
 fn a_typed_value_is_written_plainly_whatever_was_there() {
     assert_eq!(
         set_in("a: 'x'\n", "a", Scalar::Integer(-8)).unwrap(),
@@ -222,7 +247,7 @@ fn a_block_scalar_is_replaced_and_the_blank_lines_after_it_stay() {
     let text = "a: >\n  one\n  two\n\n# next\nb: 1\n";
     assert_eq!(
         set_in(text, "a", Scalar::Text("three")).unwrap(),
-        "a: three\n\n# next\nb: 1\n"
+        "a: >-\n  three\n\n# next\nb: 1\n"
     );
 }
 

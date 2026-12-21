@@ -1,8 +1,11 @@
+use lunarlight_testkit::Seeded;
+
 use crate::edit::{Scalar, set};
 use crate::{Options, read};
 
 /// `text` with the value at `path`, keys and indexes split at `.`, set to
-/// `value`, the empty path naming the document's own value, after checking that what is written reads back as `value`.
+/// `value`, after checking that what is written reads back as `value`. The
+/// empty path names the document's own value.
 fn written(text: &str, path: &str, value: &str) -> String {
     let steps: Vec<&str> = path.split('.').filter(|step| !step.is_empty()).collect();
     let written = set(text, &steps, Scalar::Text(value), &Options::new())
@@ -143,11 +146,116 @@ fn a_text_a_block_cannot_hold_there_is_written_as_any_other_is() {
 }
 
 #[test]
-fn a_folded_block_is_written_over_as_before() {
-    assert_eq!(written("a: >\n  x\nb: 1\n", "a", "y"), "a: y\nb: 1\n");
+fn a_text_written_over_a_folded_block_stays_one_at_its_column() {
+    let text = "title: >\n    one two\n    three\nx: y\n";
+    assert_eq!(
+        written(text, "title", "een twee drie"),
+        "title: >-\n    een twee drie\nx: y\n"
+    );
+    assert_eq!(
+        written(text, "title", "een twee drie\n"),
+        "title: >\n    een twee drie\nx: y\n"
+    );
+    assert_eq!(
+        written("a: >-  # kept\n  x\n\nb: 1\n", "a", "y"),
+        "a: >-  # kept\n  y\n\nb: 1\n"
+    );
+    assert_eq!(written("a: >\n  x\n", "a", "y\n\n"), "a: >+\n  y\n\n");
+    assert_eq!(written("a: >\n  x\nb: 1\n", "a", "\n"), "a: >+\n\nb: 1\n");
+    assert_eq!(written("a: >\n  x\nb: 1\n", "a", ""), "a: >-\nb: 1\n");
+}
+
+#[test]
+fn a_folded_block_has_an_empty_line_more_for_each_line_end_it_would_join() {
+    let text = "a: >\n  x\nb: 1\n";
+    assert_eq!(
+        written(text, "a", "c\nd\n\ne\n"),
+        "a: >\n  c\n\n  d\n\n\n  e\nb: 1\n"
+    );
+    assert_eq!(
+        written(text, "a", "\n\nc\nd"),
+        "a: >-\n\n\n  c\n\n  d\nb: 1\n",
+        "the line ends before the first line are read as they are"
+    );
+}
+
+#[test]
+fn a_folded_block_has_the_line_ends_around_a_line_that_starts_with_white_space_as_they_are() {
+    let text = "a: >\n  x\nb: 1\n";
+    assert_eq!(
+        written(text, "a", "c\n  d\n\n\te\n\nf\ng\n"),
+        "a: >\n  c\n    d\n\n  \te\n\n  f\n\n  g\nb: 1\n"
+    );
+    assert_eq!(
+        written(text, "a", " c\nd"),
+        "a: >2-\n   c\n  d\nb: 1\n",
+        "a first line that starts with a space names the indentation"
+    );
+    assert_eq!(written(text, "a", "\tc\nd"), "a: >2-\n  \tc\n  d\nb: 1\n");
+}
+
+#[test]
+fn a_text_a_folded_block_cannot_hold_there_is_written_as_any_other_is() {
+    let text = "a: >\n  x\nb: 1\n";
+    assert_eq!(written(text, "a", "y\r\n"), "a: \"y\\r\\n\"\nb: 1\n");
+    assert_eq!(written(">\n  x\n", "", "y"), "y\n");
+    let text = "a: >\n  x\n\nb: 1\n";
+    assert_eq!(written(text, "a", "y\n\n"), "a: \"y\\n\\n\"\n\nb: 1\n");
+}
+
+/// Every text reads back as itself from the block that holds it, and no
+/// value after the block changes.
+#[test]
+fn a_text_of_any_lines_reads_back_from_its_block() {
+    const PIECES: [&str; 13] = [
+        "word",
+        "two words",
+        " ",
+        "  ",
+        "\t",
+        "\n",
+        "\n",
+        "\n\n",
+        "é",
+        "# x",
+        "- a: ",
+        "...",
+        "'\"",
+    ];
+    // Each block with its path and what stands before and after it.
+    let texts = [
+        ("a: MARK\n  x y\n\n  z\nb: 1\n", "a", "a: ", "\nb: 1\n"),
+        ("- 1\n- MARK # c\n    x\n", "1", "- 1\n- ", "\n"),
+        (
+            "a:\n  b: MARK2\n     x\n  c: 2",
+            "a.b",
+            "a:\n  b: ",
+            "\n  c: 2",
+        ),
+        (
+            "a:\r\n- b: MARK-\r\n    x\r\n- c",
+            "a.0.b",
+            "a:\r\n- b: ",
+            "\r\n- c",
+        ),
+    ];
+    let mut seeded = Seeded::new(41);
+    for mark in ["|", ">"] {
+        for _ in 0..4000 {
+            let value: String = (0..seeded.below(9))
+                .map(|_| PIECES[seeded.below(PIECES.len())])
+                .collect();
+            let (text, path, before, after) = texts[seeded.below(texts.len())];
+            let text = text.replace("MARK", mark);
+            let written = written(&text, path, &value);
+            let start = format!("{before}{mark}");
+            assert!(written.starts_with(&start), "{value:?} in {written:?}");
+            assert!(written.ends_with(after), "{value:?} in {written:?}");
+        }
+    }
 }
 
 #[test]
 fn a_tab_after_the_margin_is_part_of_a_line() {
-    assert_eq!(written("a: |\n  x\n", "a", "\ty\n"), "a: |\n  \ty\n");
+    assert_eq!(written("a: |\n  x\n", "a", "\ty\n"), "a: |2\n  \ty\n");
 }

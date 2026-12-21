@@ -25,15 +25,23 @@
 //! ends with. A value that already says what the new one says, however it
 //! is written, is left as it is.
 //!
-//! A text written over a literal block is a literal block where one can
-//! hold it there: its lines at the column the old ones stood at, the
-//! comment after its `|` kept, and the chomping indicator the one that says
-//! how the text ends. Where none can, it is written as a text over any
-//! other scalar is, in double quotes where it holds a line end. A folded
-//! block, a `>` and its lines, is written over as any other scalar is: it
-//! joins its lines with spaces, so a text in it would need each of its line
-//! ends written twice, and a line that starts with a space keeps the ends
-//! around it, which a writer gets wrong more easily than a reader sees.
+//! A text written over a block, a `|` or a `>` and its lines, is a block of
+//! the same mark where one can hold it there: its lines at the column the
+//! old ones stood at, the comment after its mark kept, and the chomping
+//! indicator the one that says how the text ends. Where none can, it is
+//! written as a text over any other scalar is, in double quotes where it
+//! holds a line end.
+//!
+//! A folded block, after `>`, joins its lines with spaces, so a line end of
+//! the text is written as an empty line more, but for one beside a line
+//! that starts with white space, which such a block keeps as it is. Each
+//! line of the text is one line of the block, however long: where the
+//! author would break it is not guessed at.
+//!
+//! A text is quoted where the core schema of YAML 1.2 would read it as
+//! anything else, and, with [`Quoting::Yaml11`], where YAML 1.1 would. A
+//! plain `no` does not say the text `no` to a reader of YAML 1.1, so with
+//! that quoting it is quoted when it is set to `no`.
 //!
 //! Where [`Options::tags`](crate::Options::tags) takes tags, a tagged
 //! scalar is read, and a value set over it takes the place of its tag too:
@@ -45,7 +53,7 @@ use saphyr_parser::{Event, Parser, ScalarStyle};
 use crate::document::Held;
 use crate::offsets::Offsets;
 use crate::read::{held, own};
-use crate::{Error, Kind, Options, read};
+use crate::{Error, Kind, Options, Quoting, read};
 
 mod block;
 mod spell;
@@ -141,16 +149,19 @@ fn edit(
                 step: STEP,
                 end: text.len(),
             };
-            added(text, &place, path, value)
+            added(text, &place, path, value, options.quoting)
         }
         Err(error) => return Err(error),
         Ok(_) => match walk(text, path).map_err(|(kind, at)| Error::new(kind, text, at))? {
-            Found::Scalar(scalar) => replaced(text, &scalar, value)?,
+            Found::Scalar(scalar) => replaced(text, &scalar, value, options.quoting)?,
             Found::Missing {
                 depth,
                 place: Some(place),
                 ..
-            } if adds => added(text, &place, path.get(depth..).unwrap_or_default(), value),
+            } if adds => {
+                let rest = path.get(depth..).unwrap_or_default();
+                added(text, &place, rest, value, options.quoting)
+            }
             Found::Missing {
                 place: None,
                 mapping: true,
@@ -206,7 +217,7 @@ struct Target {
     /// The column of what holds it, which a block's indentation indicator
     /// counts from: a block mapping's keys, or the `-` of a block
     /// sequence's item where the `-` is on the scalar's line. None where
-    /// neither is. Only a literal block reads it, which no flow collection
+    /// neither is. Only a block reads it, which no flow collection
     /// holds, so what a flow collection's says is never read.
     holder: Option<usize>,
 }
@@ -568,19 +579,25 @@ fn after_line(text: &str, end: usize) -> usize {
 /// place after: one whose key has no `:` after it, as `? a` and `{a}` are
 /// written, or one that stands at the start of a line, as the value of a
 /// document that says nothing does.
-fn replaced(text: &str, target: &Target, value: Scalar<'_>) -> Result<String, Error> {
-    if says(target, value) {
+fn replaced(
+    text: &str,
+    target: &Target,
+    value: Scalar<'_>,
+    quoting: Quoting,
+) -> Result<String, Error> {
+    if says(target, value, quoting) {
         return Ok(text.to_owned());
     }
-    // A literal block takes a text as a block where one can hold it.
-    if let (ScalarStyle::Literal, Scalar::Text(new)) = (target.style, value)
-        && let Some((end, block)) = block::literal(text, target, new)
+    // A block takes a text as a block where one can hold it.
+    if let Scalar::Text(new) = value
+        && let Some(mark) = block::Mark::of(target.style)
+        && let Some((end, block)) = block::written(text, target, mark, new)
     {
         let before = text.get(..target.start).unwrap_or_default();
         let after = text.get(end..).unwrap_or_default();
         return Ok(format!("{before}{block}{after}"));
     }
-    let spelled = spell::scalar(value, Some(target.style), target.flow);
+    let spelled = spell::scalar(value, Some(target.style), target.flow, quoting);
     let nothing = target.text.is_empty() && target.style == ScalarStyle::Plain && !target.tagged;
     let (start, end, spelled) = if nothing {
         // The parser places a value of a mapping written as nothing at its
@@ -647,8 +664,9 @@ fn after_dash(text: &str, start: usize) -> Option<usize> {
     Some(line.saturating_add(dash).saturating_add(1))
 }
 
-/// Whether the target already says what `value` says.
-fn says(target: &Target, value: Scalar<'_>) -> bool {
+/// Whether the target already says what `value` says, a text to the readers
+/// `quoting` names.
+fn says(target: &Target, value: Scalar<'_>, quoting: Quoting) -> bool {
     if target.tagged {
         // A tag says something of the value the new one does not.
         return false;
@@ -658,7 +676,9 @@ fn says(target: &Target, value: Scalar<'_>) -> bool {
         (Ok(Held::Null), Scalar::Null) => true,
         (Ok(Held::Bool(old)), Scalar::Bool(new)) => old == new,
         (Ok(Held::Integer(old)), Scalar::Integer(new)) => old == new,
-        (Ok(Held::String(old, ..)), Scalar::Text(new)) => &*old == new,
+        (Ok(Held::String(old, ..)), Scalar::Text(new)) => {
+            &*old == new && (target.style != ScalarStyle::Plain || spell::is_text(new, quoting))
+        }
         _ => false,
     }
 }
@@ -674,7 +694,7 @@ fn says(target: &Target, value: Scalar<'_>) -> bool {
 /// lines, or where the block has no other line. Where ending the line would
 /// make it one more, it holds nothing the text says, and the keys take its
 /// place. A tab may be a block's text, and is never taken away.
-fn added(text: &str, place: &Place, path: &[&str], value: Scalar<'_>) -> String {
+fn added(text: &str, place: &Place, path: &[&str], value: Scalar<'_>, quoting: Quoting) -> String {
     let end = line_end(text);
     let mut at = after_line(text, place.end);
     let after = text.get(at..).unwrap_or_default();
@@ -695,11 +715,11 @@ fn added(text: &str, place: &Place, path: &[&str], value: Scalar<'_>) -> String 
     let mut indent = place.column;
     for (number, name) in path.iter().enumerate() {
         lines.push_str(&" ".repeat(indent));
-        lines.push_str(&spell::key(name));
+        lines.push_str(&spell::key(name, quoting));
         lines.push(':');
         if number.saturating_add(1) == path.len() {
             lines.push(' ');
-            lines.push_str(&spell::scalar(value, None, false));
+            lines.push_str(&spell::scalar(value, None, false, quoting));
         }
         lines.push_str(end);
         indent = indent.saturating_add(place.step);
