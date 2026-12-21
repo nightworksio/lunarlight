@@ -1,0 +1,35 @@
+{
+  "component": "codegen",
+  "case": "generate/php/named-or-null",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Maybe\": {\"enum\": [\"yes\", null]}, \"Owner\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}, \"required\": [\"id\"]}, {\"type\": \"null\"}]}, \"Many\": {\"type\": [\"array\", \"null\"], \"items\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}, \"required\": []}}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "ManyItem.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class ManyItem\n{\n    public function __construct(\n        public string|_Unset $id = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "MaybeValue.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum MaybeValue: string\n{\n    case Yes = 'yes';\n}\n"
+        },
+        {
+          "path": "OwnerValue.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class OwnerValue\n{\n    public function __construct(\n        public string $id,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Unset.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The value of a field that is left out, which no JSON value is. */\nenum _Unset\n{\n    case Unset;\n}\n"
+        }
+      ]
+    }
+  }
+}

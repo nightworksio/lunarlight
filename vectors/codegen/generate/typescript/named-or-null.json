@@ -1,0 +1,47 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/named-or-null",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Maybe\": {\"enum\": [\"yes\", null]}, \"Owner\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}, \"required\": [\"id\"]}, {\"type\": \"null\"}]}, \"Many\": {\"type\": [\"array\", \"null\"], \"items\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}, \"required\": []}}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Many } from \"./many.js\";\nexport type { ManyItem } from \"./many-item.js\";\nexport type { Maybe } from \"./maybe.js\";\nexport type { MaybeValue } from \"./maybe-value.js\";\nexport type { Owner } from \"./owner.js\";\nexport type { OwnerValue } from \"./owner-value.js\";\n"
+        },
+        {
+          "path": "many-item.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface ManyItem {\n  id?: string;\n}\n"
+        },
+        {
+          "path": "many.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { ManyItem } from \"./many-item.js\";\n\nexport type Many = ManyItem[] | null;\n"
+        },
+        {
+          "path": "maybe-value.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type MaybeValue = \"yes\";\n"
+        },
+        {
+          "path": "maybe.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { MaybeValue } from \"./maybe-value.js\";\n\nexport type Maybe = MaybeValue | null;\n"
+        },
+        {
+          "path": "owner-value.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface OwnerValue {\n  id: string;\n}\n"
+        },
+        {
+          "path": "owner.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { OwnerValue } from \"./owner-value.js\";\n\nexport type Owner = OwnerValue | null;\n"
+        }
+      ]
+    }
+  }
+}
