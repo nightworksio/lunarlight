@@ -208,9 +208,13 @@ export const compared = (one: Colour): boolean => one === 'blue';
 });
 
 test.each(['rust', 'typescript', 'python'] as const)('%s has no shapes of its own', (language) => {
-    const plain = new Generator(language, { numbered: true }).files(model(EVERY));
-    const shapes = new Generator(language, { numbered: true, shapes: true });
-    expect(shapes.files(model(EVERY))).toEqual(plain);
+    // A name phpstan keeps for itself is kept clear of it only in a shape.
+    const kept = JSON.stringify({ $defs: { Number: { type: 'string' } } });
+    for (const schema of [EVERY, kept]) {
+        const plain = new Generator(language, { numbered: true }).files(model(schema));
+        const shapes = new Generator(language, { numbered: true, shapes: true });
+        expect(shapes.files(model(schema))).toEqual(plain);
+    }
 });
 
 describe.each(['typescript', 'php', 'python'] as const)('every file %s writes', (language) => {

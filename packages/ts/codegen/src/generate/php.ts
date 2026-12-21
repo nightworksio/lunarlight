@@ -412,12 +412,14 @@ function quoted(text: string): string {
  */
 export function documented(text: string): string {
     const written = quoted(text);
-    if (!written.startsWith("'")) {
-        return written.replaceAll(String.raw`\$`, '$').replaceAll('*/', String.raw`*\x2F`);
+    const [opening] = written;
+    const ended = String.raw`*\x2F`;
+    if (opening !== "'") {
+        return written.replaceAll(String.raw`\$`, '$').replaceAll('*/', ended);
     }
     if (!text.includes('*/')) {
         return written;
     }
     const escaped = text.replaceAll('\\', String.raw`\\`).replaceAll('"', String.raw`\"`);
-    return `"${escaped.replaceAll('*/', String.raw`*\x2F`)}"`;
+    return '"' + escaped.replaceAll('*/', ended) + '"';
 }

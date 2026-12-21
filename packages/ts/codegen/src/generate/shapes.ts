@@ -27,14 +27,14 @@ const NUMBER = 'float|int';
  * The names, in lower case, no type can have beside those PHP keeps: what phpstan reads as a type of
  * its own, and the interface.
  */
-const TAKEN = ['boolean', 'double', 'integer', 'noreturn', 'number', 'scalar', 'shapes'];
+const TAKEN = new Set(['boolean', 'double', 'integer', 'noreturn', 'number', 'scalar', 'shapes']);
 
 /**
  * `name` as the name of one of phpstan's types: with `_` after it where it is one that is taken, as
  * a word PHP reserves has.
  */
 export function unreserved(name: string): string {
-    return TAKEN.includes(lower(name)) ? `${name}_` : name;
+    return TAKEN.has(lower(name)) ? `${name}_` : name;
 }
 
 /** The one file of `plan`, in `namespace`. */
@@ -169,10 +169,10 @@ function array(lines: readonly string[]): string {
  * makes a key's string of digits, and otherwise as a string.
  */
 function key(name: string): string {
-    return /^[A-Za-z_][A-Za-z0-9_]*$/u.test(name) || whole(name) ? name : documented(name);
+    return /^[A-Za-z_]\w*$/u.test(name) || whole(name) ? name : documented(name);
 }
 
 /** Whether PHP keeps the key `name` as an integer: one of 64 bits, written as PHP writes it. */
 function whole(name: string): boolean {
-    return /^-?[0-9]{1,19}$/u.test(name) && String(BigInt.asIntN(64, BigInt(name))) === name;
+    return /^-?\d{1,19}$/u.test(name) && String(BigInt.asIntN(64, BigInt(name))) === name;
 }
