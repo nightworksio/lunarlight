@@ -1,0 +1,6 @@
+# OpenSSF Scorecard's vulnerability check runs osv-scanner, which reads this
+# file beside Cargo.lock. It ignores exactly the advisories deny.toml ignores,
+# each for the reason given there; test_advisories.py holds the two lists equal.
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+reason = "deny.toml ignores it and states why"

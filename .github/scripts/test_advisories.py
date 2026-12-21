@@ -145,5 +145,22 @@ class OnlyHere(unittest.TestCase):
                           if name != "advisories.sh" and "cargo deny" not in line], [])
 
 
+class Scorecard(unittest.TestCase):
+    """OpenSSF Scorecard reads the repository through the archive GitHub
+    serves, and its vulnerability check runs osv-scanner over it."""
+
+    def test_the_archive_holds_the_workflows_the_fuzz_targets_and_the_security_policy(self):
+        ignored = [line.split()[0] for line in (ROOT / ".gitattributes").read_text().splitlines()
+                   if line.strip().endswith("export-ignore")]
+        for path in ["/.github", "/fuzz", "/SECURITY.md"]:
+            with self.subTest(path=path):
+                self.assertNotIn(path, ignored)
+
+    def test_osv_scanner_ignores_exactly_what_deny_toml_ignores(self):
+        def advisories(name: str) -> list[str]:
+            return sorted(re.findall(r"RUSTSEC-[0-9]+-[0-9]+", (ROOT / name).read_text()))
+        self.assertEqual(advisories("osv-scanner.toml"), advisories("deny.toml"))
+
+
 if __name__ == "__main__":
     unittest.main()
