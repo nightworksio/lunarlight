@@ -78,8 +78,9 @@ export interface Bumps {
     /**
      * How many entries of the block and sentences of the text name a package `updates` does not
      * hold: an entry with no name, an entry or a sentence whose name is no package's, a second name
-     * in one entry, a name outside every entry, and every entry, sentence or title past
-     * {@link MOST_UPDATES}. Each entry and each line counts once.
+     * in one entry, a name outside every entry, a package only a line in no sentence's form names,
+     * and every entry, sentence or title past {@link MOST_UPDATES}. Each entry, each line and each
+     * package so named counts once.
      */
     readonly leftOut: number;
 }
@@ -160,7 +161,7 @@ type Open = Omit<Entry, 'name'> & { name: string | undefined };
 /** What the subject of a message is. */
 type Subject = { readonly kind: 'single'; readonly bump: Bump } | Group | { readonly kind: 'list' };
 
-/** A group a subject or a line of the body names, and how many updates it says it holds. */
+/** The group a subject names, and how many updates it says it holds. */
 interface Group {
     readonly kind: 'group';
     readonly group: string;
@@ -196,7 +197,7 @@ export function readBumps(message: string): Bumps | undefined {
         return undefined;
     }
     const [subject, ...body] = linesOf(message);
-    const { texts, unread, entries, leftOut: notKept, declared } = bodyOf(body);
+    const { texts, unread, entries, leftOut: notKept, declared, named: listed } = bodyOf(body);
     let leftOut = notKept;
     const read = subjectOf(subject, texts, unread, entries);
     if (read === undefined) {
@@ -230,6 +231,8 @@ export function readBumps(message: string): Bumps | undefined {
             evidence: 'text',
         });
     }
+    const held = new Set(updates.map(({ bump }) => folded(bump.package)));
+    leftOut += [...listed].filter((name) => !held.has(name)).length;
     // A message of which nothing is kept is none, whatever it leaves out, so that a caller that lets
     // through what it reads lets nothing through it could not read.
     if (updates.length === 0) {
@@ -255,6 +258,8 @@ interface Body {
     readonly leftOut: number;
     /** The greatest number of updates a group's line says there are. */
     readonly declared: number | undefined;
+    /** The packages the lines that are no sentence name, each as {@link folded} writes it. */
+    readonly named: ReadonlySet<string>;
 }
 
 /** The bumps of the lines after the subject, each once, and the entries of every block. */
@@ -264,9 +269,17 @@ function bodyOf(lines: readonly string[]): Body {
     const entries: Entry[] = [];
     let leftOut = 0;
     let declared: number | undefined;
+    const named = new Set<string>();
+    // Whether the line before is one of a `Bumps` sentence that goes on, as a message whose lines
+    // are wrapped writes it.
+    let goesOn = false;
     let at = 0;
     const next = (): string | undefined => lines[at++];
     for (let line = next(); line !== undefined; line = next()) {
+        const names = namedBy(line, goesOn);
+        goesOn =
+            !trimmedWhiteEnd(line).endsWith('.') &&
+            (starts(line, 'bumps ') || (goesOn && continues(line)));
         const after = lines[at];
         if (
             trimmedWhiteEnd(line) === '---' &&
@@ -279,11 +292,17 @@ function bodyOf(lines: readonly string[]): Body {
             continue;
         }
         const said = sentence(line);
-        if (said === undefined) {
-            // A block's name outside every block, after a line that ended one early (a blank, a
-            // comment, a tab, a lone `-`), is a package no entry holds.
-            leftOut += namesAPackage(line) ? 1 : 0;
+        // A block's name outside every block, after a line that ended one early (a blank, a
+        // comment, a tab, a lone `-`), is a package no entry holds.
+        if (said === undefined && namesAPackage(line)) {
+            leftOut += 1;
+            continue;
+        }
+        if (said === undefined || (said.kind === 'unread' && names.length > 1)) {
             declared = greatest(declared, declaredBy(line));
+            for (const name of names) {
+                named.add(folded(name));
+            }
             continue;
         }
         if (said.kind === 'unread') {
@@ -295,7 +314,45 @@ function bodyOf(lines: readonly string[]): Body {
             leftOut += kept(texts, bump);
         }
     }
-    return { texts, unread, entries, leftOut, declared };
+    return { texts, unread, entries, leftOut, declared, named };
+}
+
+/**
+ * Whether `line` goes on with the sentence of the line before it: one that is not blank and opens
+ * no item of a list and no sentence of its own.
+ */
+function continues(line: string): boolean {
+    return trimmedWhite(line) !== '' && !line.startsWith('- ') && !starts(line, 'updates ');
+}
+
+/**
+ * The packages `line` names where it is no sentence of one update, so that one no sentence and no
+ * entry says is not passed over without a word: the links of a `Bumps` line, which a group's and
+ * that of packages updated together list, of a line such a one goes on in, where `goesOn`, and of
+ * `Updates the requirements on`; the first link of a table's row; and the name of a sentence its
+ * stop or its closing backtick is missing from.
+ */
+function namedBy(line: string, goesOn: boolean): readonly string[] {
+    const links = line
+        .split('](')
+        .slice(0, -1)
+        .filter((part) => part.includes('['))
+        .map((part) => part.slice(part.lastIndexOf('[') + 1));
+    if (line.startsWith('| [')) {
+        return links.slice(0, 1);
+    }
+    const bumps = starts(line, 'bumps ');
+    if (bumps || (goesOn && continues(line)) || starts(line, 'updates the requirements on ')) {
+        if (links.length > 0 || !bumps || starts(line, 'bumps the ')) {
+            return links;
+        }
+    } else if (!starts(line, 'updates `')) {
+        return [];
+    }
+    const [, name, move] = line.split(' ');
+    return name !== undefined && (move === 'from' || move === 'to')
+        ? [name.split('`').find((part) => part !== '') ?? name]
+        : [];
 }
 
 /** The greater of two counts, of which either may be none. */
@@ -305,11 +362,13 @@ function greatest(one: number | undefined, two: number | undefined): number | un
 
 /**
  * The number of updates `line` of the body says a group holds, as `Bumps the x group with 2
- * updates: …` does, with the packages after it or the directory between.
+ * updates: …` does, with the packages after it or the directory between, whatever the group is
+ * called.
  */
 function declaredBy(line: string): number | undefined {
-    return starts(line, 'bumps the ')
-        ? groupOf(line.slice('bumps the '.length))?.declared
+    const rest = line.slice('bumps the '.length);
+    return starts(line, 'bumps the ') && find(rest, ' group') !== undefined
+        ? countOf(rest)
         : undefined;
 }
 
@@ -390,6 +449,13 @@ function merged(bump: Bump, entries: Entry[]): Update {
     };
 }
 
+/**
+ * What a subject may say after the packages it names, which is only where they move: ` in /web`,
+ * ` in the x group` with ` across 2 directories` after it or not, or the first and then the second.
+ * Any other may name a package, a version or a count, which would be passed over without a word.
+ */
+const TAIL = /^(?: in \/[^ ]*)?(?: in the [^ ]+ group(?: across \d+ director(?:y|ies))?)?$/i;
+
 /** What the subject is, where it is a bot's and the body agrees with it. */
 function subjectOf(
     subject: string,
@@ -410,28 +476,33 @@ function subjectOf(
     if (starts(rest, 'the ')) {
         return groupOf(rest.slice('the '.length));
     }
-    // Where there is no ` in `, the end of a slice that is undefined is the end of the text.
-    const names = rest
-        .slice(0, find(rest, ' in '))
+    // A forge puts ` (#12)` after the title of a pull request it squashes into one commit.
+    const said = rest.replace(/ \(#\d+\)$/, '');
+    const end = find(said, ' in ') ?? said.length;
+    if (!TAIL.test(said.slice(end))) {
+        return undefined;
+    }
+    const names = said
+        .slice(0, end)
         .split(', ')
         .flatMap((part) => part.split(' and '));
     const inText = texts.map((bump) => bump.package);
     const inBlock = entries.map((entry) => entry.name);
     // One package alone, as Dependabot titles a group of one update, says less of whose subject it
     // is than a list does, so the text and the block both name it.
-    const named =
+    const agreed =
         names.length === 1
             ? names.every((name) => inText.includes(name) && inBlock.includes(name))
             : names.every((name) => inText.includes(name) || inBlock.includes(name));
     // A sentence that does not read names its package all the same, so one the subject does not
     // name is another package.
     const everyone = [...inText, ...inBlock, ...unread].every((name) => names.includes(name));
-    return named && everyone ? { kind: 'list' } : undefined;
+    return agreed && everyone ? { kind: 'list' } : undefined;
 }
 
 /**
- * The group `rest` names, what follows `Bump the ` in a subject or `Bumps the ` in the body, and
- * how many updates it says it holds. `undefined` where it names no group, or one of two words.
+ * The group `rest`, what follows `Bump the ` in a subject, names, and how many updates it says it
+ * holds. `undefined` where it names no group, or one of two words.
  */
 function groupOf(rest: string): Group | undefined {
     const end = find(rest, ' group');
@@ -442,16 +513,19 @@ function groupOf(rest: string): Group | undefined {
     if (group === '' || group.includes(' ')) {
         return undefined;
     }
+    return { kind: 'group', group, declared: countOf(rest) };
+}
+
+/** The number of updates `rest`, what follows a group's `the `, says the group holds. */
+function countOf(rest: string): number | undefined {
     const withAt = find(rest, ' with ');
     const count =
         withAt === undefined ? undefined : rest.slice(withAt + ' with '.length).split(' ')[0];
     // A count past what a `u32` holds is held to it: no message holds that many updates, so one that
     // says more is one whose updates are not all kept, rather than one that declares none.
-    const declared =
-        count !== undefined && /^\+?\d+$/.test(count)
-            ? Math.min(Number(count), MOST_DECLARED)
-            : undefined;
-    return { kind: 'group', group, declared };
+    return count !== undefined && /^\+?\d+$/.test(count)
+        ? Math.min(Number(count), MOST_DECLARED)
+        : undefined;
 }
 
 /** What a line of the body in a sentence's form says. */

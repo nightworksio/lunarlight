@@ -128,6 +128,8 @@ missing. So nothing that names a package is passed over:
 no name, an entry or a sentence whose name is no package's, a second name
 in one entry, a name outside every entry or every block (after a blank, a
 comment, a tab or a lone `-` ends one early), and any past `MOST_UPDATES`.
+So does a package that only a group's line, its table or a sentence cut
+short names.
 
 ```ts
 import { bumpsComplete, readBumps } from '@nightworksio/lunarlight-version';
