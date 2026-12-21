@@ -1,6 +1,9 @@
 // What the package hands a module and how it reads the answers, with a module of its own making that
 // answers with the package's own code: every vector drawn, keyed, judged and checked through it, and
 // the module's refusals read as the package's.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, expect, test } from 'vitest';
 
@@ -16,6 +19,7 @@ import {
     useWasm,
     whyNot,
 } from '../src/index.ts';
+import { VERSION } from '../src/wasm.ts';
 import { answer } from './answer.ts';
 import { cases } from './cases.ts';
 import { fake } from './fake.ts';
@@ -31,6 +35,35 @@ test('every vector is answered through the module, and each reaches it', async (
     const all = cases().filter((vector) => !vector.path.includes('bad-origin'));
     expect(all.length).toBeGreaterThan(50);
     expect(await failures(all, reaching(count, answer))).toEqual([]);
+});
+
+test('the version is the one of the package', () => {
+    const manifest = JSON.parse(
+        readFileSync(join(import.meta.dirname, '../package.json'), 'utf8'),
+    ) as { version: string };
+    expect(VERSION).toBe(manifest.version);
+});
+
+test('a module without any one of the functions the package asks of it is refused', async () => {
+    for (const name of ['sessionDraw', 'sessionKey', 'sessionStanding', 'sessionCheck']) {
+        expect(await useWasm({ ...fake(), [name]: undefined })).toBe(false);
+        expect(whyNot()).toBe(
+            `the module exports no ${name}: it is not started, or was built without session`,
+        );
+    }
+});
+
+test('the bytes an id is drawn from are wiped once the module drew it', async () => {
+    const module = fake();
+    expect(await useWasm(module)).toBe(true);
+    let given = new Uint8Array();
+    const id = SessionId.draw((into) => {
+        into.fill(3);
+        given = into;
+    });
+    expect(id.expose()).toBe('AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM');
+    expect(module.asked).toEqual([32]);
+    expect([...given]).toEqual(new Array<number>(32).fill(0));
 });
 
 test('a module of another version is refused, and the own code answers', async () => {
@@ -52,7 +85,16 @@ test('what the host could not draw is handed as too few bytes, and refused', asy
 
 test('every part of a request is handed over, a form with its tokens and without one', async () => {
     const module = fake();
-    expect(await useWasm(module)).toBe(true);
+    const lent: string[][] = [];
+    expect(
+        await useWasm({
+            ...module,
+            sessionCheck: (request: string, secrets: string[]) => {
+                lent.push([...secrets]);
+                return module.sessionCheck(request, secrets);
+            },
+        }),
+    ).toBe(true);
     const site = CrossSite.of(['https://notes.example']);
     const expected = new Secret('token');
     expect(site.check('POST', null, undefined, new Form(expected, 'token'))).toBe('unsaid');
@@ -60,7 +102,16 @@ test('every part of a request is handed over, a form with its tokens and without
         new SessionError('form_token'),
     );
     expect(site.check('POST', ['same-origin'], 'https://elsewhere.example')).toBe('own');
+    // What is handed beside a request is the form's tokens, each once, and nothing else.
+    expect(lent).toEqual([['token', 'token'], ['token'], []]);
     expect(Limits.of().left(0, 10)).toBe(86_390);
+    expect(module.asked.at(-1)).toEqual({
+        idle: 7200,
+        absolute: 86_400,
+        created: 0,
+        seen: 0,
+        now: 10,
+    });
     expect(SessionKey.read(SessionKey.of('id').toString()).equals(SessionKey.of('id'))).toBe(true);
     expect(() => SessionKey.read('sha256:no')).toThrow(new SessionError('bad_key'));
 });

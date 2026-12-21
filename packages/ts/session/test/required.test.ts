@@ -15,6 +15,7 @@ import {
 import { fake } from './fake.ts';
 
 test('a module that is refused where one is required is thrown at, and so is every call', async () => {
+    await expect(useWasm(fake('0.0.0-other'), { required: true })).rejects.toThrow(ModuleRequired);
     await expect(requireWasm(fake('0.0.0-other'))).rejects.toThrow(ModuleRequired);
     expect(() => SessionId.draw()).toThrow('the module is required for session');
     expect(() => SessionKey.of('id')).toThrow(ModuleRequired);
