@@ -1,0 +1,42 @@
+{
+  "component": "config",
+  "case": "php/set/an-array-over-text-on-lines-of-its-own",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 'b',\n    'c' => 'd'\n];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "array": [
+        {
+          "key": "x",
+          "value": {
+            "text": "1"
+          }
+        },
+        {
+          "key": "y",
+          "value": {
+            "array": [
+              {
+                "key": null,
+                "value": {
+                  "text": "2"
+                }
+              },
+              {
+                "key": null,
+                "value": {
+                  "text": "3"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => [\n        'x' => '1',\n        'y' => [\n            '2',\n            '3'\n        ]\n    ],\n    'c' => 'd'\n];\n"
+  }
+}

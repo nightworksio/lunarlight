@@ -1,0 +1,46 @@
+{
+  "component": "config",
+  "case": "php/get/arrays-in-arrays",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => [\n        'b' => ['c', 'd'],\n    ],\n    'e' => [],\n];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "array": [
+              {
+                "key": "b",
+                "value": {
+                  "array": [
+                    {
+                      "key": "0",
+                      "value": {
+                        "text": "c"
+                      }
+                    },
+                    {
+                      "key": "1",
+                      "value": {
+                        "text": "d"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "key": "e",
+          "value": {
+            "array": []
+          }
+        }
+      ]
+    }
+  }
+}

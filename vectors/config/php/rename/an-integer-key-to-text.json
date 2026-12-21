@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "php/rename/an-integer-key-to-text",
+  "input": {
+    "text": "<?php\n\nreturn [5 => 'x'];\n",
+    "path": [
+      "5"
+    ],
+    "key": "five"
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['five' => 'x'];\n"
+  }
+}

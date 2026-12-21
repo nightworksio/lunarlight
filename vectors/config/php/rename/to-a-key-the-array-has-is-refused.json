@@ -1,0 +1,18 @@
+{
+  "component": "config",
+  "case": "php/rename/to-a-key-the-array-has-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b', 'c' => 'd'];\n",
+    "path": [
+      "a"
+    ],
+    "key": "c"
+  },
+  "expect": {
+    "ok": {
+      "at": 27,
+      "error": "key_exists",
+      "line": 3
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "config",
+  "case": "where/php/set/a-path-into-text",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 'é',\n];\n",
+    "path": [
+      "a",
+      "b"
+    ],
+    "typed": {
+      "text": "d"
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 27,
+      "column": 12,
+      "error": "mismatch",
+      "line": 4,
+      "path": [
+        "a",
+        "b"
+      ]
+    }
+  }
+}

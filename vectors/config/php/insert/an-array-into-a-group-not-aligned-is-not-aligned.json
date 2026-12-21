@@ -1,0 +1,28 @@
+{
+  "component": "config",
+  "case": "php/insert/an-array-into-a-group-not-aligned-is-not-aligned",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 1,\n    'bc' => 2,\n];\n",
+    "path": [],
+    "key": "d",
+    "typed": {
+      "array": [
+        {
+          "key": "x",
+          "value": {
+            "text": "1"
+          }
+        },
+        {
+          "key": "long",
+          "value": {
+            "text": "2"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => 1,\n    'bc' => 2,\n    'd' => [\n        'x' => '1',\n        'long' => '2',\n    ],\n];\n"
+  }
+}

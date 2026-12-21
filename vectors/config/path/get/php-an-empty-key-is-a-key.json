@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/php-an-empty-key-is-a-key",
+  "input": {
+    "format": "php",
+    "text": "<?php\n\nreturn ['' => 'b'];\n",
+    "path": [
+      ""
+    ]
+  },
+  "expect": {
+    "ok": "b"
+  }
+}

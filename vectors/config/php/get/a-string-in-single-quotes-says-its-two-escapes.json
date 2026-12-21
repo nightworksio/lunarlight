@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/a-string-in-single-quotes-says-its-two-escapes",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b\\'c\\\\d\\n'];\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "b'c\\d\\n"
+    }
+  }
+}

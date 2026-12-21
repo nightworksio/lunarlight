@@ -1,0 +1,18 @@
+{
+  "component": "config",
+  "case": "php/set/the-file-s-own-array-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b'];\n",
+    "path": [],
+    "typed": {
+      "array": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 14,
+      "error": "no_path",
+      "line": 3
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/insert/the-quotes-of-arrays-within-count",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => [\"x\", \"y\"]];\n",
+    "path": [],
+    "key": "b",
+    "typed": {
+      "text": "z"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => [\"x\", \"y\"], \"b\" => \"z\"];\n"
+  }
+}

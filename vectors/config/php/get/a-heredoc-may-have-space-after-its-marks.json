@@ -1,0 +1,26 @@
+{
+  "component": "config",
+  "case": "php/get/a-heredoc-may-have-space-after-its-marks",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => <<< EOT\n  x\n  EOT, 'b' => 'c'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "b",
+          "value": {
+            "text": "c"
+          }
+        }
+      ]
+    }
+  }
+}

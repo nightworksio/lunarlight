@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "php/insert/another-number-of-a-list-is-written-as-its-key",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => ['x', 'y']];\n",
+    "path": [
+      "a"
+    ],
+    "key": "5",
+    "typed": {
+      "text": "z"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => ['x', 'y', 5 => 'z']];\n"
+  }
+}

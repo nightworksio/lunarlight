@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/get/php-text",
+  "input": {
+    "format": "php",
+    "text": "<?php\n\nreturn ['a' => ['b' => 'c']];\n",
+    "path": [
+      "a",
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": "c"
+  }
+}

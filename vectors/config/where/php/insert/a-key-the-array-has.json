@@ -1,0 +1,26 @@
+{
+  "component": "config",
+  "case": "where/php/insert/a-key-the-array-has",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => ['b' => 'c'],\n];\n",
+    "path": [
+      "a"
+    ],
+    "key": "b",
+    "typed": {
+      "text": "d"
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 28,
+      "column": 13,
+      "error": "key_exists",
+      "line": 4,
+      "path": [
+        "a",
+        "b"
+      ]
+    }
+  }
+}

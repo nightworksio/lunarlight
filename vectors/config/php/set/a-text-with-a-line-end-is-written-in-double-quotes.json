@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/set/a-text-with-a-line-end-is-written-in-double-quotes",
+  "input": {
+    "text": "<?php\n\nreturn ['b' => 'one'];\n",
+    "path": [
+      "b"
+    ],
+    "typed": {
+      "text": "one\ntwo"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['b' => \"one\\ntwo\"];\n"
+  }
+}

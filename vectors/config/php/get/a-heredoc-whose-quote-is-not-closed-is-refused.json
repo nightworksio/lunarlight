@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/a-heredoc-whose-quote-is-not-closed-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => <<<\"EOT'\nx\nEOT, 'b' => 'c'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "at": 22,
+      "error": "php",
+      "line": 3
+    }
+  }
+}

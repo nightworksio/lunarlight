@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "php/rename/an-element-with-no-key-is-given-one",
+  "input": {
+    "text": "<?php\n\nreturn ['x', 'y'];\n",
+    "path": [
+      "0"
+    ],
+    "key": "k"
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['k' => 'x', 'y'];\n"
+  }
+}

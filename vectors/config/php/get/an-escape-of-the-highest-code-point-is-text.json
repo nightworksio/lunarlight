@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "php/get/an-escape-of-the-highest-code-point-is-text",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"\\u{10ffff}\"];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "text": "􏿿"
+          }
+        }
+      ]
+    }
+  }
+}

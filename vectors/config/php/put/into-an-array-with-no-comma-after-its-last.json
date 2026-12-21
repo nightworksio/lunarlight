@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/put/into-an-array-with-no-comma-after-its-last",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 'b' // note\n];\n",
+    "path": [
+      "c"
+    ],
+    "typed": {
+      "text": "d"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => 'b', // note\n    'c' => 'd'\n];\n"
+  }
+}

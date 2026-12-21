@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "php/remove/an-element-after-a-string-that-opens-a-comment-on-its-line",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'x' => 'a\n/*', 'k' => 'v',\n];\n",
+    "path": [
+      "k"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'x' => 'a\n/*',\n];\n"
+  }
+}

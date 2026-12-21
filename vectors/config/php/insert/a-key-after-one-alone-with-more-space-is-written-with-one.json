@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/insert/a-key-after-one-alone-with-more-space-is-written-with-one",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a'   => 1,\n];\n",
+    "path": [],
+    "key": "b",
+    "typed": {
+      "text": "v"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a'   => 1,\n    'b' => 'v',\n];\n"
+  }
+}

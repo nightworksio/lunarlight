@@ -1,0 +1,50 @@
+{
+  "component": "config",
+  "case": "php/get/integer-keys-in-every-base",
+  "input": {
+    "text": "<?php\n\nreturn [0x1A => 'a', 0b11 => 'b', 017 => 'c', 0o20 => 'd', 1_000 => 'e', - 5 => 'f'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "26",
+          "value": {
+            "text": "a"
+          }
+        },
+        {
+          "key": "3",
+          "value": {
+            "text": "b"
+          }
+        },
+        {
+          "key": "15",
+          "value": {
+            "text": "c"
+          }
+        },
+        {
+          "key": "16",
+          "value": {
+            "text": "d"
+          }
+        },
+        {
+          "key": "1000",
+          "value": {
+            "text": "e"
+          }
+        },
+        {
+          "key": "-5",
+          "value": {
+            "text": "f"
+          }
+        }
+      ]
+    }
+  }
+}

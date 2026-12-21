@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "php/remove/an-element-with-the-comments-above-it",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 'b',\n\n    // The c.\n    # More.\n    'c' => 'd', // note\n    'e' => 'f',\n];\n",
+    "path": [
+      "c"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => 'b',\n\n    'e' => 'f',\n];\n"
+  }
+}

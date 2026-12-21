@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/an-octal-escape-past-a-byte-keeps-its-last-byte",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"\\501\"];\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "A"
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "config",
+  "case": "php/get/a-string-key-of-an-integer-is-that-integer",
+  "input": {
+    "text": "<?php\n\nreturn [7 => 'a', '7' => 'b', '07' => 'c'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "7",
+          "value": {
+            "text": "b"
+          }
+        },
+        {
+          "key": "07",
+          "value": {
+            "text": "c"
+          }
+        }
+      ]
+    }
+  }
+}

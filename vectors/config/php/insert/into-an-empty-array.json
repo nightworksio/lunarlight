@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "php/insert/into-an-empty-array",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => []];\n",
+    "path": [
+      "a"
+    ],
+    "key": "b",
+    "typed": {
+      "text": "c"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => ['b' => 'c']];\n"
+  }
+}

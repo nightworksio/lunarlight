@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "php/set/a-file-made-past-its-bytes-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b'];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "bbbbbbbbbbbbbbbbbbbbb"
+    },
+    "limits": {
+      "bytes": 30
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 30,
+      "error": "too_large",
+      "line": 3
+    }
+  }
+}

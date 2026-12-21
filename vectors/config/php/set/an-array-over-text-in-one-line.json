@@ -1,0 +1,42 @@
+{
+  "component": "config",
+  "case": "php/set/an-array-over-text-in-one-line",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b'];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "array": [
+        {
+          "key": "x",
+          "value": {
+            "text": "1"
+          }
+        },
+        {
+          "key": "y",
+          "value": {
+            "array": [
+              {
+                "key": "0",
+                "value": {
+                  "text": "2"
+                }
+              },
+              {
+                "key": "1",
+                "value": {
+                  "text": "3"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => ['x' => '1', 'y' => ['2', '3']]];\n"
+  }
+}

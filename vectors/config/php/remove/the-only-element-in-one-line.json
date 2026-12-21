@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "php/remove/the-only-element-in-one-line",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => ['b' => 'c']];\n",
+    "path": [
+      "a",
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => []];\n"
+  }
+}

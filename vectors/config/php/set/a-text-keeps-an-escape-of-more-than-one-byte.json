@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/set/a-text-keeps-an-escape-of-more-than-one-byte",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"\\u{e9}c\"];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "éd"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => \"\\u{e9}d\"];\n"
+  }
+}

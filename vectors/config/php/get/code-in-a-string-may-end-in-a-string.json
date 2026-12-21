@@ -1,0 +1,26 @@
+{
+  "component": "config",
+  "case": "php/get/code-in-a-string-may-end-in-a-string",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"{$a.\"x\"}\", 'b' => 'c'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "b",
+          "value": {
+            "text": "c"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "config",
+  "case": "php/set/an-array-over-text-in-a-group-not-aligned-is-not-aligned",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 'b',\n    'cd' => 'e',\n];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "array": [
+        {
+          "key": "x",
+          "value": {
+            "text": "1"
+          }
+        },
+        {
+          "key": "long",
+          "value": {
+            "text": "2"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => [\n        'x' => '1',\n        'long' => '2',\n    ],\n    'cd' => 'e',\n];\n"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/a-file-that-returns-no-array-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn $settings;\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "at": 14,
+      "error": "php_no_array",
+      "line": 3
+    }
+  }
+}

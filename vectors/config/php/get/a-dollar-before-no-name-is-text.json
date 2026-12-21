@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/a-dollar-before-no-name-is-text",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"costs $5 {not code}\"];\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "costs $5 {not code}"
+    }
+  }
+}

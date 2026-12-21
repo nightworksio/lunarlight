@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "php/remove/the-first-in-one-line",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b', 'c' => 'd', 'e' => 'f'];\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['c' => 'd', 'e' => 'f'];\n"
+  }
+}

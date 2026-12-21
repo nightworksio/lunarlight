@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "path/set/php-the-keys-on-the-way-are-added",
+  "input": {
+    "format": "php",
+    "text": "<?php\n\nreturn [\n    'a' => [],\n];\n",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": "c"
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => ['b' => 'c'],\n];\n"
+  }
+}

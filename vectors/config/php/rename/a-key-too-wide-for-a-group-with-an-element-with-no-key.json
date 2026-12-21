@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "php/rename/a-key-too-wide-for-a-group-with-an-element-with-no-key",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a'  => 1,\n    'bb' => 2,\n    'x',\n];\n",
+    "path": [
+      "a"
+    ],
+    "key": "longer"
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'longer' => 1,\n    'bb'     => 2,\n    'x',\n];\n"
+  }
+}

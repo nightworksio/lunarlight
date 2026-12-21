@@ -1,0 +1,18 @@
+{
+  "component": "config",
+  "case": "php/rename/to-a-key-php-gives-an-element-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn ['a', 'b' => 'c'];\n",
+    "path": [
+      "b"
+    ],
+    "key": "0"
+  },
+  "expect": {
+    "ok": {
+      "at": 15,
+      "error": "key_exists",
+      "line": 3
+    }
+  }
+}

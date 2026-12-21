@@ -1,0 +1,26 @@
+{
+  "component": "config",
+  "case": "php/get/a-string-in-backticks-may-hold-a-comma",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => `x, y`, 'b' => 'c'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "b",
+          "value": {
+            "text": "c"
+          }
+        }
+      ]
+    }
+  }
+}

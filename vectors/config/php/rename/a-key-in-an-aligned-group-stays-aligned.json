@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "php/rename/a-key-in-an-aligned-group-stays-aligned",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a'   => 1,\n    'bcd' => 2,\n];\n",
+    "path": [
+      "a"
+    ],
+    "key": "ab"
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'ab'  => 1,\n    'bcd' => 2,\n];\n"
+  }
+}

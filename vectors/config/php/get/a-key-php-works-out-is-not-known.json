@@ -1,0 +1,38 @@
+{
+  "component": "config",
+  "case": "php/get/a-key-php-works-out-is-not-known",
+  "input": {
+    "text": "<?php\n\nreturn [FOO => 'a', 'b', 1.5 => 'c', true => 'd'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": null,
+          "value": {
+            "text": "a"
+          }
+        },
+        {
+          "key": null,
+          "value": {
+            "text": "b"
+          }
+        },
+        {
+          "key": null,
+          "value": {
+            "text": "c"
+          }
+        },
+        {
+          "key": null,
+          "value": {
+            "text": "d"
+          }
+        }
+      ]
+    }
+  }
+}

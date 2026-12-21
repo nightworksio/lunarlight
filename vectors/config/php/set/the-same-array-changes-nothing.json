@@ -1,0 +1,29 @@
+{
+  "component": "config",
+  "case": "php/set/the-same-array-changes-nothing",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => ['x','y']];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "array": [
+        {
+          "key": "0",
+          "value": {
+            "text": "x"
+          }
+        },
+        {
+          "key": "1",
+          "value": {
+            "text": "y"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => ['x','y']];\n"
+  }
+}

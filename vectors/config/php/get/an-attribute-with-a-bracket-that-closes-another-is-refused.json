@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/an-attribute-with-a-bracket-that-closes-another-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn [#[A) => 1];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "at": 18,
+      "error": "php",
+      "line": 3
+    }
+  }
+}

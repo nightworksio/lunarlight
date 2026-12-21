@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/insert_at/above-the-comment-over-an-element-after-another",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 1,\n    // about b\n    'b' => 2,\n];\n",
+    "path": [],
+    "index": 1,
+    "key": "x",
+    "typed": {
+      "text": "y"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => 1,\n    'x' => 'y',\n    // about b\n    'b' => 2,\n];\n"
+  }
+}

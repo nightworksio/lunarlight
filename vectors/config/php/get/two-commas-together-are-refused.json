@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/two-commas-together-are-refused",
+  "input": {
+    "text": "<?php\n\nreturn ['a',, 'b'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "at": 19,
+      "error": "php",
+      "line": 3
+    }
+  }
+}

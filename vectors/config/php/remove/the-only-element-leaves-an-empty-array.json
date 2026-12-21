@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "php/remove/the-only-element-leaves-an-empty-array",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => [\n        'b' => 'c',\n    ],\n];\n",
+    "path": [
+      "a",
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => [],\n];\n"
+  }
+}

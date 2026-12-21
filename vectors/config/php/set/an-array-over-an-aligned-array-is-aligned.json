@@ -1,0 +1,29 @@
+{
+  "component": "config",
+  "case": "php/set/an-array-over-an-aligned-array-is-aligned",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => [\n        'x'  => '1',\n        'yy' => '2',\n    ],\n];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "array": [
+        {
+          "key": "k",
+          "value": {
+            "text": "1"
+          }
+        },
+        {
+          "key": "long",
+          "value": {
+            "text": "2"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => [\n        'k'    => '1',\n        'long' => '2',\n    ],\n];\n"
+  }
+}

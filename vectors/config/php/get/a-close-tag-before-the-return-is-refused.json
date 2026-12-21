@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/a-close-tag-before-the-return-is-refused",
+  "input": {
+    "text": "<?php\n\n?>\n<p>Hi</p>\n<?php return ['a' => 'b'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "at": 7,
+      "error": "php_no_array",
+      "line": 3
+    }
+  }
+}

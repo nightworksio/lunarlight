@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "php/remove/the-only-element-keeps-the-comment-after-it",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 1,\n    // the end\n];\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    // the end\n];\n"
+  }
+}

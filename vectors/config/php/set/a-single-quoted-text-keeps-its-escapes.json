@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/set/a-single-quoted-text-keeps-its-escapes",
+  "input": {
+    "text": "<?php\n\nreturn ['b' => 'it\\'s'];\n",
+    "path": [
+      "b"
+    ],
+    "typed": {
+      "text": "it's fine"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['b' => 'it\\'s fine'];\n"
+  }
+}

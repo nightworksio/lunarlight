@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "php/get/a-dollar-at-the-end-of-a-double-quoted-string-is-text",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"cost$\"];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "text": "cost$"
+          }
+        }
+      ]
+    }
+  }
+}

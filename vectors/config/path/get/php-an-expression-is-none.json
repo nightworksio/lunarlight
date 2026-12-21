@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/php-an-expression-is-none",
+  "input": {
+    "format": "php",
+    "text": "<?php\n\nreturn ['a' => env('A')];\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

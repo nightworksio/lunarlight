@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/insert_at/a-short-key-in-an-aligned-group-is-padded",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'one'   => 1,\n    'three' => 3,\n\n    'x' => 'y',\n];\n",
+    "path": [],
+    "index": 1,
+    "key": "two",
+    "typed": {
+      "text": "2"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'one'   => 1,\n    'two'   => '2',\n    'three' => 3,\n\n    'x' => 'y',\n];\n"
+  }
+}

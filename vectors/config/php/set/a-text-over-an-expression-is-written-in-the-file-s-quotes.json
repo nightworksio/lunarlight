@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/set/a-text-over-an-expression-is-written-in-the-file-s-quotes",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => env('A'),\n    'b' => \"c\",\n    'd' => \"e\",\n];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "it's"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => 'it\\'s',\n    'b' => \"c\",\n    'd' => \"e\",\n];\n"
+  }
+}

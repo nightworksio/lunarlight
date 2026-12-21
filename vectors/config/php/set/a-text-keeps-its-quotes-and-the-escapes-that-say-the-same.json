@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/set/a-text-keeps-its-quotes-and-the-escapes-that-say-the-same",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"x\\ty\\tz\", 'b' => 'it\\'s'];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "x\ty\tq"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => \"x\\ty\\tq\", 'b' => 'it\\'s'];\n"
+  }
+}

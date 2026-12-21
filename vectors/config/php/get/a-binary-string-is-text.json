@@ -1,0 +1,26 @@
+{
+  "component": "config",
+  "case": "php/get/a-binary-string-is-text",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => b'x', 'b' => B\"y\"];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "text": "x"
+          }
+        },
+        {
+          "key": "b",
+          "value": {
+            "text": "y"
+          }
+        }
+      ]
+    }
+  }
+}

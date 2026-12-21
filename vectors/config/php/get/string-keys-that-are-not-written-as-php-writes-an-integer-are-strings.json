@@ -1,0 +1,44 @@
+{
+  "component": "config",
+  "case": "php/get/string-keys-that-are-not-written-as-php-writes-an-integer-are-strings",
+  "input": {
+    "text": "<?php\n\nreturn ['-0' => 'a', '07' => 'b', 'a7' => 'c', '7a' => 'd', 'e'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "-0",
+          "value": {
+            "text": "a"
+          }
+        },
+        {
+          "key": "07",
+          "value": {
+            "text": "b"
+          }
+        },
+        {
+          "key": "a7",
+          "value": {
+            "text": "c"
+          }
+        },
+        {
+          "key": "7a",
+          "value": {
+            "text": "d"
+          }
+        },
+        {
+          "key": "0",
+          "value": {
+            "text": "e"
+          }
+        }
+      ]
+    }
+  }
+}

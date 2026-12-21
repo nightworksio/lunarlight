@@ -1,0 +1,45 @@
+{
+  "component": "config",
+  "case": "php/get/an-array-in-an-expression-is-kept",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => ['x'] + $more, 'b' => ['y'][0], ['k'][0] => 'z', 'c' => [1] ];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "b",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": null,
+          "value": {
+            "text": "z"
+          }
+        },
+        {
+          "key": "c",
+          "value": {
+            "array": [
+              {
+                "key": "0",
+                "value": {
+                  "expression": true
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

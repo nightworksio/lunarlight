@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "php/rename/to-its-own-key-changes-nothing",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b'];\n",
+    "path": [
+      "a"
+    ],
+    "key": "a"
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => 'b'];\n"
+  }
+}

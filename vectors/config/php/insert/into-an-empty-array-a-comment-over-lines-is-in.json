@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/insert/into-an-empty-array-a-comment-over-lines-is-in",
+  "input": {
+    "text": "<?php\n\nreturn [/* one\n   two */];\n",
+    "path": [],
+    "key": "x",
+    "typed": {
+      "text": "y"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [/* one\n   two */'x' => 'y'];\n"
+  }
+}

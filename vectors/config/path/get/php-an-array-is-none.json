@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/php-an-array-is-none",
+  "input": {
+    "format": "php",
+    "text": "<?php\n\nreturn ['a' => []];\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

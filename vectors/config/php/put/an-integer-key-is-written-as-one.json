@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/put/an-integer-key-is-written-as-one",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b'];\n",
+    "path": [
+      "7"
+    ],
+    "typed": {
+      "text": "c"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => 'b', 7 => 'c'];\n"
+  }
+}

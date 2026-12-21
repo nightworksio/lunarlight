@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "php/remove/the-one-php-keeps-of-a-key-written-twice",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'x', 'a' => 'y'];\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => 'x'];\n"
+  }
+}

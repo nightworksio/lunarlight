@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/an-escape-that-is-no-utf-8-is-an-expression",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"\\xff\"];\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "expression": true
+    }
+  }
+}

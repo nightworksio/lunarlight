@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "php/rename/a-key-as-wide-as-its-group-aligns-it-again",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a'   => 1,\n    'bcd' => 2,\n];\n",
+    "path": [
+      "a"
+    ],
+    "key": "abcd"
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'abcd' => 1,\n    'bcd'  => 2,\n];\n"
+  }
+}

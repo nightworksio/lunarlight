@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/insert_at/first-in-one-line",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b'];\n",
+    "path": [],
+    "index": 0,
+    "key": "x",
+    "typed": {
+      "text": "y"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['x' => 'y', 'a' => 'b'];\n"
+  }
+}

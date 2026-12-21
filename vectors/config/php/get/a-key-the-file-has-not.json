@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "php/get/a-key-the-file-has-not",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b'];\n",
+    "path": [
+      "c"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

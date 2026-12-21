@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/insert_at/between-two-elements-on-one-line-of-an-array-on-lines",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 1, 'b' => 2,\n];\n",
+    "path": [],
+    "index": 1,
+    "key": "x",
+    "typed": {
+      "text": "y"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => 1, 'x' => 'y', 'b' => 2,\n];\n"
+  }
+}

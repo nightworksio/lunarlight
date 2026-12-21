@@ -1,0 +1,86 @@
+{
+  "component": "config",
+  "case": "php/get/keys-in-other-bases-with-what-is-no-digit-are-worked-out",
+  "input": {
+    "text": "<?php\n\nreturn [0 => 'a', 0x1g => 'b', 0b12 => 'c', 0b21 => 'd', 0o18 => 'e', 0o81 => 'f', 018 => 'g', 081 => 'h', _1 => 'i', -  5 => 'j', - /* c */ 6 => 'k', -99999999999999999999999 => 'l'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "0",
+          "value": {
+            "text": "a"
+          }
+        },
+        {
+          "key": null,
+          "value": {
+            "text": "b"
+          }
+        },
+        {
+          "key": null,
+          "value": {
+            "text": "c"
+          }
+        },
+        {
+          "key": null,
+          "value": {
+            "text": "d"
+          }
+        },
+        {
+          "key": null,
+          "value": {
+            "text": "e"
+          }
+        },
+        {
+          "key": null,
+          "value": {
+            "text": "f"
+          }
+        },
+        {
+          "key": null,
+          "value": {
+            "text": "g"
+          }
+        },
+        {
+          "key": null,
+          "value": {
+            "text": "h"
+          }
+        },
+        {
+          "key": null,
+          "value": {
+            "text": "i"
+          }
+        },
+        {
+          "key": "-5",
+          "value": {
+            "text": "j"
+          }
+        },
+        {
+          "key": "-6",
+          "value": {
+            "text": "k"
+          }
+        },
+        {
+          "key": null,
+          "value": {
+            "text": "l"
+          }
+        }
+      ]
+    }
+  }
+}

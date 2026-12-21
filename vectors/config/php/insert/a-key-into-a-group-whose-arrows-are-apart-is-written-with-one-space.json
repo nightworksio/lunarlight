@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/insert/a-key-into-a-group-whose-arrows-are-apart-is-written-with-one-space",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a'   => 1,\n    'bb' => 2,\n];\n",
+    "path": [],
+    "key": "c",
+    "typed": {
+      "text": "v"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a'   => 1,\n    'bb' => 2,\n    'c' => 'v',\n];\n"
+  }
+}

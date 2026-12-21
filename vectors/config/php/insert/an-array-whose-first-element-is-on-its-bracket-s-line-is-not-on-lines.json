@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "php/insert/an-array-whose-first-element-is-on-its-bracket-s-line-is-not-on-lines",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => [\n    'x' => 1\n], 'b' => [\n],];\n",
+    "path": [
+      "b"
+    ],
+    "key": "y",
+    "typed": {
+      "text": "z"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => [\n    'x' => 1\n], 'b' => [\n    'y' => 'z'\n],];\n"
+  }
+}

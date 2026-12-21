@@ -1,0 +1,33 @@
+{
+  "component": "config",
+  "case": "php/get/the-long-form-of-an-array",
+  "input": {
+    "text": "<?php\n\nreturn ARRAY ('a' => array('b' => 'c'), 'd' => Array());\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "array": [
+              {
+                "key": "b",
+                "value": {
+                  "text": "c"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "key": "d",
+          "value": {
+            "array": []
+          }
+        }
+      ]
+    }
+  }
+}

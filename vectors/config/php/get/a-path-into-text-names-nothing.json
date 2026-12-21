@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "php/get/a-path-into-text-names-nothing",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b'];\n",
+    "path": [
+      "a",
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "component": "config",
+  "case": "php/get/a-spread-leaves-the-keys-after-it-unknown",
+  "input": {
+    "text": "<?php\n\nreturn [...$more, 'a', 'k' => 'b'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": null,
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": null,
+          "value": {
+            "text": "a"
+          }
+        },
+        {
+          "key": "k",
+          "value": {
+            "text": "b"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "config",
+  "case": "php/get/a-brace-before-a-dollar-in-double-quotes-is-an-expression",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"{$}\", 'b' => 'c'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "b",
+          "value": {
+            "text": "c"
+          }
+        }
+      ]
+    }
+  }
+}

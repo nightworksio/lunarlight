@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/set/the-same-text-changes-nothing",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"\\x41\"];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "A"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => \"\\x41\"];\n"
+  }
+}

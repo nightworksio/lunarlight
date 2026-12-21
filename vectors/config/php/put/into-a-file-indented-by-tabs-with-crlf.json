@@ -1,0 +1,18 @@
+{
+  "component": "config",
+  "case": "php/put/into-a-file-indented-by-tabs-with-crlf",
+  "input": {
+    "text": "<?php\r\n\r\nreturn [\r\n\t'a' => [\r\n\t\t'b' => 'c',\r\n\t],\r\n];\r\n",
+    "path": [
+      "a",
+      "d",
+      "e"
+    ],
+    "typed": {
+      "text": "f"
+    }
+  },
+  "expect": {
+    "ok": "<?php\r\n\r\nreturn [\r\n\t'a' => [\r\n\t\t'b' => 'c',\r\n\t\t'd' => [\r\n\t\t\t'e' => 'f',\r\n\t\t],\r\n\t],\r\n];\r\n"
+  }
+}

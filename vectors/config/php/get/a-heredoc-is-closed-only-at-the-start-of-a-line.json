@@ -1,0 +1,26 @@
+{
+  "component": "config",
+  "case": "php/get/a-heredoc-is-closed-only-at-the-start-of-a-line",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => <<<EOT\nx EOT, 1\nEOT, 'b' => 'c'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "b",
+          "value": {
+            "text": "c"
+          }
+        }
+      ]
+    }
+  }
+}

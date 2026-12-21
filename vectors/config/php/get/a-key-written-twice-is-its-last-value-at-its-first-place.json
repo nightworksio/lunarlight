@@ -1,0 +1,26 @@
+{
+  "component": "config",
+  "case": "php/get/a-key-written-twice-is-its-last-value-at-its-first-place",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'x', 'b' => 'y', 'a' => 'z'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "text": "z"
+          }
+        },
+        {
+          "key": "b",
+          "value": {
+            "text": "y"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "php/get/code-before-the-return-is-stepped-over",
+  "input": {
+    "text": "<?php\n\nuse App\\Thing;\n\n$return = ['no'];\nfunction f() { return ['no']; }\n$x->return;\nX::return;\n\nreturn ['a' => 'b'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "text": "b"
+          }
+        }
+      ]
+    }
+  }
+}

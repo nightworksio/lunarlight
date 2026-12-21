@@ -1,0 +1,21 @@
+{
+  "component": "config",
+  "case": "php/insert/into-text-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b'];\n",
+    "path": [
+      "a"
+    ],
+    "key": "c",
+    "typed": {
+      "text": "d"
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 22,
+      "error": "mismatch",
+      "line": 3
+    }
+  }
+}

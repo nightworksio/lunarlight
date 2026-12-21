@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:dotenv/read/|dotenv/set/|dotenv/put/|dotenv/insert/|dotenv/remove/|dotenv/rename/|ini/read/|ini/set/|ini/put/|ini/insert/|ini/remove/|ini/rename/|path/dotted/|path/get/|path/set/|region/put/|region/within/|region/without/|region/carried/|region/owners/|ours/mark/|ours/check/|toml/read/|toml/get/|toml/set/|toml/put/|toml/insert/|toml/insert_at/|toml/remove/|toml/rename/|toml/push/|toml/clear/|toml/splice/|toml/comment/|toml/sectioned/|toml/refused/|toml/setting/|where/)"
+      "pattern": "^(?:dotenv/read/|dotenv/set/|dotenv/put/|dotenv/insert/|dotenv/remove/|dotenv/rename/|ini/read/|ini/set/|ini/put/|ini/insert/|ini/remove/|ini/rename/|path/dotted/|path/get/|path/set/|region/put/|region/within/|region/without/|region/carried/|region/owners/|ours/mark/|ours/check/|toml/read/|toml/get/|toml/set/|toml/put/|toml/insert/|toml/insert_at/|toml/remove/|toml/rename/|toml/push/|toml/clear/|toml/splice/|toml/comment/|toml/sectioned/|toml/refused/|toml/setting/|php/get/|php/set/|php/put/|php/insert/|php/insert_at/|php/remove/|php/rename/|where/)"
     },
     "component": {
       "const": "config"

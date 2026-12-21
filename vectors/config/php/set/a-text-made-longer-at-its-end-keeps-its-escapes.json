@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/set/a-text-made-longer-at-its-end-keeps-its-escapes",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"\\x61\\x62\"];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "abXb"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => \"\\x61\\x62Xb\"];\n"
+  }
+}

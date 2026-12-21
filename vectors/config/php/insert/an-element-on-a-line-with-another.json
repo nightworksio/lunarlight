@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/insert/an-element-on-a-line-with-another",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a', 'b'\n];\n",
+    "path": [],
+    "key": "k",
+    "typed": {
+      "text": "c"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a', 'b',\n    'k' => 'c'\n];\n"
+  }
+}

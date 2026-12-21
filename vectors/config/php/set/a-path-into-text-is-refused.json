@@ -1,0 +1,21 @@
+{
+  "component": "config",
+  "case": "php/set/a-path-into-text-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b'];\n",
+    "path": [
+      "a",
+      "b"
+    ],
+    "typed": {
+      "text": "d"
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 22,
+      "error": "mismatch",
+      "line": 3
+    }
+  }
+}

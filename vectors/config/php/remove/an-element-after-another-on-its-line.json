@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "php/remove/an-element-after-another-on-its-line",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'x', 'y',\n    'z',\n];\n",
+    "path": [
+      "1"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'x',\n    'z',\n];\n"
+  }
+}

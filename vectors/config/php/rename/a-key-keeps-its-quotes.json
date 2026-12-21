@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "php/rename/a-key-keeps-its-quotes",
+  "input": {
+    "text": "<?php\n\nreturn [\"a\" => 'b', 'c' => 'd'];\n",
+    "path": [
+      "a"
+    ],
+    "key": "x"
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\"x\" => 'b', 'c' => 'd'];\n"
+  }
+}

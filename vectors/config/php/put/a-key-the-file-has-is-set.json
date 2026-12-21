@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/put/a-key-the-file-has-is-set",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b'];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "c"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => 'c'];\n"
+  }
+}

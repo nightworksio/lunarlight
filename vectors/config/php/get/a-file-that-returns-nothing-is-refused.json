@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/a-file-that-returns-nothing-is-refused",
+  "input": {
+    "text": "<?php\n\n$a = 1;\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "at": 15,
+      "error": "php_no_array",
+      "line": 4
+    }
+  }
+}

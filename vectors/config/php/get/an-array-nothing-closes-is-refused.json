@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/an-array-nothing-closes-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 'b',\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "at": 14,
+      "error": "php",
+      "line": 3
+    }
+  }
+}

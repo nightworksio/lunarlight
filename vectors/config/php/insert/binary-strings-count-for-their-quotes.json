@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/insert/binary-strings-count-for-their-quotes",
+  "input": {
+    "text": "<?php\n\nreturn [\"a\" => b\"x\", \"b\" => B\"y\", 'c' => 'z'];\n",
+    "path": [],
+    "key": "d",
+    "typed": {
+      "text": "w"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\"a\" => b\"x\", \"b\" => B\"y\", 'c' => 'z', \"d\" => \"w\"];\n"
+  }
+}

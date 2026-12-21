@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "php/insert/into-an-empty-array-on-lines-of-a-file-with-no-last-commas",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 1,\n    'b' => 2,\n    'c' => [\n    ]\n];\n",
+    "path": [
+      "c"
+    ],
+    "key": "x",
+    "typed": {
+      "text": "y"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => 1,\n    'b' => 2,\n    'c' => [\n        'x' => 'y'\n    ]\n];\n"
+  }
+}

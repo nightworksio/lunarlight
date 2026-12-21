@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "php/remove/the-last-in-one-line",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b', 'c' => 'd'];\n",
+    "path": [
+      "c"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => 'b'];\n"
+  }
+}

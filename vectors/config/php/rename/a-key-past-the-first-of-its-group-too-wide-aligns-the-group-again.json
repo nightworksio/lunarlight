@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "php/rename/a-key-past-the-first-of-its-group-too-wide-aligns-the-group-again",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a'  => 1,\n    'bc' => 2,\n];\n",
+    "path": [
+      "bc"
+    ],
+    "key": "bcdef"
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a'     => 1,\n    'bcdef' => 2,\n];\n"
+  }
+}

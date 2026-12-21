@@ -1,0 +1,32 @@
+{
+  "component": "config",
+  "case": "php/get/a-string-php-works-out-is-an-expression",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"Hi $name\", 'b' => \"{$x['y']}\", 'c' => \"${z}\"];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "b",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "c",
+          "value": {
+            "expression": true
+          }
+        }
+      ]
+    }
+  }
+}

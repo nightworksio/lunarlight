@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/an-element-that-is-nothing-in-an-array-in-an-array-is-refused-where-it-is",
+  "input": {
+    "text": "<?php\n\nreturn [[, 1 ?>\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "at": 16,
+      "error": "php",
+      "line": 3
+    }
+  }
+}

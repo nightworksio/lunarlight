@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "php/rename/a-key-of-a-group-not-aligned-leaves-the-others",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 1,\n    'b' => 2,\n];\n",
+    "path": [
+      "a"
+    ],
+    "key": "abc"
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'abc' => 1,\n    'b' => 2,\n];\n"
+  }
+}

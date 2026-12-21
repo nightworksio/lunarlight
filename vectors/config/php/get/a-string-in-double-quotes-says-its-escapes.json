@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/a-string-in-double-quotes-says-its-escapes",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"\\t\\x41\\101\\u{e9}\\$\\\"\\q\\e\\v\\f\\r\\n\"];\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "\tAAé$\"\\q\u001b\u000b\f\r\n"
+    }
+  }
+}

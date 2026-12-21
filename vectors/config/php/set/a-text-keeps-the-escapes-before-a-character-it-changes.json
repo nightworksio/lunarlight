@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/set/a-text-keeps-the-escapes-before-a-character-it-changes",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"a\\x41é\"];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "aAê"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => \"a\\x41ê\"];\n"
+  }
+}

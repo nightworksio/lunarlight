@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/set/a-text-made-shorter-keeps-its-escapes",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"\\x61\\x61\"];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "a"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => \"\\x61\"];\n"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "config",
+  "case": "php/get/a-key-that-is-more-than-a-string-is-worked-out",
+  "input": {
+    "text": "<?php\n\nreturn ['a' . 'b' => 'x', 'c'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": null,
+          "value": {
+            "text": "x"
+          }
+        },
+        {
+          "key": null,
+          "value": {
+            "text": "c"
+          }
+        }
+      ]
+    }
+  }
+}

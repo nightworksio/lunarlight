@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "php/remove/the-first-element-of-an-array-whose-line-starts-with-a-comment",
+  "input": {
+    "text": "<?php\n\nreturn\n/* the settings */ [\n    'a' => 1,\n    'b' => 2,\n];\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn\n/* the settings */ [\n    'b' => 2,\n];\n"
+  }
+}

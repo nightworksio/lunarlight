@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "php/remove/a-key-the-file-has-not-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b'];\n",
+    "path": [
+      "c"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 14,
+      "error": "no_path",
+      "line": 3
+    }
+  }
+}

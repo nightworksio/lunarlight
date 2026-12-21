@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "php/remove/an-element-after-one-whose-line-starts-with-a-comment",
+  "input": {
+    "text": "<?php\n\nreturn [\n    /* a */ 'a' => 1,\n    'b' => 2,\n];\n",
+    "path": [
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    /* a */ 'a' => 1,\n];\n"
+  }
+}

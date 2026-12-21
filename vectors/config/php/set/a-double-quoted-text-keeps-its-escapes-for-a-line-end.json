@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/set/a-double-quoted-text-keeps-its-escapes-for-a-line-end",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"a\\x41\"];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "aA\n"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => \"a\\x41\\n\"];\n"
+  }
+}

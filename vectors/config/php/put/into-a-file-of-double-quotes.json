@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/put/into-a-file-of-double-quotes",
+  "input": {
+    "text": "<?php\n\nreturn [\"a\" => \"b\", \"c\" => 'd', \"e\" => \"f\"];\n",
+    "path": [
+      "g"
+    ],
+    "typed": {
+      "text": "h"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\"a\" => \"b\", \"c\" => 'd', \"e\" => \"f\", \"g\" => \"h\"];\n"
+  }
+}

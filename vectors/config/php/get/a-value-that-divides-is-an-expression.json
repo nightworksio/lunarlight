@@ -1,0 +1,26 @@
+{
+  "component": "config",
+  "case": "php/get/a-value-that-divides-is-an-expression",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 4 / 2, 'b' => 'c'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "b",
+          "value": {
+            "text": "c"
+          }
+        }
+      ]
+    }
+  }
+}

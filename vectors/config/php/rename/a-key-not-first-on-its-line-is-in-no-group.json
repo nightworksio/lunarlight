@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "php/rename/a-key-not-first-on-its-line-is-in-no-group",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 1, 'b'  => 2,\n    'cc'           => 3,\n];\n",
+    "path": [
+      "b"
+    ],
+    "key": "bb"
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => 1, 'bb'  => 2,\n    'cc'           => 3,\n];\n"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "php/remove/an-element-whose-value-is-an-expression",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => env('A'),\n    'b' => 'c',\n];\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'b' => 'c',\n];\n"
+  }
+}

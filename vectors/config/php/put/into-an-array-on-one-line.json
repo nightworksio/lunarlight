@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "php/put/into-an-array-on-one-line",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b', ];\n",
+    "path": [
+      "c",
+      "d"
+    ],
+    "typed": {
+      "text": "e"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => 'b', 'c' => ['d' => 'e'], ];\n"
+  }
+}

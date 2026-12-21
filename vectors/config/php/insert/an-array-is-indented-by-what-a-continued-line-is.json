@@ -1,0 +1,22 @@
+{
+  "component": "config",
+  "case": "php/insert/an-array-is-indented-by-what-a-continued-line-is",
+  "input": {
+    "text": "<?php\n\nreturn [\n'a' =>\n  'v', 'b' => 1,\n];\n",
+    "path": [],
+    "key": "c",
+    "typed": {
+      "array": [
+        {
+          "key": "d",
+          "value": {
+            "text": "e"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n'a' =>\n  'v', 'b' => 1,\n  'c' => [\n      'd' => 'e',\n  ],\n];\n"
+  }
+}

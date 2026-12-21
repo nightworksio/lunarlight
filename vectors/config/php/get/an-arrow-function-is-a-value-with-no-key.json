@@ -1,0 +1,32 @@
+{
+  "component": "config",
+  "case": "php/get/an-arrow-function-is-a-value-with-no-key",
+  "input": {
+    "text": "<?php\n\nreturn [fn () => [1], static fn&($x) => $x, 'a' => fn () => 2];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "0",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "1",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "a",
+          "value": {
+            "expression": true
+          }
+        }
+      ]
+    }
+  }
+}

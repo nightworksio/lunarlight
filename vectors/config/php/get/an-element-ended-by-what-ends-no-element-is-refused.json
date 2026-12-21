@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/an-element-ended-by-what-ends-no-element-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b'; 'c' => 'd'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "at": 25,
+      "error": "php",
+      "line": 3
+    }
+  }
+}

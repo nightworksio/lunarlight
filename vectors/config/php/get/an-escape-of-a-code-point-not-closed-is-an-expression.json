@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "php/get/an-escape-of-a-code-point-not-closed-is-an-expression",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"\\u{41\"];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "expression": true
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/insert/into-an-empty-array-of-a-file-with-no-element-on-a-line",
+  "input": {
+    "text": "<?php\n\nreturn [\n];\n",
+    "path": [],
+    "key": "a",
+    "typed": {
+      "text": "b"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => 'b',\n];\n"
+  }
+}

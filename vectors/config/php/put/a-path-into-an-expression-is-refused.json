@@ -1,0 +1,21 @@
+{
+  "component": "config",
+  "case": "php/put/a-path-into-an-expression-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => env('A')];\n",
+    "path": [
+      "a",
+      "b"
+    ],
+    "typed": {
+      "text": "c"
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 22,
+      "error": "mismatch",
+      "line": 3
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/insert_at/before-the-comments-above-an-element",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 'b',\n\n    /**\n     * The c.\n     */\n    'c' => 'd',\n];\n",
+    "path": [],
+    "index": 1,
+    "key": "x",
+    "typed": {
+      "text": "y"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => 'b',\n\n    'x' => 'y',\n    /**\n     * The c.\n     */\n    'c' => 'd',\n];\n"
+  }
+}

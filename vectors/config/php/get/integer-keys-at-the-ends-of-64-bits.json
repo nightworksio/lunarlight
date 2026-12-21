@@ -1,0 +1,38 @@
+{
+  "component": "config",
+  "case": "php/get/integer-keys-at-the-ends-of-64-bits",
+  "input": {
+    "text": "<?php\n\nreturn [-9223372036854775808 => 'a', 9223372036854775807 => 'b', 0x000000000000000000000000000001 => 'c', 99999999999999999999999 => 'd'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "-9223372036854775808",
+          "value": {
+            "text": "a"
+          }
+        },
+        {
+          "key": "9223372036854775807",
+          "value": {
+            "text": "b"
+          }
+        },
+        {
+          "key": "1",
+          "value": {
+            "text": "c"
+          }
+        },
+        {
+          "key": null,
+          "value": {
+            "text": "d"
+          }
+        }
+      ]
+    }
+  }
+}

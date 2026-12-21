@@ -1,0 +1,18 @@
+{
+  "component": "config",
+  "case": "php/get/a-file-past-its-bytes-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn [];\n",
+    "path": [],
+    "limits": {
+      "bytes": 5
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 5,
+      "error": "too_large",
+      "line": 1
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/set/a-character-taken-out-keeps-the-escapes-on-both-sides",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"\\x61b\\x63\"];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "ac"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => \"\\x61\\x63\"];\n"
+  }
+}

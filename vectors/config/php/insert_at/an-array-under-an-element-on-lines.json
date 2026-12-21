@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "php/insert_at/an-array-under-an-element-on-lines",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 'b',\n];\n",
+    "path": [],
+    "index": 0,
+    "key": "x",
+    "typed": {
+      "array": [
+        {
+          "key": "y",
+          "value": {
+            "text": "z"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'x' => [\n        'y' => 'z',\n    ],\n    'a' => 'b',\n];\n"
+  }
+}

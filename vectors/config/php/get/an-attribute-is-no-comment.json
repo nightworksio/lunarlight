@@ -1,0 +1,26 @@
+{
+  "component": "config",
+  "case": "php/get/an-attribute-is-no-comment",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => #[Pure] fn() => 1, 'b' => 'c'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "b",
+          "value": {
+            "text": "c"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/set/a-text-keeps-the-escapes-before-a-character-of-four-bytes-it-changes",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"a\\x41😀\"];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "aA😁"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => \"a\\x41😁\"];\n"
+  }
+}

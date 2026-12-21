@@ -1,0 +1,22 @@
+{
+  "component": "config",
+  "case": "php/insert/into-a-missing-array-in-an-array-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => ['b' => 'c']];\n",
+    "path": [
+      "a",
+      "x"
+    ],
+    "key": "c",
+    "typed": {
+      "text": "d"
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 22,
+      "error": "no_path",
+      "line": 3
+    }
+  }
+}

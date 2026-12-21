@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "php/rename/a-key-with-more-space-before-its-arrow-keeps-it",
+  "input": {
+    "text": "<?php\n\nreturn ['a'  => 1];\n",
+    "path": [
+      "a"
+    ],
+    "key": "b"
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['b'  => 1];\n"
+  }
+}

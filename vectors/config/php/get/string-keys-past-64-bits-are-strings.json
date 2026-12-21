@@ -1,0 +1,32 @@
+{
+  "component": "config",
+  "case": "php/get/string-keys-past-64-bits-are-strings",
+  "input": {
+    "text": "<?php\n\nreturn ['9223372036854775808' => 'a', '-9223372036854775809' => 'b', 'c'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "9223372036854775808",
+          "value": {
+            "text": "a"
+          }
+        },
+        {
+          "key": "-9223372036854775809",
+          "value": {
+            "text": "b"
+          }
+        },
+        {
+          "key": "0",
+          "value": {
+            "text": "c"
+          }
+        }
+      ]
+    }
+  }
+}

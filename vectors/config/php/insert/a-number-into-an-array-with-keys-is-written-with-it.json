@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/insert/a-number-into-an-array-with-keys-is-written-with-it",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b'];\n",
+    "path": [],
+    "key": "1",
+    "typed": {
+      "text": "x"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => 'b', 1 => 'x'];\n"
+  }
+}

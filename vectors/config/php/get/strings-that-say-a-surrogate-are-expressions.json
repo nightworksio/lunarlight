@@ -1,0 +1,38 @@
+{
+  "component": "config",
+  "case": "php/get/strings-that-say-a-surrogate-are-expressions",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => \"\\u{d800}\", 'b' => \"\\u{dfff}\", 'c' => \"\\u{e000}\", 'd' => \"\\u{d7ff}\"];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "b",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "c",
+          "value": {
+            "text": ""
+          }
+        },
+        {
+          "key": "d",
+          "value": {
+            "text": "퟿"
+          }
+        }
+      ]
+    }
+  }
+}

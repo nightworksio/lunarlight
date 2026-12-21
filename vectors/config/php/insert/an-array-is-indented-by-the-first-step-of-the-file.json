@@ -1,0 +1,22 @@
+{
+  "component": "config",
+  "case": "php/insert/an-array-is-indented-by-the-first-step-of-the-file",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => [\n      'x' => 1,\n    ],\n];\n",
+    "path": [],
+    "key": "b",
+    "typed": {
+      "array": [
+        {
+          "key": "y",
+          "value": {
+            "text": "1"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => [\n      'x' => 1,\n    ],\n    'b' => [\n        'y' => '1',\n    ],\n];\n"
+  }
+}

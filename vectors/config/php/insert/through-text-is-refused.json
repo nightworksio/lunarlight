@@ -1,0 +1,22 @@
+{
+  "component": "config",
+  "case": "php/insert/through-text-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'x'];\n",
+    "path": [
+      "a",
+      "b"
+    ],
+    "key": "c",
+    "typed": {
+      "text": "d"
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 22,
+      "error": "mismatch",
+      "line": 3
+    }
+  }
+}

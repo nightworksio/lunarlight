@@ -1,0 +1,38 @@
+{
+  "component": "config",
+  "case": "php/get/a-heredoc-and-a-nowdoc-are-expressions",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => <<<EOT\n    Hi ]\n    EOT,\n    'b' => <<<'EOT'\n    ], $x\n    EOT,\n    'c' => <<<\"X\"\r\n  y\r\n  X,\n    'd' => 'e',\n];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "b",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "c",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "d",
+          "value": {
+            "text": "e"
+          }
+        }
+      ]
+    }
+  }
+}

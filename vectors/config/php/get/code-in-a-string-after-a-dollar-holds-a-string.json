@@ -1,0 +1,26 @@
+{
+  "component": "config",
+  "case": "php/get/code-in-a-string-after-a-dollar-holds-a-string",
+  "input": {
+    "text": "<?php\n\nreturn [\"${a[\",\"]}\", 'b'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "0",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "1",
+          "value": {
+            "text": "b"
+          }
+        }
+      ]
+    }
+  }
+}

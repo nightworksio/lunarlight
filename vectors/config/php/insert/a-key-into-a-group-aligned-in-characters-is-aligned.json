@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/insert/a-key-into-a-group-aligned-in-characters-is-aligned",
+  "input": {
+    "text": "<?php\n\nreturn [\n    '😀'   => 1,\n    'abc' => 2,\n];\n",
+    "path": [],
+    "key": "b",
+    "typed": {
+      "text": "v"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    '😀'   => 1,\n    'abc' => 2,\n    'b'   => 'v',\n];\n"
+  }
+}

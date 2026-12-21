@@ -1,0 +1,19 @@
+{
+  "component": "config",
+  "case": "php/insert/a-key-the-array-has-as-a-number-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn ['x', 'y'];\n",
+    "path": [],
+    "key": "1",
+    "typed": {
+      "text": "c"
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 20,
+      "error": "key_exists",
+      "line": 3
+    }
+  }
+}

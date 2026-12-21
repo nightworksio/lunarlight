@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/insert/a-text-is-written-in-the-quotes-of-the-texts",
+  "input": {
+    "text": "<?php\n\nreturn [\"a\", \"b\"];\n",
+    "path": [],
+    "key": "2",
+    "typed": {
+      "text": "c"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\"a\", \"b\", \"c\"];\n"
+  }
+}

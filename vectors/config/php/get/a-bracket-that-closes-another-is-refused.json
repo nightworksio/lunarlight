@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/a-bracket-that-closes-another-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => f(];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "at": 24,
+      "error": "php",
+      "line": 3
+    }
+  }
+}

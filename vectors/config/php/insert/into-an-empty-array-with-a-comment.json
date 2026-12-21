@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "php/insert/into-an-empty-array-with-a-comment",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => [/* none */]];\n",
+    "path": [
+      "a"
+    ],
+    "key": "b",
+    "typed": {
+      "text": "c"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => [/* none */'b' => 'c']];\n"
+  }
+}

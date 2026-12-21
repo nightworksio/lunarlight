@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "php/remove/the-first-element-on-the-line-of-the-bracket",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 1,\n    'b' => 2,\n];\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['b' => 2,\n];\n"
+  }
+}

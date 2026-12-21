@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/the-file-may-open-in-any-case",
+  "input": {
+    "text": "<?PHP return ['a' => 'b'];",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "b"
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "component": "config",
+  "case": "php/get/an-arrow-function-after-its-attributes-is-a-value",
+  "input": {
+    "text": "<?php\n\nreturn [#[A, B(1)] fn () => 1, #[C] #[D] static fn () => 2, 'a' => 'b'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "0",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "1",
+          "value": {
+            "expression": true
+          }
+        },
+        {
+          "key": "a",
+          "value": {
+            "text": "b"
+          }
+        }
+      ]
+    }
+  }
+}

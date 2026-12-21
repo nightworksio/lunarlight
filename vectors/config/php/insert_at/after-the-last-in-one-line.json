@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/insert_at/after-the-last-in-one-line",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b'];\n",
+    "path": [],
+    "index": 1,
+    "key": "x",
+    "typed": {
+      "text": "y"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['a' => 'b', 'x' => 'y'];\n"
+  }
+}

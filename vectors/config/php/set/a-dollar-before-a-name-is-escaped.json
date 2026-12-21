@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/set/a-dollar-before-a-name-is-escaped",
+  "input": {
+    "text": "<?php\n\nreturn ['b' => \"cost\"];\n",
+    "path": [
+      "b"
+    ],
+    "typed": {
+      "text": "$cost {$x}"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['b' => \"\\$cost {\\$x}\"];\n"
+  }
+}

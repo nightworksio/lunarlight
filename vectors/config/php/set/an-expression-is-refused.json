@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "php/set/an-expression-is-refused",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'b'];\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "expression": true
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": null,
+      "error": "php_expression",
+      "line": null
+    }
+  }
+}

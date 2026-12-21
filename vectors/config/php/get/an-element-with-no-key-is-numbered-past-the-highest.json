@@ -1,0 +1,50 @@
+{
+  "component": "config",
+  "case": "php/get/an-element-with-no-key-is-numbered-past-the-highest",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => 'x', 'y', 5 => 'z', 'w', -9 => 'v', 'u'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "array": [
+        {
+          "key": "a",
+          "value": {
+            "text": "x"
+          }
+        },
+        {
+          "key": "0",
+          "value": {
+            "text": "y"
+          }
+        },
+        {
+          "key": "5",
+          "value": {
+            "text": "z"
+          }
+        },
+        {
+          "key": "6",
+          "value": {
+            "text": "w"
+          }
+        },
+        {
+          "key": "-9",
+          "value": {
+            "text": "v"
+          }
+        },
+        {
+          "key": "7",
+          "value": {
+            "text": "u"
+          }
+        }
+      ]
+    }
+  }
+}

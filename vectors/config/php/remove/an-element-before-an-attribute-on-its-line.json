@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "php/remove/an-element-before-an-attribute-on-its-line",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 'x', #[A] fn () => 1,\n    'b' => 'y',\n];\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    #[A] fn () => 1,\n    'b' => 'y',\n];\n"
+  }
+}

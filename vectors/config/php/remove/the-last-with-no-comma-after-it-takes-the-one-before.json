@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "php/remove/the-last-with-no-comma-after-it-takes-the-one-before",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a' => 'b',\n    'c' => 'd'\n];\n",
+    "path": [
+      "c"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a' => 'b'\n];\n"
+  }
+}

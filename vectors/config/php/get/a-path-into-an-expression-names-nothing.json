@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "php/get/a-path-into-an-expression-names-nothing",
+  "input": {
+    "text": "<?php\n\nreturn ['a' => env('A')];\n",
+    "path": [
+      "a",
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

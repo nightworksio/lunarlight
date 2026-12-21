@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "php/insert_at/into-the-group-of-the-element-it-is-written-above",
+  "input": {
+    "text": "<?php\n\nreturn [\n    'a'  => 1,\n    'bb' => 2,\n\n    'ccc'  => 3,\n    'dddd' => 4,\n];\n",
+    "path": [],
+    "index": 2,
+    "key": "e",
+    "typed": {
+      "text": "v"
+    }
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn [\n    'a'  => 1,\n    'bb' => 2,\n\n    'e'    => 'v',\n    'ccc'  => 3,\n    'dddd' => 4,\n];\n"
+  }
+}

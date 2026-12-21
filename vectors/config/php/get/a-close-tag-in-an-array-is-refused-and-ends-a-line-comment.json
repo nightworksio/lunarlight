@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "php/get/a-close-tag-in-an-array-is-refused-and-ends-a-line-comment",
+  "input": {
+    "text": "<?php\n\nreturn [ // x ?> 'a' => 'b'];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "at": 21,
+      "error": "php",
+      "line": 3
+    }
+  }
+}

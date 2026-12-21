@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "where/php/get/an-unclosed-string",
+  "input": {
+    "text": "<?php\n\nreturn [\n  'é' => 'b,\n];\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "at": 26,
+      "column": 10,
+      "error": "php",
+      "line": 4,
+      "path": null
+    }
+  }
+}
