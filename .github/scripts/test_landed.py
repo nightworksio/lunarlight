@@ -96,8 +96,8 @@ class Landed(unittest.TestCase):
     def test_an_api_that_does_not_answer_runs_everything(self):
         self.assertEqual(self.answer(answers={}), "")
 
-    def test_anything_but_a_workflow_s_file_is_refused(self):
-        for arguments in ([], ["ci"], ["../ci.yml"], ["ci.yml", "x"]):
+    def test_anything_but_a_workflow_it_answers_for_is_refused(self):
+        for arguments in ([], ["ci"], ["../ci.yml"], ["kit.yml"], ["ci.yml", "x"]):
             with self.subTest(arguments=arguments):
                 run = subprocess.run([sys.executable, str(SCRIPT), *arguments], capture_output=True, check=False)
                 self.assertEqual(run.returncode, 2)

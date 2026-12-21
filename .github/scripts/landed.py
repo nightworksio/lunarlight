@@ -33,6 +33,8 @@ import subprocess
 import sys
 from typing import Any
 
+# The workflows whose pull request runs keep what they were checked against.
+WORKFLOWS = ("ci.yml", "php.yml", "python.yml")
 COMMIT = re.compile(r"[0-9a-f]{40}")
 KEPT = re.compile(r"checked-against-([0-9a-f]{40})")
 
@@ -92,11 +94,13 @@ def landed(workflow: str) -> str:
 
 
 def main(arguments: list[str]) -> int:
-    if len(arguments) != 1 or not re.fullmatch(r"[\w-]+\.yml", arguments[0]):
-        print("usage: landed.py <workflow file>", file=sys.stderr)
+    # The name asked with is the one written above, never the argument's own.
+    asked = [workflow for workflow in WORKFLOWS if [workflow] == arguments]
+    if not asked:
+        print(f"usage: landed.py {' | '.join(WORKFLOWS)}", file=sys.stderr)
         return 2
     try:
-        print(landed(arguments[0]))
+        print(landed(asked[0]))
     except (Everything, KeyError, TypeError) as why:
         print(f"landed: everything is run, as {why}", file=sys.stderr)
     return 0
