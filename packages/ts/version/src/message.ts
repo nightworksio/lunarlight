@@ -277,15 +277,8 @@ function bodyOf(lines: readonly string[]): Body {
     const next = (): string | undefined => lines[at++];
     for (let line = next(); line !== undefined; line = next()) {
         const names = namedBy(line, goesOn);
-        goesOn =
-            !trimmedWhiteEnd(line).endsWith('.') &&
-            (starts(line, 'bumps ') || (goesOn && continues(line)));
-        const after = lines[at];
-        if (
-            trimmedWhiteEnd(line) === '---' &&
-            after !== undefined &&
-            trimmedWhiteEnd(after) === 'updated-dependencies:'
-        ) {
+        goesOn = isWrapped(line, goesOn);
+        if (opensBlock(line, lines[at])) {
             const read = block(lines, at + 1, entries);
             at = read.at;
             leftOut += read.leftOut;
@@ -315,6 +308,26 @@ function bodyOf(lines: readonly string[]): Body {
         }
     }
     return { texts, unread, entries, leftOut, declared, named };
+}
+
+/** Whether `line`, and `after` below it, open a block of metadata. */
+function opensBlock(line: string, after: string | undefined): boolean {
+    return (
+        trimmedWhiteEnd(line) === '---' &&
+        after !== undefined &&
+        trimmedWhiteEnd(after) === 'updated-dependencies:'
+    );
+}
+
+/**
+ * Whether a `Bumps` sentence goes on after `line`: one that starts in it, or in a line before it
+ * where `goesOn`, and has not come to its stop.
+ */
+function isWrapped(line: string, goesOn: boolean): boolean {
+    return (
+        !trimmedWhiteEnd(line).endsWith('.') &&
+        (starts(line, 'bumps ') || (goesOn && continues(line)))
+    );
 }
 
 /**
