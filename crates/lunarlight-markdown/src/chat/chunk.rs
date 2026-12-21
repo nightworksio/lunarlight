@@ -392,8 +392,10 @@ fn unlinked(piece: &Piece) -> Option<Piece> {
         }
     }
     linked.then(|| Piece {
+        before: piece.before.clone(),
         events,
-        ..piece.clone()
+        after: piece.after.clone(),
+        at: piece.at,
     })
 }
 
