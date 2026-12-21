@@ -90,8 +90,8 @@ pub(crate) async fn sent(queue: &Queue, batch: &[Planned]) -> Result<(), SenderE
         let one = Object::new();
         set(&one, "body", &JsValue::from_str(&planned.body))?;
         set(&one, "contentType", &JsValue::from_str("text"))?;
-        if planned.delay > 0 {
-            set(&one, "delaySeconds", &JsValue::from(planned.delay))?;
+        if let Some(delay) = planned.delay_seconds() {
+            set(&one, "delaySeconds", &JsValue::from(delay))?;
         }
         messages.push(&one);
     }

@@ -53,6 +53,22 @@ fn a_message_is_sent_in_its_envelope_held_back_its_whole_seconds() {
 }
 
 #[test]
+fn a_delay_is_written_where_the_message_asks_for_one() {
+    for (delay, written) in [
+        (0, None),
+        (1, Some(1)),
+        (2, Some(2)),
+        (43_200, Some(43_200)),
+    ] {
+        let planned = Planned {
+            delay,
+            ..planned("n-1", 1)
+        };
+        assert_eq!(planned.delay_seconds(), written, "{delay}");
+    }
+}
+
+#[test]
 fn a_message_held_back_past_twelve_hours_is_refused_by_its_id() {
     let queue = lunarlight_moth_queue::Queue::<Note>::new(QueueName::new("mail").unwrap());
     let outgoing = queue

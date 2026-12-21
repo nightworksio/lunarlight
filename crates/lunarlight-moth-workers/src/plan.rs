@@ -77,6 +77,14 @@ impl Planned {
         })
     }
 
+    /// The seconds to write as the message's `delaySeconds`, or none where
+    /// it asks for no delay: a message sent with none is held back the
+    /// delivery delay its queue is configured with, as the platform holds
+    /// one that names none, and one written with zero would not be.
+    pub(crate) fn delay_seconds(&self) -> Option<u32> {
+        (self.delay > 0).then_some(self.delay)
+    }
+
     /// `letter`, as its dead-letter queue keeps it, delivered at once.
     pub(crate) fn letter(letter: &DeadLetter) -> Self {
         Self {
