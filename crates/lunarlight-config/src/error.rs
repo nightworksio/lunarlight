@@ -70,6 +70,9 @@ pub enum Kind {
     /// [`Error::toml`] reads it; or [`Toml`](crate::Toml) refuses one it
     /// reads, as a TOML reader would.
     Toml(crate::toml::Reason),
+    /// [`Php`](crate::Php) refuses a file, or a value to write, for the
+    /// reason it names.
+    Php(crate::php::Reason),
 }
 
 impl Kind {
@@ -94,6 +97,7 @@ impl Kind {
             Self::Nested => "nested",
             Self::Yaml(kind) => kind.name(),
             Self::Toml(reason) => reason.name(),
+            Self::Php(reason) => reason.name(),
         }
     }
 }
@@ -117,6 +121,7 @@ impl fmt::Display for Kind {
             Self::Nested => f.write_str("a list within a list has no place in an INI file"),
             Self::Yaml(kind) => kind.fmt(f),
             Self::Toml(reason) => reason.fmt(f),
+            Self::Php(reason) => reason.fmt(f),
         }
     }
 }

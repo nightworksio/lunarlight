@@ -7,6 +7,7 @@ use super::Reason;
 use super::document::{self, Document, How, Node, Refusal, Scalar, Shape, Walk};
 use super::value::{Value, dotted};
 use crate::lined::{line_end, lines, taken};
+use crate::path::steps;
 use crate::{Error, Kind, Limits};
 
 mod splice;
@@ -947,12 +948,6 @@ impl Toml {
             line_end(&self.text)
         }
     }
-}
-
-/// The steps of `path`. An empty step is TOML's empty key, `""`, which a
-/// TOML file may have.
-fn steps<S: AsRef<str>>(path: &[S]) -> Vec<&str> {
-    path.iter().map(AsRef::as_ref).collect()
 }
 
 /// The refusal of `text`, at its byte, about the setting there as

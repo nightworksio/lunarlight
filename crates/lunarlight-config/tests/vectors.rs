@@ -95,6 +95,20 @@
 //!   written: where the file leaves it out, the deepest table or array on
 //!   its path the file writes, or the start of the file.
 //!
+//! - `php/get/…`: `{ "text", "path" }`, and the PHP value at the path, the
+//!   array the file returns for the empty path, or `null`. A PHP value is
+//!   one of `{ "text" }`, `{ "array": [{ "key", "value" }, …] }`, each
+//!   element in the order PHP holds them, `key` `null` where PHP gives it
+//!   one that is not known before the file runs, and `{ "expression": true
+//!   }`, which no value is written as.
+//! - `php/set/…` and `php/put/…`: `{ "text", "path", "typed" }`, `typed` a
+//!   PHP value, `key` `null` for an element written with no key, and the
+//!   text the file is once it is set, as the TOML edits are.
+//! - `php/insert/…`: `{ "text", "path", "key", "typed" }`;
+//!   `php/insert_at/…`: `{ "text", "path", "index", "key", "typed" }`;
+//!   `php/remove/…`: `{ "text", "path" }`; and `php/rename/…`: `{ "text",
+//!   "path", "key" }`. Each answers the text, as the TOML edits do.
+//!
 //! A refusal is answered as `{ "ok": { "error", "at", "line" } }`: its
 //! kind, the byte from 0 and the line from 1 it is at, in the text that was
 //! read or, for a change past the bounds or one the text it would make is
@@ -103,7 +117,8 @@
 //! named no place. The kinds are `too_large`, `too_many_lines`,
 //! `line_break`, `key`, `path`, `no_path`, `mismatch`, `key_exists`,
 //! `marks`, `body`, `unclosed`, `nested`,
-//! those `lunarlight-yaml` names, for a TOML reader's refusal `toml`,
+//! those `lunarlight-yaml` names, for a PHP file's `php`, `php_too_deep`,
+//! `php_no_array` and `php_expression`, for a TOML reader's refusal `toml`,
 //! `duplicate_key`, `unknown_field`, `missing_field`, `duplicate_field`,
 //! `invalid_type`, `invalid_value`, `invalid_length` and `unknown_variant`,
 //! and for a program's `refused_setting`. A refusal of a TOML reader,
@@ -123,9 +138,10 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_config::ini::Value as IniValue;
+    use lunarlight_config::php::Value as PhpValue;
     use lunarlight_config::toml::Value as TomlValue;
     use lunarlight_config::{
-        Dotenv, Error, Format, Ini, Limits, Marker, Regions, Standing, Toml, path,
+        Dotenv, Error, Format, Ini, Limits, Marker, Php, Regions, Standing, Toml, path,
     };
     use lunarlight_testkit::vectors::{Vector, hex, unhex};
     use serde::Deserialize;
@@ -378,6 +394,7 @@ mod runner {
             "ini" => Format::Ini,
             "dotenv" => Format::Dotenv,
             "toml" => Format::Toml,
+            "php" => Format::Php,
             other => panic!("no format {other}"),
         }
     }
@@ -490,6 +507,7 @@ mod runner {
                 &steps(input.path.as_ref().expect("the case has a path")),
             )),
             ["toml", how] => toml(how, input),
+            ["php", how] => php(how, input),
             _ => panic!("{case} is no kind of case this runner knows"),
         }
     }
@@ -589,6 +607,61 @@ mod runner {
                 Ok(json!(file.text()))
             }
         }
+    }
+
+    /// A PHP value, as a vector writes one.
+    fn php_value(value: &PhpValue) -> Json {
+        match value {
+            PhpValue::Text(text) => json!({ "text": text }),
+            PhpValue::Array(entries) => {
+                let entries: Vec<Json> = entries
+                    .iter()
+                    .map(|(key, value)| json!({ "key": key, "value": php_value(value) }))
+                    .collect();
+                json!({ "array": entries })
+            }
+            PhpValue::Expression => json!({ "expression": true }),
+        }
+    }
+
+    /// The PHP value a vector writes.
+    fn php_typed(json: &Json) -> PhpValue {
+        if let Some(text) = json.get("text").and_then(Json::as_str) {
+            return PhpValue::Text(text.to_owned());
+        }
+        let Some(entries) = json.get("array").and_then(Json::as_array) else {
+            return PhpValue::Expression;
+        };
+        let entries = entries
+            .iter()
+            .map(|entry| {
+                let key = entry["key"].as_str().map(str::to_owned);
+                (key, php_typed(&entry["value"]))
+            })
+            .collect();
+        PhpValue::Array(entries)
+    }
+
+    /// What a case of a PHP file, `how` it asks, answers for `input`.
+    fn php(how: &str, input: &Input) -> Result<Json, Error> {
+        let mut file = Php::read(input.text(), input.limits())?;
+        let path = steps(input.path.as_ref().expect("the case has a path"));
+        let key = || Input::given(input.key.as_ref(), "key");
+        let typed = || php_typed(input.typed.as_ref().expect("the case has a value"));
+        match how {
+            "get" => return Ok(json!(file.get(&path).as_ref().map(php_value))),
+            "set" => file.set(&path, &typed())?,
+            "put" => file.put(&path, &typed())?,
+            "insert" => file.insert(&path, &key(), &typed())?,
+            "insert_at" => {
+                let index = input.index.expect("the case has an index");
+                file.insert_at(&path, index, &key(), &typed())?;
+            }
+            "remove" => file.remove(&path)?,
+            "rename" => file.rename(&path, &key())?,
+            other => panic!("no kind of PHP case {other}"),
+        }
+        Ok(json!(file.text()))
     }
 
     /// What a marker case, `how` it asks, answers for `input`.

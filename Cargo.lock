@@ -2061,6 +2061,8 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-testkit",
  "lunarlight-yaml",
+ "php-ast",
+ "php-rs-parser",
  "serde",
  "serde_json",
  "toml",

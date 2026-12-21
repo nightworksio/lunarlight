@@ -3,6 +3,9 @@
     "bytes": 1048576,
     "lines": 100000
   },
+  "PHP": {
+    "depth": 80
+  },
   "TOML": {
     "depth": 80
   }

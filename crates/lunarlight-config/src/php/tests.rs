@@ -1,0 +1,177 @@
+use super::*;
+use crate::Kind;
+
+mod runs;
+
+fn read(text: &str) -> Php {
+    Php::read(text, Limits::new()).unwrap()
+}
+
+fn text(said: &str) -> Value {
+    Value::Text(said.to_owned())
+}
+
+const NONE: &[&str] = &[];
+
+const CONFIG: &str = "<?php\n\nuse App\\Support\\Str;\n\nreturn [\n\n    /*\n    |----\n    | Name\n    |----\n    */\n\n    'name' => env('APP_NAME', 'Shop'),\n\n    'env'      => 'production',\n    'debug'    => (bool) env('APP_DEBUG', false),\n    'url'      => \"http://localhost\",\n\n    'providers' => [\n        App\\Providers\\AppServiceProvider::class,\n    ],\n\n    // The locale.\n    'locale' => 'en',\n\n];\n";
+
+#[test]
+fn a_file_of_settings_is_edited_as_its_author_writes_it() {
+    let mut file = read(CONFIG);
+    assert_eq!(file.get(&["env"]), Some(text("production")));
+    assert_eq!(file.get(&["name"]), Some(Value::Expression));
+    assert_eq!(
+        file.get(&["providers"]),
+        Some(Value::Array(vec![(
+            Some("0".to_owned()),
+            Value::Expression
+        )]))
+    );
+    file.set(&["env"], &text("local")).unwrap();
+    file.insert_at(NONE, 2, "timezone", &text("UTC")).unwrap();
+    file.insert(NONE, "cipher", &text("AES-256-CBC")).unwrap();
+    file.put(&["mail", "from", "address"], &text("a@b"))
+        .unwrap();
+    file.remove(&["locale"]).unwrap();
+    file.rename(&["url"], "app_url").unwrap();
+    file.insert(&["providers"], "1", &text("x")).unwrap();
+    assert_eq!(
+        file.text(),
+        CONFIG
+            .replace("'production',", "'local',\n    'timezone' => 'UTC',")
+            .replace("'url'      ", "'app_url'  ")
+            .replace("::class,\n", "::class,\n        'x',\n")
+            .replace(
+                "\n    // The locale.\n    'locale' => 'en',\n",
+                "\n    'cipher' => 'AES-256-CBC',\n    'mail' => [\n        'from' => [\n            'address' => 'a@b',\n        ],\n    ],\n"
+            )
+    );
+    assert_eq!(file.original(), CONFIG);
+}
+
+#[test]
+fn nothing_says_what_the_file_holds() {
+    let file = read("<?php return ['secret' => 'hunter2', 'list' => [], 'call' => f()];");
+    assert_eq!(format!("{file:?}"), "Php { elements: 3, .. }");
+    let held = format!("{:?}", file.get(NONE));
+    assert_eq!(held, "Some(Array)");
+    let shown: Vec<String> = ["secret", "list", "call"]
+        .iter()
+        .map(|key| format!("{:?}", file.get(&[key]).unwrap()))
+        .collect();
+    assert_eq!(shown, ["Text", "Array", "Expression"]);
+}
+
+#[test]
+fn each_reason_has_a_name_and_says_what_is_wrong() {
+    let reasons = [
+        Reason::Refused,
+        Reason::TooDeep,
+        Reason::NoArray,
+        Reason::Expression,
+    ];
+    let said: Vec<(&str, String)> = reasons
+        .iter()
+        .map(|reason| (Kind::Php(*reason).name(), Kind::Php(*reason).to_string()))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("php", "the file is not PHP as it is read here".to_owned()),
+            ("php_too_deep", "arrays are nested too deep".to_owned()),
+            (
+                "php_no_array",
+                "the file returns no array written in it".to_owned()
+            ),
+            (
+                "php_expression",
+                "an expression is kept, and never written".to_owned()
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_file_is_read_within_its_lines() {
+    let error = Php::read("<?php\nreturn [];\n", Limits::new().lines(1)).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooManyLines { limit: 1 });
+}
+
+#[test]
+fn a_file_an_edit_makes_too_large_is_refused_about_the_path() {
+    let mut file = Php::read("<?php return ['a' => 'b'];", Limits::new().bytes(30)).unwrap();
+    let error = file.set(&["a"], &text("a long text")).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooLarge { limit: 30 });
+    assert_eq!(error.path(), Some(&["a".to_owned()][..]));
+    assert_eq!(file.text(), "<?php return ['a' => 'b'];");
+}
+
+#[test]
+fn a_refusal_of_the_file_s_own_array_names_no_path_and_one_of_a_key_its_path() {
+    let mut file = read("<?php return ['a' => 'b'];");
+    let own = file
+        .set::<&str>(&[], &Value::Array(Vec::new()))
+        .unwrap_err();
+    assert_eq!(
+        (own.reason(), own.at(), own.path()),
+        (Kind::NoPath, Some(13), None)
+    );
+    let key = file.set(&["x"], &text("y")).unwrap_err();
+    assert_eq!(
+        (key.reason(), key.at(), key.path()),
+        (Kind::NoPath, Some(13), Some(&["x".to_owned()][..]))
+    );
+}
+
+#[test]
+fn an_expression_in_an_array_is_refused_and_nothing_is_written() {
+    let mut file = read("<?php return ['a' => 'b'];");
+    let value = Value::Array(vec![(Some("x".to_owned()), Value::Expression)]);
+    let error = file.put(&["c"], &value).unwrap_err();
+    assert_eq!(error.reason(), Kind::Php(Reason::Expression));
+    assert_eq!(
+        (error.at(), error.path()),
+        (None, Some(&["c".to_owned()][..]))
+    );
+}
+
+#[test]
+fn an_element_with_no_key_is_written_with_none() {
+    let mut file = read("<?php return [];");
+    let value = Value::Array(vec![(None, text("x")), (Some("k".to_owned()), text("y"))]);
+    file.insert(NONE, "a", &value).unwrap();
+    assert_eq!(file.text(), "<?php return ['a' => ['x', 'k' => 'y']];");
+    assert_eq!(
+        file.get(&["a"]),
+        Some(Value::Array(vec![
+            (Some("0".to_owned()), text("x")),
+            (Some("k".to_owned()), text("y")),
+        ]))
+    );
+}
+
+#[test]
+fn an_edit_in_a_key_written_twice_is_of_the_last() {
+    let mut file = read("<?php return ['a' => 'x', 'b' => 'y', 'a' => 'z'];");
+    file.set(&["a"], &text("w")).unwrap();
+    assert_eq!(
+        file.text(),
+        "<?php return ['a' => 'x', 'b' => 'y', 'a' => 'w'];"
+    );
+    file.rename(&["a"], "c").unwrap();
+    assert_eq!(
+        file.text(),
+        "<?php return ['a' => 'x', 'b' => 'y', 'c' => 'w'];"
+    );
+    assert_eq!(file.get(&["a"]), Some(text("x")));
+}
+
+#[test]
+fn a_spread_is_stepped_past_and_named_by_nothing() {
+    let mut file = read("<?php return [...$more, 'a' => 'b'];");
+    file.set(&["a"], &text("c")).unwrap();
+    file.remove(&["a"]).unwrap();
+    assert_eq!(file.text(), "<?php return [...$more];");
+    let error = file.rename(&["0"], "x").unwrap_err();
+    assert_eq!(error.reason(), Kind::NoPath);
+}

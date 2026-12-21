@@ -25,6 +25,10 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-yaml.workspace = true
 
 [dev-dependencies]
+# A whole PHP reader, for a test that holds this crate's reading of a PHP
+# string to it, so that the two never disagree on what one says.
+php-ast.workspace = true
+php-rs-parser.workspace = true
 # Every vector answered, and every wrong answer named at once.
 lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }

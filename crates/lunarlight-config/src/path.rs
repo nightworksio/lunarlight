@@ -16,15 +16,18 @@
 //! - In TOML, each step is a key of a table, or the index of an item of an
 //!   array or of an array of tables, as [`Toml`] follows one. TOML's empty
 //!   key `""` is a step like any other, so that the path of an error about
-//!   a setting is one [`get`] reaches it by; in every other format an
-//!   empty step names nothing.
+//!   a setting is one [`get`] reaches it by.
+//! - In a PHP file, each step is a key of an array, as [`Php`] follows one,
+//!   and `''` is a key like any other too. In every other format an empty
+//!   step names nothing.
 
 use lunarlight_yaml::edit::{self, Scalar};
 use lunarlight_yaml::{Node, Value};
 
 use crate::ini::Value as IniValue;
+use crate::php::Value as PhpValue;
 use crate::toml::Value as TomlValue;
-use crate::{Dotenv, Error, Ini, Kind, Limits, Toml};
+use crate::{Dotenv, Error, Ini, Kind, Limits, Php, Toml};
 
 /// The format of a file a value is reached in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -38,6 +41,8 @@ pub enum Format {
     Dotenv,
     /// TOML, as [`Toml`] reads it.
     Toml,
+    /// A PHP file that returns an array, as [`Php`] reads it.
+    Php,
 }
 
 /// The steps of the dotted path `path`: parted at each `.`, where `\.`
@@ -73,12 +78,13 @@ pub fn dotted(path: &str) -> Result<Vec<String>, Error> {
 /// or `false`; in an INI file a byte array that is UTF-8 as its text.
 /// Nothing where the file holds no such value, or holds a null, a float,
 /// which has no one spelling in every language, a sequence or a mapping
-/// there, in TOML an array, a table, a date or a time, or in an INI file a
-/// list, a geometry, no value or a binary stream.
+/// there, in TOML an array, a table, a date or a time, in an INI file a
+/// list, a geometry, no value or a binary stream, or in PHP an array or
+/// any other expression than a string that says a text.
 ///
 /// # Errors
 ///
-/// [`Kind::Path`] for a path with an empty step, but in TOML, or with a
+/// [`Kind::Path`] for a path with an empty step, but in TOML and PHP, or with a
 /// number of steps the format has no place for; whatever the format's reader refuses the
 /// file for, within `limits`.
 pub fn get(
@@ -138,6 +144,13 @@ fn got(
                 TomlValue::List(_) | TomlValue::Table(_) | TomlValue::Inline(_) => None,
             }))
         }
+        Format::Php => {
+            let file = Php::read(text, *limits)?;
+            Ok(file.get(path).and_then(|value| match value {
+                PhpValue::Text(text) => Some(text),
+                PhpValue::Array(_) | PhpValue::Expression => None,
+            }))
+        }
     }
 }
 
@@ -152,7 +165,9 @@ fn got(
 /// way that a block mapping does not have are added, as
 /// `lunarlight_yaml::edit::put` adds them. In TOML a value
 /// keeps its kind the same way, `value` read as a bare value of TOML is,
-/// and is set as [`Toml::put`] sets it, the keys on the way added.
+/// and is set as [`Toml::put`] sets it, the keys on the way added. In PHP
+/// it is written as text, as [`Php::put`] writes it, the keys on the way
+/// added.
 ///
 /// # Errors
 ///
@@ -165,6 +180,12 @@ pub fn set(
     limits: &Limits,
 ) -> Result<String, Error> {
     written(format, text, path, value, limits).map_err(|error| about(error, path))
+}
+
+/// The steps of `path`, as text: each a key as its format reads it, the
+/// empty one among them, which a TOML file may have.
+pub(crate) fn steps<S: AsRef<str>>(path: &[S]) -> Vec<&str> {
+    path.iter().map(AsRef::as_ref).collect()
 }
 
 /// `error`, about the setting at `path` where the path is what it is about:
@@ -219,13 +240,19 @@ fn written(
             file.put(path, &typed)?;
             Ok(file.text().to_owned())
         }
+        Format::Php => {
+            let mut file = Php::read(text, *limits)?;
+            file.put(path, &PhpValue::Text(value.to_owned()))?;
+            Ok(file.text().to_owned())
+        }
     }
 }
 
-/// Refuses a path with an empty step, but in TOML, which reads the empty key
-/// `""` as a key like any other.
+/// Refuses a path with an empty step, but in TOML and PHP, which read the
+/// empty key `""` as a key like any other.
 fn checked(format: Format, path: &[&str]) -> Result<(), Error> {
-    if format != Format::Toml && path.iter().any(|step| step.is_empty()) {
+    let empty = matches!(format, Format::Toml | Format::Php);
+    if !empty && path.iter().any(|step| step.is_empty()) {
         return Err(Error::asked(Kind::Path));
     }
     Ok(())

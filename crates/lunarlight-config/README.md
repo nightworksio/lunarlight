@@ -6,7 +6,8 @@ with every other byte as it was.
 A program that wires itself to others writes into their files: an
 environment file Docker Compose reads, the INI file a Qt program keeps
 its settings in, the YAML of a service's configuration, a project's
-TOML manifest. Those files are the other program's, and often a
+TOML manifest, the PHP arrays of an application's settings and
+translations. Those files are the other program's, and often a
 person's too, whose comments say why each setting is what it is.
 
 A writer that read the values and wrote them out again would lose every
@@ -29,25 +30,31 @@ the same bytes.
   or in braces wherever it goes, `token = { secret = "NAME" }`, as a
   `toml::Value::Inline`. `sectioned` says which of the two the file
   writes a table or an array of tables as.
+- `Php` reads a PHP file that returns an array, and never runs it:
+  each value a `php::Value`, a string's text, an array, or any other
+  expression, which is kept as written. One can be stepped past, taken
+  out or written over, and is never read as text nor written.
 
-Each of the three is edited with the edits of `lunarlight-json`'s
+Each of the four is edited with the edits of `lunarlight-json`'s
 session, which mean what they mean there:
 
 - `set` a value the file has, `put` one with what is missing on the way
   added, `insert` a key the file or its table lacks, `remove` and
   `rename`;
-- and in TOML, `insert_at` an index among a table's members, `push` an
-  item onto an array or an array of tables, `[[…]]`, `clear` a table so
-  that it is filled again in its place, `splice` in another file's table
-  or item of an array of tables with its own bytes, as a preset is taken
-  over, and `comment` what a path names with a line above it.
+- `insert_at` an index among a TOML table's or a PHP array's members;
+- and in TOML, `push` an item onto an array or an array of tables,
+  `[[…]]`, `clear` a table so that it is filled again in its place,
+  `splice` in another file's table or item of an array of tables with
+  its own bytes, as a preset is taken over, and `comment` what a path
+  names with a line above it.
 
 A key that is missing is refused as `Kind::NoPath`, a step into a value
 of another kind as `Kind::Mismatch`, and a key added that is there as
-`Kind::KeyExists`. Every other byte stays as it was.
+`Kind::KeyExists`. A PHP value that holds an expression is refused as
+`Kind::Php`. Every other byte stays as it was.
 
 - `path` reaches a value by a dotted path, `server.auth.token`, in a
-  YAML, an INI, a `.env` or a TOML file alike, through `Format`. YAML
+  YAML, an INI, a `.env`, a TOML or a PHP file alike, through `Format`. YAML
   is read and edited by `lunarlight-yaml`.
 - `Regions` are blocks of another program's file that the caller
   writes and owns, between a line that opens one and a line that closes

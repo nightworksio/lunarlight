@@ -66,6 +66,7 @@ impl Explain for Error {
                 "Write the list's items as a list of text, or each under a key of its own.",
             ),
             Kind::Toml(reason) => toml(reason),
+            Kind::Php(reason) => php(reason),
             Kind::Unclosed => (
                 "A setting in the file opens a quote that nothing closes.",
                 UNCHANGED,
@@ -105,6 +106,34 @@ const fn toml(reason: Reason) -> (&'static str, &'static str, &'static str) {
         _ => UNREAD,
     };
     (what, means, reason.fix())
+}
+
+/// What a refusal of a PHP file means: one that is not read is left as
+/// it is, and so is one an expression was to be written into.
+const fn php(reason: crate::php::Reason) -> (&'static str, &'static str, &'static str) {
+    use crate::php::Reason as Php;
+    match reason {
+        Php::Expression => (
+            "The value holds code, which is never written into the file.",
+            UNCHANGED,
+            "Write the code into the file by hand, or set a text or an array.",
+        ),
+        Php::NoArray => (
+            "The file returns no array that is written in it.",
+            UNREAD,
+            "Write the settings as an array the file returns.",
+        ),
+        Php::TooDeep => (
+            "The file's arrays are nested deeper than this application reads.",
+            UNREAD,
+            "Move the deepest settings into an array of their own.",
+        ),
+        Php::Refused => (
+            "The file is not PHP as this application reads it.",
+            UNREAD,
+            "Correct the file at that place, as PHP writes it.",
+        ),
+    }
 }
 
 #[cfg(test)]
@@ -275,5 +304,51 @@ mod tests {
             Some("line 2, column 1: the program refuses the setting")
         );
         assert_eq!(error.fix(), Some(problem.todo()));
+    }
+
+    #[test]
+    fn a_php_file_refused_says_whether_it_was_read_and_what_to_do() {
+        let refused = |text: &str| crate::Php::read(text, Limits::new()).unwrap_err();
+        let mut file = crate::Php::read("<?php return [];", Limits::new()).unwrap();
+        let errors = [
+            refused("<?php return [;"),
+            refused(&format!("<?php return {};", "[".repeat(81))),
+            refused("<?php return 1;"),
+            file.put(&["a"], &crate::php::Value::Expression)
+                .unwrap_err(),
+        ];
+        let said: Vec<[String; 3]> = errors
+            .iter()
+            .map(|error| {
+                let problem = error.explain(NOT_SET);
+                [problem.what(), problem.means(), problem.todo()].map(str::to_owned)
+            })
+            .collect();
+        assert_eq!(
+            said,
+            [
+                [
+                    "The file is not PHP as this application reads it.",
+                    UNREAD,
+                    "Correct the file at that place, as PHP writes it.",
+                ],
+                [
+                    "The file's arrays are nested deeper than this application reads.",
+                    UNREAD,
+                    "Move the deepest settings into an array of their own.",
+                ],
+                [
+                    "The file returns no array that is written in it.",
+                    UNREAD,
+                    "Write the settings as an array the file returns.",
+                ],
+                [
+                    "The value holds code, which is never written into the file.",
+                    UNCHANGED,
+                    "Write the code into the file by hand, or set a text or an array.",
+                ],
+            ]
+            .map(|row| row.map(str::to_owned))
+        );
     }
 }
