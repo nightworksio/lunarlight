@@ -14,7 +14,7 @@ use markdown::mdast::Node;
 use markdown::{Constructs, ParseOptions};
 
 use super::escape::{language, linkable};
-use super::profile::Profile;
+use super::profile::{Links, Profile};
 use crate::escape::safe_url;
 use crate::parse::parse_as;
 use crate::{Error, Options, tree};
@@ -108,13 +108,16 @@ pub(crate) struct Block {
 
 /// The parser's options a chat's Markdown is read with: `CommonMark`, with
 /// the two of GitHub's additions a chat shows, struck text and task lists.
-/// GitHub's links written as bare addresses are left out: a bare address
-/// is shown as the text it is, and a link made of it would show it twice.
-/// Neither addition opens a container, so the guards of `CommonMark` hold
+/// GitHub's links written as bare addresses are read for `links` written
+/// [`Piped`](Links::Piped) alone, whose reader may be told to find no
+/// address in the text it is sent, and which shows a link of no text but
+/// its target once. For any other a bare address is shown as the text it
+/// is. No addition opens a container, so the guards of `CommonMark` hold
 /// for them.
-pub(crate) fn parser() -> ParseOptions {
+pub(crate) fn parser(links: Links) -> ParseOptions {
     ParseOptions {
         constructs: Constructs {
+            gfm_autolink_literal: links == Links::Piped,
             gfm_strikethrough: true,
             gfm_task_list_item: true,
             ..Constructs::default()
@@ -127,7 +130,7 @@ pub(crate) fn parser() -> ParseOptions {
 /// reads it. A block that shows nothing, a definition, has none.
 pub(crate) fn read(markdown: &str, profile: &Profile) -> Result<Vec<Block>, Error> {
     let options = Options::new().limits(profile.limits);
-    let document = parse_as(markdown, &options, &parser)?;
+    let document = parse_as(markdown, &options, &|| parser(profile.links))?;
     let root = document.into_tree();
     let mut blocks = Vec::new();
     {

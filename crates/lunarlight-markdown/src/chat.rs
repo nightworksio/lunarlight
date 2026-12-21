@@ -36,8 +36,9 @@
 //!
 //! The Markdown is read as [`parse`](crate::parse) reads it, within the
 //! profile's [`Limits`](crate::Limits), as `CommonMark` with GitHub's
-//! struck text and task lists. Its other additions are left out: a table
-//! is not a chat's, and a link made of a bare address would show it twice.
+//! struck text and task lists. A table is left out, as it is not a chat's.
+//! A bare address is a link where links are written
+//! [`Piped`](Links::Piped), and the text it is elsewhere.
 
 mod body;
 mod chunk;

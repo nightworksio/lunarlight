@@ -71,7 +71,8 @@ pub enum Links {
     /// `text (<url>)`. A link whose text is its target is `<url>`.
     Bracketed,
     /// Its target and its text in angle brackets, split by a pipe:
-    /// `<url|text>`. A link whose text is its target is `<url>`.
+    /// `<url|text>`. A link whose text is its target is `<url>`, as an
+    /// address written bare in the text is.
     Piped,
     /// Its text, then its target spelled out in parentheses:
     /// `text (url)`. A link whose text is its target is `url`, kept apart
