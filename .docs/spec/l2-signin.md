@@ -1,11 +1,14 @@
 # Lunarlight — specification, L2 engines of sign-in
 
 Part of [SPEC.md](../../SPEC.md), whose section 2.2 places every layer
-and says what a component of each may use. These are the engines a
-sign-in service is made of: short signed tokens and the codes of an
-authenticator app, cookie sessions, and passkeys; Lunarlight's wasm
-module built with `auth` answers all three (ADR-0015). The others are in
-[L2 engines](l2.md), [L2 engines that speak to services](l2-services.md),
+and says what a component of each may use.
+
+These are the engines a sign-in service is made of: short signed tokens
+and the codes of an authenticator app, cookie sessions, and passkeys;
+Lunarlight's wasm module built with `auth` answers all three (ADR-0015).
+
+The others are in [L2 engines](l2.md),
+[L2 engines that speak to services](l2-services.md),
 [L2 engines that read the web](l2-web.md) and
 [L2 engines that read what people write](l2-text.md).
 
