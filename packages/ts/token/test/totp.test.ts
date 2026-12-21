@@ -3,8 +3,9 @@
 import { inspect } from 'node:util';
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import { SharedKey } from '@nightworksio/lunarlight-crypto';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { TOTP_DIGITS, TOTP_MOST_STEP, TOTP_SECRET_BYTES, TokenError, Totp } from '../src/index.ts';
 
@@ -78,6 +79,8 @@ test('a secret is read in either spelling and written in one', () => {
         '',
         `${RFC.slice(0, -1)}1`,
         `${RFC}G`,
+        // Five bits past the last byte, each of them zero: a letter no spelling of the bytes has.
+        `${RFC}A`,
         '7'.repeat(26),
         `${RFC.slice(0, 16)}=${RFC.slice(16)}`,
         `${RFC.slice(0, -1)}é`,
@@ -116,7 +119,18 @@ test('a drawn secret is twenty bytes, and digits are six to eight', () => {
 test('nothing prints the secret', async () => {
     const totp = Totp.fromBase32(RFC).digits(8);
     expect(JSON.stringify(totp)).toBe('{"digits":8}');
-    expect(inspect(totp)).not.toContain('GEZD');
+    expect(inspect(totp)).toBe('Totp { digits: 8 }');
     expect(String(totp.base32())).not.toContain('GEZD');
     expect(JSON.stringify(await totp.code(1))).not.toContain('9428');
+});
+
+test('the bytes of the secret are held for no longer than they are written in base32', () => {
+    const totp = Totp.fromBase32(RFC);
+    const exposed = vi.spyOn(SharedKey.prototype, 'exposeBytes');
+    expect(totp.base32().expose()).toBe(RFC);
+    expect(exposed).toHaveBeenCalledTimes(1);
+    for (const { value } of exposed.mock.results) {
+        expect([...(value as Uint8Array)]).toEqual(new Array<number>(20).fill(0));
+    }
+    exposed.mockRestore();
 });

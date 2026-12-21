@@ -22,6 +22,7 @@ const KEY = SharedKey.of(new SecretBytes(new Uint8Array(32).fill(7), 'KEY'));
 const NOW = new StoppedClock(new Date(1_800_000_000_000));
 
 test('a module that is refused where one is required is thrown at, and so is every call', async () => {
+    await expect(useWasm(fake('0.0.0-other'), { required: true })).rejects.toThrow(ModuleRequired);
     await expect(requireWasm(fake('0.0.0-other'))).rejects.toThrow(ModuleRequired);
     await expect(
         Signing.hmac('k1', KEY).mint(NOW, { purpose: 'invite', lasts: 60 }),

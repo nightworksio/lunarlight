@@ -188,7 +188,7 @@ export async function minted(
                 : { id, pem: lent(key.toPem().expose(), secrets) },
         purpose: mint.purpose,
         // A number no token lasts is refused as one that lasts none.
-        lasts: Number.isSafeInteger(lasts) && lasts >= 0 ? lasts : 0,
+        lasts: Number.isSafeInteger(lasts) ? Math.max(lasts, 0) : 0,
         subject: mint.subject,
         now: millis(clock),
     };
@@ -330,12 +330,8 @@ export function totpCoded(
     step: number,
 ): Promise<string> {
     const secrets: string[] = [];
-    // `Totp.code` refused any step that is no whole number before asking; one that is still
-    // reaches the module as `null`, which it refuses as `bad_step` too.
-    const request = {
-        ...totping(secret, digits, secrets),
-        step: Number.isSafeInteger(step) && step >= 0 ? step : null,
-    };
+    // `Totp.code` refused any step that is no whole number up to `TOTP_MOST_STEP` before asking.
+    const request = { ...totping(secret, digits, secrets), step };
     return asking(() => asked.totpCode(JSON.stringify(request), secrets));
 }
 
@@ -349,16 +345,14 @@ export async function totpChecked(
     after: number | undefined,
 ): Promise<number | undefined> {
     const secrets: string[] = [];
-    // `Totp.check` refused any `after` that is no whole number before asking. One that is still
-    // reaches the module as `null`, which it refuses as `bad_step`: it is never left out of the
-    // request, which would take every code again.
+    // `Totp.check` refused any `after` that is no whole number up to `TOTP_MOST_STEP` before
+    // asking, so no step taken is left out of the request, which would take every code again:
+    // only one never taken is, as JSON writes nothing of what is undefined.
     const request = {
         ...totping(secret, digits, secrets),
         now: millis(clock),
         presented: lent(presented, secrets),
-        ...(after === undefined
-            ? {}
-            : { after: Number.isSafeInteger(after) && after >= 0 ? after : null }),
+        after,
     };
     const held = await asking<number | null>(() =>
         asked.totpCheck(JSON.stringify(request), secrets),

@@ -1,17 +1,21 @@
 // What the package hands a module and how it reads the answers, with a module of its own making that
 // answers with the package's own code: every vector minted, read and checked through it, and the
 // module's refusals read as the package's.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { SharedKey } from '@nightworksio/lunarlight-crypto';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import { counted, reaching } from '../../tools/module.ts';
 import { failures } from '../../tools/vectors.ts';
 import { Codes, Signing, Token, TokenError, useWasm, whyNot } from '../src/index.ts';
+import { VERSION } from '../src/wasm.ts';
 import { answer } from './answer.ts';
 import { cases } from './cases.ts';
-import { fake } from './fake.ts';
+import { type Fake, fake } from './fake.ts';
 
 const KEY = SharedKey.of(new SecretBytes(new Uint8Array(32).fill(7), 'KEY'));
 const NOW = new StoppedClock(new Date(1_800_000_000_000));
@@ -19,6 +23,42 @@ const NOW = new StoppedClock(new Date(1_800_000_000_000));
 afterEach(async () => {
     await useWasm(undefined);
 });
+
+/** The functions the package asks of the module, each handed its secrets last. */
+const LENDING = [
+    'tokenMint',
+    'tokenRead',
+    'codeMint',
+    'codeKept',
+    'codeHolds',
+    'totpCode',
+    'totpCheck',
+] as const;
+
+/** `module`, which keeps each request it is handed and the secrets handed beside it. */
+function keeping(module: Fake): { module: Fake; handed: [string, string, unknown][] } {
+    const handed: [string, string, unknown][] = [];
+    const kept = { ...module };
+    for (const name of LENDING) {
+        const call = module[name] as (...args: unknown[]) => unknown;
+        Object.assign(kept, {
+            [name]: (...args: unknown[]) => {
+                handed.push([name, String(args[0]), args.at(-1)]);
+                return call(...args);
+            },
+        });
+    }
+    return { module: kept, handed };
+}
+
+/** Every place a secret is named at in `value`, a request as JSON reads it. */
+function places(value: unknown): number[] {
+    if (typeof value !== 'object' || value === null) {
+        return [];
+    }
+    const named = (value as { secret?: unknown }).secret;
+    return typeof named === 'number' ? [named] : Object.values(value).flatMap(places);
+}
 
 /** A module that throws `thrown` from every call. */
 function throwing(thrown: unknown) {
@@ -39,12 +79,73 @@ function throwing(thrown: unknown) {
 }
 
 test('every vector is answered through the module, and each reaches it', async () => {
-    const count = counted({ ...fake() });
+    const { module, handed } = keeping(fake());
+    const count = counted({ ...module });
     expect(await useWasm(count.module)).toBe(true);
     expect(whyNot()).toBeUndefined();
     const all = cases().filter((vector) => !String(vector.input['kind']).startsWith('hash'));
     expect(all.length).toBeGreaterThan(100);
     expect(await failures(all, reaching(count, answer))).toEqual([]);
+    // What is handed beside a request is what it names, each once, and nothing else.
+    expect(new Set(handed.map(([name]) => name))).toEqual(new Set(LENDING));
+    for (const [, request, secrets] of handed) {
+        const named = places(JSON.parse(request)).sort((one, other) => one - other);
+        expect(named, request).toEqual([...(secrets as string[]).keys()]);
+    }
+});
+
+test('the version is the one of the package', () => {
+    const manifest = JSON.parse(
+        readFileSync(join(import.meta.dirname, '../package.json'), 'utf8'),
+    ) as { version: string };
+    expect(VERSION).toBe(manifest.version);
+});
+
+test('a module without any one of the functions the package asks of it is refused', async () => {
+    for (const name of [...LENDING, 'tokenRandom']) {
+        expect(await useWasm({ ...fake(), [name]: undefined })).toBe(false);
+        expect(whyNot()).toBe(
+            `the module exports no ${name}: it is not started, or was built without token`,
+        );
+    }
+});
+
+test('the bytes drawn for the module and a key lent to it are wiped once it answers', async () => {
+    const module = fake();
+    const handed: Uint8Array[] = [];
+    expect(
+        await useWasm({
+            ...module,
+            codeMint: (request: string, random: Uint8Array, secrets: string[]) => {
+                handed.push(random);
+                return module.codeMint(request, random, secrets);
+            },
+        }),
+    ).toBe(true);
+    const drawn: Uint8Array[] = [];
+    const exposed = vi.spyOn(SharedKey.prototype, 'exposeBytes');
+    await Codes.of(KEY).mint('sign-in', 'ada', (bytes) => {
+        drawn.push(bytes);
+        bytes.fill(5);
+    });
+    expect(exposed).toHaveBeenCalled();
+    for (const { value } of exposed.mock.results) {
+        expect([...(value as Uint8Array)]).toEqual(new Array<number>(32).fill(0));
+    }
+    exposed.mockRestore();
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(handed).toHaveLength(1);
+    for (const bytes of [...drawn, ...handed]) {
+        expect(bytes.length).toBeGreaterThan(0);
+        expect([...bytes]).toEqual(new Array<number>(bytes.length).fill(0));
+    }
+    let given = new Uint8Array();
+    const token = Token.random((into) => {
+        into.fill(9);
+        given = into;
+    });
+    expect(token.expose()).toBe('CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk');
+    expect([...given]).toEqual(new Array<number>(32).fill(0));
 });
 
 test('a module of another version is refused, and the own code answers', async () => {
@@ -61,6 +162,11 @@ test('what no token lasts and no clock reads is handed as what the module refuse
     await expect(signing.mint(NOW, { purpose: 'invite', lasts: Number.NaN })).rejects.toThrow(
         new TokenError('bad_lasts'),
     );
+    for (const lasts of [-5, Infinity]) {
+        await expect(signing.mint(NOW, { purpose: 'invite', lasts })).rejects.toThrow(
+            new TokenError('bad_lasts'),
+        );
+    }
     const never = new StoppedClock(new Date(Number.NaN));
     await expect(signing.mint(never, { purpose: 'invite', lasts: 60 })).rejects.toThrow(
         new TokenError('bad_time'),
@@ -74,7 +180,11 @@ test('what no token lasts and no clock reads is handed as what the module refuse
     expect(() => Token.random(failing)).toThrow(new TokenError('unrandom'));
     const codes = Codes.of(KEY);
     await expect(codes.mint('sign-in', 'ada', failing)).rejects.toThrow(new TokenError('unrandom'));
-    expect(module.asked).toHaveLength(4);
+    expect(module.asked).toHaveLength(6);
+    // Each lasts as long as no token does: none.
+    expect(module.asked.slice(0, 3).map((asked) => (asked as { lasts: unknown }).lasts)).toEqual([
+        0, 0, 0,
+    ]);
 });
 
 test('a code minted through the module is kept and holds as the own code keeps it', async () => {

@@ -25,6 +25,13 @@ import { handed, totpChecked, totpCoded } from './wasm.ts';
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
 /**
+ * The alphabet in capitals and then in small letters, a letter's place in it the letter's value and
+ * a multiple of the alphabet's length: only ASCII letters are read in either case, as no other
+ * character is among them.
+ */
+const EITHER_CASE = `${ALPHABET}${ALPHABET.toLowerCase()}`;
+
+/**
  * A secret shared with an authenticator app, and the digits of its codes.
  *
  * The secret never prints, and leaves only through `base32`, where the application shows it once.
@@ -58,7 +65,7 @@ export class Totp {
      * given; refused as `unrandom` where it had none to give.
      */
     static draw(random?: Random): Totp {
-        return Totp.of(new SecretBytes(drawn(random, TOTP_SECRET_BYTES), 'TOTP_SECRET'));
+        return Totp.of(new SecretBytes(drawn(random, TOTP_SECRET_BYTES)));
     }
 
     /**
@@ -72,7 +79,7 @@ export class Totp {
         if (bytes === undefined) {
             throw new TokenError('bad_secret');
         }
-        return Totp.of(new SecretBytes(bytes, 'TOTP_SECRET'));
+        return Totp.of(new SecretBytes(bytes));
     }
 
     /**
@@ -153,12 +160,13 @@ export class Totp {
         if (now === undefined) {
             return undefined;
         }
-        const fits = presented.length === this.#digits && /^\d*$/u.test(presented);
         const typed = utf8(presented);
         let held: number | undefined;
         for (let step = Math.max(0, now - TOTP_WINDOW); step <= now + TOTP_WINDOW; step++) {
             const code = utf8(await this.#workedOut(step));
-            if (same(code, typed) && fits && (after === undefined || step > after)) {
+            // A code is as many ASCII digits as the codes have, and `same` compares the lengths
+            // too, so what is not one is never the same.
+            if (same(code, typed) && (after === undefined || step > after)) {
                 held = step;
             }
         }
@@ -174,9 +182,10 @@ export class Totp {
         const counter = new Uint8Array(8);
         new DataView(counter.buffer).setBigUint64(0, BigInt(step));
         const tag = await hmac(this.#secret, 'SHA-1', counter);
+        const read = new DataView(tag.buffer, tag.byteOffset, tag.byteLength);
         // The low four bits of the last byte say where the four bytes read start.
-        const offset = (tag.at(-1) ?? 0) & 0x0f;
-        const number = new DataView(tag.buffer, tag.byteOffset).getUint32(offset) & 0x7f_ff_ff_ff;
+        const offset = read.getUint8(tag.byteLength - 1) & 0x0f;
+        const number = read.getUint32(offset) & 0x7f_ff_ff_ff;
         tag.fill(0);
         return String(number % 10 ** this.#digits).padStart(this.#digits, '0');
     }
@@ -209,7 +218,7 @@ function base32(bytes: Bytes): string {
     for (const byte of bytes) {
         buffer = ((buffer << 8) | byte) & 0xffff;
         bits += 8;
-        while (bits >= 5) {
+        while (bits > 4) {
             bits -= 5;
             written += ALPHABET.charAt((buffer >> bits) & 0x1f);
         }
@@ -226,7 +235,7 @@ function unbase32(text: string): Uint8Array<ArrayBuffer> | undefined {
     const spaced = text.replaceAll(' ', '');
     // The padding at its end, `=` by `=`: a pattern of a run at the end reads it again from each.
     let end = spaced.length;
-    while (end > 0 && spaced[end - 1] === '=') {
+    while (spaced.endsWith('=', end)) {
         end--;
     }
     const letters = spaced.slice(0, end);
@@ -234,10 +243,7 @@ function unbase32(text: string): Uint8Array<ArrayBuffer> | undefined {
     let buffer = 0;
     let bits = 0;
     for (const letter of letters) {
-        // Only ASCII letters are read in either case: no other character has a capital among them.
-        const value = /^[a-z]$/u.test(letter)
-            ? ALPHABET.indexOf(letter.toUpperCase())
-            : ALPHABET.indexOf(letter);
+        const value = EITHER_CASE.indexOf(letter) % ALPHABET.length;
         if (value < 0) {
             return undefined;
         }
