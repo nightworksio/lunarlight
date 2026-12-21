@@ -63,7 +63,11 @@ export interface Update {
 export interface Bumps {
     /** The group the subject names. */
     readonly group: string | undefined;
-    /** The number of updates the subject says there are, where it says, held to a `u32`. */
+    /**
+     * The number of updates the message says there are, held to a `u32`: the greatest of the
+     * subject's and of each line of the body that counts a group's (`Bumps the x group with 2
+     * updates`).
+     */
     readonly declared: number | undefined;
     /**
      * The packages the text names, then the title's where the text does not say it, those only the
@@ -84,9 +88,10 @@ export interface Bumps {
 export type SemverStep = 'major' | 'minor' | 'patch';
 
 /**
- * Whether `bumps` holds every package its message names: nothing is left out, and the group's
- * title declares no more updates than are kept. A caller that judges every package a message bumps
- * refuses one that is not, rather than judge it by the packages it could read.
+ * Whether `bumps` holds every package its message names: nothing is left out, and the title and
+ * the group's lines of the body declare no more updates than are kept. A caller that judges every
+ * package a message bumps refuses one that is not, rather than judge it by the packages it could
+ * read.
  */
 export function bumpsComplete(bumps: Bumps): boolean {
     // Dependabot counts a group's updates by the packages' names, each once however many
@@ -153,10 +158,14 @@ interface Entry {
 type Open = Omit<Entry, 'name'> & { name: string | undefined };
 
 /** What the subject of a message is. */
-type Subject =
-    | { readonly kind: 'single'; readonly bump: Bump }
-    | { readonly kind: 'group'; readonly group: string; readonly declared: number | undefined }
-    | { readonly kind: 'list' };
+type Subject = { readonly kind: 'single'; readonly bump: Bump } | Group | { readonly kind: 'list' };
+
+/** A group a subject or a line of the body names, and how many updates it says it holds. */
+interface Group {
+    readonly kind: 'group';
+    readonly group: string;
+    readonly declared: number | undefined;
+}
 
 /**
  * The lines the Rust crate's `str::lines` reads: a `\r` goes only before the `\n` that ends one.
@@ -187,9 +196,9 @@ export function readBumps(message: string): Bumps | undefined {
         return undefined;
     }
     const [subject, ...body] = linesOf(message);
-    const { texts, unread, entries, leftOut: notKept } = bodyOf(body);
+    const { texts, unread, entries, leftOut: notKept, declared } = bodyOf(body);
     let leftOut = notKept;
-    const read = subjectOf(subject, texts, entries);
+    const read = subjectOf(subject, texts, unread, entries);
     if (read === undefined) {
         return undefined;
     }
@@ -228,7 +237,7 @@ export function readBumps(message: string): Bumps | undefined {
     }
     return {
         group: read.kind === 'group' ? read.group : undefined,
-        declared: read.kind === 'group' ? read.declared : undefined,
+        declared: greatest(read.kind === 'group' ? read.declared : undefined, declared),
         updates,
         leftOut,
     };
@@ -244,6 +253,8 @@ interface Body {
     readonly entries: Entry[];
     /** The sentences and entries that name a package neither holds. */
     readonly leftOut: number;
+    /** The greatest number of updates a group's line says there are. */
+    readonly declared: number | undefined;
 }
 
 /** The bumps of the lines after the subject, each once, and the entries of every block. */
@@ -252,6 +263,7 @@ function bodyOf(lines: readonly string[]): Body {
     const unread: string[] = [];
     const entries: Entry[] = [];
     let leftOut = 0;
+    let declared: number | undefined;
     let at = 0;
     const next = (): string | undefined => lines[at++];
     for (let line = next(); line !== undefined; line = next()) {
@@ -271,6 +283,7 @@ function bodyOf(lines: readonly string[]): Body {
             // A block's name outside every block, after a line that ended one early (a blank, a
             // comment, a tab, a lone `-`), is a package no entry holds.
             leftOut += namesAPackage(line) ? 1 : 0;
+            declared = greatest(declared, declaredBy(line));
             continue;
         }
         if (said.kind === 'unread') {
@@ -282,7 +295,22 @@ function bodyOf(lines: readonly string[]): Body {
             leftOut += kept(texts, bump);
         }
     }
-    return { texts, unread, entries, leftOut };
+    return { texts, unread, entries, leftOut, declared };
+}
+
+/** The greater of two counts, of which either may be none. */
+function greatest(one: number | undefined, two: number | undefined): number | undefined {
+    return one === undefined || (two !== undefined && two > one) ? two : one;
+}
+
+/**
+ * The number of updates `line` of the body says a group holds, as `Bumps the x group with 2
+ * updates: …` does, with the packages after it or the directory between.
+ */
+function declaredBy(line: string): number | undefined {
+    return starts(line, 'bumps the ')
+        ? groupOf(line.slice('bumps the '.length))?.declared
+        : undefined;
 }
 
 /**
@@ -366,6 +394,7 @@ function merged(bump: Bump, entries: Entry[]): Update {
 function subjectOf(
     subject: string,
     texts: readonly Bump[],
+    unread: readonly string[],
     entries: readonly Entry[],
 ): Subject | undefined {
     const title = readBump(subject);
@@ -386,23 +415,31 @@ function subjectOf(
         .slice(0, find(rest, ' in '))
         .split(', ')
         .flatMap((part) => part.split(' and '));
-    const packages = [...texts.map((bump) => bump.package), ...entries.map((entry) => entry.name)];
-    const listed =
-        names.length > 1 &&
-        names.every((name) => packages.includes(name)) &&
-        packages.every((name) => names.includes(name));
-    return listed ? { kind: 'list' } : undefined;
+    const inText = texts.map((bump) => bump.package);
+    const inBlock = entries.map((entry) => entry.name);
+    // One package alone, as Dependabot titles a group of one update, says less of whose subject it
+    // is than a list does, so the text and the block both name it.
+    const named =
+        names.length === 1
+            ? names.every((name) => inText.includes(name) && inBlock.includes(name))
+            : names.every((name) => inText.includes(name) || inBlock.includes(name));
+    // A sentence that does not read names its package all the same, so one the subject does not
+    // name is another package.
+    const everyone = [...inText, ...inBlock, ...unread].every((name) => names.includes(name));
+    return named && everyone ? { kind: 'list' } : undefined;
 }
 
-/** The group `rest`, a subject after its `the `, names, and how many updates it says it holds. */
-function groupOf(rest: string): Subject | undefined {
+/**
+ * The group `rest` names, what follows `Bump the ` in a subject or `Bumps the ` in the body, and
+ * how many updates it says it holds. `undefined` where it names no group, or one of two words.
+ */
+function groupOf(rest: string): Group | undefined {
     const end = find(rest, ' group');
     if (end === undefined) {
         return undefined;
     }
-    // A collapsed subject has no space after its `the `, so the group is never empty.
     const group = rest.slice(0, end);
-    if (group.includes(' ')) {
+    if (group === '' || group.includes(' ')) {
         return undefined;
     }
     const withAt = find(rest, ' with ');

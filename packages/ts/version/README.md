@@ -103,9 +103,13 @@ none that reads), `both`, or `text_over_metadata`, where the two give
 different versions and the text's stand. `semverStep(update)` reads its
 `update-type` as `major`, `minor` or `patch`.
 
-The subject must be a bot's too, a title `readBump` reads, a group's title
-(`declared` keeps its count) or a list of the packages the body names. Any
-other message is `undefined`, so is one longer than `MOST_MESSAGE_BYTES`,
+The subject must be a bot's too, a title `readBump` reads, a group's title,
+or the packages the body names and no other. One package alone (`Bump x`, as
+Dependabot titles a group of one update) is read only where the text and the
+block both name it. `declared` keeps the greatest count the title or a
+`Bumps the x group with N updates` line gives.
+
+Any other message is `undefined`, so is one longer than `MOST_MESSAGE_BYTES`,
 262144 bytes of UTF-8, and no more than `MOST_UPDATES`, 256, are kept.
 
 ## What is left out
@@ -132,7 +136,7 @@ const bumps = readBumps(message);
 const judged = bumps !== undefined && bumpsComplete(bumps);
 ```
 
-`bumpsComplete` is false where anything is left out or the group's title
+`bumpsComplete` is false where anything is left out or the message
 declares more updates than there are packages kept, each name once, as
 Dependabot counts them. A name counts once however it is spelled, in any
 case and with `-`, `_` or `.` alike. Ask it before judging a message by
