@@ -1,0 +1,37 @@
+{
+  "component": "version",
+  "case": "message/complete/packages-a-line-names-and-the-text-says",
+  "input": {
+    "message": "Bump a and b\n\nBumps [a](https://a.example) and [B](https://b.example). These dependencies needed to be updated together.\n\nUpdates `a` from 1.0.0 to 1.1.0\nUpdates `b` from 1 to 2\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.1.0\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": null,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1.0.0",
+          "to": "1.1.0",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "both",
+          "semver_step": null
+        },
+        {
+          "package": "b",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}

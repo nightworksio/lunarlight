@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/single/a-subject-of-one-package-in-a-directory-group-and-number",
+  "input": {
+    "message": "Bump a in /web in the x group across 2 directories (#12)\n\nUpdates `a` from 1.0.0 to 1.1.0\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.1.0\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": null,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1.0.0",
+          "to": "1.1.0",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "both",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}

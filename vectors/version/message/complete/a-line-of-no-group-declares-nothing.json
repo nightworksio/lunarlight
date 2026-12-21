@@ -2,7 +2,7 @@
   "component": "version",
   "case": "message/complete/a-line-of-no-group-declares-nothing",
   "input": {
-    "message": "Bump a\n\nBumps the  group with 2 updates\nBumps the big x group with 2 updates\nThe x group with 2 updates\n\nUpdates `a` from 1.0.0 to 1.1.0\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.1.0\n...\n"
+    "message": "Bump a\n\nThe x group with 2 updates\nBumps the x with 2 updates\nBumps the x group\n\nUpdates `a` from 1.0.0 to 1.1.0\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.1.0\n...\n"
   },
   "expect": {
     "ok": {

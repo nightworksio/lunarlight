@@ -1,0 +1,27 @@
+{
+  "component": "version",
+  "case": "message/complete/links-after-a-sentence-name-no-package",
+  "input": {
+    "message": "Bump a from 1.0.0 to 1.1.0\n\nBumps [a](https://a.example) from 1.0.0 to 1.1.0.\n[notes](https://a.example/n)\n\nBumps [a](https://a.example) from 1.0.0 to\n1.1.0.\n[notes](https://a.example/n)\n\nBumps [a](https://a.example) from 1.0.0 to\n- [Commits](https://c.example)\n[notes](https://a.example/n)\n\nBumps [a](https://a.example) from 1.0.0 to\n\n[notes](https://a.example/n)\nUpdates to [docs](https://d.example) and more\nBumps along\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.1.0\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": null,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1.0.0",
+          "to": "1.1.0",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "both",
+          "semver_step": null
+        }
+      ],
+      "left_out": 0,
+      "complete": true
+    }
+  }
+}

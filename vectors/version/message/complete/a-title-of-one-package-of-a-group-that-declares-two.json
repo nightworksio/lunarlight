@@ -2,7 +2,7 @@
   "component": "version",
   "case": "message/complete/a-title-of-one-package-of-a-group-that-declares-two",
   "input": {
-    "message": "Bump a from 1.0.0 to 1.1.0 in the x group\n\nBumps the x group with 2 updates: [a](https://x) and [b](https://x).\n\nUpdates `a` from 1.0.0 to 1.1.0\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.1.0\n...\n"
+    "message": "Bump a from 1.0.0 to 1.1.0 in the x group\n\nBumps the x group with 2 updates\n\nUpdates `a` from 1.0.0 to 1.1.0\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 1.1.0\n...\n"
   },
   "expect": {
     "ok": {
