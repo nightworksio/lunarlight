@@ -1,0 +1,25 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/list-item-of-two-paragraphs-cut-between-them",
+  "input": {
+    "text": "- The first paragraph of the item.\n\n  The second paragraph of the item.\n",
+    "profile": {
+      "length": {
+        "measure": "chars",
+        "most": 40
+      }
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "- The first paragraph of the item.",
+        "html": null
+      },
+      {
+        "body": "- The second paragraph of the item.",
+        "html": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/list-item-of-a-paragraph-and-code-cut-between-them",
+  "input": {
+    "text": "- The words of the item come first.\n\n  ```\n  let code = 1;\n  ```\n",
+    "profile": {
+      "fences": "labelled",
+      "length": {
+        "measure": "chars",
+        "most": 40
+      }
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "- The words of the item come first.",
+        "html": null
+      },
+      {
+        "body": "- \n```\nlet code = 1;\n```",
+        "html": null
+      }
+    ]
+  }
+}

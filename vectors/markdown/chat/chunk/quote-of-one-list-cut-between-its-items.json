@@ -1,0 +1,25 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/quote-of-one-list-cut-between-its-items",
+  "input": {
+    "text": "> - The first item of the list.\n> - The second item of the list.\n",
+    "profile": {
+      "length": {
+        "measure": "chars",
+        "most": 40
+      }
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "> - The first item of the list.",
+        "html": null
+      },
+      {
+        "body": "> - The second item of the list.",
+        "html": null
+      }
+    ]
+  }
+}
