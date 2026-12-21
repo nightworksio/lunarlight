@@ -79,6 +79,7 @@
       "at": [
         "packages/ts/crypto/src/password.ts",
         "packages/ts/token/src/keys.ts",
+        "packages/ts/token/src/totp.ts",
         "packages/ts/trace/src/metric.ts",
         "packages/ts/webhook/src/id-token.ts"
       ]
