@@ -3,20 +3,21 @@
 
 use std::ops::Range;
 
-use crate::{Argument, Element, Facts, Kind, Lines, Location, Piece, Text, Value};
+use super::template::Template;
+use crate::{Argument, Element, Facts, Kind, Location, Piece, Text, Value};
 
 /// Where the PHP made from a part of a template came from.
-pub(super) struct Origin<'lines, 'source> {
-    /// The lines of the template.
-    pub(super) lines: &'lines Lines<'source>,
+pub(super) struct Origin<'template> {
+    /// The template.
+    pub(super) template: &'template Template<'template>,
     /// How many bytes were written before the part.
     pub(super) before: usize,
-    /// Where the part is in the template.
+    /// Where the part is in the text of the template.
     pub(super) part: Range<usize>,
 }
 
-impl Origin<'_, '_> {
-    /// Where the byte at `made` of the PHP is in the template. What was
+impl Origin<'_> {
+    /// Where the byte at `made` of the PHP is in the text. What was
     /// written around the part is at its edges.
     fn byte(&self, made: usize) -> usize {
         let into = made.saturating_sub(self.before).min(self.part.len());
@@ -25,7 +26,7 @@ impl Origin<'_, '_> {
 
     /// Where `at` in the PHP is in the template.
     pub(super) fn at(&self, at: Location) -> Location {
-        self.lines.locate(self.byte(at.start)..self.byte(at.end))
+        self.template.locate(self.byte(at.start)..self.byte(at.end))
     }
 
     /// Takes every location in `facts` to the template.

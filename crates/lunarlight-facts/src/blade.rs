@@ -17,8 +17,14 @@
 //! | `@php … @endphp`, `@php(…)` | what the PHP gives |
 //! | `<?php … ?>`, `<?= … ?>` | what the PHP gives |
 //! | `<x-name …>` | an [`Element`](crate::CallKind::Element) call, with its attributes |
-//! | `{{-- … --}}`, `</x-name>` | nothing |
+//! | `{{-- … --}}`, `</x-name …>` | nothing |
 //! | `@verbatim … @endverbatim`, `@{{ … }}`, `@@name` | text |
+//!
+//! Blade takes a comment out of a template before it reads the rest, so one
+//! gives nothing wherever it stands: between the attributes of a component,
+//! in an echo or in a string too. Only the text of `@verbatim` and the PHP of
+//! `@php` keep theirs. What is read around a comment is where the template
+//! has it, comment and all.
 //!
 //! Blade compiles a directive it does not know into text. An application
 //! registers its own, so an unknown `@name(…)` is read as a directive where
@@ -32,17 +38,21 @@
 //! text. Something that is opened and never closed is an error, and runs to
 //! the end of the template.
 
+mod code;
 mod component;
 mod known;
 mod relocate;
+mod template;
 #[cfg(test)]
 mod tests;
 
 use std::ops::Range;
 
+use self::code::closing;
 use self::relocate::Origin;
+use self::template::Template;
 use crate::place::Place;
-use crate::{Argument, Call, CallKind, Error, Facts, Lines, Piece, Position, Quote, Text, php};
+use crate::{Argument, Call, CallKind, Error, Facts, Piece, Position, Quote, Text, php};
 
 /// The facts of a Blade template.
 ///
@@ -67,19 +77,14 @@ use crate::{Argument, Call, CallKind, Error, Facts, Lines, Piece, Position, Quot
 /// ```
 #[must_use]
 pub fn read(source: &str) -> Facts {
-    let mut reader = Reader {
-        source,
-        lines: Lines::new(source),
-        facts: Facts::default(),
-        text: 0,
-        plain: 0,
-        missing: Vec::new(),
-    };
+    let template = Template::of(source);
+    let mut reader = Reader::of(&template);
     let mut at = 0;
     while let Some(mark) = reader.mark(at) {
-        at = reader.step(mark);
+        // Past its mark in any case, so the marks bound the steps.
+        at = reader.step(mark).max(mark.saturating_add(1));
     }
-    reader.shown(source.len());
+    reader.shown(reader.source.len());
     reader.facts
 }
 
@@ -97,9 +102,11 @@ const FURTHEST: usize = 1024;
 const MARKER: &str = "__blade";
 
 /// What has been read so far, and where the reading is.
-struct Reader<'source> {
-    source: &'source str,
-    lines: Lines<'source>,
+struct Reader<'template> {
+    /// The template, which knows where each part of its text is.
+    template: &'template Template<'template>,
+    /// Its text without comments, which every place below is in.
+    source: &'template str,
     facts: Facts,
     /// Where the text starts that is being read.
     text: usize,
@@ -136,7 +143,19 @@ struct Target {
     partial: bool,
 }
 
-impl Reader<'_> {
+impl<'template> Reader<'template> {
+    /// A reader that has read nothing of `template`.
+    fn of(template: &'template Template<'template>) -> Self {
+        Self {
+            template,
+            source: template.text(),
+            facts: Facts::default(),
+            text: 0,
+            plain: 0,
+            missing: Vec::new(),
+        }
+    }
+
     /// Where Blade's syntax may start next, from `at`.
     fn mark(&self, at: usize) -> Option<usize> {
         Some(at.saturating_add(self.source.get(at..)?.find(['{', '@', '<'])?))
@@ -146,11 +165,9 @@ impl Reader<'_> {
     fn step(&mut self, at: usize) -> usize {
         let rest = self.source.get(at..).unwrap_or_default();
         if rest.starts_with("{{--") {
+            // The template is without the comments that are closed.
             self.shown(at);
-            let end = match self.find(at.saturating_add(4), "--}}") {
-                Some(end) => end.saturating_add(4),
-                None => self.unclosed(at..at.saturating_add(4), "comment"),
-            };
+            let end = self.unclosed(at..at.saturating_add(4), "comment");
             self.resume(end)
         } else if rest.starts_with("{{") {
             self.echo(at, "{{", "}}")
@@ -192,18 +209,21 @@ impl Reader<'_> {
         }
     }
 
-    /// Keeps the text from where it starts up to `end`, unless it is blank.
+    /// Keeps the text from where it starts up to `end`, unless it is blank:
+    /// on each side of a comment that was in it on its own.
     fn shown(&mut self, end: usize) {
-        let text = self.source.get(self.text..end).unwrap_or_default();
-        let blank = |character: char| character.is_whitespace() || character == '\u{feff}';
-        if !text.chars().all(blank) {
-            let text = Text {
-                quote: Quote::Bare,
-                pieces: vec![Piece::Text(text.to_owned())],
-            };
-            let at = self.lines.locate(self.text..end);
-            let place = Place::of(Position::Output);
-            self.facts.strings.push(place.literal(text, at, None));
+        for part in self.template.pieces(self.text..end) {
+            let text = self.source.get(part.clone()).unwrap_or_default();
+            let blank = |character: char| character.is_whitespace() || character == '\u{feff}';
+            if !text.chars().all(blank) {
+                let text = Text {
+                    quote: Quote::Bare,
+                    pieces: vec![Piece::Text(text.to_owned())],
+                };
+                let at = self.template.locate(part);
+                let place = Place::of(Position::Output);
+                self.facts.strings.push(place.literal(text, at, None));
+            }
         }
     }
 
@@ -238,7 +258,7 @@ impl Reader<'_> {
         self.facts.errors.push(Error {
             code: SYNTAX,
             message: format!("nothing closes this {what}"),
-            at: self.lines.locate(opening),
+            at: self.template.locate(opening),
         });
         self.source.len()
     }
@@ -297,13 +317,14 @@ impl Reader<'_> {
         let known = known::DIRECTIVES.binary_search(&lower.as_str()).is_ok();
         let open = end.saturating_add(self.blank_end(end));
         let opened = self.source.as_bytes().get(open) == Some(&b'(');
-        let bytes = self.source.as_bytes();
         let reach = if known {
-            bytes
+            self.source.len()
         } else {
-            bytes.get(..open.saturating_add(FURTHEST)).unwrap_or(bytes)
+            self.source
+                .floor_char_boundary(open.saturating_add(FURTHEST))
         };
-        let close = opened.then(|| closing(reach, open));
+        let reached = self.source.get(..reach).unwrap_or_default();
+        let close = opened.then(|| closing(reached, open));
         match (lower.as_str(), close) {
             ("verbatim", _) => self.verbatim(at, end),
             ("php", None) => self.php_block(at, end),
@@ -393,21 +414,7 @@ impl Reader<'_> {
 
     /// Where `as` is in the `list as item` of a loop at `inner`.
     fn each(&self, inner: Range<usize>) -> Option<usize> {
-        let bytes = self.source.as_bytes().get(..inner.end)?;
-        outside(bytes, inner.start, |at, depth| {
-            depth == 0 && self.keyword(at, "as")
-        })
-    }
-
-    /// Whether the keyword `word` is at `at`, in any case. A variable, a
-    /// property or a constant may have its name.
-    fn keyword(&self, at: usize, word: &str) -> bool {
-        let written = self.source.get(at..at.saturating_add(word.len()));
-        let before = self.source.as_bytes().get(at.wrapping_sub(1));
-        let named = |byte: &u8| byte.is_ascii_alphanumeric() || b"_$>:".contains(byte);
-        written.is_some_and(|written| written.eq_ignore_ascii_case(word))
-            && !before.is_some_and(named)
-            && !self.word(at.saturating_add(word.len()))
+        code::each(self.source.get(..inner.end)?, inner.start)
     }
 
     /// Reads `@verbatim`, whose name ends at `end`, and the text up to
@@ -445,7 +452,7 @@ impl Reader<'_> {
             name: Some(name.to_owned()),
             on: None,
             arguments: Vec::new(),
-            at: self.lines.locate(at),
+            at: self.template.locate(at),
             within: None,
         });
         self.facts.calls.len().saturating_sub(1)
@@ -471,7 +478,7 @@ impl Reader<'_> {
         let code = self.source.get(part.clone()).unwrap_or_default();
         let mut facts = php::read(&format!("{before}{code}{after}"));
         let origin = Origin {
-            lines: &self.lines,
+            template: self.template,
             before: before.len(),
             part,
         };
@@ -545,40 +552,4 @@ impl Reader<'_> {
         facts.errors.append(&mut part.errors);
         given
     }
-}
-
-/// The byte of the `)` that closes the `(` at `open`. A bracket in a string
-/// closes nothing.
-fn closing(bytes: &[u8], open: usize) -> Option<usize> {
-    outside(bytes, open, |at, depth| {
-        depth == 1 && bytes.get(at) == Some(&b')')
-    })
-}
-
-/// The first byte from `from` that is in no string and for which `stop`
-/// answers yes, given how many brackets are open before it.
-fn outside(bytes: &[u8], from: usize, mut stop: impl FnMut(usize, usize) -> bool) -> Option<usize> {
-    let mut depth = 0_usize;
-    let mut quote = None;
-    let mut escaped = false;
-    for (at, byte) in bytes.iter().enumerate().skip(from) {
-        match quote {
-            Some(_) if escaped => escaped = false,
-            Some(_) if *byte == b'\\' => escaped = true,
-            Some(open) if open == *byte => quote = None,
-            Some(_) => {}
-            None => {
-                if stop(at, depth) {
-                    return Some(at);
-                }
-                match byte {
-                    b'\'' | b'"' => quote = Some(*byte),
-                    b'(' | b'[' => depth = depth.saturating_add(1),
-                    b')' | b']' => depth = depth.saturating_sub(1),
-                    _ => {}
-                }
-            }
-        }
-    }
-    None
 }
