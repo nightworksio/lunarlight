@@ -13,6 +13,7 @@ use Lunarlight\Yaml\Mapping;
 use Lunarlight\Yaml\MergeKeys;
 use Lunarlight\Yaml\Node;
 use Lunarlight\Yaml\Options;
+use Lunarlight\Yaml\Quoting;
 use Lunarlight\Yaml\Sequence;
 use Lunarlight\Yaml\Yaml;
 use Lunarlight\Yaml\YamlError;
@@ -100,6 +101,8 @@ final class YamlVectorsTest extends VectorsTestCase
         }
         $mergeKeys = $input->maybe('merge_keys');
         $options = $mergeKeys === null ? $options : $options->mergeKeys(MergeKeys::from($mergeKeys));
+        $quoting = $input->maybe('quoting');
+        $options = $quoting === null ? $options : $options->quoting(Quoting::from($quoting));
 
         return $options->tags($input->any('tags') === true);
     }

@@ -17,6 +17,7 @@ use Lunarlight\Yaml\Mapping;
 use Lunarlight\Yaml\MergeKeys;
 use Lunarlight\Yaml\Node;
 use Lunarlight\Yaml\Options;
+use Lunarlight\Yaml\Quoting;
 use Lunarlight\Yaml\Reason;
 use Lunarlight\Yaml\Sequence;
 use Lunarlight\Yaml\Style;
@@ -50,11 +51,13 @@ final class YamlClassesTest extends TestCase
             [
                 'LIMITS' => $tables['LIMITS'],
                 'MERGE_KEYS' => $tables['MERGE_KEYS'],
+                'QUOTING' => $tables['QUOTING'],
                 'VALUES' => $tables['VALUES'],
             ],
             [
                 'LIMITS' => ['bytes' => $limits->mostBytes(), 'depth' => $limits->mostDepth()],
                 'MERGE_KEYS' => array_map(static fn(MergeKeys $keys): string => $keys->value, MergeKeys::cases()),
+                'QUOTING' => array_map(static fn(Quoting $quoting): string => $quoting->value, Quoting::cases()),
                 'VALUES' => $options->values,
             ],
         );
@@ -66,21 +69,29 @@ final class YamlClassesTest extends TestCase
     {
         $default = new Options();
         $set = $default->limits(new Limits()->bytes(10)->depth(2))->values(7)->tags(true)
-            ->mergeKeys(MergeKeys::Plain);
+            ->mergeKeys(MergeKeys::Plain)->quoting(Quoting::Yaml11);
 
         self::assertSame(
-            [Limits::MOST_BYTES, Limits::MOST_DEPTH, Options::VALUES, false, MergeKeys::Refused],
+            [Limits::MOST_BYTES, Limits::MOST_DEPTH, Options::VALUES, false, MergeKeys::Refused, Quoting::Core],
             [
                 $default->limits->mostBytes(),
                 $default->limits->mostDepth(),
                 $default->values,
                 $default->tags,
                 $default->mergeKeys,
+                $default->quoting,
             ],
         );
         self::assertSame(
-            [10, 2, 7, true, MergeKeys::Plain],
-            [$set->limits->mostBytes(), $set->limits->mostDepth(), $set->values, $set->tags, $set->mergeKeys],
+            [10, 2, 7, true, MergeKeys::Plain, Quoting::Yaml11],
+            [
+                $set->limits->mostBytes(),
+                $set->limits->mostDepth(),
+                $set->values,
+                $set->tags,
+                $set->mergeKeys,
+                $set->quoting,
+            ],
         );
     }
 

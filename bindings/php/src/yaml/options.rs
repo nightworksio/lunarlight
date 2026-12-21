@@ -1,5 +1,5 @@
-//! `Lunarlight\Yaml\Limits`, `Options` and `MergeKeys`: what a text is
-//! read within.
+//! `Lunarlight\Yaml\Limits`, `Options`, `MergeKeys` and `Quoting`: what a
+//! text is read within, and what an edit writes one for.
 
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
@@ -90,9 +90,38 @@ impl MergeKeys {
     }
 }
 
+/// Which readers a text that `Edit` writes is quoted for. How a text is
+/// read does not change.
+#[php_enum]
+#[php(name = "Lunarlight\\Yaml\\Quoting")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Quoting {
+    /// Quoted where the core schema of YAML 1.2 reads anything but text:
+    /// the default.
+    #[default]
+    #[php(value = "core")]
+    Core,
+    /// Quoted where YAML 1.1 reads anything but text as well: a boolean
+    /// such as `no` and `on`, a number such as `1_000` and `1:30`, a date
+    /// such as `2001-12-14`, `<<` and `=`, and what its readers differ on.
+    #[php(value = "yaml_1_1")]
+    Yaml11,
+}
+
+impl Quoting {
+    /// The crate's choice this case is.
+    const fn read(self) -> lunarlight_yaml::Quoting {
+        match self {
+            Self::Core => lunarlight_yaml::Quoting::Core,
+            Self::Yaml11 => lunarlight_yaml::Quoting::Yaml11,
+        }
+    }
+}
+
 /// What a text is read within: its `Limits`, how many values, each alias
 /// counted as the value it names, whether a tagged scalar is read, and
-/// what a plain `<<` key is. Each method answers new options.
+/// what a plain `<<` key is; and which readers `Edit` quotes a text for.
+/// Each method answers new options.
 #[php_class]
 #[php(name = "Lunarlight\\Yaml\\Options")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -102,6 +131,7 @@ pub struct Options {
     values: usize,
     tags: bool,
     merge_keys: MergeKeys,
+    quoting: Quoting,
 }
 
 #[php_impl]
@@ -111,8 +141,8 @@ impl Options {
     /// passes it is nearly always one whose aliases multiply.
     const VALUES: i64 = 100_000;
 
-    /// The reader's own options: its limits, `VALUES` values, no tag taken
-    /// and a plain `<<` refused. They are made here alone, with no
+    /// The reader's own options: its limits, `VALUES` values, no tag taken,
+    /// a plain `<<` refused and a text quoted for the core schema. They are made here alone, with no
     /// `Default` beside them, so that no other value can stand for them.
     pub fn __construct() -> Self {
         Self {
@@ -120,6 +150,7 @@ impl Options {
             values: lunarlight_yaml::Options::VALUES,
             tags: false,
             merge_keys: MergeKeys::Refused,
+            quoting: Quoting::Core,
         }
     }
 
@@ -164,6 +195,12 @@ impl Options {
         }
     }
 
+    /// The same options, `Edit` quoting a text for the readers `quoting`
+    /// says.
+    pub fn quoting(&self, quoting: Quoting) -> Self {
+        Self { quoting, ..*self }
+    }
+
     /// The limits.
     #[php(getter)]
     pub fn get_limits(&self) -> Limits {
@@ -187,6 +224,12 @@ impl Options {
     pub fn get_merge_keys(&self) -> MergeKeys {
         self.merge_keys
     }
+
+    /// Which readers `Edit` quotes a text for.
+    #[php(getter)]
+    pub fn get_quoting(&self) -> Quoting {
+        self.quoting
+    }
 }
 
 /// The reader's own options, as the crate's are.
@@ -200,5 +243,6 @@ impl Options {
             .values(options.values)
             .tags(options.tags)
             .merge_keys(options.merge_keys.read())
+            .quoting(options.quoting.read())
     }
 }
