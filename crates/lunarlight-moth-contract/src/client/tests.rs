@@ -507,3 +507,68 @@ fn php_reads_and_writes_one_of_a_few_objects_as_each_class() {
         r"if (!($_read instanceof \Contract\Types\Note || $_read instanceof \Contract\Types\Shape)) {"
     ));
 }
+
+#[test]
+fn each_client_names_an_object_of_one_member_after_its_union_and_that_member() {
+    let setting = Described::new(
+        "Setting",
+        r##"{"oneOf": [
+            {"$ref": "#/$defs/Note"},
+            {"type": "object", "properties": {"font-size": {"type": "integer"}}, "required": ["font-size"]},
+            {"type": "object", "properties": {"line-height": {"type": "number"}}, "required": ["line-height"]}
+        ]}"##,
+    )
+    .using(&Described::of::<Note>());
+    let set = Operation::put("set", "/setting")
+        .body_with(&setting)
+        .answers_with(200, &setting);
+    let contract = Contract::new().with(set).unwrap();
+    for (language, path) in [
+        (Language::Php, "Types/SettingLineHeight.php"),
+        (Language::Python, "types/setting_line_height.py"),
+        (Language::Rust, "types/setting_line_height.rs"),
+        (Language::TypeScript, "types/setting-line-height.ts"),
+    ] {
+        let files = Client::new(language).files(&contract).unwrap();
+        let paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
+        assert!(paths.contains(&path), "{paths:?}");
+    }
+    let files = Client::new(Language::Php).files(&contract).unwrap();
+    assert_eq!(unread(Language::Php, &files), Vec::<String>::new());
+    let client = text(&files, "Client.php");
+    let classes = [
+        r"\Contract\Types\Note",
+        r"\Contract\Types\SettingFontSize",
+        r"\Contract\Types\SettingLineHeight",
+    ]
+    .join("|");
+    assert!(
+        client.contains(&format!("public function set({classes} $body): {classes}")),
+        "{client}"
+    );
+}
+
+#[test]
+fn a_name_made_of_a_member_that_is_taken_is_refused_or_numbered() {
+    let setting = Described::new(
+        "Setting",
+        r#"{"oneOf": [
+            {"type": "object", "properties": {"size": {"type": "integer"}}, "required": ["size"]},
+            {"type": "object", "properties": {"colour": {"type": "string"}}, "required": ["colour"]}
+        ], "$defs": {"SettingSize": {"type": "object", "properties": {"at": {"type": "integer"}}}}}"#,
+    );
+    let set = Operation::put("set", "/setting").body_with(&setting);
+    let contract = Contract::new().with(set).unwrap();
+    let error = Client::new(Language::Php).files(&contract).unwrap_err();
+    assert_eq!(error.reason(), Kind::Collided);
+    let files = Client::new(Language::Php)
+        .numbered()
+        .files(&contract)
+        .unwrap();
+    let client = text(&files, "Client.php");
+    let classes = r"\Contract\Types\SettingSize2|\Contract\Types\SettingColour";
+    assert!(
+        client.contains(&format!("public function set({classes} $body): void")),
+        "{client}"
+    );
+}

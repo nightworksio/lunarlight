@@ -27,6 +27,7 @@ REFUSED = [
 ]
 
 MARKS = [{"width": 2, "ink": "red"}, {"gap": 3}, {"width": 2}]
+SETTINGS = [{"font-size": 12}, {"line-height": {"gap": 2}}, {"font-size": "big"}]
 
 
 class Fake:
@@ -42,14 +43,15 @@ class Fake:
 
 
 fake = Fake(
-    [(200, json.dumps(answer).encode()) for answer in TAKEN + REFUSED + MARKS] + [(204, b"")] * len(TAKEN)
+    [(200, json.dumps(answer).encode()) for answer in TAKEN + REFUSED + MARKS + SETTINGS]
+    + [(204, b"")] * (len(TAKEN) + 1)
 )
 client = Client(fake)
 
 canvases = [client.show_canvas() for _ in TAKEN]
 assert isinstance(canvases[0].shapes[0], types.ShapeCircle), canvases[0]
 assert canvases[0].reach == "all", canvases[0]
-assert isinstance(canvases[1].reach, types.CanvasReachOption2), canvases[1]
+assert isinstance(canvases[1].reach, types.CanvasReachOnly), canvases[1]
 assert canvases[2].tone == "odd", canvases[2]
 assert canvases[2].shapes == [types.ShapeUnrecognised(value=TAKEN[2]["shapes"][0])], canvases[2]
 assert canvases[2].reach == types.CanvasReachUnrecognised(value="some"), canvases[2]
@@ -71,6 +73,17 @@ except ClientError:
     pass
 else:
     raise AssertionError("a mark that is neither was taken")
+
+assert client.show_setting() == types.SettingFontSize(font_size=12)
+assert client.show_setting() == types.SettingLineHeight(line_height=types.Dash(gap=2))
+try:
+    client.show_setting()
+except ClientError:
+    pass
+else:
+    raise AssertionError("a setting of another type was taken")
+client.set(body=types.SettingFontFamily(font_family="serif"))
+assert json.loads(fake.sent[-1]) == {"font-family": "serif"}, fake.sent[-1]
 
 for canvas, taken in zip(canvases, TAKEN):
     client.hang_canvas(body=canvas)

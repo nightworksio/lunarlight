@@ -378,6 +378,23 @@ fn an_answer_of_one_of_a_few_objects_is_taken() {
 }
 
 #[test]
+fn an_answer_of_objects_each_of_one_member_of_its_own_is_taken() {
+    for schema in [
+        r#"{"oneOf": [
+            {"type": "object", "properties": {"size": {"type": "integer"}}, "required": ["size"], "additionalProperties": false},
+            {"type": "object", "properties": {"font-family": {"type": "string"}}, "required": ["font-family"], "additionalProperties": false}
+        ]}"#,
+        r##"{"anyOf": [
+            {"$ref": "#/$defs/Either"},
+            {"type": "object", "properties": {"line-height": {"type": "number"}}, "required": ["line-height"]}
+        ]}"##,
+    ] {
+        let contract = answering(schema).unwrap();
+        assert_eq!(contract.operations()[0].answer(), Some("Answer"));
+    }
+}
+
+#[test]
 fn an_answer_that_may_be_no_object_is_refused() {
     for schema in [
         r##"{"$ref": "#/$defs/Notes"}"##,
@@ -386,6 +403,15 @@ fn an_answer_that_may_be_no_object_is_refused() {
         r##"{"anyOf": [{"$ref": "#/$defs/Either"}, {"type": "string"}]}"##,
         r#"{"type": "string"}"#,
         r##"{"anyOf": [{"$ref": "#/$defs/Note"}, {"type": "object", "properties": {"at": {"type": "integer"}}}]}"##,
+        // Two options of one member are not told apart.
+        r#"{"oneOf": [
+            {"type": "object", "properties": {"size": {"type": "integer"}}, "required": ["size"]},
+            {"type": "object", "properties": {"size": {"type": "string"}}, "required": ["size"]}
+        ]}"#,
+        r#"{"oneOf": [
+            {"type": "object", "properties": {"size": {"type": "integer"}}, "required": ["size"]},
+            {"type": "object", "properties": {"at": {"type": "integer"}}}
+        ]}"#,
     ] {
         let error = answering(schema).unwrap_err();
         assert_eq!((error.reason(), error.at()), (Kind::Shape, "Answer"));

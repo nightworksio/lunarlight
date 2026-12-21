@@ -1,5 +1,6 @@
 use super::*;
 use crate::testing::{NewNote, notes};
+use crate::{Client, Language};
 
 /// The document of a contract of one operation that reads a body of one
 /// type and answers nothing.
@@ -444,6 +445,29 @@ fn a_type_written_in_place_is_named_after_its_operation() {
         Some(r##"{"type":"object","properties":{"note":{"$ref":"#/$defs/Note"}}}"##)
     );
     // Written again, each is a component of its own name, and reads back so.
+    let again = contract.openapi("Notes", "1.0.0");
+    assert_eq!(Contract::read(&again).unwrap(), contract);
+}
+
+#[test]
+fn an_object_of_one_member_written_in_place_is_named_after_it_by_each_client() {
+    let document = changed(
+        r##""$ref": "#/components/schemas/NewNote""##,
+        r#""oneOf": [
+            {"type": "object", "properties": {"indexer-protocol": {"type": "string"}}, "required": ["indexer-protocol"]},
+            {"type": "object", "properties": {"service-user": {"type": "string"}}, "required": ["service-user"]}
+        ]"#,
+    );
+    let contract = Contract::read(&document).unwrap();
+    let files = Client::new(Language::Php).files(&contract).unwrap();
+    let client = files.iter().find(|file| file.path == "Client.php").unwrap();
+    let classes =
+        r"\Contract\Types\WriteNoteBodyIndexerProtocol|\Contract\Types\WriteNoteBodyServiceUser";
+    assert!(
+        client.text.contains(&format!("{classes} $body")),
+        "{}",
+        client.text
+    );
     let again = contract.openapi("Notes", "1.0.0");
     assert_eq!(Contract::read(&again).unwrap(), contract);
 }

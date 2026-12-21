@@ -141,8 +141,10 @@ impl Contract {
     /// [`openapi`](Self::openapi) holds: its operations, in the order of
     /// their paths and of their methods under each, and its types. A body or
     /// an answer whose type is written in place has a type named after the
-    /// operation, `ShowNoteBody` or `ShowNoteAnswer`. What the document or an
-    /// operation holds beside the parts written is passed over.
+    /// operation, `ShowNoteBody` or `ShowNoteAnswer`, and each client names
+    /// an option of it that is an object of one member after that member
+    /// too, `ShowNoteAnswerFontSize`. What the document or an operation
+    /// holds beside the parts written is passed over.
     ///
     /// # Errors
     ///

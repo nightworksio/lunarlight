@@ -26,8 +26,13 @@ The contract is one document of those types, which `schema` reads into
 its model. It holds to these rules:
 
 - A type's name is a type's name in all four languages, and a body or an
-  answer is an object or one of a few named ones, so that a client names
-  each type it sends and a body can gain a field without breaking one.
+  answer is an object or one of a few, so that a client names each type it
+  sends and a body can gain a field without breaking one.
+- An option of such a union is named, or written in place as serde writes
+  a variant of an enum tagged by its name: an object of one member that is
+  always there, no two options of one member. A client names it after the
+  union and its member, `AnswerSetupBody` and `indexer-protocol` making
+  `AnswerSetupBodyIndexerProtocol`, as `codegen` does.
 - An operation answers with one success status, and a client takes any
   status from 200 to 299 as one.
 - Two names whose words, each in lower case, join to one text are one

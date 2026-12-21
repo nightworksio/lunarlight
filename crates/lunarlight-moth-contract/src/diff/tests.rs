@@ -371,3 +371,28 @@ fn a_type_names_those_of_its_tuples_unions_aliases_inline_objects_and_other_memb
     assert_eq!(named("Either"), ["Leaf"]);
     assert_eq!(named("Names"), Vec::<&str>::new());
 }
+
+typed!(
+    Setting,
+    "Setting",
+    r#"{"oneOf": [
+        {"type": "object", "properties": {"size": {"type": "integer"}}, "required": ["size"]},
+        {"type": "object", "properties": {"font-family": {"type": "string"}}, "required": ["font-family"]}
+    ]}"#
+);
+typed!(
+    SettingRetyped,
+    "Setting",
+    r#"{"oneOf": [
+        {"type": "object", "properties": {"size": {"type": "string"}}, "required": ["size"]},
+        {"type": "object", "properties": {"font-family": {"type": "string"}}, "required": ["font-family"]}
+    ]}"#
+);
+
+#[test]
+fn a_change_within_an_object_of_one_member_written_in_place_is_seen() {
+    let before = contract([Operation::put("set", "/setting").body::<Setting>()]);
+    let after = contract([Operation::put("set", "/setting").body::<SettingRetyped>()]);
+    let found = changes(&before, &after);
+    assert_eq!(found, [("Setting|0.size".to_owned(), "retyped", true)]);
+}

@@ -28,6 +28,9 @@ answers.push(
   [200, '{"width": 2, "ink": "red"}'],
   [200, '{"gap": 3}'],
   [200, '{"width": 2}'],
+  [200, '{"font-size": 12}'],
+  [200, '{"line-height": {"gap": 2}}'],
+  [200, '{"font-size": "big"}'],
 );
 const sent = [];
 async function fetch(_input, init) {
@@ -48,6 +51,11 @@ for (const refused of REFUSED) {
 assert.deepEqual(await client.showMark(), { width: 2, ink: "red" });
 assert.deepEqual(await client.showMark(), { gap: 3 });
 await assert.rejects(client.showMark(), ClientError);
+assert.deepEqual(await client.showSetting(), { "font-size": 12 });
+assert.deepEqual(await client.showSetting(), { "line-height": { gap: 2 } });
+await assert.rejects(client.showSetting(), ClientError);
+await client.set({ "font-family": "serif" });
+assert.deepEqual(JSON.parse(sent.at(-1)), { "font-family": "serif" });
 for (const [at, canvas] of canvases.entries()) {
   await client.hangCanvas(canvas);
   assert.deepEqual(JSON.parse(sent.at(-1)), TAKEN[at]);

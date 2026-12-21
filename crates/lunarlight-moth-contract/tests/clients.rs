@@ -142,10 +142,23 @@ fn canvases() -> Result<Contract, Error> {
             "$defs": {"Dash": {"type": "object", "properties": {"gap": {"type": "integer"}}, "required": ["gap"]}, "Stroke": {"type": "object", "properties": {"width": {"type": "integer"}, "ink": {"type": "string"}}, "required": ["width", "ink"]}}
         }"##,
     );
+    // A setting of a few objects written in place, each of one member of its
+    // own, as serde writes an enum tagged by the names of its variants.
+    let setting = Described::new(
+        "Setting",
+        r##"{"oneOf": [
+            {"type": "object", "properties": {"font-size": {"type": "integer"}}, "required": ["font-size"], "additionalProperties": false},
+            {"type": "object", "properties": {"font-family": {"type": "string"}}, "required": ["font-family"], "additionalProperties": false},
+            {"type": "object", "properties": {"line-height": {"$ref": "#/$defs/Dash"}}, "required": ["line-height"], "additionalProperties": false}
+        ]}"##,
+    )
+    .using(&mark);
     [
         Operation::get("show canvas", "/canvas").answers::<Canvas>(200),
         Operation::put("hang canvas", "/canvas").body::<Canvas>(),
         Operation::get("show mark", "/mark").answers_with(200, &mark),
+        Operation::get("show setting", "/setting").answers_with(200, &setting),
+        Operation::put("set", "/setting").body_with(&setting),
     ]
     .into_iter()
     .try_fold(Contract::new(), Contract::with)

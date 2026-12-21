@@ -8,11 +8,14 @@ declare(strict_types=1);
 use Contract\Client;
 use Contract\ClientError;
 use Contract\Transport;
+use Contract\Types\CanvasReachOnly;
 use Contract\Types\CanvasReachOption1;
-use Contract\Types\CanvasReachOption2;
 use Contract\Types\CanvasReachUnrecognised;
 use Contract\Types\CanvasTone;
 use Contract\Types\Dash;
+use Contract\Types\SettingFontFamily;
+use Contract\Types\SettingFontSize;
+use Contract\Types\SettingLineHeight;
 use Contract\Types\ShapeCircle;
 use Contract\Types\ShapeUnrecognised;
 use Contract\Types\Stroke;
@@ -71,14 +74,20 @@ $marks = [
     '{"gap":3}',
     '{"width":2}',
 ];
-$fake = new Fake(array_map(static fn (string $body): array => [200, $body], [...$taken, ...$refused, ...$marks]));
+$settings = [
+    '{"font-size":12}',
+    '{"line-height":{"gap":2}}',
+    '{"font-size":"big"}',
+];
+$answers = [...$taken, ...$refused, ...$marks, ...$settings];
+$fake = new Fake(array_map(static fn (string $body): array => [200, $body], $answers));
 $client = new Client($fake);
 
 $canvases = array_map(static fn (string $body): object => $client->showCanvas(), $taken);
 holds($canvases[0]->tone === CanvasTone::Calm, $canvases[0]);
 holds($canvases[0]->shapes[0] instanceof ShapeCircle, $canvases[0]);
 holds($canvases[0]->reach === CanvasReachOption1::All, $canvases[0]);
-holds($canvases[1]->reach instanceof CanvasReachOption2, $canvases[1]);
+holds($canvases[1]->reach instanceof CanvasReachOnly, $canvases[1]);
 holds($canvases[2]->tone === 'odd', $canvases[2]);
 $star = $canvases[2]->shapes[0];
 holds($star instanceof ShapeUnrecognised && $star->value === ['kind' => 'star', 'points' => ['n' => 5]], $star);
@@ -105,6 +114,18 @@ try {
     throw new RuntimeException('a mark that is neither was taken');
 } catch (ClientError) {
 }
+
+$size = $client->showSetting();
+holds($size instanceof SettingFontSize && $size->fontSize === 12, $size);
+$height = $client->showSetting();
+holds($height instanceof SettingLineHeight && $height->lineHeight instanceof Dash && $height->lineHeight->gap === 2, $height);
+try {
+    $client->showSetting();
+    throw new RuntimeException('a setting of another type was taken');
+} catch (ClientError) {
+}
+$client->set(new SettingFontFamily('serif'));
+holds(json_decode((string) $fake->sent) == json_decode('{"font-family":"serif"}'), $fake->sent);
 
 foreach ($canvases as $at => $canvas) {
     $client->hangCanvas($canvas);

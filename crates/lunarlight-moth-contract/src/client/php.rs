@@ -1,12 +1,11 @@
 //! A client in PHP: the operations over a transport of the caller's, and
 //! the reader and writer of the types' JSON, beside the types.
 
-use lunarlight_codegen::{Casing, Language, Place, Writer};
+use lunarlight_codegen::{Casing, Language, Place, Writer, objects};
 
 use lunarlight_schema::Model;
 
 use super::{Call, HEADER, Piece, Source, literal, named};
-use crate::contract::objects;
 
 /// `Transport.php`, after its namespace.
 const TRANSPORT: &str = r"/** What sends a request to the service and receives its answer: the caller's HTTP client. */
@@ -624,8 +623,8 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
     let operation = call.operation;
     // A body or an answer is of an object or of one of a few, each a class.
     let class = |name: &str| {
-        let named = model.and_then(|model| objects(model, name));
-        let classes = named.unwrap_or_else(|| vec![name]).into_iter();
+        let named = model.and_then(|model| objects(model, Language::Php, name));
+        let classes = named.unwrap_or_else(|| vec![name.to_owned()]).into_iter();
         let classes = classes.map(|name| format!("\\{namespace}\\Types\\{name}"));
         classes.collect::<Vec<String>>().join("|")
     };

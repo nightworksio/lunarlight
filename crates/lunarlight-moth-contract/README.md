@@ -25,9 +25,13 @@ status and type of success.
 
 An application whose schemas are made when it runs, derived from its
 types, describes each as a `Described` instead: the types a schema
-holds in its `$defs` are types of the contract beside it. A body or an
-answer may be one of a few named objects as well as one, which a client
-reads as whichever it is.
+holds in its `$defs` are types of the contract beside it.
+
+A body or an answer may be one of a few objects as well as one, which a
+client reads as whichever it is: each named, or written in place as serde
+writes a variant of an enum tagged by its name, an object of one member.
+Each client names one after the union and that member (`SetBody` and
+`font-size` make `SetBodyFontSize`).
 
 `AppContract::describe` holds the description to a route the
 application has, and keeps it in the application's `Contract`.
