@@ -13,8 +13,7 @@
 //! refused rather than sent as a different user, and the encoded pair is
 //! held as a secret, so no `Debug` or log line shows the password.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::field::{self, Reading};
@@ -185,7 +184,7 @@ impl Authorization {
             return None;
         }
         let pair: Secret<String> = Secret::new(format!("{user}:{}", password.expose()));
-        let encoded = STANDARD.encode(pair.expose());
+        let encoded = encode_base64(pair.expose().as_bytes());
         let held: Secret<String> = password.derived(encoded);
         Some(SecretText::plain("Basic ").and_secret(held))
     }
@@ -198,7 +197,7 @@ impl Authorization {
     #[must_use]
     pub fn basic(&self) -> Option<(Secret<String>, Secret<String>)> {
         let token = self.token68.as_ref().filter(|_| self.is("Basic"))?;
-        let decoded: Secret<Vec<u8>> = Secret::new(STANDARD.decode(token.expose()).ok()?);
+        let decoded: Secret<Vec<u8>> = Secret::new(decode_base64(token.expose())?);
         let text = std::str::from_utf8(decoded.expose()).ok()?;
         let (user, password) = text.split_once(':')?;
         Some((

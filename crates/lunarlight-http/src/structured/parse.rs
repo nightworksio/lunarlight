@@ -2,24 +2,12 @@
 
 use std::collections::HashMap;
 
-use base64::Engine as _;
-use base64::alphabet::STANDARD;
-use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
+use lunarlight_encoding::decode_base64_lenient;
 
 use super::{
     Bare, Decimal, Dictionary, InnerList, Item, List, Member, Parameters, StructuredError,
     key_byte, key_start, token_byte,
 };
-
-/// Base64 as RFC 9651 asks a reader to take it: with or without its `=`
-/// padding, and with bits after the last byte that are not zero, since
-/// writers differ on both and the bytes are the same.
-const LENIENT: GeneralPurpose = GeneralPurpose::new(
-    &STANDARD,
-    GeneralPurposeConfig::new()
-        .with_decode_padding_mode(DecodePaddingMode::Indifferent)
-        .with_decode_allow_trailing_bits(true),
-);
 
 /// The most digits of an integer.
 const INTEGER_DIGITS: usize = 15;
@@ -350,10 +338,12 @@ impl<'t> Reader<'t> {
         if !self.eat(b':') {
             return Err(self.malformed());
         }
-        LENIENT
-            .decode(written)
+        // Base64 as RFC 9651 asks a reader to take it: with or without its
+        // `=` padding, and with bits after the last byte that are not zero,
+        // since writers differ on both and the bytes are the same.
+        decode_base64_lenient(written)
             .map(Bare::Bytes)
-            .map_err(|_| self.malformed())
+            .ok_or_else(|| self.malformed())
     }
 
     fn boolean(&mut self) -> Result<Bare, StructuredError> {

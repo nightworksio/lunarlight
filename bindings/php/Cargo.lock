@@ -1513,9 +1513,9 @@ version = "0.0.0"
 name = "lunarlight-http"
 version = "0.0.0"
 dependencies = [
- "base64",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-encoding",
  "lunarlight-idna",
  "lunarlight-ip",
  "lunarlight-named",

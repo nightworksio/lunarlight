@@ -19,8 +19,6 @@ http = ["dep:http"]
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# The byte sequences of a structured field, which are written in base64.
-base64.workspace = true
 # The request, the response and the headers of a server built on the `http`
 # crate, behind the `http` feature.
 http = { workspace = true, optional = true }
@@ -28,6 +26,10 @@ http = { workspace = true, optional = true }
 jiff.workspace = true
 # The time a cookie jar lets a cookie go by.
 lunarlight-clock.workspace = true
+# The byte sequences of a structured field and the pair of `Basic`
+# credentials, which are written in base64, and percent-encoding, which it
+# hands on.
+lunarlight-encoding.workspace = true
 # The grammar a host's name is held to, read once for every component.
 lunarlight-idna.workspace = true
 # The addresses a proxy names a client by, and the ranges of the proxies a

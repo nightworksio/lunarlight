@@ -12,7 +12,7 @@ use std::fmt;
 
 use crate::field;
 use crate::headers::Headers;
-use crate::percent::hex;
+use lunarlight_encoding::hex_digit as hex;
 
 /// The header a key travels in.
 pub const HEADER: &str = "Idempotency-Key";

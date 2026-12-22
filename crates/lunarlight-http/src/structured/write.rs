@@ -2,8 +2,7 @@
 
 use std::fmt::Write as _;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::encode_base64;
 
 use super::{
     Bare, Dictionary, InnerList, Item, MOST_INTEGER, Member, StructuredError, key_byte, key_start,
@@ -145,7 +144,7 @@ impl Bare {
             Self::String(text) => write_string(out, text),
             Self::Token(token) => write_token(out, token),
             Self::Bytes(bytes) => {
-                let _ = write!(out, ":{}:", STANDARD.encode(bytes));
+                let _ = write!(out, ":{}:", encode_base64(bytes));
                 Ok(())
             }
             Self::Boolean(flag) => {
