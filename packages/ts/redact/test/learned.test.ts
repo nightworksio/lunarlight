@@ -244,3 +244,84 @@ test('crowding is told once each time it becomes so, the values whose time is pa
     learned.keepUntil(new Secret('a fourth value'), new Date('1970-01-02T00:00:00Z'));
     expect(learned.crowded()).toBe(2);
 });
+
+test('a value is not spelled unless it is asked to be', () => {
+    const learned = new Learned(8);
+    learned.keep(new Secret(SECRET));
+    expect(learned.redactor().text(btoa(SECRET))).toBe(btoa(SECRET));
+});
+
+test('a value kept without a clock is held for good, a clock given later included', () => {
+    const learned = new Learned(8);
+    const gone = new Date('1970-01-01T00:00:00Z');
+    learned.keepUntil(new Secret(SECRET), gone);
+    learned.keep(new Secret('another value').withExpires(gone));
+    learned.timed(new StoppedClock(new Date('1971-01-01T00:00:00Z')));
+    expect(learned.redactor().text(`${SECRET} another value`)).toBe('[REDACTED] [REDACTED]');
+});
+
+test('a blank value or line is not held, and counts toward no crowd', () => {
+    const learned = new Learned(1).crowdedPast(1);
+    learned.keep(new Secret(' \t'));
+    learned.keep(new Secret('first\n'));
+    learned.sent(SecretText.of('Bearer ').andSecret(new Secret('\u00a0')));
+    expect(learned.crowded()).toBe(2);
+});
+
+test('each value is let go at its own time, the soonest first', () => {
+    const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
+    const learned = new Learned(8).timed(clock).margin(0);
+    learned.keepUntil(new Secret('a first value'), new Date('1970-01-01T00:00:01Z'));
+    learned.keepUntil(new Secret('a second value'), new Date('1970-01-01T00:00:02Z'));
+    learned.keepUntil(new Secret('a third value'), new Date('1970-01-01T00:00:03Z'));
+    const all = 'a first value, a second value, a third value';
+    clock.set(new Date('1970-01-01T00:00:02Z'));
+    expect(learned.redactor().text(all)).toBe('a first value, [REDACTED], [REDACTED]');
+    clock.set(new Date('1970-01-01T00:00:03Z'));
+    expect(learned.redactor().text(all)).toBe('a first value, a second value, [REDACTED]');
+});
+
+test('each way of learning a value lets go of those past their time first', () => {
+    const learnings: ((learned: Learned, secret: Secret) => void)[] = [
+        (learned, secret) => {
+            learned.keep(secret);
+        },
+        (learned, secret) => {
+            learned.sent(SecretText.of('Bearer ').andSecret(secret));
+        },
+    ];
+    for (const learn of learnings) {
+        const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
+        const learned = new Learned(8).timed(clock).margin(0).crowdedPast(1);
+        learned.keepUntil(new Secret('a value let go'), new Date('1970-01-01T00:00:00Z'));
+        learned.keep(new Secret('another value'));
+        expect(learned.crowded()).toBe(2);
+        clock.set(new Date('1970-01-01T00:00:01Z'));
+        // The one let go leaves one, which is not many, and the next makes two, which is.
+        learn(learned, new Secret('a third value'));
+        expect(learned.crowded()).toBe(2);
+    }
+});
+
+test('a crowd gone before it is asked about is not told, and the next one is', () => {
+    const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
+    const learned = new Learned(8).timed(clock).margin(0).crowdedPast(1);
+    learned.keepUntil(new Secret('a value let go'), new Date('1970-01-01T00:00:00Z'));
+    learned.keep(new Secret('another value'));
+    clock.set(new Date('1970-01-01T00:00:01Z'));
+    expect(learned.crowded(), 'one is left, which is not many').toBeUndefined();
+    learned.keep(new Secret('a third value'));
+    expect(learned.crowded()).toBe(2);
+});
+
+test('a crowd that stays a crowd while values are let go is told once', () => {
+    const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
+    const learned = new Learned(8).timed(clock).margin(0).crowdedPast(1);
+    learned.keep(new Secret('a first value'));
+    learned.keep(new Secret('a second value'));
+    learned.keepUntil(new Secret('a value let go'), new Date('1970-01-01T00:00:00Z'));
+    expect(learned.crowded()).toBe(3);
+    clock.set(new Date('1970-01-01T00:00:01Z'));
+    learned.keep(new Secret('a third value'));
+    expect(learned.crowded()).toBeUndefined();
+});
