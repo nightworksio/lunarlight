@@ -88,11 +88,18 @@ mod tests {
     #[test]
     fn a_text_past_a_bound_is_refused_where_it_passes() {
         let refused = bounded("abc", Limits::new().bytes(2)).unwrap_err();
-        assert_eq!((refused.kind(), refused.at()), ("too_large", Some(2)));
+        assert_eq!(
+            (refused.reason(), refused.at()),
+            (Kind::TooLarge { limit: 2 }, Some(2))
+        );
+        // A text of as many bytes as the bound is within it.
+        assert!(bounded("abc", Limits::new().bytes(3)).is_ok());
+        assert!(bounded("abc", Limits::new().bytes(4)).is_ok());
+        assert!(bounded("", Limits::new().bytes(0)).is_ok());
         let refused = bounded("a\nb\nc\n", Limits::new().lines(2)).unwrap_err();
         assert_eq!(
-            (refused.kind(), refused.at(), refused.line()),
-            ("too_many_lines", Some(4), Some(3))
+            (refused.reason(), refused.at(), refused.line()),
+            (Kind::TooManyLines { limit: 2 }, Some(4), Some(3))
         );
         assert!(bounded("a\nb\n", Limits::new().lines(2)).is_ok());
         assert!(bounded("a\nb", Limits::new().lines(2)).is_ok());
