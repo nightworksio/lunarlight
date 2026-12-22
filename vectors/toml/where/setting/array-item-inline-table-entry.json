@@ -1,0 +1,26 @@
+{
+  "component": "toml",
+  "case": "where/setting/array-item-inline-table-entry",
+  "input": {
+    "text": "v = [ { id = \"a\" }, { id = \"b\" } ]\n",
+    "path": [
+      "v",
+      "1",
+      "id"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 22,
+      "line": 1,
+      "column": 23,
+      "path": [
+        "v",
+        "1",
+        "id"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

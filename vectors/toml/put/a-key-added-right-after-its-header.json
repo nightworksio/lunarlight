@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "put/a-key-added-right-after-its-header",
+  "input": {
+    "text": "[t]\n# about t\n[u]\n",
+    "path": [
+      "t",
+      "a"
+    ],
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": "[t]\na = 1\n# about t\n[u]\n"
+  }
+}

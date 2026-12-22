@@ -1,0 +1,12 @@
+{
+  "component": "toml",
+  "case": "bare/octal",
+  "input": {
+    "text": "0o755"
+  },
+  "expect": {
+    "ok": {
+      "integer": 493
+    }
+  }
+}

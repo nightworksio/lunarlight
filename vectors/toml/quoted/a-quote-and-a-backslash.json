@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "quoted/a-quote-and-a-backslash",
+  "input": {
+    "text": "say \"hi\" \\ there"
+  },
+  "expect": {
+    "ok": "\"say \\\"hi\\\" \\\\ there\""
+  }
+}

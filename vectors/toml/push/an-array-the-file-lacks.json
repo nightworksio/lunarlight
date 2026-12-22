@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "push/an-array-the-file-lacks",
+  "input": {
+    "text": "",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": "a = [1]\n"
+  }
+}

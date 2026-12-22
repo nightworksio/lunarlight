@@ -1,0 +1,13 @@
+{
+  "component": "toml",
+  "case": "len/an-array-with-a-float-in-it",
+  "input": {
+    "text": "a = [1.5, 2.5]\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": 2
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "keys/an-item-of-an-array-of-tables",
+  "input": {
+    "text": "[[items]]\nid = 1\n[[items]]\nid = 2\nname = \"x\"\n",
+    "path": [
+      "items",
+      "1"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "id",
+      "name"
+    ]
+  }
+}

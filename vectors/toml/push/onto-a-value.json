@@ -1,0 +1,20 @@
+{
+  "component": "toml",
+  "case": "push/onto-a-value",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 0,
+      "line": 1
+    }
+  }
+}

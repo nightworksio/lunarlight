@@ -1,0 +1,26 @@
+{
+  "component": "toml",
+  "case": "where/refused/array-of-inline-tables-with-a-comment",
+  "input": {
+    "text": "name = \"a\"\nvendor = [\n  { id = \"a\" },\n  # the second\n  { id = 2 },\n]\n",
+    "span": {
+      "start": 62,
+      "end": 63
+    },
+    "message": "invalid type: integer `2`, expected a string"
+  },
+  "expect": {
+    "ok": {
+      "error": "invalid_type",
+      "at": 62,
+      "line": 5,
+      "column": 10,
+      "path": [
+        "vendor",
+        "1",
+        "id"
+      ],
+      "fix": "Write the value as the type the setting takes, such as text in quotes."
+    }
+  }
+}

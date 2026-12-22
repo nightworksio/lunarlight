@@ -1,0 +1,27 @@
+{
+  "component": "toml",
+  "case": "where/insert_at/after-a-member-a-header-names-after-the-lines",
+  "input": {
+    "text": "[t]\nx = 1\n[t.u]\n",
+    "path": [
+      "t"
+    ],
+    "index": 2,
+    "key": "k",
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 13,
+      "column": 4,
+      "error": "mismatch",
+      "line": 3,
+      "path": [
+        "t",
+        "k"
+      ]
+    }
+  }
+}

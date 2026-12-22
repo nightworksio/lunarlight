@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "rename/the-same-key-is-left-as-written",
+  "input": {
+    "text": "'a' = 1\n",
+    "path": [
+      "a"
+    ],
+    "key": "a"
+  },
+  "expect": {
+    "ok": "'a' = 1\n"
+  }
+}

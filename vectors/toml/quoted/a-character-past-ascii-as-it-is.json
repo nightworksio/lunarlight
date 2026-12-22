@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "quoted/a-character-past-ascii-as-it-is",
+  "input": {
+    "text": "é\u0080\u0085\u009f\u00a0\u2028😀"
+  },
+  "expect": {
+    "ok": "\"é\u0080\u0085\u009f\u00a0\u2028😀\""
+  }
+}

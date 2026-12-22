@@ -1,0 +1,26 @@
+{
+  "component": "toml",
+  "case": "where/setting/inline-table-dotted-entry",
+  "input": {
+    "text": "a = { b.c = 1 }\n",
+    "path": [
+      "a",
+      "b",
+      "c"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 8,
+      "line": 1,
+      "column": 9,
+      "path": [
+        "a",
+        "b",
+        "c"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

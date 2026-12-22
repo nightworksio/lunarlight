@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "comment/after-a-byte-order-mark",
+  "input": {
+    "text": "﻿k = 1\n",
+    "path": [
+      "k"
+    ],
+    "comment": "c"
+  },
+  "expect": {
+    "ok": "﻿# c\nk = 1\n"
+  }
+}

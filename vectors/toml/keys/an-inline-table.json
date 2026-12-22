@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "keys/an-inline-table",
+  "input": {
+    "text": "owner = { name = \"b\", id = 1 }\n",
+    "path": [
+      "owner"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "name",
+      "id"
+    ]
+  }
+}

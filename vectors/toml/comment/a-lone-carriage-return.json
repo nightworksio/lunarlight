@@ -1,0 +1,19 @@
+{
+  "component": "toml",
+  "case": "comment/a-lone-carriage-return",
+  "input": {
+    "text": "k = 1\n",
+    "path": [
+      "k"
+    ],
+    "comment": "a\rb"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 3,
+      "line": 1,
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

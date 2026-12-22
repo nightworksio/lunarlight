@@ -1,0 +1,23 @@
+{
+  "component": "toml",
+  "case": "set/an-inline-table-that-says-what-a-section-says-is-left-as-written",
+  "input": {
+    "text": "[t]\nk = 1\n",
+    "path": [
+      "t"
+    ],
+    "typed": {
+      "inline": [
+        {
+          "key": "k",
+          "value": {
+            "integer": 1
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "[t]\nk = 1\n"
+  }
+}

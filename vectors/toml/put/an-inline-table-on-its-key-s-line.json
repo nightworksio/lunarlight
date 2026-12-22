@@ -1,0 +1,23 @@
+{
+  "component": "toml",
+  "case": "put/an-inline-table-on-its-key-s-line",
+  "input": {
+    "text": "",
+    "path": [
+      "token"
+    ],
+    "typed": {
+      "inline": [
+        {
+          "key": "secret",
+          "value": {
+            "text": "NAME"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "token = { secret = \"NAME\" }\n"
+  }
+}

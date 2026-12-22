@@ -1,0 +1,13 @@
+{
+  "component": "toml",
+  "case": "remove/a-last-line-of-crlf-without-a-line-end",
+  "input": {
+    "text": "a = 1\r\nb = 2",
+    "path": [
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": "a = 1"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "comment/above-a-table-only-named-on-the-way",
+  "input": {
+    "text": "[a.b]\n",
+    "path": [
+      "a"
+    ],
+    "comment": "c"
+  },
+  "expect": {
+    "ok": "# c\n[a.b]\n"
+  }
+}

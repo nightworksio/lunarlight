@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "span/an-item-of-an-array-of-tables-is-where-its-header-names-it",
+  "input": {
+    "text": "[[items]]\nid = 1\n[[items]]\nid = 2\n",
+    "path": [
+      "items",
+      "1"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "start": 19,
+      "end": 19
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "insert/a-key-into-an-inline-table",
+  "input": {
+    "text": "t = { a = 1 }\n",
+    "path": [
+      "t"
+    ],
+    "key": "b",
+    "typed": {
+      "integer": 2
+    }
+  },
+  "expect": {
+    "ok": "t = { a = 1, b = 2 }\n"
+  }
+}

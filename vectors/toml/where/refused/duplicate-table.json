@@ -1,0 +1,24 @@
+{
+  "component": "toml",
+  "case": "where/refused/duplicate-table",
+  "input": {
+    "text": "[server]\nport = 1\nhost = \"h\"\n[server]\n",
+    "span": {
+      "start": 30,
+      "end": 36
+    },
+    "message": "duplicate key"
+  },
+  "expect": {
+    "ok": {
+      "error": "duplicate_key",
+      "at": 30,
+      "line": 4,
+      "column": 2,
+      "path": [
+        "server"
+      ],
+      "fix": "Keep one of the two, or move one into the table it belongs in."
+    }
+  }
+}

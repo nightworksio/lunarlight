@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "len/an-item-past-the-end",
+  "input": {
+    "text": "a = [1]\n",
+    "path": [
+      "a",
+      "1"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

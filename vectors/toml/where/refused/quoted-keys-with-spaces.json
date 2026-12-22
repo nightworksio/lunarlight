@@ -1,0 +1,25 @@
+{
+  "component": "toml",
+  "case": "where/refused/quoted-keys-with-spaces",
+  "input": {
+    "text": "name = \"a\"\n\"server\" . \"port\" = \"x\"\n",
+    "span": {
+      "start": 31,
+      "end": 34
+    },
+    "message": "invalid type: string \"x\", expected u16"
+  },
+  "expect": {
+    "ok": {
+      "error": "invalid_type",
+      "at": 31,
+      "line": 2,
+      "column": 21,
+      "path": [
+        "server",
+        "port"
+      ],
+      "fix": "Write the value as the type the setting takes, such as text in quotes."
+    }
+  }
+}

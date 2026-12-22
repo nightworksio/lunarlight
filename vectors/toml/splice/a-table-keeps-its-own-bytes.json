@@ -1,0 +1,18 @@
+{
+  "component": "toml",
+  "case": "splice/a-table-keeps-its-own-bytes",
+  "input": {
+    "text": "title = \"x\"\n",
+    "path": [
+      "theme"
+    ],
+    "from": "# presets\n[preset.dark] # the dark one\n# colours\nbg = \"#000\"   # black\nfg = 1\n\n[preset.dark.extra]\nk = true\n\n[other]\nz = 0\n",
+    "from_path": [
+      "preset",
+      "dark"
+    ]
+  },
+  "expect": {
+    "ok": "title = \"x\"\n\n[theme] # the dark one\n# colours\nbg = \"#000\"   # black\nfg = 1\n\n[theme.extra]\nk = true\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "keys/the-file-s-own-table",
+  "input": {
+    "text": "title = \"a\"\n[hero]\nname = \"b\"\nsince = 1979-05-27\n",
+    "path": []
+  },
+  "expect": {
+    "ok": [
+      "title",
+      "hero"
+    ]
+  }
+}

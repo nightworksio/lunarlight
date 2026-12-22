@@ -1,0 +1,25 @@
+{
+  "component": "toml",
+  "case": "where/refused/array-item",
+  "input": {
+    "text": "name = \"a\"\npair = [1, \"x\"]\n",
+    "span": {
+      "start": 22,
+      "end": 25
+    },
+    "message": "invalid type: string \"x\", expected u8"
+  },
+  "expect": {
+    "ok": {
+      "error": "invalid_type",
+      "at": 22,
+      "line": 2,
+      "column": 12,
+      "path": [
+        "pair",
+        "1"
+      ],
+      "fix": "Write the value as the type the setting takes, such as text in quotes."
+    }
+  }
+}

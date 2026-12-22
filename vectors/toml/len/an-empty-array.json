@@ -1,0 +1,13 @@
+{
+  "component": "toml",
+  "case": "len/an-empty-array",
+  "input": {
+    "text": "a = []\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": 0
+  }
+}

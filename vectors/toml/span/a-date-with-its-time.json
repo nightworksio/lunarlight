@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "span/a-date-with-its-time",
+  "input": {
+    "text": "at = 1979-05-27 07:32:00Z # then\n",
+    "path": [
+      "at"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "start": 5,
+      "end": 25
+    }
+  }
+}

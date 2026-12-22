@@ -1,0 +1,22 @@
+{
+  "component": "toml",
+  "case": "splice/over-an-item-of-an-array",
+  "input": {
+    "text": "a = [1]\n",
+    "path": [
+      "a",
+      "0"
+    ],
+    "from": "[t]\n",
+    "from_path": [
+      "t"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 5,
+      "line": 1
+    }
+  }
+}

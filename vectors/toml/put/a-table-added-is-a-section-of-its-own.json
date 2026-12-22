@@ -1,0 +1,29 @@
+{
+  "component": "toml",
+  "case": "put/a-table-added-is-a-section-of-its-own",
+  "input": {
+    "text": "name = \"x\" # n\n",
+    "path": [
+      "server"
+    ],
+    "typed": {
+      "table": [
+        {
+          "key": "host",
+          "value": {
+            "text": "a"
+          }
+        },
+        {
+          "key": "port",
+          "value": {
+            "integer": 80
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "name = \"x\" # n\n\n[server]\nhost = \"a\"\nport = 80\n"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "toml",
+  "case": "where/read/items-with-no-comma",
+  "input": {
+    "text": "a = [1 2]\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 7,
+      "line": 1,
+      "column": 8,
+      "path": [
+        "a",
+        "0"
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

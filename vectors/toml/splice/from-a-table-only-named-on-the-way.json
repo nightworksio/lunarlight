@@ -1,0 +1,21 @@
+{
+  "component": "toml",
+  "case": "splice/from-a-table-only-named-on-the-way",
+  "input": {
+    "text": "",
+    "path": [
+      "t"
+    ],
+    "from": "[a.b]\n",
+    "from_path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 1,
+      "line": 1
+    }
+  }
+}

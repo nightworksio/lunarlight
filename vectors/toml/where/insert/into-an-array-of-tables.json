@@ -1,0 +1,26 @@
+{
+  "component": "toml",
+  "case": "where/insert/into-an-array-of-tables",
+  "input": {
+    "text": "[[p]]\n",
+    "path": [
+      "p"
+    ],
+    "key": "x",
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 2,
+      "column": 3,
+      "error": "mismatch",
+      "line": 1,
+      "path": [
+        "p",
+        "x"
+      ]
+    }
+  }
+}

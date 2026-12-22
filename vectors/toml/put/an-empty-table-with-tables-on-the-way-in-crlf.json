@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "put/an-empty-table-with-tables-on-the-way-in-crlf",
+  "input": {
+    "text": "a = 1\r\n",
+    "path": [
+      "x",
+      "y"
+    ],
+    "typed": {
+      "table": []
+    }
+  },
+  "expect": {
+    "ok": "a = 1\r\n\r\n[x.y]\r\n"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "toml",
+  "case": "remove/a-dotted-table",
+  "input": {
+    "text": "a.b = 1\nc = 2\na.d = 3\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": "c = 2\n"
+  }
+}

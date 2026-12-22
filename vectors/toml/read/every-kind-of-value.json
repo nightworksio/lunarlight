@@ -1,0 +1,178 @@
+{
+  "component": "toml",
+  "case": "read/every-kind-of-value",
+  "input": {
+    "text": "# Settings of the service.\ntitle = \"svc\"\nport = 0x1F90 # hexadecimal\nmode = 0o755\nmask = 0b1010\nbig = 1_000_000\nratio = 0.5\nstart = 1979-05-27 07:32:00Z\non = true\ntags = ['a', \"b\", \"\"\"c\"\"\", '''d''']\nmixed = [1, 2.5]\n\n[server]\nhost.name = 'example.org'\nhost.port = -1\nauth = { user = \"u\", keys = [1, 2] }\n\n[[vendor]]\nid = \"one\"\n[vendor.surface]\nbase = 'x'\n\n[[vendor]]\nid = \"two\"\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "path": [
+            "title"
+          ],
+          "value": {
+            "text": "svc"
+          }
+        },
+        {
+          "path": [
+            "port"
+          ],
+          "value": {
+            "integer": 8080
+          }
+        },
+        {
+          "path": [
+            "mode"
+          ],
+          "value": {
+            "integer": 493
+          }
+        },
+        {
+          "path": [
+            "mask"
+          ],
+          "value": {
+            "integer": 10
+          }
+        },
+        {
+          "path": [
+            "big"
+          ],
+          "value": {
+            "integer": 1000000
+          }
+        },
+        {
+          "path": [
+            "ratio"
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            "start"
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            "on"
+          ],
+          "value": {
+            "bool": true
+          }
+        },
+        {
+          "path": [
+            "tags"
+          ],
+          "value": {
+            "list": [
+              {
+                "text": "a"
+              },
+              {
+                "text": "b"
+              },
+              {
+                "text": "c"
+              },
+              {
+                "text": "d"
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "mixed"
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            "server",
+            "host",
+            "name"
+          ],
+          "value": {
+            "text": "example.org"
+          }
+        },
+        {
+          "path": [
+            "server",
+            "host",
+            "port"
+          ],
+          "value": {
+            "integer": -1
+          }
+        },
+        {
+          "path": [
+            "server",
+            "auth",
+            "user"
+          ],
+          "value": {
+            "text": "u"
+          }
+        },
+        {
+          "path": [
+            "server",
+            "auth",
+            "keys"
+          ],
+          "value": {
+            "list": [
+              {
+                "integer": 1
+              },
+              {
+                "integer": 2
+              }
+            ]
+          }
+        },
+        {
+          "path": [
+            "vendor",
+            "0",
+            "id"
+          ],
+          "value": {
+            "text": "one"
+          }
+        },
+        {
+          "path": [
+            "vendor",
+            "0",
+            "surface",
+            "base"
+          ],
+          "value": {
+            "text": "x"
+          }
+        },
+        {
+          "path": [
+            "vendor",
+            "1",
+            "id"
+          ],
+          "value": {
+            "text": "two"
+          }
+        }
+      ]
+    }
+  }
+}

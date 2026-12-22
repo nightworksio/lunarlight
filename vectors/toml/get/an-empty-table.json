@@ -1,0 +1,15 @@
+{
+  "component": "toml",
+  "case": "get/an-empty-table",
+  "input": {
+    "text": "[t]\n[[p]]\n",
+    "path": [
+      "t"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "table": []
+    }
+  }
+}

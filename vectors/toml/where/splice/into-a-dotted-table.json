@@ -1,0 +1,29 @@
+{
+  "component": "toml",
+  "case": "where/splice/into-a-dotted-table",
+  "input": {
+    "text": "[s]\nt.k = 1\n",
+    "path": [
+      "s",
+      "t",
+      "u"
+    ],
+    "from": "[t]\n",
+    "from_path": [
+      "t"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 4,
+      "line": 2,
+      "column": 1,
+      "path": [
+        "s",
+        "t",
+        "u"
+      ]
+    }
+  }
+}

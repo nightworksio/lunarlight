@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "sectioned/a-dotted-table",
+  "input": {
+    "text": "[t]\nk = 1\nd.e = 1\ni = { x = 1 }\nr = [{ id = 1 }]\n[[p]]\nq = 1\n[s.u]\n",
+    "path": [
+      "t",
+      "d"
+    ]
+  },
+  "expect": {
+    "ok": false
+  }
+}

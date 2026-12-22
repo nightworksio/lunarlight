@@ -1,0 +1,24 @@
+{
+  "component": "toml",
+  "case": "where/setting/array-item-nested-array",
+  "input": {
+    "text": "a = [[1, 2], [3, 4]]\n",
+    "path": [
+      "a",
+      "1"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 13,
+      "line": 1,
+      "column": 14,
+      "path": [
+        "a",
+        "1"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

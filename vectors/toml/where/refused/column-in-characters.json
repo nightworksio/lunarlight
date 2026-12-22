@@ -1,0 +1,25 @@
+{
+  "component": "toml",
+  "case": "where/refused/column-in-characters",
+  "input": {
+    "text": "name = \"a\"\nlimits = { \"é\" = 300 }\n",
+    "span": {
+      "start": 29,
+      "end": 32
+    },
+    "message": "invalid value: integer `300`, expected u8"
+  },
+  "expect": {
+    "ok": {
+      "error": "invalid_value",
+      "at": 29,
+      "line": 2,
+      "column": 18,
+      "path": [
+        "limits",
+        "é"
+      ],
+      "fix": "Write a value the setting takes."
+    }
+  }
+}

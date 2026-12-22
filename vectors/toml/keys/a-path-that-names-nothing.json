@@ -1,0 +1,13 @@
+{
+  "component": "toml",
+  "case": "keys/a-path-that-names-nothing",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

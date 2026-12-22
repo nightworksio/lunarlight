@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "clear/an-array-of-tables",
+  "input": {
+    "text": "[[p]]\n",
+    "path": [
+      "p"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 2,
+      "line": 1
+    }
+  }
+}

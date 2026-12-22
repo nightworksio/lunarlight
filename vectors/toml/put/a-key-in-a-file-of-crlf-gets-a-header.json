@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "put/a-key-in-a-file-of-crlf-gets-a-header",
+  "input": {
+    "text": "a = 1\r\n",
+    "path": [
+      "t",
+      "k"
+    ],
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": "a = 1\r\n\r\n[t]\r\nk = 1\r\n"
+  }
+}

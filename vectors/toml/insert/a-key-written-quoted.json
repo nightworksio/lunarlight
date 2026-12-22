@@ -1,0 +1,15 @@
+{
+  "component": "toml",
+  "case": "insert/a-key-written-quoted",
+  "input": {
+    "text": "",
+    "path": [],
+    "key": "a b",
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": "\"a b\" = 1\n"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "splice/an-item-s-own-section-first",
+  "input": {
+    "text": "[[p]]\n",
+    "path": [
+      "p"
+    ],
+    "from": "[s.x]\nk = 1\n# s\n[s]\nj = 2\n",
+    "from_path": [
+      "s"
+    ]
+  },
+  "expect": {
+    "ok": "[[p]]\n\n[[p]]\nj = 2\n[p.x]\nk = 1\n# s\n"
+  }
+}

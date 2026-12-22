@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "span/an-inline-table",
+  "input": {
+    "text": "owner = { name = \"b\" }\n",
+    "path": [
+      "owner"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "start": 8,
+      "end": 22
+    }
+  }
+}

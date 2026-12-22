@@ -1,0 +1,12 @@
+{
+  "component": "toml",
+  "case": "bare/an-integer-with-a-plus",
+  "input": {
+    "text": "+7"
+  },
+  "expect": {
+    "ok": {
+      "integer": 7
+    }
+  }
+}
