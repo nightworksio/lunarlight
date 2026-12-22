@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use lunarlight_arch::table::{CARRIERS, SPEC, TABLE};
+use lunarlight_arch::table::{CARRIERS, Layer, SPEC, TABLE};
 use lunarlight_arch::{
     Workspace, graph, manifests, readmes, runners, scratch, shape, source, spec, strays, twice,
     umbrella, vectors, versions, workspace,
@@ -64,6 +64,11 @@ fn every_open_finding_is_still_found() {
         .map(ToString::to_string)
         .collect();
     found.extend(
+        graph::ranks(&TABLE, &workspace)
+            .iter()
+            .map(ToString::to_string),
+    );
+    found.extend(
         source::findings(&TABLE, &workspace)
             .expect("every source can be read")
             .iter()
@@ -100,6 +105,36 @@ fn every_open_finding_is_still_found() {
     );
 }
 
+/// SPEC 2.4: an application takes each feature crate of Moth without the
+/// others. Mail stands a rank above them all, so the ranks alone would let
+/// it name any: it names auth, whose port it implements, and no other
+/// feature crate names one.
+#[test]
+fn of_moth_s_feature_crates_mail_alone_names_another_which_is_auth() {
+    let feature = |name: &str| {
+        TABLE
+            .rows
+            .iter()
+            .any(|row| row.name == name && row.layer == Layer::MothFeatures)
+    };
+    let workspace = workspace();
+    let mut edges: Vec<(&str, &str)> = workspace
+        .packages
+        .iter()
+        .filter(|package| feature(&package.name))
+        .flat_map(|package| {
+            package
+                .dependencies
+                .iter()
+                .filter(|to| feature(&to.name) && to.name != package.name)
+                .map(|to| (package.name.as_str(), to.name.as_str()))
+        })
+        .collect();
+    edges.sort_unstable();
+    edges.dedup();
+    assert_eq!(edges, [("lunarlight-moth-mail", "lunarlight-moth-auth")]);
+}
+
 /// Every Cargo workspace under the root is one the rules read: a crate in a
 /// workspace the table does not list would be under none of them.
 #[test]
@@ -118,6 +153,18 @@ fn the_dependency_graph_keeps_its_rules() {
         .map(ToString::to_string)
         .collect();
     held("the dependency graph breaks a rule", &broken);
+}
+
+/// SPEC 2.2: a crate's rank within its layer is the one its dependencies
+/// give it, 0 where it names none of its layer and else one above the
+/// highest rank it names there.
+#[test]
+fn every_rank_is_the_one_its_crate_s_dependencies_give_it() {
+    let broken: Vec<String> = graph::ranks(&TABLE, &workspace())
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    held("a crate's rank is not what it names", &broken);
 }
 
 /// AGENTS.md rules 3 and 5: no suppressed lint, no way to stop the process
