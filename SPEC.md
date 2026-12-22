@@ -236,7 +236,7 @@ L1 values    http · socket · problem · locale · xml · json · yaml · sse
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws (+ aws-lambda) · feed · signature · oauth · codeowners · hls · ci · oci
              mail · gateway · forge · config · llm (+ llm-workers, llm-spin) · token · webpush
-             ical · webauthn · session · registry · crawl · jsonld
+             ical · webauthn · session · registry · crawl · jsonld · translate
 L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin, egress-workers, egress-fastly)
              native · trace-grpc · pace
              store (+ store-js, store-<backend>, store-fastly-kv)
@@ -375,7 +375,7 @@ Each layer's components are described in a file of their own:
   `messageformat`, `facts`, `markdown`, `aws`, `aws-lambda`, `feed`, `signature`,
   `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,
   `config`, `llm`, `llm-workers`, `llm-spin`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
-  `crawl` and `jsonld`.
+  `crawl`, `jsonld` and `translate`.
 - [L3 edges](.docs/spec/l3.md), and [those that keep
   data](.docs/spec/l3-storage.md): `egress`, `native`, `trace-grpc`, `pace`, `store`,
   `store-js`, `files`, `files-std`, `files-s3`, `files-r2`, `activitypub`, which stands above the

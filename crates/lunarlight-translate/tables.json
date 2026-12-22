@@ -1,0 +1,245 @@
+{
+  "AZURE_API": "https://api.cognitive.microsofttranslator.com",
+  "AZURE_VERSION": "3.0",
+  "BRAZILIAN_PORTUGUESE": [
+    "BR"
+  ],
+  "DEEPL_API": "https://api.deepl.com",
+  "DEEPL_FREE_API": "https://api-free.deepl.com",
+  "DEEPL_FREE_SUFFIX": ":fx",
+  "FORMALITIES": [
+    "default",
+    "more",
+    "less",
+    "prefer_more",
+    "prefer_less"
+  ],
+  "GOOGLE_API": "https://translation.googleapis.com/v3",
+  "GOOGLE_BASIC_API": "https://translation.googleapis.com/language/translate/v2",
+  "KINDS": [
+    [
+      "bad_url",
+      "the API is not the URL of a host over HTTPS, or over HTTP to a host allowed, on its own",
+      false
+    ],
+    [
+      "bad_key",
+      "the credential is empty, or holds a character its header cannot carry as it is written",
+      false
+    ],
+    [
+      "bad_project",
+      "the project or the location is not one Google names",
+      false
+    ],
+    [
+      "bad_region",
+      "the region is not one Azure names",
+      false
+    ],
+    [
+      "bad_glossary",
+      "the glossary is not one the service takes",
+      false
+    ],
+    [
+      "bad_language",
+      "the tag names no language",
+      false
+    ],
+    [
+      "no_texts",
+      "there is no text to translate",
+      false
+    ],
+    [
+      "unsupported",
+      "the service takes nothing of the kind asked for",
+      false
+    ],
+    [
+      "too_many",
+      "there are more texts than the service takes at once",
+      false
+    ],
+    [
+      "too_large",
+      "the texts are longer than the service takes at once",
+      false
+    ],
+    [
+      "unauthorized",
+      "the service refused the key",
+      false
+    ],
+    [
+      "rate_limited",
+      "the service's rate limit was reached",
+      true
+    ],
+    [
+      "quota",
+      "the account has spent what it may",
+      false
+    ],
+    [
+      "overloaded",
+      "the service cannot answer now",
+      true
+    ],
+    [
+      "unsupported_language",
+      "the service does not translate between these languages",
+      false
+    ],
+    [
+      "not_found",
+      "what the request names is not there",
+      false
+    ],
+    [
+      "rejected",
+      "the service refused the request as it is written",
+      false
+    ],
+    [
+      "server_error",
+      "the service failed on its side",
+      true
+    ],
+    [
+      "too_long",
+      "the service's answer is longer than is read",
+      false
+    ],
+    [
+      "too_deep",
+      "the service's answer nests deeper than is read",
+      false
+    ],
+    [
+      "malformed",
+      "the service's answer is not the JSON its API writes",
+      false
+    ],
+    [
+      "unanswered",
+      "nothing answered",
+      true
+    ]
+  ],
+  "LATIN_AMERICAN_SPANISH": [
+    "419",
+    "AR",
+    "BO",
+    "BR",
+    "BZ",
+    "CL",
+    "CO",
+    "CR",
+    "CU",
+    "DO",
+    "EC",
+    "GT",
+    "HN",
+    "MX",
+    "NI",
+    "PA",
+    "PE",
+    "PR",
+    "PY",
+    "SV",
+    "US",
+    "UY",
+    "VE"
+  ],
+  "LOST": [
+    [
+      "dropped",
+      "the service left out a part that is kept"
+    ],
+    [
+      "repeated",
+      "the service wrote a part that is kept more than once"
+    ],
+    [
+      "markup",
+      "the service wrote markup that was not sent"
+    ]
+  ],
+  "MOST_ANSWER_BYTES": 2097152,
+  "MOST_DEPTH": 16,
+  "MOST_DEPTH_SET": 127,
+  "MOST_EXCERPT": 300,
+  "MOST_GLOSSARY": 10485760,
+  "MOST_NAME": 128,
+  "MOST_TAG": 256,
+  "MOST_TERM": 1024,
+  "SERVICES": [
+    {
+      "bytes": 131072,
+      "characters": null,
+      "context": true,
+      "formality": true,
+      "glossary": true,
+      "name": "deepl",
+      "text_characters": null,
+      "texts": null
+    },
+    {
+      "bytes": null,
+      "characters": 30000,
+      "context": false,
+      "formality": false,
+      "glossary": true,
+      "name": "google",
+      "text_characters": null,
+      "texts": 1024
+    },
+    {
+      "bytes": 100000,
+      "characters": null,
+      "context": false,
+      "formality": false,
+      "glossary": false,
+      "name": "google-basic",
+      "text_characters": null,
+      "texts": 128
+    },
+    {
+      "bytes": null,
+      "characters": 50000,
+      "context": false,
+      "formality": false,
+      "glossary": false,
+      "name": "azure",
+      "text_characters": null,
+      "texts": 1000
+    },
+    {
+      "bytes": null,
+      "characters": null,
+      "context": false,
+      "formality": false,
+      "glossary": false,
+      "name": "libretranslate",
+      "text_characters": null,
+      "texts": null
+    }
+  ],
+  "TRADITIONAL_CHINESE": [
+    "TW",
+    "HK",
+    "MO"
+  ],
+  "US_ENGLISH": [
+    "US",
+    "AS",
+    "GU",
+    "MH",
+    "MP",
+    "PR",
+    "UM",
+    "VI"
+  ]
+}
