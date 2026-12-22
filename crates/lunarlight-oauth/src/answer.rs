@@ -72,9 +72,7 @@ pub(crate) fn wiped<T>(mut response: Response, read: impl FnOnce(&Response) -> T
 /// [`Reason::Malformed`] where its `error` is there and is no string.
 pub(crate) fn missing(root: &Node<'_>, status: u16) -> Error {
     match text(root, "error") {
-        Ok(Some(code)) => {
-            Error::refused(Some(status), is_code(code).then(|| code.to_owned()), None)
-        }
+        Ok(Some(code)) => Error::refused(Some(status), is_code(code).then_some(code), None),
         Ok(None) => Error::new(Reason::Tokenless),
         Err(error) => error,
     }
@@ -91,8 +89,7 @@ pub(crate) fn refusal(status: u16, body: &[u8]) -> Error {
     let root = document.root();
     let code = member(&root, "error")
         .and_then(|node| node.as_str())
-        .filter(|code| is_code(code))
-        .map(str::to_owned);
+        .filter(|code| is_code(code));
     let number = member(&root, "error_codes")
         .and_then(|node| match node.value() {
             Value::Array(list) => list.get(0),
