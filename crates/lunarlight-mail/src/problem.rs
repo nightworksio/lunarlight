@@ -262,7 +262,7 @@ mod tests {
         use lunarlight_http::UnansweredKind;
 
         let unsent = |kind| Refusal::new(kind, Provider::Postmark);
-        let answered = |kind| unsent(kind).answered(422, Some("300".to_owned()), None, None);
+        let answered = |kind| unsent(kind).answered(422, Some("300"), None, None);
         for (error, what) in [
             (unsent(Vendor::BadUrl), "The provider's address"),
             (
@@ -306,7 +306,7 @@ mod tests {
         let unsent = |kind| Refusal::new(kind, Provider::Resend).reading_back();
         let answered = |kind| {
             Refusal::new(kind, Provider::Resend)
-                .answered(404, Some("not_found".to_owned()), None, None)
+                .answered(404, Some("not_found"), None, None)
                 .reading_back()
         };
         for (error, what) in [
