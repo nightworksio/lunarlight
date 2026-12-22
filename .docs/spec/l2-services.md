@@ -690,6 +690,10 @@ whose work is another service's requests and answers; the others are in
   listed and read. One directory is listed with each blob's size. A file
   is read at any reference with its ETag, or as its bytes alone, asked
   again only where they changed.
+- `last_commit` reads the last commit of a reference that changed a
+  path, a file or what lies below a directory, as one page of one commit
+  of the forge's listing, or nothing where none did. Its committer's time
+  is when the path last changed. `vectors/forge/request/`, `answer/`.
 - `create_orphan_branch` makes a branch with no history, its first commit
   a `Change` of files each made where none is, so none of the
   repository's other files or workflows ride on it. GitHub makes it
