@@ -1,11 +1,11 @@
 // A file that is wholly the caller's, marked so on its first line with the digest of the rest, as
 // the Rust crate's `Marker` marks one.
 
-import { cut, sha256, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
+import { cut, lineEnd, sha256, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
 import { hex } from '@nightworksio/lunarlight-encoding';
 
 import { ConfigError } from './error.ts';
-import { breaks, lineEnd } from './lines.ts';
+import { breaks } from './lines.ts';
 
 /**
  * Whose a file is, as its first line says: `ours`, with the rest of the file under the marked line,

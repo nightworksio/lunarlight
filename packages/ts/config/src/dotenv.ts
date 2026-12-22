@@ -1,11 +1,19 @@
 // An environment file, read and written as Docker Compose reads it, without disturbing it, as the
 // Rust crate's `Dotenv` does.
 
-import { cut, trimmed, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    cut,
+    lineEnd,
+    placed,
+    taken,
+    trimmed,
+    trimmedEnd,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 
-import { ConfigError, placed } from './error.ts';
+import { ConfigError } from './error.ts';
 import { Limits } from './limits.ts';
-import { type Line, lineEnd, linesOf, taken } from './lines.ts';
+import { type Line, linesOf } from './lines.ts';
 import { bare, closed, unquoted, written, writtenBefore } from './quoted.ts';
 import type { DotenvValue } from './value.ts';
 
