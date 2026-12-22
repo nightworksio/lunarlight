@@ -810,6 +810,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-crypto",
  "lunarlight-lines",
+ "lunarlight-toml",
  "lunarlight-yaml",
 ]
 
@@ -1375,6 +1376,13 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-rand",
  "lunarlight-secret",
+]
+
+[[package]]
+name = "lunarlight-toml"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
 ]
 
 [[package]]
