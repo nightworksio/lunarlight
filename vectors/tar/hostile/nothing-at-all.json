@@ -1,0 +1,11 @@
+{
+  "component": "tar",
+  "case": "hostile/nothing-at-all",
+  "input": {
+    "archive_hex": ""
+  },
+  "expect": {
+    "error": "truncated",
+    "header": 0
+  }
+}
