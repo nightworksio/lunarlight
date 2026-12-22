@@ -18,6 +18,7 @@ import {
     type Step,
 } from '../src/index.ts';
 import { exposedBody } from '@nightworksio/lunarlight-http';
+import { Ladder, movedReference } from '../src/files.ts';
 import { entryKindOf } from '../src/tree.ts';
 import { kindOf, refused } from './thrown.ts';
 
@@ -147,6 +148,40 @@ describe('files on a branch', () => {
         expect(tree.body).toBe(
             '{"base_tree":"t","tree":[{"mode":"100644","path":"a","sha":"b1","type":"blob"},{"mode":"100644","path":"b","sha":"b2","type":"blob"}]}',
         );
+    });
+
+    test("GitHub's ladder makes a blob of each file with content alone, on a head or on nothing", () => {
+        const repository = Api.github().repository('a/b');
+        const change = Change.new('m').delete('x', new Revision('r')).create('y', '1');
+        const asked = (head?: { commit: string; tree: string }): string[] => {
+            const ladder = new Ladder(repository, 'b/c', change, head);
+            const requests = [ladder.first()];
+            for (const sha of ['b1', 't1', 'c1']) {
+                requests.push(sent(ladder.answer(response(201, `{"sha":"${sha}"}`))));
+            }
+            const done = ladder.answer(response(201, '{}'));
+            expect(done.act === 'done' && done.found.commit()).toBe('c1');
+            return requests.map(
+                (request) =>
+                    `${request.method} ${request.url.expose()} ${exposedBody(request) as string}`,
+            );
+        };
+        const at = 'https://api.github.com/repos/a/b/git';
+        const tree =
+            '[{"mode":"100644","path":"x","sha":null,"type":"blob"},{"mode":"100644","path":"y","sha":"b1","type":"blob"}]';
+        expect(asked()).toEqual([
+            `POST ${at}/blobs {"content":"MQ==","encoding":"base64"}`,
+            `POST ${at}/trees {"tree":${tree}}`,
+            `POST ${at}/commits {"message":"m","parents":[],"tree":"t1"}`,
+            `POST ${at}/refs {"ref":"refs/heads/b/c","sha":"c1"}`,
+        ]);
+        expect(asked({ commit: 'h', tree: 't' }).slice(1)).toEqual([
+            `POST ${at}/trees {"base_tree":"t","tree":${tree}}`,
+            `POST ${at}/commits {"message":"m","parents":["h"],"tree":"t1"}`,
+            `PATCH ${at}/refs/heads/b/c {"force":false,"sha":"c1"}`,
+        ]);
+        const forced = movedReference(repository, 'b/c', 'c2', true);
+        expect(exposedBody(forced)).toBe('{"force":true,"sha":"c2"}');
     });
 
     test("GitHub's file past the bytes an answer is read within is too long, and one within is read by its blob", () => {

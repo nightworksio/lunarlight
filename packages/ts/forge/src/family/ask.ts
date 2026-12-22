@@ -18,9 +18,9 @@ import { type HttpRequest, replacing } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { type Members as SentMembers, bodyOf } from '../body.ts';
-import type { Owner } from '../owner.ts';
-import type { Repository } from '../repository.ts';
+import type { Below } from '../below.ts';
 
+export { get, send } from '../below.ts';
 export { bodyOf, type Members as SentMembers, type Sent } from '../body.ts';
 export { fullSha } from '../branch.ts';
 export { sealed } from '../files.ts';
@@ -28,19 +28,6 @@ export { githubAlone } from '../forge.ts';
 export { commentsAt } from '../keep.ts';
 export { blank, escaped, marked, numbered, queried, segment } from '../names.ts';
 export { variableAt, variablesAt } from '../variable.ts';
-
-/** Where a request is made below: a repository, or an owner. */
-type Below = Repository | Owner;
-
-/** A request reading `tail` below `below`, as the core's own reads are made. */
-export function get(below: Below, tail: string): HttpRequest {
-    return below.api().request('GET', below.url() + tail);
-}
-
-/** A request posting `sent` as JSON to `tail` below `below`. */
-export function send(below: Below, tail: string, sent: SentMembers): HttpRequest {
-    return below.api().request('POST', below.url() + tail, bodyOf(sent));
-}
 
 /** A request putting `sent` as JSON at `tail` below `below`. */
 export function put(below: Below, tail: string, sent: SentMembers): HttpRequest {

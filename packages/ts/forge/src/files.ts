@@ -21,7 +21,9 @@ import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { Repository } from './repository.ts';
 import { checked, checkedBody, written } from './answer.ts';
+import { get as getOf, send as posted } from './below.ts';
 import { type Members, type Sent, bodyOf } from './body.ts';
+import { HEADS } from './branch.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
 import { MOST_NAME, blank, escaped, queried, segment } from './names.ts';
@@ -62,12 +64,8 @@ export const GITHUB_RAW = 'application/vnd.github.raw+json';
  */
 export const HEAD = 'HEAD';
 
-/**
- * The mode of a plain file, which a file GitHub's Git data API writes is.
- *
- * @internal
- */
-export const PLAIN = '100644';
+/** The mode of a plain file, which a file GitHub's Git data API writes is. */
+const PLAIN = '100644';
 
 /**
  * What a write names to replace or remove a file, as its forge compares it: the file's blob sha on
@@ -495,11 +493,11 @@ export class ReadFile implements Flow<File | undefined> {
 
 /**
  * Where a change written through GitHub's Git data API stands: each stage is one request, the
- * branch's head read, each file compared at it, each blob made, then the tree, the commit, and the
- * branch moved on to it only where it is still at that head; `whole` is the one request of a change
- * the forge takes whole.
+ * branch's head read, each file compared at it, and then the commit made on the head through the
+ * Git data API, which moves the branch on to it only where it is still at that head; `whole` is the
+ * one request of a change the forge takes whole.
  */
-type Stage = 'whole' | 'branch' | 'compared' | 'blob' | 'tree' | 'commit' | 'moved';
+type Stage = 'whole' | 'branch' | 'compared' | 'climbing';
 
 /**
  * The flow that writes a {@link Change} on a branch as one commit: the forge's contents API for one
@@ -516,12 +514,9 @@ export class Committing implements Flow<Committed> {
     readonly #change: Change;
     #stage: Stage = 'whole';
     #at = 0;
-    // The branch's head, its tree and the commit made, each read from an answer before a later
-    // request sends it; and the blob made of each file, which `start` sets as every run begins.
-    #head!: string;
-    #tree!: string;
-    #commit!: string;
-    #blobs!: (string | null)[];
+    // The branch's head, read before its files are compared at it, and the commit made on it.
+    #head!: Head;
+    #ladder!: Ladder;
 
     /** @internal */
     constructor(repository: Repository, branch: string, change: Change) {
@@ -531,52 +526,50 @@ export class Committing implements Flow<Committed> {
     }
 
     start(): HttpRequest {
-        const files = this.#change.len();
-        this.#stage = this.#repository.forge() === 'github' && files >= 2 ? 'branch' : 'whole';
-        this.#at = 0;
-        this.#blobs = Array.from({ length: files }, () => null);
-        return this.#request();
+        if (this.#repository.forge() === 'github' && this.#change.len() >= 2) {
+            this.#stage = 'branch';
+            return getOf(this.#repository, `/branches/${percentEncode(this.#branch)}`);
+        }
+        this.#stage = 'whole';
+        return whole(this.#repository, this.#branch, this.#change);
     }
 
     /**
-     * @throws {ForgeError} `conflict` where the branch holds other than the change expects, or
-     *   moved on while it was written; `missing` where the repository or the branch is not there;
-     *   and as the forge refuses, or answers what is not what it made
+     * @throws {ForgeError} `conflict` where the branch holds other than the change expects, naming
+     *   the file that differs where the files are compared one by one, or moved on while it was
+     *   written; `missing` where the repository or the branch is not there; and as the forge
+     *   refuses, or answers what is not what it made
      */
     answer(response: HttpResponse): Step<Committed> {
         const forge = this.#repository.forge();
-        const stage = this.#stage;
-        this.#stage = 'whole';
-        switch (stage) {
+        switch (this.#stage) {
             case 'whole':
                 return { act: 'done', found: committed(forge, written(forge, response)) };
             case 'branch': {
                 const branch = members(root(written(forge, response)));
                 const commit = members(needed(branch, 'commit'));
-                this.#head = text(commit, 'sha');
                 const tree = members(needed(commit, 'commit'));
-                this.#tree = text(members(needed(tree, 'tree')), 'sha');
-                return this.#go('compared', 0);
+                this.#head = {
+                    commit: text(commit, 'sha'),
+                    tree: text(members(needed(tree, 'tree')), 'sha'),
+                };
+                return this.#compare(0);
             }
             case 'compared': {
-                if (!this.#holds(this.#at, response)) {
-                    throw new ForgeError('conflict', { path: this.#file().path });
+                const file = this.#file();
+                if (!this.#holds(file, response)) {
+                    throw new ForgeError('conflict', { path: file.path });
                 }
                 const next = this.#at + 1;
-                return next < this.#change.len() ? this.#go('compared', next) : this.#blobFrom(0);
+                if (next < this.#change.len()) {
+                    return this.#compare(next);
+                }
+                this.#stage = 'climbing';
+                this.#ladder = new Ladder(this.#repository, this.#branch, this.#change, this.#head);
+                return { act: 'send', request: this.#ladder.first() };
             }
-            case 'blob':
-                this.#blobs[this.#at] = shaOf(checked(forge, response));
-                return this.#blobFrom(this.#at + 1);
-            case 'tree':
-                this.#tree = shaOf(checked(forge, response));
-                return this.#go('commit', 0);
-            case 'commit':
-                this.#commit = shaOf(checked(forge, response));
-                return this.#go('moved', 0);
             default:
-                written(forge, response);
-                return { act: 'done', found: new Committed(this.#commit) };
+                return this.#ladder.answer(response);
         }
     }
 
@@ -585,91 +578,31 @@ export class Committing implements Flow<Committed> {
         return run(this, send);
     }
 
-    /** The request of `stage`, of the file of index `at`, which is where the flow stands after it. */
-    #go(stage: Stage, at: number): Step<Committed> {
-        this.#stage = stage;
+    /** The request that compares the file of index `at` at the head, where the flow stands after it. */
+    #compare(at: number): Step<Committed> {
+        this.#stage = 'compared';
         this.#at = at;
-        return { act: 'send', request: this.#request() };
+        const path = pathSegments(this.#file().path);
+        const request = getOf(
+            this.#repository,
+            `/contents/${path}?ref=${percentEncode(this.#head.commit)}`,
+        );
+        return { act: 'send', request };
     }
 
-    /** The stage of the first file from `at` on that writes a blob, or the tree where none is left. */
-    #blobFrom(at: number): Step<Committed> {
-        const files = this.#change.files();
-        const next = files.findIndex((file, index) => index >= at && file.content !== undefined);
-        return next === -1 ? this.#go('tree', 0) : this.#go('blob', next);
-    }
-
-    /** The request the stage the flow stands at sends. */
-    #request(): HttpRequest {
-        const files = this.#change.files();
-        switch (this.#stage) {
-            case 'whole':
-                return whole(this.#repository, this.#branch, this.#change);
-            case 'branch':
-                return this.#get(`/branches/${percentEncode(this.#branch)}`);
-            case 'compared':
-                return this.#get(
-                    `/contents/${pathSegments(this.#file().path)}?ref=${percentEncode(this.#head)}`,
-                );
-            case 'blob': {
-                // A blob is written of a file with content alone.
-                const { content } = this.#file() as { readonly content: Uint8Array };
-                return blobRequest(this.#repository, content);
-            }
-            case 'tree':
-                return this.#post('POST', '/git/trees', {
-                    base_tree: this.#tree,
-                    tree: files.map((changed, index) => ({
-                        path: changed.path,
-                        mode: PLAIN,
-                        type: 'blob',
-                        sha: this.#blobs[index] ?? null,
-                    })),
-                });
-            case 'commit':
-                return this.#post('POST', '/git/commits', {
-                    message: this.#change.message(),
-                    tree: this.#tree,
-                    parents: [this.#head],
-                });
-            default:
-                return this.#post('PATCH', `/git/refs/heads/${pathSegments(this.#branch)}`, {
-                    sha: this.#commit,
-                    force: false,
-                });
-        }
-    }
-
-    /**
-     * The file the flow stands at, in a stage about one file: each is gone to with the index of a
-     * file of the change.
-     */
+    /** The file the flow compares: it is gone to with the index of a file of the change. */
     #file(): Changed {
         const [file] = this.#change.files().slice(this.#at) as [Changed];
         return file;
     }
 
-    /** A request reading `tail` below the repository. */
-    #get(tail: string): HttpRequest {
-        return this.#repository.api().request('GET', this.#repository.url() + tail);
-    }
-
-    /** A request sending `body` with `method` to `tail` below the repository. */
-    #post(
-        method: 'POST' | 'PATCH',
-        tail: string,
-        body: Readonly<Record<string, Sent>>,
-    ): HttpRequest {
-        return this.#repository.api().request(method, this.#repository.url() + tail, bodyOf(body));
-    }
-
     /**
-     * Whether `response` shows the file of index `at` as the change expects it at the branch's
-     * head: there at the revision it names, or not there where it names none.
+     * Whether `response` shows `file` as the change expects it at the branch's head: there at the
+     * revision it names, or not there where it names none.
      */
-    #holds(at: number, response: HttpResponse): boolean {
+    #holds(file: Changed, response: HttpResponse): boolean {
         const forge = this.#repository.forge();
-        const expected = this.#change.files()[at]?.revision;
+        const expected = file.revision;
         if (response.status === 404) {
             return expected === undefined;
         }
@@ -683,17 +616,158 @@ export class Committing implements Flow<Committed> {
     }
 }
 
+/**
+ * The head a change is written on: its commit, the parent of the one made, and its tree, the base
+ * of the one made.
+ *
+ * @internal
+ */
+export interface Head {
+    readonly commit: string;
+    readonly tree: string;
+}
+
+/** Where a commit through the Git data API stands. */
+type Rung = 'blob' | 'tree' | 'commit' | 'reference';
+
+/**
+ * A commit of files written through GitHub's Git data API, one rung a request: a blob of each file
+ * with content, a tree of them, a commit of the tree, and the branch's reference at the commit.
+ *
+ * A change on a branch climbs it from the branch's head: its tree is made on the head's, its commit
+ * has the head as its parent, and the branch is moved on to it only where it is still at that head.
+ * A branch with no history climbs it from nothing: its tree holds its files alone, its commit has
+ * no parent, and its reference is made, which GitHub refuses where it is there.
+ *
+ * @internal
+ */
+export class Ladder {
+    readonly #repository: Repository;
+    readonly #branch: string;
+    readonly #change: Change;
+    readonly #head: Head | undefined;
+    // The blob made of each file with content, by its index; and the rung the ladder stands at, of
+    // the file of index `at`, with the tree and the commit, each read from an answer before a later
+    // request sends it.
+    readonly #blobs = new Map<number, string>();
+    #rung!: Rung;
+    #at = 0;
+    #tree!: string;
+    #commit!: string;
+
+    constructor(repository: Repository, branch: string, change: Change, head: Head | undefined) {
+        this.#repository = repository;
+        this.#branch = branch;
+        this.#change = change;
+        this.#head = head;
+    }
+
+    /** The request of the first rung: the blob of the first file with content, or the tree. */
+    first(): HttpRequest {
+        return this.#blobFrom(0);
+    }
+
+    /**
+     * The step after `response` answered the rung the ladder stands at: the next rung's request, or
+     * the commit, once the branch names it.
+     *
+     * @throws {ForgeError} as the forge refuses, or answers what is not what it made: a reference
+     *   moved on from the head, or made where it is there, as a `conflict`
+     */
+    answer(response: HttpResponse): Step<Committed> {
+        const forge = this.#repository.forge();
+        switch (this.#rung) {
+            case 'blob':
+                this.#blobs.set(this.#at, shaOf(checked(forge, response)));
+                return { act: 'send', request: this.#blobFrom(this.#at + 1) };
+            case 'tree':
+                this.#tree = shaOf(checked(forge, response));
+                return { act: 'send', request: this.#go('commit') };
+            case 'commit':
+                this.#commit = shaOf(checked(forge, response));
+                return { act: 'send', request: this.#go('reference') };
+            default:
+                written(forge, response);
+                return { act: 'done', found: new Committed(this.#commit) };
+        }
+    }
+
+    /**
+     * The request of the first file from `at` on that writes a blob, which is where the ladder
+     * stands after it, or the tree where none is left. A blob is written of a file with content
+     * alone.
+     */
+    #blobFrom(at: number): HttpRequest {
+        for (const [next, file] of this.#change.files().entries()) {
+            if (next >= at && file.content !== undefined) {
+                this.#at = next;
+                this.#rung = 'blob';
+                return blobRequest(this.#repository, file.content);
+            }
+        }
+        return this.#go('tree');
+    }
+
+    /** The request of `rung`, a rung past the blobs, which is where the ladder stands after it. */
+    #go(rung: Exclude<Rung, 'blob'>): HttpRequest {
+        this.#rung = rung;
+        const repository = this.#repository;
+        const head = this.#head;
+        switch (rung) {
+            case 'tree': {
+                // A file with no blob is one the change removes.
+                const tree = this.#change.files().map((changed, index) => ({
+                    path: changed.path,
+                    mode: PLAIN,
+                    type: 'blob',
+                    sha: this.#blobs.get(index) ?? null,
+                }));
+                return posted(
+                    repository,
+                    '/git/trees',
+                    head === undefined ? { tree } : { base_tree: head.tree, tree },
+                );
+            }
+            case 'commit':
+                return posted(repository, '/git/commits', {
+                    message: this.#change.message(),
+                    tree: this.#tree,
+                    parents: head === undefined ? [] : [head.commit],
+                });
+            default:
+                return head === undefined
+                    ? posted(repository, '/git/refs', {
+                          ref: HEADS + this.#branch,
+                          sha: this.#commit,
+                      })
+                    : movedReference(repository, this.#branch, this.#commit, false);
+        }
+    }
+}
+
+/**
+ * The request that moves `branch` on to `commit` through the Git data API: only from a commit
+ * `commit` follows on from, unless `force` says to move it wherever it is.
+ *
+ * @internal
+ */
+export function movedReference(
+    repository: Repository,
+    branch: string,
+    commit: string,
+    force: boolean,
+): HttpRequest {
+    const url = `${repository.url()}/git/refs/heads/${pathSegments(branch)}`;
+    return repository.api().request('PATCH', url, bodyOf({ sha: commit, force }));
+}
+
 /** Whether `node` is the text `said`. */
 function says(node: Node | undefined, said: string): boolean {
     return node?.kind === 'string' && textIn(node) === said;
 }
 
-/**
- * The sha of the object GitHub answered it made.
- *
- * @internal
- */
-export function shaOf(body: string): string {
+/** The sha of the object GitHub answered it made. */
+function shaOf(body: string): string {
     return text(members(root(body)), 'sha');
 }
 
@@ -770,10 +844,8 @@ export function whole(repository: Repository, branch: string, change: Change): H
 /**
  * The request that makes a blob of `content` in `repository` through GitHub's Git data API, sealed,
  * as it holds what a file holds.
- *
- * @internal
  */
-export function blobRequest(repository: Repository, content: Uint8Array): HttpRequest {
+function blobRequest(repository: Repository, content: Uint8Array): HttpRequest {
     return sealed(repository, 'POST', '/git/blobs', {
         content: base64(content),
         encoding: 'base64',

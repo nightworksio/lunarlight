@@ -6,10 +6,10 @@
  * as a form does, and `utf8` a text as its bytes; `GITHUB_RAW` asks GitHub for a file's bytes alone,
  * and `HEAD` names GitLab's default branch. A commit of files is written as the core writes one:
  * `checkedChange` holds a change to what a forge takes, `whole` is the one request of a change a
- * forge takes whole, `blobRequest` makes a blob of a file through GitHub's Git data API, which a
- * tree names in the mode `PLAIN`, `shaOf` reads the sha of what GitHub made and `committed` the
- * commit a forge made, and `HEADS` is what a branch's reference starts with. `branchNamed` holds a
- * branch to be made to the names git gives a branch.
+ * forge takes whole, `Ladder` writes one through GitHub's Git data API, on a `Head` or with no
+ * history, and `committed` reads the commit a forge made; `movedReference` moves a branch to a
+ * commit, and `HEADS` is what a branch's reference starts with. `branchNamed` holds a branch to be
+ * made to the names git gives a branch.
  */
 
 export { utf8 } from '@nightworksio/lunarlight-bytes';
@@ -20,12 +20,12 @@ export { branchNamed } from '../names.ts';
 export {
     GITHUB_RAW,
     HEAD,
-    PLAIN,
-    blobRequest,
+    type Head,
+    Ladder,
     checkedChange,
     checkedPath,
     committed,
+    movedReference,
     pathSegments,
-    shaOf,
     whole,
 } from '../files.ts';

@@ -153,8 +153,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // A file's path taken as the core takes it, what asks for a file's bytes alone, and a commit of
     // files written as the core writes one: a change checked, its one request where a forge takes
     // it whole, a blob made, and what a forge answers it made, and a branch to be made held to the
-    // names git gives a branch.
-    'forge/family/files': 4_000,
+    // names git gives a branch. Raised for the ladder of GitHub's Git data API, near 1,200 of it:
+    // the request of each rung, the blobs, the tree, the commit and the reference, the sha read
+    // from each answer, and the refusal a branch that moved on is told by, which a branch with no
+    // history climbs from nothing.
+    'forge/family/files': 5_300,
     // A GraphQL request and its readers, a connection's pages, a node written as its JSON and a
     // tag's message.
     'forge/family/graphql': 4_700,
