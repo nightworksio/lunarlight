@@ -579,4 +579,14 @@ fn a_key_is_added_to_its_own_mapping_after_a_block_a_key_less_indented_follows()
         put_in("a:\n  k: |+\n    x\n   ", "a.new", Scalar::Integer(1)),
         Ok("a:\n  k: |+\n    x\n  new: 1\n".to_owned())
     );
+    // Nor is a line whose indentation a tab follows: the parser ends the
+    // block before it.
+    assert_eq!(
+        put_in(
+            "a:\n  k: |\n    x\n  \t# c\nb: 1\n",
+            "a.new",
+            Scalar::Integer(1)
+        ),
+        Ok("a:\n  k: |\n    x\n  \t# c\n  new: 1\nb: 1\n".to_owned())
+    );
 }

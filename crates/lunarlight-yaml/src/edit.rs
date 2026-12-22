@@ -305,11 +305,7 @@ impl Walker<'_, '_> {
                     // block that keeps its last line breaks reads them as
                     // its own. The parser's goes on over the indentation
                     // of the line after them too, which is that line's.
-                    let end = match style {
-                        ScalarStyle::Literal | ScalarStyle::Folded => unindented(self.text, end),
-                        _ => end,
-                    };
-                    ended(&mut self.open, end);
+                    ended(&mut self.open, unindented(self.text, end));
                     return None;
                 };
                 if depth < self.path.len() {
@@ -549,17 +545,24 @@ fn trimmed(text: &str, end: usize) -> usize {
     before.trim_end_matches([' ', '\t', '\n', '\r']).len()
 }
 
-/// `end` moved back over the indentation of its line, where something is
-/// written after it on that line: to the start of the line.
+/// A scalar's `end` moved back over the indentation of its line, where
+/// something is written after it on that line: to the start of the line.
+///
+/// Spaces before a scalar's end are always the indentation of a line: only a
+/// block scalar's span runs on past its last character, over line breaks and
+/// onto the next line's indentation, which is spaces alone. Every other
+/// scalar, an empty one too, ends on a character of its own, and stays where
+/// it is.
 fn unindented(text: &str, end: usize) -> usize {
-    let before = text.get(..end).unwrap_or_default();
-    let line = before.trim_end_matches([' ', '\t']);
     let written = text
         .get(end..)
         .and_then(|rest| rest.chars().next())
         .is_some_and(|next| !matches!(next, ' ' | '\t' | '\n' | '\r'));
-    if written && line.ends_with(['\n', '\r']) {
-        line.len()
+    if written {
+        text.get(..end)
+            .unwrap_or_default()
+            .trim_end_matches(' ')
+            .len()
     } else {
         end
     }
