@@ -809,3 +809,35 @@ fn a_file_of_another_content_type_breaks_a_client_that_was_answered_one() {
     assert_eq!(changes(&png, &nothing), [change(at, "form_changed", true)]);
     assert_eq!(changes(&nothing, &png), [change(at, "form_changed", true)]);
 }
+
+/// The contract read from a document of any writer whose one operation,
+/// `GET /notes`, answers `content` on `200`.
+fn read_answering(content: &str) -> Contract {
+    let document = format!(
+        r#"{{"openapi": "3.1.0", "info": {{"title": "Notes", "version": "1"}}, "paths": {{"/notes": {{"get": {{"responses": {{"200": {{"description": "It.", "content": {content}}}}}}}}}}}}}"#
+    );
+    Contract::read_any(&document).unwrap().0
+}
+
+#[test]
+fn json_of_a_media_type_of_its_own_is_the_json_a_client_reads() {
+    let schema = r#"{"schema": {"type": "object", "properties": {"text": {"type": "string"}}}}"#;
+    let json = read_answering(&format!(r#"{{"application/json": {schema}}}"#));
+    let suffixed = read_answering(&format!(r#"{{"application/vnd.api+json": {schema}}}"#));
+    // A contract holds JSON and no media type of it, so nothing changed.
+    assert_eq!(changes(&json, &suffixed), []);
+    assert_eq!(changes(&suffixed, &json), []);
+    // It is no file, so a file in its place is an answer in another form.
+    let file = read_answering(r#"{"application/vnd.api": {}}"#);
+    let at = "GET /notes answer";
+    let filed = changes(&suffixed, &file);
+    assert!(
+        filed.contains(&change(at, "form_changed", true)),
+        "{filed:?}"
+    );
+    assert!(
+        filed.contains(&change(at, "answer_removed", true)),
+        "{filed:?}"
+    );
+    assert!(!has(&filed, "content_type_changed"), "{filed:?}");
+}

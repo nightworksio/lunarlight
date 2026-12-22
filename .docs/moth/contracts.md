@@ -254,8 +254,8 @@ A file told with `answers_file` is of any content type: OpenAPI writes
 it as `application/octet-stream`, and a client asks for `*/*`.
 
 A content type is a type and a subtype, without parameters. One that is
-not, or that is `application/json` or `text/event-stream`, is refused as
-`Kind::Media`.
+not is refused as `Kind::Media`. So is JSON, `application/json` or a
+media type of the suffix `+json`, and `text/event-stream`.
 
 ## Hold a release to its contract
 
@@ -297,7 +297,8 @@ snake case such as `unheld`, `media_type` or `operation`.
 
 Show the list, or fail on it. `Reason::narrows` is true where a client
 would call the service otherwise than the document says: an operation, a
-parameter or a type is missing, or a credential is not sent.
+parameter or a type is missing, a credential is not sent, or JSON of a
+media type of its own is sent as `application/json`.
 
 What is kept:
 
@@ -309,6 +310,10 @@ What is kept:
   whose answers are those, a stream of `text/event-stream`, or a file.
 - A route that lists: an `array` whose `items` are objects is a list of
   them, written in place or as a component.
+- A media type of the suffix `+json`, such as
+  `application/vnd.api+json`, as the JSON it is. A contract holds no
+  media type of its own, so a client sends and asks for
+  `application/json`, and the media type is listed as `sent_as_json`.
 - An answer of another media type alone, as a file of that content type:
   `image/png`, `text/plain`, `application/pdf`. It is held in memory, or
   streamed where its media type says `x-streamed: true`.

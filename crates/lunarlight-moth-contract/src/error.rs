@@ -63,8 +63,8 @@ pub enum Kind {
     TooLarge,
     /// The content type of a file is not a type and a subtype as RFC 9110
     /// writes a media type, without parameters, or is one a contract
-    /// answers in a form of its own, `application/json` or
-    /// `text/event-stream`.
+    /// answers in a form of its own: JSON, which `application/json` and
+    /// each media type of the suffix `+json` are, or `text/event-stream`.
     Media,
 }
 

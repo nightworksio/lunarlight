@@ -26,6 +26,11 @@ pub enum Reason {
     /// A body or an answer of another media type, left out beside the one
     /// read.
     MediaType,
+    /// A body or an answer of a media type of the structured suffix
+    /// `+json`, `application/vnd.api+json`, read as the JSON it is: a
+    /// client sends it and asks for it as `application/json`, which a
+    /// service that holds to its own media type refuses.
+    SentAsJson,
     /// What an operation answers with on a status of no success, where it
     /// names no problem by its code, left out: a client reads each as an
     /// error whatever it carries.
@@ -47,13 +52,14 @@ pub enum Reason {
 
 impl Reason {
     /// Every reason, in the order they are declared.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Unheld,
         Self::Operation,
         Self::Parameter,
         Self::ParameterSchema,
         Self::OptionalBody,
         Self::MediaType,
+        Self::SentAsJson,
         Self::Response,
         Self::Security,
         Self::Reference,
@@ -72,6 +78,7 @@ impl Reason {
             Self::ParameterSchema => "parameter_schema",
             Self::OptionalBody => "optional_body",
             Self::MediaType => "media_type",
+            Self::SentAsJson => "sent_as_json",
             Self::Response => "response",
             Self::Security => "security",
             Self::Reference => "reference",
@@ -82,13 +89,19 @@ impl Reason {
 
     /// Whether a client written from the contract calls the service
     /// otherwise than the document says for it: an operation, a parameter
-    /// or a type is missing, or a credential is not sent. The other
+    /// or a type is missing, a credential is not sent, or JSON of a media
+    /// type of its own is sent as `application/json`. The other
     /// reasons leave each call as it is written.
     #[must_use]
     pub const fn narrows(self) -> bool {
         matches!(
             self,
-            Self::Operation | Self::Parameter | Self::Security | Self::Reference | Self::Schema
+            Self::Operation
+                | Self::Parameter
+                | Self::SentAsJson
+                | Self::Security
+                | Self::Reference
+                | Self::Schema
         )
     }
 }
@@ -102,6 +115,7 @@ impl fmt::Display for Reason {
             Self::ParameterSchema => "the parameter is kept as text",
             Self::OptionalBody => "the body is kept as one every request sends",
             Self::MediaType => "the media type is not the one read",
+            Self::SentAsJson => "the media type is sent and asked for as application/json",
             Self::Response => "the response names no problem by its code",
             Self::Security => "the security is not one credential of a contract",
             Self::Reference => "the reference is not followed",

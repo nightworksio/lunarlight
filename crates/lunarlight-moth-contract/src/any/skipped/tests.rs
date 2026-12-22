@@ -13,6 +13,7 @@ fn each_reason_has_its_name_and_its_sentence() {
             "parameter_schema",
             "optional_body",
             "media_type",
+            "sent_as_json",
             "response",
             "security",
             "reference",
@@ -30,6 +31,7 @@ fn each_reason_has_its_name_and_its_sentence() {
             "the parameter is kept as text",
             "the body is kept as one every request sends",
             "the media type is not the one read",
+            "the media type is sent and asked for as application/json",
             "the response names no problem by its code",
             "the security is not one credential of a contract",
             "the reference is not followed",
@@ -50,6 +52,7 @@ fn a_reason_narrows_where_a_client_calls_otherwise_than_the_document_says() {
         [
             Reason::Operation,
             Reason::Parameter,
+            Reason::SentAsJson,
             Reason::Security,
             Reason::Reference,
             Reason::Schema,

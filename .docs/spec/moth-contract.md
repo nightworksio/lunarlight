@@ -77,7 +77,8 @@ its model. It holds to these rules:
   type, and hands a streamed one over as a stream of events is. `diff`
   holds a file held otherwise to break a client.
 - A file may be of one content type, a type and a subtype in lower case,
-  `image/png`. OpenAPI writes it as the media type of the answer, and
+  `image/png`, that is no JSON: neither `application/json` nor one of
+  the suffix `+json`. OpenAPI writes it as the media type of the answer, and
   each client asks for it in `accept`; a file of any is asked for as
   `*/*`. `diff` holds a file of one content type that comes to be of
   another, or of any, to break a client.
@@ -122,6 +123,8 @@ Pointer and a reason named in snake case. Nothing is left out unsaid.
   most. Any other is listed.
 - A body or an answer whose schema is an `array` with `items` is a list,
   written in place or as a component.
+- A media type of the structured suffix `+json` is JSON and read as it.
+  It is listed, as a client sends and asks for `application/json`.
 - An answer that has neither JSON nor a stream of events is a file of the
   content type its media type names, held in memory, or streamed where
   it says `x-streamed`. A body of another media type alone leaves its

@@ -45,7 +45,7 @@ use lunarlight_json::{
 use crate::carrier::Carrier;
 use crate::contract::{Contract, DEFS};
 use crate::error::{Error, Kind};
-use crate::media::{EVENTS, FILE, JSON, PROBLEM, STREAMED};
+use crate::media::{EVENTS, FILE, JSON, PROBLEM, STREAMED, is_json};
 use crate::moved::{moved, tree};
 use crate::operation::{Carried, Form, Held, Method, Operation, Query, Success};
 use crate::typed::Types;
@@ -813,8 +813,9 @@ fn list(parameter: Node<'_>) -> Result<bool, Error> {
 }
 
 /// How a client holds the file `response` answers with, and its content
-/// type, where its one media type is a file's, which each is but that of
-/// JSON and of a stream of events: streamed where `x-streamed` is `true`,
+/// type, where its one media type is a file's, which each is but those of
+/// JSON, `application/json` and each of the suffix `+json`, and that of a
+/// stream of events: streamed where `x-streamed` is `true`,
 /// and in memory where nothing else is said of it. Any other content is
 /// read as a type's.
 fn file(response: Node<'_>) -> Result<Option<(Held, &str)>, Error> {
@@ -825,7 +826,9 @@ fn file(response: Node<'_>) -> Result<Option<(Held, &str)>, Error> {
     let [media] = members.as_slice() else {
         return Ok(None);
     };
-    if [JSON, EVENTS].contains(&media.name()) {
+    // JSON, of the suffix `+json` too, and events are of a type.
+    let named = media.name().to_ascii_lowercase();
+    if is_json(&named) || named == EVENTS {
         return Ok(None);
     }
     let held = match object(*media)?.as_slice() {

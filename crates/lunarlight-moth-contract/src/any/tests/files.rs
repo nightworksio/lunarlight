@@ -144,3 +144,138 @@ fn content_of_no_media_type_is_no_answer() {
     );
     assert!(skipped.is_empty(), "{:?}", places(&skipped));
 }
+
+/// The contract of `POST /notes` that reads a body of `content`, and what
+/// is skipped.
+fn sending(content: &str) -> (Contract, Vec<Skipped>) {
+    read(
+        "post",
+        &format!(r#""requestBody": {{"required": true, "content": {content}}}, {GONE}"#),
+        "{}",
+    )
+}
+
+#[test]
+fn an_answer_of_a_media_type_of_the_suffix_json_is_json_and_no_file() {
+    let at = "/paths/~1notes/get/responses/200/content";
+    for (written, pointer) in [
+        ("application/vnd.api+json", "application~1vnd.api+json"),
+        ("application/hal+json", "application~1hal+json"),
+        ("application/problem+json", "application~1problem+json"),
+        (
+            "Application/Vnd.Api+JSON; charset=utf-8",
+            "Application~1Vnd.Api+JSON; charset=utf-8",
+        ),
+    ] {
+        let (contract, skipped) = answering(&format!(
+            r#"{{"{written}": {{"schema": {{"type": "object", "properties": {{"text": {{"type": "string"}}}}}}}}}}"#
+        ));
+        let success = &contract.operations()[0].successes()[0];
+        assert_eq!(
+            (success.form(), success.answer(), success.content_type()),
+            (Form::Json, Some("GetNotesAnswer"), None),
+            "{written}"
+        );
+        // It is kept, and said to be sent as `application/json`.
+        assert_eq!(
+            places(&skipped),
+            [(format!("{at}/{pointer}").as_str(), "sent_as_json")],
+            "{written}"
+        );
+        assert!(skipped[0].reason().narrows(), "{written}");
+    }
+    // One that only ends alike is a file.
+    let (contract, skipped) = answering(r#"{"application/json-seq": {}, "text/xjson": {}}"#);
+    assert_eq!(
+        filed(&contract),
+        (Form::File(Held::Memory), Some("application/json-seq"))
+    );
+    assert_eq!(
+        places(&skipped),
+        [(format!("{at}/text~1xjson").as_str(), "media_type")]
+    );
+}
+
+#[test]
+fn json_is_read_before_a_media_type_of_the_suffix_and_the_first_of_the_suffix_before_a_file() {
+    let at = "/paths/~1notes/get/responses/200/content";
+    let schema = r#"{"schema": {"type": "object", "properties": {"text": {"type": "string"}}}}"#;
+    let (contract, skipped) = answering(&format!(
+        r#"{{"application/vnd.api+json": {{}}, "application/json": {schema}}}"#
+    ));
+    assert_eq!(contract.operations()[0].successes()[0].form(), Form::Json);
+    assert_eq!(
+        places(&skipped),
+        [(
+            format!("{at}/application~1vnd.api+json").as_str(),
+            "media_type"
+        )]
+    );
+
+    let (contract, skipped) = answering(&format!(
+        r#"{{"image/png": {{}}, "application/hal+json": {schema}, "application/vnd.api+json": {{}}}}"#
+    ));
+    let success = &contract.operations()[0].successes()[0];
+    assert_eq!(
+        (success.form(), success.answer()),
+        (Form::Json, Some("GetNotesAnswer"))
+    );
+    assert_eq!(
+        places(&skipped),
+        [
+            (format!("{at}/image~1png").as_str(), "media_type"),
+            (
+                format!("{at}/application~1hal+json").as_str(),
+                "sent_as_json"
+            ),
+            (
+                format!("{at}/application~1vnd.api+json").as_str(),
+                "media_type"
+            ),
+        ]
+    );
+
+    // JSON of no schema leaves its operation out, as `application/json` does.
+    let (contract, skipped) = answering(r#"{"application/vnd.api+json": {}}"#);
+    assert_eq!(contract, Contract::new());
+    assert_eq!(
+        refused(&skipped),
+        (
+            Kind::Unread,
+            format!("{at}/application~1vnd.api+json").as_str()
+        )
+    );
+}
+
+#[test]
+fn a_body_of_a_media_type_of_the_suffix_json_is_read_as_json() {
+    let at = "/paths/~1notes/post/requestBody/content";
+    let (contract, skipped) = sending(
+        r#"{"application/vnd.api+json": {"schema": {"type": "object", "properties": {"text": {"type": "string"}}}}}"#,
+    );
+    let operation = &contract.operations()[0];
+    assert_eq!(
+        (operation.body_type(), operation.body_is_list()),
+        (Some("PostNotesBody"), false)
+    );
+    assert_eq!(
+        places(&skipped),
+        [(
+            format!("{at}/application~1vnd.api+json").as_str(),
+            "sent_as_json"
+        )]
+    );
+
+    // `application/json` is the one read where the body has it.
+    let (contract, skipped) = sending(
+        r#"{"application/vnd.api+json": {}, "application/json": {"schema": {"type": "object", "properties": {"text": {"type": "string"}}}}}"#,
+    );
+    assert_eq!(contract.operations()[0].body_type(), Some("PostNotesBody"));
+    assert_eq!(
+        places(&skipped),
+        [(
+            format!("{at}/application~1vnd.api+json").as_str(),
+            "media_type"
+        )]
+    );
+}
