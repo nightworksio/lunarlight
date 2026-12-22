@@ -1,0 +1,37 @@
+{
+  "RETRY": {
+    "NEVER": {
+      "attempts": 1,
+      "longest_ms": 60000,
+      "reset": true,
+      "timed_out": false,
+      "wait_ms": 1000
+    },
+    "STANDARD": {
+      "attempts": 3,
+      "longest_ms": 60000,
+      "reset": true,
+      "timed_out": false,
+      "wait_ms": 1000
+    }
+  },
+  "TRIES": 8,
+  "UNITS": {
+    "BYTES": [
+      "byte",
+      "bytes"
+    ],
+    "CHARACTERS": [
+      "character",
+      "characters"
+    ],
+    "REQUESTS": [
+      "request",
+      "requests"
+    ],
+    "TOKENS": [
+      "token",
+      "tokens"
+    ]
+  }
+}
