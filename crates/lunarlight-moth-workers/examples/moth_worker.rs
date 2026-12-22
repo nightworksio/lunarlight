@@ -608,7 +608,8 @@ mod worker {
         kv: &SessionKv,
     ) -> Result<App<Notes>, RouteError> {
         let laid = Arc::clone(kv);
-        app.bearers_outliving_resets(bearers, RustCrypto::new(Undrawn), SystemClock)
+        let (verifier, held) = (RustCrypto::new(Undrawn), sessions.clone());
+        app.bearers(bearers, verifier, SystemClock, held, Arc::clone(kv))
             .sessions(sessions, Arc::clone(kv), SystemClock)
             .starting("sessions", async move { laid.lay_out().await })
             .post("/sign-in/{subject}", sign_in)?
