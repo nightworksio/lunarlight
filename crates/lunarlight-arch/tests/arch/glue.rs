@@ -218,6 +218,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/redact/rules.rs", 150),
     ("bindings/php/src/redact/spelling.rs", 100),
     ("bindings/php/src/redact/value.rs", 450),
+    ("bindings/php/src/refused.rs", 100),
     ("bindings/php/src/says.rs", 100),
     ("bindings/php/src/schedule/cron.rs", 200),
     ("bindings/php/src/schedule/error.rs", 300),
