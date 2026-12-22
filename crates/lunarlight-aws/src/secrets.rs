@@ -18,7 +18,7 @@ use std::fmt;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use lunarlight_http::{Method, Request, Response, TooLong};
+use lunarlight_http::{Answered, Method, Request, Response, TooLong};
 use lunarlight_json::{Document, New, Node, Options, Value, parse_object};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
@@ -358,28 +358,30 @@ fn decoded(written: &str) -> Option<Vec<u8>> {
 /// from its `message`, or the body itself where it is no JSON, withheld
 /// before it is cut to [`MOST_SAID`] characters.
 fn refusal(status: u16, body: Option<&[u8]>) -> SecretsError {
-    let mut refused = SecretsError::new(SecretsKind::Refused);
-    refused.status = Some(status);
+    let refused = |answered| SecretsError {
+        answered,
+        ..SecretsError::new(SecretsKind::Refused)
+    };
+    let answered = Answered::of(status);
     let Some(body) = body.filter(|body| !body.is_empty()) else {
-        return refused;
+        return refused(answered);
     };
     let Some(document) = object(body) else {
         let read = body.get(..MOST_READ).unwrap_or(body);
-        refused.said = Some(Quoted::excerpt(&String::from_utf8_lossy(read), MOST_SAID));
-        return refused;
+        let said = Quoted::excerpt(&String::from_utf8_lossy(read), MOST_SAID);
+        return refused(answered.saying(Some(said)));
     };
     let root = document.root();
     let named = |name: &str| member(&root, name).and_then(|node| node.as_str());
     // `com.amazonaws.secretsmanager#ResourceNotFoundException`
-    refused.code = named("__type")
+    let code = named("__type")
         .and_then(|kind| kind.rsplit('#').next())
         .filter(|kind| (1..=MOST_CODE).contains(&kind.len()))
-        .filter(|kind| kind.bytes().all(|byte| byte.is_ascii_alphanumeric()))
-        .map(str::to_owned);
-    refused.said = named("message")
+        .filter(|kind| kind.bytes().all(|byte| byte.is_ascii_alphanumeric()));
+    let said = named("message")
         .or_else(|| named("Message"))
         .map(|said| Quoted::excerpt(said, MOST_SAID));
-    refused
+    refused(answered.coded(code).saying(said))
 }
 
 /// `body`, read as one JSON object in which no member, at any depth, is
@@ -452,22 +454,19 @@ impl SecretsKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SecretsError {
     kind: SecretsKind,
-    status: Option<u16>,
-    code: Option<String>,
-    said: Option<Quoted>,
+    /// What Secrets Manager answered: the status, the error's type and
+    /// what it said, and the limit an answer too long was read within, as
+    /// every client of a service holds them.
+    answered: Answered,
     name: Option<String>,
-    long: Option<TooLong>,
 }
 
 impl SecretsError {
     const fn new(kind: SecretsKind) -> Self {
         Self {
             kind,
-            status: None,
-            code: None,
-            said: None,
+            answered: Answered::NONE,
             name: None,
-            long: None,
         }
     }
 
@@ -493,7 +492,7 @@ impl SecretsError {
     /// The status of a refusal.
     #[must_use]
     pub const fn status(&self) -> Option<u16> {
-        self.status
+        self.answered.status()
     }
 
     /// The type of error a refusal names, such as
@@ -501,14 +500,14 @@ impl SecretsError {
     /// one of ASCII letters and digits.
     #[must_use]
     pub fn code(&self) -> Option<&str> {
-        self.code.as_deref()
+        self.answered.code()
     }
 
     /// What a refusal said, at most [`MOST_SAID`] characters of it with
     /// every credential withheld.
     #[must_use]
-    pub const fn said(&self) -> Option<&Quoted> {
-        self.said.as_ref()
+    pub fn said(&self) -> Option<&Quoted> {
+        self.answered.said()
     }
 
     /// The name of the member whose value is not text.
@@ -521,8 +520,8 @@ impl SecretsError {
     /// the limit that held, the least of the request's as its client read
     /// it and [`MOST_ANSWER_BYTES`].
     #[must_use]
-    pub const fn most(&self) -> Option<usize> {
-        TooLong::most_of(self.long)
+    pub fn most(&self) -> Option<usize> {
+        self.answered.most()
     }
 }
 
@@ -530,7 +529,7 @@ impl SecretsError {
 impl From<TooLong> for SecretsError {
     fn from(long: TooLong) -> Self {
         Self {
-            long: Some(long),
+            answered: long.into(),
             ..Self::new(SecretsKind::TooLong)
         }
     }
@@ -544,20 +543,22 @@ impl fmt::Display for SecretsError {
             ),
             SecretsKind::Refused => {
                 f.write_str("Secrets Manager answered")?;
-                if let Some(status) = self.status {
+                if let Some(status) = self.answered.status() {
                     write!(f, " {status}")?;
                 }
-                if let Some(code) = &self.code {
+                if let Some(code) = self.answered.code() {
                     write!(f, ", {code}")?;
                 }
-                if let Some(said) = &self.said {
+                if let Some(said) = self.answered.said() {
                     write!(f, ": {said}")?;
                 }
                 Ok(())
             }
             SecretsKind::TooLong => {
                 f.write_str("Secrets Manager's answer is longer than is read")?;
-                self.long.map_or(Ok(()), |long| write!(f, "{}", long.clause()))
+                self.answered
+                    .too_long()
+                    .map_or(Ok(()), |long| write!(f, "{}", long.clause()))
             }
             SecretsKind::Malformed => {
                 f.write_str("Secrets Manager's answer is not a secret's value as it writes one")
