@@ -88,6 +88,11 @@
 //! - [`Answer`]: what a handler returns, a text, bytes, a [`Json`]
 //!   document, a status, a response, a [`Refusal`], a
 //!   `lunarlight_problem::Problem`, or a `Result` of them.
+//! - A page's forms and files: a [`Form`] of fields read as a type of the
+//!   application's, a [`Multipart`] form of parts, each a field or a file,
+//!   a [`Redirect`] to a path of the application's own or to an origin its
+//!   [`Destinations`] list, and a [`File`] answered with its type, its name
+//!   and the one range a request asks of it, which it is [`Ranged`] by.
 //! - [`Refusal`]: each way a request is answered in its handler's place,
 //!   or refused by it, its own kind with its own status, and
 //!   [`RouteError`], each way a route is not added. A feature crate's
