@@ -131,9 +131,8 @@ mod tests {
 
     #[test]
     fn each_kind_of_the_chat_s_answer_says_what_it_means_and_what_to_do() {
-        let answered = |kind| {
-            Error::of(kind, Vendor::Slack).answered(400, Some("no_service".to_owned()), None, None)
-        };
+        let answered =
+            |kind| Error::of(kind, Vendor::Slack).answered(400, Some("no_service"), None, None);
         for (error, what) in [
             (answered(Kind::RateLimited), "The chat asks"),
             (answered(Kind::Down), "The chat asks"),
