@@ -232,7 +232,7 @@ test('a judge decides what a change is, and is never asked about a key neither h
 test('a base of digests is judged by the digest of each side', () => {
     const byLength: Judge<number, string> = {
         changed: (_key, base, side) => base !== side?.length,
-        same: (a, b) => a[0] === b[0],
+        same: (a, b) => a.codePointAt(0) === b.codePointAt(0),
     };
     const merged = merge(
         map({ alike: 1, apart: 1, still: 3 }),
