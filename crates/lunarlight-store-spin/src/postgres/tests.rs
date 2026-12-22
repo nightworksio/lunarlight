@@ -143,7 +143,10 @@ fn a_transaction_is_rolled_back_to_nothing_begun_and_committed_on_its_connection
     let answers = ran(&sql, statements).unwrap();
     assert_eq!(
         answers,
-        [Answer::rows(vec![vec![7.into()]]), Answer::changed(3)]
+        [
+            Answer::named(["c0"], vec![vec![7.into()]]),
+            Answer::changed(3)
+        ]
     );
     assert_eq!(
         sql.server.asked(),
@@ -368,7 +371,7 @@ fn each_type_a_value_holds_whole_is_read() {
     ];
     let read = rows(one_row(&kinds, held)).unwrap();
     assert_eq!(
-        read,
+        read.rows,
         [vec![
             (-2).into(),
             4.into(),
@@ -569,4 +572,44 @@ fn nothing_shows_a_value() {
     ] {
         assert_eq!(format!("{held:?}"), shown);
     }
+}
+
+#[test]
+fn an_answer_names_its_columns_as_the_host_does() {
+    let sql = SpinPostgresSql::new(Scripted::new(|sql| {
+        Ok(match sql {
+            "TWICE" => Returned {
+                columns: vec![
+                    field("id", "int8"),
+                    field("id", "int4"),
+                    field("?column?", "text"),
+                ],
+                rows: vec![vec![
+                    Held::Integer(1),
+                    Held::Integer(2),
+                    Held::Text("a".to_owned()),
+                ]],
+            },
+            // A statement that returned no row names its columns too, one
+            // of a type no value holds among them.
+            "NONE" => Returned {
+                columns: vec![field("said", "text"), field("price", "numeric")],
+                rows: vec![],
+            },
+            _ => Returned::default(),
+        })
+    }));
+    let statements = vec![
+        Statement::query("TWICE", vec![]),
+        Statement::query("NONE", vec![]),
+    ];
+    let answers = ran(&sql, statements).unwrap();
+    let twice = vec![vec![1.into(), 2.into(), "a".into()]];
+    assert_eq!(
+        answers,
+        [
+            Answer::named(["id", "id", "?column?"], twice),
+            Answer::named(["said", "price"], vec![]),
+        ]
+    );
 }

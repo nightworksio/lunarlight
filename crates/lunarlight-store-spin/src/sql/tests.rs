@@ -282,7 +282,46 @@ fn each_value_is_read_back_as_its_kind() {
         vec![Value::Null, Value::Integer(i64::MIN)],
         vec![Value::Text("t".to_owned()), Value::Bytes(vec![0, 0xff])],
     ];
-    assert_eq!(answers, Ok(vec![Answer::rows(rows)]));
+    assert_eq!(answers, Ok(vec![Answer::named(["a", "b"], rows)]));
+}
+
+#[test]
+fn an_answer_names_its_columns_as_the_host_does() {
+    let sql = SpinSql::new(
+        Scripted::new(|sql| {
+            let named = |names: &[&str], rows| Answered {
+                columns: names.iter().map(|name| (*name).to_owned()).collect(),
+                rows,
+            };
+            Ok(match sql {
+                "TWICE" => named(
+                    &["id", "id", "id + 1"],
+                    vec![vec![
+                        Stored::Integer(1),
+                        Stored::Integer(2),
+                        Stored::Integer(3),
+                    ]],
+                ),
+                // A statement that returned no row names its columns too.
+                "NONE" => named(&["said", "id"], vec![]),
+                _ => Answered::default(),
+            })
+        }),
+        Duration::ZERO,
+    );
+    let statements = vec![
+        Statement::query("TWICE", vec![]),
+        Statement::query("NONE", vec![]),
+    ];
+    let answers = transact(&sql, statements).unwrap();
+    let twice = vec![vec![1.into(), 2.into(), 3.into()]];
+    assert_eq!(
+        answers,
+        [
+            Answer::named(["id", "id", "id + 1"], twice),
+            Answer::named(["said", "id"], vec![]),
+        ]
+    );
 }
 
 #[test]

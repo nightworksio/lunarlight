@@ -115,9 +115,7 @@ impl<S: Server> SpinPostgresSql<S> {
                 .map_err(failed),
             Answers::Rows => {
                 let returned = self.server.query(connection, sql, params).map_err(failed)?;
-                rows(returned)
-                    .map(Answer::rows)
-                    .map_err(|error| error.at_statement(place))
+                rows(returned).map_err(|error| error.at_statement(place))
             }
         }
     }
@@ -130,19 +128,25 @@ impl<S: Server> SpinPostgresSql<S> {
 /// so a statement that returned none is not, as there. The reason names no
 /// column; the error's [`Said`] names it and its type, for a caller that
 /// words it.
-fn rows(returned: Returned) -> Result<Vec<Vec<Value>>, StoreError> {
+///
+/// The answer names each column as the host does, so a statement that
+/// returned no row names its columns too.
+fn rows(returned: Returned) -> Result<Answer, StoreError> {
     let Returned { columns, rows } = returned;
-    rows.into_iter()
-        .map(|row| {
-            let values = row.into_iter().enumerate();
-            values
-                .map(|(index, held)| match columns.get(index) {
-                    Some(field) => value(index, field, held),
-                    None => Err(unlike()),
-                })
-                .collect()
-        })
-        .collect()
+    let rows = rows.into_iter().map(|row| {
+        let values = row.into_iter().enumerate();
+        values
+            .map(|(index, held)| match columns.get(index) {
+                Some(field) => value(index, field, held),
+                None => Err(unlike()),
+            })
+            .collect()
+    });
+    let rows = rows.collect::<Result<_, StoreError>>()?;
+    Ok(Answer::named(
+        columns.into_iter().map(|field| field.name),
+        rows,
+    ))
 }
 
 /// The value `held` of the column at `index`, which is `field`.

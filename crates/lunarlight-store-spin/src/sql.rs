@@ -103,7 +103,7 @@ impl<D: Database> SpinSql<D> {
         match statement.answers {
             Answers::Rows => {
                 let answered = execute(&statement.sql, &statement.params)?;
-                rows(answered, place).map(Answer::rows)
+                rows(answered, place)
             }
             Answers::Changes => {
                 let before = execute(TOTAL, &[])?;
@@ -146,11 +146,12 @@ fn count(answered: &Answered, index: usize) -> Value {
     }
 }
 
-/// The rows the statement at `place` answered.
+/// The rows the statement at `place` answered, under the names the host
+/// gives their columns.
 ///
 /// A fraction is refused. The reason names no column; the error's [`Said`]
 /// names it and what it held, for a caller that words it.
-fn rows(answered: Answered, place: usize) -> Result<Vec<Vec<Value>>, StoreError> {
+fn rows(answered: Answered, place: usize) -> Result<Answer, StoreError> {
     let Answered { columns, rows } = answered;
     let read = |index: usize, stored: Stored| match stored {
         Stored::Null => Ok(Value::Null),
@@ -162,12 +163,12 @@ fn rows(answered: Answered, place: usize) -> Result<Vec<Vec<Value>>, StoreError>
             Err(sqlite::fraction(index, name).at_statement(place))
         }
     };
-    rows.into_iter()
-        .map(|row| {
-            let row = row.into_iter().enumerate();
-            row.map(|(index, stored)| read(index, stored)).collect()
-        })
-        .collect()
+    let rows = rows.into_iter().map(|row| {
+        let row = row.into_iter().enumerate();
+        row.map(|(index, stored)| read(index, stored)).collect()
+    });
+    let rows = rows.collect::<Result<_, StoreError>>()?;
+    Ok(Answer::named(columns, rows))
 }
 
 /// What the host answered, as a store's error.
