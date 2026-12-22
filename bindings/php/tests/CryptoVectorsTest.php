@@ -18,7 +18,6 @@ use Lunarlight\Crypto\Coding;
 use Lunarlight\Crypto\CryptoError;
 use Lunarlight\Crypto\Digest;
 use Lunarlight\Crypto\DrawError;
-use Lunarlight\Crypto\Encoding;
 use Lunarlight\Crypto\Framing;
 use Lunarlight\Crypto\Hash;
 use Lunarlight\Crypto\JwsError;
@@ -58,15 +57,6 @@ final class CryptoVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'crypto';
 
-    /**
-     * The reading of base64 into a caller's buffer, which PHP has no form of: a string is a value,
-     * not a buffer a caller lends, so `Encoding::fromBase64` answering a new string is all PHP needs.
-     */
-    protected const array PASSED_OVER = [
-        'base64/decode-into/',
-        'base64url/decode-into/',
-    ];
-
     protected function answer(Input $input): array
     {
         $case = (string) $this->dataName();
@@ -87,11 +77,6 @@ final class CryptoVectorsTest extends VectorsTestCase
                     $input->text('subject'),
                     $input->number('percent'),
                 ),
-                str_starts_with($case, 'base64/encode/') => Encoding::base64(Decoded::hex($input->text('hex'))),
-                str_starts_with($case, 'base64/decode/') => self::hexOrNull(Encoding::fromBase64($input->text('text'))),
-                str_starts_with($case, 'hex/encode/') => Encoding::hex(Decoded::base64($input->text('base64'))),
-                str_starts_with($case, 'hex/decode/') => self::base64OrNull(Encoding::fromHex($input->text('text'))),
-                str_starts_with($case, 'hex/lower/') => Encoding::isLowerHex($input->text('text')),
                 str_starts_with($case, 'seal/') => base64_encode(self::sealed($input)),
                 str_starts_with($case, 'open/') => self::opened($input),
                 str_starts_with($case, 'box-seal/') => base64_encode(self::boxed($input)),
@@ -348,15 +333,5 @@ final class CryptoVectorsTest extends VectorsTestCase
     private static function message(Input $input): string
     {
         return $input->has('hex') ? Decoded::hex($input->text('hex')) : $input->text('text');
-    }
-
-    private static function hexOrNull(?string $bytes): ?string
-    {
-        return $bytes === null ? null : bin2hex($bytes);
-    }
-
-    private static function base64OrNull(?string $bytes): ?string
-    {
-        return $bytes === null ? null : base64_encode($bytes);
     }
 }

@@ -1,10 +1,11 @@
 // What this package answers for a vector of `vectors/crypto/algorithm/`, `der/`, `der-tag/`, `der-write/`, `pem/`, `cose-key/`, `key/` (a key read raw by its kind or from a secret's text by its algorithm among them),
 // `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `jwt/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
-// `digest/`, `hash/`, `bucket/`, `rollout/`, `base64/`, `base64url/`, `hex/`, `jwk-write/`, `password/` and `coded-read/`, here
+// `digest/`, `hash/`, `bucket/`, `rollout/`, `jwk-write/`, `password/` and `coded-read/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
 
-import { type Bytes, base64, fromBase64, hex, same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64, fromBase64, hex } from '@nightworksio/lunarlight-encoding';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
@@ -32,7 +33,6 @@ import {
     digestBy,
     digestHashNamed,
     fromBase64url,
-    fromBase64urlInto,
     fromCose,
     pem,
     readCoded,
@@ -48,42 +48,12 @@ import {
     signatureFromDer,
     signatureToDer,
     x509,
-    base64 as encodeBase64,
-    fromBase64 as decodeBase64,
-    fromBase64Into as decodeBase64Into,
     fromHex,
-    hex as encodeHex,
-    isLowerHex,
 } from '../src/index.ts';
 
 /** What this package answers for `input`, whose `case` says what it asks. */
 export async function answer(input: Fields): Promise<unknown> {
     const path = text(input['case']);
-    if (path.startsWith('base64/encode/')) {
-        fields(input, ['case', 'hex']);
-        return encodeBase64(unhex(text(input['hex'])));
-    }
-    if (path.startsWith('base64/decode/')) {
-        fields(input, ['case', 'text']);
-        const read = decodeBase64(text(input['text']));
-        return read === undefined ? null : hex(read);
-    }
-    if (path.startsWith('base64/decode-into/') || path.startsWith('base64url/decode-into/')) {
-        fields(input, ['case', 'text', 'room']);
-        const room = new Uint8Array(Number(input['room'])).fill(0xa5);
-        const into = path.startsWith('base64/') ? decodeBase64Into : fromBase64urlInto;
-        const length = into(text(input['text']), room);
-        return length === undefined ? null : hex(room.subarray(0, length));
-    }
-    if (path.startsWith('hex/encode/')) {
-        fields(input, ['case', 'base64']);
-        return encodeHex(bytes(input['base64']));
-    }
-    if (path.startsWith('hex/decode/')) {
-        fields(input, ['case', 'text']);
-        const read = fromHex(text(input['text']));
-        return read === undefined ? null : base64(read);
-    }
     if (path.startsWith('coded-read/')) {
         fields(input, ['case', 'sealed']);
         const read = readCoded(bytes(input['sealed']));
@@ -95,10 +65,6 @@ export async function answer(input: Fields): Promise<unknown> {
                   key_id: base64(read.coding.keyId),
                   records: base64(read.records),
               };
-    }
-    if (path.startsWith('hex/lower/')) {
-        fields(input, ['case', 'text']);
-        return isLowerHex(text(input['text']));
     }
     if (path.startsWith('password/make/')) {
         fields(input, ['case', 'hashing', 'below_floor', 'password', 'salt']);

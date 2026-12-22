@@ -33,8 +33,8 @@ function costly({ input, expect: expected }: Vector): boolean {
 /** The directories of vectors/crypto/ the package answers, each the vectors of a test of its own. */
 const DIRECTORIES = [...new Set(every.map(({ path }) => path.slice(0, path.indexOf('/'))))];
 
-test('the vectors of algorithm/, der/, der-tag/, der-write/, pem/, cose-key/, key/, ecdsa/, jwk-set/, jws/, claims/, jwt/, x509/read/, vapid/key/, vapid/subject/, parts/, digest/, hash/, bucket/, rollout/, base64/, base64url/, hex/, jwk-write/, password/ and coded-read/ are answered', () => {
-    expect(every.length).toBeGreaterThanOrEqual(832);
+test('the vectors of algorithm/, der/, der-tag/, der-write/, pem/, cose-key/, key/, ecdsa/, jwk-set/, jws/, claims/, jwt/, x509/read/, vapid/key/, vapid/subject/, parts/, digest/, hash/, bucket/, rollout/, jwk-write/, password/ and coded-read/ are answered', () => {
+    expect(every.length).toBeGreaterThanOrEqual(744);
     for (const part of [
         'algorithm/cose/',
         'der/',
@@ -61,13 +61,6 @@ test('the vectors of algorithm/, der/, der-tag/, der-write/, pem/, cose-key/, ke
         'hash/',
         'bucket/',
         'rollout/',
-        'base64/encode/',
-        'base64/decode/',
-        'base64/decode-into/',
-        'base64url/decode-into/',
-        'hex/encode/',
-        'hex/decode/',
-        'hex/lower/',
         'jwk-write/',
         'password/make/',
         'password/check/',

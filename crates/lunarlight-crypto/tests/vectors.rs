@@ -352,26 +352,6 @@
 //!   with the name and then the subject as its parts. `expect` is `{ "ok":
 //!   true }` where the place is below the percent, and `{ "ok": false }`
 //!   where it is not.
-//! - `base64/encode/…`: `input` is `{ "hex" }`, bytes, and `expect` is `{
-//!   "ok": "<them in standard base64, padded>" }`.
-//! - `base64/decode/…`: `input` is `{ "text" }`, and `expect` is `{ "ok":
-//!   "<the bytes in hex>" }` where the text is standard base64 as an encoder
-//!   writes it, padded, with no other character and no bit set past the last
-//!   byte, and `{ "ok": null }` where it is not.
-//! - `base64/decode-into/…` and `base64url/decode-into/…`: `input` is `{
-//!   "text", "room" }`, and `expect` is `{ "ok": "<the bytes in hex>" }`
-//!   where the text is read as `base64/decode/` reads it, or as base64url
-//!   without padding is written, and its bytes fit in a buffer of `room`
-//!   bytes, and `{ "ok": null }` where it is not or they do not.
-//! - `hex/encode/…`: `input` is `{ "base64" }`, bytes, and `expect` is `{
-//!   "ok": "<them in lower-case hex>" }`.
-//! - `hex/decode/…`: `input` is `{ "text" }`, and `expect` is `{ "ok":
-//!   "<the bytes in base64>" }` where the text is an even number of hex
-//!   digits in either case and nothing else, and `{ "ok": null }` where it is
-//!   not.
-//! - `hex/lower/…`: `input` is `{ "text" }`, and `expect` is `{ "ok": true }`
-//!   where every character of it is a hex digit in lower case, an empty text
-//!   among them, and `{ "ok": false }` where one is not.
 //! - `password/make/…`: `input` is `{ "hashing", "password", "salt" }`: how
 //!   the password is hashed, `{ "name": "argon2id", "memory", "passes",
 //!   "lanes" }` with the memory in KiB, `{ "name": "bcrypt", "cost" }` or `{
@@ -401,10 +381,7 @@
 //! purpose, a zero byte and the cipher's name, which OpenSSL's HKDF derives
 //! alike, and libsodium's ChaCha20-Poly1305 of RFC 8439, and sealed again
 //! alike by Node's OpenSSL. Every digest, hash, bucket and rollout was worked out by
-//! Python's `hashlib` from the rules above. The cases of `base64/` and `hex/` named
-//! after RFC 4648 are its section 10's; every other was written and read by
-//! Python's `base64` and `binascii`, held to the one spelling by writing
-//! what was read again. Every sealed box, and every box refused, was made or
+//! Python's `hashlib` from the rules above. Every sealed box, and every box refused, was made or
 //! refused by libsodium, each box made opened by its `crypto_box_seal_open`;
 //! a box sealed with the bytes drawn is libsodium's `crypto_box_easy` under
 //! the key pair they are, with the nonce it derives. Its keys are those of
@@ -492,7 +469,6 @@ mod runner {
 
     mod der;
     mod digest;
-    mod encoding;
     mod jose;
     #[cfg(feature = "password")]
     mod password;
@@ -936,19 +912,6 @@ mod runner {
         ("hmac-holds/", |_, input, _| digest::hmac_holds(input)),
         ("bucket/", |_, input, _| Ok(in_bucket(input))),
         ("rollout/", |_, input, _| Ok(reached(input))),
-        ("base64/encode/", |_, input, _| Ok(encoding::base64(input))),
-        ("base64/decode/", |_, input, _| {
-            Ok(encoding::from_base64(input))
-        }),
-        ("base64/decode-into/", |_, input, _| {
-            Ok(encoding::into_base64(input))
-        }),
-        ("base64url/decode-into/", |_, input, _| {
-            Ok(encoding::into_base64url(input))
-        }),
-        ("hex/encode/", |_, input, _| Ok(encoding::hex(input))),
-        ("hex/decode/", |_, input, _| Ok(encoding::from_hex(input))),
-        ("hex/lower/", |_, input, _| Ok(encoding::lower_hex(input))),
         #[cfg(feature = "password")]
         ("password/make/", |_, input, _| password::make(input)),
         #[cfg(feature = "password")]

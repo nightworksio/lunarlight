@@ -30,14 +30,14 @@ and its implementations; the other values are in [L1 values](l1.md) and
   `encode_base64` and `decode_base64` write and read standard base64 with
   its padding, and `encode_hex` and `decode_hex` lower-case hex, read in
   either case, each in its one spelling; the package's `base64`,
-  `fromBase64`, `hex` and `fromHex` are their twins, `vectors/crypto/base64/`
-  and `hex/`. `decode_base64_into` and `decode_base64url_into` read each
-  base64 as strictly into the caller's buffer, and answer how many bytes
-  they wrote, or nothing where the text is refused or they do not fit;
-  the decoder that allocates reads through them. The package's
-  `fromBase64Into` and `fromBase64urlInto` take a `Uint8Array`
-  (`base64/decode-into/`, `base64url/decode-into/`); PHP, whose strings
-  are values and no buffer a caller lends, has `fromBase64` alone.
+  `fromBase64`, `hex` and `fromHex` are their twins. `decode_base64_into`
+  and `decode_base64url_into` read each base64 as strictly into the
+  caller's buffer, and answer how many bytes they wrote, or nothing where
+  the text is refused or they do not fit; the package's `fromBase64Into`
+  and `fromBase64urlInto` take a `Uint8Array`, and PHP, whose strings are
+  values and no buffer a caller lends, has `fromBase64` alone. Each is
+  `lunarlight-encoding`'s, handed on, and its vectors are
+  `vectors/encoding/`'s.
 - `Algorithm` names what signs, by the names JWS and HTTP message
   signatures give it and the numbers COSE gives it: HMAC over SHA-256,
   SHA-384 and SHA-512, RSASSA-PKCS1-v1_5 and RSASSA-PSS over each, ECDSA on

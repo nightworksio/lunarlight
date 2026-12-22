@@ -78,12 +78,7 @@ import {
     linksOf,
     originOf,
     withoutLogin,
-    percentDecode,
     percentDecodeText,
-    FORM_KEPT,
-    UNRESERVED,
-    percentEncode,
-    percentForm,
     type Plain,
     type HttpRequest,
     jsonBodyOf,
@@ -589,24 +584,9 @@ function idempotency(input: Fields, path: string): unknown {
     }
 }
 
-/** What a case below `percent/` asks: a text encoded, decoded into its bytes, or decoded strictly. */
+/** What a case below `percent/text/` asks: a text decoded strictly, or where it is refused. */
 function percent(input: Fields, path: string): unknown {
-    if (path.startsWith('percent/encode/')) {
-        fields(input, ['case', 'text', 'kept', 'form']);
-        const kept = input['kept'] === undefined ? '' : text(input['kept']);
-        return percentEncode(
-            text(input['text']),
-            kept,
-            input['form'] === true ? FORM_KEPT : UNRESERVED,
-        );
-    }
     fields(input, ['case', 'text']);
-    if (path.startsWith('percent/form/')) {
-        return percentForm(text(input['text']));
-    }
-    if (path.startsWith('percent/decode/')) {
-        return [...percentDecode(text(input['text']))];
-    }
     if (!path.startsWith('percent/text/')) {
         throw new TypeError(`${path} is no case of percent-encoding`);
     }

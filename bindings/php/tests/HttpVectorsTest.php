@@ -436,24 +436,14 @@ final class HttpVectorsTest extends VectorsTestCase
         ];
     }
 
-    /** What a case below `percent/` asks: a text encoded, decoded into its bytes, or decoded strictly. */
+    /** What a case below `percent/text/` asks: a text decoded strictly, or where it is refused. */
     private static function percent(string $path, Input $input): mixed
     {
-        if (str_starts_with($path, 'percent/encode/')) {
-            return Percent::encode(
-                $input->text('text'),
-                $input->maybe('kept') ?? '',
-                $input->any('form') === true,
-            );
-        }
         $text = $input->text('text');
 
-        return match (true) {
-            str_starts_with($path, 'percent/form/') => Percent::form($text),
-            str_starts_with($path, 'percent/decode/') => self::octets(Percent::decode($text)),
-            str_starts_with($path, 'percent/text/') => self::decoded($text),
-            default => throw new RuntimeException("{$path} is no case of percent-encoding"),
-        };
+        return str_starts_with($path, 'percent/text/')
+            ? self::decoded($text)
+            : throw new RuntimeException("{$path} is no case of percent-encoding");
     }
 
     /** @return string|array{kind: string, at: int} */

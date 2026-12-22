@@ -23,8 +23,6 @@ pub(crate) struct Input {
     pub(crate) endpoint: Option<bool>,
     pub(crate) url: Option<String>,
     pub(crate) status: Option<u16>,
-    pub(crate) kept: Option<String>,
-    pub(crate) form: Option<bool>,
     pub(crate) reading: Option<String>,
     pub(crate) value: Option<String>,
     pub(crate) expires: Option<i64>,
