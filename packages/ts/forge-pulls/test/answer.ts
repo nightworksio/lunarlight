@@ -5,13 +5,14 @@
 import {
     type Flow,
     type Listed,
+    NewPull,
     On,
     type PullRequest,
     type QueueEntry,
     type Repository,
 } from '@nightworksio/lunarlight-forge';
 
-import { answerWith } from '../../forge/test/answer.ts';
+import { answerWith, written as coreWritten } from '../../forge/test/answer.ts';
 import { counted } from '../../forge/test/extra/core.ts';
 import { time, whichOf } from '../../forge/test/item.ts';
 import { restWritten } from '../../forge/test/rest.ts';
@@ -41,6 +42,7 @@ import {
     pullDetailed,
     pullsInto,
     pullsFrom,
+    keepPull,
     pushes,
     reviews,
     updateBranch,
@@ -173,6 +175,28 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
         case 'pulls_into': {
             const { which, base } = fields(value, ['which', 'base']);
             return pullsInto(asked, whichOf(which), text(base));
+        }
+        case 'keep_pull': {
+            const { title, head, base, body, draft, by, marker } = fields(value, [
+                'title',
+                'head',
+                'base',
+                'body',
+                'draft',
+                'by',
+                'marker',
+            ]);
+            let pull = new NewPull(text(title), text(head), text(base));
+            pull = body === undefined ? pull : pull.body(text(body));
+            const keeping = keepPull(
+                asked,
+                draft === true ? pull.draft() : pull,
+                text(by),
+                text(marker),
+            );
+            return writing(keeping, (kept) =>
+                kept === undefined ? null : { kept: kept.name(), pull: coreWritten(kept.item()) },
+            );
         }
         case 'pulls_from': {
             const { which, head } = fields(value, ['which', 'head']);

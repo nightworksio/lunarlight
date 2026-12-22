@@ -6,6 +6,8 @@ GitHub's, GitLab's and Forgejo's pull requests and merge queues past what
 - a pull request read in detail, with the accounts it names by their
   numbers, those into one base, those from one head of the repository's
   own, and those open across an owner;
+- the pull request of a branch kept up to date by a marker it carries, as
+  `keepComment` keeps a comment, with none made beside another's;
 - its reviews, an approval, and a merge by the method named and its branch
   brought up to date, each at the head seen;
 - the comments, label events and pushes of an issue or a pull request;

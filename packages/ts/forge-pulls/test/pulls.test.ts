@@ -6,8 +6,12 @@ import {
     type Flow,
     ForgeError,
     type HttpResponse,
+    Keeping,
+    type Kept,
     Listed,
+    NewPull,
     On,
+    type PullRequest,
 } from '@nightworksio/lunarlight-forge';
 
 import {
@@ -24,6 +28,7 @@ import {
     openPulls,
     updateBranch,
     pullDetailed,
+    keepPull,
     pullsFrom,
     pullsInto,
     pushes,
@@ -154,6 +159,79 @@ describe('the pull requests from one head', () => {
         for (const head of ['', 'a'.repeat(1025)]) {
             expect(() => pullsFrom(gitlab, 'open', head)).toThrow(ForgeError);
         }
+    });
+});
+
+describe('a pull request of a branch kept up to date', () => {
+    const written = 'Why\n\n<!-- r -->';
+    const pull = (number: number, login: string, title: string, base: string, body: string) => ({
+        ...PULL,
+        number,
+        title,
+        body,
+        user: { login },
+        base: { ref: base, repo: { full_name: 'acme/app' } },
+        head: { ref: 'x', repo: { full_name: 'acme/app' } },
+    });
+    const github = Api.github().repository('acme/app');
+    const asked = new NewPull('Bump', 'x', 'main').body('Why');
+    const kept = (...answers: HttpResponse[]) =>
+        found(keepPull(github, asked, 'bot', 'r'), ...answers) as Kept<PullRequest>;
+
+    test('is left, edited or made as a comment is', () => {
+        const same = kept(answered([pull(3, 'BOT', 'Bump', 'main', written)]));
+        expect([same.name(), same.item().number()]).toEqual(['unchanged', 3]);
+        for (const [title, base] of [
+            ['Old', 'main'],
+            ['Bump', 'dev'],
+        ] as const) {
+            const flow = keepPull(github, asked, 'bot', 'r');
+            flow.start();
+            const step = flow.answer(answered([pull(3, 'bot', title, base, written)]));
+            expect(step.act === 'send' && [step.request.method, step.request.body]).toEqual([
+                'PATCH',
+                `{"base":"main","body":${JSON.stringify(written)},"title":"Bump"}`,
+            ]);
+        }
+        const made = kept(answered([]), answered(pull(4, 'bot', 'Bump', 'main', written), 201));
+        expect([made.name(), made.item().number()]).toEqual(['made', 4]);
+    });
+
+    test("is not made beside another's of its branch", () => {
+        for (const other of [
+            pull(2, 'someone', 'Bump', 'main', written),
+            pull(2, 'bot', 'Bump', 'main', 'Why'),
+            { ...pull(2, 'bot', 'Bump', 'main', ''), body: null },
+        ]) {
+            const refused = found(keepPull(github, asked, 'bot', 'r'), answered([other]));
+            expect(refused).toBeInstanceOf(ForgeError);
+            expect((refused as ForgeError).kind).toBe('conflict');
+        }
+    });
+
+    test('is kept only as one that may be opened', () => {
+        const refused = (asking: NewPull, author = 'bot', marker = 'r'): unknown => {
+            try {
+                return keepPull(github, asking, author, marker);
+            } catch (error) {
+                return (error as ForgeError).kind;
+            }
+        };
+        for (const blank of [
+            new NewPull('Bump', 'x', 'main'),
+            new NewPull('Bump', 'x', 'main', ' '),
+            new NewPull(' ', 'x', 'main', 'Why'),
+            new NewPull('Bump', '', 'main', 'Why'),
+            new NewPull('Bump', 'x', '\t', 'Why'),
+        ]) {
+            expect(refused(blank)).toBe('empty');
+        }
+        expect(refused(asked, '')).toBe('bad_name');
+        expect(refused(asked, 'bot', 'a--b')).toBe('bad_name');
+        expect(refused(new NewPull('Bump', 'x'.repeat(1025), 'main', 'Why'))).toBe('bad_name');
+        expect(refused(new NewPull('Bump', 'x'.repeat(1024), 'main', 'Why'))).toBeInstanceOf(
+            Keeping,
+        );
     });
 });
 

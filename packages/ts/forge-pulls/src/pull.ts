@@ -1,14 +1,18 @@
 // A repository's pull requests past those the core reads: one read in detail, those into one
-// base, and those from one head.
+// base, those from one head, and one of a branch kept up to date.
 
 import {
+    ForgeError,
     Get,
+    Keeping,
     Listing,
+    NewPull,
+    PullEdit,
     PullRequest,
     type Repository,
     type Which,
 } from '@nightworksio/lunarlight-forge';
-import { get, numbered, queried } from '@nightworksio/lunarlight-forge/family/ask';
+import { blank, get, markerOf, numbered, queried } from '@nightworksio/lunarlight-forge/family/ask';
 import { percentForm } from '@nightworksio/lunarlight-forge/family/files';
 import {
     type Weighed,
@@ -107,4 +111,46 @@ export function pullsFrom(
             return [stamp, ours ? pull : undefined];
         }),
     );
+}
+
+/**
+ * The flow that keeps `repository`'s pull request `marker` names of the branch `pull` is from up to
+ * date with `pull`, its text written with the marker after it, as the account `author`: the one
+ * whose token the flow is run with, and the only one whose pull request it edits. The open pull
+ * requests of the branch are listed as `pullsFrom` lists them; one is edited to the title, the
+ * text and the base of `pull`, or made as `pull`.
+ *
+ * @throws {ForgeError} `empty` where the title, either branch or the text of `pull` is blank or
+ *   none, and `bad_name` where the author is blank, the marker is as `keepComment` refuses, or the
+ *   head is longer than `MOST_NAME`
+ */
+export function keepPull(
+    repository: Repository,
+    pull: NewPull,
+    author: string,
+    marker: string,
+): Keeping<PullRequest> {
+    const { title, head, base, body, draft } = pull.asked;
+    const text = body ?? '';
+    if ([title, head, base, text].some((said) => blank(said))) {
+        throw new ForgeError('empty');
+    }
+    const line = markerOf(author, marker);
+    const written = `${text}\n\n${line}`;
+    const list = pullsFrom(repository, 'open', head);
+    return new Keeping(repository, list, author, line, written, {
+        seen: (found) => ({
+            id: found.number(),
+            author: found.author()?.login(),
+            text: found.body(),
+            rest: found.title() === title && found.base() === base,
+        }),
+        read: (forge, answered) => PullRequest.one(forge, answered),
+        write: (id) =>
+            (id === undefined
+                ? repository.openPull(new NewPull(title, head, base, written, draft))
+                : repository.editPull(id, new PullEdit(title, written, base))
+            ).start(),
+        conflicts: true,
+    });
 }

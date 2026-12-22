@@ -186,8 +186,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // repositories' releases and tags in one query; the GraphQL request and its readers are
     // `forge`'s.
     'forge-graphql': 3_700,
-    // Raised for the pull requests from one head, each read in detail to pass over a fork's.
-    'forge-pulls': 7_300,
+    // Raised for the pull requests from one head, each read in detail to pass over a fork's, and
+    // the pull request of a branch kept up to date.
+    'forge-pulls': 7_900,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 7_200,
     // The reader of a glob into its steps, the matcher that walks a path once, the sweep that

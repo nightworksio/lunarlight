@@ -30,6 +30,7 @@ export const pulls: Family = {
         'pull_detailed',
         'pulls_into',
         'pulls_from',
+        'keep_pull',
         'comments',
         'label_events',
         'pushes',
