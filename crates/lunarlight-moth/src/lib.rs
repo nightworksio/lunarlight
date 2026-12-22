@@ -405,6 +405,7 @@ mod extensions;
 mod extract;
 mod failure;
 mod feature;
+mod file;
 mod form;
 mod group;
 mod guard;
@@ -454,6 +455,7 @@ pub use events::{
 pub use extract::{Body, Extract, Holds, Part, Path, Query, Text};
 pub use failure::{Failure, GivenUp, GivenUpKind};
 pub use feature::FeatureRefusal;
+pub use file::{File, FileError, Ranged};
 pub use form::{Form, FormRefused, Multipart, MultipartRefused};
 pub use group::Group;
 pub use handler::{Answering, Handler};

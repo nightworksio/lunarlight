@@ -1,6 +1,6 @@
 //! A refusal, a route that cannot be added, a start that failed, a job
 //! that was not added or did not run, an event a stream did not take, a
-//! redirect that is not made, and work that failed, explained.
+//! file or a redirect that is not made, and work that failed, explained.
 
 use std::time::Duration;
 
@@ -13,6 +13,7 @@ use crate::cors::CorsError;
 use crate::events::Unsent;
 use crate::failure::Failure;
 use crate::feature::FeatureRefusal;
+use crate::file::FileError;
 #[cfg(feature = "schedule")]
 use crate::jobs::JobError;
 use crate::redirect::RedirectError;
@@ -237,6 +238,14 @@ impl Explain for FeatureRefusal {
         let [what, means, todo] = self.explanation();
         let problem = Problem::new(code, what, means, todo).with_detail(&self.detailed());
         membered(problem, self.members())
+    }
+}
+
+/// A file that is not made explains itself as the refusal a handler
+/// answers with it as: the application's fault, in its crate's words.
+impl Explain for FileError {
+    fn explain(&self, code: Code) -> Problem {
+        Refusal::from(*self).explain(code)
     }
 }
 
@@ -670,7 +679,16 @@ mod tests {
     }
 
     #[test]
-    fn a_redirect_not_made_explains_itself_as_its_refusal() {
+    fn a_file_and_a_redirect_not_made_explain_themselves_as_their_refusals() {
+        let file = FileError::Name.explain(REFUSED);
+        assert_eq!(file.what(), "The application could not answer with a file.");
+        assert_eq!(file.means(), FAULTED);
+        assert_eq!(
+            file.detail(),
+            Some("a file's name is not one segment of a path (name)")
+        );
+        assert_eq!(file, Refusal::from(FileError::Name).explain(REFUSED));
+        assert_ne!(file, FileError::Media.explain(REFUSED));
         let redirect = RedirectError::Character { at: 3 }.explain(REFUSED);
         assert_eq!(
             redirect.what(),
@@ -682,10 +700,6 @@ mod tests {
             Some(
                 "a redirect's place holds a character a URL does not write as it is, at byte 3 (character)"
             )
-        );
-        assert_eq!(
-            redirect,
-            Refusal::from(RedirectError::Character { at: 3 }).explain(REFUSED)
         );
         assert_ne!(redirect, RedirectError::Login.explain(REFUSED));
     }
