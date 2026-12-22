@@ -3233,9 +3233,9 @@ dependencies = [
 name = "lunarlight-session"
 version = "0.0.0"
 dependencies = [
- "base16ct",
  "lunarlight-clock",
  "lunarlight-crypto",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-problem",
  "lunarlight-rand",

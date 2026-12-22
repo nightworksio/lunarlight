@@ -15,13 +15,13 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# A kept key is written in lowercase hex, and read back only so.
-base16ct.workspace = true
 # A lifetime counted in the whole seconds a session's times are kept in.
 lunarlight-clock.workspace = true
 # A session is kept under the SHA-256 of its id, crypto's Digest, and its id
 # is written in crypto's base64url.
 lunarlight-crypto.workspace = true
+# A kept key is written in lowercase hex, and read back only so.
+lunarlight-encoding.workspace = true
 # An origin as a browser's `Origin` names one, compared as the application's
 # own are written.
 lunarlight-http.workspace = true

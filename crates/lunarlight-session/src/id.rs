@@ -4,6 +4,7 @@
 use std::fmt;
 
 use lunarlight_crypto::{DIGEST_LENGTH, Digest, encode_base64url};
+use lunarlight_encoding::decode_hex_lower_into;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 
@@ -166,7 +167,7 @@ impl SessionKey {
         written
             .strip_prefix(KEY_PREFIX)
             .filter(|hex| hex.len() == 2 * DIGEST_LENGTH)
-            .and_then(|hex| base16ct::lower::decode(hex, &mut digest).ok())
+            .and_then(|hex| decode_hex_lower_into(hex, &mut digest))
             .ok_or(Error::new(Kind::BadKey))?;
         Ok(Self(Digest::from_bytes(digest)))
     }
