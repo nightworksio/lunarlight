@@ -305,6 +305,9 @@ struct Answered<'c> {
     form: Form,
     /// Whether it answers with a list.
     listed: bool,
+    /// The content type of the file it answers with, where it answers
+    /// with a file of one.
+    media: Option<&'c str>,
 }
 
 impl<'c> Call<'c> {
@@ -354,6 +357,7 @@ impl<'c> Call<'c> {
                         .map(|name| (name.as_str(), written(name))),
                     form: success.form,
                     listed: success.listed,
+                    media: success.content_type(),
                 })
                 .collect(),
             guarded: guarded && !operation.public,
@@ -394,12 +398,19 @@ impl<'c> Call<'c> {
         self.events().is_some() || self.file() == Some(Held::Stream)
     }
 
-    /// The media type it accepts in its answer.
-    fn accept(&self) -> &'static str {
+    /// The content type of the file it answers with, where it answers
+    /// with a file of one, which a client asks for.
+    fn media(&self) -> Option<&'c str> {
+        self.single().and_then(|single| single.media)
+    }
+
+    /// The media type it accepts in its answer: the content type of its
+    /// file, or any where its file is of any.
+    fn accept(&self) -> &'c str {
         if self.events().is_some() {
             "text/event-stream"
         } else if self.file().is_some() {
-            "*/*"
+            self.media().unwrap_or("*/*")
         } else {
             "application/json"
         }

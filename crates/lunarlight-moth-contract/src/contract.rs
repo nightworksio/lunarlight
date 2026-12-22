@@ -8,10 +8,10 @@ use lunarlight_http::PathTemplate;
 use lunarlight_json::{New, Options, parse};
 use lunarlight_schema::{Model, Schema};
 
-use crate::carrier::Carrier;
+use crate::carrier::{Carrier, token};
 use crate::error::{Error, Kind};
 use crate::keyword::identifiers;
-use crate::operation::{Method, Operation, Refusal, folded, shape};
+use crate::operation::{Method, Operation, Refusal, Success, folded, shape};
 use crate::typed::Types;
 
 /// Where a schema names another type of the contract: the `$defs` of the
@@ -118,7 +118,10 @@ impl Contract {
     /// written in place as an object of one member that is always there, no
     /// two of one member; and [`Kind::Body`] where it reads a body with
     /// `GET`, `HEAD` or `TRACE`, or answers with one to `HEAD` or on `204`
-    /// or `205`. A problem it [`refuses`](Operation::refuses) with is
+    /// or `205`; and [`Kind::Media`] where the content type of a file it
+    /// answers with is not a type and a subtype, or is `application/json`
+    /// or `text/event-stream`. A problem it
+    /// [`refuses`](Operation::refuses) with is
     /// [`Kind::Status`] where its status is not an error's, `4xx` or `5xx`,
     /// [`Kind::Name`] where its code holds no word, and [`Kind::Conflict`]
     /// where its code is written as another's of the contract is, `NOT_FOUND`
@@ -265,6 +268,10 @@ impl Contract {
         {
             return Err(Error::new(Kind::Body, name));
         }
+        let mut files = successes.iter().filter_map(Success::content_type);
+        if let Some(media) = files.find(|media| !filed(media)) {
+            return Err(Error::new(Kind::Media, media));
+        }
         self.refused(operation)?;
         let mut seen: Vec<String> = Vec::new();
         let names = template
@@ -346,6 +353,16 @@ fn model(types: &[(String, String)]) -> Result<Model, Error> {
     Schema::read(&text)
         .and_then(|schema| schema.model())
         .map_err(|error| Error::schema(&named(error.at()), error))
+}
+
+/// Whether `media` is a content type a file is answered with: a type and
+/// a subtype, each a token, so that it is sent as `accept` as it is
+/// written, and neither JSON nor a stream of events, which an operation
+/// answers in a form of its own and `OpenAPI` would read back so.
+fn filed(media: &str) -> bool {
+    let halves = media.split_once('/');
+    halves.is_some_and(|(kind, sub)| token(kind) && token(sub))
+        && !matches!(media, "application/json" | "text/event-stream")
 }
 
 /// The name of the type a place in the document of every type is within,

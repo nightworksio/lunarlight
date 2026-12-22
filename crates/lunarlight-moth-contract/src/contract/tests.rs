@@ -571,3 +571,64 @@ fn a_body_or_an_answer_is_a_list_of_objects_and_of_nothing_else() {
         (Kind::Body, "list".to_owned())
     );
 }
+
+#[test]
+fn a_file_s_content_type_is_a_type_and_a_subtype_and_neither_json_nor_events() {
+    let picture = |media: &str| {
+        Operation::get("show picture", "/notes/{id}/picture").answers_file_of(
+            200,
+            Held::Memory,
+            media,
+        )
+    };
+    for media in [
+        "image/png",
+        "image/*",
+        "text/plain",
+        "application/vnd.notes+json",
+        "application/x-www-form-urlencoded",
+    ] {
+        let contract = notes().with(picture(media)).unwrap();
+        let success = &contract.operations().last().unwrap().successes()[0];
+        assert_eq!(success.content_type(), Some(media));
+    }
+    for media in [
+        "",
+        "png",
+        "image/",
+        "/png",
+        "image/png/large",
+        "image/p ng",
+        "image/png; q=1",
+        "image/png\r\nx-other: 1",
+        "application/json",
+        "Application/JSON",
+        "text/event-stream",
+    ] {
+        assert_eq!(
+            refused(picture(media)),
+            (Kind::Media, media.to_ascii_lowercase()),
+            "{media}"
+        );
+    }
+    // A file of any content type names none.
+    assert!(
+        notes()
+            .with(
+                Operation::get("show picture", "/notes/{id}/picture")
+                    .answers_file(200, Held::Memory)
+            )
+            .is_ok()
+    );
+    // A file is a body, of a content type or of any.
+    assert_eq!(
+        refused(
+            Operation::get("show picture", "/notes/{id}/picture").answers_file_of(
+                204,
+                Held::Memory,
+                "image/png"
+            )
+        ),
+        (Kind::Body, "show picture".to_owned())
+    );
+}

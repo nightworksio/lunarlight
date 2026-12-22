@@ -222,11 +222,12 @@ def _download(
     hint: object,
     credentialed: dict[str, str] | None = None,
     refused: tuple[_enum.Enum, ...] = (),
+    accept: str = "*/*",
 ) -> _typing.Any:
-    """Sends a request whose answer is a file, and answers the file, read
-    whole. `hint` is the type of nothing it reads."""
+    """Sends a request that asks for `accept`, whose answer is a file, and
+    answers the file, read whole. `hint` is the type of nothing it reads."""
     _, answer, answered = _sent(
-        transport, method, target, body, credentialed, refused, "*/*"
+        transport, method, target, body, credentialed, refused, accept
     )
     return Download(_file_name(answered), _header(answered, "content-type"), answer)"#;
 
@@ -823,8 +824,13 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
     } else {
         format!(", refused=({})", named.join(" "))
     };
+    // A file of one content type is asked for; one of any, and each other
+    // answer, as its sender asks where it is told nothing.
+    let accept = call.media().map_or_else(String::new, |media| {
+        format!(", accept={}", literal(Language::Python, media))
+    });
     let call = format!(
-        "{function}(self._transport, {}, {}, {body}, {hint}{credentialed}{refused})",
+        "{function}(self._transport, {}, {}, {body}, {hint}{credentialed}{refused}{accept})",
         literal(Language::Python, operation.method.as_str()),
         target.join(" + "),
     );

@@ -24,6 +24,9 @@
 //!   breaks it, as does a list coming to be one value: it writes and reads
 //!   the other. The type of each item of a list is compared as the type of
 //!   one value is;
+//! - a file of one content type coming to be of another, or of any,
+//!   breaks it, as its caller reads the file as what it was; a file of any
+//!   coming to be of one does not;
 //! - a parameter of the query coming to be required breaks it, whether new
 //!   or given before as one that may be left out; one taken out does not;
 //!   one given once coming to be repeated does not, as one value is a list
@@ -48,7 +51,7 @@ use std::fmt;
 use lunarlight_schema::{Model, Rest, Shape, Struct, Type, What, compare};
 
 use crate::contract::Contract;
-use crate::operation::{Operation, Success, folded};
+use crate::operation::{Form, Operation, Success, folded};
 
 /// Where a change of the contract's credential is.
 const CREDENTIAL: &str = "credential";
@@ -85,6 +88,10 @@ pub enum Change {
     /// An operation answers in another form: JSON read whole, a stream of
     /// events, or a file held in memory or streamed.
     FormChanged,
+    /// An operation answers with a file of another content type, of one
+    /// where it answered with a file of any, or of any where it answered
+    /// with a file of one.
+    ContentTypeChanged,
     /// An operation of one success answers another status on it.
     StatusChanged,
     /// An operation of several successes, or of one where it had several,
@@ -154,6 +161,7 @@ impl Change {
             Self::AnswerRetyped => "answer_retyped",
             Self::AnswerListChanged => "answer_list_changed",
             Self::FormChanged => "form_changed",
+            Self::ContentTypeChanged => "content_type_changed",
             Self::StatusChanged => "status_changed",
             Self::StatusAdded => "status_added",
             Self::StatusRemoved => "status_removed",
@@ -480,6 +488,13 @@ fn on(operation: &Operation, status: u16) -> Option<&Success> {
 fn answered(at: String, was: &Success, now: &Success, push: &mut impl FnMut(String, Change, bool)) {
     if was.form != now.form {
         push(at.clone(), Change::FormChanged, true);
+    }
+    // A caller that was answered a file of one content type reads it as
+    // that one; one that took a file of any takes each.
+    if let (Form::File(_), Form::File(_)) = (was.form, now.form)
+        && was.media != now.media
+    {
+        push(at.clone(), Change::ContentTypeChanged, was.media.is_some());
     }
     match (was.answer(), now.answer()) {
         (None, Some(_)) => push(at, Change::AnswerAdded, false),

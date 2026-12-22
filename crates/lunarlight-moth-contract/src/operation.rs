@@ -6,6 +6,10 @@ use lunarlight_http::PathTemplate;
 
 use crate::typed::{Described, Typed, Types};
 
+/// The content types of a file of any: the bytes of anything, and the
+/// range of every type.
+const ANY: [&str; 2] = ["application/octet-stream", "*/*"];
+
 /// A method an operation is called with: each one `OpenAPI` names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
@@ -197,6 +201,9 @@ pub struct Success {
     /// Whether its body is a list, each item of its type, and not one
     /// value of it.
     pub(crate) listed: bool,
+    /// The content type of the file it answers with, where it answers
+    /// with a file of one: none where the file is of any.
+    pub(crate) media: Option<String>,
 }
 
 impl Success {
@@ -228,6 +235,25 @@ impl Success {
         self.listed
     }
 
+    /// The content type of the file it answers with, in lower case, where
+    /// it answers with a file of one: `image/png`. A file of any content
+    /// type has none, and so does an answer that is no file.
+    #[must_use]
+    pub fn content_type(&self) -> Option<&str> {
+        self.media.as_deref()
+    }
+
+    /// One on `status` of a file a client holds as `held` says, of the
+    /// content type `written` in lower case, or of any where it names the
+    /// bytes of anything or every type.
+    pub(crate) fn file(status: u16, held: Held, written: &str) -> Self {
+        let media = written.to_ascii_lowercase();
+        Self {
+            media: Some(media).filter(|media| !ANY.contains(&media.as_str())),
+            ..Self::new(status, None, Form::File(held))
+        }
+    }
+
     /// One on `status`, of one value of `answer` in `form`, or of nothing
     /// where `answer` is none.
     pub(crate) const fn new(status: u16, answer: Option<String>, form: Form) -> Self {
@@ -236,6 +262,7 @@ impl Success {
             answer,
             form,
             listed: false,
+            media: None,
         }
     }
 
@@ -601,12 +628,31 @@ impl Operation {
         self.succeeding(Success::new(status, answer, Form::Events))
     }
 
-    /// The operation, answering `status` with a file, which each client
-    /// holds as `held` says. A file is its operation's one success, as a
-    /// stream of events is.
+    /// The operation, answering `status` with a file of any content type,
+    /// which each client holds as `held` says. A file is its operation's
+    /// one success, as a stream of events is.
     #[must_use]
     pub fn answers_file(self, status: u16, held: Held) -> Self {
         self.succeeding(Success::new(status, None, Form::File(held)))
+    }
+
+    /// The operation, answering `status` with a file of `content_type`,
+    /// such as `image/png`, which each client asks for and holds as `held`
+    /// says, as [`answers_file`](Self::answers_file) does. A content type
+    /// is written in any case and held in lower case, and
+    /// `application/octet-stream`, the bytes of anything, or `*/*` is a
+    /// file of any content type.
+    ///
+    /// ```
+    /// use lunarlight_moth_contract::{Held, Operation};
+    ///
+    /// let picture = Operation::get("show picture", "/notes/{id}/picture")
+    ///     .answers_file_of(200, Held::Memory, "image/PNG");
+    /// assert_eq!(picture.successes()[0].content_type(), Some("image/png"));
+    /// ```
+    #[must_use]
+    pub fn answers_file_of(self, status: u16, held: Held, content_type: &str) -> Self {
+        self.succeeding(Success::file(status, held, content_type))
     }
 
     /// The operation, succeeding as `success` says, beside the other

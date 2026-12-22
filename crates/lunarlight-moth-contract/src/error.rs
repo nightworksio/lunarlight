@@ -61,11 +61,16 @@ pub enum Kind {
     /// A document of any writer holds more operations, or more parts a
     /// contract does not hold, than one is read with.
     TooLarge,
+    /// The content type of a file is not a type and a subtype as RFC 9110
+    /// writes a media type, without parameters, or is one a contract
+    /// answers in a form of its own, `application/json` or
+    /// `text/event-stream`.
+    Media,
 }
 
 impl Kind {
     /// Every kind, in the order they are declared.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Unrouted,
         Self::Repeated,
         Self::Name,
@@ -83,6 +88,7 @@ impl Kind {
         Self::Header,
         Self::Version,
         Self::TooLarge,
+        Self::Media,
     ];
 
     /// The kind's name, in `snake_case`: what a caller logs and matches on.
@@ -106,6 +112,7 @@ impl Kind {
             Self::Header => "header",
             Self::Version => "version",
             Self::TooLarge => "too_large",
+            Self::Media => "media",
         }
     }
 }
@@ -130,6 +137,7 @@ impl fmt::Display for Kind {
             Self::Header => "the header is not one a credential can be sent in",
             Self::Version => "the document is of no version of OpenAPI that is read",
             Self::TooLarge => "the document holds more than is read",
+            Self::Media => "the content type is not one a file is answered with",
         })
     }
 }

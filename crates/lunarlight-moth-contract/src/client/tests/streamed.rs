@@ -153,6 +153,102 @@ fn each_client_answers_a_file_in_memory_or_hands_it_over_unread() {
     ));
 }
 
+/// The contract of notes, an operation that answers a picture in memory,
+/// and one that streams a document.
+fn picturing() -> Contract {
+    [
+        Operation::get("show picture", "/notes/{id}/picture").answers_file_of(
+            200,
+            Held::Memory,
+            "image/png",
+        ),
+        Operation::get("print note", "/notes/{id}/print").answers_file_of(
+            200,
+            Held::Stream,
+            "application/pdf",
+        ),
+    ]
+    .into_iter()
+    .try_fold(notes(), Contract::with)
+    .unwrap()
+}
+
+#[test]
+fn each_client_asks_for_the_content_type_of_a_file_of_one() {
+    let written = |language: Language| Client::new(language).files(&picturing()).unwrap();
+    for language in [Language::Rust, Language::TypeScript, Language::Php] {
+        let wrong = unread(language, &written(language));
+        assert_eq!(wrong, Vec::<String>::new(), "{}", language.name());
+    }
+    let files = written(Language::Rust);
+    let rust = text(&files, "client.rs");
+    assert!(rust.contains(
+        "pub async fn show_picture(&self, id: &str) -> Result<Download, Error<T::Error>> {"
+    ));
+    assert!(rust.contains("accept: \"image/png\","));
+    assert!(rust.contains("accept: \"application/pdf\","));
+    assert!(rust.contains("accept: \"application/json\","));
+    assert!(!rust.contains("accept: \"*/*\","));
+
+    let files = written(Language::TypeScript);
+    let typescript = text(&files, "client.ts");
+    assert!(typescript.contains("async showPicture(id: string): Promise<Download> {"));
+    assert!(typescript.contains(r#"headers: { accept: "image/png" },"#));
+    assert!(typescript.contains(r#"headers: { accept: "application/pdf" },"#));
+    assert!(!typescript.contains(r#"accept: "*/*""#));
+
+    let files = written(Language::Php);
+    let php = text(&files, "Client.php");
+    assert!(php.contains("public function showPicture(string $id): Download"));
+    assert!(
+        php.contains("$this->transport->send('GET', $_target, ['accept' => 'image/png'], null);")
+    );
+    assert!(php.contains("['accept' => 'application/pdf']"));
+    assert!(!php.contains("'accept' => '*/*'"));
+
+    let files = written(Language::Python);
+    let python = text(&files, "client.py");
+    assert!(python.contains(
+        r#"return _download(self._transport, "GET", "/notes/" + _segment(id) + "/picture", None, None, accept="image/png")"#
+    ));
+    assert!(python.contains(
+        r#"return _open(self._transport, "GET", "/notes/" + _segment(id) + "/print", None, None, accept="application/pdf")"#
+    ));
+    assert!(python.contains(
+        "    refused: tuple[_enum.Enum, ...] = (),\n    accept: str = \"*/*\",\n) -> _typing.Any:\n    \"\"\"Sends a request that asks for `accept`, whose answer is a file, and"
+    ));
+    assert!(python.contains(
+        "    _, answer, answered = _sent(\n        transport, method, target, body, credentialed, refused, accept\n    )\n"
+    ));
+    // An answer that is no file is asked for as its sender asks.
+    assert!(
+        python.contains(
+            "_call(self._transport, \"DELETE\", \"/notes/\" + _segment(id), None, None)\n"
+        )
+    );
+}
+
+#[test]
+fn a_file_of_one_content_type_is_asked_for_with_a_credential_and_its_refusals() {
+    let contract = Contract::new()
+        .guarded_by(Carrier::bearer())
+        .unwrap()
+        .with(
+            Operation::get("show picture", "/pictures/{id}")
+                .answers_file_of(200, Held::Memory, "image/png")
+                .refuses("NOT_DRAWN", 404),
+        )
+        .unwrap();
+    let files = Client::new(Language::Python).files(&contract).unwrap();
+    let python = text(&files, "client.py");
+    assert!(
+        python.contains(
+            r#"None, None, self._credentialed(), refused=(Refusal.NOT_DRAWN,), accept="image/png")"#
+        ),
+        "{python}"
+    );
+}
+
 #[test]
 fn a_client_of_a_file_in_memory_alone_writes_the_file_and_how_its_name_is_read() {
     let contract = Contract::new()

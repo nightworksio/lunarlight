@@ -773,10 +773,9 @@ fn a_stream_or_a_file_beside_another_success_leaves_its_operation_out() {
 }
 
 #[test]
-fn an_answer_of_no_media_type_read_or_of_no_schema_leaves_its_operation_out() {
+fn an_answer_of_json_or_of_events_that_has_no_schema_leaves_its_operation_out() {
     let content = "/paths/~1notes/get/responses/200/content";
     for (written, at) in [
-        (r#"{"text/plain": {}}"#, content.to_owned()),
         (
             r#"{"application/json": {}}"#,
             format!("{content}/application~1json"),

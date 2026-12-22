@@ -19,9 +19,12 @@
 //!   `operationId`, or made from its method and its path where it has
 //!   none of its own. Its parameters are those of its path item and its
 //!   own, of the path and of the query, each a text or texts repeated. Its
-//!   body and its answers are those of `application/json`, a stream of
-//!   `text/event-stream`, or a file of `application/octet-stream`; a
-//!   schema written in place is a type named after the operation. A body
+//!   body and its answers are those of `application/json`, or a stream
+//!   of `text/event-stream`; a schema written in place is a type named
+//!   after the operation. An answer of neither is a file of the content
+//!   type its media type names, `image/png` or `text/plain`, held in
+//!   memory, or streamed where it says `x-streamed`; a body of neither
+//!   leaves its operation out. A body
 //!   or an answer of `application/json` whose schema is an `array` with
 //!   `items`, written in place or as a component it names, is a list, and
 //!   its `items` the type of each item: a route that lists is kept. A
