@@ -128,9 +128,10 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   `keepComment` keeps a comment `On` an issue or a pull request up to date:
   the first that its author, the caller's own account, wrote and that
   carries its marker, as an HTML comment, is edited in place or left as it
-  is, and one is made where none is within the listing's limits. Anyone who
-  may comment may write the marker too, so a comment of anyone else is
-  passed over and never edited.
+  is, and one is made where none is and the listing was read whole, else it
+  is `too_long`. Anyone who may comment may write the marker too, so a
+  comment of anyone else is passed over and never edited. A `Keeping` keeps
+  a pull request of a branch alike, through the pull requests' family.
 - A repository lists its `Tag`s and reads one, an annotated tag followed
   through each tag object to its commit by a `Tagging`; lists and reads its
   `Milestone`s, a due date written `YYYY-MM-DD`; lists GitHub's and

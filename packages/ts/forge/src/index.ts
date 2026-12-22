@@ -45,8 +45,9 @@
  *   protection and its rulesets together, each check once; and {@link Repository.keepComment}
  *   keeps a comment {@link On} an issue or a pull request up to date: the first that carries its
  *   marker, as an HTML comment, is edited in place or left as it is, and one is made where none is
- *   within the listing's limits. {@link Keeping.by} takes only a comment the caller's own account
- *   wrote, as anyone who may comment may write the marker too.
+ *   and the listing was read whole. A {@link Keeping} takes only an item the caller's own account
+ *   wrote, as anyone who may comment may write the marker too, and keeps a pull request of a branch
+ *   as well, through the pull requests' family.
  * - A repository lists and reads its {@link Tag}s, an annotated one followed to its commit by a
  *   {@link Tagging}, and its {@link Milestone}s; lists GitHub's and GitLab's {@link Deployment}s
  *   and a GitHub deployment's {@link DeploymentStatus}es, each state read into one

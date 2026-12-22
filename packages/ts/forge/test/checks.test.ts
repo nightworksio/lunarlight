@@ -7,12 +7,15 @@ import {
     Check,
     type CheckState,
     type Forge,
+    ForgeError,
     type HttpResponse,
     Kept,
+    Limits,
     Listed,
     On,
     Required,
 } from '../src/index.ts';
+import { driven } from '../../tools/flows.ts';
 import { kindOf } from './thrown.ts';
 
 /** A response of `status` and `body`. */
@@ -191,7 +194,7 @@ describe('what CI said', () => {
             .keepComment(On.issue(1), 'bot', 'r', 't')
             .run(answering('[]', '{"id":1,"body":"t","created_at":"2026-01-01T00:00:00Z"}'));
         expect(kept).toBeInstanceOf(Kept);
-        expect([kept?.name(), kept?.comment().id()]).toEqual(['made', 1]);
+        expect([kept?.name(), kept?.item().id()]).toEqual(['made', 1]);
     });
 
     test('many required checks are read in time linear in their count', async () => {
@@ -246,6 +249,43 @@ describe('what CI said', () => {
                 author,
             ).toBe('bad_name');
         }
+    });
+});
+
+describe('a kept comment', () => {
+    const hub = (id: number, login: string, body: string): string =>
+        JSON.stringify({ id, body, user: { login }, created_at: '2026-01-01T00:00:00Z' });
+    const asked = (limits: Limits, ...bodies: string[]): [string[], unknown] => {
+        const flow = Api.github()
+            .limits(limits)
+            .repository('a/b')
+            .keepComment(On.issue(1), 'bot', 'r', 'new');
+        const { sent, came } = driven(flow, bodies.map((body) => response(200, body)).values());
+        const urls = sent.map((request) => `${request.method} ${request.url.expose()}`);
+        return [urls, came !== undefined && 'found' in came ? came.found : came?.failed];
+    };
+
+    test('found on a page reads no page after it', () => {
+        const one = new Limits().page(1);
+        const ours = `[${hub(1, 'bot', 'old\n\n<!-- r -->')}]`;
+        const [urls, found] = asked(one, ours, hub(1, 'bot', 'new\n\n<!-- r -->'));
+        expect(urls).toEqual([
+            'GET https://api.github.com/repos/a/b/issues/1/comments?per_page=1',
+            'PATCH https://api.github.com/repos/a/b/issues/comments/1',
+        ]);
+        expect((found as Kept<unknown>).name()).toBe('edited');
+        const [later, edited] = asked(one, `[${hub(1, 'x', 'x')}]`, ours, hub(1, 'bot', 'new'));
+        expect(later[1]).toBe(
+            'GET https://api.github.com/repos/a/b/issues/1/comments?per_page=1&page=2',
+        );
+        expect((edited as Kept<unknown>).name()).toBe('edited');
+    });
+
+    test('is not made past the most a listing reads', () => {
+        const [urls, refused] = asked(new Limits().page(1).pages(1), `[${hub(1, 'x', 'x')}]`);
+        expect(urls).toHaveLength(1);
+        expect(refused).toBeInstanceOf(ForgeError);
+        expect((refused as ForgeError).kind).toBe('too_long');
     });
 });
 

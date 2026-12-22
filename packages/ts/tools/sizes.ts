@@ -136,8 +136,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // made held to the names git gives a branch. Raised for a check's fields taken as one, a
     // branch rule read by itself and a tree's path read as its forge writes it. Raised for a branch
     // removed and moved, and a refusal that says whether it may pass later and the file it names.
-    // Raised for a pull request edited and closed.
-    forge: 31_500,
+    // Raised for a pull request edited and closed, and one way of keeping a comment or a pull
+    // request, which stops at the page it finds it on.
+    forge: 32_000,
     // The building blocks of the families' packages, each an entry a family imports alone for what
     // it needs. Built alone, each holds what it re-exports of the core, which the families share
     // with `forge` in a bundle, and the error the core refuses with, near 2,100 of it, is in each.
@@ -150,8 +151,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The requests below a repository or an owner, a body written as the Rust crate writes it, and
     // a number or a name put into a path or a query, with where the CI variables are, which brings
     // the reader of a variable. Raised near 10 for the Base64 a file's content is read by, which
-    // is `encoding`'s.
-    'forge/family/ask': 4_200,
+    // is `encoding`'s, and for a kept item's marker.
+    'forge/family/ask': 4_300,
     // A file's path taken as the core takes it, what asks for a file's bytes alone, and a commit of
     // files written as the core writes one: a change checked, its one request where a forge takes
     // it whole, a blob made, and what a forge answers it made, and a branch to be made held to the

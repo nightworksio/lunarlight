@@ -27,7 +27,7 @@ import {
 import { Acting, Create, Get } from './flow.ts';
 import { Comment, Commit, Issue, Release } from './items.ts';
 import { PullRequest } from './pull.ts';
-import { Keeping, type On, commentsAt } from './keep.ts';
+import { Keeping, type On, commentsAt, keptComment, markerOf } from './keep.ts';
 import { Listing } from './listing.ts';
 import { type Milestone, milestone, milestones } from './milestone.ts';
 import { type Package, projectPackages } from './package.ts';
@@ -45,7 +45,7 @@ import {
     variables,
 } from './variable.ts';
 import { vulnerabilities } from './vulnerabilities.ts';
-import { blank, branchNamed, escaped, marked, numbered, queried, segment } from './names.ts';
+import { blank, branchNamed, escaped, numbered, queried, segment } from './names.ts';
 
 /** What a GitLab merge request's title of a draft starts with, which is how one is opened as a draft. */
 const GITLAB_DRAFT = 'Draft: ';
@@ -574,25 +574,24 @@ export class Repository {
     /**
      * The flow that keeps the comment `marker` names on what it is `on` up to date with `text`,
      * which is written with the marker after it, as the account `author`: the one whose token the
-     * flow is run with, and the only one whose comment it edits.
+     * flow is run with, and the only one whose comment it edits. The comments are listed oldest
+     * first.
      *
      * @throws {ForgeError} `empty` where `text` is blank, and `bad_name` where the number is not a
      *   whole number of none or more, or is larger than {@link MOST_NUMBER}, the author is blank,
      *   or the marker is blank, longer than {@link MOST_NAME}, on more than one line, holds `--`,
      *   `<` or `>`, or starts or ends with `-`
      */
-    keepComment(on: On, author: string, marker: string, text: string): Keeping {
+    keepComment(on: On, author: string, marker: string, text: string): Keeping<Comment> {
         if (blank(text)) {
             throw new ForgeError('empty');
         }
         const number = numbered(on.number);
-        if (blank(author) || !marked(marker)) {
-            throw new ForgeError('bad_name');
-        }
+        const line = markerOf(author, marker);
         const tail = commentsAt(this.forge(), on, number, String(this.#size()));
-        const line = `<!-- ${marker} -->`;
         const list = new Listing(this.#api, this.#url + tail, (at, body) => Comment.page(at, body));
-        return new Keeping(this, on, author, line, `${text}\n\n${line}`, list);
+        const body = `${text}\n\n${line}`;
+        return new Keeping(this, list, author, line, body, keptComment(this, on, body));
     }
 
     /**

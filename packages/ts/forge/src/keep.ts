@@ -1,5 +1,5 @@
-// A comment kept up to date: found by a marker it carries, edited in place, or made where there is
-// none.
+// A comment or a pull request kept up to date: found by a marker it carries, edited in place, or
+// made where there is none.
 
 import { lower } from '@nightworksio/lunarlight-bytes';
 import {
@@ -14,9 +14,11 @@ import {
 import type { Forge } from './forge.ts';
 import type { Repository } from './repository.ts';
 import { checked } from './answer.ts';
+import { ForgeError } from './error.ts';
 import { bodyOf } from './body.ts';
 import { Comment } from './items.ts';
 import type { Listing } from './listing.ts';
+import { blank, marked } from './names.ts';
 
 /** What a kept comment is on: an issue, or a pull request, GitLab's merge request, by its number. */
 export class On {
@@ -57,26 +59,25 @@ export function commentsAt(forge: Forge, on: On, number: string, size: string): 
 }
 
 /**
- * What was done to a kept comment: `made` where no comment carried the marker, `edited` where one
- * did and was edited to the text, `unchanged` where it held the text already and was left as it
- * was.
+ * What was done to a kept item: `made` where no item carried the marker, `edited` where one did
+ * and was edited to the text, `unchanged` where it held the text already and was left as it was.
  */
 export type KeptAs = 'made' | 'edited' | 'unchanged';
 
-/** What keeping a comment came to: the comment, and what was done to it. */
-export class Kept {
+/** What keeping an item came to: the item, a comment or a pull request, and what was done to it. */
+export class Kept<T> {
     readonly #name: KeptAs;
-    readonly #comment: Comment;
+    readonly #item: T;
 
     /** @internal */
-    constructor(name: KeptAs, comment: Comment) {
+    constructor(name: KeptAs, item: T) {
         this.#name = name;
-        this.#comment = comment;
+        this.#item = item;
     }
 
-    /** The comment, as it is now. */
-    comment(): Comment {
-        return this.#comment;
+    /** The item, as it is now. */
+    item(): T {
+        return this.#item;
     }
 
     /** What was done, as each language writes it. */
@@ -85,45 +86,77 @@ export class Kept {
     }
 }
 
-/** Where the flow of a kept comment stands. */
+/**
+ * What the flow that keeps an item reads of one it looks at: its id, the login of its author, its
+ * text, where it has one, and whether the rest of it, a pull request's title and base, is as it is
+ * kept.
+ *
+ * @internal
+ */
+export interface Seen {
+    readonly id: number;
+    readonly author: string | undefined;
+    readonly text: string | undefined;
+    readonly rest: boolean;
+}
+
+/**
+ * How an item is kept: what the flow reads of one, how it reads one written, the request that
+ * writes it, to the one of `id` where it edits one and as a new one where it does not, and whether
+ * another's item stops one being made, as another's open pull request of a branch does.
+ *
+ * @internal
+ */
+export interface Keepable<T> {
+    seen(item: T): Seen;
+    read(forge: Forge, body: string): T;
+    write(id: number | undefined): HttpRequest;
+    readonly conflicts: boolean;
+}
+
+/** Where the flow of a kept item stands. */
 type Stage = 'listing' | 'editing' | 'making';
 
 /**
- * The flow that keeps a comment on an issue or a pull request up to date: the first, oldest first,
- * that its author wrote and that carries its marker is edited to its text, or left as it is where
- * it holds it already, and where none does within the limits its comments are listed within, one
- * is made. It finds nothing where the forge has no such issue, pull request or repository, or shows
- * none to the token.
+ * The flow that keeps an item up to date by a marker it carries: a comment on an issue or a pull
+ * request, or a pull request of a branch. The first, in the order the forge lists them, that its
+ * author wrote and that carries its marker is edited to its text, or left as it is where it holds
+ * it already, and the listing is read no further; where none does, one is made. It finds nothing
+ * where the forge has no such issue, pull request or repository, or shows none to the token.
  *
  * The marker is written at the end of the text, on a line of its own, as an HTML comment, which the
- * forges show nothing of. Anyone who may comment may write it too, so only a comment of the account
- * the flow is told writes it, its login in any ASCII case, is taken for it: a marker in anyone
- * else's is passed over, and their comment is never edited.
+ * forges show nothing of. Anyone who may comment or open a pull request may write it too, so only
+ * an item of the account the flow is told writes it, its login in any ASCII case, is taken for it:
+ * a marker in anyone else's is passed over, and their item is never edited.
+ *
+ * Where the listing stops at the most items or pages its limits read, none is made, as the one
+ * kept may be past them: that is `too_long`. A pull request is not made where another of its branch
+ * is open, which the forge would refuse: that is `conflict`, and the other is left as it is.
  */
-export class Keeping implements Flow<Kept | undefined> {
+export class Keeping<T> implements Flow<Kept<T> | undefined> {
     readonly #repository: Repository;
-    readonly #on: On;
+    readonly #list: Listing<T>;
     readonly #author: string;
     readonly #marker: string;
     readonly #body: string;
-    readonly #list: Listing<Comment>;
+    readonly #keepable: Keepable<T>;
     #stage: Stage = 'listing';
 
     /** @internal */
     constructor(
         repository: Repository,
-        on: On,
+        list: Listing<T>,
         author: string,
         marker: string,
         body: string,
-        list: Listing<Comment>,
+        keepable: Keepable<T>,
     ) {
         this.#repository = repository;
-        this.#on = on;
+        this.#list = list;
         this.#author = author;
         this.#marker = marker;
         this.#body = body;
-        this.#list = list;
+        this.#keepable = keepable;
     }
 
     start(): HttpRequest {
@@ -132,13 +165,15 @@ export class Keeping implements Flow<Kept | undefined> {
     }
 
     /**
-     * @throws {ForgeError} where the forge refuses a page of comments or the comment written, or
-     *   answers what is too long, not a listing or not a comment
+     * @throws {ForgeError} `too_long` where none is kept within the most items or pages the listing
+     *   reads; `conflict` where a pull request would be made where another of its branch is open;
+     *   and where the forge refuses a page or the item written, or answers what is too long, not a
+     *   listing or not the item
      */
-    answer(response: HttpResponse): Step<Kept | undefined> {
+    answer(response: HttpResponse): Step<Kept<T> | undefined> {
         const forge = this.#repository.forge();
         if (this.#stage !== 'listing') {
-            const written = Comment.one(forge, checked(forge, response));
+            const written = this.#keepable.read(forge, checked(forge, response));
             return {
                 act: 'done',
                 found: new Kept(this.#stage === 'editing' ? 'edited' : 'made', written),
@@ -146,54 +181,104 @@ export class Keeping implements Flow<Kept | undefined> {
         }
         const step = this.#list.answer(response);
         if (step.act === 'send') {
-            return step;
+            return this.#kept(this.#list.soFar()) ?? step;
         }
-        if (step.found === undefined) {
+        const listed = step.found;
+        if (listed === undefined) {
             return { act: 'done', found: undefined };
         }
-        const kept = step.found.items().find((comment) => this.#holds(comment));
-        if (kept?.body() === this.#body) {
-            return { act: 'done', found: new Kept('unchanged', kept) };
+        const kept = this.#kept(listed.items());
+        if (kept !== undefined) {
+            return kept;
         }
-        this.#stage = kept === undefined ? 'making' : 'editing';
-        return { act: 'send', request: this.#write(kept?.id()) };
+        if (!listed.whole()) {
+            throw new ForgeError('too_long');
+        }
+        if (this.#keepable.conflicts && listed.items().length > 0) {
+            throw new ForgeError('conflict');
+        }
+        this.#stage = 'making';
+        return { act: 'send', request: this.#keepable.write(undefined) };
     }
 
-    run(send: Send): Promise<Kept | undefined> {
+    run(send: Send): Promise<Kept<T> | undefined> {
         return run(this, send);
     }
 
     /**
-     * Whether `comment` is the one kept. A login is compared in any ASCII case: each forge reads it
-     * so, and may answer it in a case other than the caller wrote, which would have a comment made
-     * anew on every run.
+     * The step where one of `items` is the item kept: done where it holds what it is kept as
+     * already, else the request that edits it; and none where none of them is it.
      */
-    #holds(comment: Comment): boolean {
-        const login = comment.author()?.login();
-        return (
-            login !== undefined &&
-            lower(login) === lower(this.#author) &&
-            comment.body().includes(this.#marker)
-        );
+    #kept(items: readonly T[]): Step<Kept<T> | undefined> | undefined {
+        const kept = items.find((item) => this.#holds(this.#keepable.seen(item)));
+        if (kept === undefined) {
+            return undefined;
+        }
+        const seen = this.#keepable.seen(kept);
+        if (seen.text === this.#body && seen.rest) {
+            return { act: 'done', found: new Kept('unchanged', kept) };
+        }
+        this.#stage = 'editing';
+        return { act: 'send', request: this.#keepable.write(seen.id) };
     }
 
     /**
-     * The request that writes the text: to the comment `id` where it edits one, and as a new
-     * comment where it does not.
+     * Whether what was `seen` of an item is the one kept. A login is compared in any ASCII case:
+     * each forge reads it so, and may answer it in a case other than the caller wrote, which would
+     * have an item made anew on every run.
      */
-    #write(id: number | undefined): HttpRequest {
-        const number = String(this.#on.number);
-        const notes = `${this.#on.pull ? '/merge_requests/' : '/issues/'}${number}/notes`;
-        let method: 'POST' | 'PUT' | 'PATCH' = 'POST';
-        let tail = `/issues/${number}/comments`;
-        if (this.#repository.forge() === 'gitlab') {
-            [method, tail] = id === undefined ? ['POST', notes] : ['PUT', `${notes}/${String(id)}`];
-        } else if (id !== undefined) {
-            [method, tail] = ['PATCH', `/issues/comments/${String(id)}`];
-        }
-        const repository = this.#repository;
-        return repository
-            .api()
-            .request(method, repository.url() + tail, bodyOf({ body: this.#body }));
+    #holds(seen: Seen): boolean {
+        return (
+            seen.author !== undefined &&
+            lower(seen.author) === lower(this.#author) &&
+            seen.text?.includes(this.#marker) === true
+        );
     }
+}
+
+/**
+ * How a comment on what it is `on` is kept as `body` in `repository`: the request that writes the
+ * text to the comment `id` where it edits one, and as a new comment where it does not.
+ *
+ * @internal
+ */
+export function keptComment(repository: Repository, on: On, body: string): Keepable<Comment> {
+    return {
+        seen: (comment) => ({
+            id: comment.id(),
+            author: comment.author()?.login(),
+            text: comment.body(),
+            rest: true,
+        }),
+        read: (forge, written) => Comment.one(forge, written),
+        write: (id) => {
+            const number = String(on.number);
+            const notes = `${on.pull ? '/merge_requests/' : '/issues/'}${number}/notes`;
+            let method: 'POST' | 'PUT' | 'PATCH' = 'POST';
+            let tail = `/issues/${number}/comments`;
+            if (repository.forge() === 'gitlab') {
+                [method, tail] =
+                    id === undefined ? ['POST', notes] : ['PUT', `${notes}/${String(id)}`];
+            } else if (id !== undefined) {
+                [method, tail] = ['PATCH', `/issues/comments/${String(id)}`];
+            }
+            return repository.api().request(method, repository.url() + tail, bodyOf({ body }));
+        },
+        conflicts: false,
+    };
+}
+
+/**
+ * `marker` as it is written, an HTML comment, where `author` and it may be held to.
+ *
+ * @throws {ForgeError} `bad_name` where `author` is blank, or `marker` is blank, longer than is
+ *   read, on more than one line, holds `--`, `<` or `>`, or starts or ends with `-`
+ *
+ * @internal
+ */
+export function markerOf(author: string, marker: string): string {
+    if (blank(author) || !marked(marker)) {
+        throw new ForgeError('bad_name');
+    }
+    return `<!-- ${marker} -->`;
 }

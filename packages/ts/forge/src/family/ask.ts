@@ -11,7 +11,9 @@
  * the core does, `blank` tells a text of white space alone and `marked` a marker an HTML comment
  * may hold, and `fullSha` tells a commit's full id, which a write that names a head is held to;
  * `commentsAt` is where the comments on an issue or a pull request are listed, and `variablesAt`
- * and `variableAt` where a repository's CI variables are, as the core writes them.
+ * and `variableAt` where a repository's CI variables are, as the core writes them. `markerOf`
+ * writes a kept item's marker, and a `Keepable` says how a `Keeping` keeps an item, from what it
+ * has `Seen` of one.
  */
 
 import { type HttpRequest, replacing } from '@nightworksio/lunarlight-http';
@@ -25,7 +27,7 @@ export { bodyOf, type Members as SentMembers, type Sent } from '../body.ts';
 export { fullSha } from '../branch.ts';
 export { sealed } from '../files.ts';
 export { githubAlone } from '../forge.ts';
-export { commentsAt } from '../keep.ts';
+export { type Keepable, type Seen, commentsAt, markerOf } from '../keep.ts';
 export { blank, escaped, marked, numbered, queried, segment } from '../names.ts';
 export { variableAt, variablesAt } from '../variable.ts';
 

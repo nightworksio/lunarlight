@@ -671,6 +671,16 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         return Base.new(this.#api.base(), 'allowed').holds(url);
     }
 
+    /**
+     * The items the pages read so far list, for a flow that looks at each page as it comes and
+     * stops at what it looks for, without reading the rest.
+     *
+     * @internal
+     */
+    soFar(): readonly T[] {
+        return this.#found;
+    }
+
     /** What was found, whole where it is every item the forge lists. */
     #done(whole: boolean): Listed<T> {
         const most = this.#api.readWithin().mostItems();

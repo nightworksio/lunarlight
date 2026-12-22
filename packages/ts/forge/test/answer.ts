@@ -866,7 +866,7 @@ export function written(found: unknown, known: Known = []): unknown {
         return { checks: found.checks(), pipeline: found.pipeline() };
     }
     if (found instanceof Kept) {
-        return { kept: found.name(), comment: written(found.comment(), known) };
+        return { kept: found.name(), comment: written(found.item(), known) };
     }
     if (found instanceof Comment) {
         return {
