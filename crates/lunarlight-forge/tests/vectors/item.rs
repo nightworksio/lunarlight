@@ -1,8 +1,7 @@
 //! An item written as JSON, as the vectors write it.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use lunarlight_encoding::encode_base64;
 use lunarlight_forge::{
     Account, Branch, Check, Comment, Commit, Committed, Entry, File, Issue, Kept, Person,
     PullRequest, Release, Required,
@@ -12,7 +11,7 @@ use serde_json::{Value as Json, json};
 pub(crate) fn file(file: &File) -> Json {
     json!({
         "path": file.path(), "sha": file.sha(), "revision": file.revision().as_str(),
-        "base64": STANDARD.encode(file.content()),
+        "base64": encode_base64(file.content()),
     })
 }
 

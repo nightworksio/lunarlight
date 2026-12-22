@@ -897,10 +897,10 @@ dependencies = [
 name = "lunarlight-forge"
 version = "0.0.0"
 dependencies = [
- "base64",
  "jiff",
  "lunarlight-clock",
  "lunarlight-crypto",
+ "lunarlight-encoding",
  "lunarlight-gitconfig",
  "lunarlight-http",
  "lunarlight-json",

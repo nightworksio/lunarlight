@@ -9,10 +9,9 @@
 //! which keeps no secrets apart from its variables, keeps one as a masked
 //! variable.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use lunarlight_crypto::BoxPublicKey;
+use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use lunarlight_secret::Secret;
 use serde::Deserialize;
@@ -120,9 +119,7 @@ struct HubSecrets {
 /// a sealed box's public key.
 fn key(_: Forge, body: &[u8]) -> Result<Option<SecretKey>, Error> {
     let read: HubKey = json(body)?;
-    let bytes = STANDARD
-        .decode(read.key)
-        .map_err(|_| Error::new(Kind::Malformed))?;
+    let bytes = decode_base64(&read.key).ok_or_else(|| Error::new(Kind::Malformed))?;
     let key = BoxPublicKey::new(&bytes).map_err(|_| Error::new(Kind::Malformed))?;
     Ok(Some(SecretKey {
         key_id: read.key_id,
@@ -273,7 +270,7 @@ impl Repository {
         if key_id.is_empty() || sealed.is_empty() {
             return Err(Error::new(Kind::Empty));
         }
-        let body = json!({ "encrypted_value": STANDARD.encode(sealed), "key_id": key_id });
+        let body = json!({ "encrypted_value": encode_base64(sealed), "key_id": key_id });
         let request = self.sealed(Method::Put, &tail, &body);
         Ok(Acting::new(Forge::GitHub, request))
     }

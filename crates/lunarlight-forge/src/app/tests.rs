@@ -1,9 +1,8 @@
 use std::future::Future;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use lunarlight_crypto::{CryptoError, PrivateKey, SharedKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_encoding::{decode_base64, decode_base64url};
 use lunarlight_testkit::FakeRandom;
 use serde_json::{Value, json};
 
@@ -26,13 +25,13 @@ fn now<F: Future>(future: F) -> F::Output {
 }
 
 fn key() -> PrivateKey {
-    PrivateKey::from_pkcs1(&Secret::new(STANDARD.decode(KEY).unwrap())).unwrap()
+    PrivateKey::from_pkcs1(&Secret::new(decode_base64(KEY).unwrap())).unwrap()
 }
 
 /// The claims the signing input `input` holds.
 fn claims_of(input: &str) -> Value {
     let (_, claims) = input.split_once('.').unwrap();
-    serde_json::from_slice(&URL_SAFE_NO_PAD.decode(claims).unwrap()).unwrap()
+    serde_json::from_slice(&decode_base64url(claims).unwrap()).unwrap()
 }
 
 /// GitHub's API, carrying the app's JWT.
@@ -50,11 +49,11 @@ fn an_app_asserts_itself_with_an_rs256_jwt_issued_a_minute_back_for_nine_minutes
     let input = App::new("Iv23liABCDEF").signing_input(now).unwrap();
     let (header, claims) = input.split_once('.').unwrap();
     assert_eq!(
-        URL_SAFE_NO_PAD.decode(header).unwrap(),
+        decode_base64url(header).unwrap(),
         br#"{"alg":"RS256","typ":"JWT"}"#
     );
     assert_eq!(
-        String::from_utf8(URL_SAFE_NO_PAD.decode(claims).unwrap()).unwrap(),
+        String::from_utf8(decode_base64url(claims).unwrap()).unwrap(),
         format!(
             r#"{{"iat":{},"exp":{},"iss":"Iv23liABCDEF"}}"#,
             now.as_second() - 60,

@@ -15,12 +15,12 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# A file's content, which every forge reads and writes as base64.
-base64.workspace = true
 # The whole second an app's JWT is signed at, as every JWT here counts it.
 lunarlight-clock.workspace = true
 # An app's JWT, signed through the port and written as JWS writes it.
 lunarlight-crypto.workspace = true
+# A file's content, which every forge reads and writes as base64.
+lunarlight-encoding.workspace = true
 # The forge asked, as every component names a forge.
 lunarlight-gitconfig.workspace = true
 # The times a forge writes when an issue, a pull request, a commit or a

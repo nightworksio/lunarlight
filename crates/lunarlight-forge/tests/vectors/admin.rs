@@ -57,8 +57,7 @@
 //!   asked again by `validators` as `relisted` asks a listing, each written
 //!   by its path.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_forge::{
     AccessLevel, ActionsPermissions, ActionsSecret, AllowedActions, AppInfo, Error, Hook,
     HookConfig, HookEvent, Integration, Membership, NamespaceKind, NewHook, OwnedRepository, Owner,
@@ -201,14 +200,14 @@ fn apps_and_secrets(
             "user_installations" => listed(api.user_installations()?, installation),
             "app_by_slug" => got(api.app(&input::<String>(name, value))?, app),
             "secret_key" => got(repository.secret_key()?, |found| {
-                let key = STANDARD.encode(found.key().as_bytes());
+                let key = encode_base64(found.key().as_bytes());
                 json!({ "key_id": found.key_id(), "key": key })
             }),
             "secret" => got(repository.secret(&input::<String>(name, value))?, secret),
             "secrets" => listed(repository.secrets()?, secret),
             "put_sealed_secret" => {
                 let sealing: Sealing = input(name, value);
-                let bytes = STANDARD.decode(&sealing.sealed).unwrap();
+                let bytes = decode_base64(&sealing.sealed).unwrap();
                 acted(repository.put_sealed_secret(&sealing.name, &sealing.key_id, &bytes)?)
             }
             "put_secret" => {

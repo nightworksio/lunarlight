@@ -26,16 +26,16 @@ fn the_key_a_github_secret_is_sealed_to_is_read() {
         first(github().secret_key().unwrap()).url.expose().as_str(),
         "https://api.github.com/repos/a/b/actions/secrets/public-key"
     );
-    let key = STANDARD.encode([7; 32]);
+    let key = encode_base64(&[7; 32]);
     let body = json!({ "key_id": "568250167242549743", "key": key }).to_string();
     let read = answered(github().secret_key().unwrap(), 200, &body);
     let read = read.unwrap().unwrap();
     assert_eq!(read.key_id(), "568250167242549743");
     assert_eq!(read.key(), &BoxPublicKey::from([7; 32]));
     for refused in [
-        json!({ "key_id": "1", "key": STANDARD.encode([7; 31]) }).to_string(),
+        json!({ "key_id": "1", "key": encode_base64(&[7; 31]) }).to_string(),
         json!({ "key_id": "1", "key": "not base64!" }).to_string(),
-        json!({ "key": STANDARD.encode([7; 32]) }).to_string(),
+        json!({ "key": encode_base64(&[7; 32]) }).to_string(),
     ] {
         let error = answered(github().secret_key().unwrap(), 200, &refused).unwrap_err();
         assert_eq!(error.reason(), Kind::Malformed, "{refused}");

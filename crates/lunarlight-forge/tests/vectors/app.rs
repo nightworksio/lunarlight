@@ -1,10 +1,9 @@
 //! The `app/…` cases: a GitHub App's JWT, and the calls it makes.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use lunarlight_crypto::{PrivateKey, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_encoding::decode_base64;
 use lunarlight_forge::{Api, App, Error, Installation, InstallationToken, Installed, Narrowing};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::FakeRandom;
@@ -107,7 +106,7 @@ pub(crate) fn jwt(input: Input) -> Result<Json, Error> {
         app = app.lasting(std::time::Duration::from_secs(lasts));
     }
     let at: Timestamp = input.at.unwrap().parse().unwrap();
-    let der = STANDARD.decode(input.key.unwrap().pkcs1).unwrap();
+    let der = decode_base64(&input.key.unwrap().pkcs1).unwrap();
     let key = PrivateKey::from_pkcs1(&Secret::new(der)).unwrap();
     let signer = RustCrypto::new(FakeRandom::seeded(7));
     let signing_input = app.signing_input(at)?;

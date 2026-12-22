@@ -12,8 +12,7 @@
 
 use std::fmt;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_http::{
     Flow, Method, Request, Response, Step, TooLong, Validators, encode_segment, is_segment_value,
     status,
@@ -323,7 +322,7 @@ pub(crate) fn path_segments(path: &str) -> String {
 
 /// `bytes` as the base64 every forge takes a file's content in.
 fn encoded(bytes: &[u8]) -> String {
-    STANDARD.encode(bytes)
+    encode_base64(bytes)
 }
 
 /// The bytes `text` holds as base64, which GitHub breaks into lines.
@@ -333,9 +332,7 @@ fn encoded(bytes: &[u8]) -> String {
 /// [`Kind::Malformed`] where it is not base64.
 fn decoded(text: &str) -> Result<Vec<u8>, Error> {
     let joined: String = text.chars().filter(|c| !matches!(c, '\n' | '\r')).collect();
-    STANDARD
-        .decode(joined)
-        .map_err(|_| Error::new(Kind::Malformed))
+    decode_base64(&joined).ok_or_else(|| Error::new(Kind::Malformed))
 }
 
 /// `content`, whose length the forge said was `size`.

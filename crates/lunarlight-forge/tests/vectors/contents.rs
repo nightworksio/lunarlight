@@ -344,11 +344,10 @@ fn sized(found: &Entry) -> Json {
 }
 
 fn raw(read: &RawRead) -> Json {
-    use base64::Engine as _;
     match read {
         RawRead::Unchanged => json!("unchanged"),
         RawRead::Read(raw) => json!({
-            "base64": base64::engine::general_purpose::STANDARD.encode(raw.content()),
+            "base64": lunarlight_encoding::encode_base64(raw.content()),
             "etag": raw.etag(),
         }),
     }

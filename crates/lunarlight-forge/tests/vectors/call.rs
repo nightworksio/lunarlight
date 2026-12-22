@@ -8,9 +8,8 @@
 //! [`listed`], [`got`], [`made`] and [`acted`], and [`polled`] for a
 //! listing a poll reads back.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use lunarlight_encoding::decode_base64;
 use lunarlight_forge::{
     Change, Commit, Cursor, Error, Flow, Issue, Judged, Keeping, List, Listed, NewIssue, NewPull,
     NewRelease, On, Pollable, Polled, PullRequest, Release, Repository, Revision, Step, Which,
@@ -133,7 +132,7 @@ impl Changed {
     fn bytes(&self) -> Vec<u8> {
         match (&self.content, &self.base64) {
             (Some(text), _) => text.clone().into_bytes(),
-            (None, Some(text)) => STANDARD.decode(text).unwrap(),
+            (None, Some(text)) => decode_base64(text).unwrap(),
             (None, None) => Vec::new(),
         }
     }
