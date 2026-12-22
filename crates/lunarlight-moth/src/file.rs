@@ -1,24 +1,29 @@
 //! A file: bytes answered with what they are, the name a browser saves
-//! them under, and the part of them a request asked for.
+//! them under, the version they are, and the part of them a request asked
+//! for.
 
-use std::convert::Infallible;
+mod asked;
+mod date;
+mod tag;
+
 use std::fmt;
-use std::sync::Arc;
+use std::time::SystemTime;
 
 use http::header::{
-    ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, IF_RANGE,
-    RANGE, X_CONTENT_TYPE_OPTIONS,
+    ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, ETAG,
+    LAST_MODIFIED, X_CONTENT_TYPE_OPTIONS,
 };
-use http::{HeaderName, HeaderValue, Method, StatusCode};
+use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use lunarlight_http::multipart::safe_name;
 use lunarlight_http::percent::encode;
-use lunarlight_http::range::{self, ContentRange};
-use lunarlight_http::{Headers, Kept, MediaType, media};
+use lunarlight_http::range;
+use lunarlight_http::{Kept, MediaType, media};
 
-use crate::answer::{Answer, Answered, Response};
-use crate::extract::Extract;
+pub use self::asked::FileAsked;
+use self::asked::Verdict;
+use self::tag::Tag;
+use crate::answer::{Answer, Answered, Response, empty};
 use crate::feature::FeatureRefusal;
-use crate::incoming::Incoming;
 use crate::refusal::Refusal;
 
 /// A file a handler answers with: its bytes, what they are, and the name
@@ -41,24 +46,39 @@ use crate::refusal::Refusal;
 /// `lunarlight_http::multipart::safe_name` says, or the file is not
 /// named: nothing is taken out of a name to make it one.
 ///
+/// # Its version
+///
+/// [`File::etag`] gives the file an entity tag, and [`File::modified`] the
+/// time it was last changed, which it answers as `ETag` and
+/// `Last-Modified`. A handler that takes [`FileAsked`] and hands it to
+/// [`File::asked`] answers what its request asks of them, in the order
+/// RFC 9110, section 13.2.2 gives:
+///
+/// - an `If-Match` no strong tag of which is the file's, or without one an
+///   `If-Unmodified-Since` the file changed after, is a `412`;
+/// - an `If-None-Match` a tag of which is the file's, or without one an
+///   `If-Modified-Since` the file did not change after, is a `304`, with
+///   the file's `ETag`, or its `Last-Modified` where it has no tag, and no
+///   body.
+///
 /// # A part of it
 ///
-/// A handler that takes [`Ranged`] and hands it to [`File::ranged`] answers
-/// a request for one range of the bytes, as `lunarlight-http` answers a
-/// `Range`: a `206` of the part with its `Content-Range`, or a `416` where
-/// the range is past the end. The whole is answered to a request that
-/// asks for no range, for several, or for one that cannot be read, and to
-/// one with an `If-Range`: a file here carries no validator one could be
-/// compared with, so the range is passed over, as RFC 9110 has it.
+/// The same [`FileAsked`] answers a `GET` for one range of the bytes, as
+/// `lunarlight-http` answers a `Range`: a `206` of the part with its
+/// `Content-Range`, or a `416` where the range is past the end. The whole
+/// is answered to a request that asks for no range, for several, or for
+/// one that cannot be read, and to one whose `If-Range` does not name the
+/// file: by a strong tag that is the file's, or by the very second it was
+/// last changed at. A weak tag names no bytes, so it never does.
 ///
 /// ```
 /// use std::task::Poll;
 ///
-/// use lunarlight_moth::{App, File, FileError, Ranged};
+/// use lunarlight_moth::{App, File, FileAsked, FileError};
 ///
-/// async fn report(ranged: Ranged) -> Result<File, FileError> {
+/// async fn report(asked: FileAsked) -> Result<File, FileError> {
 ///     let file = File::new(b"0123456789".to_vec()).media("text/plain")?;
-///     Ok(file.attachment("r\u{e9}sum\u{e9}.txt")?.ranged(ranged))
+///     Ok(file.attachment("r\u{e9}sum\u{e9}.txt")?.etag("\"v7\"")?.asked(asked))
 /// }
 ///
 /// let app = App::new(()).get("/report", report)?;
@@ -69,10 +89,19 @@ use crate::refusal::Refusal;
 /// assert_eq!(response.status(), 206);
 /// assert_eq!(response.body(), b"234");
 /// assert_eq!(response.headers()["content-range"], "bytes 2-4/10");
+/// assert_eq!(response.headers()["etag"], "\"v7\"");
 /// assert_eq!(
 ///     response.headers()["content-disposition"],
 ///     "attachment; filename=\"r_sum_.txt\"; filename*=UTF-8''r%C3%A9sum%C3%A9.txt"
 /// );
+///
+/// // The client that holds that version is told so, and sent no bytes.
+/// let held = http::Request::get("/report").header("if-none-match", "\"v7\"").body(Vec::new())?;
+/// let Poll::Ready(response) = lunarlight_port::poll_once(app.answer(held)) else {
+///     return Err("the handler answers at once".into());
+/// };
+/// assert_eq!((response.status().as_u16(), response.body().len()), (304, 0));
+/// assert_eq!(response.headers()["etag"], "\"v7\"");
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Clone)]
@@ -80,7 +109,9 @@ pub struct File {
     content: Vec<u8>,
     media: String,
     disposition: Option<String>,
-    ranged: Ranged,
+    tag: Option<Tag>,
+    modified: Option<u64>,
+    asked: FileAsked,
 }
 
 impl File {
@@ -91,7 +122,9 @@ impl File {
             content: content.into(),
             media: media::OCTET_STREAM.to_owned(),
             disposition: None,
-            ranged: Ranged::default(),
+            tag: None,
+            modified: None,
+            asked: FileAsked::default(),
         }
     }
 
@@ -131,10 +164,38 @@ impl File {
         self.disposed("inline", name)
     }
 
-    /// The same file, answering the range `ranged` holds of its request.
+    /// The same file, whose version is told by `tag`, an entity tag as an
+    /// `ETag` writes one: `"v7"`, or `W/"v7"` for a weak one, which says a
+    /// version is as good as another and not that it is the same bytes.
+    ///
+    /// # Errors
+    ///
+    /// [`FileError::Tag`] where `tag` is not written so, in printable
+    /// ASCII.
+    pub fn etag(mut self, tag: &str) -> Result<Self, FileError> {
+        self.tag = Some(Tag::read(tag).ok_or(FileError::Tag)?);
+        Ok(self)
+    }
+
+    /// The same file, last changed at `at`, to the second.
+    ///
+    /// # Errors
+    ///
+    /// [`FileError::Modified`] where `at` is before 1970 or after the
+    /// year 9999, which an HTTP date does not write.
+    pub fn modified(mut self, at: SystemTime) -> Result<Self, FileError> {
+        let since = at.duration_since(SystemTime::UNIX_EPOCH).ok();
+        let second = since.map(|since| since.as_secs());
+        let second = second.filter(|second| *second <= date::LAST);
+        self.modified = Some(second.ok_or(FileError::Modified)?);
+        Ok(self)
+    }
+
+    /// The same file, answering what `asked` holds of its request: one
+    /// range of it, and its conditions.
     #[must_use]
-    pub fn ranged(mut self, ranged: Ranged) -> Self {
-        self.ranged = ranged;
+    pub fn asked(mut self, asked: FileAsked) -> Self {
+        self.asked = asked;
         self
     }
 
@@ -173,90 +234,86 @@ impl fmt::Debug for File {
 impl Answer for File {
     fn answer(self) -> Answered {
         let length = u64::try_from(self.content.len()).unwrap_or(u64::MAX);
-        let asked = self
-            .ranged
-            .0
-            .as_ref()
-            .map_or(range::Answer::Whole, |headers| {
-                range::answer(lunarlight_http::Method::Get, headers, length)
-            });
-        let mut response = match asked {
-            range::Answer::Whole => Response::new(self.content),
-            range::Answer::Part(range) => {
-                let mut response = Response::new(cut(&self.content, range));
-                *response.status_mut() = StatusCode::PARTIAL_CONTENT;
-                response
+        let asked = match self.asked.weigh(self.tag.as_ref(), self.modified, length) {
+            Verdict::Failed => return empty(StatusCode::PRECONDITION_FAILED).answer(),
+            Verdict::NotModified => {
+                // What a `200` would say of the version, which is what a
+                // cache updates what it holds by (section 15.4.5): the tag,
+                // or the time where there is no tag.
+                let mut response = empty(StatusCode::NOT_MODIFIED);
+                self.version(response.headers_mut(), self.tag.is_none());
+                return response.answer();
             }
-            range::Answer::Unsatisfiable(_) => {
-                let mut response = Response::new(Vec::new());
-                *response.status_mut() = StatusCode::RANGE_NOT_SATISFIABLE;
-                response
-            }
+            Verdict::Sent(asked) => asked,
         };
-        let sent = u64::try_from(response.body().len()).unwrap_or(u64::MAX);
-        let headers = response.headers_mut();
+        let part = match asked {
+            range::Answer::Part(range) => range.part(),
+            range::Answer::Whole | range::Answer::Unsatisfiable(_) => None,
+        };
+        let unsatisfiable = matches!(asked, range::Answer::Unsatisfiable(_));
+        let mut headers = HeaderMap::new();
         headers.insert(ACCEPT_RANGES, HeaderValue::from_static("bytes"));
-        headers.insert(CONTENT_LENGTH, HeaderValue::from(sent));
         if let Some(range) = asked.content_range() {
-            said(headers, CONTENT_RANGE, &range.to_string());
+            said(&mut headers, CONTENT_RANGE, &range.to_string());
         }
-        if !matches!(asked, range::Answer::Unsatisfiable(_)) {
+        if !unsatisfiable {
             headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
-            said(headers, CONTENT_TYPE, &self.media);
+            said(&mut headers, CONTENT_TYPE, &self.media);
             if let Some(disposition) = &self.disposition {
-                said(headers, CONTENT_DISPOSITION, disposition);
+                said(&mut headers, CONTENT_DISPOSITION, disposition);
             }
+            self.version(&mut headers, true);
         }
+        let (status, body) = match part {
+            Some(part) => (StatusCode::PARTIAL_CONTENT, cut(&self.content, part)),
+            None if unsatisfiable => (StatusCode::RANGE_NOT_SATISFIABLE, Vec::new()),
+            None => (StatusCode::OK, self.content),
+        };
+        let sent = u64::try_from(body.len()).unwrap_or(u64::MAX);
+        headers.insert(CONTENT_LENGTH, HeaderValue::from(sent));
+        let mut response = Response::new(body);
+        *response.status_mut() = status;
+        *response.headers_mut() = headers;
         response.answer()
     }
 }
 
+impl File {
+    /// `headers` saying the version the file is: its `ETag`, and its
+    /// `Last-Modified` where `dated`.
+    fn version(&self, headers: &mut HeaderMap, dated: bool) {
+        if let Some(tag) = &self.tag {
+            said(headers, ETAG, &tag.written());
+        }
+        let modified = self.modified.filter(|_| dated).and_then(date::written);
+        if let Some(modified) = modified {
+            said(headers, LAST_MODIFIED, &modified);
+        }
+    }
+}
+
 /// `headers` with `name` saying `value`, which is printable ASCII: a media
-/// type, a range, or a name written as one, each of which a header's value
-/// holds as it is.
-fn said(headers: &mut http::HeaderMap, name: HeaderName, value: &str) {
+/// type, a range, a tag, a date, or a name written as one, each of which a
+/// header's value holds as it is.
+fn said(headers: &mut HeaderMap, name: HeaderName, value: &str) {
     if let Ok(value) = HeaderValue::from_str(value) {
         headers.insert(name, value);
     }
 }
 
-/// The bytes of `content` that `range` names, which is a part of it.
-fn cut(content: &[u8], range: ContentRange) -> Vec<u8> {
+/// The bytes of `content` that are `part` of it.
+fn cut(content: &[u8], part: range::Part) -> Vec<u8> {
     let whole = |position: u64| usize::try_from(position).unwrap_or(usize::MAX);
-    let (first, length) = range
-        .part()
-        .map_or((0, 0), |part| (whole(part.first()), whole(part.length())));
-    content.iter().skip(first).take(length).copied().collect()
-}
-
-/// The range a request asks for, for a handler to hand to
-/// [`File::ranged`]: its `Range`, where it is a `GET`, the one method a
-/// range is defined for, and carries no `If-Range`.
-///
-/// It holds the header alone, and is read against the file's length when
-/// the file answers.
-#[derive(Debug, Clone, Default)]
-pub struct Ranged(Option<Headers>);
-
-impl<C> Extract<C> for Ranged {
-    type Refused = Infallible;
-
-    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
-        let headers = incoming.headers();
-        let asks = incoming.method() == Method::GET && !headers.contains_key(IF_RANGE);
-        Ok(Self(asks.then(|| {
-            let ranges = headers.get_all(RANGE).iter();
-            Headers::received_bytes(ranges.map(|range| ("range", range.as_bytes())))
-        })))
-    }
+    let bytes = content.iter().skip(whole(part.first()));
+    bytes.take(whole(part.length())).copied().collect()
 }
 
 /// Why a file is not made as it was asked for.
 ///
 /// A handler answers with it as a [`Refusal::Feature`] of the kind `file`,
-/// a `500`: what a file is said to be and what it is named are the
-/// application's to get right before it answers, a name a stranger gave
-/// among them.
+/// a `500`: what a file is said to be, what it is named and what version it
+/// is are the application's to get right before it answers, a name a
+/// stranger gave among them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum FileError {
@@ -264,6 +321,10 @@ pub enum FileError {
     Media,
     /// The file's name is not one segment of a path.
     Name,
+    /// The file's entity tag is not written as one.
+    Tag,
+    /// The time the file was last changed at is one no HTTP date writes.
+    Modified,
 }
 
 impl FileError {
@@ -273,6 +334,8 @@ impl FileError {
         match self {
             Self::Media => "media",
             Self::Name => "name",
+            Self::Tag => "tag",
+            Self::Modified => "modified",
         }
     }
 }
@@ -282,6 +345,8 @@ impl fmt::Display for FileError {
         f.write_str(match self {
             Self::Media => "what a file is said to be is no media type",
             Self::Name => "a file's name is not one segment of a path",
+            Self::Tag => "a file's entity tag is not written as one",
+            Self::Modified => "a file was last changed at a time no HTTP date writes",
         })
     }
 }
@@ -295,7 +360,7 @@ impl From<FileError> for Refusal {
             .explained(
                 "The application could not answer with a file.",
                 "The request was not acted on: the fault is the application's.",
-                "Report it to whoever runs the application: a file is answered with a type or a name that is none.",
+                "Report it to whoever runs the application: a file is answered with a type, a name, a tag or a time that is none.",
             )
             .into()
     }

@@ -1,36 +1,29 @@
-use lunarlight_http::PathTemplate;
+use std::time::Duration;
 
+use http::Method;
+use http::header::{IF_MATCH, IF_MODIFIED_SINCE, IF_NONE_MATCH, IF_RANGE, RANGE};
+
+use super::asked::tests::asking;
 use super::*;
 use crate::answer::Outcome;
-use crate::log::{Logger, Logs};
-use crate::pipeline::Limits;
 use crate::testing::response;
-
-/// What a handler takes as the range of a request made with `method` and
-/// `headers`.
-fn ranged(method: Method, headers: &[(HeaderName, &str)]) -> Ranged {
-    let mut request = http::Request::builder().method(method).uri("/file");
-    for (name, value) in headers {
-        request = request.header(name, *value);
-    }
-    let (parts, ()) = request.body(()).unwrap().into_parts();
-    let template = Arc::new(PathTemplate::new("/file").unwrap());
-    let logger = Logger::new(Arc::new(Logs::new()), None);
-    let incoming = Incoming::new(
-        parts,
-        Vec::new(),
-        template,
-        Vec::new(),
-        logger,
-        Limits::new(),
-    );
-    Ranged::extract(&incoming, &Arc::new(())).unwrap()
-}
 
 /// The ten digits, as a `GET` that asks for `range` of them is answered.
 fn asked(range: &str) -> Response {
-    response(File::new(b"0123456789".to_vec()).ranged(ranged(Method::GET, &[(RANGE, range)])))
+    response(File::new(b"0123456789".to_vec()).asked(asking(Method::GET, &[(RANGE, range)])))
 }
+
+/// The time `second` seconds after 1970 began.
+fn at(second: u64) -> SystemTime {
+    SystemTime::UNIX_EPOCH
+        .checked_add(Duration::from_secs(second))
+        .unwrap()
+}
+
+/// The second the dated file of these tests was last changed at, and the
+/// date that names it.
+const SECOND: u64 = 784_111_777;
+const DATE: &str = "Sun, 06 Nov 1994 08:49:37 GMT";
 
 /// Each header of `response`, by its name, in the order of the names.
 fn headers(response: &Response) -> Vec<(&str, &str)> {
@@ -151,7 +144,7 @@ fn one_range_of_a_file_is_answered_as_a_part_of_it() {
     }
     let file = File::new("0123456789").media("text/plain").unwrap();
     let named = file.attachment("d.txt").unwrap();
-    let part = response(named.ranged(ranged(Method::GET, &[(RANGE, "bytes=1-2")])));
+    let part = response(named.asked(asking(Method::GET, &[(RANGE, "bytes=1-2")])));
     assert_eq!(part.headers()[CONTENT_TYPE], "text/plain");
     assert!(part.headers().contains_key(CONTENT_DISPOSITION));
     assert_eq!(part.body(), b"12");
@@ -161,7 +154,8 @@ fn one_range_of_a_file_is_answered_as_a_part_of_it() {
 fn a_range_past_the_end_is_a_416_that_says_how_long_the_file_is() {
     for range in ["bytes=10-", "bytes=10-12", "bytes=99-"] {
         let file = File::new("0123456789").attachment("d.txt").unwrap();
-        let response = response(file.ranged(ranged(Method::GET, &[(RANGE, range)])));
+        let file = file.etag("\"v1\"").unwrap().modified(at(SECOND)).unwrap();
+        let response = response(file.asked(asking(Method::GET, &[(RANGE, range)])));
         assert_eq!(
             response.status(),
             StatusCode::RANGE_NOT_SATISFIABLE,
@@ -182,39 +176,149 @@ fn a_range_past_the_end_is_a_416_that_says_how_long_the_file_is() {
 
 #[test]
 fn the_whole_file_answers_a_request_that_asks_for_no_one_range_of_it() {
-    let whole = |ranged: Ranged| {
-        let response = response(File::new("0123456789").ranged(ranged));
+    let whole = |asked: FileAsked| {
+        let response = response(File::new("0123456789").asked(asked));
         let ranged = response.headers().contains_key(CONTENT_RANGE);
         (response.status().as_u16(), response.body().len(), ranged)
     };
     let one = (RANGE, "bytes=2-4");
-    assert_eq!(whole(ranged(Method::GET, &[one.clone()])), (206, 3, true));
+    assert_eq!(
+        whole(asking(Method::GET, std::slice::from_ref(&one))),
+        (206, 3, true)
+    );
     for unasked in [
-        Ranged::default(),
-        ranged(Method::GET, &[]),
-        ranged(Method::GET, &[(RANGE, "bytes=0-1, 3-4")]),
-        ranged(Method::GET, &[(RANGE, "bytes=x")]),
-        ranged(Method::GET, &[(RANGE, "lines=2-4")]),
-        ranged(Method::GET, &[one.clone(), one.clone()]),
-        ranged(Method::GET, &[one.clone(), (IF_RANGE, "\"v1\"")]),
-        ranged(Method::HEAD, &[one.clone()]),
-        ranged(Method::POST, &[one.clone()]),
+        FileAsked::default(),
+        asking(Method::GET, &[]),
+        asking(Method::GET, &[(RANGE, "bytes=0-1, 3-4")]),
+        asking(Method::GET, &[(RANGE, "bytes=x")]),
+        asking(Method::GET, &[(RANGE, "lines=2-4")]),
+        asking(Method::GET, &[one.clone(), one.clone()]),
+        asking(Method::GET, &[one.clone(), (IF_RANGE, "\"v1\"")]),
+        asking(Method::HEAD, std::slice::from_ref(&one)),
+        asking(Method::POST, &[one]),
     ] {
         assert_eq!(whole(unasked.clone()), (200, 10, false), "{unasked:?}");
     }
-    // It holds the request's `Range` alone, and none of its other headers.
-    let held = ranged(
-        Method::GET,
-        &[one, (http::header::AUTHORIZATION, "Bearer hunter2")],
+}
+
+#[test]
+fn a_file_says_the_version_it_is_by_its_tag_and_when_it_was_last_changed() {
+    let file = || File::new("0123456789");
+    for tag in ["\"v1\"", "W/\"v1\"", "\"\""] {
+        let tagged = response(file().etag(tag).unwrap());
+        assert_eq!(tagged.headers()[ETAG], tag);
+        assert!(!tagged.headers().contains_key(LAST_MODIFIED));
+        assert_eq!(headers(&tagged).len(), 5);
+    }
+    let dated = response(file().modified(at(SECOND)).unwrap());
+    assert_eq!(dated.headers()[LAST_MODIFIED], DATE);
+    assert!(!dated.headers().contains_key(ETAG));
+    assert_eq!(headers(&dated).len(), 5);
+    // A part of it is of that version too.
+    let both = file().etag("\"v1\"").unwrap().modified(at(SECOND)).unwrap();
+    let part = response(both.asked(asking(Method::GET, &[(RANGE, "bytes=2-4")])));
+    assert_eq!(
+        headers(&part),
+        [
+            ("accept-ranges", "bytes"),
+            ("content-length", "3"),
+            ("content-range", "bytes 2-4/10"),
+            ("content-type", "application/octet-stream"),
+            ("etag", "\"v1\""),
+            ("last-modified", DATE),
+            ("x-content-type-options", "nosniff"),
+        ]
     );
-    let names: Vec<_> = held
-        .0
-        .iter()
-        .flatten()
-        .map(|(name, _)| name.as_str())
-        .collect();
-    assert_eq!(names, ["range"]);
-    assert!(ranged(Method::POST, &[]).0.is_none());
+}
+
+#[test]
+fn a_tag_that_is_none_and_a_time_no_date_writes_are_refused() {
+    for none in ["", "v1", "\"v1", "w/\"v1\"", "\"a b\"", "\"a\", \"b\"", "*"] {
+        let refused = File::new("a").etag(none).err();
+        assert_eq!(refused, Some(FileError::Tag), "{none:?}");
+    }
+    let second = |second| {
+        let file = File::new("a").modified(at(second)).unwrap();
+        response(file).headers()[LAST_MODIFIED]
+            .to_str()
+            .unwrap()
+            .to_owned()
+    };
+    assert_eq!(second(0), "Thu, 01 Jan 1970 00:00:00 GMT");
+    assert_eq!(second(date::LAST), "Fri, 31 Dec 9999 23:59:59 GMT");
+    // A part of a second is left out.
+    let within = at(SECOND).checked_add(Duration::from_millis(999)).unwrap();
+    let file = File::new("a").modified(within).unwrap();
+    assert_eq!(response(file).headers()[LAST_MODIFIED], DATE);
+    let before = SystemTime::UNIX_EPOCH
+        .checked_sub(Duration::from_nanos(1))
+        .unwrap();
+    let after = at(date::LAST.saturating_add(1));
+    for none in [before, after] {
+        let refused = File::new("a").modified(none).err();
+        assert_eq!(refused, Some(FileError::Modified), "{none:?}");
+    }
+}
+
+#[test]
+fn a_client_that_holds_the_version_is_answered_a_304_that_names_it() {
+    let file = || File::new("0123456789").attachment("d.txt").unwrap();
+    let answered = |file: File, headers: &[(HeaderName, &str)]| {
+        let response = response(file.asked(asking(Method::GET, headers)));
+        assert_eq!(response.body(), b"");
+        let said = self::headers(&response);
+        let said: Vec<_> = said
+            .iter()
+            .map(|(name, value)| format!("{name}: {value}"))
+            .collect();
+        (response.status().as_u16(), said.join("; "))
+    };
+    let tagged = || file().etag("\"v1\"").unwrap();
+    let dated = || file().modified(at(SECOND)).unwrap();
+    let held = [(IF_NONE_MATCH, "W/\"v1\"")];
+    assert_eq!(answered(tagged(), &held), (304, "etag: \"v1\"".to_owned()));
+    // The time is for a version that has no tag to be told by.
+    let both = tagged().modified(at(SECOND)).unwrap();
+    assert_eq!(answered(both, &held), (304, "etag: \"v1\"".to_owned()));
+    let since = [(IF_MODIFIED_SINCE, DATE)];
+    assert_eq!(
+        answered(dated(), &since),
+        (304, format!("last-modified: {DATE}"))
+    );
+    assert_eq!(
+        answered(file(), &[(IF_NONE_MATCH, "*")]),
+        (304, String::new())
+    );
+    let headed = response(tagged().asked(asking(Method::HEAD, &held)));
+    assert_eq!(headed.status(), StatusCode::NOT_MODIFIED);
+}
+
+#[test]
+fn a_request_for_another_version_is_answered_a_412_with_nothing_of_the_file() {
+    let file = File::new("0123456789").etag("\"v1\"").unwrap();
+    let other = asking(Method::GET, &[(IF_MATCH, "\"v2\""), (RANGE, "bytes=0-1")]);
+    let response = response(file.asked(other));
+    assert_eq!(response.status(), StatusCode::PRECONDITION_FAILED);
+    assert_eq!(response.body(), b"");
+    assert!(response.headers().is_empty(), "{:?}", response.headers());
+}
+
+#[test]
+fn a_range_is_of_the_version_an_if_range_names() {
+    let ranged = |file: File, named: &str| {
+        let asked = asking(Method::GET, &[(RANGE, "bytes=2-4"), (IF_RANGE, named)]);
+        let response = response(file.asked(asked));
+        (response.status().as_u16(), response.body().len())
+    };
+    let file = || File::new("0123456789");
+    let tagged = |tag| file().etag(tag).unwrap();
+    assert_eq!(ranged(tagged("\"v1\""), "\"v1\""), (206, 3));
+    assert_eq!(ranged(tagged("\"v1\""), "\"v2\""), (200, 10));
+    assert_eq!(ranged(tagged("W/\"v1\""), "W/\"v1\""), (200, 10));
+    assert_eq!(ranged(file().modified(at(SECOND)).unwrap(), DATE), (206, 3));
+    let later = file().modified(at(SECOND.saturating_add(1))).unwrap();
+    assert_eq!(ranged(later, DATE), (200, 10));
+    assert_eq!(ranged(file(), "\"v1\""), (200, 10));
 }
 
 #[test]
@@ -229,6 +333,16 @@ fn each_refusal_of_a_file_has_its_kind_and_its_sentence_and_answers_a_500() {
             FileError::Name,
             "name",
             "a file's name is not one segment of a path",
+        ),
+        (
+            FileError::Tag,
+            "tag",
+            "a file's entity tag is not written as one",
+        ),
+        (
+            FileError::Modified,
+            "modified",
+            "a file was last changed at a time no HTTP date writes",
         ),
     ] {
         assert_eq!(refused.kind(), kind);
@@ -249,7 +363,7 @@ fn each_refusal_of_a_file_has_its_kind_and_its_sentence_and_answers_a_500() {
             [
                 "The application could not answer with a file.",
                 "The request was not acted on: the fault is the application's.",
-                "Report it to whoever runs the application: a file is answered with a type or a name that is none.",
+                "Report it to whoever runs the application: a file is answered with a type, a name, a tag or a time that is none.",
             ]
         );
     }

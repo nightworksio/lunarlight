@@ -93,7 +93,8 @@ assert_eq!(response.body(), b"Buy milk");
   application's, a `Multipart` form of parts, each a field or a file,
   a `Redirect` to a path of the application's own or to an origin its
   `Destinations` list, and a `File` answered with its type, its name
-  and the one range a request asks of it, which it is `Ranged` by.
+  and its version, which answers what a request asks of it, held as a
+  `FileAsked`: one range, or only a version the client does not hold.
 - `Refusal`: each way a request is answered in its handler's place,
   or refused by it, its own kind with its own status, and
   `RouteError`, each way a route is not added. A feature crate's
