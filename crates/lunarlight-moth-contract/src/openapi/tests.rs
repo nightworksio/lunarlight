@@ -471,3 +471,39 @@ fn an_object_of_one_member_written_in_place_is_named_after_it_by_each_client() {
     let again = contract.openapi("Notes", "1.0.0");
     assert_eq!(Contract::read(&again).unwrap(), contract);
 }
+
+#[test]
+fn a_component_named_as_no_language_writes_a_type_keeps_its_name() {
+    for (name, token) in [("new-note", "new-note"), ("new/note~", "new~1note~0")] {
+        let document = notes()
+            .openapi("Notes", "1.0.0")
+            .replace("\"NewNote\"", &format!("\"{name}\""))
+            .replace("/schemas/NewNote\"", &format!("/schemas/{token}\""));
+        let contract = Contract::read(&document).unwrap();
+        let body = contract.operations().iter().find_map(Operation::body_type);
+        assert_eq!(body, Some(name));
+        // Written again, the component keeps its name, and reads back so.
+        let again = contract.openapi("Notes", "1.0.0");
+        assert!(again.contains(&format!("\"$ref\": \"#/components/schemas/{token}\"")));
+        assert!(again.contains(&format!("\"{name}\": {{")));
+        assert_eq!(Contract::read(&again).unwrap(), contract);
+        let files = Client::new(Language::Rust).files(&contract).unwrap();
+        let client = files.iter().find(|file| file.path == "client.rs").unwrap();
+        assert!(
+            client.text.contains("body: &super::types::NewNote"),
+            "{}",
+            client.text
+        );
+    }
+    let deeper = changed(
+        r##""$ref": "#/components/schemas/NewNote""##,
+        r##""$ref": "#/components/schemas/NewNote/properties/text""##,
+    );
+    assert_eq!(
+        unread(&deeper),
+        (
+            Kind::Unread,
+            "/paths/~1notes/post/requestBody/content/application~1json".to_owned()
+        )
+    );
+}

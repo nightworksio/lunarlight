@@ -396,3 +396,22 @@ fn a_change_within_an_object_of_one_member_written_in_place_is_seen() {
     let found = changes(&before, &after);
     assert_eq!(found, [("Setting|0.size".to_owned(), "retyped", true)]);
 }
+
+typed!(
+    Kebab,
+    "body-setup",
+    r#"{"type": "object", "properties": {"house": {"type": "string"}}, "required": ["house"]}"#
+);
+typed!(
+    KebabRetyped,
+    "body-setup",
+    r#"{"type": "object", "properties": {"house": {"type": "integer"}}, "required": ["house"]}"#
+);
+
+#[test]
+fn a_type_is_compared_by_the_name_it_was_given() {
+    let before = contract([Operation::put("set up", "/setup").body::<Kebab>()]);
+    let after = contract([Operation::put("set up", "/setup").body::<KebabRetyped>()]);
+    let found = changes(&before, &after);
+    assert_eq!(found, [change("body-setup.house", "retyped", true)]);
+}

@@ -21,8 +21,16 @@ macro_rules! typed {
     };
 }
 
-typed!(Lowered, "note", r#"{"type": "object"}"#);
-typed!(Reserved, "List", r#"{"type": "object"}"#);
+typed!(
+    Lowered,
+    "note",
+    r#"{"type": "object", "properties": {"at": {"type": "integer"}}}"#
+);
+typed!(
+    Reserved,
+    "List",
+    r#"{"type": "object", "properties": {"at": {"type": "integer"}}}"#
+);
 typed!(
     Outside,
     "Outside",
@@ -250,15 +258,17 @@ fn a_parameter_of_no_word_named_body_or_named_twice_is_refused() {
 }
 
 #[test]
-fn a_type_named_as_no_language_writes_a_type_is_refused() {
-    assert_eq!(
-        refused(Operation::get("list", "/list").answers::<Lowered>(200)),
-        (Kind::Name, "note".to_owned())
-    );
-    assert_eq!(
-        refused(Operation::get("list", "/list").answers::<Reserved>(200)),
-        (Kind::Name, "List".to_owned())
-    );
+fn a_type_named_as_no_language_writes_a_type_keeps_its_name() {
+    let lowered = Operation::get("list", "/list").answers::<Lowered>(200);
+    let reserved = Operation::get("list", "/list").answers::<Reserved>(200);
+    for (operation, name) in [(lowered, "note"), (reserved, "List")] {
+        let contract = notes().with(operation).unwrap();
+        assert!(contract.types().any(|(held, _)| held == name), "{name}");
+        assert_eq!(
+            contract.operations().last().and_then(Operation::answer),
+            Some(name)
+        );
+    }
 }
 
 #[test]

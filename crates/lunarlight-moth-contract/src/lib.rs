@@ -39,8 +39,10 @@
 //! - [`Contract`]: the operations, and every type they name read as one
 //!   schema of `lunarlight-schema`'s, each under its name in `$defs`. An
 //!   operation is checked as it is added, so a contract is always one
-//!   every client can be written from: each name one every language can
-//!   write and none two names fold to alike, each type a schema names in
+//!   every client can be written from: each name of an operation or a
+//!   parameter one every language can write and none two names fold to
+//!   alike, each type's name kept and written by each client as
+//!   `lunarlight-codegen` names it, each type a schema names in
 //!   it, each body and answer an object, which can gain a field without
 //!   breaking a client, one route named by one set of parameters, and no
 //!   body where its method or its status carries none.

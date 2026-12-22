@@ -74,15 +74,15 @@ except ClientError:
 else:
     raise AssertionError("a mark that is neither was taken")
 
-assert client.show_setting() == types.SettingFontSize(font_size=12)
-assert client.show_setting() == types.SettingLineHeight(line_height=types.Dash(gap=2))
+assert client.show_setting() == types.BodySettingFontSize(font_size=12)
+assert client.show_setting() == types.BodySettingLineHeight(line_height=types.Dash(gap=2))
 try:
     client.show_setting()
 except ClientError:
     pass
 else:
     raise AssertionError("a setting of another type was taken")
-client.set(body=types.SettingFontFamily(font_family="serif"))
+client.set(body=types.BodySettingFontFamily(font_family="serif"))
 assert json.loads(fake.sent[-1]) == {"font-family": "serif"}, fake.sent[-1]
 
 for canvas, taken in zip(canvases, TAKEN):

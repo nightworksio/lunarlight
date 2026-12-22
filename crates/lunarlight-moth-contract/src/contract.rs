@@ -1,7 +1,7 @@
 //! The contract: each operation, and the types they read and answer with,
 //! read as one schema of types.
 
-use lunarlight_codegen::{Casing, Language, Place, objects};
+use lunarlight_codegen::{Language, objects};
 use lunarlight_http::PathTemplate;
 use lunarlight_json::{New, Options, parse};
 use lunarlight_schema::{Model, Schema};
@@ -29,9 +29,17 @@ const CONSTRUCTOR: &str = "constructor";
 /// `$defs`, through `lunarlight-schema`, whose model is what `OpenAPI`'s
 /// components are written from, what [`diff`](crate::diff) compares, and
 /// what each [`Client`](crate::Client)'s types are generated from. An
-/// operation is checked as it is added, so a contract is always whole: its
-/// names are ones every client can write, each type it names is in it,
-/// and each body and answer is an object or one of a few.
+/// operation is checked as it is added, so a contract is always whole: the
+/// names of its operations and their parameters are ones every client can
+/// write, each type it names is in it, and each body and answer is an
+/// object or one of a few.
+///
+/// A type keeps the name it was given, which `OpenAPI` and
+/// [`diff`](crate::diff) write. A client writes it by the name
+/// [`names`](lunarlight_codegen::names) gives it: as it is where every
+/// language writes a type by it (`PanelArray_of_Downloader`), and otherwise
+/// made of its words (`body-setup-answer` makes `BodySetupAnswer`). Two
+/// types written alike are a [`Kind::Collided`] of the client.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Contract {
     pub(crate) operations: Vec<Operation>,
@@ -52,8 +60,9 @@ impl Contract {
     ///
     /// # Errors
     ///
-    /// [`Error`] of the kind [`Kind::Name`] where a name is not one every
-    /// client can write; [`Kind::Repeated`] where an operation of its name,
+    /// [`Error`] of the kind [`Kind::Name`] where the name of the operation
+    /// or of a parameter is not one every client can write;
+    /// [`Kind::Repeated`] where an operation of its name,
     /// or of its method and template, is in the contract already;
     /// [`Kind::Template`] where its template is none; [`Kind::Status`] where
     /// its answer is not a success; [`Kind::Parameter`] where two of its
@@ -191,18 +200,9 @@ impl Contract {
     }
 }
 
-/// Refuses the type `name` of `schema` where its name is not written as
-/// every language writes a type's, or its schema names what is not a type
-/// of the contract.
+/// Refuses the type `name` of `schema` where its schema names what is not a
+/// type of the contract.
 fn taken(name: &str, schema: &str) -> Result<(), Error> {
-    let written = Language::ALL.iter().all(|language| {
-        language
-            .identifier(name, Casing::Pascal, Place::Type)
-            .is_some_and(|identifier| identifier == name)
-    });
-    if !written {
-        return Err(Error::new(Kind::Name, name));
-    }
     let document = parse(schema, &Options::new()).map_err(|_| Error::new(Kind::Schema, name))?;
     // A `$ref` is resolved against the one document every type is read
     // from, and an `$id` would make a base of its own, so each names a type

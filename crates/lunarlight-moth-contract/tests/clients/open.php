@@ -8,14 +8,14 @@ declare(strict_types=1);
 use Contract\Client;
 use Contract\ClientError;
 use Contract\Transport;
+use Contract\Types\BodySettingFontFamily;
+use Contract\Types\BodySettingFontSize;
+use Contract\Types\BodySettingLineHeight;
 use Contract\Types\CanvasReachOnly;
 use Contract\Types\CanvasReachOption1;
 use Contract\Types\CanvasReachUnrecognised;
 use Contract\Types\CanvasTone;
 use Contract\Types\Dash;
-use Contract\Types\SettingFontFamily;
-use Contract\Types\SettingFontSize;
-use Contract\Types\SettingLineHeight;
 use Contract\Types\ShapeCircle;
 use Contract\Types\ShapeUnrecognised;
 use Contract\Types\Stroke;
@@ -116,15 +116,15 @@ try {
 }
 
 $size = $client->showSetting();
-holds($size instanceof SettingFontSize && $size->fontSize === 12, $size);
+holds($size instanceof BodySettingFontSize && $size->fontSize === 12, $size);
 $height = $client->showSetting();
-holds($height instanceof SettingLineHeight && $height->lineHeight instanceof Dash && $height->lineHeight->gap === 2, $height);
+holds($height instanceof BodySettingLineHeight && $height->lineHeight instanceof Dash && $height->lineHeight->gap === 2, $height);
 try {
     $client->showSetting();
     throw new RuntimeException('a setting of another type was taken');
 } catch (ClientError) {
 }
-$client->set(new SettingFontFamily('serif'));
+$client->set(new BodySettingFontFamily('serif'));
 holds(json_decode((string) $fake->sent) == json_decode('{"font-family":"serif"}'), $fake->sent);
 
 foreach ($canvases as $at => $canvas) {

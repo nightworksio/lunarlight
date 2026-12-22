@@ -26,7 +26,9 @@ use std::collections::BTreeMap;
 
 use lunarlight_codegen::Casing;
 use lunarlight_http::PathTemplate;
-use lunarlight_json::{Document, Indent, LineEnd, New, Node, Options, Value, parse, parse_unique};
+use lunarlight_json::{
+    Document, Indent, LineEnd, New, Node, Options, Pointer, Value, parse, parse_unique,
+};
 
 use crate::contract::{Contract, DEFS};
 use crate::error::{Error, Kind};
@@ -200,12 +202,28 @@ struct Refs {
 
 /// The places `operation`'s types are named at in the document.
 fn refs(operation: &Operation) -> Refs {
-    let place = |name: &String| format!("{COMPONENTS}{name}");
     Refs {
-        body: operation.body.as_ref().map(place),
-        answer: operation.answer.as_ref().map(place),
+        body: operation.body.as_deref().map(place),
+        answer: operation.answer.as_deref().map(place),
         status: operation.status.to_string(),
     }
+}
+
+/// The place of the type `name` in the document: its component, by its
+/// name as a pointer writes a token, a `/` in it as `~1` and a `~` as `~0`.
+fn place(name: &str) -> String {
+    let token = Pointer::root().child(name);
+    format!("{}{token}", COMPONENTS.trim_end_matches('/'))
+}
+
+/// The type the place `place` in the document names: the name of a
+/// component, read as a pointer's token.
+fn component(place: &str) -> Option<String> {
+    let token = place.strip_prefix(COMPONENTS)?;
+    let pointer = Pointer::parse(&format!("/{token}")).ok()?;
+    let mut tokens = pointer.tokens();
+    let name = tokens.next()?.to_owned();
+    tokens.next().is_none().then_some(name)
 }
 
 /// `operation`, named `id`, as the object of a path's method.
@@ -409,10 +427,7 @@ fn named(node: Node<'_>, required: bool, types: &mut Types, base: &str) -> Resul
         && reference.name() == "$ref"
         && let Some(place) = reference.as_str()
     {
-        return place
-            .strip_prefix(COMPONENTS)
-            .map(str::to_owned)
-            .ok_or_else(|| unread(*json));
+        return component(place).ok_or_else(|| unread(*json));
     }
     let name = Casing::Pascal.of(base);
     let moved = moving(schema, COMPONENTS, DEFS);

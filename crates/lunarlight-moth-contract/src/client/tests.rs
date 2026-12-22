@@ -572,3 +572,79 @@ fn a_name_made_of_a_member_that_is_taken_is_refused_or_numbered() {
         "{client}"
     );
 }
+
+#[test]
+fn each_client_writes_a_type_by_the_name_made_of_its_own() {
+    let keys = Described::new(
+        "body-device-keys",
+        r#"{"type": "array", "items": {"type": "string"}}"#,
+    );
+    let panel = Described::new(
+        "PanelArray_of_Downloader",
+        r##"{"type": "object", "properties": {"keys": {"$ref": "#/$defs/body-device-keys"}}}"##,
+    )
+    .using(&keys);
+    let setup = Described::new(
+        "body-setup-answer",
+        r#"{"oneOf": [
+            {"type": "object", "properties": {"house": {"type": "string"}}, "required": ["house"]},
+            {"type": "object", "properties": {"service-user": {"type": "string"}}, "required": ["service-user"]}
+        ]}"#,
+    );
+    let set_up = Operation::put("set up", "/setup")
+        .body_with(&setup)
+        .answers_with(200, &panel);
+    let contract = Contract::new().with(set_up).unwrap();
+    for (language, path, signature) in [
+        (
+            Language::Rust,
+            "client.rs",
+            "body: &super::types::BodySetupAnswer",
+        ),
+        (
+            Language::TypeScript,
+            "client.ts",
+            "body: _types.BodySetupAnswer): Promise<_types.PanelArray_of_Downloader>",
+        ),
+        (
+            Language::Python,
+            "client.py",
+            "body: _types.BodySetupAnswer) -> _types.PanelArray_of_Downloader:",
+        ),
+        (
+            Language::Php,
+            "Client.php",
+            r"setUp(\Contract\Types\BodySetupAnswerHouse|\Contract\Types\BodySetupAnswerServiceUser $body): \Contract\Types\PanelArray_of_Downloader",
+        ),
+    ] {
+        let files = Client::new(language).files(&contract).unwrap();
+        assert_eq!(unread(language, &files), Vec::<String>::new());
+        let client = text(&files, path);
+        assert!(client.contains(signature), "{client}");
+    }
+    let files = Client::new(Language::Rust).files(&contract).unwrap();
+    assert!(text(&files, "client.rs").contains("super::types::PanelArray_of_Downloader"));
+    let files = Client::new(Language::TypeScript).files(&contract).unwrap();
+    // The table of the types holds each by the name it was given.
+    assert!(
+        text(&files, "client.ts").contains(r#"_answered(_answer, "PanelArray_of_Downloader")"#)
+    );
+}
+
+#[test]
+fn a_name_made_of_a_type_s_own_that_is_taken_is_refused_or_numbered() {
+    let lowered = Described::new(
+        "note",
+        r#"{"type": "object", "properties": {"at": {"type": "integer"}}}"#,
+    );
+    let list = Operation::get("list", "/list").answers_with(200, &lowered);
+    let contract = notes().with(list).unwrap();
+    let error = Client::new(Language::Rust).files(&contract).unwrap_err();
+    assert_eq!(error.reason(), Kind::Collided);
+    let files = Client::new(Language::Rust)
+        .numbered()
+        .files(&contract)
+        .unwrap();
+    let client = text(&files, "client.rs");
+    assert!(client.contains("super::types::Note2"), "{client}");
+}

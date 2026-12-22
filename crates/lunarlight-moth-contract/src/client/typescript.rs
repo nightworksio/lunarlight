@@ -333,7 +333,7 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
         .chain(&call.required)
         .map(|name| format!("{}: string", variable(name)))
         .collect();
-    if let Some(body) = &operation.body {
+    if let Some(body) = &call.body {
         parameters.push(format!("body: _types.{body}"));
     }
     parameters.extend(
@@ -341,7 +341,7 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
             .iter()
             .map(|name| format!("{}?: string", variable(name))),
     );
-    let answer = operation
+    let answer = call
         .answer
         .as_ref()
         .map_or_else(|| "void".to_owned(), |answer| format!("_types.{answer}"));

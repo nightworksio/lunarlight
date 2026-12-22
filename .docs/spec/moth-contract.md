@@ -25,9 +25,14 @@ read under a name made from its operation, `ShowNoteAnswer`.
 The contract is one document of those types, which `schema` reads into
 its model. It holds to these rules:
 
-- A type's name is a type's name in all four languages, and a body or an
-  answer is an object or one of a few, so that a client names each type it
-  sends and a body can gain a field without breaking one.
+- A body or an answer is an object or one of a few, so that a client
+  names each type it sends and a body can gain a field without breaking
+  one.
+- A type keeps the name it is given, which OpenAPI and `diff` write. A
+  client writes it as `codegen` names it: as it is where every language
+  writes a type by it (`PanelArray_of_Downloader`), and otherwise made of
+  its words (`body-setup-answer` makes `BodySetupAnswer`). Two written
+  alike are refused, or numbered where the client is asked to.
 - An option of such a union is named, or written in place as serde writes
   a variant of an enum tagged by its name: an object of one member that is
   always there, no two options of one member. A client names it after the

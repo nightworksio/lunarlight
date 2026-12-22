@@ -136,16 +136,18 @@ fn canvases() -> Result<Contract, Error> {
     // An answer of one of two objects no member tells apart, whose schema is
     // made as the test runs.
     let mark = Described::new(
-        "Mark",
+        "Mark_of_Canvas",
         r##"{
             "anyOf": [{"$ref": "#/$defs/Dash"}, {"$ref": "#/$defs/Stroke"}],
             "$defs": {"Dash": {"type": "object", "properties": {"gap": {"type": "integer"}}, "required": ["gap"]}, "Stroke": {"type": "object", "properties": {"width": {"type": "integer"}, "ink": {"type": "string"}}, "required": ["width", "ink"]}}
         }"##,
     );
     // A setting of a few objects written in place, each of one member of its
-    // own, as serde writes an enum tagged by the names of its variants.
+    // own, as serde writes an enum tagged by the names of its variants, under
+    // a name no language writes a type by, which each client names
+    // `BodySetting`; and the mark's is one each writes as it is.
     let setting = Described::new(
-        "Setting",
+        "body-setting",
         r##"{"oneOf": [
             {"type": "object", "properties": {"font-size": {"type": "integer"}}, "required": ["font-size"], "additionalProperties": false},
             {"type": "object", "properties": {"font-family": {"type": "string"}}, "required": ["font-family"], "additionalProperties": false},

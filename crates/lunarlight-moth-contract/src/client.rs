@@ -1,7 +1,9 @@
 //! A client of the contract in each language `lunarlight-codegen` writes:
 //! the types, by its generator, and the operations beside them.
 
-use lunarlight_codegen::{Casing, Generator, Language, Opened, Place, Quote, Style};
+use std::collections::BTreeMap;
+
+use lunarlight_codegen::{Casing, Generator, Language, Opened, Place, Quote, Style, names};
 
 use crate::contract::Contract;
 use crate::error::{Error, Kind};
@@ -173,7 +175,15 @@ impl Client {
                 text: file.text().to_owned(),
             })
             .collect();
-        let calls: Vec<Call<'_>> = contract.operations().iter().map(Call::new).collect();
+        let written = contract
+            .model()
+            .map(|model| names(model, language))
+            .unwrap_or_default();
+        let calls: Vec<Call<'_>> = contract
+            .operations()
+            .iter()
+            .map(|operation| Call::new(operation, &written))
+            .collect();
         files.extend(match language {
             Language::TypeScript => {
                 let model = contract.model();
@@ -215,10 +225,16 @@ struct Call<'c> {
     required: Vec<&'c str>,
     /// Each parameter of the query that may be left out, by its name.
     optional: Vec<&'c str>,
+    /// The type of the body, by the name the language writes it by.
+    body: Option<String>,
+    /// The type of the answer, by the name the language writes it by.
+    answer: Option<String>,
 }
 
 impl<'c> Call<'c> {
-    fn new(operation: &'c Operation) -> Self {
+    /// The call of `operation`, whose types the language writes by the
+    /// names `written` gives each of the contract's.
+    fn new(operation: &'c Operation, written: &BTreeMap<String, String>) -> Self {
         let pieces = operation.path.as_ref().map_or_else(Vec::new, pieces);
         let path = pieces
             .iter()
@@ -235,12 +251,15 @@ impl<'c> Call<'c> {
                 .map(|query| query.name.as_str())
                 .collect()
         };
+        let written = |name: &String| written.get(name).unwrap_or(name).clone();
         Self {
             operation,
             pieces,
             path,
             required: named(true),
             optional: named(false),
+            body: operation.body.as_ref().map(written),
+            answer: operation.answer.as_ref().map(written),
         }
     }
 
