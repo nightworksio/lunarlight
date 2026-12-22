@@ -33,6 +33,10 @@
 //! - A header that carries a credential is written from `http`'s
 //!   `Credential`, and never given a value built from a raw secret outside
 //!   `http`, as the `carried` module says.
+//! - A public error or answer names the wait a service asked for
+//!   `retry_after` and answers what it said as a `Quoted`, as the
+//!   `answered` module says, but for the few in `SERVED` that a server
+//!   answers a request with.
 //!
 //! Each rule reads tokens, the way [`crate::source`] does, and names a file
 //! and a line. What each one cannot see is written on the function that
@@ -132,6 +136,12 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
             if package.name != format!("{}http", table.prefix) {
                 found.extend(carried::findings(&items));
             }
+            let served: Vec<&str> = SERVED
+                .iter()
+                .filter(|(owner, _)| package.name == format!("{}{owner}", table.prefix))
+                .map(|(_, name)| *name)
+                .collect();
+            found.extend(answered::findings(&items, &served));
         }
     }
     found.extend(explained::findings(table, workspace)?);
@@ -327,6 +337,17 @@ fn answers_a_word(item: &Item, name: &str) -> bool {
 /// added would be a change it must answer, where a wildcard arm would hide
 /// it behind a sentence that fits none.
 const CLOSED: &[(&str, &str)] = &[("secret", "SecretError")];
+
+/// The errors, each by its crate without the prefix, that a server answers
+/// a request with, so none is what a service answered and the `answered`
+/// module's names are not asked of it.
+///
+/// The framework's `Refusal` holds the wait of its own rate limit, which
+/// it writes into the `Retry-After` of the answer it is: its
+/// `retry_after()` is the whole seconds that header names, and the wait it
+/// is counted from is no service's word. So does the `AuthRefusal` of its
+/// sign-in, for the limits of an address and of an account.
+const SERVED: &[(&str, &str)] = &[("moth", "Refusal"), ("moth-auth", "AuthRefusal")];
 
 /// What is wrong with the errors and the kinds among one crate's shipped
 /// items. An enum named in `closed` may leave out `#[non_exhaustive]`.
@@ -720,6 +741,7 @@ fn bounds(all: &[Item]) -> Vec<Finding> {
         .collect()
 }
 
+mod answered;
 mod carried;
 mod explained;
 mod limits;
