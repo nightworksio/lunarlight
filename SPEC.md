@@ -192,9 +192,9 @@ HTTP fixtures, and `doctor` reports.
    the wait it asked for is `retry_after()`, an `Option<Duration>`
    (`retryAfter` in TypeScript and PHP), and what it said is `said()`, an
    `Option<&Quoted>`. A client's error holds both, with the status, the
-   service's code and why nothing answered, in one `http::Answered`, and
-   the architecture test refuses a public error or answer that names the
-   wait `wait`, `after`, `delay`, `again`, `backoff` or `pause`, or
+   service's code and why nothing answered, in one `http::ServiceAnswer`,
+   and the architecture test refuses a public error or answer that names
+   the wait `wait`, `after`, `delay`, `again`, `backoff` or `pause`, or
    answers what was said as a text.
 6. **Code quality.** `unsafe` is forbidden, with two
    exceptions: `bindings/php` (ext-php-rs FFI) and `bindings/c` (the C ABI),
