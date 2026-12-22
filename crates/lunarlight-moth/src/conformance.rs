@@ -20,6 +20,12 @@
 //! - `GET /limited`, `counted`, to [`BURST`] requests of one client a
 //!   minute, and `429` past them: the limit holds the client by the
 //!   [`Peer`] its host names, and holds no other route.
+//! - `GET /staff`, `desk`, and `GET /staff/{name}`, the `name` the path
+//!   names: the routes of a group, behind its guard, which hides them,
+//!   `404`, from a request that carries no `x-staff`.
+//!
+//! Its middleware answers a request that carries `x-closed` with `410`
+//! and `closed`, in its handler's place.
 //!
 //! Its guards: it listens at port 80 on this machine alone, so a request
 //! whose `Host` is `localhost` is let in and one that names another host is
@@ -30,12 +36,15 @@
 use std::time::Duration;
 
 use http::request::Parts;
-use http::{HeaderName, Method};
+use http::{HeaderName, Method, StatusCode};
 use lunarlight_clock::Clock;
 use lunarlight_http::Listening;
 use lunarlight_store::{Kv, Limit, Limiter, Rate};
 
-use crate::{App, Body, Cors, Fails, Limits, Path, Peer, RateLimits, RouteError};
+use crate::{
+    Answer, Answered, App, Before, Body, Cors, Fails, Group, Limits, Path, Peer, RateLimits,
+    Refusal, RouteError,
+};
 
 /// The most bytes of a body it reads.
 pub const MOST_BODY: usize = 16;
@@ -74,11 +83,40 @@ where
         .cors(cors)
         .rate_limits(limits)
         .limits(Limits::new().body(MOST_BODY))
+        .before(Closed)
         .get("/hello", hello)?
         .get("/items/{id}", item)?
         .post("/echo", echo)?
         .get("/peer", peer)?
-        .get("/limited", counted)
+        .get("/limited", counted)?
+        .group(Group::new("/staff").guard(staff), |staff| {
+            staff.get("", desk)?.get("/{name}", member)
+        })
+}
+
+/// The application's middleware: a request that carries `x-closed` is
+/// answered `410` in its handler's place.
+struct Closed;
+
+impl Before for Closed {
+    fn before(&self, request: &mut Parts) -> impl Future<Output = Result<(), Answered>> + Send {
+        let answer = if request.headers.contains_key("x-closed") {
+            Err((StatusCode::GONE, "closed").answer())
+        } else {
+            Ok(())
+        };
+        std::future::ready(answer)
+    }
+}
+
+/// The guard of the group `/staff`: a request that carries `x-staff` is
+/// let past, and any other is told there is nothing there.
+fn staff(request: &Parts) -> Result<(), Refusal> {
+    if request.headers.contains_key("x-staff") {
+        Ok(())
+    } else {
+        Err(Refusal::NotFound)
+    }
 }
 
 /// The subject `GET /limited` is held to, the client's, and none of any
@@ -109,6 +147,14 @@ async fn peer(peer: Option<Peer>) -> &'static str {
 
 async fn counted() -> &'static str {
     "counted"
+}
+
+async fn desk() -> &'static str {
+    "desk"
+}
+
+async fn member(path: Path) -> String {
+    path.get("name").unwrap_or_default().to_owned()
 }
 
 #[cfg(test)]
