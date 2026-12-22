@@ -38,6 +38,7 @@
     ]
   },
   "expect": {
-    "error": "conflict"
+    "error": "conflict",
+    "path": "a"
   }
 }

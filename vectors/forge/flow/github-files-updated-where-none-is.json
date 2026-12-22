@@ -43,6 +43,7 @@
     ]
   },
   "expect": {
-    "error": "conflict"
+    "error": "conflict",
+    "path": "b"
   }
 }
