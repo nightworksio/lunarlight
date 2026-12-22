@@ -23,11 +23,13 @@ for somebody to settle. Nothing is guessed.
 
 For each key, a side changed it or did not, as the judge says. A key
 one side changed is as that side holds it, whether it edited the value,
-added the key or removed it. A key both changed is settled where both
-removed it or both came to the same value, and is a conflict otherwise,
-of one of three kinds: both edited it, both added it, or one edited it
-and the other removed it. A key in conflict is in no side's favour: it
-is left out of the merged map until somebody chooses.
+added the key or removed it.
+
+A key both changed is settled where both removed it or both came to the
+same value, and is a conflict otherwise, of one of three kinds: both
+edited it, both added it, or one edited it and the other removed it. A
+key in conflict is in no side's favour: it is left out of the merged
+map until somebody chooses.
 
 The base need not hold the values. Where it holds a digest of each, the
 caller's judge compares the digest of a side's value with it, and the
