@@ -23,6 +23,8 @@
 //!   list of bytes, or the location of an expression as `{ "at": … }`.
 //! - A step of the path of a binding is `{ "property": … }`, `{ "index": … }`
 //!   or `{ "back": … }`, or the name of a step that holds nothing.
+//! - A comment is its `kind`, its `text` between its marks, its `at` with
+//!   its marks, and the declaration it is `within`.
 //! - An error is its `code` and its `at`. Its sentence may be reworded.
 
 use lunarlight_facts::{
@@ -248,6 +250,14 @@ fn written(facts: &Facts) -> Json {
             ("within", bound.within.into()),
         ])
     });
+    let comments = each(&facts.comments, |comment| {
+        object([
+            ("kind", Json::from(comment.kind.name())),
+            ("text", comment.text.clone().into()),
+            ("at", at(&comment.at)),
+            ("within", comment.within.into()),
+        ])
+    });
     let errors = each(
         &facts.errors,
         |error| json!({ "code": error.kind(), "at": at(error.at()) }),
@@ -260,6 +270,7 @@ fn written(facts: &Facts) -> Json {
         ("exits", each(&facts.exits, exit)),
         ("bindings", bindings),
         ("imports", imports),
+        ("comments", comments),
         ("errors", errors),
     ])
 }

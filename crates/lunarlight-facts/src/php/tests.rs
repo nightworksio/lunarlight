@@ -160,7 +160,9 @@ fn the_tree_is_there_for_what_the_facts_leave_out() {
             .map(|comment| lines.locate(range(comment.span)));
         comments.collect::<Vec<_>>()
     });
-    assert_eq!(facts, Facts::default());
+    // The sum is no fact, and the parser's own comments are there too.
+    assert_eq!((facts.calls, facts.strings), (vec![], vec![]));
+    assert_eq!(facts.comments.len(), 1);
     let [comment] = comments.try_into().unwrap();
     assert_eq!(
         (comment.text(source), comment.position.column),
