@@ -4,7 +4,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{Credential, UnansweredKind};
+use lunarlight_http::{Answered, Credential, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 use super::Provider;
@@ -168,10 +168,10 @@ impl fmt::Display for Kind {
 pub struct Error {
     kind: Kind,
     provider: Provider,
-    status: Option<u16>,
-    code: Option<String>,
-    retry_after: Option<Duration>,
-    said: Option<Quoted>,
+    /// What the provider answered: the status, its code, the wait it
+    /// asked for and what its answer said, as every client of a service
+    /// holds them.
+    answered: Answered,
     sizes: Option<(usize, usize)>,
     unanswered: Option<UnansweredKind>,
     /// Whether it is about a message sent before, whose `Message-ID` was
@@ -186,10 +186,7 @@ impl Error {
         Self {
             kind,
             provider,
-            status: None,
-            code: None,
-            retry_after: None,
-            said: None,
+            answered: Answered::NONE,
             sizes: None,
             unanswered: None,
             read_back: false,
@@ -225,15 +222,15 @@ impl Error {
     pub(crate) fn answered(
         self,
         status: u16,
-        code: Option<String>,
+        code: Option<&str>,
         retry_after: Option<Duration>,
         said: Option<Quoted>,
     ) -> Self {
         Self {
-            status: Some(status),
-            code,
-            retry_after,
-            said,
+            answered: Answered::of(status)
+                .coded(code)
+                .waiting(retry_after)
+                .saying(said),
             ..self
         }
     }
@@ -261,7 +258,7 @@ impl Error {
     /// reason.
     #[must_use]
     pub const fn status(&self) -> Option<u16> {
-        self.status
+        self.answered.status()
     }
 
     /// The provider's own name for the refusal, such as Postmark's `406`,
@@ -270,7 +267,7 @@ impl Error {
     /// [`MOST_CODE`](super::MOST_CODE) bytes.
     #[must_use]
     pub fn code(&self) -> Option<&str> {
-        self.code.as_deref()
+        self.answered.code()
     }
 
     /// How long the provider asked to be left alone, by its `Retry-After`.
@@ -278,7 +275,7 @@ impl Error {
     /// decides how long is too long.
     #[must_use]
     pub const fn retry_after(&self) -> Option<Duration> {
-        self.retry_after
+        self.answered.retry_after()
     }
 
     /// What the provider's answer said, at most
@@ -289,8 +286,8 @@ impl Error {
     /// It is not part of the error's `Display`: a provider's words may name
     /// a recipient's address, so a caller that logs them chooses to.
     #[must_use]
-    pub const fn said(&self) -> Option<&Quoted> {
-        self.said.as_ref()
+    pub fn said(&self) -> Option<&Quoted> {
+        self.answered.said()
     }
 
     /// How many bytes the message is, or how many recipients it names, and
@@ -361,13 +358,17 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.provider, self.kind)?;
-        match (self.status, &self.code, self.unanswered) {
+        match (
+            self.answered.status(),
+            self.answered.code(),
+            self.unanswered,
+        ) {
             (Some(status), Some(code), _) => write!(f, " ({status} {code})")?,
             (Some(status), None, _) => write!(f, " ({status})")?,
             (None, _, Some(how)) => write!(f, " ({})", how.name())?,
             _ => {}
         }
-        if let Some(wait) = self.retry_after {
+        if let Some(wait) = self.answered.retry_after() {
             write!(f, ", and asked to wait {} s", wait.as_secs_f64())?;
         }
         if let Some((count, most)) = self.sizes {
