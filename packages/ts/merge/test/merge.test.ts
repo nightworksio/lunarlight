@@ -144,9 +144,7 @@ test('keys are settled and conflicts named in the order of the bytes of the keys
     const side = (value: number): Map<string, number> => new Map(keys.map((key) => [key, value]));
     const ordered = ['', 'B', 'a', 'aa', 'b', '\uffff', '\u{1f600}'];
     const none = new Map<string, number>();
-    expect(merge(none, side(1), side(2), EQUAL).conflicts.map((each) => each.key)).toEqual(
-        ordered,
-    );
+    expect(merge(none, side(1), side(2), EQUAL).conflicts.map((each) => each.key)).toEqual(ordered);
     expect([...merge(none, side(1), side(1), EQUAL).merged.keys()]).toEqual(ordered);
 });
 
@@ -164,7 +162,10 @@ test('values of JSON are the same whatever order an object writes its members in
         [0, {}],
         [{}, []],
         [[], {}],
-        [[1, 2], [2, 1]],
+        [
+            [1, 2],
+            [2, 1],
+        ],
         [[1], [1, 2]],
         [[1, 2], [1]],
         [{ a: 1 }, { a: 2 }],

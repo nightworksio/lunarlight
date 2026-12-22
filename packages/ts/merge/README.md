@@ -14,9 +14,18 @@ in `vectors/merge` hold both to that, in Node and inside workerd.
 ```ts
 import { EQUAL, merge, mergeText } from '@nightworksio/lunarlight-merge';
 
-const base = new Map([['host', 'a.example'], ['port', '80']]);
-const ours = new Map([['host', 'b.example'], ['port', '80']]);
-const theirs = new Map([['host', 'a.example'], ['port', '443']]);
+const base = new Map([
+    ['host', 'a.example'],
+    ['port', '80'],
+]);
+const ours = new Map([
+    ['host', 'b.example'],
+    ['port', '80'],
+]);
+const theirs = new Map([
+    ['host', 'a.example'],
+    ['port', '443'],
+]);
 merge(base, ours, theirs, EQUAL).merged; // host: b.example, port: 443
 
 const merged = mergeText('a\nb\n', 'a\nours\n', 'a\ntheirs\n');

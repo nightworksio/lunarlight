@@ -171,7 +171,7 @@ interface Read {
 function read(text: string, seen: Map<string, number>, most: number, version: Version): Read {
     const lines: string[] = [];
     const numbers: number[] = [];
-    for (let at = 0; at < text.length; ) {
+    for (let at = 0; at < text.length;) {
         if (lines.length === most) {
             throw new MergeError('too_many_lines', version, most);
         }
