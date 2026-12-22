@@ -89,3 +89,40 @@ fn files_kept_in_it_pass_the_files_suite_again_and_again() {
             .contains(&"state/kept.json".to_owned())
     );
 }
+
+#[test]
+fn an_object_is_put_only_where_the_key_holds_nothing() {
+    let objects = FakeObjects::new();
+    let put = |contents: &[u8]| finished(objects.put_absent("a", contents.to_vec()));
+    assert_eq!(put(b"first"), Ok(true));
+    assert_eq!(put(b"second"), Ok(false));
+    assert_eq!(finished(objects.get("a", 9)), Ok(Some(b"first".to_vec())));
+    finished(objects.delete("a")).unwrap();
+    assert_eq!(put(b"third"), Ok(true));
+    assert_eq!(finished(objects.get("a", 9)), Ok(Some(b"third".to_vec())));
+
+    objects.fail_next(ObjectsError::refused("the bucket is not there"));
+    assert!(finished(objects.put_absent("b", Vec::new())).is_err());
+    drop(objects.put_absent("unwaited", Vec::new()));
+    assert_eq!(objects.keys(), ["a"]);
+    assert_eq!(objects.asked(), ["a", "a", "a", "a", "a", "a", "b"]);
+}
+
+#[test]
+fn an_object_was_put_when_it_was_last_put_counted_in_puts() {
+    let objects = FakeObjects::new();
+    let at = |seconds| Some(UNIX_EPOCH + Duration::from_secs(seconds));
+    let modified = |key: &str| finished(objects.modified(key));
+    assert_eq!(modified("a"), Ok(None));
+    finished(objects.put_absent("a", Vec::new())).unwrap();
+    // A put that was not made is no put.
+    finished(objects.put_absent("a", Vec::new())).unwrap();
+    finished(objects.put("b", Vec::new())).unwrap();
+    assert_eq!((modified("a"), modified("b")), (Ok(at(1)), Ok(at(2))));
+    finished(objects.put("a", Vec::new())).unwrap();
+    objects.hold("c", *b"x");
+    assert_eq!((modified("a"), modified("c")), (Ok(at(3)), Ok(at(4))));
+    finished(objects.delete("a")).unwrap();
+    assert_eq!(modified("a"), Ok(None));
+    assert_eq!(modified("b"), Ok(at(2)));
+}

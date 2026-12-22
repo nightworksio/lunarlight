@@ -1,6 +1,7 @@
 //! A store of whole objects by key, in memory.
 
 use std::collections::BTreeMap;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use lunarlight_files::{Objects, ObjectsError};
 
@@ -22,6 +23,12 @@ use crate::held::Held;
 ///   back none of it.
 /// - A put replaces the object whole, and a delete of a key it holds
 ///   nothing at does nothing.
+/// - A put only where the key holds nothing is decided and done in the one
+///   call, so of several callers at once one is answered that it put it.
+///
+/// It tells time by its puts: the first object put was put one second
+/// after 1970, the next two, so a test knows which of two was put later
+/// with no clock.
 ///
 /// A store refuses what is asked of it for reasons of its own, an absent
 /// bucket or a role that may not, so a test that needs a refusal asks for
@@ -42,8 +49,28 @@ pub struct FakeObjects(Held<Bucket>);
 #[derive(Default)]
 struct Bucket {
     fails: Option<ObjectsError>,
-    held: BTreeMap<String, Vec<u8>>,
+    store: Store,
     asked: Vec<String>,
+}
+
+/// Its objects, and when each was put.
+#[derive(Default)]
+struct Store {
+    held: BTreeMap<String, Vec<u8>>,
+    /// When each object was put, in puts since the first.
+    put: BTreeMap<String, u64>,
+    /// How many objects it was asked to put.
+    puts: u64,
+}
+
+impl Store {
+    /// Puts `contents` at `key`, in place of any object there.
+    fn put(&mut self, key: &str, contents: Vec<u8>) {
+        // No test makes `u64::MAX` puts; past it, the count stays there.
+        self.puts = self.puts.saturating_add(1);
+        self.put.insert(key.to_owned(), self.puts);
+        self.held.insert(key.to_owned(), contents);
+    }
 }
 
 impl FakeObjects {
@@ -57,7 +84,7 @@ impl FakeObjects {
     /// bucket would before the test runs: not asked of it, so not kept as
     /// asked.
     pub fn hold(&self, key: &str, contents: impl Into<Vec<u8>>) {
-        self.0.lock().held.insert(key.to_owned(), contents.into());
+        self.0.lock().store.put(key, contents.into());
     }
 
     /// Fails the next call with `error`, with nothing read, put or deleted:
@@ -71,7 +98,7 @@ impl FakeObjects {
     /// that nothing else was put.
     #[must_use]
     pub fn keys(&self) -> Vec<String> {
-        self.0.lock().held.keys().cloned().collect()
+        self.0.lock().store.held.keys().cloned().collect()
     }
 
     /// The key of every call it was asked, in order, whatever each
@@ -85,13 +112,13 @@ impl FakeObjects {
     fn answer<T>(
         &self,
         key: &str,
-        answer: impl FnOnce(&mut BTreeMap<String, Vec<u8>>) -> Result<T, ObjectsError>,
+        answer: impl FnOnce(&mut Store) -> Result<T, ObjectsError>,
     ) -> Result<T, ObjectsError> {
         let mut bucket = self.0.lock();
         bucket.asked.push(key.to_owned());
         match bucket.fails.take() {
             Some(error) => Err(error),
-            None => answer(&mut bucket.held),
+            None => answer(&mut bucket.store),
         }
     }
 }
@@ -99,7 +126,7 @@ impl FakeObjects {
 impl Objects for FakeObjects {
     async fn get(&self, key: &str, most: u64) -> Result<Option<Vec<u8>>, ObjectsError> {
         awaited(|| {
-            self.answer(key, |held| match held.get(key) {
+            self.answer(key, |store| match store.held.get(key) {
                 Some(object)
                     if u64::try_from(object.len()).map_or(true, |length| length > most) =>
                 {
@@ -112,13 +139,13 @@ impl Objects for FakeObjects {
     }
 
     async fn exists(&self, key: &str) -> Result<bool, ObjectsError> {
-        awaited(|| self.answer(key, |held| Ok(held.contains_key(key)))).await
+        awaited(|| self.answer(key, |store| Ok(store.held.contains_key(key)))).await
     }
 
     async fn put(&self, key: &str, contents: Vec<u8>) -> Result<(), ObjectsError> {
         awaited(|| {
-            self.answer(key, |held| {
-                held.insert(key.to_owned(), contents);
+            self.answer(key, |store| {
+                store.put(key, contents);
                 Ok(())
             })
         })
@@ -127,9 +154,34 @@ impl Objects for FakeObjects {
 
     async fn delete(&self, key: &str) -> Result<(), ObjectsError> {
         awaited(|| {
-            self.answer(key, |held| {
-                held.remove(key);
+            self.answer(key, |store| {
+                store.held.remove(key);
+                store.put.remove(key);
                 Ok(())
+            })
+        })
+        .await
+    }
+
+    async fn put_absent(&self, key: &str, contents: Vec<u8>) -> Result<bool, ObjectsError> {
+        awaited(|| {
+            self.answer(key, |store| {
+                let absent = !store.held.contains_key(key);
+                if absent {
+                    store.put(key, contents);
+                }
+                Ok(absent)
+            })
+        })
+        .await
+    }
+
+    async fn modified(&self, key: &str) -> Result<Option<SystemTime>, ObjectsError> {
+        awaited(|| {
+            self.answer(key, |store| {
+                let put = store.put.get(key).copied();
+                // A count of puts is seconds no clock runs out of.
+                Ok(put.and_then(|put| UNIX_EPOCH.checked_add(Duration::from_secs(put))))
             })
         })
         .await

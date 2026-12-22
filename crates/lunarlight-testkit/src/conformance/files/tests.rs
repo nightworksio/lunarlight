@@ -1,10 +1,13 @@
 use std::collections::BTreeMap;
 use std::future::ready;
 use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::*;
 use crate::FakeFiles;
 use crate::testing::finished;
+
+mod more;
 
 /// One way files are written wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,7 +65,7 @@ impl Flawed {
     fn new(flaw: Flaw) -> Self {
         let files = FakeFiles::new();
         files
-            .make_directory(&Below::new("lunarlight-conformance/absent").unwrap(), 0o700)
+            .hold_directory(&Below::new("lunarlight-conformance/absent").unwrap(), 0o700)
             .unwrap();
         Self(files, flaw, Mutex::default())
     }
@@ -168,10 +171,44 @@ impl Files for Flawed {
         }
         Ok(removed)
     }
+
+    async fn create(
+        &self,
+        path: &Below,
+        contents: Vec<u8>,
+        kept: Kept,
+    ) -> Result<bool, FilesError> {
+        self.0.create(path, contents, kept).await
+    }
+
+    async fn rename(&self, from: &Below, to: &Below, kept: Kept) -> Result<bool, FilesError> {
+        self.0.rename(from, to, kept).await
+    }
+
+    async fn exists(&self, path: &Below) -> Result<bool, FilesError> {
+        self.0.exists(path).await
+    }
+
+    async fn make_directory(&self, path: &Below, kept: Kept) -> Result<bool, FilesError> {
+        self.0.make_directory(path, kept).await
+    }
+
+    async fn list(
+        &self,
+        directory: Place<'_>,
+        most: usize,
+    ) -> Result<Option<Vec<Entry>>, FilesError> {
+        self.0.list(directory, most).await
+    }
+
+    async fn modified(&self, path: &Below) -> Result<Option<SystemTime>, FilesError> {
+        self.0.modified(path).await
+    }
 }
 
 /// Files kept by their whole path, with no directories: each is a name and
-/// nothing stands on the way to another.
+/// nothing stands on the way to another. It has no move and no listing,
+/// and says so.
 #[derive(Default)]
 struct Flat(Mutex<BTreeMap<String, Vec<u8>>>);
 
@@ -208,6 +245,65 @@ impl Files for Flat {
 
     fn remove(&self, path: &Below) -> impl Future<Output = Result<bool, FilesError>> + Send {
         ready(Ok(self.0.lock().unwrap().remove(path.as_str()).is_some()))
+    }
+
+    fn create(
+        &self,
+        path: &Below,
+        contents: Vec<u8>,
+        kept: Kept,
+    ) -> impl Future<Output = Result<bool, FilesError>> + Send {
+        if !kept.makes() && path.as_str().contains("never-made") {
+            return ready(Err(FilesError::new(FilesErrorKind::Absent, path, "")));
+        }
+        let mut held = self.0.lock().unwrap();
+        let absent = !held.contains_key(path.as_str());
+        if absent {
+            held.insert(path.as_str().to_owned(), contents);
+        }
+        ready(Ok(absent))
+    }
+
+    fn rename(
+        &self,
+        from: &Below,
+        _: &Below,
+        _: Kept,
+    ) -> impl Future<Output = Result<bool, FilesError>> + Send {
+        ready(Err(FilesError::new(FilesErrorKind::Unsupported, from, "")))
+    }
+
+    fn exists(&self, path: &Below) -> impl Future<Output = Result<bool, FilesError>> + Send {
+        ready(Ok(self.0.lock().unwrap().contains_key(path.as_str())))
+    }
+
+    /// It has no directory to make, and says each time that it made one.
+    fn make_directory(
+        &self,
+        _: &Below,
+        _: Kept,
+    ) -> impl Future<Output = Result<bool, FilesError>> + Send {
+        ready(Ok(true))
+    }
+
+    fn list(
+        &self,
+        directory: Place<'_>,
+        _: usize,
+    ) -> impl Future<Output = Result<Option<Vec<Entry>>, FilesError>> + Send {
+        ready(Err(FilesError::at(
+            FilesErrorKind::Unsupported,
+            directory,
+            "",
+        )))
+    }
+
+    fn modified(
+        &self,
+        path: &Below,
+    ) -> impl Future<Output = Result<Option<SystemTime>, FilesError>> + Send {
+        let held = self.0.lock().unwrap().contains_key(path.as_str());
+        ready(Ok(held.then_some(UNIX_EPOCH)))
     }
 }
 
@@ -355,25 +451,31 @@ const FAILS: &[(Flaw, &[(&str, &str)])] = &[
     ),
 ];
 
+/// Holds that `files`, which are `flawed`, fail exactly the cases of
+/// `fails`, and each for the reason it is named with.
+fn fails_exactly<F: Files>(files: &F, flawed: &str, fails: &[(&str, &str)]) {
+    let failures = finished(files_conformance().run(files)).unwrap_err();
+    let cases: Vec<&str> = fails.iter().map(|(case, _)| *case).collect();
+    assert_eq!(
+        failures.cases().collect::<Vec<_>>(),
+        cases,
+        "{flawed}: {failures}"
+    );
+    let told = failures.to_string();
+    for (case, why) in fails {
+        assert!(
+            told.contains(&format!("\n- {case}: {why}")),
+            "{flawed}: {told}"
+        );
+    }
+}
+
 /// Each flaw fails exactly the cases it is named with, and each for the
 /// reason it is named with.
 #[test]
 fn each_flaw_fails_the_case_that_is_about_it() {
     for (flaw, fails) in FAILS {
-        let failures = finished(files_conformance().run(&Flawed::new(*flaw))).unwrap_err();
-        let cases: Vec<&str> = fails.iter().map(|(case, _)| *case).collect();
-        assert_eq!(
-            failures.cases().collect::<Vec<_>>(),
-            cases,
-            "{flaw:?}: {failures}"
-        );
-        let told = failures.to_string();
-        for (case, why) in *fails {
-            assert!(
-                told.contains(&format!("\n- {case}: {why}")),
-                "{flaw:?}: {told}"
-            );
-        }
+        fails_exactly(&Flawed::new(*flaw), &format!("{flaw:?}"), fails);
     }
 }
 
@@ -385,7 +487,10 @@ fn files_with_no_directories_fail_where_a_file_and_a_directory_meet() {
         failed,
         [
             "a file on the way is no directory",
-            "a directory is no file"
+            "a directory is no file",
+            "a file is made at no name that is taken or has no way",
+            "what stands at a path is told and when it was changed",
+            "a directory is made once and never where a file stands",
         ],
         "{failures}"
     );

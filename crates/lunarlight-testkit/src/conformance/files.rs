@@ -1,8 +1,8 @@
 //! What every implementation of files below a directory does.
 
-use lunarlight_files::{Below, Files, FilesError, FilesErrorKind, Kept};
+use lunarlight_files::{Below, Entry, EntryKind, Files, FilesError, FilesErrorKind, Kept, Place};
 
-use super::{Failure, ensure};
+use super::{Failure, ensure, together};
 
 crate::suite! {
     /// What every [`Files`] does: it reads a file back whole as it was
@@ -12,14 +12,27 @@ crate::suite! {
     /// so, takes a file away and leaves its directory, and holds a file and
     /// a directory apart: neither stands in for the other.
     ///
+    /// It makes a file only where nothing stands, for one of several that
+    /// make it at once, moves a file only to a name nothing stands at,
+    /// tells what stands at a path and when it was changed, makes a
+    /// directory once, and lists what a directory holds, in order and
+    /// within a bound.
+    ///
+    /// An implementation with no move that is one step, or with no
+    /// listing, refuses the call as [`FilesErrorKind::Unsupported`] and
+    /// passes, where the refusal changed nothing. A file made only where
+    /// nothing stands is asked of every one.
+    ///
     /// What the port cannot make, a link or a directory that is somebody
     /// else's, it cannot ask about either: an implementation's own tests
     /// hold it to those.
     ///
     /// Each case keeps to paths under `lunarlight-conformance/<case>`, and
     /// takes away first a file a run before left where one would be in its
-    /// way, so a directory that outlives the run is run again as it is. Every write is [`Kept::PRIVATE`], which asks
-    /// nothing of whose the directories above the root are.
+    /// way, so a directory that outlives the run is run again as it is.
+    /// Every write is [`Kept::PRIVATE`], which asks nothing of whose the
+    /// directories above the root are. One case lists the root, to see
+    /// that it names `lunarlight-conformance`.
     pub fn files_conformance<F: Files>:
         a_file_never_written_is_absent,
         a_file_is_read_back_as_it_was_written,
@@ -29,6 +42,13 @@ crate::suite! {
         a_directory_is_made_on_the_way_only_where_the_write_says_so,
         a_file_on_the_way_is_no_directory,
         a_directory_is_no_file,
+        a_file_is_made_only_where_nothing_stands,
+        a_file_is_made_at_no_name_that_is_taken_or_has_no_way,
+        of_several_making_a_file_at_once_one_makes_it,
+        a_move_takes_a_file_only_to_a_name_nothing_stands_at,
+        what_stands_at_a_path_is_told_and_when_it_was_changed,
+        a_directory_is_made_once_and_never_where_a_file_stands,
+        a_listing_names_what_a_directory_holds_in_order,
 }
 
 /// Contents no text holds, so an implementation that keeps them as text
@@ -243,6 +263,290 @@ async fn a_directory_is_no_file<F: Files>(files: &F) -> Result<(), Failure> {
     ensure(
         held(files, &inside).await?.as_deref() == Some(&CONTENTS[..]),
         "a file in a directory something was refused at does not hold what it was written with",
+    )
+}
+
+/// Makes a file holding `contents` at `at`, making the directories on the
+/// way.
+async fn made<F: Files>(files: &F, at: &Below, contents: &[u8]) -> Result<bool, FilesError> {
+    files.create(at, contents.to_vec(), Kept::PRIVATE).await
+}
+
+/// A file made over another is the lost update the call is there to
+/// prevent.
+async fn a_file_is_made_only_where_nothing_stands<F: Files>(files: &F) -> Result<(), Failure> {
+    let at = path("created", "kept")?;
+    cleared(files, &[&at]).await?;
+    ensure(
+        made(files, &at, &CONTENTS).await?,
+        "a file was not made where nothing stood",
+    )?;
+    ensure(
+        held(files, &at).await?.as_deref() == Some(&CONTENTS[..]),
+        "a file made holds other bytes than it was made with",
+    )?;
+    ensure(
+        !made(files, &at, b"other").await?,
+        "a file was made where one stood",
+    )?;
+    ensure(
+        held(files, &at).await?.as_deref() == Some(&CONTENTS[..]),
+        "a file that stood was written over by one made there",
+    )
+}
+
+async fn a_file_is_made_at_no_name_that_is_taken_or_has_no_way<F: Files>(
+    files: &F,
+) -> Result<(), Failure> {
+    let inside = path("created-apart", "directory/inside")?;
+    let directory = path("created-apart", "directory")?;
+    let through = path("created-apart", "directory/inside/below")?;
+    let unmade = path("created-apart", "never-made/kept")?;
+    written(files, &inside, b"inside").await?;
+    ensure(
+        !made(files, &directory, &CONTENTS).await?,
+        "a file was made where a directory stands",
+    )?;
+    ensure(
+        refused(
+            &made(files, &through, &CONTENTS).await,
+            FilesErrorKind::Escaped,
+        ),
+        "a file made through a file was not refused as escaped",
+    )?;
+    let unmaking = Kept::PRIVATE.making(false);
+    ensure(
+        refused(
+            &files.create(&unmade, CONTENTS.to_vec(), unmaking).await,
+            FilesErrorKind::Absent,
+        ),
+        "a file made with no directory made was not refused as absent where one is missing",
+    )?;
+    ensure(
+        !files.exists(&unmade).await?,
+        "a file whose making was refused was kept",
+    )
+}
+
+/// Two that each look and then write both find nothing and both write:
+/// the name is given in one step, or one of them is lost.
+async fn of_several_making_a_file_at_once_one_makes_it<F: Files>(files: &F) -> Result<(), Failure> {
+    let at = path("created-at-once", "kept")?;
+    cleared(files, &[&at]).await?;
+    let makers = 0_u8..4;
+    let answers = together(makers.clone().map(|maker| made_by(files, &at, maker))).await;
+    let mut made = Vec::new();
+    for (maker, answer) in makers.zip(answers) {
+        if answer? {
+            made.push(maker);
+        }
+    }
+    ensure(
+        made.len() == 1,
+        "of several that made a file at once, not exactly one was answered that it did",
+    )?;
+    ensure(
+        held(files, &at).await?.as_deref() == Some(&made[..]),
+        "a file made at once holds other bytes than those of the one that made it",
+    )
+}
+
+/// Makes a file at `at` that holds the one byte `maker`.
+async fn made_by<F: Files>(files: &F, at: &Below, maker: u8) -> Result<bool, FilesError> {
+    made(files, at, &[maker]).await
+}
+
+/// A move that replaces is a file lost with nothing said, and one that
+/// copies is a file in two places for whoever looks meanwhile.
+async fn a_move_takes_a_file_only_to_a_name_nothing_stands_at<F: Files>(
+    files: &F,
+) -> Result<(), Failure> {
+    let from = path("moved", "from")?;
+    let to = path("moved", "deep/to")?;
+    let taken = path("moved", "taken")?;
+    let free = path("moved", "free")?;
+    cleared(files, &[&from, &to, &taken]).await?;
+    written(files, &from, b"moved").await?;
+    let moved = files.rename(&from, &to, Kept::PRIVATE).await;
+    if refused(&moved, FilesErrorKind::Unsupported) {
+        return ensure(
+            held(files, &from).await?.as_deref() == Some(b"moved") && !files.exists(&to).await?,
+            "a move refused as unsupported changed what stands",
+        );
+    }
+    ensure(moved?, "a file was not moved to a name nothing stood at")?;
+    ensure(
+        !files.exists(&from).await?,
+        "a file moved still stands at the name it had",
+    )?;
+    ensure(
+        held(files, &to).await?.as_deref() == Some(b"moved"),
+        "a file moved holds other bytes than it had",
+    )?;
+    written(files, &taken, b"taken").await?;
+    ensure(
+        !files.rename(&to, &taken, Kept::PRIVATE).await?,
+        "a file was moved to a name one stood at",
+    )?;
+    ensure(
+        held(files, &taken).await?.as_deref() == Some(b"taken")
+            && held(files, &to).await?.as_deref() == Some(b"moved"),
+        "a move to a name one stood at changed what stands",
+    )?;
+    ensure(
+        refused(
+            &files.rename(&from, &free, Kept::PRIVATE).await,
+            FilesErrorKind::Absent,
+        ),
+        "a move of what is not there was not refused as absent",
+    )
+}
+
+async fn what_stands_at_a_path_is_told_and_when_it_was_changed<F: Files>(
+    files: &F,
+) -> Result<(), Failure> {
+    let file = path("looked", "directory/file")?;
+    let directory = path("looked", "directory")?;
+    let absent = path("looked", "directory/absent")?;
+    let unmade = path("looked", "never-made/absent")?;
+    let through = path("looked", "directory/file/below")?;
+    written(files, &file, b"looked").await?;
+    let each = [
+        (
+            &file,
+            true,
+            "a file was not told to stand",
+            "a file was told no time it was changed",
+        ),
+        (
+            &directory,
+            true,
+            "a directory was not told to stand",
+            "a directory was told no time it was changed",
+        ),
+        (
+            &absent,
+            false,
+            "a file never written was told to stand",
+            "a file never written was told a time it was changed",
+        ),
+        (
+            &unmade,
+            false,
+            "a file in a directory that is not there was told to stand",
+            "a file in a directory that is not there was told a time it was changed",
+        ),
+    ];
+    for (at, stands, unseen, untold) in each {
+        ensure(files.exists(at).await? == stands, unseen)?;
+        ensure(files.modified(at).await?.is_some() == stands, untold)?;
+    }
+    ensure(
+        refused(&files.exists(&through).await, FilesErrorKind::Escaped),
+        "a look through a file was not refused as escaped",
+    )?;
+    ensure(
+        refused(&files.modified(&through).await, FilesErrorKind::Escaped),
+        "a time asked through a file was not refused as escaped",
+    )
+}
+
+async fn a_directory_is_made_once_and_never_where_a_file_stands<F: Files>(
+    files: &F,
+) -> Result<(), Failure> {
+    let made = path("directory-made", "made/deep")?;
+    let inside = path("directory-made", "made/deep/inside")?;
+    let file = path("directory-made", "file")?;
+    let unmade = path("directory-made", "never-made/deep")?;
+    // A run before left it made: a directory is not taken away by the port.
+    let stood = files.exists(&made).await?;
+    ensure(
+        files.make_directory(&made, Kept::PRIVATE).await? != stood,
+        "a directory was not told made where none stood, or was where one did",
+    )?;
+    ensure(
+        !files.make_directory(&made, Kept::PRIVATE).await?,
+        "a directory was made twice",
+    )?;
+    let unmaking = Kept::PRIVATE.making(false);
+    files
+        .write(&inside, b"inside".to_vec(), unmaking)
+        .await
+        .map_err(|_| {
+            Failure::new("a write that makes no directory was refused in a directory made")
+        })?;
+    written(files, &file, b"file").await?;
+    ensure(
+        refused(
+            &files.make_directory(&file, Kept::PRIVATE).await,
+            FilesErrorKind::Escaped,
+        ),
+        "a directory made where a file stands was not refused as escaped",
+    )?;
+    ensure(
+        refused(
+            &files.make_directory(&unmade, unmaking).await,
+            FilesErrorKind::Absent,
+        ),
+        "a directory made with none made on the way was not refused as absent where one is \
+         missing",
+    )?;
+    ensure(
+        !files.exists(&unmade).await?,
+        "a directory whose making was refused was made",
+    )
+}
+
+/// A listing with no bound is memory a stranger's directory can take, and
+/// one cut short at it is a directory the caller takes for whole.
+async fn a_listing_names_what_a_directory_holds_in_order<F: Files>(
+    files: &F,
+) -> Result<(), Failure> {
+    let directory = path("listed", "directory")?;
+    let file = path("listed", "directory/a")?;
+    let absent = path("listed", "absent")?;
+    let unmade = path("listed", "never-made/absent")?;
+    for rest in ["directory/b", "directory/a", "directory/deeper/inside"] {
+        written(files, &path("listed", rest)?, b"listed").await?;
+    }
+    let listed = files.list(Place::Below(&directory), 3).await;
+    if refused(&listed, FilesErrorKind::Unsupported) {
+        return Ok(());
+    }
+    let holds = [
+        Entry::new("a", EntryKind::File),
+        Entry::new("b", EntryKind::File),
+        Entry::new("deeper", EntryKind::Directory),
+    ];
+    ensure(
+        listed?.as_deref() == Some(&holds[..]),
+        "a listing names other than what its directory holds, each as what it is, in order",
+    )?;
+    ensure(
+        refused(
+            &files.list(Place::Below(&directory), 2).await,
+            FilesErrorKind::TooLarge,
+        ),
+        "a listing of more names than its bound was not refused as too large",
+    )?;
+    for none in [&absent, &unmade] {
+        ensure(
+            files.list(Place::Below(none), 3).await?.is_none(),
+            "a directory that is not there was listed",
+        )?;
+    }
+    ensure(
+        refused(
+            &files.list(Place::Below(&file), 3).await,
+            FilesErrorKind::Escaped,
+        ),
+        "a listing of a file was not refused as escaped",
+    )?;
+    let root = files.list(Place::Root, usize::MAX).await?;
+    let ours = Entry::new("lunarlight-conformance", EntryKind::Directory);
+    ensure(
+        root.is_some_and(|root| root.contains(&ours)),
+        "a listing of the root does not name a directory in it",
     )
 }
 

@@ -1,8 +1,9 @@
 //! Files below a directory, in memory.
 
 use std::collections::BTreeMap;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use lunarlight_files::{Below, Files, FilesError, FilesErrorKind, Kept};
+use lunarlight_files::{Below, Entry, EntryKind, Files, FilesError, FilesErrorKind, Kept, Place};
 
 use crate::awaited::awaited;
 use crate::held::Held;
@@ -28,15 +29,32 @@ use crate::held::Held;
 ///   write that fails changes nothing.
 /// - A removal answers whether a file was there, and leaves its directories
 ///   where they are.
+/// - A file is made only where nothing stands, a directory there too, in
+///   the one call, so of several callers at once one is answered that it
+///   made it.
+/// - A move takes a file, or a directory with all below it, to a name
+///   nothing stands at, and answers `false` and changes nothing where
+///   something does. What is not there is [`FilesErrorKind::Absent`], and a
+///   directory moved below itself [`FilesErrorKind::Refused`].
+/// - A directory is made once, with the mode its [`Kept`] names, and never
+///   where a file stands, which is [`FilesErrorKind::Escaped`].
+/// - A listing names what a directory holds, in order, and is
+///   [`FilesErrorKind::TooLarge`] past its bound.
+///
+/// It tells time by what it was asked to change: the first file written or
+/// directory made was changed one second after 1970, the next two, so a
+/// test knows which of two was changed later with no clock. What is moved
+/// keeps its time.
 ///
 /// Every directory it makes is the writer's own, and it holds no link, so
 /// it never refuses a write as [`FilesErrorKind::NotOwned`] or a link as
 /// `Escaped` of its own accord: a test that needs either asks for it with
 /// [`FakeFiles::fail_next`].
 ///
-/// It counts the reads, writes and removals of each path that were waited
-/// for, whatever they answered: what a test asks to see that a file was
-/// read once, or not written again when nothing in it changed.
+/// It counts the calls of each path that were waited for, whatever they
+/// answered: what a test asks to see that a file was read once, or not
+/// written again when nothing in it changed. A move is counted at the name
+/// it moves from, and a listing at its place.
 ///
 /// A call nobody waits for does nothing, as with a real directory, and is
 /// not counted. Its `Debug` shows nothing of what it holds, which may be a
@@ -51,16 +69,25 @@ struct Tree {
     files: BTreeMap<Vec<String>, Written>,
     /// Each directory below the root, with the mode it was made with.
     directories: BTreeMap<Vec<String>, u32>,
-    /// The calls each path was asked, there or not.
+    /// The calls each path was asked, there or not; the root's under no
+    /// segment.
     counted: BTreeMap<Vec<String>, Counted>,
+    /// When each directory was made, in changes since the first.
+    made: BTreeMap<Vec<String>, u64>,
+    /// How many changes it was asked to make.
+    changes: u64,
 }
 
-/// How many times a path was read, written and removed.
+/// How many times a path was asked each kind of call.
 #[derive(Default, Clone, Copy)]
 struct Counted {
     reads: usize,
     writes: usize,
     removals: usize,
+    creates: usize,
+    moves: usize,
+    makes: usize,
+    looks: usize,
 }
 
 /// A call to the port, as it is counted.
@@ -69,6 +96,12 @@ enum Call {
     Read,
     Write,
     Remove,
+    Create,
+    Move,
+    Make,
+    /// Whether something stands there, when it was changed, or what it
+    /// holds.
+    Look,
 }
 
 impl Counted {
@@ -78,14 +111,20 @@ impl Counted {
             Call::Read => &mut self.reads,
             Call::Write => &mut self.writes,
             Call::Remove => &mut self.removals,
+            Call::Create => &mut self.creates,
+            Call::Move => &mut self.moves,
+            Call::Make => &mut self.makes,
+            Call::Look => &mut self.looks,
         }
     }
 }
 
-/// A file, and how it was asked to be kept.
+/// A file, how it was asked to be kept, and when it was last changed, in
+/// changes since the first.
 struct Written {
     contents: Vec<u8>,
     kept: Kept,
+    changed: u64,
 }
 
 /// What stands at the directories on the way to a file.
@@ -144,18 +183,49 @@ impl Tree {
         Ok(Some(written.contents.clone()))
     }
 
-    fn write(&mut self, path: &Below, contents: Vec<u8>, kept: Kept) -> Result<(), FilesError> {
-        let missing = match self.way(path)? {
-            Way::Open => Vec::new(),
-            Way::Missing(missing) if kept.makes() => missing,
-            Way::Missing(_) => {
-                return Err(FilesError::new(
-                    FilesErrorKind::Absent,
-                    path,
-                    "the write makes no directory",
-                ));
-            }
+    /// The directories missing on the way to `path`, which `kept` makes;
+    /// the refusal of `path` where one is missing and it makes none.
+    fn to_make(&self, path: &Below, kept: Kept) -> Result<Vec<Vec<String>>, FilesError> {
+        match self.way(path)? {
+            Way::Open => Ok(Vec::new()),
+            Way::Missing(missing) if kept.makes() => Ok(missing),
+            Way::Missing(_) => Err(FilesError::new(
+                FilesErrorKind::Absent,
+                path,
+                "the call makes no directory",
+            )),
+        }
+    }
+
+    /// The count of the change being made: one more than the last.
+    fn change(&mut self) -> u64 {
+        // No test makes `u64::MAX` changes; past it, the count stays there.
+        self.changes = self.changes.saturating_add(1);
+        self.changes
+    }
+
+    /// Makes each of `directories`, as `kept` says.
+    fn make(&mut self, directories: Vec<Vec<String>>, kept: Kept) {
+        for directory in directories {
+            let made = self.change();
+            self.made.insert(directory.clone(), made);
+            self.directories.insert(directory, kept.directory_mode());
+        }
+    }
+
+    /// Puts `contents` at `path`, in place of any file there.
+    fn put(&mut self, path: &Below, contents: Vec<u8>, kept: Kept) {
+        let changed = self.change();
+        let written = Written {
+            contents,
+            kept,
+            changed,
         };
+        self.files.insert(path.segments().to_vec(), written);
+    }
+
+    fn write(&mut self, path: &Below, contents: Vec<u8>, kept: Kept) -> Result<(), FilesError> {
+        let missing = self.to_make(path, kept)?;
         if self.is_directory(path) {
             return Err(FilesError::new(
                 FilesErrorKind::Refused,
@@ -163,12 +233,118 @@ impl Tree {
                 "a directory stands where the file would go",
             ));
         }
-        for directory in missing {
-            self.directories.insert(directory, kept.directory_mode());
-        }
-        self.files
-            .insert(path.segments().to_vec(), Written { contents, kept });
+        self.make(missing, kept);
+        self.put(path, contents, kept);
         Ok(())
+    }
+
+    /// Whether a file or a directory stands at `path`.
+    fn stands(&self, path: &Below) -> bool {
+        self.is_directory(path) || self.files.contains_key(path.segments())
+    }
+
+    fn create(&mut self, path: &Below, contents: Vec<u8>, kept: Kept) -> Result<bool, FilesError> {
+        let missing = self.to_make(path, kept)?;
+        if self.stands(path) {
+            return Ok(false);
+        }
+        self.make(missing, kept);
+        self.put(path, contents, kept);
+        Ok(true)
+    }
+
+    fn rename(&mut self, from: &Below, to: &Below, kept: Kept) -> Result<bool, FilesError> {
+        let (old, new) = (from.segments(), to.segments());
+        if new.len() > old.len() && new.starts_with(old) {
+            return Err(FilesError::new(
+                FilesErrorKind::Refused,
+                from,
+                "a directory is not moved into itself",
+            ));
+        }
+        // Nothing stands below a directory that is missing, so the way is
+        // walked only for the file that is no directory on it.
+        self.way(from)?;
+        if !self.stands(from) {
+            return Err(FilesError::new(
+                FilesErrorKind::Absent,
+                from,
+                "nothing stands there to move",
+            ));
+        }
+        let missing = self.to_make(to, kept)?;
+        if self.stands(to) {
+            return Ok(false);
+        }
+        self.make(missing, kept);
+        self.files = moved(std::mem::take(&mut self.files), old, new);
+        self.directories = moved(std::mem::take(&mut self.directories), old, new);
+        self.made = moved(std::mem::take(&mut self.made), old, new);
+        Ok(true)
+    }
+
+    fn exists(&self, path: &Below) -> Result<bool, FilesError> {
+        self.way(path)?;
+        Ok(self.stands(path))
+    }
+
+    fn make_directory(&mut self, path: &Below, kept: Kept) -> Result<bool, FilesError> {
+        let missing = self.to_make(path, kept)?;
+        if self.files.contains_key(path.segments()) {
+            return Err(FilesError::new(
+                FilesErrorKind::Escaped,
+                path,
+                "a file stands where the directory would go",
+            ));
+        }
+        if self.is_directory(path) {
+            return Ok(false);
+        }
+        self.make(missing, kept);
+        self.make(vec![path.segments().to_vec()], kept);
+        Ok(true)
+    }
+
+    fn list(&self, place: Place<'_>, most: usize) -> Result<Option<Vec<Entry>>, FilesError> {
+        if let Place::Below(path) = place {
+            self.way(path)?;
+            if self.files.contains_key(path.segments()) {
+                return Err(FilesError::new(
+                    FilesErrorKind::Escaped,
+                    path,
+                    "it is a file, not a directory",
+                ));
+            }
+            if !self.is_directory(path) {
+                return Ok(None);
+            }
+        }
+        let above = place.segments();
+        let inside = |key: &&Vec<String>| key.split_last().is_some_and(|(_, rest)| rest == above);
+        let named =
+            |key: &Vec<String>, kind| Entry::new(key.last().cloned().unwrap_or_default(), kind);
+        let files = self.files.keys().filter(inside);
+        let directories = self.directories.keys().filter(inside);
+        let mut entries: Vec<Entry> = files
+            .map(|key| named(key, EntryKind::File))
+            .chain(directories.map(|key| named(key, EntryKind::Directory)))
+            .collect();
+        if entries.len() > most {
+            return Err(FilesError::too_many(place, most));
+        }
+        entries.sort();
+        Ok(Some(entries))
+    }
+
+    fn modified(&self, path: &Below) -> Result<Option<SystemTime>, FilesError> {
+        self.way(path)?;
+        let file = self
+            .files
+            .get(path.segments())
+            .map(|written| written.changed);
+        let changed = file.or_else(|| self.made.get(path.segments()).copied());
+        // A count of changes is seconds no clock runs out of.
+        Ok(changed.and_then(|changed| UNIX_EPOCH.checked_add(Duration::from_secs(changed))))
     }
 
     fn remove(&mut self, path: &Below) -> Result<bool, FilesError> {
@@ -186,6 +362,21 @@ impl Tree {
     }
 }
 
+/// `held` with every key at or below `old` put at or below `new` in its
+/// place.
+fn moved<V>(
+    held: BTreeMap<Vec<String>, V>,
+    old: &[String],
+    new: &[String],
+) -> BTreeMap<Vec<String>, V> {
+    held.into_iter()
+        .map(|(key, value)| match key.strip_prefix(old) {
+            Some(below) => ([new, below].concat(), value),
+            None => (key, value),
+        })
+        .collect()
+}
+
 impl FakeFiles {
     /// Files below an empty directory.
     #[must_use]
@@ -200,15 +391,17 @@ impl FakeFiles {
         self.0.lock().fails = Some(error);
     }
 
-    /// Makes the directory `path`, and each that is missing above it, made
+    /// Holds the directory `path`, and each that is missing above it, made
     /// as `mode`, as another program or the operator would before the test
-    /// runs: where a write that makes no directory goes.
+    /// runs: where a write that makes no directory goes. It is not asked
+    /// of the port, so it is not counted and does not fail as the next
+    /// call is told to.
     ///
     /// # Errors
     ///
     /// [`FilesErrorKind::Escaped`] where a file stands at `path` or on the
     /// way to it.
-    pub fn make_directory(&self, path: &Below, mode: u32) -> Result<(), FilesError> {
+    pub fn hold_directory(&self, path: &Below, mode: u32) -> Result<(), FilesError> {
         let mut tree = self.0.lock();
         let below = path.segments();
         let steps = (0..below.len()).map(|to| below.get(..=to).unwrap_or(below));
@@ -220,7 +413,11 @@ impl FakeFiles {
             ));
         }
         for step in steps {
-            tree.directories.entry(step.to_vec()).or_insert(mode);
+            if !tree.directories.contains_key(step) {
+                let change = tree.change();
+                tree.made.insert(step.to_vec(), change);
+                tree.directories.insert(step.to_vec(), mode);
+            }
         }
         Ok(())
     }
@@ -257,41 +454,71 @@ impl FakeFiles {
     /// How many times `path` was read, whatever each read answered.
     #[must_use]
     pub fn reads(&self, path: &Below) -> usize {
-        self.counted(path).reads
+        self.counted(path.into()).reads
     }
 
     /// How many times `path` was written, whatever each write answered.
     #[must_use]
     pub fn writes(&self, path: &Below) -> usize {
-        self.counted(path).writes
+        self.counted(path.into()).writes
     }
 
     /// How many times `path` was removed, whatever each removal answered.
     #[must_use]
     pub fn removals(&self, path: &Below) -> usize {
-        self.counted(path).removals
+        self.counted(path.into()).removals
     }
 
-    fn counted(&self, path: &Below) -> Counted {
+    /// How many times `path` was asked to be made only where nothing
+    /// stands, whatever each call answered.
+    #[must_use]
+    pub fn creates(&self, path: &Below) -> usize {
+        self.counted(path.into()).creates
+    }
+
+    /// How many times what stands at `path` was asked to be moved from it,
+    /// whatever each move answered.
+    #[must_use]
+    pub fn moves(&self, path: &Below) -> usize {
+        self.counted(path.into()).moves
+    }
+
+    /// How many times the directory `path` was asked to be made, whatever
+    /// each call answered.
+    #[must_use]
+    pub fn makes(&self, path: &Below) -> usize {
+        self.counted(path.into()).makes
+    }
+
+    /// How many times `place` was looked at, whatever each look answered:
+    /// asked whether something stands there, asked when it was last
+    /// changed, or listed.
+    #[must_use]
+    pub fn looks<'a>(&self, place: impl Into<Place<'a>>) -> usize {
+        self.counted(place.into()).looks
+    }
+
+    fn counted(&self, place: Place<'_>) -> Counted {
         self.0
             .lock()
             .counted
-            .get(path.segments())
+            .get(place.segments())
             .copied()
             .unwrap_or_default()
     }
 
-    /// The tree, counted as `call` of `path`, unless this call is to fail.
+    /// The tree, counted as `call` of `place`, unless this call is to
+    /// fail.
     fn answer<T>(
         &self,
-        path: &Below,
+        place: Place<'_>,
         call: Call,
         answer: impl FnOnce(&mut Tree) -> Result<T, FilesError>,
     ) -> Result<T, FilesError> {
         let mut tree = self.0.lock();
         let count = tree
             .counted
-            .entry(path.segments().to_vec())
+            .entry(place.segments().to_vec())
             .or_default()
             .of(call);
         // No test makes `usize::MAX` calls; past it, the count stays there.
@@ -305,15 +532,52 @@ impl FakeFiles {
 
 impl Files for FakeFiles {
     async fn read(&self, path: &Below, most: u64) -> Result<Option<Vec<u8>>, FilesError> {
-        awaited(|| self.answer(path, Call::Read, |tree| tree.read(path, most))).await
+        awaited(|| self.answer(path.into(), Call::Read, |tree| tree.read(path, most))).await
     }
 
     async fn write(&self, path: &Below, contents: Vec<u8>, kept: Kept) -> Result<(), FilesError> {
-        awaited(|| self.answer(path, Call::Write, |tree| tree.write(path, contents, kept))).await
+        let write = |tree: &mut Tree| tree.write(path, contents, kept);
+        awaited(|| self.answer(path.into(), Call::Write, write)).await
     }
 
     async fn remove(&self, path: &Below) -> Result<bool, FilesError> {
-        awaited(|| self.answer(path, Call::Remove, |tree| tree.remove(path))).await
+        awaited(|| self.answer(path.into(), Call::Remove, |tree| tree.remove(path))).await
+    }
+
+    async fn create(
+        &self,
+        path: &Below,
+        contents: Vec<u8>,
+        kept: Kept,
+    ) -> Result<bool, FilesError> {
+        let create = |tree: &mut Tree| tree.create(path, contents, kept);
+        awaited(|| self.answer(path.into(), Call::Create, create)).await
+    }
+
+    async fn rename(&self, from: &Below, to: &Below, kept: Kept) -> Result<bool, FilesError> {
+        let rename = |tree: &mut Tree| tree.rename(from, to, kept);
+        awaited(|| self.answer(from.into(), Call::Move, rename)).await
+    }
+
+    async fn exists(&self, path: &Below) -> Result<bool, FilesError> {
+        awaited(|| self.answer(path.into(), Call::Look, |tree| tree.exists(path))).await
+    }
+
+    async fn make_directory(&self, path: &Below, kept: Kept) -> Result<bool, FilesError> {
+        let make = |tree: &mut Tree| tree.make_directory(path, kept);
+        awaited(|| self.answer(path.into(), Call::Make, make)).await
+    }
+
+    async fn list(
+        &self,
+        directory: Place<'_>,
+        most: usize,
+    ) -> Result<Option<Vec<Entry>>, FilesError> {
+        awaited(|| self.answer(directory, Call::Look, |tree| tree.list(directory, most))).await
+    }
+
+    async fn modified(&self, path: &Below) -> Result<Option<SystemTime>, FilesError> {
+        awaited(|| self.answer(path.into(), Call::Look, |tree| tree.modified(path))).await
     }
 }
 
