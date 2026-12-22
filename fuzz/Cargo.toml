@@ -38,6 +38,7 @@ lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
 # Framework's token an inbox is vouched for by is signed with.
 lunarlight-crypto-rustcrypto = { path = "../crates/lunarlight-crypto-rustcrypto", default-features = false, features = ["ed25519", "rsa"] }
 lunarlight-csv = { path = "../crates/lunarlight-csv" }
+lunarlight-directive = { path = "../crates/lunarlight-directive" }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
 lunarlight-feed = { path = "../crates/lunarlight-feed" }
 lunarlight-forge = { path = "../crates/lunarlight-forge" }
@@ -348,6 +349,16 @@ bench = false
 [[bin]]
 name = "csv_read"
 path = "fuzz_targets/csv_read.rs"
+test = false
+doc = false
+bench = false
+
+# `directive`'s reading of any text for any tool, and any comments
+# resolved: each reach within the file's lines, every region ended at most
+# once.
+[[bin]]
+name = "directive_read"
+path = "fuzz_targets/directive_read.rs"
 test = false
 doc = false
 bench = false
