@@ -1,13 +1,11 @@
 // What this package answers for a case, here and inside workerd, where the encoder and the decoders
 // are the runtime's own.
 
+import { hex } from '@nightworksio/lunarlight-encoding';
+
 import { type Fields, fields, hexBytes, list, number, text } from '../../tools/vectors.ts';
 import {
-    base64,
     ByteReader,
-    fromBase64,
-    fromLenientBase64,
-    hex,
     isLowerHex,
     joined,
     jsonTree,
@@ -88,11 +86,11 @@ function read(written: string, reads: readonly unknown[]): unknown[] {
 }
 
 /**
- * Every reading of the `text`, the `bytes` and the `base64` of an input, the `json` read exact,
+ * Every reading of the `text` and the `bytes` of an input, the `json` read exact,
  * the `reads` of the bytes its `hex` writes, or whether its `lower_hex` is hexadecimal in lower case.
  */
 export function answer(input: Fields): unknown {
-    const given = fields(input, ['text', 'bytes', 'base64', 'json', 'hex', 'reads', 'lower_hex']);
+    const given = fields(input, ['text', 'bytes', 'json', 'hex', 'reads', 'lower_hex']);
     if (given['lower_hex'] !== undefined) {
         return isLowerHex(text(given['lower_hex']));
     }
@@ -103,7 +101,6 @@ export function answer(input: Fields): unknown {
         return exact(text(given['json']));
     }
     const held = bytes(given['bytes']);
-    const written = text(given['base64']);
     return {
         utf8: numbers(utf8(text(given['text']))),
         lower: lower(text(given['text'])),
@@ -111,7 +108,5 @@ export function answer(input: Fields): unknown {
         lossy: lossy(held),
         joined: numbers(joined([held, held])),
         same: [same(held, held), same(held, joined([held, held]))],
-        base64: [base64(held), base64(held, false)],
-        read: [numbers(fromBase64(written)), numbers(fromLenientBase64(written))],
     };
 }

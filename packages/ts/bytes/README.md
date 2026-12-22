@@ -22,18 +22,11 @@ the Rust crates do:
   hold the same, and their order as bytes compare; `byBytes` orders two texts
   by their bytes of UTF-8, which is the order of their code points, without
   encoding either, and `byUnits` by their units of UTF-16, as RFC 8785 does.
-- `base64`, `fromBase64` and `fromLenientBase64`: standard Base64, written
-  padded or not, read back only where it is written exactly as an encoder
-  writes it, or as leniently as a secret may be hidden in it;
-  `BASE64_ALPHABET` and `BASE64URL_ALPHABET` are the two alphabets, each
-  character at the place of its value.
 - `sha256`: the SHA-256 of bytes, worked out at once where the platform's
-  digest is waited for. `hex` writes bytes as lower-case hexadecimal, and
-  `fromHex` reads them back in either case, or answers `undefined` for an
-  odd digit, a space, a `0x` or any other character, as the crates'
-  `base16ct` refuses them. `isLowerHex` says whether a text is
-  hexadecimal digits in lower case alone, as a digest's name and a
-  trace's ids are written.
+  digest is waited for. `isLowerHex` says whether a text is hexadecimal
+  digits in lower case alone, as a digest's name and a trace's ids are
+  written; bytes are written in hexadecimal and in Base64, and read back,
+  by `@nightworksio/lunarlight-encoding`.
   `upperHex` writes a number in hexadecimal with capitals, as wide as it is
   asked at least, as a percent-encoding, a Q-encoding and an escape write a
   byte or a character's code.

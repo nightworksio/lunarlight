@@ -293,7 +293,11 @@ importers:
         specifier: workspace:^
         version: link:../bytes
 
-  bytes: {}
+  bytes:
+    dependencies:
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
 
   calendar: {}
 

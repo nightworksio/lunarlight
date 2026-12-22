@@ -1,10 +1,8 @@
 import { expect, test, vi } from 'vitest';
+import { hex } from '@nightworksio/lunarlight-encoding';
 
 import { failures } from '../../tools/vectors.ts';
 import {
-    BASE64_ALPHABET,
-    BASE64URL_ALPHABET,
-    base64,
     byBytes,
     byUnits,
     bytewise,
@@ -14,12 +12,8 @@ import {
     decoderOf,
     first,
     holdsControl,
-    fromBase64,
-    fromHex,
     isLowerHex,
-    fromLenientBase64,
     halves,
-    hex,
     isControl,
     isDigit,
     joined,
@@ -215,63 +209,6 @@ test('texts are ordered by their units of UTF-16, a character past U+FFFF before
     }
 });
 
-test('each alphabet holds every character of Base64 at the place of its value', () => {
-    for (const [value, character] of Array.from(BASE64_ALPHABET).entries()) {
-        expect(base64(Uint8Array.of(value << 2), false).charAt(0)).toBe(character);
-        expect(fromLenientBase64(`${character}A`)).toEqual(Uint8Array.of(value << 2));
-    }
-    expect(new Set(BASE64_ALPHABET).size).toBe(64);
-    expect(BASE64URL_ALPHABET).toBe(BASE64_ALPHABET.replace('+', '-').replace('/', '_'));
-});
-
-test('Base64 is written as every encoder writes it, and read back only as it is written', () => {
-    for (const [text, encoded] of [
-        ['', ''],
-        ['f', 'Zg=='],
-        ['fo', 'Zm8='],
-        ['foo', 'Zm9v'],
-        ['foob', 'Zm9vYg=='],
-        ['fooba', 'Zm9vYmE='],
-        [`${at(0xff)}${at(0xfe)}?>`, 'w7/Dvj8+'],
-    ] as const) {
-        expect(base64(utf8(text))).toBe(encoded);
-        expect(base64(utf8(text), false)).toBe(encoded.replaceAll('=', ''));
-        expect(fromBase64(encoded)).toEqual(utf8(text));
-        expect(fromLenientBase64(encoded)).toEqual(utf8(text));
-    }
-    expect(base64(Uint8Array.of(0xfb, 0xff, 0xbf))).toBe('+/+/');
-    expect(base64(Uint8Array.of(0, 0, 0, 255, 255))).toBe('AAAA//8=');
-    for (const wrong of [
-        'Zg',
-        'Zh==',
-        'Zg=',
-        'Z===',
-        'Zm9v Zg==',
-        ' Zg=',
-        'Zg==Zg==',
-        '====',
-        'Zm-v',
-        'Zm_v',
-        'Zm9=',
-    ]) {
-        expect(fromBase64(wrong), wrong).toBeUndefined();
-    }
-});
-
-test('Base64 is read leniently where a secret may be hidden in it', () => {
-    expect(fromLenientBase64('Zh')).toEqual(utf8('f'));
-    expect(fromLenientBase64('Zg==')).toEqual(utf8('f'));
-    expect(fromLenientBase64('Zg=')).toEqual(utf8('f'));
-    expect(fromLenientBase64('Z')).toEqual(new Uint8Array());
-    expect(fromLenientBase64('Zm9vY')).toEqual(utf8('foo'));
-    expect(fromLenientBase64('Z!g')).toEqual(utf8('f'));
-    expect(fromLenientBase64('')).toEqual(new Uint8Array());
-    expect(fromLenientBase64('Zm9vYg')).toEqual(utf8('foob'));
-    // What is no Base64 counts for nothing, where it stands and how long the text is.
-    expect(fromLenientBase64('Zm 9v')).toEqual(utf8('foo'));
-    expect(fromLenientBase64('Z=m9v')).toEqual(utf8('foo'));
-});
-
 test('lower case is that of ASCII alone', () => {
     expect(lower('AZ az@[`{')).toBe('az az@[`{');
     expect(lower(`${at(0x212a)}EY ${at(0xc9)}`)).toBe(`${at(0x212a)}ey ${at(0xc9)}`);
@@ -396,37 +333,6 @@ test('a number is written in hexadecimal with capitals, as wide as it is asked a
     expect(upperHex(0xff, 4)).toBe('00FF');
     expect(upperHex(0xabc, 2)).toBe('ABC');
     expect(upperHex(0, 1)).toBe('0');
-});
-
-test('bytes are written in lower-case hexadecimal, two digits to a byte', () => {
-    expect(hex(Uint8Array.of(0, 0x0f, 0xa0, 0xff))).toBe('000fa0ff');
-    expect(hex(new Uint8Array())).toBe('');
-});
-
-test('hexadecimal is read back in either case, two digits to a byte, as base16ct reads it', () => {
-    expect(fromHex('000fa0ff')).toEqual(Uint8Array.of(0, 0x0f, 0xa0, 0xff));
-    expect(fromHex('09AFaf')).toEqual(Uint8Array.of(0x09, 0xaf, 0xaf));
-    expect(fromHex('aB0f')).toEqual(Uint8Array.of(0xab, 0x0f));
-    expect(fromHex('')).toEqual(new Uint8Array());
-});
-
-test('hexadecimal with an odd digit or any other character is no bytes', () => {
-    for (const text of [
-        'abc',
-        '0',
-        'gg',
-        '0g',
-        'g0',
-        '0x00',
-        ' 00',
-        '00 ',
-        '00\n',
-        '0-0',
-        '０a',
-        'zz',
-    ]) {
-        expect(fromHex(text), text).toBeUndefined();
-    }
 });
 
 test('lower hexadecimal is its sixteen digits alone', () => {

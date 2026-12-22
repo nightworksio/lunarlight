@@ -1,7 +1,7 @@
 // A UUID written as text and read back to its bytes, as the Rust crate `lunarlight-http` writes and
 // reads one.
 
-import { fromHex, hex } from './hex.ts';
+import { fromHex, hex } from '@nightworksio/lunarlight-encoding';
 
 /** The text of a UUID, in either case: five groups of 8, 4, 4, 4 and 12 hexadecimal digits. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;

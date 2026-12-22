@@ -1,10 +1,9 @@
 /**
  * Text as bytes, bytes as text, two texts ordered by their bytes or compared in any ASCII case, an
- * ASCII digit, a control character, a count with the word for what it counts, Base64 with its
- * alphabets, SHA-256, bytes in hexadecimal and read back from it, whether a text is hexadecimal in
- * lower case alone, a number in hexadecimal with capitals, JSON as serde_json reads it and a list
- * told from any other value, a count, a whole number within bounds, the less of two counts, the
- * bounds a reader's limits hold and those of Rust's 64-bit integers, the moments a timestamp
+ * ASCII digit, a control character, a count with the word for what it counts, SHA-256, whether a
+ * text is hexadecimal in lower case alone, a number in hexadecimal with capitals, JSON as
+ * serde_json reads it and a list told from any other value, a count, a whole number within
+ * bounds, the less of two counts, the bounds a reader's limits hold and those of Rust's 64-bit integers, the moments a timestamp
  * holds, an instant to the nanosecond, a structure's bytes read big-endian, a UUID as text, a
  * source of random bytes with the draw a wait is spread by, an XML document read an event at a
  * time, a fixed count of numbers read by their place, the words of 32 and 64 bits a hash or a
@@ -16,13 +15,6 @@
  * one copy of the helpers that say so, so that no two packages can come to read bytes differently.
  */
 
-export {
-    BASE64_ALPHABET,
-    BASE64URL_ALPHABET,
-    base64,
-    fromBase64,
-    fromLenientBase64,
-} from './base64.ts';
 export {
     counted,
     counts,
@@ -61,7 +53,7 @@ export { fromPunycode, punycode } from './punycode.ts';
 export { HOST_RANDOM, type Random, draw } from './random.ts';
 export { ByteReader } from './reader.ts';
 export { lineAt, RefusedAt, RefusedOnLine } from './refused.ts';
-export { fromHex, hex, isLowerHex } from './hex.ts';
+export { isLowerHex } from './hex.ts';
 export { Sha256, sha256 } from './sha256.ts';
 export {
     EARLIEST_TIMESTAMP,

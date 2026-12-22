@@ -34,11 +34,12 @@
 // readers of hexadecimal, one that tests for what is not a digit and one for a text of digits alone,
 // each filling its bytes its own way, are one reader to their callers and two to the comparison. So
 // the reading such a copy cannot help but write is looked for too: a byte read from two hexadecimal
-// digits, `parseInt(text.slice(at, at + 2), 16)`, is written under a package's `src/` in bytes'
-// `fromHex` alone, which reads hexadecimal as the crates' `base16ct` does, and every other package
-// calls it. So is a count with the word for what it counts, `${n} ${n === 1 ? 'byte' : 'bytes'}`,
-// which bytes' `numbered` alone writes, and a control character told as Unicode's `Cc`, by
-// `\p{Cc}` or by the end of C1, `<= 0x9f`, which bytes' `isControl` alone tells.
+// digits, `parseInt(text.slice(at, at + 2), 16)`, is written under a package's `src/` in encoding's
+// `pairs` alone, which its `fromHex` and `fromLowerHex` read hexadecimal through as the crates'
+// `base16ct` does, and every other package calls one of them. So is a count with the word for what
+// it counts, `${n} ${n === 1 ? 'byte' : 'bytes'}`, which bytes' `numbered` alone writes, and a
+// control character told as Unicode's `Cc`, by `\p{Cc}` or by the end of C1, `<= 0x9f`, which
+// bytes' `isControl` alone tells.
 import { createHash } from 'node:crypto';
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -414,7 +415,7 @@ function compare(found: readonly Compared[][], groups: readonly Known[]): string
 }
 
 /** The one function under the packages' `src/` that reads a byte from two hexadecimal digits. */
-const HEX_READER = 'packages/ts/bytes/src/hex.ts:fromHex';
+const HEX_READER = 'packages/ts/encoding/src/hex.ts:pairs';
 
 /**
  * The functions that read a byte from two hexadecimal digits and are no reader of hexadecimal, each
@@ -500,12 +501,12 @@ function underSources(find: (file: string, text: string) => string[]): string[] 
         );
 }
 
-test('a byte is read from two hexadecimal digits by bytes alone', () => {
+test('a byte is read from two hexadecimal digits by encoding alone', () => {
     const reads = underSources(hexReads);
     expect(reads).toContain(HEX_READER);
     expect(
         reads.filter((label) => label !== HEX_READER && !(label in HEX_SEARCHES)),
-        `read hexadecimal with \`fromHex\` of @nightworksio/lunarlight-bytes`,
+        `read hexadecimal with \`fromHex\` of @nightworksio/lunarlight-encoding`,
     ).toEqual([]);
     expect(
         Object.keys(HEX_SEARCHES).filter((label) => !reads.includes(label)),
