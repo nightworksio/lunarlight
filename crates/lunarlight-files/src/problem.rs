@@ -33,6 +33,11 @@ impl Explain for FilesError {
                 "The file is as it was.",
                 "Read why below: a permission, a full disk or a directory in the way.",
             ),
+            FilesErrorKind::Unsupported => (
+                "The place the files are kept cannot do this in one step.",
+                "Nothing was changed.",
+                "Keep these files where it can be done, such as a directory of a disk.",
+            ),
         };
         Problem::new(code, what, means, todo).with_detail(&self.to_string())
     }
@@ -47,6 +52,11 @@ impl Explain for ObjectsError {
                 "The object is larger than the program reads.",
                 "Nothing of it was used.",
                 "Check that it is the object the program expects, or make it smaller.",
+            ),
+            FilesErrorKind::Unsupported => (
+                "The store cannot do this in one step.",
+                "Nothing was changed.",
+                "Keep these objects in a store that can.",
             ),
             _ => (
                 "The store refused to read or write the object.",
@@ -89,6 +99,7 @@ mod tests {
             (FilesErrorKind::NotOwned, "another user"),
             (FilesErrorKind::Absent, "is not there"),
             (FilesErrorKind::Refused, "The system refused"),
+            (FilesErrorKind::Unsupported, "cannot do this in one step"),
         ] {
             let error = FilesError::new(reason, &path, "said");
             let problem = error.explain(FILES);
@@ -110,6 +121,9 @@ mod tests {
         assert_eq!(problem.detail(), Some(refused.to_string().as_str()));
         let large = ObjectsError::too_large(1).explain(FILES);
         assert_eq!(large.what(), "The object is larger than the program reads.");
+        let unsupported = ObjectsError::unsupported("no conditional put").explain(FILES);
+        assert_eq!(unsupported.what(), "The store cannot do this in one step.");
+        assert_eq!(unsupported.means(), "Nothing was changed.");
     }
 
     #[test]

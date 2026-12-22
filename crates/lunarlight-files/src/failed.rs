@@ -5,9 +5,9 @@ use std::fmt;
 
 use lunarlight_secret::withheld::Quoted;
 
-use crate::Below;
+use crate::{Below, Place};
 
-/// Why a read, a write or a removal was refused.
+/// Why a call to the port was refused.
 ///
 /// What tells them apart is what the caller does next. A link on the way is
 /// somebody's attempt to reach a file elsewhere, and is reported rather than
@@ -22,17 +22,23 @@ pub enum FilesErrorKind {
     /// more names than the reader takes. Nothing was followed, read or
     /// written through it.
     Escaped,
-    /// The file holds more bytes than the read's bound.
+    /// The file holds more bytes than the read's bound, or the directory
+    /// more names than the listing's.
     TooLarge,
     /// A directory on the way is somebody else's, and the write was asked
     /// to be in the writer's own.
     NotOwned,
-    /// The root, or a directory on the way that the write was not to make,
-    /// is not there.
+    /// The root, a directory on the way that the call was not to make, or
+    /// what a move was to take, is not there.
     Absent,
     /// The platform refused, in its own words: a permission, a full disk, a
     /// directory where the file would go.
     Refused,
+    /// The implementation cannot do what was asked in one step, and does
+    /// not do it in several, where a failure between two of them loses a
+    /// file or leaves two. Nothing was changed, and asking again answers
+    /// the same.
+    Unsupported,
 }
 
 impl FilesErrorKind {
@@ -46,6 +52,7 @@ impl FilesErrorKind {
             Self::NotOwned => "not_owned",
             Self::Absent => "absent",
             Self::Refused => "refused",
+            Self::Unsupported => "unsupported",
         }
     }
 
@@ -57,11 +64,12 @@ impl FilesErrorKind {
             Self::NotOwned => "a directory on the way is somebody else's",
             Self::Absent => "a directory on the way is not there",
             Self::Refused => "the platform refused",
+            Self::Unsupported => "it cannot be done here in one step",
         }
     }
 }
 
-/// A read, a write or a removal of a file below a directory was refused.
+/// A call to the port was refused.
 ///
 /// It names the path, which holds no secret, and quotes the platform's words
 /// as a [`Quoted`], so a credential that reached them is taken out.
@@ -82,6 +90,29 @@ impl FilesError {
             path: path.as_str().to_owned(),
             detail: Quoted::new(detail),
         }
+    }
+
+    /// `place`, the root or a directory below it, was refused for `reason`,
+    /// the platform saying `detail`, which may be empty. The root is named
+    /// `.`.
+    #[must_use]
+    pub fn at(reason: FilesErrorKind, place: Place<'_>, detail: impl fmt::Display) -> Self {
+        Self {
+            reason,
+            path: place.as_str().to_owned(),
+            detail: Quoted::new(detail),
+        }
+    }
+
+    /// `place` holds more than `most` names.
+    #[must_use]
+    pub fn too_many(place: Place<'_>, most: usize) -> Self {
+        let unit = if most == 1 { "name" } else { "names" };
+        Self::at(
+            FilesErrorKind::TooLarge,
+            place,
+            format_args!("the listing takes at most {most} {unit}"),
+        )
     }
 
     /// `path` holds more than `most` bytes.
@@ -108,7 +139,8 @@ impl FilesError {
         self.reason.name()
     }
 
-    /// The path that was refused, below the implementation's root.
+    /// The path that was refused, below the implementation's root, or `.`
+    /// for the root itself.
     #[must_use]
     pub fn path(&self) -> &str {
         &self.path
@@ -176,6 +208,40 @@ mod tests {
     }
 
     #[test]
+    fn a_refusal_of_a_place_names_it_and_the_root_as_a_dot() {
+        let below = path();
+        let error = FilesError::at(FilesErrorKind::Escaped, Place::Below(&below), "a link");
+        assert_eq!(
+            error,
+            FilesError::new(FilesErrorKind::Escaped, &below, "a link")
+        );
+        let root = FilesError::at(FilesErrorKind::Absent, Place::Root, "No such file");
+        assert_eq!(root.reason(), FilesErrorKind::Absent);
+        assert_eq!(root.path(), ".");
+        assert_eq!(root.detail(), "No such file");
+        assert_eq!(
+            root.to_string(),
+            ".: a directory on the way is not there: No such file"
+        );
+    }
+
+    #[test]
+    fn a_directory_too_full_names_the_bound() {
+        let error = FilesError::too_many(Place::Root, 64);
+        assert_eq!(error.kind(), "too_large");
+        assert_eq!(error.path(), ".");
+        assert_eq!(error.detail(), "the listing takes at most 64 names");
+        let below = path();
+        let one = FilesError::too_many(Place::Below(&below), 1);
+        assert_eq!(one.path(), "state/kept.json");
+        assert_eq!(one.detail(), "the listing takes at most 1 name");
+        assert_eq!(
+            FilesError::too_many(Place::Root, 0).detail(),
+            "the listing takes at most 0 names"
+        );
+    }
+
+    #[test]
     fn each_kind_has_its_name_and_its_words() {
         for (kind, name, said) in [
             (FilesErrorKind::Escaped, "escaped", "a link"),
@@ -187,6 +253,11 @@ mod tests {
             (FilesErrorKind::NotOwned, "not_owned", "somebody else's"),
             (FilesErrorKind::Absent, "absent", "is not there"),
             (FilesErrorKind::Refused, "refused", "the platform refused"),
+            (
+                FilesErrorKind::Unsupported,
+                "unsupported",
+                "it cannot be done here in one step",
+            ),
         ] {
             assert_eq!(kind.name(), name);
             let error = FilesError::new(kind, &path(), "");

@@ -1,6 +1,9 @@
 //! Files below a directory, kept in a store of whole objects.
 
-use crate::{Below, Files, FilesError, FilesErrorKind, Kept, Objects};
+use std::future::ready;
+use std::time::SystemTime;
+
+use crate::{Below, Entry, Files, FilesError, FilesErrorKind, Kept, Objects, Place};
 
 /// What ends the key of a directory's marker.
 const MARK: char = '/';
@@ -37,6 +40,23 @@ const MARK: char = '/';
 /// The rules hold among the writers that keep them, this type in each: a
 /// tool that writes the bucket otherwise can make a key both a file and a
 /// directory, and the first of the two that is looked at answers.
+///
+/// What a bucket does of the rest of the port:
+///
+/// - A file is made only where none is by [`Objects::put_absent`], the
+///   store's one step, after the same looks a write makes; a directory at
+///   its name is something there too. A store with no such put refuses it
+///   as [`Unsupported`](FilesErrorKind::Unsupported).
+/// - A directory is made as its marker, and something stands at a path
+///   where the store holds its object or its marker.
+/// - When a path was last changed is when its object, or its marker, was
+///   last put, as [`Objects::modified`] tells it.
+/// - A move is refused as [`Unsupported`](FilesErrorKind::Unsupported): a
+///   store copies an object and then deletes the first, and a failure
+///   between the two leaves both, or of a directory some of each.
+/// - A listing is refused as [`Unsupported`](FilesErrorKind::Unsupported):
+///   the [`Objects`] port asks a store for one key at a time, and has no
+///   call that names the keys below a prefix.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ObjectFiles<O> {
     objects: O,
@@ -142,6 +162,33 @@ impl<O: Objects> ObjectFiles<O> {
         }
         Ok(())
     }
+
+    /// When the object at `key` was last put, the store's refusal said of
+    /// `path`.
+    async fn put_at(&self, path: &Below, key: &str) -> Result<Option<SystemTime>, FilesError> {
+        self.objects
+            .modified(key)
+            .await
+            .map_err(|error| error.at(path))
+    }
+}
+
+/// `path` refused, as a store of objects moves nothing in one step.
+fn unmoved(path: &Below) -> FilesError {
+    FilesError::new(
+        FilesErrorKind::Unsupported,
+        path,
+        "a store of objects copies and then deletes, which is two steps",
+    )
+}
+
+/// `directory` refused, as the port of a store of objects names no keys.
+fn unlisted(directory: Place<'_>) -> FilesError {
+    FilesError::at(
+        FilesErrorKind::Unsupported,
+        directory,
+        "a store of objects is asked for one key at a time",
+    )
 }
 
 /// `path` refused for a file at `key` on the way to it.
@@ -206,6 +253,82 @@ impl<O: Objects> Files for ObjectFiles<O> {
         // there is the way to it.
         self.clear_way(path).await?;
         Ok(false)
+    }
+
+    async fn create(
+        &self,
+        path: &Below,
+        contents: Vec<u8>,
+        kept: Kept,
+    ) -> Result<bool, FilesError> {
+        self.made_way(path, kept).await?;
+        // A directory at the name is something there, as a file is.
+        if self.holds(path, &marker(path.as_str())).await? {
+            return Ok(false);
+        }
+        self.objects
+            .put_absent(path.as_str(), contents)
+            .await
+            .map_err(|error| error.at(path))
+    }
+
+    fn rename(
+        &self,
+        from: &Below,
+        _to: &Below,
+        _kept: Kept,
+    ) -> impl Future<Output = Result<bool, FilesError>> + Send {
+        ready(Err(unmoved(from)))
+    }
+
+    async fn exists(&self, path: &Below) -> Result<bool, FilesError> {
+        if self.holds(path, path.as_str()).await? {
+            return Ok(true);
+        }
+        if self.holds(path, &marker(path.as_str())).await? {
+            return Ok(true);
+        }
+        self.clear_way(path).await?;
+        Ok(false)
+    }
+
+    async fn make_directory(&self, path: &Below, kept: Kept) -> Result<bool, FilesError> {
+        self.made_way(path, kept).await?;
+        if self.holds(path, path.as_str()).await? {
+            return Err(FilesError::new(
+                FilesErrorKind::Escaped,
+                path,
+                "a file stands at its name",
+            ));
+        }
+        let mark = marker(path.as_str());
+        if self.holds(path, &mark).await? {
+            return Ok(false);
+        }
+        self.objects
+            .put(&mark, Vec::new())
+            .await
+            .map_err(|error| error.at(path))?;
+        Ok(true)
+    }
+
+    fn list(
+        &self,
+        directory: Place<'_>,
+        _most: usize,
+    ) -> impl Future<Output = Result<Option<Vec<Entry>>, FilesError>> + Send {
+        ready(Err(unlisted(directory)))
+    }
+
+    async fn modified(&self, path: &Below) -> Result<Option<SystemTime>, FilesError> {
+        if let Some(put) = self.put_at(path, path.as_str()).await? {
+            return Ok(Some(put));
+        }
+        if let Some(made) = self.put_at(path, &marker(path.as_str())).await? {
+            return Ok(Some(made));
+        }
+        self.clear_way(path).await?;
+        Ok(None)
     }
 }
 

@@ -1,6 +1,12 @@
 //! The port a program reaches its files through.
 
-use crate::{Below, FilesError, Kept};
+use std::future::ready;
+use std::time::SystemTime;
+
+use crate::{Below, Entry, FilesError, FilesErrorKind, Kept, Place};
+
+/// What an implementation that has not written a call says of it.
+const UNWRITTEN: &str = "the implementation does not do this";
 
 lunarlight_port::port! {
     /// Files below one directory, the implementation's root.
@@ -13,7 +19,14 @@ lunarlight_port::port! {
     ///
     /// A write lands whole or not at all: a reader sees the old file or the
     /// new one, never part of either, and a write that fails leaves the old
-    /// file as it was.
+    /// file as it was. A file made only where none is, and a move, are one
+    /// step each: of two callers at once one wins, and neither loses a
+    /// file.
+    ///
+    /// What an implementation cannot do in one step it refuses as
+    /// [`FilesErrorKind::Unsupported`] and does not do in several, since a
+    /// failure between two of them loses a file or leaves two. Each
+    /// implementation says which calls those are.
     ///
     /// A reference to an implementation, a `Box` of one and an `Arc` of one
     /// are each one, and so is a `dyn DynFiles`, so code generic over
@@ -68,6 +81,130 @@ lunarlight_port::port! {
         /// Where a step on the way is a link or not a directory, or the
         /// platform refuses the removal, as it does a directory's.
         fn remove(&self, path: &Below) -> impl Future<Output = Result<bool, FilesError>> + Send => remove_boxed;
+
+        /// Puts `contents` at `path`, whole, made as `kept` says, only
+        /// where nothing stands there, and answers whether it did.
+        ///
+        /// Whether something stands there is decided in the one step that
+        /// puts the file, never by a look before it, so of two callers that
+        /// ask at once one is answered `true`. Whatever stands at the name,
+        /// a link among it, is left as it is and answered `false`. A reader
+        /// sees no file or the whole one.
+        ///
+        /// # Errors
+        ///
+        /// As [`write`](Self::write) is refused on the way to the file, and
+        /// [`FilesErrorKind::Unsupported`] where the implementation has no
+        /// step that both puts a file and refuses one already there.
+        fn create(
+            &self,
+            path: &Below,
+            contents: Vec<u8>,
+            kept: Kept,
+        ) -> impl Future<Output = Result<bool, FilesError>> + Send => create_boxed {
+            let _ = (contents, kept);
+            ready(Err(FilesError::new(FilesErrorKind::Unsupported, path, UNWRITTEN)))
+        }
+
+        /// Moves the file or the directory at `from` to `to`, only where
+        /// nothing stands at `to`, and answers whether it did. The
+        /// directories missing on the way to `to` are made as `kept` says;
+        /// what is moved keeps the mode it has.
+        ///
+        /// The move is one step: at every moment what is moved stands at
+        /// one of the two names, whole, and whatever stands at `to` is left
+        /// as it is and answered `false`.
+        ///
+        /// # Errors
+        ///
+        /// [`FilesErrorKind::Absent`] where nothing stands at `from`,
+        /// [`FilesErrorKind::Escaped`] where a link, or something that is
+        /// neither a plain file nor a directory, stands at `from` or on the
+        /// way to either name, as [`write`](Self::write) is refused on the
+        /// way to `to`, and [`FilesErrorKind::Unsupported`] where the
+        /// implementation has no move that is one step and refuses to
+        /// replace.
+        fn rename(
+            &self,
+            from: &Below,
+            to: &Below,
+            kept: Kept,
+        ) -> impl Future<Output = Result<bool, FilesError>> + Send => rename_boxed {
+            let _ = (to, kept);
+            ready(Err(FilesError::new(FilesErrorKind::Unsupported, from, UNWRITTEN)))
+        }
+
+        /// Whether a plain file or a directory stands at `path`, read
+        /// without reading what it holds; `false` where nothing does, or a
+        /// directory on the way is not there.
+        ///
+        /// # Errors
+        ///
+        /// [`FilesErrorKind::Escaped`] where a link, or something that is
+        /// neither a plain file nor a directory, stands at its name or on
+        /// the way, and the platform's refusal otherwise.
+        fn exists(&self, path: &Below) -> impl Future<Output = Result<bool, FilesError>> + Send => exists_boxed {
+            ready(Err(FilesError::new(FilesErrorKind::Unsupported, path, UNWRITTEN)))
+        }
+
+        /// Makes the directory `path`, with the mode `kept` gives a
+        /// directory, and answers whether it did: `false` where a directory
+        /// already stands there, which is left as it is. The directories
+        /// missing on the way are made where `kept` says so.
+        ///
+        /// # Errors
+        ///
+        /// [`FilesErrorKind::Escaped`] where a file or a link stands at its
+        /// name, and as [`write`](Self::write) is refused on the way.
+        fn make_directory(
+            &self,
+            path: &Below,
+            kept: Kept,
+        ) -> impl Future<Output = Result<bool, FilesError>> + Send => make_directory_boxed {
+            let _ = kept;
+            ready(Err(FilesError::new(FilesErrorKind::Unsupported, path, UNWRITTEN)))
+        }
+
+        /// The names in `directory` and what stands at each, sorted by
+        /// name, where it holds at most `most`; nothing where it, or a
+        /// directory on the way, is not there.
+        ///
+        /// Nothing in it is opened or followed: a link, a pipe or a device
+        /// is listed as [`EntryKind::Other`](crate::EntryKind::Other). A
+        /// name is listed as the directory holds it, a file another write
+        /// is still making under its hidden name among them.
+        ///
+        /// # Errors
+        ///
+        /// [`FilesErrorKind::TooLarge`] where it holds more than `most`
+        /// names, [`FilesErrorKind::Escaped`] where it is no directory or a
+        /// link stands on the way, [`FilesErrorKind::Unsupported`] where
+        /// the implementation lists nothing, and the platform's refusal
+        /// otherwise, as it refuses a name that is no text.
+        fn list(
+            &self,
+            directory: Place<'_>,
+            most: usize,
+        ) -> impl Future<Output = Result<Option<Vec<Entry>>, FilesError>> + Send => list_boxed {
+            let _ = most;
+            ready(Err(FilesError::at(FilesErrorKind::Unsupported, directory, UNWRITTEN)))
+        }
+
+        /// When the plain file or the directory at `path` was last
+        /// changed, as the platform tells it; nothing where nothing stands
+        /// there, or a directory on the way is not there.
+        ///
+        /// # Errors
+        ///
+        /// As [`exists`](Self::exists) is refused, and
+        /// [`FilesErrorKind::Unsupported`] where the platform tells no
+        /// time.
+        fn modified(
+            &self,
+            path: &Below,
+        ) -> impl Future<Output = Result<Option<SystemTime>, FilesError>> + Send => modified_boxed {
+            ready(Err(FilesError::new(FilesErrorKind::Unsupported, path, UNWRITTEN)))
+        }
     }
     /// [`Files`] as a trait object: every `Files` is one.
     pub trait DynFiles;

@@ -31,10 +31,16 @@ What is here:
   a file only its owner can read.
 - `Files`, the port: a read with a bound on its size, a write that
   lands whole, and a removal, each of a `Below` in the directory the
-  implementation is rooted at. `DynFiles` is its twin as a trait
-  object.
+  implementation is rooted at. A file is also made only where none is,
+  and a file or a directory moved, each in one step; a directory is
+  made and listed, and a path asked whether something stands at it and
+  when it was last changed. `DynFiles` is its twin as a trait object.
+- `Entry`, a name in a listed directory, with its `EntryKind`, and
+  `Place`, where a listing reads: the root or a directory below it.
 - `FilesError`, why an implementation did not do what it was asked,
-  and `Error`, why a path was refused.
+  `FilesErrorKind::Unsupported` among its reasons, for what an
+  implementation cannot do in one step and so does not do; and
+  `Error`, why a path was refused.
 - `Objects`, the port of a store of whole objects by key, a bucket,
   which has no directories, with `DynObjects` and `ObjectsError`;
   and `ObjectFiles`, the `Files` kept in one, each directory a

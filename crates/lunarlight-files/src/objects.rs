@@ -2,6 +2,8 @@
 //! was asked.
 
 use std::fmt;
+use std::future::ready;
+use std::time::SystemTime;
 
 use lunarlight_secret::withheld::Quoted;
 
@@ -54,6 +56,42 @@ lunarlight_port::port! {
             contents: Vec<u8>,
         ) -> impl Future<Output = Result<(), ObjectsError>> + Send => put_boxed;
 
+        /// Puts `contents` at `key`, whole, only where the store holds no
+        /// object at it, and answers whether it did. The store decides in
+        /// one step, so of two writers that ask at once one is answered
+        /// `true`, and an object already there is left as it is.
+        ///
+        /// # Errors
+        ///
+        /// [`FilesErrorKind::Unsupported`] where the store has no write that
+        /// is refused by an object already there: a look and then a put is
+        /// two steps, and is not done in its place. The store's refusal
+        /// otherwise, after which the caller does not know whether the
+        /// object was put.
+        fn put_absent(
+            &self,
+            key: &str,
+            contents: Vec<u8>,
+        ) -> impl Future<Output = Result<bool, ObjectsError>> + Send => put_absent_boxed {
+            let _ = (key, contents);
+            ready(Err(ObjectsError::unsupported(NO_PUT_ABSENT)))
+        }
+
+        /// When the object at `key` was last put, as the store tells it;
+        /// nothing where the store holds no object at it.
+        ///
+        /// # Errors
+        ///
+        /// [`FilesErrorKind::Unsupported`] where the store tells no time,
+        /// and the store's refusal otherwise.
+        fn modified(
+            &self,
+            key: &str,
+        ) -> impl Future<Output = Result<Option<SystemTime>, ObjectsError>> + Send => modified_boxed {
+            let _ = key;
+            ready(Err(ObjectsError::unsupported(NO_MODIFIED)))
+        }
+
         /// Takes the object at `key` away, where there is one.
         ///
         /// # Errors
@@ -65,8 +103,15 @@ lunarlight_port::port! {
     pub trait DynObjects;
 }
 
+/// What a store that has no conditional put says.
+const NO_PUT_ABSENT: &str = "the store has no put that an object already there refuses";
+
+/// What a store that tells no time says.
+const NO_MODIFIED: &str = "the store does not tell when an object was put";
+
 /// Why a store of objects did not do what it was asked: an object larger
-/// than the read takes, or the store's refusal, in its own words.
+/// than the read takes, what the store cannot do in one step, or the
+/// store's refusal, in its own words.
 ///
 /// It names no key, which may say whose a file is, and quotes the store's
 /// words as a [`Quoted`], so a credential that reached them is taken out.
@@ -90,6 +135,12 @@ impl ObjectsError {
     #[must_use]
     pub fn refused(detail: impl fmt::Display) -> Self {
         Self::new(FilesErrorKind::Refused, detail)
+    }
+
+    /// The store cannot do what was asked in one step, as `detail` says.
+    #[must_use]
+    pub fn unsupported(detail: impl fmt::Display) -> Self {
+        Self::new(FilesErrorKind::Unsupported, detail)
     }
 
     /// The object holds more than `most` bytes.
@@ -162,6 +213,12 @@ mod tests {
         assert_eq!(
             ObjectsError::too_large(1).detail(),
             "the read takes at most 1 byte"
+        );
+        let unsupported = ObjectsError::unsupported("no conditional put");
+        assert_eq!(unsupported.reason(), FilesErrorKind::Unsupported);
+        assert_eq!(
+            unsupported.to_string(),
+            "it cannot be done here in one step: no conditional put"
         );
         let bare = ObjectsError::new(FilesErrorKind::Escaped, "");
         assert_eq!(
