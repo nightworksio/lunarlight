@@ -2,19 +2,15 @@
 //! and an INI file read back as the same text, a value set reads back as
 //! itself with every other setting as it was, a value taken out is gone,
 //! a region put is found holding its body and taken out again, a file
-//! marked is the caller's until a byte of it changes, a TOML file read
+//! marked is the caller's until a byte of it changes, and a PHP file read
 //! as the same text with a value put, inserted at an index, renamed and
-//! taken out as only that edit, a PHP file read as the same text with a
-//! value put, inserted at an index, renamed and taken out, and any byte of
-//! the text read as where a TOML reader refused it.
+//! taken out. A TOML file is `toml_edit`'s to read and edit.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_config::ini::Value;
-use lunarlight_config::{
-    Dotenv, Error, Ini, Limits, Marker, Php, Regions, Standing, Toml, php, toml,
-};
+use lunarlight_config::{Dotenv, Ini, Limits, Marker, Php, Regions, Standing, php};
 
 /// Values that each writer writes in its own way, or not at all.
 const VALUES: [&str; 8] = [
@@ -59,8 +55,6 @@ fuzz_target!(|data: &[u8]| {
     assert_eq!(marker.check(&marked), Standing::Ours(text));
     let changed = format!("{marked}.");
     assert_eq!(marker.check(&changed), Standing::Changed);
-    refusal(text, which);
-    toml_file(text, limits, which, value);
     php_file(text, limits, which, value);
 });
 
@@ -140,22 +134,6 @@ fn php_file(text: &str, limits: Limits, which: u8, value: &str) {
     }
 }
 
-/// A TOML reader's refusal at a byte of `text`, as of a key that is
-/// missing: it is placed at that byte, and its path ends with that key.
-fn refusal(text: &str, which: u8) {
-    let at = (usize::from(which) * 31) % (text.len() + 1);
-    let refused = Error::toml(text, Some(at..at), "missing field `fuzzed`");
-    assert_eq!(refused.at(), Some(at));
-    assert_eq!(
-        refused
-            .path()
-            .and_then(<[String]>::last)
-            .map(String::as_str),
-        Some("fuzzed"),
-        "a missing key ends its path"
-    );
-}
-
 fn dotenv(text: &str, limits: Limits, which: u8, value: &str) {
     let Ok(file) = Dotenv::read(text, limits) else {
         return;
@@ -231,131 +209,4 @@ fn ini(text: &str, limits: Limits, which: u8, value: &str) {
             }
         }
     }
-}
-
-/// A TOML file read as its text, and a value of it, or a new one, put,
-/// renamed and taken out, with every setting not within it as it was; its
-/// table set to a table, cleared and spliced into the file again, and an
-/// item pushed where it is an array.
-fn toml_file(text: &str, limits: Limits, which: u8, value: &str) {
-    let Ok(file) = Toml::read(text, limits) else {
-        return;
-    };
-    assert_eq!(file.text(), text, "a file is read as the text it is");
-    let settings: Vec<(Vec<String>, Option<toml::Value>)> = file.settings().collect();
-    let path = settings
-        .get(usize::from(which) % settings.len().max(1))
-        .map_or_else(|| vec!["new".to_owned()], |(path, _)| path.clone());
-    let others = |file: &Toml, but: &[String]| -> Vec<(Vec<String>, Option<toml::Value>)> {
-        file.settings()
-            .filter(|(other, _)| !other.starts_with(but))
-            .collect()
-    };
-    let kept = others(&file, &path);
-    let new = toml::Value::Text(value.to_owned());
-    let mut put = file.clone();
-    if put.put(&path, &new).is_ok() {
-        assert_eq!(put.get(&path), Some(new.clone()), "a value put reads back");
-        assert_eq!(others(&put, &path), kept, "and nothing else changed");
-        assert_eq!(put.original(), text);
-    }
-    if settings.is_empty() {
-        return;
-    }
-    let mut renamed = file.clone();
-    let Some((_, within)) = path.split_last() else {
-        return;
-    };
-    // The table the setting is in, set to a table, cleared, and the
-    // setting pushed onto where it is an array.
-    let table = toml::Value::Table(vec![
-        ("put by the fuzzer".to_owned(), new.clone()),
-        (
-            "within".to_owned(),
-            toml::Value::Table(vec![("k".to_owned(), new.clone())]),
-        ),
-    ]);
-    let mut tabled = file.clone();
-    if !within.is_empty() && tabled.set(within, &table).is_ok() {
-        assert_eq!(tabled.get(within), Some(table), "a table set reads back");
-    }
-    let mut cleared = file.clone();
-    if cleared.clear(within).is_ok() {
-        assert_eq!(
-            cleared.get(within),
-            Some(toml::Value::Table(Vec::new())),
-            "a table cleared holds no key"
-        );
-    }
-    // The file spliced into itself: each table a header opens taken over
-    // at a new key, and read back as it was.
-    let mut spliced = file.clone();
-    let mut target = within.to_vec();
-    target.push("spliced by the fuzzer".to_owned());
-    if !within.is_empty() && spliced.splice(&target, &file, within).is_ok() {
-        // One nested a step deeper may pass the bound it is read within.
-        if let Some(taken) = spliced.get(&target) {
-            assert_eq!(
-                Some(taken),
-                file.get(within),
-                "a table spliced in reads as it did"
-            );
-        }
-    } else {
-        assert_eq!(spliced.text(), text, "a refused splice leaves the file");
-    }
-    let mut pushed = file.clone();
-    // An array that holds a float reads as none, before and after.
-    let read = matches!(file.get(&path), Some(toml::Value::List(_)));
-    if pushed.push(&path, &new).is_ok() {
-        let last = match pushed.get(&path) {
-            Some(toml::Value::List(mut items)) => items.pop(),
-            _ => None,
-        };
-        if read {
-            assert_eq!(last, Some(new.clone()), "an item pushed is the last");
-        }
-    } else {
-        assert_eq!(pushed.text(), text, "a refused push leaves the file");
-    }
-    let mut inserted = within.to_vec();
-    inserted.push("inserted by the fuzzer".to_owned());
-    let mut at = file.clone();
-    let index = usize::from(which) % 4;
-    if at
-        .insert_at(within, index, "inserted by the fuzzer", &new)
-        .is_ok()
-    {
-        assert_eq!(
-            at.get(&inserted),
-            Some(new),
-            "a key inserted at an index reads back"
-        );
-        assert_eq!(
-            others(&at, &inserted),
-            others(&file, &inserted),
-            "and nothing else changed"
-        );
-    } else {
-        assert_eq!(at.text(), text, "a refused insertion leaves the file");
-    }
-    let mut to = within.to_vec();
-    to.push("renamed by the fuzzer".to_owned());
-    if renamed.rename(&path, "renamed by the fuzzer").is_ok() {
-        assert_eq!(
-            renamed.get(&to),
-            file.get(&path),
-            "a value renamed is under its key"
-        );
-        assert_eq!(renamed.get(&path), None);
-    }
-    let mut taken = file;
-    taken
-        .remove(&path)
-        .expect("a value the file sets is taken out");
-    assert_eq!(taken.get(&path), None, "a value taken out is gone");
-    assert_eq!(
-        taken.remove(&path).map_err(|error| error.kind()),
-        Err("no_path")
-    );
 }
