@@ -48,6 +48,36 @@ is and hands back its handle, for a caller that writes more than it
 holds in memory. That file stands at its name from the start and fills
 as it is written, so a reader may see part of it.
 
+`Directory::unpack` unpacks a tar archive below the directory, or
+a gzipped one where the caller says so, read out of gzip within bounds
+first. The archive is read whole, by `lunarlight-tar` and within its
+limits, so one with a path that climbs out, or a size it does not hold,
+is refused before anything is made.
+
+An archive's names are a stranger's on every platform, so each is held
+to `Names::Everywhere` unless the
+caller says otherwise:
+a name of any script, with no drive, no `:`, no device such as `CON`,
+none that ends in `.` or a space, no control character and none that
+turns the direction it is shown in.
+
+`Names::Portable` holds them to printable ASCII as well. Taking any name
+still leaves out, on a platform that is not Unix, every name Windows
+does not take as a file's.
+
+Two names the disk holds to be one file, by case or by how an accent is
+written, are one path named twice: the second is refused as taken, by
+the disk itself, unless the caller has files replaced.
+
+Then each file and directory is made through the same calls as any
+write, a file only where nothing stands unless the caller has it
+replaced. A link, a device and a pipe are never made: an archive that
+holds one is refused, or the entry is passed over and told, as
+`Unpack` says.
+
+Unpacking stops at the first entry that is refused, and what it made
+stays: unpack into a directory of its own, then move it into place.
+
 ## Each platform
 
 - **Unix** gets all of the above, through `openat`, `mkdirat`, `renameat`
@@ -73,6 +103,10 @@ as it is written, so a reader may see part of it.
   refuses.
 - **Any other platform**, WASI among them, is read the way Windows is,
   with no flag for the last step either.
+- **Every platform but Unix** also holds each segment of a path, as it
+  steps down, to what the platform reads as one name: one it reads as a
+  drive, as a drive and a name or as two steps is refused, whatever
+  checked the path before.
 
 ## Waiting
 

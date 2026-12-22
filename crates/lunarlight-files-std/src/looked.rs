@@ -7,7 +7,7 @@
 
 use std::fs::{File, Metadata, OpenOptions};
 use std::io::{ErrorKind, Read as _, Write as _};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place};
 
@@ -44,6 +44,10 @@ struct Calls<'a> {
     /// Gives the file at the first path the second as a name too, refusing
     /// where something stands at it.
     link: &'a dyn Fn(&Path, &Path) -> std::io::Result<()>,
+    /// Whether a name is one step down and nothing else, as [`plain`]
+    /// says the platform reads it. Unix reads every name a path may hold
+    /// so, and a test there answers as Windows would.
+    plain: &'a dyn Fn(&str) -> bool,
 }
 
 /// The calls as the platform makes them.
@@ -53,6 +57,7 @@ const SYSTEM: Calls<'static> = Calls {
     make: &|at| std::fs::create_dir(at),
     create: &|at| OpenOptions::new().write(true).create_new(true).open(at),
     link: &|from, to| std::fs::hard_link(from, to),
+    plain: &plain,
 };
 
 /// What `path` holds below `directory`, as `Files::read` says, with
@@ -214,6 +219,15 @@ fn walked(
     stepped(directory, Place::Below(path), path.parents(), making, calls)
 }
 
+/// Whether the platform reads `name` as one step down and nothing else:
+/// not a drive, as Windows reads `C:`, not a drive and a name, as it reads
+/// `C:x`, and not two steps, as it reads `a\b`.
+pub(crate) fn plain(name: &str) -> bool {
+    let mut read = Path::new(name).components();
+    let one = matches!(read.next(), Some(Component::Normal(step)) if step == name);
+    one && read.next().is_none()
+}
+
 /// The directory `names` lead to from the root, as [`walked`] reaches one,
 /// a refusal said of `place`.
 fn stepped(
@@ -223,6 +237,16 @@ fn stepped(
     making: Option<Kept>,
     calls: &Calls<'_>,
 ) -> Result<PathBuf, FilesError> {
+    // A path is checked as it is made, and held again here to what the
+    // platform reads of it: a name the platform reads as a drive, as two
+    // steps or as none is never joined to the root.
+    if !place.segments().iter().all(|name| (calls.plain)(name)) {
+        return Err(FilesError::at(
+            FilesErrorKind::Escaped,
+            place,
+            "a segment is not one name below its directory",
+        ));
+    }
     let mut here = directory.root().to_path_buf();
     match std::fs::metadata(&here) {
         Ok(root) if root.is_dir() => {}

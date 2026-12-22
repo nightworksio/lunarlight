@@ -11,6 +11,11 @@ publish.workspace = true
 
 [dependencies]
 lunarlight-files.workspace = true
+# An archive read whole, every path held below its directory, before any of
+# it is unpacked.
+lunarlight-tar.workspace = true
+# A gzipped archive read out within bounds, before tar reads it.
+lunarlight-gzip.workspace = true
 
 # Opening, making, renaming and removing through a directory's own handle,
 # refusing a link: the calls the standard library has no safe form of.

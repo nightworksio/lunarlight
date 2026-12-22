@@ -9,7 +9,7 @@ use std::path::Path;
 
 use lunarlight_files::{FilesErrorKind, Kept};
 
-use super::{Calls, SYSTEM, read, reading, remove, write, written};
+use super::{Calls, SYSTEM, plain, read, reading, remove, write, written};
 use crate::tests::{below, names, scratch};
 use crate::{ATTEMPTS, Directory};
 
@@ -261,4 +261,44 @@ fn a_hidden_name_already_taken_is_passed_over_until_every_try_is_spent() {
     assert_eq!(tries.get(), 1);
     assert_eq!(read(&files, &at, 8, &|| ()), Ok(Some(b"x".to_vec())));
     assert_eq!(names(dir.path()), ["x.txt"]);
+}
+
+#[test]
+fn a_name_the_platform_reads_as_more_than_one_step_is_never_joined_to_the_root() {
+    let dir = scratch("looked-not-plain");
+    let files = Directory::new(dir.path());
+    let at = below("config/kept.json");
+    write(&files, &at, b"kept", Kept::OWNER, &|| ()).unwrap();
+    // A platform that reads the directory's name as a drive, say.
+    let drive = |name: &str| name != "config";
+    let calls = Calls {
+        plain: &drive,
+        ..SYSTEM
+    };
+    let refused = reading(&files, &at, 8, &|| (), &calls).unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Escaped);
+    assert_eq!(
+        refused.detail(),
+        "a segment is not one name below its directory"
+    );
+    // Read as the platform reads it, the same path is the file's.
+    assert_eq!(
+        reading(&files, &at, 8, &|| (), &SYSTEM),
+        Ok(Some(b"kept".to_vec()))
+    );
+}
+
+#[test]
+fn a_segment_is_one_step_down_as_the_platform_reads_it() {
+    for name in ["a", "a.txt", ".hidden", "..b", "a b", "caf\u{e9}"] {
+        assert!(plain(name), "{name}");
+    }
+    for name in ["", ".", "..", "/", "a/b", "/a", "a/", "a/.", "./a"] {
+        assert!(!plain(name), "{name}");
+    }
+    // What Windows reads as a drive, a drive and a name, a stream's file
+    // and two steps is one name on Unix, and never one there.
+    for name in ["C:", "C:x", "f:stream", "a\\b"] {
+        assert_eq!(plain(name), cfg!(unix), "{name}");
+    }
 }

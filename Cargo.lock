@@ -2399,6 +2399,8 @@ name = "lunarlight-files-std"
 version = "0.0.0"
 dependencies = [
  "lunarlight-files",
+ "lunarlight-gzip",
+ "lunarlight-tar",
  "lunarlight-testkit",
  "rustix",
 ]
