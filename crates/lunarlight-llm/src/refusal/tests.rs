@@ -180,7 +180,7 @@ fn a_status_no_word_tells_is_read_as_every_client_reads_it() {
 fn a_wait_is_read_from_the_headers_or_from_gemini_s_retry_info() {
     let limits = Limits::default();
     let waited = |headers: &[(&str, &str)], body: &str| {
-        refused(&response(429, headers, body), &limits).wait()
+        refused(&response(429, headers, body), &limits).retry_after()
     };
     assert_eq!(
         waited(&[("retry-after", "30")], "{}"),
@@ -193,9 +193,9 @@ fn a_wait_is_read_from_the_headers_or_from_gemini_s_retry_info() {
     assert_eq!(waited(&[], details), Some(Duration::from_secs(2)));
     assert_eq!(waited(&[], "{}"), None);
     let overloaded = refused(&response(529, &[("retry-after", "4")], ""), &limits);
-    assert_eq!(overloaded.wait(), Some(Duration::from_secs(4)));
+    assert_eq!(overloaded.retry_after(), Some(Duration::from_secs(4)));
     let rejected = refused(&response(400, &[("retry-after", "4")], ""), &limits);
-    assert_eq!(rejected.wait(), None);
+    assert_eq!(rejected.retry_after(), None);
 }
 
 #[test]
