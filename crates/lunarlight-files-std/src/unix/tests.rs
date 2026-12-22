@@ -1,37 +1,25 @@
 use std::cell::Cell;
 use std::os::unix::fs::{MetadataExt as _, symlink};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use lunarlight_files::{FilesErrorKind, Kept};
-use lunarlight_testkit::Scratch;
 
 use rustix::io::Errno;
 
 use super::{Calls, SYSTEM, opened_where, read, remove, write, written};
-use crate::tests::{below, names, scratch};
+use crate::tests::{below, names, project, scratch, untouched};
 use crate::{ATTEMPTS, Directory};
 
-/// A root that holds a service's state, and a directory of the operator's
-/// beside it that nothing may reach, holding a secret.
-fn project(name: &str) -> (Scratch, PathBuf, PathBuf) {
-    let dir = scratch(name);
-    let root = dir.path().join("root");
-    std::fs::create_dir_all(root.join("config")).unwrap();
-    std::fs::write(root.join("config/kept.json"), "state").unwrap();
-    let elsewhere = dir.path().join("elsewhere");
-    std::fs::create_dir_all(&elsewhere).unwrap();
-    std::fs::write(elsewhere.join("kept.json"), "SECRET=kept").unwrap();
-    (dir, root, elsewhere)
+/// A pipe at `at`, which is neither a file nor a directory.
+pub(crate) fn pipe(at: &Path) {
+    let made = std::process::Command::new("mkfifo")
+        .arg(at)
+        .status()
+        .unwrap();
+    assert!(made.success());
 }
 
-/// Whether the operator's directory holds its secret and nothing else, as
-/// no refused or confined call may have changed it.
-fn untouched(elsewhere: &Path) -> bool {
-    std::fs::read_to_string(elsewhere.join("kept.json")).is_ok_and(|text| text == "SECRET=kept")
-        && names(elsewhere) == ["kept.json"]
-}
-
-fn mode(path: &Path) -> u32 {
+pub(crate) fn mode(path: &Path) -> u32 {
     std::fs::symlink_metadata(path).unwrap().mode() & 0o777
 }
 

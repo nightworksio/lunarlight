@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use lunarlight_files::{Below, Files, FilesErrorKind, Kept};
+use lunarlight_files::{Below, Entry, EntryKind, Files, FilesError, FilesErrorKind, Kept, Place};
 use lunarlight_testkit::{Scratch, answered};
 
 use super::*;
@@ -25,6 +25,51 @@ pub(crate) fn names(directory: &Path) -> Vec<String> {
         .collect();
     names.sort();
     names
+}
+
+/// A root that holds a service's state, and a directory of the operator's
+/// beside it that nothing may reach, holding a secret.
+pub(crate) fn project(name: &str) -> (Scratch, PathBuf, PathBuf) {
+    let dir = scratch(name);
+    let root = dir.path().join("root");
+    std::fs::create_dir_all(root.join("config")).unwrap();
+    std::fs::write(root.join("config/kept.json"), "state").unwrap();
+    let elsewhere = dir.path().join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::fs::write(elsewhere.join("kept.json"), "SECRET=kept").unwrap();
+    (dir, root, elsewhere)
+}
+
+/// Whether the operator's directory holds its secret and nothing else, as
+/// no refused or confined call may have changed it.
+pub(crate) fn untouched(elsewhere: &Path) -> bool {
+    std::fs::read_to_string(elsewhere.join("kept.json")).is_ok_and(|text| text == "SECRET=kept")
+        && names(elsewhere) == ["kept.json"]
+}
+
+/// The entries `listed` holds, each as its name and its kind.
+pub(crate) fn shown(listed: &[Entry]) -> Vec<(&str, EntryKind)> {
+    listed
+        .iter()
+        .map(|entry| (entry.name(), entry.kind()))
+        .collect()
+}
+
+/// A file made new at `config/claim` below `root` by `create`, a
+/// platform's own way of making one, through the `calls` it makes it by.
+pub(crate) fn claimed<C>(
+    root: &Path,
+    calls: &C,
+    create: impl Fn(&Directory, &Below, &[u8], Kept, &dyn Fn(), &C) -> Result<bool, FilesError>,
+) -> Result<bool, FilesError> {
+    create(
+        &Directory::new(root),
+        &below("config/claim"),
+        b"ours",
+        Kept::OWNER,
+        &|| (),
+        calls,
+    )
 }
 
 #[test]
@@ -156,6 +201,72 @@ fn the_port_does_the_same_as_the_blocking_calls() {
         Ok(Some(b"kept".to_vec()))
     );
     assert_eq!(answered(Files::remove(&files, &at)).unwrap(), Ok(true));
+}
+
+#[test]
+fn the_port_makes_lists_and_looks_as_the_blocking_calls_do() {
+    let dir = scratch("port-rest");
+    let files = Directory::new(dir.path());
+    let at = below("made/kept");
+    let create = |contents: &[u8]| {
+        answered(Files::create(&files, &at, contents.to_vec(), Kept::OWNER)).unwrap()
+    };
+    assert_eq!(create(b"kept"), Ok(true));
+    assert_eq!(create(b"again"), Ok(false));
+    assert_eq!(files.read_blocking(&at, 8), Ok(Some(b"kept".to_vec())));
+    assert_eq!(answered(Files::exists(&files, &at)).unwrap(), Ok(true));
+    let absent = below("made/absent");
+    assert_eq!(answered(Files::exists(&files, &absent)).unwrap(), Ok(false));
+    let deeper = below("made/deeper");
+    let make = || answered(Files::make_directory(&files, &deeper, Kept::OWNER)).unwrap();
+    assert_eq!(make(), Ok(true));
+    assert_eq!(make(), Ok(false));
+    let parent = below("made");
+    let listed = answered(Files::list(&files, Place::Below(&parent), 2)).unwrap();
+    assert_eq!(
+        listed,
+        Ok(Some(vec![
+            Entry::new("deeper", EntryKind::Directory),
+            Entry::new("kept", EntryKind::File),
+        ]))
+    );
+    let told = answered(Files::modified(&files, &at)).unwrap();
+    assert!(told.unwrap().is_some());
+    assert_eq!(
+        answered(Files::modified(&files, &absent)).unwrap(),
+        Ok(None)
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn the_port_moves_as_the_blocking_call_does() {
+    let dir = scratch("port-move");
+    let files = Directory::new(dir.path());
+    let (from, to) = (below("kept"), below("moved/kept"));
+    files.write_blocking(&from, b"kept", Kept::OWNER).unwrap();
+    let rename = || answered(Files::rename(&files, &from, &to, Kept::OWNER)).unwrap();
+    assert_eq!(rename(), Ok(true));
+    assert_eq!(files.read_blocking(&to, 4), Ok(Some(b"kept".to_vec())));
+    files.write_blocking(&from, b"new", Kept::OWNER).unwrap();
+    assert_eq!(rename(), Ok(false));
+    assert_eq!(files.read_blocking(&from, 4), Ok(Some(b"new".to_vec())));
+}
+
+#[test]
+fn a_path_that_climbs_or_starts_at_a_root_is_no_path_a_call_takes() {
+    for path in [
+        "../escape",
+        "config/../../escape",
+        "config/..",
+        "/etc/passwd",
+        "config\\..\\escape",
+        "config/\0/kept",
+        ".",
+        "",
+    ] {
+        assert!(Below::new(path).is_err(), "{path:?}");
+    }
 }
 
 #[test]

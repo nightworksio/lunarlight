@@ -23,11 +23,39 @@
 //!   one left by a process that died mid-write holds a copy of what it was
 //!   writing, made as the write asked, and is the caller's to clear.
 //! - A removal takes the name away through its directory's handle.
+//! - A file made only where none is is written whole under a hidden name,
+//!   as a write's is, and given its own name in one step that refuses to
+//!   replace: of two callers one wins, and whatever stands at the name, a
+//!   link among it, is left as it is.
+//! - A move is one rename between the handles of the two directories that
+//!   refuses to replace. What is moved is looked at first and refused
+//!   unless it is a plain file or a directory, and what landed is held to
+//!   what was looked at and put back where anything else was swapped in.
+//! - A directory is made through the handle of the one above it and opened
+//!   as every step is, so a file or a link at its name is refused.
+//! - A path is asked whether something stands at it, and when it was last
+//!   changed, by a look through its directory's handle that opens nothing,
+//!   so a pipe or a device put there is never waited on. A link there is
+//!   refused.
+//! - A listing reads the names of a directory reached as every step is,
+//!   holds them to a bound as it reads, and names what stands at each
+//!   without following it.
+//!
+//! Beside the port, [`Directory::create_open`] makes a file only where none
+//! is and hands back its handle, for a caller that writes more than it
+//! holds in memory. That file stands at its name from the start and fills
+//! as it is written, so a reader may see part of it.
 //!
 //! # Each platform
 //!
 //! - **Unix** gets all of the above, through `openat`, `mkdirat`, `renameat`
-//!   and `unlinkat` with `O_NOFOLLOW`, `O_NONBLOCK` and `O_CLOEXEC`.
+//!   and `unlinkat` with `O_NOFOLLOW`, `O_NONBLOCK` and `O_CLOEXEC`. The
+//!   step that refuses to replace is `renameat2` with `RENAME_NOREPLACE` on
+//!   Linux and `renameatx_np` with `RENAME_EXCL` on Apple's systems; a file
+//!   system that has neither refuses a move and a file made only where none
+//!   is as unsupported. Any other Unix has no such rename: a move is
+//!   refused as unsupported there, and a file is made only where none is by
+//!   a hard link from its hidden name, so it has two names for a moment.
 //! - **Windows** has no flag that refuses a link on the way, so each step
 //!   there is looked at first and refused where it is a link, a junction
 //!   among them: a link put on the way between the look and the open is not
@@ -36,7 +64,11 @@
 //!   A mode means nothing there and is not set, whose a directory is is not
 //!   asked, and a file's names are not counted: the access list a file takes
 //!   from its directory says who reads it. A rename replaces the target, and
-//!   the directory is not flushed, which Windows has no call for.
+//!   the directory is not flushed, which Windows has no call for. The
+//!   standard library has no rename that refuses to replace, so a move is
+//!   refused as unsupported, and a file is made only where none is by a
+//!   hard link from its hidden name, which a file system without hard links
+//!   refuses.
 //! - **Any other platform**, WASI among them, is read the way Windows is,
 //!   with no flag for the last step either.
 //!
@@ -54,11 +86,13 @@
 // saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
+use std::fs::File;
 use std::future::ready;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::SystemTime;
 
-use lunarlight_files::{Below, Files, FilesError, FilesErrorKind, Kept};
+use lunarlight_files::{Below, Entry, Files, FilesError, FilesErrorKind, Kept, Place};
 
 #[cfg(unix)]
 mod unix;
@@ -143,6 +177,93 @@ impl Directory {
     pub fn remove_blocking(&self, path: &Below) -> Result<bool, FilesError> {
         platform::remove(self, path, &|| ())
     }
+
+    /// What [`Files::create`] does, on this thread.
+    ///
+    /// # Errors
+    ///
+    /// As [`Files::create`] says.
+    pub fn create_blocking(
+        &self,
+        path: &Below,
+        contents: &[u8],
+        kept: Kept,
+    ) -> Result<bool, FilesError> {
+        platform::create(self, path, contents, kept, &|| ())
+    }
+
+    /// The file at `path`, made new and empty with the mode `kept` gives a
+    /// file, and held open to be written; nothing where something stands
+    /// at its name, which is left as it is. The directories missing on the
+    /// way are made as `kept` says.
+    ///
+    /// It is for what is written in parts, such as an archive larger than
+    /// the caller holds in memory. Unlike [`Files::create`], the file
+    /// stands at its name from the start and fills as the caller writes, so
+    /// a reader may see part of it, and a caller that stops half-way leaves
+    /// that part. Whether it reaches the disk is the caller's to ask of the
+    /// handle.
+    ///
+    /// # Errors
+    ///
+    /// As [`Files::write`] is refused on the way to the file.
+    pub fn create_open(&self, path: &Below, kept: Kept) -> Result<Option<File>, FilesError> {
+        platform::create_open(self, path, kept, &|| ())
+    }
+
+    /// What [`Files::rename`] does, on this thread.
+    ///
+    /// # Errors
+    ///
+    /// As [`Files::rename`] says.
+    pub fn rename_blocking(
+        &self,
+        from: &Below,
+        to: &Below,
+        kept: Kept,
+    ) -> Result<bool, FilesError> {
+        platform::rename(self, from, to, kept, &|| ())
+    }
+
+    /// What [`Files::exists`] answers, on this thread.
+    ///
+    /// # Errors
+    ///
+    /// As [`Files::exists`] says.
+    pub fn exists_blocking(&self, path: &Below) -> Result<bool, FilesError> {
+        platform::exists(self, path, &|| ())
+    }
+
+    /// What [`Files::make_directory`] does, on this thread.
+    ///
+    /// # Errors
+    ///
+    /// As [`Files::make_directory`] says.
+    pub fn make_directory_blocking(&self, path: &Below, kept: Kept) -> Result<bool, FilesError> {
+        platform::make_directory(self, path, kept, &|| ())
+    }
+
+    /// What [`Files::list`] answers, on this thread.
+    ///
+    /// # Errors
+    ///
+    /// As [`Files::list`] says.
+    pub fn list_blocking(
+        &self,
+        directory: Place<'_>,
+        most: usize,
+    ) -> Result<Option<Vec<Entry>>, FilesError> {
+        platform::list(self, directory, most, &|| ())
+    }
+
+    /// What [`Files::modified`] answers, on this thread.
+    ///
+    /// # Errors
+    ///
+    /// As [`Files::modified`] says.
+    pub fn modified_blocking(&self, path: &Below) -> Result<Option<SystemTime>, FilesError> {
+        platform::modified(self, path, &|| ())
+    }
 }
 
 impl Files for Directory {
@@ -165,6 +286,51 @@ impl Files for Directory {
 
     fn remove(&self, path: &Below) -> impl Future<Output = Result<bool, FilesError>> + Send {
         ready(self.remove_blocking(path))
+    }
+
+    fn create(
+        &self,
+        path: &Below,
+        contents: Vec<u8>,
+        kept: Kept,
+    ) -> impl Future<Output = Result<bool, FilesError>> + Send {
+        ready(self.create_blocking(path, &contents, kept))
+    }
+
+    fn rename(
+        &self,
+        from: &Below,
+        to: &Below,
+        kept: Kept,
+    ) -> impl Future<Output = Result<bool, FilesError>> + Send {
+        ready(self.rename_blocking(from, to, kept))
+    }
+
+    fn exists(&self, path: &Below) -> impl Future<Output = Result<bool, FilesError>> + Send {
+        ready(self.exists_blocking(path))
+    }
+
+    fn make_directory(
+        &self,
+        path: &Below,
+        kept: Kept,
+    ) -> impl Future<Output = Result<bool, FilesError>> + Send {
+        ready(self.make_directory_blocking(path, kept))
+    }
+
+    fn list(
+        &self,
+        directory: Place<'_>,
+        most: usize,
+    ) -> impl Future<Output = Result<Option<Vec<Entry>>, FilesError>> + Send {
+        ready(self.list_blocking(directory, most))
+    }
+
+    fn modified(
+        &self,
+        path: &Below,
+    ) -> impl Future<Output = Result<Option<SystemTime>, FilesError>> + Send {
+        ready(self.modified_blocking(path))
     }
 }
 

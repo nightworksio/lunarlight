@@ -4,7 +4,7 @@
 use std::fs::File;
 use std::io::{Read as _, Write as _};
 
-use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept};
+use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place};
 use rustix::fd::OwnedFd;
 use rustix::fs::{
     AtFlags, CWD, FileType, Mode, OFlags, RawMode, Stat, fchmod, fstat, fsync, mkdirat, openat,
@@ -13,6 +13,12 @@ use rustix::fs::{
 use rustix::io::Errno;
 
 use crate::{ATTEMPTS, Directory, failed, found, larger, staging};
+
+mod made;
+mod seen;
+
+pub(crate) use made::{create, create_open, make_directory, rename};
+pub(crate) use seen::{exists, list, modified};
 
 /// How every directory on the way is opened: as a directory, to be read and
 /// not written, never waiting on a pipe put where one was, and never left
@@ -91,9 +97,10 @@ pub(crate) fn read(
 }
 
 /// The calls of a write that the file system of a test cannot be made to
-/// refuse: making the hidden file, giving it its mode, and flushing the
-/// directory it was renamed in. A run makes them as [`SYSTEM`] does, and a
-/// test through calls that fail where it asks.
+/// refuse: making the hidden file, giving it its mode, flushing the
+/// directory it was renamed in, and the two that put a name only where
+/// nothing stands. A run makes them as [`SYSTEM`] does, and a test through
+/// calls that fail where it asks.
 struct Calls<'a> {
     /// Makes the hidden file a write starts with, in the directory given,
     /// with the mode given.
@@ -102,13 +109,43 @@ struct Calls<'a> {
     fchmod: &'a dyn Fn(&OwnedFd, Mode) -> rustix::io::Result<()>,
     /// Flushes a directory.
     fsync: &'a dyn Fn(&OwnedFd) -> rustix::io::Result<()>,
+    /// Moves the first name, in the first directory, to the second, in the
+    /// second, in one step that refuses to replace what stands there.
+    place: &'a dyn Fn(&OwnedFd, &str, &OwnedFd, &str) -> rustix::io::Result<()>,
+    /// Gives the file at the first name the second as well, or as its only
+    /// name, in the one directory, in one step that refuses to replace
+    /// what stands there.
+    put: &'a dyn Fn(&OwnedFd, &str, &str) -> rustix::io::Result<()>,
 }
 
 /// The calls as the platform makes them.
+///
+/// Linux and Apple's systems have a rename that refuses to replace,
+/// `renameat2` with `RENAME_NOREPLACE` and `renameatx_np` with
+/// `RENAME_EXCL`, and both steps are that one: the old name is gone once
+/// it answers.
+///
+/// No other Unix has one. A move there is refused as one the platform has
+/// no step for. A file is given its name by a hard link, which every Unix
+/// has and which refuses a name that is taken: the file has two names
+/// until the caller takes the first away, and a reader that refuses a file
+/// with more than one name refuses it for that moment.
 const SYSTEM: Calls<'static> = Calls {
     create: &|here, name, mode| openat(here, name, CREATING, mode),
     fchmod: &|file, mode| fchmod(file, mode),
     fsync: &|here| fsync(here),
+    #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
+    place: &|from, name, to, new| {
+        rustix::fs::renameat_with(from, name, to, new, rustix::fs::RenameFlags::NOREPLACE)
+    },
+    #[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple")))]
+    place: &|_, _, _, _| Err(Errno::NOTSUP),
+    #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
+    put: &|here, name, new| {
+        rustix::fs::renameat_with(here, name, here, new, rustix::fs::RenameFlags::NOREPLACE)
+    },
+    #[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple")))]
+    put: &|here, name, new| rustix::fs::linkat(here, name, here, new, AtFlags::empty()),
 };
 
 /// `contents` put at `path` below `directory`, as `Files::write` says, with
@@ -215,41 +252,67 @@ fn walked(
     path: &Below,
     making: Option<Kept>,
 ) -> Result<OwnedFd, FilesError> {
+    stepped(directory, Place::Below(path), path.parents(), making)
+}
+
+/// The directory `names` lead to from the root, held open, as [`walked`]
+/// reaches one, a refusal said of `place`.
+fn stepped(
+    directory: &Directory,
+    place: Place<'_>,
+    names: &[String],
+    making: Option<Kept>,
+) -> Result<OwnedFd, FilesError> {
     let mut here = openat(CWD, directory.root(), OPENING, Mode::empty())
-        .map_err(|error| refused(path, error))?;
-    for name in path.parents() {
-        let made = match making {
-            Some(kept) if kept.makes() => {
-                match mkdirat(&here, name.as_str(), mode(kept.directory_mode())) {
-                    Ok(()) => true,
-                    Err(Errno::EXIST) => false,
-                    Err(error) => return Err(refused(path, error)),
-                }
-            }
-            _ => false,
-        };
-        here = openat(&here, name.as_str(), STEPPING, Mode::empty())
-            .map_err(|error| refused(path, error))?;
-        if let Some(kept) = making {
-            // What was made is given its mode exactly, as the file is.
-            if made {
-                fchmod(&here, mode(kept.directory_mode())).map_err(|error| refused(path, error))?;
-            }
-            if kept.owned() {
-                owned(&here, path)?;
-            }
-        }
+        .map_err(|error| refused_at(place, error))?;
+    for name in names {
+        let makes = making.is_some_and(Kept::makes);
+        (here, _) = step(&here, name, place, making, makes)?;
     }
     Ok(here)
 }
 
+/// The directory `name` in `here`, held open, opened through the handle of
+/// `here` and never through a link, and whether it was made: it is made
+/// first where it is missing and `makes` says so, as `making` says, and
+/// held to be the writer's own where `making` says that.
+fn step(
+    here: &OwnedFd,
+    name: &str,
+    place: Place<'_>,
+    making: Option<Kept>,
+    makes: bool,
+) -> Result<(OwnedFd, bool), FilesError> {
+    let made = match making {
+        Some(kept) if makes => match mkdirat(here, name, mode(kept.directory_mode())) {
+            Ok(()) => true,
+            Err(Errno::EXIST) => false,
+            Err(error) => return Err(refused_at(place, error)),
+        },
+        _ => false,
+    };
+    let below =
+        openat(here, name, STEPPING, Mode::empty()).map_err(|error| refused_at(place, error))?;
+    if let Some(kept) = making {
+        // What was made is given its mode exactly, as the file is.
+        if made {
+            fchmod(&below, mode(kept.directory_mode()))
+                .map_err(|error| refused_at(place, error))?;
+        }
+        if kept.owned() {
+            owned(&below, place)?;
+        }
+    }
+    Ok((below, made))
+}
+
 /// Whether the directory `here` holds is the writer's own.
-fn owned(here: &OwnedFd, path: &Below) -> Result<(), FilesError> {
-    let looked: Stat = fstat(here).map_err(|error| refused(path, error))?;
+fn owned(here: &OwnedFd, place: Place<'_>) -> Result<(), FilesError> {
+    let looked: Stat = fstat(here).map_err(|error| refused_at(place, error))?;
     if looked.st_uid == rustix::process::geteuid().as_raw() {
         Ok(())
     } else {
-        Err(failed(FilesErrorKind::NotOwned, path, ""))
+        Err(FilesError::at(FilesErrorKind::NotOwned, place, ""))
     }
 }
 
@@ -257,12 +320,17 @@ fn owned(here: &OwnedFd, path: &Below) -> Result<(), FilesError> {
 /// than a directory where one was expected, a step that is not there, or
 /// the platform's own.
 fn refused(path: &Below, error: Errno) -> FilesError {
+    refused_at(Place::Below(path), error)
+}
+
+/// [`refused`], of the root or a directory below it.
+fn refused_at(place: Place<'_>, error: Errno) -> FilesError {
     let reason = match error {
         Errno::LOOP | Errno::NOTDIR => FilesErrorKind::Escaped,
         Errno::NOENT => FilesErrorKind::Absent,
         _ => FilesErrorKind::Refused,
     };
-    failed(reason, path, std::io::Error::from(error))
+    FilesError::at(reason, place, std::io::Error::from(error))
 }
 
 /// Whether `EMLINK` answers a link at a name opened with `O_NOFOLLOW`, as

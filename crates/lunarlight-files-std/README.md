@@ -25,11 +25,39 @@ even between one step and the next, is refused rather than followed.
   one left by a process that died mid-write holds a copy of what it was
   writing, made as the write asked, and is the caller's to clear.
 - A removal takes the name away through its directory's handle.
+- A file made only where none is is written whole under a hidden name,
+  as a write's is, and given its own name in one step that refuses to
+  replace: of two callers one wins, and whatever stands at the name, a
+  link among it, is left as it is.
+- A move is one rename between the handles of the two directories that
+  refuses to replace. What is moved is looked at first and refused
+  unless it is a plain file or a directory, and what landed is held to
+  what was looked at and put back where anything else was swapped in.
+- A directory is made through the handle of the one above it and opened
+  as every step is, so a file or a link at its name is refused.
+- A path is asked whether something stands at it, and when it was last
+  changed, by a look through its directory's handle that opens nothing,
+  so a pipe or a device put there is never waited on. A link there is
+  refused.
+- A listing reads the names of a directory reached as every step is,
+  holds them to a bound as it reads, and names what stands at each
+  without following it.
+
+Beside the port, `Directory::create_open` makes a file only where none
+is and hands back its handle, for a caller that writes more than it
+holds in memory. That file stands at its name from the start and fills
+as it is written, so a reader may see part of it.
 
 ## Each platform
 
 - **Unix** gets all of the above, through `openat`, `mkdirat`, `renameat`
-  and `unlinkat` with `O_NOFOLLOW`, `O_NONBLOCK` and `O_CLOEXEC`.
+  and `unlinkat` with `O_NOFOLLOW`, `O_NONBLOCK` and `O_CLOEXEC`. The
+  step that refuses to replace is `renameat2` with `RENAME_NOREPLACE` on
+  Linux and `renameatx_np` with `RENAME_EXCL` on Apple's systems; a file
+  system that has neither refuses a move and a file made only where none
+  is as unsupported. Any other Unix has no such rename: a move is
+  refused as unsupported there, and a file is made only where none is by
+  a hard link from its hidden name, so it has two names for a moment.
 - **Windows** has no flag that refuses a link on the way, so each step
   there is looked at first and refused where it is a link, a junction
   among them: a link put on the way between the look and the open is not
@@ -38,7 +66,11 @@ even between one step and the next, is refused rather than followed.
   A mode means nothing there and is not set, whose a directory is is not
   asked, and a file's names are not counted: the access list a file takes
   from its directory says who reads it. A rename replaces the target, and
-  the directory is not flushed, which Windows has no call for.
+  the directory is not flushed, which Windows has no call for. The
+  standard library has no rename that refuses to replace, so a move is
+  refused as unsupported, and a file is made only where none is by a
+  hard link from its hidden name, which a file system without hard links
+  refuses.
 - **Any other platform**, WASI among them, is read the way Windows is,
   with no flag for the last step either.
 

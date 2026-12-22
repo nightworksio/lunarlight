@@ -1,0 +1,433 @@
+//! The rest of the port as a platform with no flag that refuses a link
+//! does it, held on Unix as well.
+
+use std::cell::Cell;
+use std::ffi::OsStr;
+use std::io::{Error, ErrorKind, Write as _};
+use std::os::unix::ffi::OsStrExt as _;
+use std::os::unix::fs::symlink;
+use std::path::Path;
+use std::time::{Duration, UNIX_EPOCH};
+
+use lunarlight_files::{EntryKind, FilesError, FilesErrorKind, Kept, Place};
+
+use super::{
+    create, create_open, created_new, exists, list, made, make_directory, modified, opened_new,
+    rename, seen, taken, told,
+};
+use crate::Directory;
+use crate::looked::{Calls, SYSTEM};
+use crate::tests::{below, claimed, names, project, scratch, shown, untouched};
+
+fn reason<T: std::fmt::Debug>(answered: Result<T, FilesError>) -> FilesErrorKind {
+    answered.unwrap_err().reason()
+}
+
+/// What the platform answers where it refuses a call.
+fn denied<T>() -> std::io::Result<T> {
+    Err(Error::from(ErrorKind::PermissionDenied))
+}
+
+#[test]
+fn a_file_is_made_only_where_none_is_and_what_is_there_is_left() {
+    let (_dir, root, elsewhere) = project("looked-create");
+    symlink(elsewhere.join("kept.json"), root.join("pointer")).unwrap();
+    let files = Directory::new(&root);
+    let at = below("made/deep/claim");
+
+    assert_eq!(create(&files, &at, b"first", Kept::OWNER, &|| ()), Ok(true));
+    assert_eq!(
+        create(&files, &at, b"second", Kept::OWNER, &|| ()),
+        Ok(false)
+    );
+
+    assert_eq!(
+        std::fs::read(root.join("made/deep/claim")).unwrap(),
+        b"first"
+    );
+    assert_eq!(names(&root.join("made/deep")), ["claim"], "no hidden file");
+    for taken in ["pointer", "config", "config/kept.json"] {
+        assert_eq!(
+            create(&files, &below(taken), b"ours", Kept::OWNER, &|| ()),
+            Ok(false),
+            "{taken}"
+        );
+    }
+    assert!(untouched(&elsewhere));
+    assert_eq!(names(&root), ["config", "made", "pointer"]);
+    assert_eq!(names(&root.join("config")), ["kept.json"]);
+}
+
+#[test]
+fn a_file_made_new_goes_through_no_link_and_makes_no_directory_it_is_not_to() {
+    let (_dir, root, elsewhere) = project("looked-create-refused");
+    symlink(&elsewhere, root.join("linked")).unwrap();
+    let files = Directory::new(&root);
+    let through = create(&files, &below("linked/claim"), b"x", Kept::SHARED, &|| ());
+    assert_eq!(reason(through), FilesErrorKind::Escaped);
+    let unmaking = Kept::SHARED.making(false);
+    let unmade = create(&files, &below("missing/claim"), b"x", unmaking, &|| ());
+    assert_eq!(reason(unmade), FilesErrorKind::Absent);
+    assert!(untouched(&elsewhere));
+    assert!(!root.join("missing").exists());
+}
+
+/// A file made new at `config/claim` below `root`, through `calls`.
+fn created_through(root: &Path, calls: &Calls<'_>) -> Result<bool, FilesError> {
+    claimed(root, calls, created_new)
+}
+
+#[test]
+fn a_link_the_file_system_does_not_have_is_unsupported_and_leaves_nothing() {
+    let (_dir, root, _elsewhere) = project("looked-create-unsupported");
+    let link = |_: &Path, _: &Path| Err(Error::from(ErrorKind::Unsupported));
+    let refused = created_through(
+        &root,
+        &Calls {
+            link: &link,
+            ..SYSTEM
+        },
+    )
+    .unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Unsupported);
+    assert_eq!(refused.path(), "config/claim");
+    assert!(
+        refused
+            .detail()
+            .starts_with("the file system has no step that refuses to replace: "),
+        "{refused}"
+    );
+    assert_eq!(names(&root.join("config")), ["kept.json"]);
+
+    let link = |_: &Path, _: &Path| denied();
+    let refused = created_through(
+        &root,
+        &Calls {
+            link: &link,
+            ..SYSTEM
+        },
+    );
+    assert_eq!(reason(refused), FilesErrorKind::Refused);
+    assert_eq!(names(&root.join("config")), ["kept.json"]);
+
+    let create = |_: &Path| denied();
+    let refused = created_through(
+        &root,
+        &Calls {
+            create: &create,
+            ..SYSTEM
+        },
+    );
+    assert_eq!(reason(refused), FilesErrorKind::Refused);
+}
+
+#[test]
+fn each_answer_of_the_link_is_read_as_taken_unsupported_or_refused() {
+    let path = below("config/claim");
+    assert_eq!(taken(&path, Ok(())), Ok(false));
+    assert_eq!(
+        taken(&path, Err(Error::from(ErrorKind::AlreadyExists))),
+        Ok(true)
+    );
+    assert_eq!(
+        reason(taken(&path, Err(Error::from(ErrorKind::Unsupported)))),
+        FilesErrorKind::Unsupported
+    );
+    assert_eq!(reason(taken(&path, denied())), FilesErrorKind::Refused);
+}
+
+#[test]
+fn a_handle_is_handed_back_for_a_file_made_new_and_none_where_one_is() {
+    let (_dir, root, elsewhere) = project("looked-open");
+    symlink(elsewhere.join("kept.json"), root.join("pointer")).unwrap();
+    let files = Directory::new(&root);
+    let at = below("streamed/big.tar");
+
+    let mut handle = create_open(&files, &at, Kept::OWNER, &|| ())
+        .unwrap()
+        .unwrap();
+    handle.write_all(b"part one, part two").unwrap();
+    drop(handle);
+
+    assert_eq!(
+        std::fs::read(root.join("streamed/big.tar")).unwrap(),
+        b"part one, part two"
+    );
+    for taken in ["streamed/big.tar", "pointer", "config"] {
+        let opened = create_open(&files, &below(taken), Kept::OWNER, &|| ());
+        assert!(opened.unwrap().is_none(), "{taken}");
+    }
+    assert!(untouched(&elsewhere));
+
+    let create = |_: &Path| denied();
+    let refused = opened_new(
+        &files,
+        &below("config/new"),
+        Kept::OWNER,
+        &|| (),
+        &Calls {
+            create: &create,
+            ..SYSTEM
+        },
+    );
+    assert_eq!(reason(refused), FilesErrorKind::Refused);
+    let unmade = create_open(
+        &files,
+        &below("missing/new"),
+        Kept::OWNER.making(false),
+        &|| (),
+    );
+    assert_eq!(reason(unmade), FilesErrorKind::Absent);
+}
+
+#[test]
+fn a_move_is_refused_as_one_the_platform_has_no_step_for() {
+    let (_dir, root, _elsewhere) = project("looked-move");
+    let files = Directory::new(&root);
+    let from = below("config/kept.json");
+    let refused = rename(&files, &from, &below("moved"), Kept::OWNER, &|| ()).unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Unsupported);
+    assert_eq!(refused.path(), "config/kept.json");
+    assert_eq!(
+        refused.detail(),
+        "the platform has no rename that refuses to replace"
+    );
+    assert_eq!(names(&root), ["config"]);
+}
+
+#[test]
+fn a_directory_is_made_once_and_never_where_a_file_or_a_link_stands() {
+    let (_dir, root, elsewhere) = project("looked-mkdir");
+    symlink(&elsewhere, root.join("linked")).unwrap();
+    let files = Directory::new(&root);
+
+    assert_eq!(
+        make_directory(&files, &below("a/b"), Kept::OWNER, &|| ()),
+        Ok(true)
+    );
+    assert_eq!(
+        make_directory(&files, &below("a/b"), Kept::OWNER, &|| ()),
+        Ok(false)
+    );
+    assert!(root.join("a/b").is_dir());
+    let unmaking = Kept::OWNER.making(false);
+    assert_eq!(
+        reason(make_directory(
+            &files,
+            &below("missing/made"),
+            unmaking,
+            &|| ()
+        )),
+        FilesErrorKind::Absent
+    );
+    assert_eq!(
+        make_directory(&files, &below("a/made"), unmaking, &|| ()),
+        Ok(true)
+    );
+    for at in ["config/kept.json", "linked", "linked/below"] {
+        let refused = make_directory(&files, &below(at), Kept::SHARED, &|| ());
+        assert_eq!(reason(refused), FilesErrorKind::Escaped, "{at}");
+    }
+    assert!(untouched(&elsewhere));
+}
+
+#[test]
+fn a_directory_put_at_the_name_as_it_is_made_or_refused_by_the_platform_is_said() {
+    let (_dir, root, _elsewhere) = project("looked-mkdir-raced");
+    let files = Directory::new(&root);
+    let at = below("config/made");
+    let raced = |_: &Path| Err(Error::from(ErrorKind::AlreadyExists));
+    let refused = made(
+        &files,
+        &at,
+        Kept::OWNER,
+        &|| (),
+        &Calls {
+            make: &raced,
+            ..SYSTEM
+        },
+    )
+    .unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Escaped);
+    assert_eq!(
+        refused.detail(),
+        "something was put at its name as it was made"
+    );
+
+    let make = |_: &Path| denied();
+    let refused = made(
+        &files,
+        &at,
+        Kept::OWNER,
+        &|| (),
+        &Calls {
+            make: &make,
+            ..SYSTEM
+        },
+    );
+    assert_eq!(reason(refused), FilesErrorKind::Refused);
+
+    let look = |at: &Path| {
+        if at.ends_with("made") {
+            denied()
+        } else {
+            (SYSTEM.look)(at)
+        }
+    };
+    let refused = made(
+        &files,
+        &at,
+        Kept::OWNER,
+        &|| (),
+        &Calls {
+            look: &look,
+            ..SYSTEM
+        },
+    );
+    assert_eq!(reason(refused), FilesErrorKind::Refused);
+    let unseen = seen(
+        &files,
+        &at,
+        &|| (),
+        &Calls {
+            look: &look,
+            ..SYSTEM
+        },
+    );
+    assert_eq!(reason(unseen), FilesErrorKind::Refused);
+}
+
+#[test]
+fn a_file_and_a_directory_stand_at_their_names_and_a_link_is_refused() {
+    let (_dir, root, elsewhere) = project("looked-exists");
+    symlink(elsewhere.join("kept.json"), root.join("pointer")).unwrap();
+    symlink(&elsewhere, root.join("linked")).unwrap();
+    let files = Directory::new(&root);
+    assert_eq!(exists(&files, &below("config/kept.json"), &|| ()), Ok(true));
+    assert_eq!(exists(&files, &below("config"), &|| ()), Ok(true));
+    assert_eq!(exists(&files, &below("config/absent"), &|| ()), Ok(false));
+    assert_eq!(exists(&files, &below("nowhere/absent"), &|| ()), Ok(false));
+    for at in ["pointer", "linked", "linked/kept.json"] {
+        assert_eq!(
+            reason(exists(&files, &below(at), &|| ())),
+            FilesErrorKind::Escaped,
+            "{at}"
+        );
+        assert_eq!(
+            reason(modified(&files, &below(at), &|| ())),
+            FilesErrorKind::Escaped,
+            "{at}"
+        );
+    }
+    assert!(untouched(&elsewhere));
+}
+
+#[test]
+fn a_time_is_told_as_the_platform_keeps_it_and_refused_where_it_tells_none() {
+    let (_dir, root, _elsewhere) = project("looked-modified");
+    let files = Directory::new(&root);
+    let kept = below("config/kept.json");
+    let time = UNIX_EPOCH + Duration::new(1_800_000_000, 500_000_000);
+    std::fs::File::options()
+        .write(true)
+        .open(root.join("config/kept.json"))
+        .unwrap()
+        .set_modified(time)
+        .unwrap();
+    assert_eq!(modified(&files, &kept, &|| ()), Ok(Some(time)));
+    assert!(
+        modified(&files, &below("config"), &|| ())
+            .unwrap()
+            .is_some()
+    );
+    assert_eq!(modified(&files, &below("config/absent"), &|| ()), Ok(None));
+
+    assert_eq!(told(&kept, Ok(time)), Ok(time));
+    let untold = told(&kept, Err(Error::from(ErrorKind::Unsupported))).unwrap_err();
+    assert_eq!(untold.reason(), FilesErrorKind::Unsupported);
+    assert_eq!(untold.path(), "config/kept.json");
+    assert!(
+        untold
+            .detail()
+            .starts_with("the platform tells no time a file was changed: "),
+        "{untold}"
+    );
+}
+
+#[test]
+fn a_name_that_is_no_text_refuses_the_listing_here_too() {
+    let dir = scratch("looked-list-no-text");
+    let unnamed = dir.path().join(OsStr::from_bytes(b"caf\xe9"));
+    // A file system that takes only text has no such name to list.
+    if std::fs::write(unnamed, "x").is_err() {
+        return;
+    }
+    let files = Directory::new(dir.path());
+    let refused = list(&files, Place::Root, 8, &|| ()).unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Refused);
+    assert_eq!(refused.detail(), "a name in it is no text");
+}
+
+#[test]
+fn a_directory_is_listed_by_name_within_its_bound_and_nothing_followed() {
+    let (_dir, root, elsewhere) = project("looked-list");
+    for name in ["c.txt", "a.txt", "b.txt"] {
+        std::fs::write(root.join(name), name).unwrap();
+    }
+    symlink(&elsewhere, root.join("linked")).unwrap();
+    let files = Directory::new(&root);
+
+    let listed = list(&files, Place::Root, 5, &|| ()).unwrap().unwrap();
+    assert_eq!(
+        shown(&listed),
+        [
+            ("a.txt", EntryKind::File),
+            ("b.txt", EntryKind::File),
+            ("c.txt", EntryKind::File),
+            ("config", EntryKind::Directory),
+            ("linked", EntryKind::Other),
+        ]
+    );
+    assert_eq!(
+        list(&files, Place::Root, 6, &|| ()).unwrap().unwrap().len(),
+        5
+    );
+    let over = list(&files, Place::Root, 4, &|| ()).unwrap_err();
+    assert_eq!(over, FilesError::too_many(Place::Root, 4));
+
+    let config = below("config");
+    let inside = list(&files, Place::Below(&config), 1, &|| ())
+        .unwrap()
+        .unwrap();
+    assert_eq!(shown(&inside), [("kept.json", EntryKind::File)]);
+    for (at, why) in [
+        ("config/absent", None),
+        ("config/kept.json", Some(FilesErrorKind::Escaped)),
+        ("linked", Some(FilesErrorKind::Escaped)),
+    ] {
+        let at = below(at);
+        let listed = list(&files, Place::Below(&at), 8, &|| ());
+        match why {
+            None => assert_eq!(listed, Ok(None), "{at}"),
+            Some(why) => assert_eq!(reason(listed), why, "{at}"),
+        }
+    }
+    let rootless = Directory::new(root.join("absent"));
+    assert_eq!(list(&rootless, Place::Root, 8, &|| ()), Ok(None));
+    assert!(untouched(&elsewhere));
+}
+
+#[test]
+fn each_call_runs_what_is_to_happen_meanwhile() {
+    let (_dir, root, _elsewhere) = project("looked-more-meanwhile");
+    let files = Directory::new(&root);
+    let ran = Cell::new(0);
+    let meanwhile = || ran.set(ran.get() + 1);
+    create(&files, &below("claim"), b"a", Kept::SHARED, &meanwhile).unwrap();
+    create_open(&files, &below("opened"), Kept::SHARED, &meanwhile).unwrap();
+    make_directory(&files, &below("made"), Kept::SHARED, &meanwhile).unwrap();
+    exists(&files, &below("claim"), &meanwhile).unwrap();
+    modified(&files, &below("claim"), &meanwhile).unwrap();
+    list(&files, Place::Root, 8, &meanwhile).unwrap();
+    assert_eq!(ran.get(), 6);
+}

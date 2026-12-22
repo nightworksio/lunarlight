@@ -9,9 +9,16 @@ use std::fs::{File, Metadata, OpenOptions};
 use std::io::{ErrorKind, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 
-use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept};
+use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place};
 
 use crate::{ATTEMPTS, Directory, failed, found, larger, staging};
+
+mod more;
+
+// On Unix this module is built for its tests alone, which reach each call
+// where it is written.
+#[cfg(not(unix))]
+pub(crate) use more::{create, create_open, exists, list, make_directory, modified, rename};
 
 /// What Windows is asked to open a name as the link standing at it, rather
 /// than what the link points at: `FILE_FLAG_OPEN_REPARSE_POINT`.
@@ -20,9 +27,10 @@ const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
 
 /// The calls of the file system that a test cannot bring a moment between
 /// to on every platform, or have refused: looking at what stands at a
-/// path, opening a file to read, making a directory and making the hidden
-/// file a write starts with. A run makes them as [`SYSTEM`] does, and a
-/// test through calls that answer as it asks.
+/// path, opening a file to read, making a directory, making the hidden
+/// file a write starts with, and giving a file a second name. A run makes
+/// them as [`SYSTEM`] does, and a test through calls that answer as it
+/// asks.
 struct Calls<'a> {
     /// What stands at a path, a link as itself.
     look: &'a dyn Fn(&Path) -> std::io::Result<Metadata>,
@@ -33,6 +41,9 @@ struct Calls<'a> {
     /// Makes a new file to write, refusing where something stands at its
     /// name.
     create: &'a dyn Fn(&Path) -> std::io::Result<File>,
+    /// Gives the file at the first path the second as a name too, refusing
+    /// where something stands at it.
+    link: &'a dyn Fn(&Path, &Path) -> std::io::Result<()>,
 }
 
 /// The calls as the platform makes them.
@@ -41,6 +52,7 @@ const SYSTEM: Calls<'static> = Calls {
     open: &|at| unfollowed().open(at),
     make: &|at| std::fs::create_dir(at),
     create: &|at| OpenOptions::new().write(true).create_new(true).open(at),
+    link: &|from, to| std::fs::hard_link(from, to),
 };
 
 /// What `path` holds below `directory`, as `Files::read` says, with
@@ -199,26 +211,38 @@ fn walked(
     making: Option<Kept>,
     calls: &Calls<'_>,
 ) -> Result<PathBuf, FilesError> {
+    stepped(directory, Place::Below(path), path.parents(), making, calls)
+}
+
+/// The directory `names` lead to from the root, as [`walked`] reaches one,
+/// a refusal said of `place`.
+fn stepped(
+    directory: &Directory,
+    place: Place<'_>,
+    names: &[String],
+    making: Option<Kept>,
+    calls: &Calls<'_>,
+) -> Result<PathBuf, FilesError> {
     let mut here = directory.root().to_path_buf();
     match std::fs::metadata(&here) {
         Ok(root) if root.is_dir() => {}
         Ok(_) => {
-            return Err(failed(
+            return Err(FilesError::at(
                 FilesErrorKind::Escaped,
-                path,
+                place,
                 "its root is not a directory",
             ));
         }
-        Err(error) => return Err(io(path, &error)),
+        Err(error) => return Err(io(place, &error)),
     }
-    for name in path.parents() {
+    for name in names {
         here.push(name);
         match (calls.look)(&here) {
             Ok(looked) if looked.is_dir() => {}
             Ok(_) => {
-                return Err(failed(
+                return Err(FilesError::at(
                     FilesErrorKind::Escaped,
-                    path,
+                    place,
                     "a link or something other than a directory stands on the way",
                 ));
             }
@@ -226,30 +250,30 @@ fn walked(
                 Some(kept) if kept.makes() => match (calls.make)(&here) {
                     Ok(()) => {}
                     Err(error) if error.kind() == ErrorKind::AlreadyExists => {
-                        return Err(failed(
+                        return Err(FilesError::at(
                             FilesErrorKind::Escaped,
-                            path,
+                            place,
                             "something was put on the way as it was made",
                         ));
                     }
-                    Err(error) => return Err(io(path, &error)),
+                    Err(error) => return Err(io(place, &error)),
                 },
-                _ => return Err(io(path, &error)),
+                _ => return Err(io(place, &error)),
             },
-            Err(error) => return Err(io(path, &error)),
+            Err(error) => return Err(io(place, &error)),
         }
     }
     Ok(here)
 }
 
-/// The refusal of a step on the way to `path`, in the platform's words.
-fn io(path: &Below, error: &std::io::Error) -> FilesError {
+/// The refusal of a step on the way to `place`, in the platform's words.
+fn io(place: Place<'_>, error: &std::io::Error) -> FilesError {
     let reason = if error.kind() == ErrorKind::NotFound {
         FilesErrorKind::Absent
     } else {
         FilesErrorKind::Refused
     };
-    failed(reason, path, error)
+    FilesError::at(reason, place, error)
 }
 
 #[cfg(test)]
