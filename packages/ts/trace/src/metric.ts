@@ -181,7 +181,7 @@ function none(bounds: readonly number[]): Tally {
 
 /** Counts `value` in `counted`, in the first bucket whose bound it is at most, as OpenTelemetry has a bound be the most of its bucket. */
 function count(counted: Tally, bounds: readonly number[], value: number): void {
-    const bucket = bounds.findIndex((bound) => !(bound < value));
+    const bucket = bounds.findIndex((bound) => bound >= value);
     const at = bucket < 0 ? bounds.length : bucket;
     counted.buckets = counted.buckets.map((held, place) => (place === at ? held + 1n : held));
     counted.count = saturated(counted.count + 1n);
