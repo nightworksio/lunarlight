@@ -1,6 +1,6 @@
 // What a piece of work leaves in memory: the buffers it made that are not all zeros once it is done.
 
-import { hex } from '@nightworksio/lunarlight-bytes';
+import { hex } from '@nightworksio/lunarlight-encoding';
 import { vi } from 'vitest';
 
 /**

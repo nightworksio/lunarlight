@@ -4,7 +4,8 @@
 
 // By their sources, as `engines.ts` takes bytes: Node runs a tool as it is written, and the tools
 // are no package that could find bytes or http by its name.
-import { byUnits, fromHex } from '../bytes/src/index.ts';
+import { byUnits } from '../bytes/src/index.ts';
+import { fromHex } from '../encoding/src/index.ts';
 import { HeaderError } from '../http/src/index.ts';
 
 /** A vector, without its seams. */
@@ -118,7 +119,7 @@ export function number(value: unknown): number {
 }
 
 /**
- * The bytes `value` writes as hexadecimal digits, read as bytes' `fromHex` reads them: a vector
+ * The bytes `value` writes as hexadecimal digits, read as encoding's `fromHex` reads them: a vector
  * whose hex is odd or holds anything but digits fails, rather than answering for other bytes.
  */
 export function hexBytes(value: unknown): Uint8Array<ArrayBuffer> {
