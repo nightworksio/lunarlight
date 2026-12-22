@@ -40,6 +40,9 @@
 //! - [`Schema::check`] holds a document to it, and answers the first place
 //!   it is off as a [`Failure`]: the keyword, its place in the schema, and
 //!   the bytes of the value it refused, never the value itself.
+//! - [`Schema::check_every`] answers every place it is off, up to a count
+//!   the caller gives: each an [`Unmet`], the place in the value as a JSON
+//!   Pointer and the first keyword it does not meet there.
 //! - [`Schema::model`] reads the schema's types into a [`Model`]: structs,
 //!   tagged and untagged unions, aliases, lists, tuples, maps and closed
 //!   sets of values, with a field that may be left out told apart from one
@@ -113,7 +116,7 @@ mod tables;
 mod testing;
 mod value;
 
-pub use check::Failure;
+pub use check::{Every, Failure, Unmet};
 pub use compare::{Change, What, compare};
 pub use compile::Schema;
 pub use error::{Error, Kind};

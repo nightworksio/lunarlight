@@ -107,9 +107,7 @@ impl Schema {
     /// within each other than they take, and [`Kind::TooMuch`] where it
     /// does more work.
     pub fn check(&self, text: &str) -> Result<Option<Failure>, Error> {
-        let options = Options::new().limits(self.limits.json());
-        let document = parse(text, &options).map_err(|error| Error::json(None, error.at()))?;
-        let value = Json::of(document.root());
+        let value = self.value(text)?;
         let mut run = Run {
             schema: self,
             work: 0,
@@ -117,6 +115,18 @@ impl Schema {
         Ok(run
             .apply(self.entry, &value, 1)?
             .map(|found| self.failure(found)))
+    }
+
+    /// The value `text` is, read as JSON within the limits.
+    ///
+    /// # Errors
+    ///
+    /// [`Error`] of the kind [`Kind::Json`] where it is not JSON within
+    /// them.
+    fn value(&self, text: &str) -> Result<Json, Error> {
+        let options = Options::new().limits(self.limits.json());
+        let document = parse(text, &options).map_err(|error| Error::json(None, error.at()))?;
+        Ok(Json::of(document.root()))
     }
 
     /// `found`, with its place written out.
@@ -329,6 +339,17 @@ impl Run<'_> {
         value: &Json,
         deeper: usize,
     ) -> Outcome {
+        if let Some(found) = self.counted(id, keywords, items, value)? {
+            return Ok(Some(found));
+        }
+        if let Some(found) = self.each_item(keywords, items, deeper)? {
+            return Ok(Some(found));
+        }
+        self.holding(id, keywords, items, value, deeper)
+    }
+
+    /// How many items an array has, and whether any is there twice.
+    fn counted(&mut self, id: usize, keywords: &Keywords, items: &[Json], value: &Json) -> Outcome {
         let length = u64::try_from(items.len()).unwrap_or(u64::MAX);
         if keywords.max_items.is_some_and(|most| length > most) {
             return Ok(Some(off(id, "maxItems", value)));
@@ -339,9 +360,19 @@ impl Run<'_> {
         if keywords.unique_items && self.repeats(items)? {
             return Ok(Some(off(id, "uniqueItems", value)));
         }
-        if let Some(found) = self.each_item(keywords, items, deeper)? {
-            return Ok(Some(found));
-        }
+        Ok(None)
+    }
+
+    /// `contains`, where the schema has one, with how many items it asks
+    /// to meet it at least and at most.
+    fn holding(
+        &mut self,
+        id: usize,
+        keywords: &Keywords,
+        items: &[Json],
+        value: &Json,
+        deeper: usize,
+    ) -> Outcome {
         match keywords.contains {
             Some(schema) => self.contained(id, schema, keywords, items, value, deeper),
             None => Ok(None),
@@ -420,12 +451,8 @@ impl Run<'_> {
         value: &Json,
         deeper: usize,
     ) -> Outcome {
-        let length = u64::try_from(members.len()).unwrap_or(u64::MAX);
-        if keywords.max_properties.is_some_and(|most| length > most) {
-            return Ok(Some(off(id, "maxProperties", value)));
-        }
-        if keywords.min_properties.is_some_and(|least| length < least) {
-            return Ok(Some(off(id, "minProperties", value)));
+        if let Some(found) = sized(id, keywords, members, value) {
+            return Ok(Some(found));
         }
         if let Some(keyword) = self.missing(keywords, value)? {
             return Ok(Some(off(id, keyword, value)));
@@ -562,6 +589,18 @@ impl Run<'_> {
                 return Ok(Some(found));
             }
         }
+        if let Some(found) = self.counting(id, keywords, value, deeper)? {
+            return Ok(Some(found));
+        }
+        match self.branch(keywords, value, deeper)? {
+            Some(branch) => self.apply(branch, value, deeper),
+            None => Ok(None),
+        }
+    }
+
+    /// `anyOf`, `oneOf` and `not`, which count how many of their schemas a
+    /// value meets and so answer as themselves.
+    fn counting(&mut self, id: usize, keywords: &Keywords, value: &Json, deeper: usize) -> Outcome {
         if !keywords.any_of.is_empty() && !self.any_holds(&keywords.any_of, value, deeper)? {
             return Ok(Some(off(id, "anyOf", value)));
         }
@@ -573,17 +612,26 @@ impl Run<'_> {
         {
             return Ok(Some(off(id, "not", value)));
         }
-        if let Some(condition) = keywords.when {
-            let branch = if self.apply(condition, value, deeper)?.is_none() {
-                keywords.then
-            } else {
-                keywords.otherwise
-            };
-            if let Some(branch) = branch {
-                return self.apply(branch, value, deeper);
-            }
-        }
         Ok(None)
+    }
+
+    /// The schema `value` is held to by `if`, where the schema has one:
+    /// `then` where it meets the condition and `else` where it does not,
+    /// and none where the one it would be held to is not written.
+    fn branch(
+        &mut self,
+        keywords: &Keywords,
+        value: &Json,
+        deeper: usize,
+    ) -> Result<Option<usize>, Error> {
+        let Some(condition) = keywords.when else {
+            return Ok(None);
+        };
+        Ok(if self.apply(condition, value, deeper)?.is_none() {
+            keywords.then
+        } else {
+            keywords.otherwise
+        })
     }
 
     /// Whether one of `schemas` holds `value`, tried in turn until one
@@ -611,6 +659,18 @@ impl Run<'_> {
         }
         Ok(met)
     }
+}
+
+/// How many members an object has.
+fn sized(id: usize, keywords: &Keywords, members: &[Member], value: &Json) -> Option<Found> {
+    let length = u64::try_from(members.len()).unwrap_or(u64::MAX);
+    if keywords.max_properties.is_some_and(|most| length > most) {
+        return Some(off(id, "maxProperties", value));
+    }
+    if keywords.min_properties.is_some_and(|least| length < least) {
+        return Some(off(id, "minProperties", value));
+    }
+    None
 }
 
 /// The keywords of a number.
@@ -659,6 +719,10 @@ fn numbered(id: usize, keywords: &Keywords, number: &Decimal, value: &Json) -> O
     }
     None
 }
+
+mod every;
+
+pub use every::{Every, Unmet};
 
 #[cfg(test)]
 mod tests;

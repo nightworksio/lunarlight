@@ -21,6 +21,12 @@
 //!   `true` where `format` asserts; `expect` is `{ "ok": null }` where it
 //!   meets the schema, `{ "ok": { "keyword", "document", "at", "span":
 //!   [start, end] } }` where it is first off, or an error.
+//! - `every/`: `input` is as `check/`'s with `"most"`, how many places are
+//!   asked for; `expect` is `{ "ok": { "places": [{ "pointer", "keyword",
+//!   "document", "at", "span": [start, end] }], "cut" } }`, every place the
+//!   value is off in the order the walk finds them, each the JSON Pointer
+//!   of the place in the value and its failure as `check/` writes one, and
+//!   whether the walk stopped at a place past `most`; or an error.
 //! - `format/`: `input` is `{ "format", "texts" }`, strings each held to
 //!   a schema of that `format` alone, which asserts; `expect` is `{ "ok":
 //!   [bool] }`, whether each is of it.
@@ -48,7 +54,7 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_schema::{
-        Constant, Error, Field, Limits, Model, Rest, Schema, Shape, Struct, Type, compare,
+        Constant, Error, Failure, Field, Limits, Model, Rest, Schema, Shape, Struct, Type, compare,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Map, Value as Json, json};
@@ -70,22 +76,26 @@ mod runner {
         match case.split('/').next().unwrap_or_default() {
             "suite" => suite(input),
             "read" => outcome(read(input).map(|_| Json::Null)),
-            "check" => outcome(read(input).and_then(|schema| {
-                let schema = if input["formats"] == json!(true) {
-                    schema.asserting_formats()
-                } else {
-                    schema
-                };
+            "check" => outcome(asserting(input).and_then(|schema| {
                 let failure = schema.check(text(&input["value"]))?;
-                Ok(failure.map_or(Json::Null, |failure| {
-                    let span = failure.span();
-                    json!({
-                        "keyword": failure.keyword(),
-                        "document": failure.document(),
-                        "at": failure.at(),
-                        "span": [span.start, span.end],
+                Ok(failure.map_or(Json::Null, |failure| failed(&failure)))
+            })),
+            "every" => outcome(asserting(input).and_then(|schema| {
+                let most = input["most"]
+                    .as_u64()
+                    .expect("how many places are asked for");
+                let most = usize::try_from(most).unwrap();
+                let every = schema.check_every(text(&input["value"]), most)?;
+                let places: Vec<Json> = every
+                    .places()
+                    .iter()
+                    .map(|unmet| {
+                        let mut place = failed(unmet.failure());
+                        place["pointer"] = json!(unmet.pointer());
+                        place
                     })
-                }))
+                    .collect();
+                Ok(json!({ "places": places, "cut": every.is_cut() }))
             })),
             "format" => format(input),
             "model" => outcome(
@@ -115,6 +125,28 @@ mod runner {
             }
             other => panic!("no kind of vector `{other}`"),
         }
+    }
+
+    /// The schema `input` names, read, its `format` asserting where the
+    /// input says so.
+    fn asserting(input: &Json) -> Result<Schema, Error> {
+        let schema = read(input)?;
+        Ok(if input["formats"] == json!(true) {
+            schema.asserting_formats()
+        } else {
+            schema
+        })
+    }
+
+    /// A failure as a vector expects it.
+    fn failed(failure: &Failure) -> Json {
+        let span = failure.span();
+        json!({
+            "keyword": failure.keyword(),
+            "document": failure.document(),
+            "at": failure.at(),
+            "span": [span.start, span.end],
+        })
     }
 
     /// The text a vector holds as a string.
