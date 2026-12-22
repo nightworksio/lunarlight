@@ -34,6 +34,9 @@ assert_eq!(found, [(Some("Cart"), 1), (Some("Pay"), 2)]);
   holds where a call is made, each found without a scan of every fact.
   `Facts::around` names the declarations around a fact, from the
   innermost out.
+- `Facts::directives`: what each directive of a tool in the comments
+  covers, `// lint-ignore-next-line` or a region from a disable to its
+  enable, and the `Fact` it is on. One that covers nothing says so.
 - One module per parser, each behind a feature of the same name: `php`,
   `rust`, `script` for TypeScript, JavaScript and Vue, and `blade`
   for Laravel's templates, whose PHP the PHP parser reads. The HTML of a
