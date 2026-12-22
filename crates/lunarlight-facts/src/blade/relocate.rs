@@ -74,6 +74,9 @@ impl Origin<'_> {
         for import in &mut facts.imports {
             import.at = self.at(import.at);
         }
+        for comment in &mut facts.comments {
+            comment.at = self.at(comment.at);
+        }
         for error in &mut facts.errors {
             error.at = self.at(error.at);
         }

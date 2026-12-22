@@ -74,6 +74,7 @@ pub fn read_with<More>(
     };
     reader.errors(&parsed, source.len());
     let ControlFlow::Continue(()) = walk_program(&mut reader, &parsed.program);
+    reader.comments();
     (reader.facts, more(&parsed))
 }
 
@@ -108,6 +109,17 @@ impl Reader<'_> {
                 at: self.lines.locate(read..whole),
             });
         }
+    }
+
+    /// Keeps the comments of the source, each in the declaration whose
+    /// bytes hold it.
+    fn comments(&mut self) {
+        for (kind, marks, bytes) in &self.tokens.comments {
+            let whole = self.tokens.readable.get(bytes.clone()).unwrap_or_default();
+            let at = self.lines.locate(bytes.clone());
+            self.facts.comment(*kind, whole, *marks, at);
+        }
+        self.facts.place_comments();
     }
 
     /// The location of `span`.

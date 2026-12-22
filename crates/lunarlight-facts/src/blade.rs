@@ -17,14 +17,15 @@
 //! | `@php … @endphp`, `@php(…)` | what the PHP gives |
 //! | `<?php … ?>`, `<?= … ?>` | what the PHP gives |
 //! | `<x-name …>` | an [`Element`](crate::CallKind::Element) call, with its attributes |
-//! | `{{-- … --}}`, `</x-name …>` | nothing |
+//! | `{{-- … --}}` | a [`Markup`](crate::CommentKind::Markup) comment |
+//! | `</x-name …>` | nothing |
 //! | `@verbatim … @endverbatim`, `@{{ … }}`, `@@name` | text |
 //!
 //! Blade takes a comment out of a template before it reads the rest, so one
-//! gives nothing wherever it stands: between the attributes of a component,
-//! in an echo or in a string too. Only the text of `@verbatim` and the PHP of
-//! `@php` keep theirs. What is read around a comment is where the template
-//! has it, comment and all.
+//! gives nothing but itself wherever it stands: between the attributes of a
+//! component, in an echo or in a string too. Only the text of `@verbatim`
+//! and the PHP of `@php` keep theirs. What is read around a comment is where
+//! the template has it, comment and all.
 //!
 //! Blade compiles a directive it does not know into text. An application
 //! registers its own, so an unknown `@name(…)` is read as a directive where
@@ -85,6 +86,8 @@ pub fn read(source: &str) -> Facts {
         at = reader.step(mark).max(mark.saturating_add(1));
     }
     reader.shown(reader.source.len());
+    template.comments(&mut reader.facts);
+    reader.facts.place_comments();
     reader.facts
 }
 
@@ -549,6 +552,7 @@ impl<'template> Reader<'template> {
         facts.exits.append(&mut part.exits);
         facts.bindings.append(&mut part.bindings);
         facts.imports.append(&mut part.imports);
+        facts.comments.append(&mut part.comments);
         facts.errors.append(&mut part.errors);
         given
     }
