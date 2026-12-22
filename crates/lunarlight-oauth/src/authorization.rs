@@ -182,11 +182,7 @@ pub fn callback(url: &str, state: &State, issuer: Option<&str>) -> Result<Secret
         return Err(Error::new(Reason::Issuer));
     }
     if let Some(code) = get("error") {
-        return Err(Error::refused(
-            None,
-            is_code(code).then(|| code.to_owned()),
-            None,
-        ));
+        return Err(Error::refused(None, is_code(code).then_some(code), None));
     }
     get("code")
         .filter(|code| !code.is_empty())
