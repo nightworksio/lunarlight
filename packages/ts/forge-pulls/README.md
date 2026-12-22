@@ -4,7 +4,8 @@ GitHub's, GitLab's and Forgejo's pull requests and merge queues past what
 `@nightworksio/lunarlight-forge` reads:
 
 - a pull request read in detail, with the accounts it names by their
-  numbers, those into one base and those open across an owner;
+  numbers, those into one base, those from one head of the repository's
+  own, and those open across an owner;
 - its reviews, an approval, and a merge by the method named and its branch
   brought up to date, each at the head seen;
 - the comments, label events and pushes of an issue or a pull request;

@@ -24,6 +24,7 @@ import {
     openPulls,
     updateBranch,
     pullDetailed,
+    pullsFrom,
     pullsInto,
     pushes,
 } from '../src/index.ts';
@@ -102,6 +103,57 @@ describe('the pull requests into one base', () => {
         );
         expect(listed).toBeInstanceOf(Listed);
         expect((listed as Listed<unknown>).items()).toHaveLength(1);
+    });
+});
+
+describe('the pull requests from one head', () => {
+    test("are the repository's own of that head, a fork's passed over", () => {
+        const pull = (number: number, head: string, from?: string) => ({
+            ...PULL,
+            number,
+            base: { ref: 'main', repo: { full_name: 'acme/app' } },
+            head: from === undefined ? { ref: head } : { ref: head, repo: { full_name: from } },
+        });
+        const page = [
+            pull(4, 'x', 'Acme/App'),
+            pull(3, 'y', 'acme/app'),
+            pull(2, 'x', 'c/app'),
+            pull(1, 'x'),
+        ];
+        for (const api of [Api.github(), Api.codeberg()]) {
+            // Forgejo's list ends at an empty page, as it may answer fewer than a page asks.
+            const listed = found(
+                pullsFrom(api.repository('acme/app'), 'open', 'x'),
+                answered(page),
+                answered([]),
+            );
+            const numbers = (listed as Listed<{ number(): number }>)
+                .items()
+                .map((one) => one.number());
+            expect(numbers).toEqual([4, 1]);
+        }
+        const asked = pullsFrom(Api.github().repository('a.b/c'), 'all', 'feature/1 x').start();
+        expect(asked.url.expose()).toBe(
+            'https://api.github.com/repos/a.b/c/pulls?state=all&head=a.b:feature%2F1+x&sort=updated&direction=desc&per_page=100',
+        );
+        const lab = (iid: number, source: number) => ({
+            iid,
+            title: 't',
+            state: 'opened',
+            web_url: 'u',
+            created_at: '2026-01-01T00:00:00Z',
+            source_branch: 'x',
+            source_project_id: source,
+            target_project_id: 8,
+        });
+        const gitlab = Api.gitlab().repository('acme/app');
+        const listed = found(pullsFrom(gitlab, 'open', 'x'), answered([lab(2, 7), lab(1, 8)]));
+        expect((listed as Listed<{ number(): number }>).items().map((one) => one.number())).toEqual(
+            [1],
+        );
+        for (const head of ['', 'a'.repeat(1025)]) {
+            expect(() => pullsFrom(gitlab, 'open', head)).toThrow(ForgeError);
+        }
     });
 });
 

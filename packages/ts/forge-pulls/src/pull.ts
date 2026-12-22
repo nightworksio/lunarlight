@@ -1,5 +1,5 @@
-// A repository's pull requests past those the core reads: one read in detail, and those into one
-// base.
+// A repository's pull requests past those the core reads: one read in detail, those into one
+// base, and those from one head.
 
 import {
     Get,
@@ -9,7 +9,13 @@ import {
     type Which,
 } from '@nightworksio/lunarlight-forge';
 import { get, numbered, queried } from '@nightworksio/lunarlight-forge/family/ask';
-import { pageSize, stateOf } from '@nightworksio/lunarlight-forge/family/listing';
+import { percentForm } from '@nightworksio/lunarlight-forge/family/files';
+import {
+    type Weighed,
+    pageSize,
+    stateOf,
+    weighed,
+} from '@nightworksio/lunarlight-forge/family/listing';
 
 import { Detailed } from './detail.ts';
 
@@ -65,5 +71,40 @@ export function pullsInto(
             stamp,
             pull?.base() === base ? pull : undefined,
         ]),
+    );
+}
+
+/**
+ * The flow that lists `repository`'s pull requests `which` names from the branch `head` of the
+ * repository itself, the most recently changed first: asked of GitHub by its `head`, the
+ * repository's owner and the branch, and of GitLab by its `source_branch`. Forgejo names no head
+ * to ask for, so every page of its pull requests is read, as `pullsInto` reads them. A fork's pull
+ * request from a branch of the same name is passed over on every forge, where the forge says it is
+ * a fork's.
+ *
+ * @throws {ForgeError} `bad_name` where `head` is empty or longer than `MOST_NAME`
+ */
+export function pullsFrom(
+    repository: Repository,
+    which: Which,
+    head: string,
+): Listing<PullRequest> {
+    const named = queried(head);
+    const forge = repository.forge();
+    const size = String(pageSize(repository.api()));
+    const state = stateOf(which, forge);
+    const path = repository.path();
+    const owner = percentForm(path.slice(0, path.indexOf('/')));
+    const tail = {
+        github: `/pulls?state=${state}&head=${owner}:${named}&sort=updated&direction=desc&per_page=${size}`,
+        gitlab: `/merge_requests?state=${state}&source_branch=${named}&order_by=updated_at&sort=desc&per_page=${size}`,
+        forgejo: `/pulls?state=${state}&sort=recentupdate&limit=${size}`,
+    }[forge];
+    return Listing.weighing(repository.api(), repository.url() + tail, (on, body) =>
+        weighed(on, body, (at, node): Weighed<PullRequest> => {
+            const [stamp, pull] = PullRequest.weigh(at, node);
+            const ours = pull.head() === head && Detailed.read(at, node).fork() !== true;
+            return [stamp, ours ? pull : undefined];
+        }),
     );
 }

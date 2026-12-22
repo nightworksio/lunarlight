@@ -29,6 +29,7 @@ export const pulls: Family = {
     calls: [
         'pull_detailed',
         'pulls_into',
+        'pulls_from',
         'comments',
         'label_events',
         'pushes',

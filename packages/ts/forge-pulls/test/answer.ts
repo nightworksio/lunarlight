@@ -40,6 +40,7 @@ import {
     openPulls,
     pullDetailed,
     pullsInto,
+    pullsFrom,
     pushes,
     reviews,
     updateBranch,
@@ -172,6 +173,10 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
         case 'pulls_into': {
             const { which, base } = fields(value, ['which', 'base']);
             return pullsInto(asked, whichOf(which), text(base));
+        }
+        case 'pulls_from': {
+            const { which, head } = fields(value, ['which', 'head']);
+            return pullsFrom(asked, whichOf(which), text(head));
         }
         case 'comments':
             return comments(asked, on(value));
