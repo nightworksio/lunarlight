@@ -205,7 +205,7 @@ mod component {
                 let key = SharedKey::from_text(&key).map_err(|_| Unbuilt("the token's key"))?;
                 let keys = Keys::new().hmac("ops-1", key);
                 let keys = keys.map_err(|_| Unbuilt("the token's key"))?;
-                app.bearers(
+                app.bearers_outliving_resets(
                     Bearers::new(keys, "operator"),
                     RustCrypto::new(Undrawn),
                     SystemClock,
