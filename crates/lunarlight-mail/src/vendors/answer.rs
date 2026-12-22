@@ -151,7 +151,7 @@ impl Api {
             .err()
             .and_then(|refused| refused.said().cloned());
         let retry_after = waited(kind, response);
-        Error::new(kind, provider).answered(response.status, code, retry_after, said)
+        Error::new(kind, provider).answered(response.status, code.as_deref(), retry_after, said)
     }
 }
 
