@@ -9,6 +9,10 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
 
 - The ports a project keeps its state behind: `Kv`, whose versionstamps make a
   write conditional on what was read, and `Sql`, with parameters and answers.
+  An answer of rows names its columns as the database reports them, in the
+  order of a row's values, and two of one name twice. A database that hands
+  a row over by its names, as D1 does, names none where no row was returned
+  and hands over one column of each name.
   A migration runner over `Sql`, and `SqlKv`, a `Kv` kept in a table of any
   `Sql`. No other tables: those belong to the application. Every `Sql`
   refuses a statement that begins or ends a transaction, before any runs:
@@ -295,7 +299,9 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   is an adapter of `store`, so a change to it is no change to the ports.
 - `kv_conformance` and `sql_conformance` are in `testkit`, and every backend
   passes the one for its port. `sql_conformance` asks that a store name
-  the column it would not read. Every `Kv` backend passes
+  the column it would not read, and that an answer name its columns: in
+  the statement's order, a `*` in the table's, by `AS` where it is given,
+  and a name for each value of a row. Every `Kv` backend passes
   `lease_conformance` and `limit_conformance` too, and every `Sql` backend
   passes `sql_kv_conformance`, which lays out `SqlKv`'s table once, keeps
   its stores apart, and holds it to all three.

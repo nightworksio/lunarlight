@@ -20,7 +20,7 @@ two ports:
 - `Kv`, a key-value store whose versionstamps make a write conditional
   on what was read;
 - `Sql`, a database that runs `Statement`s in one transaction and
-  answers each.
+  answers each, its rows with the names of their columns.
 
 On them stand `SqlKv` (a `Kv` in one table of any `Sql`), `Records`
 (typed values, each change made at the version it read, and tried again
