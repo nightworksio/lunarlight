@@ -17,6 +17,10 @@ default = ["problem"]
 # each error as a problem; the crate of problems stays an optional
 # dependency, for an application that answers otherwise.
 problem = ["dep:lunarlight-problem", "lunarlight-moth/problem"]
+# A session begun for a test, which a request of the core's test host is
+# made with, for a crate whose tests act as whoever is signed in. Off by
+# default, as no build that ships takes it; it brings in no crate.
+testing = []
 
 [dependencies]
 # The headers a request carries and the answer it is given, as Moth's core

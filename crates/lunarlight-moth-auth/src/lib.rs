@@ -42,6 +42,11 @@
 //!   was asked for, and a line in the log; with the `problem` feature, on
 //!   by default, each explains itself as a `lunarlight_problem::Problem`
 //!   under a code of the application's.
+//! - With the `testing` feature, which is off by default, `TestSession`: a
+//!   session begun for a test in the store the application admits sessions
+//!   from, and the actor a request of the core's `TestHost` is made as, so
+//!   that a test acts as whoever is signed in through the application's own
+//!   admission and guards.
 //!
 //! # Mounted in an application
 //!
@@ -105,6 +110,8 @@ mod problem;
 mod provider;
 mod refused;
 mod session;
+#[cfg(any(test, feature = "testing"))]
+mod test_session;
 
 pub use app::AppAuth;
 pub use bearer::{Bearer, Bearers};
@@ -115,6 +122,8 @@ pub use passkey::{Asked, PASSKEY_COOKIE, PasskeyRegistered, PasskeySignedIn, Pas
 pub use provider::{Callback, Provider, Redirect, SIGN_IN_COOKIE, SignedIn};
 pub use refused::AuthRefusal;
 pub use session::{ABSOLUTE, IDLE, MaybeSession, SESSION_COOKIE, Session, Sessions, Started};
+#[cfg(feature = "testing")]
+pub use test_session::TestSession;
 
 /// The first part of the key of every record this crate keeps in the
 /// store, unless the application names another.

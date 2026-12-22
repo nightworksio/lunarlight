@@ -44,6 +44,11 @@ answers it writes.
   was asked for, and a line in the log; with the `problem` feature, on
   by default, each explains itself as a `lunarlight_problem::Problem`
   under a code of the application's.
+- With the `testing` feature, which is off by default, `TestSession`: a
+  session begun for a test in the store the application admits sessions
+  from, and the actor a request of the core's `TestHost` is made as, so
+  that a test acts as whoever is signed in through the application's own
+  admission and guards.
 
 ## Mounted in an application
 
