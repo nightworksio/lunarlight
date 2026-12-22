@@ -274,6 +274,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Graph, Gmail and Amazon SES, their refusals' kinds, a message sent through APIs in turn, and
     // the Message-ID Resend is asked for; the message is the package's own entry's.
     'mail/vendors': 11_000,
+    // Two maps merged by their keys with the judge of values of JSON, and two texts by their
+    // lines: the shortest difference of each side from the base, the two woven into parts, and a
+    // conflict written between markers; the order of the keys and a limit's count are `bytes`'.
+    merge: 3_200,
     // Both syntaxes read and written byte for byte as the Rust crate does, the rounding of a number
     // as ICU4X rounds it, gettext's Plural-Forms, and CLDR's rules for every language with the
     // samples of each category.
