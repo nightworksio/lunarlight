@@ -43,6 +43,11 @@ its model. It holds to these rules:
   299 as it; a client of several reads which status was answered, and
   takes one it does not name as an error. `diff` holds a status of several
   newly answered to break a client.
+- An operation may say its body is checked: one off its type is answered
+  `422` with a problem whose `errors` names each place, by its JSON
+  Pointer in the body and the keyword it does not meet, and whose
+  `errors_cut` says whether there are more. Each client reads them.
+  `diff` holds an operation that stops checking to break a client.
 - A parameter of the query is a text, or texts given as many times as
   there are, `?tag=a&tag=b`, which each client takes as a list.
 - A contract may be guarded by a credential, sent in a header of its own
@@ -62,6 +67,14 @@ each status of success, an RFC 9457 problem as every other answer, the
 credential as its one scheme of security, and the types as its
 components. It reads back the documents it writes, so
 the contract released is kept as that file.
+
+`Valid` is the extractor that checks: it reads a body as `Json` does,
+holds it to its type's schema with every type the schema uses, and
+refuses it through the pipeline, so an application's own code answers
+with the same members. It names 32 places at most, in 16 KiB at most.
+
+A place is named by the body's own keys, so it is in the answer and
+nowhere else: the refusal's line in the log holds the number of places.
 
 `diff` fails a change that breaks a client: an operation removed, a body
 newly read or of another type, an answer gone or of another type, a query

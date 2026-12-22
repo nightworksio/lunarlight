@@ -120,6 +120,12 @@ P9.96 and P9.100. Before P10.18: P9.97.
       routes' types as a contract in `schema`'s subset (P9.74), OpenAPI
       3.1, a diff that fails a breaking change, and clients in Rust,
       TypeScript, PHP and Python by `codegen`'s emitters (P9.93).
+- [ ] **P10.27 A checked body.** (M) `Valid<T>` in `moth-contract`: a
+      body held to its type's schema, answered `422` with one problem
+      whose `errors` names every place it is off and whose `errors_cut`
+      says whether there are more; `Operation::checked` describes it,
+      OpenAPI and `diff` take it, and each client reads it. A feature
+      crate's refusal carries members of its problem document.
 
 ## Adoption
 

@@ -95,6 +95,46 @@ impl Typed for Note {
 }
 ```
 
+## Check a body
+
+A handler that takes `Valid<T>` in place of `Json<T>` has its body held
+to `T`'s schema first. A body that is off is answered `422` with one
+problem that names every place, so a form shows each field's fault at
+once:
+
+<!-- from: crates/lunarlight-moth-contract/src/valid.rs -->
+
+```rust
+async fn write(Valid(note): Valid<NewNote>) -> String {
+    note.text
+}
+
+let app = App::new(()).post("/notes", write)?;
+```
+
+```json
+{"type":"about:blank","title":"Unprocessable Entity","status":422,
+ "detail":"the body is off its type at 2 places","kind":"invalid_body",
+ "errors":[{"pointer":"/text","reason":"minLength"},
+           {"pointer":"/tags/1","reason":"type"}],
+ "errors_cut":false}
+```
+
+- `pointer` is the JSON Pointer of the value in the body, and `reason`
+  the keyword of the schema it does not meet. A member that is required
+  and missing is a place of its own.
+- `errors` holds 32 places at most, in 16 KiB at most, and `errors_cut`
+  says whether there are more.
+
+The refusal passes through the pipeline as any other. Name a code for
+it by `refused::<Invalid>()` and your own problem carries the same two
+members. The log line says how many places are off, and never where: a
+pointer is made of the body's own keys.
+
+Describe the route with `.checked()` and the OpenAPI document writes the
+`422`. Each client reads the places with `invalid()`, on its error, or
+on its answer in Rust.
+
 ## A credential
 
 A contract guarded by a credential has each operation sent with it, but
