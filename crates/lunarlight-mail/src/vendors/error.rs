@@ -4,7 +4,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{Answered, Credential, UnansweredKind};
+use lunarlight_http::{Credential, ServiceAnswer, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 use super::Provider;
@@ -171,7 +171,7 @@ pub struct Error {
     /// What the provider answered: the status, its code, the wait it
     /// asked for and what its answer said, as every client of a service
     /// holds them.
-    answered: Answered,
+    answered: ServiceAnswer,
     sizes: Option<(usize, usize)>,
     unanswered: Option<UnansweredKind>,
     /// Whether it is about a message sent before, whose `Message-ID` was
@@ -186,7 +186,7 @@ impl Error {
         Self {
             kind,
             provider,
-            answered: Answered::NONE,
+            answered: ServiceAnswer::NONE,
             sizes: None,
             unanswered: None,
             read_back: false,
@@ -227,7 +227,7 @@ impl Error {
         said: Option<Quoted>,
     ) -> Self {
         Self {
-            answered: Answered::of(status)
+            answered: ServiceAnswer::of(status)
                 .coded(code)
                 .waiting(retry_after)
                 .saying(said),
