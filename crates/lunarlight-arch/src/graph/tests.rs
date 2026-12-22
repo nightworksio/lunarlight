@@ -587,6 +587,15 @@ fn each_violation_of_what_a_crate_names_says_its_crates_and_the_fix() {
             Violation::Publishable { name: from() },
             "lunarlight-a could be published, and no crate of the workspace may be; set `publish = false`",
         ),
+        (
+            Violation::Rank {
+                name: from(),
+                rank: 3,
+                due: 1,
+                table: "crates/lunarlight-arch/src/table.rs",
+            },
+            "lunarlight-a is at rank 3 of its layer, and the crates of its layer it names put it at rank 1; write `rank: 1` in the row of lunarlight-a in crates/lunarlight-arch/src/table.rs",
+        ),
     ];
     for (violation, message) in said {
         assert_eq!(violation.to_string(), message);
