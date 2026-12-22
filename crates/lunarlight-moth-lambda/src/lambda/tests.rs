@@ -210,7 +210,7 @@ fn health_is_answered_as_payload_2_0() {
         .unwrap()
         .readiness("/readyz", &health)
         .unwrap()
-        .bearers(
+        .bearers_outliving_resets(
             Bearers::new(Keys::new().hmac("ops-1", key.clone()).unwrap(), "doctor"),
             RustCrypto::new(Undrawn),
             SystemClock,
