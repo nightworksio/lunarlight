@@ -15,6 +15,8 @@
 //!   one offset, both without an index, for a text asked about once.
 //! - [`first_end`] is the [`LineEnd`] a text's first line ends in, the one
 //!   every editor writes the lines it adds to the text with.
+//! - [`without`] is a text with some of it taken out, as an editor takes
+//!   lines out of a file: no empty line is left at its end.
 //! - [`Place`] is where a reader that refuses a text says the fault is: the
 //!   byte and its line, written `line 3`. A [`Refusal`] is the error each
 //!   such reader gives: a kind of the reader's own, a [`Reason`], and the
@@ -125,6 +127,7 @@ mod place;
 mod position;
 mod refusal;
 mod split;
+mod without;
 
 pub use decode::{DecodeError, DecodeKind, Decoded, Decoding, Encoding, windows_1252};
 pub use error::Error;
@@ -134,3 +137,4 @@ pub use place::{Limits, Place};
 pub use position::{Position, Unit};
 pub use refusal::{Reason, Refusal};
 pub use split::{Ends, Line, LineEnd, Split, first_end, line_of, split};
+pub use without::without;
