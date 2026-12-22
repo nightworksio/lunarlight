@@ -877,3 +877,40 @@ fn a_header_of_a_name_that_starts_with_a_digit_is_quoted_in_typescript() {
         .unwrap();
     assert!(text(&bare, "client.ts").contains("return { key_1: this.#credential };"));
 }
+
+#[test]
+fn each_client_reads_the_places_a_422_names_guarded_or_not() {
+    let readers = [
+        (
+            Language::Rust,
+            "client.rs",
+            "pub fn invalid(&self) -> Option<Invalid> {",
+        ),
+        (
+            Language::TypeScript,
+            "client.ts",
+            "invalid(): Invalid | undefined {",
+        ),
+        (
+            Language::Php,
+            "ClientError.php",
+            "public function invalid(): ?array",
+        ),
+        (
+            Language::Python,
+            "client.py",
+            "def invalid(self) -> tuple[list[tuple[str, str]], bool] | None:",
+        ),
+    ];
+    for (language, path, reader) in readers {
+        let open = written(language);
+        let held = Client::new(language)
+            .files(&guarded(Carrier::header("X-Token")))
+            .unwrap();
+        for files in [open, held] {
+            let file = text(&files, path);
+            assert_eq!(file.matches(reader).count(), 1, "{language:?} {path}");
+            assert!(file.contains("errors_cut"), "{language:?} {path}");
+        }
+    }
+}

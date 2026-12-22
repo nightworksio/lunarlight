@@ -96,7 +96,8 @@ pub const UNTYPED: &str = "untyped_body";
 ///
 /// A route that reads its body so is described with
 /// [`Operation::checked`](crate::Operation::checked), and the contract's
-/// document then describes the `422` and its two members.
+/// document then describes the `422` and its two members. Each client
+/// reads them from the answer it was refused with, by its `invalid`.
 ///
 /// A body too large to be held to the schema within the schema's limits
 /// is answered `422` as well, of the kind [`UNCHECKED`], with no place and

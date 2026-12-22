@@ -45,6 +45,31 @@ class ClientError(Exception):
         self.status = status
         self.body = body
 
+    def invalid(self) -> tuple[list[tuple[str, str]], bool] | None:
+        """The places of the request's body that are off its type, where the
+        answer's body is a problem that names them in `errors` and
+        `errors_cut`, and None where it is not: each place its JSON Pointer
+        in the body and the keyword of the type's schema it does not meet
+        there, and whether the body is off at more places than are named."""
+        try:
+            problem = _json.loads(self.body)
+        except ValueError:
+            return None
+        if not isinstance(problem, dict):
+            return None
+        errors, cut = problem.get("errors"), problem.get("errors_cut")
+        if not isinstance(errors, list) or not isinstance(cut, bool):
+            return None
+        places: list[tuple[str, str]] = []
+        for place in errors:
+            if not isinstance(place, dict):
+                return None
+            pointer, reason = place.get("pointer"), place.get("reason")
+            if not isinstance(pointer, str) or not isinstance(reason, str):
+                return None
+            places.append((pointer, reason))
+        return places, cut
+
 class Client:
     """The service's operations, each sent through its transport."""
 

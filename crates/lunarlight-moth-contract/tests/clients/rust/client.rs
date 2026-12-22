@@ -26,6 +26,46 @@ pub struct Answer {
     pub body: Vec<u8>,
 }
 
+/// One place of a request's body that is off its type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvalidPlace {
+    /// Its JSON Pointer in the body.
+    pub pointer: String,
+    /// The keyword of the type's schema it does not meet there.
+    pub reason: String,
+}
+
+/// The places of a request's body that are off its type, as the problem
+/// of a `422` names them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Invalid {
+    /// Each place the answer names.
+    pub errors: Vec<InvalidPlace>,
+    /// Whether the body is off at more places than the answer names.
+    pub cut: bool,
+}
+
+impl Answer {
+    /// The places of the request's body that are off its type, where the
+    /// answer's body is a problem that names them in `errors` and
+    /// `errors_cut`, and none where it is not.
+    #[must_use]
+    pub fn invalid(&self) -> Option<Invalid> {
+        let problem: ::serde_json::Value = ::serde_json::from_slice(&self.body).ok()?;
+        let cut = problem.get("errors_cut")?.as_bool()?;
+        let errors = problem.get("errors")?.as_array()?.iter().map(|place| {
+            Some(InvalidPlace {
+                pointer: place.get("pointer")?.as_str()?.to_owned(),
+                reason: place.get("reason")?.as_str()?.to_owned(),
+            })
+        });
+        Some(Invalid {
+            errors: errors.collect::<Option<Vec<InvalidPlace>>>()?,
+            cut,
+        })
+    }
+}
+
 /// What sends a request to the service and receives its answer: the
 /// caller's HTTP client.
 pub trait Transport {

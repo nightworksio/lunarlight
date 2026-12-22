@@ -146,4 +146,19 @@ $unheld = new Fake([[204, '']]);
 (new Client($unheld))->archiveNote('a');
 holds(!isset($unheld->sent[0][2]['x-token']), 'a client of no credential sent one');
 
+// The places a `422` names are read from its problem, and none from a body
+// that names them otherwise or not at all.
+$places = '{"status":422,"errors":[{"pointer":"/text","reason":"minLength","more":1}],"errors_cut":true}';
+holds(
+    (new ClientError(422, $places, 'off'))->invalid() === ['errors' => [['pointer' => '/text', 'reason' => 'minLength']], 'cut' => true],
+    'the places of a 422 read',
+);
+holds(
+    (new ClientError(422, '{"errors":[],"errors_cut":false}', 'off'))->invalid() === ['errors' => [], 'cut' => false],
+    'no place of a 422 read',
+);
+foreach (['{"title":"Not Found"}', '', '[]', 'null', '{"errors":[],"errors_cut":0}', '{"errors":[{"pointer":1,"reason":"type"}],"errors_cut":false}', '{"errors":[{"pointer":"/a"}],"errors_cut":false}', '{"errors":[null],"errors_cut":false}', '{"errors":{},"errors_cut":false}', '{"errors_cut":false}'] as $body) {
+    holds((new ClientError(422, $body, 'off'))->invalid() === null, 'places read of ' . $body);
+}
+
 echo "it conforms\n";

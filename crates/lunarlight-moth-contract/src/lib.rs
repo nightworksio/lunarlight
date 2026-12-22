@@ -75,6 +75,9 @@
 //! Moth, an [`Error`] and a [`Breaking`] each explain themselves as a
 //! `lunarlight_problem::Problem`.
 //!
+//! Each client reads the places a `422` names from the answer it was
+//! refused with, by `invalid` on its error, or on its answer in Rust.
+//!
 //! Each client refuses an answer that is not of its type, and
 //! [`Client::open`] writes one that takes a word or a variant the contract
 //! does not name yet, for a client released apart from its service. They

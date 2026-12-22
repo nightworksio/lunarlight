@@ -459,6 +459,52 @@ fn the_rust_client_sends_its_requests_and_reads_its_answers() {
     assert!(matches!(unfit, Err(rust::Error::Json(_))), "{unfit:?}");
 }
 
+/// An answer of `422` and `body`.
+fn refused(body: &[u8]) -> rust::Answer {
+    rust::Answer {
+        status: 422,
+        body: body.to_vec(),
+    }
+}
+
+#[test]
+fn the_rust_client_reads_the_places_a_422_names() {
+    let places = br#"{"status":422,"errors":[{"pointer":"/text","reason":"minLength","more":1}],"errors_cut":true}"#;
+    assert_eq!(
+        refused(places).invalid(),
+        Some(rust::Invalid {
+            errors: vec![rust::InvalidPlace {
+                pointer: "/text".to_owned(),
+                reason: "minLength".to_owned(),
+            }],
+            cut: true,
+        })
+    );
+    assert_eq!(
+        refused(br#"{"errors":[],"errors_cut":false}"#).invalid(),
+        Some(rust::Invalid {
+            errors: Vec::new(),
+            cut: false,
+        })
+    );
+    let none = [
+        br#"{"title":"Not Found"}"#.as_slice(),
+        b"".as_slice(),
+        b"[]".as_slice(),
+        b"null".as_slice(),
+        br#"{"errors":[],"errors_cut":0}"#.as_slice(),
+        br#"{"errors":[{"pointer":1,"reason":"type"}],"errors_cut":false}"#.as_slice(),
+        br#"{"errors":[{"pointer":"/a"}],"errors_cut":false}"#.as_slice(),
+        br#"{"errors":[null],"errors_cut":false}"#.as_slice(),
+        br#"{"errors":{},"errors_cut":false}"#.as_slice(),
+        br#"{"errors_cut":false}"#.as_slice(),
+        b"\xff".as_slice(),
+    ];
+    for body in none {
+        assert_eq!(refused(body).invalid(), None, "{body:?}");
+    }
+}
+
 #[test]
 fn the_rust_client_reads_an_answer_by_the_status_it_was_answered_on() {
     let answer = |status: u16, body: &str| Answer {

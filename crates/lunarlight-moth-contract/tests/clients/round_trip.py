@@ -117,4 +117,12 @@ unheld = Fake([(204, b""), (204, b"")])
 Client(unheld).archive_note("a")
 assert "x-token" not in unheld.sent[0][2], unheld.sent[0]
 
+# The places a `422` names are read from its problem, and none from a body
+# that names them otherwise or not at all.
+places = b'{"status":422,"errors":[{"pointer":"/text","reason":"minLength","more":1}],"errors_cut":true}'
+assert ClientError(422, places, "off").invalid() == ([("/text", "minLength")], True)
+assert ClientError(422, b'{"errors":[],"errors_cut":false}', "off").invalid() == ([], False)
+for body in [b'{"title":"Not Found"}', b'', b'[]', b'null', b'{"errors":[],"errors_cut":0}', b'{"errors":[{"pointer":1,"reason":"type"}],"errors_cut":false}', b'{"errors":[{"pointer":"/a"}],"errors_cut":false}', b'{"errors":[null],"errors_cut":false}', b'{"errors":{},"errors_cut":false}', b'{"errors_cut":false}', b"\xff"]:
+    assert ClientError(422, body, "off").invalid() is None, body
+
 print("it conforms")

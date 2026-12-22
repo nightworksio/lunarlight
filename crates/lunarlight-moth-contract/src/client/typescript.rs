@@ -13,6 +13,25 @@ use crate::carrier::Carrier;
 const OPENING: &str = r#"/** What sends a request: `fetch`, or a function of its shape. */
 export type Fetch = (input: string, init: RequestInit) => Promise<Response>;
 
+/** One place of a request's body that is off its type. */
+export interface InvalidPlace {
+  /** Its JSON Pointer in the body. */
+  readonly pointer: string;
+  /** The keyword of the type's schema it does not meet there. */
+  readonly reason: string;
+}
+
+/**
+ * The places of a request's body that are off its type, as the problem of
+ * a `422` names them.
+ */
+export interface Invalid {
+  /** Each place the answer names. */
+  readonly errors: readonly InvalidPlace[];
+  /** Whether the body is off at more places than the answer names. */
+  readonly cut: boolean;
+}
+
 /**
  * An answer whose status is not a success, or whose body is not of its
  * type, with its status and its body: a problem, as RFC 9457 writes one,
@@ -29,6 +48,39 @@ export class ClientError extends Error {
     this.name = "ClientError";
     this.status = status;
     this.body = body;
+  }
+
+  /**
+   * The places of the request's body that are off its type, where the
+   * answer's body is a problem that names them in `errors` and
+   * `errors_cut`, and `undefined` where it is not.
+   */
+  invalid(): Invalid | undefined {
+    let problem: unknown;
+    try {
+      problem = JSON.parse(this.body);
+    } catch {
+      return undefined;
+    }
+    if (typeof problem !== "object" || problem === null) {
+      return undefined;
+    }
+    const { errors, errors_cut: cut } = problem as { errors?: unknown; errors_cut?: unknown };
+    if (!Array.isArray(errors) || typeof cut !== "boolean") {
+      return undefined;
+    }
+    const places: InvalidPlace[] = [];
+    for (const place of errors as unknown[]) {
+      if (typeof place !== "object" || place === null) {
+        return undefined;
+      }
+      const { pointer, reason } = place as { pointer?: unknown; reason?: unknown };
+      if (typeof pointer !== "string" || typeof reason !== "string") {
+        return undefined;
+      }
+      places.push({ pointer, reason });
+    }
+    return { errors: places, cut };
   }
 }
 

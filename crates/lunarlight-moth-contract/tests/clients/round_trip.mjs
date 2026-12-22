@@ -103,4 +103,13 @@ answers.push([204, ""]);
 await new Client("https://service.test/", fetch).archiveNote("a");
 assert.deepEqual(sent.at(-1)[2], { accept: "application/json" });
 
+// The places a `422` names are read from its problem, and none from a body
+// that names them otherwise or not at all.
+const places = '{"status":422,"errors":[{"pointer":"/text","reason":"minLength","more":1}],"errors_cut":true}';
+assert.deepEqual(new ClientError(422, places).invalid(), { errors: [{ pointer: "/text", reason: "minLength" }], cut: true });
+assert.deepEqual(new ClientError(422, '{"errors":[],"errors_cut":false}').invalid(), { errors: [], cut: false });
+for (const body of ['{"title":"Not Found"}', '', '[]', 'null', '{"errors":[],"errors_cut":0}', '{"errors":[{"pointer":1,"reason":"type"}],"errors_cut":false}', '{"errors":[{"pointer":"/a"}],"errors_cut":false}', '{"errors":[null],"errors_cut":false}', '{"errors":{},"errors_cut":false}', '{"errors_cut":false}']) {
+  assert.equal(new ClientError(422, body).invalid(), undefined, body);
+}
+
 console.log("it conforms");

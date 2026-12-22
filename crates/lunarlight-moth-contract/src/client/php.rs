@@ -39,6 +39,42 @@ final class ClientError extends \RuntimeException
     ) {
         parent::__construct($message);
     }
+
+    /**
+     * The places of the request's body that are off its type, where the
+     * answer's body is a problem that names them in `errors` and
+     * `errors_cut`, and null where it is not: each place its JSON Pointer
+     * in the body and the keyword of the type's schema it does not meet
+     * there, and whether the body is off at more places than are named.
+     *
+     * @return array{errors: list<array{pointer: string, reason: string}>, cut: bool}|null
+     */
+    public function invalid(): ?array
+    {
+        $problem = json_decode($this->body);
+        if (!$problem instanceof \stdClass) {
+            return null;
+        }
+        $errors = $problem->errors ?? null;
+        $cut = $problem->errors_cut ?? null;
+        if (!is_array($errors) || !is_bool($cut)) {
+            return null;
+        }
+        $places = [];
+        foreach ($errors as $place) {
+            if (!$place instanceof \stdClass) {
+                return null;
+            }
+            $pointer = $place->pointer ?? null;
+            $reason = $place->reason ?? null;
+            if (!is_string($pointer) || !is_string($reason)) {
+                return null;
+            }
+            $places[] = ['pointer' => $pointer, 'reason' => $reason];
+        }
+
+        return ['errors' => $places, 'cut' => $cut];
+    }
 }";
 
 /// `Json.php`'s class, after its doc and up to its list of types.
