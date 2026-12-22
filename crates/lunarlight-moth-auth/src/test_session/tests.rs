@@ -73,6 +73,24 @@ fn it_is_a_session_the_application_holds_until_its_time_is_up() {
 }
 
 #[test]
+fn it_is_ended_with_its_subject_s_sessions_and_one_begun_after_is_held() {
+    let ports = Ports::seeded(7);
+    let sessions = Sessions::new();
+    let host = host(&ports, sessions.clone());
+    let before = begun(&ports, &sessions, "account-7");
+    let other = begun(&ports, &sessions, "account-8");
+    run(sessions.end_all(&*ports.kv, &ports.clock, "account-7")).unwrap();
+    let asked = host.get("/me").acting(&before).answer().unwrap();
+    asked.status(401).unwrap();
+    // One begun since is begun under the subject's epoch as it stands.
+    let after = begun(&ports, &sessions, "account-7");
+    let asked = host.get("/me").acting(&after).answer().unwrap();
+    asked.status(200).unwrap().text("account-7").unwrap();
+    let asked = host.get("/me").acting(&other).answer().unwrap();
+    asked.text("account-8").unwrap();
+}
+
+#[test]
 fn its_cookie_is_the_one_its_sessions_name_beside_the_requests_own() {
     let ports = Ports::seeded(4);
     let named = || Sessions::new().cookie("__Host-notes").unwrap();

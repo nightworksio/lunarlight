@@ -22,6 +22,10 @@ use crate::session::{Session, Sessions, Started};
 /// test proves them too. Nothing is put beside the request in their
 /// place.
 ///
+/// It is begun under its subject's epoch as the store holds it, so
+/// [`Sessions::end_all`] ends it with the subject's other sessions, and a
+/// test of a password reset finds it ended.
+///
 /// It comes with the `testing` feature, which is off by default: a crate
 /// takes it among its dev-dependencies, and no build that ships has it.
 ///
