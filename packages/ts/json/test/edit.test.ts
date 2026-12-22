@@ -5,6 +5,7 @@ import { inspect } from 'node:util';
 
 import { describe, expect, test } from 'vitest';
 
+import { Live } from '../src/live.ts';
 import { punctuation } from '../src/marks.ts';
 import { line, Style } from '../src/style.ts';
 import {
@@ -21,7 +22,7 @@ import {
 
 /** The style `text` is written in, with `layout` where it shows none. */
 function style(text: string, layout: Layout = {}): Style {
-    return Style.of(parse(text, new Limits(), layout).source, layout);
+    return new Live(parse(text, new Limits(), layout).source).style();
 }
 
 /** What `make` throws, as its reason and its byte. */

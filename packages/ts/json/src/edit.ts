@@ -1,19 +1,35 @@
-// Edits planned on a document by path, each as the bytes it replaces, as the Rust crate plans them.
+// Edits planned by path, each as the bytes it replaces, as the Rust crate plans them.
 //
 // Each edit touches only the bytes it must: a new value replaces the old one's bytes and no others,
 // a member that is added or taken out takes one comma and the space beside it, and a key that is
-// renamed keeps its quotes. What is added is written in the document's own style, which `Style`
-// reads from it. An edit that would make a text the document's limits refuse is refused instead,
-// so every edit gives a text that reads again.
+// renamed keeps its quotes. What is added is written in the text's own style, which `Style` reads
+// from it. An edit that would make a text the limits refuse is refused instead, so every edit gives
+// a text that reads again.
+//
+// A `Document` and a `Session` make the same edits, one on a text as it was read and one on a text
+// as the edits before left it. So what an edit does is said once, here: the document answers the
+// bytes it replaces, and the session makes it.
 
-import { bytewise, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
 
-import type { ReadNode, Source } from './document.ts';
 import { Edits } from './edits.ts';
 import { JsonError, type Reason } from './error.ts';
+import type { Extent } from './extent.ts';
+import {
+    END,
+    GAP,
+    INNER,
+    KEY,
+    type Live,
+    type Member,
+    place,
+    ROOM,
+    type Value,
+    written,
+} from './live.ts';
 import { NewValue } from './new.ts';
 import { Limits, parse } from './parse.ts';
-import { line, Style } from './style.ts';
+import { line, type Style } from './style.ts';
 
 /** A step of a path: a member's key, or an element's index. */
 export type Step = string | number;
@@ -21,226 +37,288 @@ export type Step = string | number;
 /** A number as JSON spells one, and nothing else. */
 const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 
-/** What an edit is planned on: a document's source, and the style read from it. */
-export class Planner {
-    readonly #source: Source;
-    readonly #style: Style;
+/** An edit: the bytes it replaces of the text it is planned on, and what makes it in that text. */
+export interface Planned {
+    readonly edits: Edits;
+    readonly make: () => void;
+}
 
-    constructor(source: Source, style: Style) {
-        this.#source = source;
-        this.#style = style;
+/** What an edit writes: `text` in place of `width` bytes, `skip` bytes after the text `ahead`. */
+interface Written {
+    readonly ahead: Extent;
+    readonly skip: number;
+    readonly width: number;
+    readonly text: string;
+}
+
+/** What plans each edit of a text that is edited in place, and makes none until it is asked to. */
+export class Planner {
+    readonly #live: Live;
+
+    constructor(live: Live) {
+        this.#live = live;
     }
 
     /** As `Document.set`. */
-    set(path: readonly Step[], value: NewValue): Edits {
-        const node = this.#resolve(path);
-        const [start, end] = node.span;
-        this.#check(value, node.path.length, start);
-        const edits = new Edits();
-        if (same(node, value)) {
-            return edits;
+    set(path: readonly Step[], value: NewValue): Planned {
+        const live = this.#live;
+        const at = this.#resolve(path);
+        this.#check(value, path.length, at);
+        if (same(at, value)) {
+            return nothing();
         }
         const held = NewValue.held(value);
-        if (node.kind === 'string' && held.kind === 'string') {
-            edits.replace(start + 1, end - 1, this.#style.escape(held.text));
-        } else {
-            edits.replace(start, end, this.#style.spell(value, this.#lead(node)));
+        const style = live.style();
+        const ahead = live.before(at, INNER);
+        const width = live.width(at);
+        if (at.inner.kind === 'string' && held.kind === 'string') {
+            const text = style.escape(held.text);
+            // What replaces the inside of a string leaves its two quotes.
+            return this.#planned({ ahead, skip: 1, width: width - 2, text }, () => {
+                live.fill(at, text);
+            });
         }
-        return this.#bounded(edits);
+        const text = style.spell(value, lead(style, path, at));
+        return this.#planned({ ahead, skip: 0, width, text }, () => {
+            live.write(at, text);
+        });
     }
 
     /** As `Document.put`. */
-    put(path: readonly Step[], value: NewValue): Edits {
-        let node = this.#source.root;
+    put(path: readonly Step[], value: NewValue): Planned {
+        let at = this.#live.root;
         for (const [taken, step] of path.entries()) {
-            const [next, wrong] = stepInto(node, step);
+            const [next, wrong] = this.#stepInto(at, step);
             if (next !== undefined) {
-                node = next;
+                at = next;
                 continue;
             }
-            const at = node.span[0];
             const rest = path.slice(taken + 1);
-            if (wrong !== 'no_path' || typeof step !== 'string') {
-                throw this.#error(wrong, at);
-            }
             const keys = rest.filter((key) => typeof key === 'string');
-            if (keys.length < rest.length) {
-                throw this.#error('no_path', at);
+            if (wrong !== 'no_path' || typeof step !== 'string' || keys.length < rest.length) {
+                throw this.#refused(wrong, at);
             }
-            this.#check(value, node.path.length + 1 + keys.length, at);
-            return this.#add(node, ordered(node, step), step, (lead) =>
-                this.#style.chain(keys, value, lead),
+            this.#check(value, taken + 1 + keys.length, at);
+            const index = this.#live.ordered(at, step);
+            return this.#add(
+                { path: path.slice(0, taken), object: at, index },
+                step,
+                (style, before) => style.chain(keys, value, before),
             );
         }
         return this.set(path, value);
     }
 
     /** As `Document.insert`. */
-    insert(path: readonly Step[], key: string, value: NewValue): Edits {
+    insert(path: readonly Step[], key: string, value: NewValue): Planned {
         const object = this.#object(path, key);
-        return this.#insertInto(object, ordered(object, key), key, value);
+        return this.#insertInto(
+            { path, object, index: this.#live.ordered(object, key) },
+            key,
+            value,
+        );
     }
 
     /** As `Document.insertAt`. */
-    insertAt(path: readonly Step[], index: number, key: string, value: NewValue): Edits {
+    insertAt(path: readonly Step[], index: number, key: string, value: NewValue): Planned {
         if (!Number.isInteger(index) || index < 0) {
             throw new RangeError(`${index} is no place among the members of an object`);
         }
         const object = this.#object(path, key);
-        if (index > object.children.length) {
-            throw this.#error('no_path', object.span[0]);
+        if (index > this.#live.count(object)) {
+            throw this.#refused('no_path', object);
         }
-        return this.#insertInto(object, index, key, value);
+        return this.#insertInto({ path, object, index }, key, value);
     }
 
     /** As `Document.remove`. */
-    remove(path: readonly Step[]): Edits {
-        const node = this.#resolve(path);
-        const parent = path.length === 0 ? undefined : this.#resolve(path.slice(0, -1));
-        if (parent === undefined) {
-            throw this.#error('no_path', node.span[0]);
+    remove(path: readonly Step[]): Planned {
+        const live = this.#live;
+        const at = this.#resolve(path);
+        const step = path.at(-1);
+        if (step === undefined) {
+            throw this.#refused('no_path', at);
         }
-        const slots = parent.children;
-        const removed = (child: ReadNode): boolean =>
-            node.key === undefined ? child === node : child.key?.name === node.key.name;
-        const open = parent.span[0] + 1;
-        const edits = new Edits();
-        for (const { first, past, from, to } of runs(slots, removed)) {
-            const after = slots[past];
-            if (first === 0) {
-                edits.replace(
-                    after === undefined ? open : from.start(),
-                    after?.start() ?? to.span[1],
-                    '',
-                );
-            } else {
-                edits.replace(from.gap - 1, after === undefined ? to.span[1] : after.gap - 1, '');
+        const holder = this.#resolve(path.slice(0, -1));
+        // Every member of the key goes, and one element.
+        const gone = [...(holder.inner.names.get(at.name) ?? [at])];
+        return {
+            edits: this.#taken(holder, gone),
+            make: () => {
+                for (const value of gone) {
+                    live.remove(holder, value);
+                }
+            },
+        };
+    }
+
+    /** As `Document.rename`. */
+    rename(path: readonly Step[], key: string): Planned {
+        const live = this.#live;
+        const at = this.#resolve(path);
+        const old = path.at(-1);
+        if (typeof old !== 'string') {
+            throw this.#refused(old === undefined ? 'no_path' : 'mismatch', at);
+        }
+        if (old === key) {
+            return nothing();
+        }
+        const object = this.#resolve(path.slice(0, -1));
+        const { names } = object.inner;
+        const [wrong] = [old, key]
+            .flatMap((name) => names.get(name) ?? [])
+            .filter((other) => other !== at)
+            .sort((one, other) => place(one) - place(other));
+        if (wrong !== undefined) {
+            const kind = wrong.name === old ? 'duplicate_key' : 'key_exists';
+            throw live.refused(kind, live.before(wrong, KEY));
+        }
+        const text = live.style().escape(key);
+        const ahead = live.before(at, KEY);
+        return this.#planned({ ahead, skip: 1, width: at.key.bytes - 2, text }, () => {
+            live.rename(object, at, text);
+        });
+    }
+
+    /** The value one `step` into `at`, or what is wrong with the step. */
+    #stepInto(at: Value, step: Step): readonly [Value, undefined] | readonly [undefined, Reason] {
+        const { kind, names } = at.inner;
+        if (kind !== (typeof step === 'string' ? 'object' : 'array')) {
+            return [undefined, 'mismatch'];
+        }
+        // Of two members with one key, the path names the last, as the readers that keep one do.
+        const found = typeof step === 'string' ? names.get(step)?.at(-1) : this.#live.nth(at, step);
+        return found === undefined ? [undefined, 'no_path'] : [found, undefined];
+    }
+
+    /** The value `path` names. */
+    #resolve(path: readonly Step[]): Value {
+        let at = this.#live.root;
+        for (const step of path) {
+            const [next, wrong] = this.#stepInto(at, step);
+            if (next === undefined) {
+                throw this.#refused(wrong, at);
             }
+            at = next;
+        }
+        return at;
+    }
+
+    /** The object `path` names, which has no member of `key`. */
+    #object(path: readonly Step[], key: string): Value {
+        const at = this.#resolve(path);
+        if (at.inner.kind !== 'object') {
+            throw this.#refused('mismatch', at);
+        }
+        const [member] = this.#stepInto(at, key);
+        if (member !== undefined) {
+            throw this.#live.refused('key_exists', this.#live.before(member, KEY));
+        }
+        return at;
+    }
+
+    /** The bytes taken out with `gone`, values of `holder` in the order they are written. */
+    #taken(holder: Value, gone: readonly Value[]): Edits {
+        const live = this.#live;
+        const all = gone.length === live.count(holder);
+        const ranges: [number, number][] = [];
+        for (const [before, value] of gone.entries()) {
+            const [start, end] = this.#range(holder, value, place(value) === before, all);
+            const last = ranges.at(-1);
+            if (last?.[1] === start) {
+                last[1] = end;
+            } else {
+                ranges.push([start, end]);
+            }
+        }
+        const edits = new Edits();
+        for (const [start, end] of ranges) {
+            edits.replace(start, end, '');
         }
         return edits;
     }
 
-    /** As `Document.rename`. */
-    rename(path: readonly Step[], key: string): Edits {
-        const node = this.#resolve(path);
-        const parent = path.length === 0 ? undefined : this.#resolve(path.slice(0, -1));
-        const old = node.key;
-        if (old === undefined || parent === undefined) {
-            throw this.#error(parent === undefined ? 'no_path' : 'mismatch', node.span[0]);
-        }
-        const edits = new Edits();
-        if (old.name === key) {
-            return edits;
-        }
-        // The parent of a member is an object, whose every child has a key.
-        for (const other of parent.children) {
-            if (other === node || other.key === undefined) {
-                continue;
-            }
-            if (other.key.name === key) {
-                throw this.#error('key_exists', other.key.span[0]);
-            }
-            if (other.key.name === old.name) {
-                throw this.#error('duplicate_key', other.key.span[0]);
-            }
-        }
-        edits.replace(old.span[0] + 1, old.span[1] - 1, this.#style.escape(key));
-        return this.#bounded(edits);
-    }
-
-    /** The value `path` names. */
-    #resolve(path: readonly Step[]): ReadNode {
-        let node = this.#source.root;
-        for (const step of path) {
-            const [next, wrong] = stepInto(node, step);
-            if (next === undefined) {
-                throw this.#error(wrong, node.span[0]);
-            }
-            node = next;
-        }
-        return node;
-    }
-
-    /** The object `path` names, which has no member of `key`. */
-    #object(path: readonly Step[], key: string): ReadNode {
-        const node = this.#resolve(path);
-        if (node.kind !== 'object') {
-            throw this.#error('mismatch', node.span[0]);
-        }
-        const [member] = stepInto(node, key);
-        if (member !== undefined) {
-            throw this.#error('key_exists', member.start());
-        }
-        return node;
-    }
-
-    /** Adds a member of `key` and `value` at `index` of `object`. */
-    #insertInto(object: ReadNode, index: number, key: string, value: NewValue): Edits {
-        this.#check(value, object.path.length + 1, object.span[0]);
-        return this.#add(object, index, key, (lead) => this.#style.spell(value, lead));
-    }
-
     /**
-     * Adds a member of `key` at `index` of `object`, whose value `write` writes where the space
-     * before the member is the lead it is given.
+     * The bytes `value` of `holder` takes with it when it goes, where it is `first` of those that
+     * go to have none before it that stays, and `all` its values go.
      */
-    #add(object: ReadNode, index: number, key: string, write: (lead: string) => string): Edits {
-        const style = this.#style;
-        const member = (lead: string): string => style.quote(key) + style.colon + write(lead);
-        const slots = object.children;
-        const [start, end] = object.span;
-        const edits = new Edits();
-        const [first] = slots;
-        const last = slots.at(-1);
-        if (first === undefined || last === undefined) {
-            const lead = this.#lead(object);
-            const inside = style.inside(lead);
-            edits.replace(start + 1, end - 1, inside + member(inside) + style.end(lead));
-            return this.#bounded(edits);
-        }
-        const [after, before] = this.#separator(slots, first, index);
-        const next = slots[index];
+    #range(holder: Value, value: Value, first: boolean, all: boolean): [number, number] {
+        const live = this.#live;
+        const index = place(value);
+        // One with none before it that stays takes the comma after it, and any other the one
+        // before it.
+        const [parts, comma] = first ? [KEY, 0] : [GAP, 1];
+        const next = live.nth(holder, index + 1);
+        // Where none stays, the space after the bracket goes too.
+        const start = live.before(value, all && index === 0 ? GAP : parts).bytes - comma;
         if (next === undefined) {
-            edits.replace(last.span[1], last.span[1], `${after},${before}${member(before)}`);
-        } else if (index === 0) {
-            const lead = line(this.#slice(first.gap, first.start()));
-            edits.replace(first.start(), first.start(), `${member(lead)}${after},${before}`);
-        } else {
-            edits.replace(next.gap, next.gap, `${before}${member(before)}${after},`);
+            return [start, live.before(value, END).bytes];
         }
-        return this.#bounded(edits);
+        return [start, live.before(next, parts).bytes - comma];
+    }
+
+    /** Adds a member of `key` and `value` at `at`. */
+    #insertInto(at: Place, key: string, value: NewValue): Planned {
+        this.#check(value, at.path.length + 1, at.object);
+        return this.#add(at, key, (style, before) => style.spell(value, before));
     }
 
     /**
-     * The space after and before the comma nearest `index` among `slots`, each from its last line
-     * on. Where there is no comma, there is none after, and the space before is that after the
-     * opening bracket, or, where that is on one line, what follows the document's first comma on
-     * one line.
+     * Adds a member of `key` at `at`, whose value `write` writes where the space before the member
+     * is the text it is given.
      */
-    #separator(slots: readonly ReadNode[], first: ReadNode, index: number): [string, string] {
-        const at = Math.min(Math.max(index, 1), Math.max(slots.length - 1, 1));
-        const [previous, next] = [slots[at - 1], slots[at]];
-        if (previous !== undefined && next !== undefined) {
-            return [
-                line(this.#slice(previous.span[1], next.gap - 1)),
-                line(this.#slice(next.gap, next.start())),
-            ];
+    #add(
+        { path, object, index }: Place,
+        key: string,
+        write: (style: Style, before: string) => string,
+    ): Planned {
+        const live = this.#live;
+        const style = live.style();
+        const member = (before: string): Member => ({
+            key: style.quote(key),
+            colon: style.colon,
+            value: write(style, before),
+        });
+        const first = live.nth(object, 0);
+        if (first === undefined) {
+            const outer = lead(style, path, object);
+            const space = style.inside(outer);
+            const added = { member: member(space), space, trail: style.end(outer) };
+            const text = space + written(added.member) + added.trail;
+            const width = live.width(object) - 2;
+            const ahead = live.before(object, INNER);
+            return this.#planned({ ahead, skip: 1, width, text }, () => {
+                live.insert(object, index, added);
+            });
         }
-        const before = line(this.#slice(first.gap, first.start()));
-        const { comma } = this.#style;
-        return ['', comma !== undefined && !before.includes('\n') ? comma : before];
+        const [trail, space] = this.#separator(style, object, first, index);
+        const next = live.nth(object, index);
+        // The first member takes the space that is before the one it goes before.
+        const added = {
+            member: member(index === 0 ? line(first.gap.text()) : space),
+            space,
+            trail,
+        };
+        const it = written(added.member);
+        const [ahead, text] = spot(live, object, next, index, [trail, it, space]);
+        return this.#planned({ ahead, skip: 0, width: 0, text }, () => {
+            live.insert(object, index, added);
+        });
     }
 
     /**
-     * What is before the member or element whose value is `node`, from its last line on. For the
-     * document's own value, which has none, the document's line end, or nothing where it is one
-     * line.
+     * The space after and before the comma nearest `index` in `object`, each from its last line on.
+     * Where there is no comma, there is none after, and the space before is that after the opening
+     * bracket, or, where that is on one line, what follows the text's first comma on one line.
      */
-    #lead(node: ReadNode): string {
-        if (node.path.length === 0) {
-            return this.#style.lead;
+    #separator(style: Style, object: Value, first: Value, index: number): [string, string] {
+        const live = this.#live;
+        const next = live.nth(object, Math.min(Math.max(index, 1), live.count(object) - 1));
+        if (next !== undefined && next !== first) {
+            return [line(next.trail.text()), line(next.gap.text())];
         }
-        return line(this.#slice(node.gap, node.start()));
+        const space = line(first.gap.text());
+        return ['', first.gap.newline ? space : (style.comma ?? space)];
     }
 
     /**
@@ -251,15 +329,15 @@ export class Planner {
      * must be one value with nothing around it, not even space: what is added is laid out by this
      * document, and a raw value's inside is the only layout it keeps.
      */
-    #check(value: NewValue, around: number, at: number): void {
+    #check(value: NewValue, around: number, at: Value): void {
         const { depth, spelled, raw } = measure(value);
         if (!spelled) {
-            throw this.#error('spelling', at);
+            throw this.#refused('spelling', at);
         }
-        const { limits } = this.#source;
+        const { limits } = this.#live;
         const limit = limits.mostDepth();
         if (around + depth > limit) {
-            throw this.#error('too_deep', at, limit);
+            throw this.#refused('too_deep', at, limit);
         }
         for (const [text, inner] of raw) {
             // The check above holds `around + inner` within the limit, since a raw value is within
@@ -271,114 +349,89 @@ export class Planner {
                 }
             } catch (error_) {
                 if (error_ instanceof JsonError && error_.kind === 'too_deep') {
-                    throw this.#error('too_deep', at, limit);
+                    throw this.#refused('too_deep', at, limit);
                 }
                 if (error_ instanceof JsonError && error_.kind === 'too_large') {
-                    throw this.#error('too_large', at, limits.mostBytes());
+                    throw this.#refused('too_large', at, limits.mostBytes());
                 }
             }
-            throw this.#error('spelling', at);
+            throw this.#refused('spelling', at);
         }
     }
 
-    /** `edits`, unless they make the text longer than the limits allow. */
-    #bounded(edits: Edits): Edits {
-        const limit = this.#source.limits.mostBytes();
-        const [first] = edits.replacements();
-        // Only a replacement makes a text longer, so one that is too long has a first.
-        if (first !== undefined && edits.lengthAfter(this.#source.bytes.length) > limit) {
-            throw this.#error('too_large', first.range[0], limit);
+    /** The edit that makes `written`, unless it makes the text longer than the limits allow. */
+    #planned({ ahead, skip, width, text }: Written, make: () => void): Planned {
+        const limit = this.#live.limits.mostBytes();
+        const start = ahead.bytes + skip;
+        const edits = new Edits();
+        edits.replace(start, start + width, text);
+        if (edits.lengthAfter(this.#live.size) > limit) {
+            throw this.#live.refused('too_large', ahead, limit, skip);
         }
-        return edits;
+        return { edits, make };
     }
 
-    #slice(from: number, to: number): string {
-        return lossy(this.#source.bytes.subarray(from, to));
-    }
-
-    #error(kind: Reason, at: number, limit = 0): JsonError {
-        return new JsonError(kind, this.#source.bytes, at, limit);
+    #refused(kind: Reason, at: Value, limit = 0): JsonError {
+        return this.#live.refused(kind, this.#live.before(at, INNER), limit);
     }
 }
 
-/** The value one `step` into `node`, or what is wrong with the step. */
-function stepInto(
-    node: ReadNode,
-    step: Step,
-): readonly [ReadNode, undefined] | readonly [undefined, Reason] {
-    const kind = typeof step === 'string' ? 'object' : 'array';
-    if (node.kind !== kind) {
-        return [undefined, 'mismatch'];
-    }
-    // Of two members with one key, the path names the last, as the readers that keep one do.
-    const found =
-        typeof step === 'string'
-            ? node.children.findLast((child) => child.key?.name === step)
-            : node.children[step];
-    return found === undefined ? [undefined, 'no_path'] : [found, undefined];
+/** Where a member is to go: at `index` of `object`, which `path` names. */
+interface Place {
+    readonly path: readonly Step[];
+    readonly object: Value;
+    readonly index: number;
 }
 
 /**
- * Where a member of `key` goes among those of `object`: where it belongs when there are more than
- * one and their keys are in order, and otherwise after the last. Keys are in order as their UTF-8
- * is, as the Rust crate orders them.
+ * Where a member written `it` goes among the values of `object`: before `next`, the one at
+ * `index`, or after the last where there is none. With the text it goes in, `trail` and `space`
+ * around it.
  */
-function ordered(object: ReadNode, key: string): number {
-    const keys = object.children.map((child) => utf8(child.name()));
-    let sorted = true;
-    let previous: Uint8Array | undefined;
-    for (const one of keys) {
-        if (previous !== undefined && bytewise(previous, one) > 0) {
-            sorted = false;
-        }
-        previous = one;
+function spot(
+    live: Live,
+    object: Value,
+    next: Value | undefined,
+    index: number,
+    [trail, it, space]: [string, string, string],
+): [Extent, string] {
+    if (next === undefined) {
+        return [live.before(object, ROOM), `${trail},${space}${it}`];
     }
-    if (keys.length < 2 || !sorted) {
-        return keys.length;
+    if (index === 0) {
+        return [live.before(next, KEY), `${it}${trail},${space}`];
     }
-    // The key is none of theirs, so its place among them sorted is the count of those before it.
-    const written = utf8(key);
-    return [...keys, written].sort(bytewise).indexOf(written);
+    return [live.before(next, GAP), `${space}${it}${trail},`];
 }
 
-/** Whether `node` already says what `value` says. */
-function same(node: ReadNode, value: NewValue): boolean {
+/** The edit that changes nothing. */
+function nothing(): Planned {
+    return { edits: new Edits(), make: () => undefined };
+}
+
+/**
+ * What is before the member or element `at`, which `path` names, from its last line on. For the
+ * text's own value, which has none, the text's line end, or nothing where it is one line.
+ */
+function lead(style: Style, path: readonly Step[], at: Value): string {
+    return path.length === 0 ? style.lead : line(at.gap.text());
+}
+
+/** Whether `at` already says what `value` says. */
+function same({ inner }: Value, value: NewValue): boolean {
     const held = NewValue.held(value);
     switch (held.kind) {
         case 'null':
-            return node.kind === 'null';
+            return inner.kind === 'null';
         case 'bool':
             // A value says `true` or `false` only where it is one.
-            return node.said === held.value;
+            return inner.said === held.value;
         case 'number':
         case 'string':
-            return node.kind === held.kind && node.said === held.text;
+            return inner.kind === held.kind && inner.said === held.text;
         default:
             return false;
     }
-}
-
-/** Each run of `true` in `marks`, as its first and last index. */
-function runs<T>(items: readonly T[], marked: (item: T) => boolean): Run<T>[] {
-    const found: Run<T>[] = [];
-    items.forEach((item, index) => {
-        const last = found.at(-1);
-        if (marked(item) && last?.past === index) {
-            last.past = index + 1;
-            last.to = item;
-        } else if (marked(item)) {
-            found.push({ first: index, past: index + 1, from: item, to: item });
-        }
-    });
-    return found;
-}
-
-/** A run of items next to each other: where it starts and ends, and its first and last item. */
-interface Run<T> {
-    readonly first: number;
-    past: number;
-    readonly from: T;
-    to: T;
 }
 
 /**

@@ -66,6 +66,14 @@ impl<K: Reason> Refusal<K> {
         }
     }
 
+    /// The refusal for `kind` at `place`, whose line whoever makes it has
+    /// counted by the reader's line ends already: an editor that knows how
+    /// many lines are before each part of a text counts none again.
+    #[must_use]
+    pub const fn on(kind: K, place: Place) -> Self {
+        Self { kind, place }
+    }
+
     /// What is wrong.
     #[must_use]
     pub const fn reason(&self) -> K {

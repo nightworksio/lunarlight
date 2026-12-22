@@ -4,7 +4,8 @@ import { inspect } from 'node:util';
 
 import { describe, expect, test } from 'vitest';
 
-import { JsonError, Limits, NewValue, Session } from '../src/index.ts';
+import { JsonError, Limits, NewValue, parse, Session } from '../src/index.ts';
+import { Live } from '../src/live.ts';
 
 /** The session's changes, each as its range and its text, checked to give its text. */
 function changes(session: Session): [number, number, string][] {
@@ -178,6 +179,13 @@ describe('a session', () => {
 });
 
 describe('a session, at its edges', () => {
+    test('has elements with no name, which only members have', () => {
+        const live = new Live(parse('[1, {"a": 2}]').source);
+        expect(live.nth(live.root, 0)?.name).toBe('');
+        const object = live.nth(live.root, 1);
+        expect(object === undefined ? undefined : live.nth(object, 0)?.name).toBe('a');
+    });
+
     test('answers a change to the end of its text', () => {
         const edited = new Session('1');
         edited.set([], NewValue.number('2'));

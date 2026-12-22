@@ -1,0 +1,267 @@
+{
+  "component": "json",
+  "case": "session/runs/a-text-with-a-byte-order-mark",
+  "input": {
+    "text": "﻿\n{ \r\"a\":\r[\nnull,\n  \"a/b\",\n{\n  \"a\":\r[],\n  \"b\" : \"é\\/\",\n  \"c\":[\r\n  1.50,\r\n  [\n ]\r,\r\n  \"a/b\",\r\n  null],\n  \"d\":\r\"\",\n\n\t\"d\": null\n  },\n[]\r], \r\"b\" : {\r\n  \"a\":{ \r}\n\n\t}  }\n  ",
+    "indent": 1,
+    "line_end": "crlf",
+    "edits": [
+      {
+        "key": "d",
+        "op": "rename",
+        "path": [
+          "b",
+          "a"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "a",
+          2,
+          "c",
+          2
+        ]
+      },
+      {
+        "op": "put",
+        "path": [
+          "b",
+          "d"
+        ],
+        "value": {
+          "number": "01"
+        }
+      },
+      {
+        "index": 4,
+        "key": "/x",
+        "op": "insert_at",
+        "path": [
+          "b"
+        ],
+        "value": {
+          "raw": "\"\\u00E9\""
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          "a",
+          2,
+          "b"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "a",
+          2,
+          "c"
+        ]
+      },
+      {
+        "op": "put",
+        "path": [
+          "b",
+          "d"
+        ],
+        "value": {
+          "object": [
+            [
+              "b",
+              [
+                null
+              ]
+            ],
+            [
+              "a",
+              "/"
+            ]
+          ]
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          "b",
+          "d",
+          "b",
+          0
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "b",
+          "d",
+          ""
+        ]
+      },
+      {
+        "op": "put",
+        "path": [
+          "b",
+          "d",
+          "a"
+        ],
+        "value": ""
+      },
+      {
+        "op": "put",
+        "path": [
+          "b"
+        ],
+        "value": {
+          "object": []
+        }
+      },
+      {
+        "op": "put",
+        "path": [
+          "a",
+          2
+        ],
+        "value": "é"
+      },
+      {
+        "op": "remove",
+        "path": [
+          "a",
+          1
+        ]
+      },
+      {
+        "op": "put",
+        "path": [
+          "a",
+          1
+        ],
+        "value": [
+          {
+            "object": []
+          },
+          {
+            "number": "2"
+          }
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "a"
+        ]
+      },
+      {
+        "key": "c",
+        "op": "rename",
+        "path": [
+          "b"
+        ]
+      },
+      {
+        "key": "e\"",
+        "op": "insert",
+        "path": [
+          "c"
+        ],
+        "value": ""
+      },
+      {
+        "key": "",
+        "op": "rename",
+        "path": [
+          "c"
+        ]
+      },
+      {
+        "key": "",
+        "op": "insert",
+        "path": [
+          "",
+          "e\""
+        ],
+        "value": true
+      },
+      {
+        "op": "set",
+        "path": [
+          "",
+          "e\""
+        ],
+        "value": ""
+      },
+      {
+        "key": "z<",
+        "op": "insert",
+        "path": [
+          "b"
+        ],
+        "value": {
+          "object": []
+        }
+      },
+      {
+        "op": "put",
+        "path": [
+          ""
+        ],
+        "value": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          7,
+          140,
+          ""
+        ],
+        [
+          141,
+          142,
+          ""
+        ],
+        [
+          146,
+          163,
+          "null"
+        ]
+      ],
+      "refused": [
+        {
+          "at": 145,
+          "edit": 2,
+          "error": "spelling",
+          "line": 25
+        },
+        {
+          "at": 136,
+          "edit": 3,
+          "error": "no_path",
+          "line": 24
+        },
+        {
+          "at": 92,
+          "edit": 8,
+          "error": "no_path",
+          "line": 18
+        },
+        {
+          "at": 23,
+          "edit": 18,
+          "error": "mismatch",
+          "line": 4
+        },
+        {
+          "at": 4,
+          "edit": 20,
+          "error": "no_path",
+          "line": 2
+        }
+      ],
+      "text": "﻿\n{ \r\"\" : null  }\n  "
+    }
+  }
+}

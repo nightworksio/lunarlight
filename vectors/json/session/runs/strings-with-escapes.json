@@ -1,0 +1,216 @@
+{
+  "component": "json",
+  "case": "session/runs/strings-with-escapes",
+  "input": {
+    "text": "﻿\n{  \"a\"\r\n:\"\\u003c\",  \"b\": {\r\n  \"a\": [\r\"\\n<\",\"é\\/\",\r[\n\"\\u003c\"\n  ]  ] \r,\r\n  \"b\" : \"\"\n,\r\n  \"c\"\r\n:{\"a\" : { \r}\n} \r}  ,  \"c\":\"\\n<\",  \"d\" : -0 ,  \"d\" : [\"\\u00E9\"\n  ,\"\\u00E9\",\"a/b\",{ \r} ]}",
+    "limits": {
+      "bytes": 225,
+      "depth": 6
+    },
+    "indent": 1,
+    "line_end": "crlf",
+    "edits": [
+      {
+        "op": "remove",
+        "path": [
+          "d",
+          1
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "b",
+          "a",
+          2
+        ]
+      },
+      {
+        "op": "put",
+        "path": [
+          "b",
+          "a"
+        ],
+        "value": false
+      },
+      {
+        "key": "/x",
+        "op": "rename",
+        "path": []
+      },
+      {
+        "op": "set",
+        "path": [
+          "a"
+        ],
+        "value": {
+          "object": [
+            [
+              "b",
+              [
+                null
+              ]
+            ],
+            [
+              "a",
+              "/"
+            ]
+          ]
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          "b",
+          "c",
+          "a"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "d"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "a",
+          "b",
+          0
+        ]
+      },
+      {
+        "op": "set",
+        "path": [
+          "a",
+          "a"
+        ],
+        "value": null
+      },
+      {
+        "op": "remove",
+        "path": [
+          "a"
+        ]
+      },
+      {
+        "key": "d",
+        "op": "rename",
+        "path": [
+          "b",
+          "b"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "b"
+        ]
+      },
+      {
+        "key": "z<",
+        "op": "rename",
+        "path": [
+          "z<"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": []
+      },
+      {
+        "op": "put",
+        "path": [
+          "c"
+        ],
+        "value": {
+          "number": "1"
+        }
+      },
+      {
+        "key": "a",
+        "op": "insert",
+        "path": [],
+        "value": {
+          "object": []
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          "a"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": []
+      },
+      {
+        "op": "remove",
+        "path": [
+          "c"
+        ]
+      },
+      {
+        "op": "put",
+        "path": [],
+        "value": {
+          "number": "1"
+        }
+      },
+      {
+        "key": "b",
+        "op": "insert",
+        "path": [
+          2
+        ],
+        "value": "é"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          4,
+          185,
+          "1"
+        ]
+      ],
+      "refused": [
+        {
+          "at": 4,
+          "edit": 3,
+          "error": "no_path",
+          "line": 2
+        },
+        {
+          "at": 4,
+          "edit": 12,
+          "error": "no_path",
+          "line": 2
+        },
+        {
+          "at": 4,
+          "edit": 13,
+          "error": "no_path",
+          "line": 2
+        },
+        {
+          "at": 4,
+          "edit": 17,
+          "error": "no_path",
+          "line": 2
+        },
+        {
+          "at": 4,
+          "edit": 20,
+          "error": "mismatch",
+          "line": 2
+        }
+      ],
+      "text": "﻿\n1"
+    }
+  }
+}

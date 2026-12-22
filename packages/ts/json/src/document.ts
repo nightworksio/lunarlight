@@ -7,10 +7,11 @@ import { canonical, type Integers } from './canonical.ts';
 import { Planner, type Step } from './edit.ts';
 import type { Edits } from './edits.ts';
 import { JsonError } from './error.ts';
+import { Live } from './live.ts';
 import type { Marks } from './marks.ts';
 import type { NewValue } from './new.ts';
 import type { Limits } from './parse.ts';
-import { type Layout, Style } from './style.ts';
+import type { Layout } from './style.ts';
 
 /**
  * A number, as it is written: `3600`, `3.5` and `1e3` say different things to a reader that wants
@@ -278,7 +279,7 @@ export class Document {
      * `too_deep` where the text would pass the document's limits
      */
     set(path: readonly Step[], value: NewValue): Edits {
-        return this.#plan().set(path, value);
+        return this.#plan().set(path, value).edits;
     }
 
     /**
@@ -289,7 +290,7 @@ export class Document {
      * added to an array
      */
     put(path: readonly Step[], value: NewValue): Edits {
-        return this.#plan().put(path, value);
+        return this.#plan().put(path, value).edits;
     }
 
     /**
@@ -302,7 +303,7 @@ export class Document {
      * where the object has the key, and as {@link set} for the value
      */
     insert(path: readonly Step[], key: string, value: NewValue): Edits {
-        return this.#plan().insert(path, key, value);
+        return this.#plan().insert(path, key, value).edits;
     }
 
     /**
@@ -313,7 +314,7 @@ export class Document {
      * @throws {RangeError} where `index` is not a whole number, or is negative
      */
     insertAt(path: readonly Step[], index: number, key: string, value: NewValue): Edits {
-        return this.#plan().insertAt(path, index, key, value);
+        return this.#plan().insertAt(path, index, key, value).edits;
     }
 
     /**
@@ -325,7 +326,7 @@ export class Document {
      * the empty path: the document's own value is no member or element
      */
     remove(path: readonly Step[]): Edits {
-        return this.#plan().remove(path);
+        return this.#plan().remove(path).edits;
     }
 
     /**
@@ -337,12 +338,12 @@ export class Document {
      * it has: that one's value would be read in its place
      */
     rename(path: readonly Step[], key: string): Edits {
-        return this.#plan().rename(path, key);
+        return this.#plan().rename(path, key).edits;
     }
 
-    /** What its edits are planned with, its style read once. */
+    /** What its edits are planned with, its values put in a tree once. */
     #plan(): Planner {
-        this.#planner ??= new Planner(this.source, Style.of(this.source, this.source.layout));
+        this.#planner ??= new Planner(new Live(this.source));
         return this.#planner;
     }
 

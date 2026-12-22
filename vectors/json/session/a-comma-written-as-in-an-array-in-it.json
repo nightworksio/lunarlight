@@ -1,0 +1,32 @@
+{
+  "component": "json",
+  "case": "session/a-comma-written-as-in-an-array-in-it",
+  "input": {
+    "text": "{\n\"a\": [1,   2],\n\"b\": {\"c\": 1}\n}",
+    "edits": [
+      {
+        "op": "insert",
+        "path": [
+          "b"
+        ],
+        "key": "d",
+        "value": {
+          "number": "2"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          29,
+          29,
+          ",   \"d\": 2"
+        ]
+      ],
+      "refused": [],
+      "text": "{\n\"a\": [1,   2],\n\"b\": {\"c\": 1,   \"d\": 2}\n}"
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "component": "json",
+  "case": "session/refused-too-large-where-a-member-would-go",
+  "input": {
+    "text": "{ \"a\": 1, \"b\": 2}",
+    "limits": {
+      "bytes": 20,
+      "depth": 128
+    },
+    "edits": [
+      {
+        "op": "insert_at",
+        "path": [],
+        "index": 0,
+        "key": "x",
+        "value": null
+      },
+      {
+        "op": "insert_at",
+        "path": [],
+        "index": 1,
+        "key": "x",
+        "value": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [],
+      "refused": [
+        {
+          "at": 2,
+          "edit": 0,
+          "error": "too_large",
+          "line": 1
+        },
+        {
+          "at": 9,
+          "edit": 1,
+          "error": "too_large",
+          "line": 1
+        }
+      ],
+      "text": "{ \"a\": 1, \"b\": 2}"
+    }
+  }
+}

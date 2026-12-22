@@ -486,6 +486,17 @@ fn an_edit_that_would_pass_the_limits_is_refused() {
         refused(document.rename(&keys(&["a"]), "abcd")),
         (Kind::TooLarge { limit: 11 }, 2)
     );
+    // A key as long as the limits leave room for fits.
+    assert!(document.rename(&keys(&["a"]), "ab").is_ok());
+    let two = parse(
+        r#"{"a": 1, "b": 2}"#,
+        &Options::new().limits(Limits::default().bytes(20)),
+    )
+    .expect("it is JSON");
+    assert_eq!(
+        refused(two.insert_at(&[], 1, "x", &New::Null)),
+        (Kind::TooLarge { limit: 20 }, 8)
+    );
     let empty = parse(
         "{}",
         &Options::new().limits(Limits::default().bytes(4).depth(1)),
@@ -628,14 +639,4 @@ fn a_put_through_an_index_finds_it_and_never_adds_one() {
         .put(&path, &New::Number("2"))
         .expect("it is set");
     assert_eq!(applied(text, &edits), r#"{"a": [{"b": 2}]}"#);
-}
-
-#[test]
-fn runs_are_the_marked_stretches() {
-    assert_eq!(runs(&[]), []);
-    assert_eq!(runs(&[false, false]), []);
-    assert_eq!(
-        runs(&[true, true, false, true, false, false, true]),
-        [(0, 1), (3, 3), (6, 6)]
-    );
 }

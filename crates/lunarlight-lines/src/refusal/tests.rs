@@ -112,3 +112,12 @@ fn a_byte_past_the_end_is_kept_on_the_last_line() {
     let error: &dyn std::error::Error = &refusal;
     assert!(error.source().is_none());
 }
+
+#[test]
+fn a_refusal_at_a_place_that_is_known_is_the_one_counted_there() {
+    let place = Place::new("a\nb\rc", Ends::Newline, 4);
+    assert_eq!(
+        Refusal::on(Kind::Trailing, place),
+        Refusal::new(Kind::Trailing, "a\nb\rc", 4)
+    );
+}
