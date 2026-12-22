@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "path/get/toml-the-file-s-own-table-is-none",
+  "input": {
+    "format": "toml",
+    "text": "port = 80\n",
+    "path": []
+  },
+  "expect": {
+    "ok": null
+  }
+}

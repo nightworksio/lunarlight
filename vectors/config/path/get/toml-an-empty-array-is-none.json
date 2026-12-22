@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/toml-an-empty-array-is-none",
+  "input": {
+    "format": "toml",
+    "text": "list = []\n",
+    "path": [
+      "list"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}
