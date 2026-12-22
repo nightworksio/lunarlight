@@ -22,8 +22,7 @@ use std::pin::Pin;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_forge::{Forge, Repository};
 use lunarlight_http::form::{Form, Limits};
 use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
@@ -452,7 +451,7 @@ impl State {
             return answer(404, &json!({"message": "Not Found"}));
         };
         // GitHub breaks the base64 into lines of 60.
-        let encoded = STANDARD.encode(&file.content);
+        let encoded = encode_base64(&file.content);
         let lines: Vec<&str> = encoded
             .as_bytes()
             .chunks(60)
@@ -615,7 +614,7 @@ impl State {
                 "file_path": file,
                 "size": held.content.len(),
                 "encoding": "base64",
-                "content": STANDARD.encode(&held.content),
+                "content": encode_base64(&held.content),
                 "ref": reference,
                 "blob_id": blob(&held.content),
                 "commit_id": self.head(),
@@ -649,7 +648,7 @@ impl State {
             };
             let content = match (text(action, "content"), text(action, "encoding")) {
                 (Some(content), Some(encoding)) if encoding == "base64" => {
-                    Some(STANDARD.decode(content).unwrap())
+                    Some(decode_base64(&content).unwrap())
                 }
                 (None, None) => None,
                 _ => return self.stray(),
@@ -809,7 +808,7 @@ impl Written {
     fn of(body: &Value, message: &str, file: &Value, revision: &str) -> Option<Self> {
         let text = |of: &Value, name: &str| of.get(name).and_then(Value::as_str).map(str::to_owned);
         let content = match file.get("content") {
-            Some(content) => Some(STANDARD.decode(content.as_str()?).ok()?),
+            Some(content) => Some(decode_base64(content.as_str()?)?),
             None => None,
         };
         Some(Self {

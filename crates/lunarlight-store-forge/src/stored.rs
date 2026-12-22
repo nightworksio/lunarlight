@@ -19,7 +19,7 @@ const WRITTEN: usize = DRAWN * 2;
 /// Where the host has no randomness to give, which may pass.
 pub(crate) fn drawn(random: &impl Random) -> Result<String, StoreError> {
     let bytes = random.bytes(DRAWN).map_err(StoreError::unavailable)?;
-    Ok(base16ct::lower::encode_string(&bytes))
+    Ok(lunarlight_encoding::encode_hex(&bytes))
 }
 
 /// The file that holds `value`, written with `stamp`.

@@ -5,8 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::decode_base64;
 use lunarlight_forge::Forge;
 use lunarlight_http::{Method, Response};
 use serde_json::{Value, json};
@@ -114,7 +113,7 @@ impl State {
                 if body.get("encoding")?.as_str()? != "base64" {
                     return None;
                 }
-                let content = STANDARD.decode(body.get("content")?.as_str()?).ok()?;
+                let content = decode_base64(body.get("content")?.as_str()?)?;
                 let sha = blob(&content);
                 self.blobs.insert(sha.clone(), content);
                 Some(made(&sha))
@@ -217,7 +216,7 @@ impl State {
         for file in body.get("files")?.as_array()? {
             let (operation, path) = (text(file, "operation")?, text(file, "path")?);
             let content = match text(file, "content") {
-                Some(content) => Some(STANDARD.decode(content).ok()?),
+                Some(content) => Some(decode_base64(&content)?),
                 None => None,
             };
             let held = self.files.get(&path).map(|file| blob(&file.content));

@@ -10,8 +10,9 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
-# The write stamp, written in hexadecimal.
-base16ct.workspace = true
+# The write stamp, written in hexadecimal, and the base64 a forge carries a
+# file's content in, which the tests' forge writes and reads.
+lunarlight-encoding.workspace = true
 lunarlight-forge.workspace = true
 lunarlight-http.workspace = true
 lunarlight-rand.workspace = true
@@ -21,7 +22,6 @@ lunarlight-store.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-base64.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-testkit = { workspace = true, features = ["lease", "limit", "rand"] }
 tokio = { workspace = true, features = ["macros", "rt"] }

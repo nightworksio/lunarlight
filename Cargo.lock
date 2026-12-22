@@ -3404,8 +3404,7 @@ dependencies = [
 name = "lunarlight-store-forge"
 version = "0.0.0"
 dependencies = [
- "base16ct",
- "base64 0.23.1",
+ "lunarlight-encoding",
  "lunarlight-forge",
  "lunarlight-http",
  "lunarlight-rand",
