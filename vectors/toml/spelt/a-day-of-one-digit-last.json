@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-day-of-one-digit-last",
+  "input": {
+    "text": "1979-05-2"
+  },
+  "expect": {
+    "ok": null
+  }
+}
