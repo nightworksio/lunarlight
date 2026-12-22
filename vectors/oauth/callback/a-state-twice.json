@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "callback/a-state-twice",
+  "input": {
+    "url": "/cb?code=a&state=xyz&state=other",
+    "state": "xyz"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
