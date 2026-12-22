@@ -11,7 +11,7 @@ use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
 use crate::crossing::{reply, statements};
-use crate::transaction::{Rows, transacted};
+use crate::transaction::{Returned, transacted};
 
 #[wasm_bindgen]
 extern "C" {
@@ -120,8 +120,9 @@ impl Sql for DurableObject {
     }
 }
 
-/// Runs `statement`, and reads its rows where they are asked for.
-fn rows(database: &Database, statement: &Statement) -> Result<Rows, StoreError> {
+/// Runs `statement`, and reads its rows and the names of their columns where
+/// they are asked for.
+fn rows(database: &Database, statement: &Statement) -> Result<Returned, StoreError> {
     let thrown = |thrown: JsValue| failed(&message(&thrown), std::slice::from_ref(statement));
     let values = bound(&statement.params)?;
     let cursor = database.exec(&statement.sql, &values).map_err(thrown)?;
@@ -130,9 +131,10 @@ fn rows(database: &Database, statement: &Statement) -> Result<Rows, StoreError> 
         .and_then(|rows| rows.to_array())
         .map_err(thrown)?;
     if statement.answers == Answers::Changes {
-        return Ok(vec![]);
+        return Ok((vec![], vec![]));
     }
-    // Asked once, for the column a value that cannot be read is in.
+    // Asked once, for the answer and for the column a value that cannot be
+    // read is in. The cursor knows them where it returned no row too.
     let names: Vec<String> = cursor
         .column_names()
         .map_err(thrown)?
@@ -147,5 +149,6 @@ fn rows(database: &Database, statement: &Statement) -> Result<Rows, StoreError> 
             .map(|(index, value)| read(&value, index, called(index)))
             .collect()
     });
-    rows.collect()
+    let rows = rows.collect::<Result<_, StoreError>>()?;
+    Ok((names, rows))
 }

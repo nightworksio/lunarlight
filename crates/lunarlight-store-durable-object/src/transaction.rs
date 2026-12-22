@@ -2,8 +2,12 @@
 
 use lunarlight_store::{Answer, Answers, Statement, StoreError, Value, sqlite};
 
-/// What a statement returned.
+/// The rows a statement returned.
 pub(crate) type Rows = Vec<Vec<Value>>;
+
+/// What a statement returned: the names of its columns, as the storage
+/// reports them, and its rows.
+pub(crate) type Returned = (Vec<String>, Rows);
 
 /// How many rows were changed since the database was opened, and by the last
 /// statement that changes any.
@@ -18,22 +22,23 @@ const WRONG: &str = "
         OR (SELECT defer_foreign_keys FROM pragma_defer_foreign_keys)
     ) LIMIT 1";
 
-/// Runs `statements` with `run`, which answers the rows of one, and answers each.
+/// Runs `statements` with `run`, which answers what one returned, and answers
+/// each.
 ///
 /// The transaction of the one who calls this is to be rolled back where it fails.
 pub(crate) fn transacted(
     statements: &[Statement],
-    run: &dyn Fn(&Statement) -> Result<Rows, StoreError>,
+    run: &dyn Fn(&Statement) -> Result<Returned, StoreError>,
 ) -> Result<Vec<Answer>, StoreError> {
-    let asked = |sql: &str| run(&Statement::query(sql, vec![]));
+    let asked = |sql: &str| run(&Statement::query(sql, vec![])).map(|(_, rows)| rows);
     let begun = asked(COUNTS)?;
     let mut before = begun.clone();
     let mut answers = Vec::new();
     for (place, statement) in (1..).zip(statements) {
-        let rows = run(statement).map_err(|error| error.at_statement(place))?;
+        let (names, rows) = run(statement).map_err(|error| error.at_statement(place))?;
         let after = asked(COUNTS)?;
         answers.push(match statement.answers {
-            Answers::Rows => Answer::rows(rows),
+            Answers::Rows => Answer::named(names, rows),
             Answers::Changes => {
                 let changed = changed(&before, &after);
                 Answer::changed(changed.map_err(|error| error.at_statement(place))?)
@@ -83,9 +88,11 @@ mod tests {
         connection
     }
 
-    fn run(connection: &Connection, one: &Statement) -> Result<Rows, StoreError> {
+    fn run(connection: &Connection, one: &Statement) -> Result<Returned, StoreError> {
         let mut prepared = connection.prepare(&one.sql).map_err(StoreError::refused)?;
         let columns = prepared.column_count();
+        let names = prepared.column_names();
+        let names: Vec<String> = names.map(str::to_owned).collect();
         let rows = prepared
             .query_map([], |row| {
                 (0..columns)
@@ -93,7 +100,8 @@ mod tests {
                     .collect()
             })
             .map_err(StoreError::refused)?;
-        rows.collect::<Result<_, _>>().map_err(StoreError::refused)
+        let rows = rows.collect::<Result<_, _>>();
+        Ok((names, rows.map_err(StoreError::refused)?))
     }
 
     fn transact(made: &str, statements: &[Statement]) -> Result<Vec<Answer>, StoreError> {
@@ -119,14 +127,18 @@ mod tests {
             change("DELETE FROM notes WHERE id = 1"),
             change("DELETE FROM notes"),
             Statement::query("INSERT INTO notes (id) VALUES (7) RETURNING id", vec![]),
-            change("INSERT INTO notes (id) VALUES (8), (9)"),
+            change("INSERT INTO notes (id) VALUES (8), (9) RETURNING id"),
+            Statement::query("SELECT id, id AS note FROM notes WHERE id > 99", vec![]),
         ];
+        // Rows come under the names of their columns, a statement that
+        // returned none too, and a count under none whatever it returned.
         let answers = vec![
             Answer::changed(0),
             Answer::changed(1),
             Answer::changed(0),
-            Answer::rows(vec![vec![7.into()]]),
+            Answer::named(["id"], vec![vec![7.into()]]),
             Answer::changed(2),
+            Answer::named(["id", "note"], vec![]),
         ];
         assert_eq!(transact(NOTES, &statements), Ok(answers));
     }
@@ -171,7 +183,7 @@ mod tests {
         let delete = change("DELETE FROM notes WHERE id = 3");
         let asked = transacted(std::slice::from_ref(&delete), &|one| {
             if one.sql == COUNTS {
-                return Ok(vec![vec![Value::Null, Value::Integer(1)]]);
+                return Ok((vec![], vec![vec![Value::Null, Value::Integer(1)]]));
             }
             run(&connection, one)
         });
@@ -179,7 +191,7 @@ mod tests {
         assert_eq!(asked, Err(StoreError::unavailable(uncounted)));
         let unanswered = transacted(&[delete], &|one| {
             if one.sql == COUNTS {
-                return Ok(vec![]);
+                return Ok((vec![], vec![]));
             }
             run(&connection, one)
         });

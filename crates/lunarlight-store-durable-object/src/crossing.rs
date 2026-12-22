@@ -3,8 +3,8 @@
 //!
 //! The Worker sends an array of statements, each an object of its `sql`, its
 //! `params` and what it `answers` with, `rows` or `changes`. The object sends
-//! back an object of its `answers`, each of its `rows` and the count of rows
-//! it `changed`; or, where there are none, of which side it `failed` on, the
+//! back an object of its `answers`, each of the `names` of its columns, its
+//! `rows` and the count of rows it `changed`; or, where there are none, of which side it `failed` on, the
 //! `reason` and what the storage `said`: its `message`, and the `column` it
 //! would not read, by its `index`, its `name`, what it `held` and the `type`
 //! it held. A value is as a binding takes it: `null`, a number, a string or
@@ -88,7 +88,9 @@ pub(crate) fn reply(answered: Result<Vec<Answer>, StoreError>) -> JsValue {
             let rows = answer.rows.iter().map(|row| bound(row));
             let rows = rows.collect::<Result<Array, _>>()?;
             let changed = number(i64::try_from(answer.changed).unwrap_or(i64::MAX))?;
+            let names = answer.names.iter().map(|name| JsValue::from(name.as_str()));
             Ok(object(vec![
+                ("names", names.collect::<Array>().into()),
                 ("rows", rows.into()),
                 ("changed", changed.into()),
             ]))
@@ -151,7 +153,10 @@ pub(crate) fn replied(
             .iter()
             .zip(answers)
             .map(|(statement, answer)| match statement.answers {
-                Answers::Rows => rows(&member(&answer, "rows")).map(Answer::rows),
+                Answers::Rows => {
+                    let names = names(&member(&answer, "names"))?;
+                    rows(&member(&answer, "rows")).map(|rows| Answer::named(names, rows))
+                }
                 Answers::Changes => {
                     let changed = member(&answer, "changed").as_f64();
                     let changed = changed.and_then(|changed| integer(changed, 0, "").ok());
@@ -160,6 +165,18 @@ pub(crate) fn replied(
                 }
             });
     answered.collect()
+}
+
+/// The names of an answer's columns, as they crossed.
+fn names(names: &JsValue) -> Result<Vec<String>, StoreError> {
+    if !Array::is_array(names) {
+        return Err(StoreError::unavailable(NO_ANSWER));
+    }
+    let names = Array::from(names).into_iter().map(|name| {
+        let name = name.as_string();
+        name.ok_or_else(|| StoreError::unavailable(NO_ANSWER))
+    });
+    names.collect()
 }
 
 /// The rows of an answer, as they crossed.
