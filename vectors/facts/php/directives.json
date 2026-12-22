@@ -1,0 +1,72 @@
+{
+  "component": "facts",
+  "case": "php/directives",
+  "input": {
+    "language": "php",
+    "source": "<?php\n/* lint-disable */\nfunction f() { return g('a'); } // lint-ignore\n/*\n * lint-ignore-next-line x\n */\nh();\n// lint-enable\n// lint-ignore-file\n// lint-ignore-next-line",
+    "tool": "lint"
+  },
+  "expect": {
+    "ok": {
+      "directives": [
+        {
+          "comment": 0,
+          "covers": {
+            "lines": [
+              2,
+              8
+            ]
+          },
+          "form": "disable"
+        },
+        {
+          "comment": 1,
+          "covers": {
+            "lines": [
+              3,
+              3
+            ]
+          },
+          "form": "ignore",
+          "on": {
+            "declarations": 0
+          }
+        },
+        {
+          "comment": 2,
+          "covers": {
+            "lines": [
+              7,
+              7
+            ]
+          },
+          "form": "ignore_next_line",
+          "on": {
+            "calls": 1
+          }
+        },
+        {
+          "comment": 3,
+          "covers": {
+            "ends": [
+              0
+            ]
+          },
+          "form": "enable"
+        },
+        {
+          "comment": 4,
+          "covers": "file",
+          "form": "ignore_file"
+        },
+        {
+          "comment": 5,
+          "covers": {
+            "nothing": "past_the_end"
+          },
+          "form": "ignore_next_line"
+        }
+      ]
+    }
+  }
+}
