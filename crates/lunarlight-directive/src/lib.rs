@@ -35,6 +35,13 @@
 //!   its lines, by whatever read the file; `lunarlight-facts` hands over
 //!   those of the languages it reads.
 
+#![forbid(unsafe_code)]
+// A comment and the numbers of its lines are a stranger's, and an overflow
+// in a count of them panics in a debug build and wraps in a release one.
+// Each sum saturates, as no line of a text in memory is numbered past
+// `usize::MAX`.
+#![deny(clippy::arithmetic_side_effects)]
+
 mod read;
 mod resolve;
 
