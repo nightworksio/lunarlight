@@ -218,6 +218,62 @@ type narrowed, a route gone.
 A body and an answer are each an object, so a field can be added without
 breaking anyone.
 
+## A document of another writer
+
+`Contract::read` takes only the documents this crate writes.
+`Contract::read_any` reads any OpenAPI 3.1 or 3.0 document, so a client
+can be written for a service that is not yours:
+
+<!-- from: crates/lunarlight-moth-contract/src/any/skipped.rs -->
+
+```rust
+let (contract, skipped) = Contract::read_any(r#"{
+    "openapi": "3.0.3",
+    "info": {"title": "Notes", "version": "1"},
+    "servers": [{"url": "https://notes.example"}],
+    "paths": {"/notes": {"delete": {"responses": {"204": {"description": "Gone."}}}}}
+}"#)?;
+assert_eq!(contract.operations()[0].name(), "delete notes");
+assert_eq!(skipped.len(), 1);
+assert_eq!((skipped[0].at(), skipped[0].reason()), ("/servers", Reason::Unheld));
+assert_eq!(skipped[0].to_string(), "a contract holds no such part: /servers");
+```
+
+It keeps what a contract holds and lists the rest. Each `Skipped` has
+the JSON Pointer of the part and a `Reason`, whose `name()` is a word in
+snake case such as `unheld`, `media_type` or `operation`.
+
+Show the list, or fail on it. `Reason::narrows` is true where a client
+would call the service otherwise than the document says: an operation, a
+parameter or a type is missing, or a credential is not sent.
+
+What is kept:
+
+- Each schema under `components.schemas`, as a type. A 3.0 schema is
+  translated: `nullable`, `format: binary`, `format: byte` and a boolean
+  `exclusiveMinimum` become their 3.1 forms. `example` becomes
+  `examples`.
+- Each operation whose body and answers are JSON objects, a stream of
+  `text/event-stream`, or a file of `application/octet-stream`.
+- Parameters of the path and of the query, as text.
+- One credential: a key in a header, or a bearer token.
+
+An operation keeps its `operationId` where no other operation has one
+that reads alike. Any other is named from its method and path: the
+method, then each word of the path in small letters, with `by` before a
+parameter. `GET /notes/{id}` is `get notes by id`, and `GET /` is
+`get root`.
+
+Two names made alike are numbered in the order the document writes
+them: `get a b`, then `get a b 2`.
+
+A `$ref` is followed to a component of its kind, through sixteen
+references at most. One that leaves the document, names nothing, or
+comes round is listed, and what holds it is left out.
+
+The document is at most a megabyte, 128 levels deep and 1024
+operations. A larger one is refused, as is any version but 3.1 and 3.0.
+
 ## Clients
 
 `Client::new(language).files(contract)` writes a client's files. The
