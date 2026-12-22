@@ -23,7 +23,8 @@ lunarlight-port.workspace = true
 lunarlight-secret.workspace = true
 
 [dev-dependencies]
-base64.workspace = true
+# The body a vector writes in base64.
+lunarlight-encoding.workspace = true
 lunarlight-testkit = { workspace = true, features = ["aws-lambda", "http", "secret", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true

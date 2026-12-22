@@ -51,11 +51,10 @@
 mod runner {
     use std::collections::BTreeMap;
 
-    use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
     use lunarlight_aws_lambda::{
         Context, Failure, Function, Given, Invocation, Next, RequestId, Runtime, Served, Stopped,
     };
+    use lunarlight_encoding::decode_base64;
     use lunarlight_http::{Headers, HttpError, Request, Response, UnansweredKind};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::vectors::Vector;
@@ -242,7 +241,7 @@ mod runner {
             headers,
             body_base64,
         } = input.response;
-        let body = STANDARD.decode(body_base64).unwrap();
+        let body = decode_base64(&body_base64).unwrap();
         let served = Served::new(FakeServe::new(move |_, _| {
             let headers = Headers::received(headers.iter().cloned());
             Response::new(status, headers, body.clone())
