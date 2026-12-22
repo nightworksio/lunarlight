@@ -3,7 +3,7 @@ import { inspect } from 'node:util';
 import { Options as YamlOptions } from '@nightworksio/lunarlight-yaml';
 import { describe, expect, test, vi } from 'vitest';
 
-import { lineEnd, linesOf, taken } from '../src/lines.ts';
+import { linesOf } from '../src/lines.ts';
 import {
     BYTES,
     ConfigError,
@@ -172,7 +172,7 @@ describe('an error', () => {
 });
 
 describe('the lines of a file', () => {
-    test('end at a line feed, and take the first line end for a line added', () => {
+    test('end at a line feed', () => {
         expect(
             linesOf('a\r\nb\rc\n\nd', new Limits()).map((line) => [
                 line.start,
@@ -185,23 +185,6 @@ describe('the lines of a file', () => {
             [7, 7, 8],
             [8, 9, 9],
         ]);
-        expect(lineEnd('a\r\nb')).toBe('\r\n');
-        expect(lineEnd('a')).toBe('\n');
-        expect(taken('a\r\nb', [[3, 4]])).toBe('a');
-        expect(taken('a\nb', [[2, 3]])).toBe('a');
-        expect(taken('b', [[0, 1]])).toBe('');
-        expect(taken('a\nb\n', [[2, 4]])).toBe('a\n');
-        // The line end that goes is the one before what is left, past every line taken out.
-        const adjacent: [number, number][] = [
-            [4, 8],
-            [8, 11],
-        ];
-        expect(taken('B=1\nA=2\nA=3', adjacent)).toBe('B=1');
-        const apart: [number, number][] = [
-            [0, 4],
-            [8, 11],
-        ];
-        expect(taken('A=1\nB=2\nA=3', apart)).toBe('B=2');
         expect([BYTES, LINES]).toEqual([1_048_576, 100_000]);
     });
 
