@@ -28,7 +28,7 @@ pub(super) fn opened(items: &[Item]) -> Vec<bool> {
             Body::Alias(_) | Body::Unrecognised { .. } => false,
         })
         .collect();
-    let mut closed = Vec::new();
+    let mut closed = BTreeSet::new();
     for item in items {
         let Body::Untagged(options) = &item.body else {
             continue;
@@ -66,20 +66,20 @@ pub(super) fn opened(items: &[Item]) -> Vec<bool> {
     open
 }
 
-/// Adds to `closed` every item that those it holds reach.
-fn close(items: &[Item], closed: &mut Vec<usize>) {
-    let mut at = 0;
-    while let Some(id) = closed.get(at).copied() {
-        at = at.saturating_add(1);
+/// Adds to `closed` every item that those it holds reach, each once.
+fn close(items: &[Item], closed: &mut BTreeSet<usize>) {
+    let mut reached: Vec<usize> = closed.iter().copied().collect();
+    while let Some(id) = reached.pop() {
         let mut named = Vec::new();
         if let Some(item) = items.get(id) {
             item.body.refers(&mut named);
         }
-        for other in named {
-            if !closed.contains(&other.id) {
-                closed.push(other.id);
-            }
-        }
+        reached.extend(
+            named
+                .iter()
+                .map(|other| other.id)
+                .filter(|id| closed.insert(*id)),
+        );
     }
 }
 
