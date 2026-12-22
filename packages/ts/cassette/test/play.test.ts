@@ -579,6 +579,31 @@ test('a template is no prefix, and a path is no other', () => {
     ).toBe(true);
 });
 
+test('a query of more than a form holds is the same as none, recorded or asked', () => {
+    const most = 1000;
+    const url = (fields: number) => `https://api.example/s?q=a${'&p'.repeat(fields - 1)}`;
+    const matching = new Matching().query(['q']);
+    const cases: [recorded: number, sent: number, matches: boolean][] = [
+        [most, most, true],
+        [most, 1, true],
+        [1, most, true],
+        [most + 1, most + 1, false],
+        [most + 1, 1, false],
+        [1, most + 1, false],
+    ];
+    for (const [recorded, sent, matches] of cases) {
+        expect(
+            matching.matches(asked(url(recorded)), request(url(sent))),
+            `${recorded} recorded and ${sent} sent`,
+        ).toBe(matches);
+    }
+    const keyless = new Matching().query([]);
+    expect(keyless.matches(asked(url(1)), request(url(most)))).toBe(true);
+    expect(keyless.matches(asked(url(1)), request(url(most + 1)))).toBe(false);
+    const long = `https://api.example/s?q=a&p=${'v'.repeat(1024 * 1024)}`;
+    expect(matching.matches(asked(long), request(long))).toBe(false);
+});
+
 test('a header is compared where the test says so, every value of it', () => {
     const recorded = asked(NOTES, headers('Accept: a', 'accept: b', 'X: [REDACTED]'));
     const matching = new Matching().header('ACCEPT').header('x');

@@ -1,5 +1,5 @@
 import { cut, jsonMembers, same, sameAscii, textOf } from '@nightworksio/lunarlight-bytes';
-import { formFields } from '@nightworksio/lunarlight-http';
+import { Form } from '@nightworksio/lunarlight-http';
 
 import { type Body, bytesOf } from './body.ts';
 import { type Asked, address } from './cassette.ts';
@@ -64,7 +64,9 @@ export class Matching {
 
     /**
      * Compares the query by the values of `keys` alone, in whatever order the keys are and however
-     * the values are encoded. Without keys it is not compared.
+     * the values are encoded. Without keys it is not compared. Each query is read as a form is,
+     * within a form's own limits: a mebibyte and a thousand fields. A request whose query is more,
+     * or recorded with more, is not the same as any.
      */
     query(keys: readonly string[]): Matching {
         return new Matching(this.#written, [...keys], this.#headers, this.#body);
@@ -101,7 +103,7 @@ export class Matching {
             (covers(path, askedPath) || templated()) &&
             (keys === undefined
                 ? covers(query, askedQuery)
-                : keys.every((key) => sameEach(values(query, key), values(askedQuery, key))))
+                : sameQuery(keys, query, askedQuery))
         );
     }
 }
@@ -165,11 +167,38 @@ function fitsSegment(texts: readonly [...string[], string], part: string): boole
     return rest !== '';
 }
 
-/** Each value of `key` in `query`, decoded. */
-function values(query: string, key: string): string[] {
-    return formFields(query)
-        .filter(([name]) => name === key)
-        .map(([, value]) => value);
+/**
+ * Whether each of `keys` has the values in the query `asked` that it has in the query `recorded`,
+ * in their order.
+ *
+ * Each query is read once, as a form is, within a form's own limits. One longer, or of more fields,
+ * than those read is not read, and no request is the same as another where either's query is not
+ * read.
+ */
+function sameQuery(keys: readonly string[], recorded: string, asked: string): boolean {
+    const [held, sent] = [fieldsOf(recorded), fieldsOf(asked)];
+    return (
+        held !== undefined &&
+        sent !== undefined &&
+        keys.every((key) => sameEach(values(held, key), values(sent, key)))
+    );
+}
+
+/** The fields of `query`, or nothing where it is more than a form's limits read. */
+function fieldsOf(query: string): Form | undefined {
+    try {
+        return Form.read(query);
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * Each value of `key` in `query`, decoded. A value may be a token, so it stays the form's secret,
+ * and is read where it is.
+ */
+function values(query: Form, key: string): string[] {
+    return query.all(key).map((value) => value.expose());
 }
 
 function sameEach(recorded: readonly string[], asked: readonly string[]): boolean {
