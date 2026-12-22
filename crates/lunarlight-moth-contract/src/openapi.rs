@@ -247,13 +247,13 @@ fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs) -> New<'a>
         .path
         .iter()
         .flat_map(PathTemplate::parameters)
-        .map(|name| parameter(name, "path", true))
+        .map(|name| parameter(name, "path", true, false))
         .collect();
     parameters.extend(
         operation
             .query
             .iter()
-            .map(|query| parameter(&query.name, "query", query.required)),
+            .map(|query| parameter(&query.name, "query", query.required, query.repeated)),
     );
     if !parameters.is_empty() {
         members.push(("parameters", New::Array(parameters)));
@@ -287,12 +287,21 @@ fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs) -> New<'a>
 }
 
 /// A parameter of a string, `name`, in the path or the query.
-fn parameter<'a>(name: &'a str, place: &'a str, required: bool) -> New<'a> {
+///
+/// A `repeated` one is a list of strings, each written as a pair of its
+/// own, as the `form` style `OpenAPI` writes a query in by default does.
+fn parameter<'a>(name: &'a str, place: &'a str, required: bool, repeated: bool) -> New<'a> {
+    let string = New::Object(vec![("type", New::String("string"))]);
+    let schema = if repeated {
+        New::Object(vec![("type", New::String("array")), ("items", string)])
+    } else {
+        string
+    };
     New::Object(vec![
         ("name", New::String(name)),
         ("in", New::String(place)),
         ("required", New::Bool(required)),
-        ("schema", New::Object(vec![("type", New::String("string"))])),
+        ("schema", schema),
     ])
 }
 
@@ -374,9 +383,11 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
             match (field("name"), field("in")) {
                 (Some(Value::String(_)), Some(Value::String("path"))) if required => {}
                 (Some(Value::String(name)), Some(Value::String("query"))) => {
+                    let repeated = list(parameter)?;
                     operation.query.push(Query {
                         name: name.to_owned(),
                         required,
+                        repeated,
                     });
                 }
                 _ => return Err(unread(parameter)),
@@ -420,6 +431,32 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
         operation = operation.succeeds(status, answer);
     }
     Ok(operation)
+}
+
+/// Whether the parameter `parameter` is a list of strings, each written as
+/// a pair of its own; one of another style, exploded otherwise, or a list
+/// of what is not a string, is not as an operation is written.
+fn list(parameter: Node<'_>) -> Result<bool, Error> {
+    let field = |key: &str| parameter.get(key.into()).map(|node| node.value());
+    let style = matches!(field("style"), None | Some(Value::String("form")));
+    let exploded = matches!(field("explode"), None | Some(Value::Bool(true)));
+    if !(style && exploded) {
+        return Err(unread(parameter));
+    }
+    let typed = |node: Option<Node<'_>>, ty: &str| {
+        node.and_then(|node| node.get("type".into()))
+            .and_then(|node| node.as_str())
+            == Some(ty)
+    };
+    let schema = parameter.get("schema".into());
+    if !typed(schema, "array") {
+        return Ok(false);
+    }
+    if typed(schema.and_then(|it| it.get("items".into())), "string") {
+        Ok(true)
+    } else {
+        Err(unread(parameter))
+    }
 }
 
 /// The name of the type of the body of `node`, of `application/json`; where

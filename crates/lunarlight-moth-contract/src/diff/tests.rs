@@ -213,6 +213,26 @@ fn a_type_answered_on_any_status_is_judged_as_one_a_client_reads() {
 }
 
 #[test]
+fn a_query_breaks_where_it_comes_to_be_given_once_and_not_where_it_comes_to_be_repeated() {
+    let once = contract([Operation::get("find", "/notes").query("tag", false)]);
+    let repeated = contract([Operation::get("find", "/notes").query_repeated("tag", false)]);
+    let at = "GET /notes ?tag";
+    assert_eq!(
+        changes(&once, &repeated),
+        [change(at, "query_repeated", false)]
+    );
+    assert_eq!(changes(&repeated, &once), [change(at, "query_once", true)]);
+    let required = contract([Operation::get("find", "/notes").query_repeated("tag", true)]);
+    assert_eq!(
+        changes(&once, &required),
+        [
+            change(at, "query_repeated", false),
+            change(at, "query_required", true)
+        ]
+    );
+}
+
+#[test]
 fn a_query_breaks_where_it_comes_to_be_required() {
     let base = Operation::get("list", "/notes");
     let before = contract([base
@@ -407,6 +427,8 @@ fn each_change_is_named() {
         (Change::QueryRemoved, "query_removed"),
         (Change::QueryRequired, "query_required"),
         (Change::QueryOptional, "query_optional"),
+        (Change::QueryRepeated, "query_repeated"),
+        (Change::QueryOnce, "query_once"),
         (Change::Type(What::NowNullable), "now_nullable"),
     ];
     for (change, name) in named {

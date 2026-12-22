@@ -58,12 +58,13 @@ function _encoded(value: string): string {
 }"#;
 
 /// The function that writes a query.
-const QUERY: &str = r#"/** The query of each value of `pairs` that is given. */
-function _query(pairs: [string, string | undefined][]): string {
+const QUERY: &str = r#"/** The query of each value of `pairs` that is given, each a pair of its own. */
+function _query(pairs: [string, string | readonly string[] | undefined][]): string {
   const given: string[] = [];
   for (const [name, value] of pairs) {
-    if (value !== undefined) {
-      given.push(_encoded(name) + "=" + _encoded(value));
+    const values = typeof value === "string" ? [value] : (value ?? []);
+    for (const each of values) {
+      given.push(_encoded(name) + "=" + _encoded(each));
     }
   }
   return given.length === 0 ? "" : "?" + given.join("&");
@@ -327,20 +328,24 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
     if let Some(doc) = &operation.doc {
         writer.doc(doc);
     }
+    let typed = |name: &str, mark: &str| {
+        let ty = if call.repeated(name) {
+            "readonly string[]"
+        } else {
+            "string"
+        };
+        format!("{}{mark}: {ty}", variable(name))
+    };
     let mut parameters: Vec<String> = call
         .path
         .iter()
         .chain(&call.required)
-        .map(|name| format!("{}: string", variable(name)))
+        .map(|name| typed(name, ""))
         .collect();
     if let Some(body) = &call.body {
         parameters.push(format!("body: _types.{body}"));
     }
-    parameters.extend(
-        call.optional
-            .iter()
-            .map(|name| format!("{}?: string", variable(name))),
-    );
+    parameters.extend(call.optional.iter().map(|name| typed(name, "?")));
     let answer = answer_type(call);
     let name = named(
         Language::TypeScript,

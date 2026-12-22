@@ -73,11 +73,13 @@ impl Method {
     }
 }
 
-/// A parameter of an operation's query: a text, there or not.
+/// A parameter of an operation's query: a text, there or not, or texts
+/// given as many times as there are, `?tag=a&tag=b`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Query {
     pub(crate) name: String,
     pub(crate) required: bool,
+    pub(crate) repeated: bool,
 }
 
 impl Query {
@@ -87,10 +89,17 @@ impl Query {
         &self.name
     }
 
-    /// Whether a request always gives it.
+    /// Whether a request always gives it, once at least where it is
+    /// repeated.
     #[must_use]
     pub const fn required(&self) -> bool {
         self.required
+    }
+
+    /// Whether a request gives it as many times as it has texts of it.
+    #[must_use]
+    pub const fn repeated(&self) -> bool {
+        self.repeated
     }
 }
 
@@ -143,8 +152,10 @@ impl Success {
 /// let operation = Operation::get("show note", "/notes/{id}")
 ///     .doc("The note of this id.")
 ///     .query("version", false)
+///     .query_repeated("tag", false)
 ///     .answers::<Note>(200)
 ///     .answers_nothing(202);
+/// assert!(operation.queries()[1].repeated());
 /// assert_eq!(operation.method(), Method::Get);
 /// let successes: Vec<(u16, Option<&str>)> = operation
 ///     .successes()
@@ -245,6 +256,20 @@ impl Operation {
         self.query.push(Query {
             name: name.to_owned(),
             required,
+            repeated: false,
+        });
+        self
+    }
+
+    /// The operation, reading the texts `name` of the query, each written
+    /// as a pair of its own, `?tag=a&tag=b`, which a request gives once at
+    /// least where they are `required`, and may leave out otherwise.
+    #[must_use]
+    pub fn query_repeated(mut self, name: &str, required: bool) -> Self {
+        self.query.push(Query {
+            name: name.to_owned(),
+            required,
+            repeated: true,
         });
         self
     }

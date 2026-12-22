@@ -24,7 +24,8 @@ and template, the parameters of its query, the type of its body, and
 what it answers on each status of success.
 
 An operation may answer on several: `200` with what it made and `202`
-with a job that makes it, say, which each client tells apart.
+with a job that makes it, say, which each client tells apart. A
+parameter of its query is a text, or texts repeated, `?tag=a&tag=b`.
 
 An application whose schemas are made when it runs, derived from its
 types, describes each as a `Described` instead: the types a schema

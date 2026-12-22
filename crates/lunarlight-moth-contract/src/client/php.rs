@@ -79,16 +79,16 @@ const JSON_BODY: &str = r#"    ];
     }
 
     /**
-     * The query of each value of `pairs` that is given.
+     * The query of each value of `pairs` that is given, each a pair of its own.
      *
-     * @param list<array{string, ?string}> $pairs
+     * @param list<array{string, string|list<string>|null}> $pairs
      */
     public static function query(array $pairs): string
     {
         $given = [];
         foreach ($pairs as [$name, $value]) {
-            if ($value !== null) {
-                $given[] = rawurlencode($name) . '=' . rawurlencode($value);
+            foreach ((array) $value as $each) {
+                $given[] = rawurlencode($name) . '=' . rawurlencode($each);
             }
         }
         return $given === [] ? '' : '?' . implode('&', $given);
@@ -623,26 +623,37 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
     let operation = call.operation;
     let class = |name: &str| class(name, namespace, model);
     let single = call.single();
-    let tags = tags(call, &class);
+    let mut tags = String::new();
+    for name in &call.repeated {
+        tags.push_str("@param list<string> $");
+        tags.push_str(&variable(name));
+        tags.push('\n');
+    }
+    tags.push_str(&self::tags(call, &class));
     let doc = operation
         .doc
         .as_deref()
         .map_or_else(|| tags.clone(), |doc| format!("{doc}\n\n{tags}"));
     writer.doc(&doc);
+    let typed = |name: &str, required: bool| {
+        let variable = variable(name);
+        match (call.repeated(name), required) {
+            (true, true) => format!("array ${variable}"),
+            (true, false) => format!("array ${variable} = []"),
+            (false, true) => format!("string ${variable}"),
+            (false, false) => format!("?string ${variable} = null"),
+        }
+    };
     let mut parameters: Vec<String> = call
         .path
         .iter()
         .chain(&call.required)
-        .map(|name| format!("string ${}", variable(name)))
+        .map(|name| typed(name, true))
         .collect();
     if let Some(body) = &operation.body {
         parameters.push(format!("{} $body", class(body)));
     }
-    parameters.extend(
-        call.optional
-            .iter()
-            .map(|name| format!("?string ${} = null", variable(name))),
-    );
+    parameters.extend(call.optional.iter().map(|name| typed(name, false)));
     let answer = match single {
         Some(single) => single
             .answer

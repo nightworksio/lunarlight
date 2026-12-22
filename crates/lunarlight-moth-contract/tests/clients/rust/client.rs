@@ -73,7 +73,7 @@ impl<T: Transport> Client<T> {
         let mut target_ = String::new();
         target_.push_str("/notes/");
         target_.push_str(&encoded_(id));
-        query_(&mut target_, &[("version", version)]);
+        query_(&mut target_, &[("version", version.as_slice())]);
         let request_ = Request {
             method: "GET",
             target: target_,
@@ -92,7 +92,7 @@ impl<T: Transport> Client<T> {
     pub async fn write_note(&self, draft: &str, body: &super::types::NewNote) -> Result<super::types::Note, Error<T::Error>> {
         let mut target_ = String::new();
         target_.push_str("/notes");
-        query_(&mut target_, &[("draft", Some(draft))]);
+        query_(&mut target_, &[("draft", &[draft])]);
         ::serde::Serialize::serialize(body, FiniteBody).map_err(Error::Json)?;
         let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;
         let request_ = Request {
@@ -188,6 +188,25 @@ impl<T: Transport> Client<T> {
             _ => Err(Error::Status(answer_)),
         }
     }
+
+    /// # Errors
+    ///
+    /// [`Error`] where the request was not sent, the service did not answer with a success, or a body was not JSON of its type.
+    pub async fn find_notes(&self, tag: &[&str], not: &[&str]) -> Result<super::types::Note, Error<T::Error>> {
+        let mut target_ = String::new();
+        target_.push_str("/notes");
+        query_(&mut target_, &[("tag", tag), ("not", not)]);
+        let request_ = Request {
+            method: "GET",
+            target: target_,
+            body: None,
+        };
+        let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;
+        if !(200..300).contains(&answer_.status) {
+            return Err(Error::Status(answer_));
+        }
+        ::serde_json::from_slice(&answer_.body).map_err(Error::Json)
+    }
 }
 
 /// What `archive_note` answers with: a variant for each status it succeeds on.
@@ -221,11 +240,12 @@ fn encoded_(value: &str) -> String {
     encoded
 }
 
-/// `target` with each value of `pairs` that is given, as a query.
-fn query_(target: &mut String, pairs: &[(&str, Option<&str>)]) {
+/// `target` with each value of `pairs` that is given, as a query: each a
+/// pair of its own.
+fn query_(target: &mut String, pairs: &[(&str, &[&str])]) {
     let mut first = true;
-    for (name, value) in pairs {
-        if let Some(value) = value {
+    for (name, values) in pairs {
+        for value in *values {
             target.push(if first { '?' } else { '&' });
             target.push_str(&encoded_(name));
             target.push('=');

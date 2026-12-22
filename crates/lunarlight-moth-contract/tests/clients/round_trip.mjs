@@ -34,6 +34,8 @@ const answers = [
   [204, ""],
   [206, '{"text": "kept"}'],
   [202, '{"text": "kept"}'],
+  [200, '{"text": "found"}'],
+  [200, '{"text": "found"}'],
 ];
 const sent = [];
 async function fetch(input, init) {
@@ -85,5 +87,10 @@ assert.deepEqual(await client.archiveNote("a"), { status: 202, body: { id: "o 2"
 assert.deepEqual(await client.archiveNote("a"), { status: 204 });
 await assert.rejects(client.archiveNote("a"), (error) => error instanceof ClientError && error.status === 206);
 await assert.rejects(client.archiveNote("a"), unfit202);
+
+assert.deepEqual(await client.findNotes(["a b", "c"]), { text: "found" });
+assert.equal(sent.at(-1)[1], "https://service.test/notes?tag=a%20b&tag=c");
+await client.findNotes([], ["d"]);
+assert.equal(sent.at(-1)[1], "https://service.test/notes?not=d");
 
 console.log("it conforms");

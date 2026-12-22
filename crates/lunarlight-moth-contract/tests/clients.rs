@@ -106,6 +106,10 @@ fn notes() -> Result<Contract, Error> {
             .answers::<Note>(200)
             .answers::<Owner>(202)
             .answers_nothing(204),
+        Operation::get("find notes", "/notes")
+            .query_repeated("tag", true)
+            .query_repeated("not", false)
+            .answers::<Note>(200),
     ]
     .into_iter()
     .try_fold(Contract::new(), Contract::with)
@@ -487,4 +491,24 @@ fn the_rust_client_reads_an_answer_by_the_status_it_was_answered_on() {
     );
     let unfit = archived("a");
     assert!(matches!(unfit, Err(rust::Error::Json(_))), "{unfit:?}");
+}
+
+#[test]
+fn the_rust_client_writes_each_text_of_a_repeated_query_as_a_pair() {
+    let found = Answer {
+        status: 200,
+        body: br#"{"text": "found"}"#.to_vec(),
+    };
+    let client = rust::Client(Fake {
+        sent: Mutex::new(Vec::new()),
+        answers: Mutex::new(vec![found.clone(), found]),
+    });
+    let read = answered(client.find_notes(&["a b", "c"], &[]))
+        .unwrap()
+        .unwrap();
+    assert_eq!(read.text, "found");
+    answered(client.find_notes(&[], &["d"])).unwrap().unwrap();
+    let sent = client.0.sent.lock().unwrap();
+    let targets: Vec<&str> = sent.iter().map(|request| request.target.as_str()).collect();
+    assert_eq!(targets, ["/notes?tag=a%20b&tag=c", "/notes?not=d"]);
 }

@@ -43,6 +43,8 @@ its model. It holds to these rules:
   299 as it; a client of several reads which status was answered, and
   takes one it does not name as an error. `diff` holds a status of several
   newly answered to break a client.
+- A parameter of the query is a text, or texts given as many times as
+  there are, `?tag=a&tag=b`, which each client takes as a list.
 - Two names whose words, each in lower case, join to one text are one
   name, as camel case and PHP's methods read them.
 - A route's parameters keep one set of names across its operations, as

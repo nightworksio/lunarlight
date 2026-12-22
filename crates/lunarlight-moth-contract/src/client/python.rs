@@ -60,9 +60,14 @@ def _segment(value: str) -> str:
     a letter, a digit and `-._~` escaped."""
     return _parse.quote(value, safe="")
 
-def _query(pairs: list[tuple[str, str | None]]) -> str:
-    """The query of each value of `pairs` that is given."""
-    given = [_segment(name) + "=" + _segment(value) for name, value in pairs if value is not None]
+def _query(pairs: list[tuple[str, str | list[str] | None]]) -> str:
+    """The query of each value of `pairs` that is given, each a pair of its
+    own."""
+    given = [
+        _segment(name) + "=" + _segment(each)
+        for name, value in pairs
+        for each in ([value] if isinstance(value, str) else value or [])
+    ]
     return "?" + "&".join(given) if given else ""
 
 def _sent(transport: Transport, method: str, target: str, body: object) -> tuple[int, bytes]:
@@ -362,18 +367,22 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
     if keywords {
         parameters.push("*".to_owned());
     }
-    parameters.extend(
-        call.required
-            .iter()
-            .map(|name| format!("{}: str", variable(name))),
-    );
+    let typed = |name: &str, after: &str| {
+        let ty = if call.repeated(name) {
+            "list[str]"
+        } else {
+            "str"
+        };
+        format!("{}: {ty}{after}", variable(name))
+    };
+    parameters.extend(call.required.iter().map(|name| typed(name, "")));
     if let Some(body) = &call.body {
         parameters.push(format!("body: _types.{body}"));
     }
     parameters.extend(
         call.optional
             .iter()
-            .map(|name| format!("{}: str | None = None", variable(name))),
+            .map(|name| typed(name, " | None = None")),
     );
     let (answer, hint) = answer_and_hint(call);
     let name = named(

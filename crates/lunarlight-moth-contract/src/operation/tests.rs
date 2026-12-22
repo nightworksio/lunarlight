@@ -82,6 +82,7 @@ fn an_operation_holds_its_query_body_answer_and_the_types_they_name() {
         .map(|query| (query.name(), query.required()))
         .collect();
     assert_eq!(queries, [("draft", true), ("tag", false)]);
+    assert!(operation.queries().iter().all(|query| !query.repeated()));
     assert_eq!(operation.body_type(), Some("NewNote"));
     assert_eq!(answered(&operation), [(201, Some("Note"))]);
     let names: Vec<&str> = operation
@@ -172,4 +173,17 @@ fn a_template_is_cut_into_its_text_and_its_parameters() {
             Piece::Text("x"),
         ],
     );
+}
+
+#[test]
+fn a_repeated_query_is_held_as_one_and_said_to_be() {
+    let operation = Operation::get("find", "/notes")
+        .query_repeated("tag", true)
+        .query_repeated("not", false);
+    let queries: Vec<(&str, bool, bool)> = operation
+        .queries()
+        .iter()
+        .map(|query| (query.name(), query.required(), query.repeated()))
+        .collect();
+    assert_eq!(queries, [("tag", true, true), ("not", false, true)]);
 }

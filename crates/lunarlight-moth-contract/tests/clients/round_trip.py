@@ -42,6 +42,8 @@ fake = Fake(
         (204, b""),
         (206, b'{"text": "kept"}'),
         (202, b'{"text": "kept"}'),
+        (200, b'{"text": "found"}'),
+        (200, b'{"text": "found"}'),
     ]
 )
 client = Client(fake)
@@ -101,5 +103,10 @@ for status in (206, 202):
         assert error.status == status, error
     else:
         raise AssertionError(f"an answer of {status} was taken")
+
+assert client.find_notes(tag=["a b", "c"]).text == "found"
+assert fake.sent[-1][1] == "/notes?tag=a%20b&tag=c", fake.sent[-1]
+client.find_notes(tag=[], not_=["d"])
+assert fake.sent[-1][1] == "/notes?not=d", fake.sent[-1]
 
 print("it conforms")

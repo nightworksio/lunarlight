@@ -130,13 +130,13 @@ fn rust_sends_each_operation_through_the_caller_s_transport() {
     );
     let client = text(&files, "client.rs");
     assert!(client.contains(
-        "    pub async fn show_note(&self, id: &str, version: Option<&str>) -> Result<super::types::Note, Error<T::Error>> {\n        let mut target_ = String::new();\n        target_.push_str(\"/notes/\");\n        target_.push_str(&encoded_(id));\n        query_(&mut target_, &[(\"version\", version)]);\n"
+        "    pub async fn show_note(&self, id: &str, version: Option<&str>) -> Result<super::types::Note, Error<T::Error>> {\n        let mut target_ = String::new();\n        target_.push_str(\"/notes/\");\n        target_.push_str(&encoded_(id));\n        query_(&mut target_, &[(\"version\", version.as_slice())]);\n"
     ), "{client}");
     assert!(client.contains("impl<T: Transport> Client<T> {\n    /// The note of this id.\n"));
     assert!(client.contains(
         "    pub async fn write_note(&self, draft: &str, body: &super::types::NewNote) -> Result<super::types::Note, Error<T::Error>> {"
     ));
-    assert!(client.contains("query_(&mut target_, &[(\"draft\", Some(draft))]);"));
+    assert!(client.contains("query_(&mut target_, &[(\"draft\", &[draft])]);"));
     assert!(client.contains(
         "::serde::Serialize::serialize(body, FiniteBody).map_err(Error::Json)?;\n        let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;"
     ));
@@ -744,4 +744,50 @@ fn a_client_of_operations_of_several_successes_and_no_body_writes_no_table() {
     let typescript = Client::new(Language::TypeScript).files(&contract).unwrap();
     let written = text(&typescript, "client.ts");
     assert!(!written.contains("_TYPES"), "{written}");
+}
+
+#[test]
+fn each_client_takes_a_repeated_query_as_a_list_of_texts() {
+    let find = Operation::get("find", "/notes")
+        .query_repeated("tag", true)
+        .query("text", false)
+        .query_repeated("not", false)
+        .answers::<Note>(200);
+    let contract = Contract::new().with(find).unwrap();
+    let client = |language| Client::new(language).files(&contract).unwrap();
+    let rust = client(Language::Rust);
+    let written = text(&rust, "client.rs");
+    for line in [
+        "pub async fn find(&self, tag: &[&str], text: Option<&str>, not: &[&str])",
+        r#"query_(&mut target_, &[("tag", tag), ("text", text.as_slice()), ("not", not)]);"#,
+    ] {
+        assert!(written.contains(line), "{line}\n{written}");
+    }
+    let typescript = client(Language::TypeScript);
+    let written = text(&typescript, "client.ts");
+    let line = "async find(tag: readonly string[], text?: string, not?: readonly string[]): Promise<_types.Note> {";
+    assert!(written.contains(line), "{written}");
+    let php = client(Language::Php);
+    let written = text(&php, "Client.php");
+    for line in [
+        "@param list<string> $tag\n     * @param list<string> $not\n     * @throws ClientError",
+        "public function find(array $tag, ?string $text = null, array $not = []): \\Contract\\Types\\Note",
+    ] {
+        assert!(written.contains(line), "{line}\n{written}");
+    }
+    let python = client(Language::Python);
+    let written = text(&python, "client.py");
+    let line = "def find(self, *, tag: list[str], text: str | None = None, not_: list[str] | None = None) -> _types.Note:";
+    assert!(written.contains(line), "{written}");
+    for (language, files) in [
+        (Language::Rust, &rust),
+        (Language::TypeScript, &typescript),
+        (Language::Php, &php),
+    ] {
+        assert_eq!(
+            unread(language, files),
+            Vec::<String>::new(),
+            "{language:?}"
+        );
+    }
 }

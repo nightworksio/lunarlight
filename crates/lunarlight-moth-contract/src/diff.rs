@@ -22,6 +22,8 @@
 //!   there was none does not;
 //! - a parameter of the query coming to be required breaks it, whether new
 //!   or given before as one that may be left out; one taken out does not;
+//!   one given once coming to be repeated does not, as one value is a list
+//!   of one, and one repeated coming to be given once does;
 //! - within the types, each change `lunarlight-schema` finds breaks it
 //!   where it breaks a writer of a type the client sends, or a reader of
 //!   one it reads, as the contract last released uses them. A type is
@@ -75,6 +77,12 @@ pub enum Change {
     QueryRequired,
     /// A parameter of a query that was always given may be left out.
     QueryOptional,
+    /// A parameter of a query given once is given as many times as it has
+    /// texts.
+    QueryRepeated,
+    /// A parameter of a query given as many times as it has texts is given
+    /// once.
+    QueryOnce,
     /// A type changed, as `lunarlight-schema` compares two types.
     Type(What),
 }
@@ -101,6 +109,8 @@ impl Change {
             Self::QueryRemoved => "query_removed",
             Self::QueryRequired => "query_required",
             Self::QueryOptional => "query_optional",
+            Self::QueryRepeated => "query_repeated",
+            Self::QueryOnce => "query_once",
             Self::Type(what) => what.name(),
         }
     }
@@ -293,7 +303,18 @@ fn operation(
     }
     for query in &was.query {
         let place = format!("{at} ?{}", query.name);
-        match now.query.iter().find(|other| other.name == query.name) {
+        let found = now.query.iter().find(|other| other.name == query.name);
+        if let Some(other) = found
+            && other.repeated != query.repeated
+        {
+            let change = if other.repeated {
+                Change::QueryRepeated
+            } else {
+                Change::QueryOnce
+            };
+            push(place.clone(), change, query.repeated);
+        }
+        match found {
             None => push(place, Change::QueryRemoved, false),
             Some(other) if other.required && !query.required => {
                 push(place, Change::QueryRequired, true);

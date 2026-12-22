@@ -581,3 +581,55 @@ fn an_operation_told_no_answer_reads_back_as_the_one_it_was() {
     let read = Contract::read(&contract.openapi("Notes", "1.0.0")).unwrap();
     assert_eq!(read, contract);
 }
+
+#[test]
+fn a_repeated_query_is_written_as_a_list_of_strings_and_read_back() {
+    let find = Operation::get("find", "/notes")
+        .query_repeated("tag", true)
+        .query("text", false);
+    let contract = Contract::new().with(find).unwrap();
+    let document = contract.openapi("Notes", "1.0.0");
+    assert!(
+        document.contains(
+            r#""schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }"#
+        ),
+        "{document}"
+    );
+    let read = Contract::read(&document).unwrap();
+    assert_eq!(
+        read.operations()[0].queries(),
+        contract.operations()[0].queries()
+    );
+    let at = "/paths/~1notes/get/parameters/0";
+    for (from, to) in [
+        (
+            r#""required": true,"#,
+            r#""required": true, "style": "spaceDelimited","#,
+        ),
+        (
+            r#""required": true,"#,
+            r#""required": true, "explode": false,"#,
+        ),
+        (
+            r#""items": {
+                "type": "string""#,
+            r#""items": {
+                "type": "integer""#,
+        ),
+    ] {
+        assert!(document.contains(from), "{from}");
+        let changed = document.replacen(from, to, 1);
+        assert_eq!(unread(&changed), (Kind::Unread, at.to_owned()), "{to}");
+    }
+    let formed = document.replacen(
+        r#""required": true,"#,
+        r#""required": true, "style": "form", "explode": true,"#,
+        1,
+    );
+    assert_eq!(Contract::read(&formed).unwrap(), read);
+}

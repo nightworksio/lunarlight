@@ -72,6 +72,11 @@ pub struct Source {
 /// two in Python. A status of `2xx` it names none of is an error, as any
 /// other status is: an error that holds the status and the body, an RFC
 /// 9457 problem as Moth answers one.
+/// A parameter of the query that is repeated is a list of texts, each
+/// written as a pair of its own, `?tag=a&tag=b`: a slice in Rust, an
+/// array in TypeScript, a `list<string>` in PHP and a `list[str]` in
+/// Python, empty or left out where it may be.
+///
 /// A value of a path's parameter or of a query is written as RFC 3986
 /// writes a text it holds as itself: every byte but a letter, a digit and
 /// `-._~` escaped.
@@ -232,6 +237,9 @@ struct Call<'c> {
     required: Vec<&'c str>,
     /// Each parameter of the query that may be left out, by its name.
     optional: Vec<&'c str>,
+    /// Each parameter of the query that is given as many times as it has
+    /// texts, by its name.
+    repeated: Vec<&'c str>,
     /// The type of the body, by the name the language writes it by.
     body: Option<String>,
     /// What it answers with on each status of success, in their order.
@@ -274,6 +282,12 @@ impl<'c> Call<'c> {
             path,
             required: named(true),
             optional: named(false),
+            repeated: operation
+                .query
+                .iter()
+                .filter(|query| query.repeated)
+                .map(|query| query.name.as_str())
+                .collect(),
             body: operation.body.as_ref().map(written),
             answers: operation
                 .successes
@@ -304,6 +318,12 @@ impl<'c> Call<'c> {
         self.answers
             .iter()
             .any(|answered| answered.answer.is_some())
+    }
+
+    /// Whether the parameter of its query `name` is given as many times as
+    /// it has texts.
+    fn repeated(&self, name: &str) -> bool {
+        self.repeated.contains(&name)
     }
 
     /// Whether it reads a query.

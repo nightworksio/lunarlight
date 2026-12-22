@@ -68,6 +68,8 @@ $fake = new Fake([
     [204, ''],
     [206, '{"text": "kept"}'],
     [202, '{"text": "kept"}'],
+    [200, '{"text": "found"}'],
+    [200, '{"text": "found"}'],
 ]);
 $client = new Client($fake);
 
@@ -126,5 +128,10 @@ foreach ([206, 202] as $status) {
         holds($error->status === $status, "the error of {$status} said {$error->status}");
     }
 }
+
+holds($client->findNotes(['a b', 'c'])->text === 'found', 'the note found read');
+holds(end($fake->sent)[1] === '/notes?tag=a%20b&tag=c', 'find notes sent ' . end($fake->sent)[1]);
+$client->findNotes([], ['d']);
+holds(end($fake->sent)[1] === '/notes?not=d', 'find notes sent ' . end($fake->sent)[1]);
 
 echo "it conforms\n";

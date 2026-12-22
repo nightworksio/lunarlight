@@ -98,11 +98,12 @@ fn encoded_(value: &str) -> String {
 }"#;
 
 /// The function that writes a query.
-const QUERY: &str = r"/// `target` with each value of `pairs` that is given, as a query.
-fn query_(target: &mut String, pairs: &[(&str, Option<&str>)]) {
+const QUERY: &str = r"/// `target` with each value of `pairs` that is given, as a query: each a
+/// pair of its own.
+fn query_(target: &mut String, pairs: &[(&str, &[&str])]) {
     let mut first = true;
-    for (name, value) in pairs {
-        if let Some(value) = value {
+    for (name, values) in pairs {
+        for value in *values {
             target.push(if first { '?' } else { '&' });
             target.push_str(&encoded_(name));
             target.push('=');
@@ -469,20 +470,20 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
         .as_deref()
         .map_or_else(|| errors.to_owned(), |doc| format!("{doc}\n\n{errors}"));
     writer.doc(&doc);
+    let typed = |name: &str, one: &str| {
+        let ty = if call.repeated(name) { "&[&str]" } else { one };
+        format!("{}: {ty}", variable(name))
+    };
     let mut parameters: Vec<String> = call
         .path
         .iter()
         .chain(&call.required)
-        .map(|name| format!("{}: &str", variable(name)))
+        .map(|name| typed(name, "&str"))
         .collect();
     if let Some(body) = &call.body {
         parameters.push(format!("body: &super::types::{body}"));
     }
-    parameters.extend(
-        call.optional
-            .iter()
-            .map(|name| format!("{}: Option<&str>", variable(name))),
-    );
+    parameters.extend(call.optional.iter().map(|name| typed(name, "Option<&str>")));
     let answer = single.map_or_else(
         || answers_name(call),
         |single| {
@@ -517,10 +518,12 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
             .queries()
             .map(|name| {
                 let value = variable(name);
-                let value = if call.required.contains(&name) {
-                    format!("Some({value})")
-                } else {
+                let value = if call.repeated(name) {
                     value
+                } else if call.required.contains(&name) {
+                    format!("&[{value}]")
+                } else {
+                    format!("{value}.as_slice()")
                 };
                 format!("({}, {value})", literal(Language::Rust, name))
             })
