@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-letter-for-an-offset-s-sign",
+  "input": {
+    "text": "1979-05-27T07:32:00x08:00"
+  },
+  "expect": {
+    "ok": null
+  }
+}
