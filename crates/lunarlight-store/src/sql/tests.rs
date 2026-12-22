@@ -120,10 +120,38 @@ fn no_value_is_printed_by_a_statement_or_an_answer() {
     let shown = "[Null, Integer([REDACTED]), Text([REDACTED]), Bytes([REDACTED])]";
     assert_eq!(
         format!("{:?}", Answer::rows(vec![params.clone()])),
-        format!("Answer {{ rows: [{shown}], changed: 0 }}")
+        format!("Answer {{ names: [], rows: [{shown}], changed: 0 }}")
+    );
+    // A column's name is the statement's and no value, and is shown.
+    assert_eq!(
+        format!("{:?}", Answer::named(["id"], vec![])),
+        "Answer { names: [\"id\"], rows: [], changed: 0 }"
     );
     assert_eq!(
         format!("{:?}", Statement::change("INSERT", params)),
         format!("Statement {{ sql: \"INSERT\", params: {shown}, answers: Changes }}")
     );
+}
+
+#[test]
+fn an_answer_of_rows_names_its_columns_where_the_database_reports_them() {
+    let rows = vec![vec![Value::Integer(7), Value::Text("a".to_owned())]];
+    let named = Answer::named(["id", "said"], rows.clone());
+    assert_eq!(named.names, ["id", "said"]);
+    assert_eq!((named.rows.clone(), named.changed), (rows.clone(), 0));
+    // Scripted with no names, it names none, and is another answer.
+    let bare = Answer::rows(rows.clone());
+    assert_eq!(bare.names, Vec::<String>::new());
+    assert_eq!((bare.rows.clone(), bare.changed), (rows, 0));
+    assert_ne!(named, bare);
+    // Two columns of one name are named twice.
+    let twice = Answer::named(vec!["id".to_owned(), "id".to_owned()], vec![]);
+    assert_eq!(twice.names, ["id", "id"]);
+    // A statement asked what it changed names none.
+    let changed = Answer::changed(3);
+    assert_eq!(changed.names, Vec::<String>::new());
+    assert_eq!(changed.rows, Vec::<Vec<Value>>::new());
+    assert_eq!(changed.changed, 3);
+    assert_eq!(Answer::default(), Answer::changed(0));
+    assert_eq!(Answer::first(vec![named.clone(), bare]), named);
 }

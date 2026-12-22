@@ -12,7 +12,8 @@
 //!   on what was read, with [`DynKv`] for the caller that needs it as a trait
 //!   object.
 //! - [`Sql`], a database that runs [`Statement`]s in one transaction and
-//!   gives an [`Answer`] to each, with [`DynSql`].
+//!   gives an [`Answer`] to each, its rows with the names of their columns
+//!   as the database reports them, with [`DynSql`].
 //! - [`SqlKv`], a [`Kv`] kept in one table of a [`Sql`] database, so that
 //!   every host with a database has a key-value store, and what stands on
 //!   one with it.

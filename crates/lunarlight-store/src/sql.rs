@@ -173,8 +173,24 @@ impl Dialect {
 /// A statement that was asked for rows has those and no count, and one that was
 /// asked what it changed has the count and no rows. The other half is empty
 /// whatever the database says, so no caller comes to lean on one that says more.
+///
+/// The rows come with the names of their columns, as the database reports
+/// them: what the statement called a column, with `AS` or without. So a
+/// caller reads a row by name whatever order the statement lists its
+/// columns in, a `*` among them.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Answer {
+    /// The name of each column of the rows, in the order of a row's
+    /// values, as the database reports it: `id` of `SELECT notes.id`, the
+    /// name `AS` gave, and for an expression with none whatever the
+    /// database calls it, which differs between them.
+    ///
+    /// Two columns of one name are named twice, as the database gives
+    /// them. A database that hands a row over by its names and not by its
+    /// places, as D1 does, names none for a statement that returned no
+    /// row, and hands over one column of each name. A statement asked
+    /// what it changed names none.
+    pub names: Vec<String>,
     /// The rows it returned.
     pub rows: Vec<Vec<Value>>,
     /// How many rows it changed itself. Those a trigger or a foreign key
@@ -183,16 +199,37 @@ pub struct Answer {
 }
 
 impl Answer {
-    /// The answer of a statement that returned `rows`.
+    /// The answer of a statement that returned `rows`, with no names: for
+    /// a test that scripts an answer its reader takes by the order of its
+    /// columns.
     #[must_use]
     pub const fn rows(rows: Vec<Vec<Value>>) -> Self {
-        Self { rows, changed: 0 }
+        Self {
+            names: Vec::new(),
+            rows,
+            changed: 0,
+        }
+    }
+
+    /// The answer of a statement that returned `rows`, whose columns the
+    /// database reports as `names`, in the order of a row's values.
+    #[must_use]
+    pub fn named<N: Into<String>>(
+        names: impl IntoIterator<Item = N>,
+        rows: Vec<Vec<Value>>,
+    ) -> Self {
+        Self {
+            names: names.into_iter().map(Into::into).collect(),
+            rows,
+            changed: 0,
+        }
     }
 
     /// The answer of a statement that changed `changed` rows.
     #[must_use]
     pub const fn changed(changed: u64) -> Self {
         Self {
+            names: Vec::new(),
             rows: Vec::new(),
             changed,
         }
