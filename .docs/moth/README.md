@@ -84,7 +84,7 @@ assert_eq!(response.body(), b"Buy milk");
 | [`lunarlight-moth-sql`](../../crates/lunarlight-moth-sql/README.md) | hand-written SQL with typed parameters, rows read into structs, pages, factories for tests, and migrations |
 | [`lunarlight-moth-queue`](../../crates/lunarlight-moth-queue/README.md) | queues of typed messages, tried again and set aside |
 | [`lunarlight-moth-workflow`](../../crates/lunarlight-moth-workflow/README.md) | work in steps that survives a restart |
-| [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md) | sessions, CSRF, bearer tokens, sign-in by password, OAuth and OpenID sign-in, passkeys |
+| [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md) | sessions, CSRF, bearer tokens, sign-in by password, OAuth and OpenID sign-in, passkeys, policies |
 | [`lunarlight-moth-otel`](../../crates/lunarlight-moth-otel/README.md) | a span per request and job, metrics, Prometheus |
 | [`lunarlight-moth-contract`](../../crates/lunarlight-moth-contract/README.md) | OpenAPI, typed clients, and a check against the released contract |
 | [`lunarlight-moth-cli`](../../crates/lunarlight-moth-cli/README.md) | the same application as a command-line program |
@@ -101,7 +101,7 @@ assert_eq!(response.body(), b"Buy milk");
   only where the application chose, and a file with its name and ranges.
 - [The hosts](hosts.md): tokio, Workers, Spin, Fastly and Lambda.
 - [Auth](auth.md): sessions, CSRF, bearer tokens, passwords, sign-in at
-  a provider and passkeys.
+  a provider, passkeys and policies.
 - [Queues](queues.md), [workflows](workflows.md) and [SQL](sql.md).
 - [From an ORM to SQL](from-an-orm.md): finding, filtering, relations,
   N+1, transactions, pages and factories, each as a statement.

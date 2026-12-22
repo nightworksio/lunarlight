@@ -11,6 +11,7 @@ OpenID Connect sign-in, and passkeys.
 | `Csrf` | a request that changes something comes from your own pages | `session`, `http` |
 | `Bearers` | bearer tokens made for a purpose under your keys, each held to its subject's sessions | `token`, `store` |
 | `Passwords` | sign-in by an address and a password, a reset and a verification by a link | `crypto`'s password hashes, `token`, `store`'s limits |
+| `Policy`, `Allowed` | who may do what to which thing, asked in a handler | `moth`'s extractors |
 | `Provider` | sign-in by OAuth and OpenID Connect, and a device's sign-in (RFC 8628) | `oauth`, `webhook`'s ID tokens |
 | `Passkeys` | registration and sign-in by passkey | `webauthn` |
 
@@ -26,6 +27,7 @@ extractors:
 | `Session` | the signed-in session; refused where there is none |
 | `MaybeSession` | a session where there is one, for a page anyone may see |
 | `SameOrigin` | a request that changes something and passed the CSRF check |
+| `Allowed<P>` | the policy `P`, asked for who the request is from |
 | `Callback` | the browser back from a provider |
 
 <!-- from: crates/lunarlight-moth-auth/src/app.rs -->
@@ -414,6 +416,93 @@ the time of an answer from saying what the answer does not.
 | `address` | 422 | the address is empty or longer than 254 bytes |
 | `no_token`, `token_expired` | 400 | a link's token opens nothing, or its time is up |
 | `accounts` | 503 | your accounts did not answer |
+
+## Policies
+
+A session says who a request is from. Whether that one may edit this
+note is a rule of yours, and a `Policy` is that rule in one place: an
+ability, who asks, and the thing it is asked of.
+
+<!-- from: crates/lunarlight-moth-auth/src/policy/tests.rs -->
+
+```rust
+/// A note is read by its owner and, where it is public, by anyone
+/// signed in; from anyone else it is hidden.
+struct ReadNote;
+
+impl Policy for ReadNote {
+    type Subject = Session;
+    type Resource = Note;
+
+    const ABILITY: &str = "note.read";
+
+    fn rules(session: &Session, note: &Note) -> Ruling {
+        Ruling::visible_if(note.public || note.owner == session.subject())
+    }
+}
+```
+
+A rule answers one of three `Ruling`s:
+
+| Ruling | Answered |
+|---|---|
+| `Allowed` | the handler goes on |
+| `Denied` | `403`, `forbidden`: they may know the thing is there |
+| `Hidden` | `404`, `not_found`: answered as a thing that is not there is |
+
+A handler names the policy it needs as an `Allowed` argument, which
+reads who asks from the session or the bearer token beside the request.
+It asks the policy of the thing once it has found it:
+
+<!-- from: crates/lunarlight-moth-auth/src/policy/tests.rs -->
+
+```rust
+.get("/read", |gate: Allowed<ReadNote>| async move {
+    let note = gate.found(Some(ADAS))?;
+    Ok::<_, AuthRefusal>(format!("read {}'s", note.owner))
+})
+```
+
+`found` takes what a lookup answered. A thing that is not there and a
+thing that is hidden are one refusal, the same to the byte, so the
+answer does not say what exists.
+
+`Policy::first` rules of the subject alone, before anything is looked
+up: an administrator may, a suspended account may not.
+
+<!-- from: crates/lunarlight-moth-auth/src/policy/tests.rs -->
+
+```rust
+fn first(session: &Session) -> Option<Ruling> {
+    match session.subject() {
+        "admin" => Some(Ruling::Allowed),
+        "suspended" => Some(Ruling::Denied),
+        "ghost" => Some(Ruling::Hidden),
+        _ => None,
+    }
+}
+```
+
+A policy is a plain function, so a test asks it with no application, no
+request and no store:
+
+<!-- from: crates/lunarlight-moth-auth/src/policy/tests.rs -->
+
+```rust
+// The rule itself, of a subject of the application's own.
+assert_eq!(Publish::rules(&3, "front"), Ruling::Allowed);
+assert_eq!(Publish::rules(&2, "front"), Ruling::Denied);
+assert_eq!(Publish::rules(&3, "back"), Ruling::Denied);
+assert_eq!(Publish::first(&0), None);
+// And as a handler asks it.
+let editor = Allowed::<Publish>::of(3).unwrap();
+assert_eq!(editor.on("front"), Ok(()));
+assert_eq!(editor.on("back"), Err(forbidden("note.publish")));
+```
+
+A policy's subject is a `Session`, a `Bearer`, a `MaybeSession` for a
+rule that takes a guest, or a type of your own that a handler makes
+with `Allowed::of`.
 
 ## What it promises
 
