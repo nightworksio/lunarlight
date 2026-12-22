@@ -1,0 +1,92 @@
+{
+  "component": "moth",
+  "case": "hosts/groups/middleware",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/staff/ada",
+        "headers": [
+          [
+            "x-staff",
+            "yes"
+          ],
+          [
+            "x-leave",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/staff/ada",
+        "headers": [
+          [
+            "x-leave",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/staff/ada",
+        "headers": [
+          [
+            "x-staff",
+            "yes"
+          ],
+          [
+            "x-leave",
+            "1"
+          ],
+          [
+            "x-closed",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/hello",
+        "headers": [
+          [
+            "x-leave",
+            "1"
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 409,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "on leave"
+      },
+      {
+        "status": 404,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "not_found"
+      },
+      {
+        "status": 410,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "closed"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "hello"
+      }
+    ]
+  }
+}
