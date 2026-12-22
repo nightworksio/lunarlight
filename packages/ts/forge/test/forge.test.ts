@@ -376,11 +376,11 @@ describe('an answer', () => {
             'gitlab',
             response(429, '{"message":"slow down"}', [['retry-after', '30']]),
         );
-        expect(limited.wait).toBe(30_000_000_000n);
+        expect(limited.retryAfter).toBe(30_000_000_000n);
         expect(limited.message).toBe(
             "the forge's rate limit was reached (429); it resets in 30s: slow down",
         );
-        expect(refusal('forgejo', response(429)).wait).toBeUndefined();
+        expect(refusal('forgejo', response(429)).retryAfter).toBeUndefined();
     });
 
     test("a GitHub refusal that names the rate limit is the rate limit's on a 403 alone", () => {

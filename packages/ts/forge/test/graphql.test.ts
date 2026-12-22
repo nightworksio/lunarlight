@@ -101,7 +101,7 @@ describe('a GraphQL answer', () => {
             [sent, ['x-ratelimit-remaining', '0'], ['x-ratelimit-reset', '1794175500']],
             primary,
         );
-        expect([limited.kind, limited.status, limited.wait, limited.said]).toEqual([
+        expect([limited.kind, limited.status, limited.retryAfter, limited.said]).toEqual([
             'rate_limited',
             200,
             300_000_000_000n,
@@ -109,14 +109,18 @@ describe('a GraphQL answer', () => {
         ]);
         // The type alone tells it, with no field to say when it resets.
         const bare = read('gitlab', [], '{"errors": [{"type": "RATE_LIMITED"}]}');
-        expect([bare.kind, bare.wait, bare.said]).toEqual(['rate_limited', undefined, undefined]);
+        expect([bare.kind, bare.retryAfter, bare.said]).toEqual([
+            'rate_limited',
+            undefined,
+            undefined,
+        ]);
         // GitHub's secondary limit says so in its message, in any case.
         const secondary = read(
             'github',
             [['retry-after', '60']],
             '{"errors": [{"message": "You have exceeded a secondary Rate Limit."}]}',
         );
-        expect([secondary.kind, secondary.wait]).toEqual(['rate_limited', 60_000_000_000n]);
+        expect([secondary.kind, secondary.retryAfter]).toEqual(['rate_limited', 60_000_000_000n]);
         const worded = '{"errors": [{"message": "secondary rate limit"}]}';
         expect(read('github', [], worded).kind).toBe('rate_limited');
         expect(read('gitlab', [], worded).kind).toBe('declined');

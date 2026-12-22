@@ -85,7 +85,11 @@ export function refused(forge: Forge, response: HttpResponse): ForgeError {
     const { status } = response;
     const said = saidIn(response);
     if (limited(forge, response, said)) {
-        return new ForgeError('rate_limited', { status, wait: rateLimitWait(response), said });
+        return new ForgeError('rate_limited', {
+            status,
+            retryAfter: rateLimitWait(response),
+            said,
+        });
     }
     let kind: Kind = 'answered';
     if (status === 401) {
@@ -127,7 +131,7 @@ export function tellsLimit(forge: Forge, said: string): boolean {
 export function limitedInBody(response: HttpResponse, text: string): ForgeError {
     return new ForgeError('rate_limited', {
         status: response.status,
-        wait: rateLimitWait(response),
+        retryAfter: rateLimitWait(response),
         said: kept(text),
     });
 }
