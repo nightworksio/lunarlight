@@ -8,6 +8,7 @@ import { Account, Person, type Weighed, weighed } from './account.ts';
 import type { Forge } from './forge.ts';
 import {
     atAny,
+    items,
     listed,
     maybe,
     maybeText,
@@ -113,6 +114,16 @@ export class Commit {
      */
     static one(forge: Forge, body: string): Commit {
         return Commit.read(forge, root(body));
+    }
+
+    /**
+     * The first commit `forge` listed, the newest, or nothing where it listed none: every commit
+     * of the page is read, so a page that is not commits is refused whichever of them is asked for.
+     *
+     * @internal
+     */
+    static newest(forge: Forge, body: string): Commit | undefined {
+        return items(root(body)).map((node) => Commit.read(forge, node))[0];
     }
 
     /** Its object id. */

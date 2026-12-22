@@ -172,6 +172,7 @@ const CALLS = [
     'issue',
     'pull',
     'commit',
+    'last_commit',
     'release',
     'open_issue',
     'open_pull',
@@ -599,6 +600,10 @@ function flow(asked: Repository, call: unknown, known: Known): Flow<unknown> {
             return asked.pull(number(value));
         case 'commit':
             return asked.commit(text(value));
+        case 'last_commit': {
+            const { reference, path } = fields(value, ['reference', 'path']);
+            return asked.lastCommit(text(reference), text(path));
+        }
         case 'release':
             return asked.release(text(value));
         case 'open_issue': {

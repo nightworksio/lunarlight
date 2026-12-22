@@ -800,4 +800,53 @@ describe('what is made and read of a pull request and a commit', () => {
             expect([author?.name(), author?.email()]).toEqual([name, email]);
         }
     });
+
+    test('the last commit that changed a path is asked as one page of one, the path held first', () => {
+        const asked = 'sha=feature%2Fx&path=state%2Fa+b.json';
+        const tail = 'stat=false&verification=false&files=false';
+        for (const [api, url] of [
+            [Api.github(), `https://api.github.com/repos/a/b/commits?per_page=1&${asked}`],
+            [
+                Api.gitlab(),
+                'https://gitlab.com/api/v4/projects/a%2Fb/repository/commits?per_page=1&ref_name=feature%2Fx&path=state%2Fa+b.json',
+            ],
+            [
+                Api.codeberg(),
+                `https://codeberg.org/api/v1/repos/a/b/commits?limit=1&${tail}&${asked}`,
+            ],
+        ] as const) {
+            const request = api.repository('a/b').lastCommit('feature/x', 'state/a b.json').start();
+            expect([request.method, request.url.expose()]).toEqual(['GET', url]);
+        }
+        const github = Api.github().repository('a/b');
+        for (const [reference, path, kind] of [
+            ['', 'a', 'bad_name'],
+            ['main', '', 'bad_path'],
+            ['main', 'a/../b', 'bad_path'],
+            ['', '', 'bad_path'],
+        ] as const) {
+            expect(
+                kindOf(() => github.lastCommit(reference, path)),
+                `${reference} ${path}`,
+            ).toBe(kind);
+        }
+    });
+
+    test('the last commit is the first listed, and nothing where none is', () => {
+        const commit = (id: string): string =>
+            JSON.stringify({ id, message: 'Fix', parent_ids: [], committer_name: 'Bob' });
+        const last = Api.gitlab().repository('acme/app').lastCommit('main', 'a');
+        const found = last.answer(response(200, `[${commit('new')},${commit('old')}]`));
+        expect(found.act === 'done' ? found.found?.sha() : undefined).toBe('new');
+        expect(found.act === 'done' ? found.found?.committer()?.name() : undefined).toBe('Bob');
+        expect(last.answer(response(200, '[]'))).toEqual({ act: 'done', found: undefined });
+        expect(last.answer(response(404, ''))).toEqual({ act: 'done', found: undefined });
+        for (const body of ['{}', commit('one'), `[${commit('new')},{"id":1}]`, '[1]']) {
+            expect(
+                kindOf(() => last.answer(response(200, body))),
+                body,
+            ).toBe('malformed');
+        }
+        expect(kindOf(() => last.answer(response(409, '{}')))).toBe('answered');
+    });
 });

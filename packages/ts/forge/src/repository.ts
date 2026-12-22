@@ -1,6 +1,6 @@
 // A repository on a forge, and the flows that read and write it.
 
-import type { HttpRequest } from '@nightworksio/lunarlight-http';
+import { type HttpRequest, percentForm } from '@nightworksio/lunarlight-http';
 
 import { type Alert, type AlertTool, githubAlerts } from './alert.ts';
 import type { Api, NewIssue, NewPull, NewRelease, PullEdit } from './api.ts';
@@ -12,6 +12,7 @@ import {
     Committing,
     ReadFile,
     checkedChange,
+    checkedPath,
     movedReference,
     pathSegments,
 } from './files.ts';
@@ -299,6 +300,29 @@ export class Repository {
             forgejo: `/git/commits/${named}`,
         }[this.forge()];
         return new Get(this.forge(), this.#get(tail), (on, body) => Commit.one(on, body));
+    }
+
+    /**
+     * The flow that reads the last commit reachable from `reference`, a branch, a tag or a commit,
+     * that changed `path`, a file or what lies below a directory: it, or nothing where none did, as
+     * where nothing is at the path. Its committer's time is when the path last changed there, which
+     * no read of a file or a tree says.
+     *
+     * One page of one commit is asked of the forge's listing of commits, so the forge walks the
+     * history and answers the newest alone.
+     *
+     * @throws {ForgeError} `bad_path` where `path` is not a file's path, and `bad_name` where
+     *   `reference` is empty or longer than is read
+     */
+    lastCommit(reference: string, path: string): Get<Commit> {
+        const named = percentForm(checkedPath(path));
+        const from = queried(reference);
+        const tail = {
+            github: `/commits?per_page=1&sha=${from}&path=${named}`,
+            gitlab: `/repository/commits?per_page=1&ref_name=${from}&path=${named}`,
+            forgejo: `/commits?limit=1&stat=false&verification=false&files=false&sha=${from}&path=${named}`,
+        }[this.forge()];
+        return new Get(this.forge(), this.#get(tail), (on, body) => Commit.newest(on, body));
     }
 
     /**
