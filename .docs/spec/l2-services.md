@@ -731,6 +731,13 @@ whose work is another service's requests and answers; the others are in
   `GRAPHQL_MOST_FIRST`, `GRAPHQL_MOST_NODES` and 100 GitLab members; a
   member the forge does not show is `None`, and a tag that points at no
   commit within one tag object is left out.
+- `texts` reads up to `MOST_TEXTS` files in one GraphQL query: GitHub
+  each by an expression of its own reference and path, GitLab all at one
+  reference of a project named by its path; Forgejo has none, which is
+  `unsupported`. A blob answered whole as text, its size a whole number
+  or the decimal text of one as Rust's `u64` reads it, is read; any other
+  is `None`, for the caller to read through REST. `vectors/forge/flow/`,
+  `request/`.
 - A refusal's error says what the forge said of it, where it said why,
   and an answer too long names the most bytes that were read of it; the
   vectors expect both, as `said` and `most_bytes`.
