@@ -316,6 +316,7 @@ async fn transactions_take_turns_on_the_connections_they_are_spread_over() {
     for _ in 0..3 {
         counted.extend(sql.transaction(count()).await.unwrap());
     }
-    let counts = [0, 1, 0].map(|count| Answer::rows(vec![vec![count.into()]]));
+    let counted: Vec<Vec<Vec<Value>>> = counted.into_iter().map(|answer| answer.rows).collect();
+    let counts = [0, 1, 0].map(|count| vec![vec![Value::from(count)]]);
     assert_eq!(counted, counts);
 }

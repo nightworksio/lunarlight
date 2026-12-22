@@ -186,10 +186,8 @@ async fn a_value_is_read_back_as_it_was_bound<S: Sql>(sql: &S) -> Result<(), Fai
         .map(|row| Statement::change(&insert, row.clone()));
     sql.transaction(inserts.collect()).await?;
     let read = query("SELECT id, n, t, b FROM lunarlight_conformance ORDER BY id");
-    ensure(
-        sql.transaction(vec![read]).await? == [Answer::rows(rows)],
-        "a row has another value than was bound",
-    )
+    let read = Answer::first(sql.transaction(vec![read]).await?);
+    ensure(read.rows == rows, "a row has another value than was bound")
 }
 
 /// A fraction is no [`Value`], so a column of one is refused, and what was
@@ -223,8 +221,10 @@ async fn a_parameter_is_the_one_its_number_names<S: Sql>(sql: &S) -> Result<(), 
             read,
         ])
         .await?;
+    let read = answers.get(1).map(|answer| answer.rows.as_slice());
+    let bound: [Vec<Value>; 1] = [vec![9.into(), 7.into(), 9.into()]];
     ensure(
-        answers.get(1) == Some(&Answer::rows(vec![vec![9.into(), 7.into(), 9.into()]])),
+        read == Some(bound.as_slice()),
         "a parameter took another value than the one at its number",
     )
 }
@@ -254,9 +254,13 @@ async fn a_statement_answers_what_it_was_asked<S: Sql>(sql: &S) -> Result<(), Fa
         Answer::rows(vec![]),
     ];
     let answered = sql.transaction(statements).await?;
+    // Its rows and its count: what it names its columns is a case of its
+    // own.
     let wrong = (1..)
         .zip(answered.iter().zip(&answers))
-        .find(|(_, (answered, answer))| answered != answer);
+        .find(|(_, (answered, answer))| {
+            answered.rows != answer.rows || answered.changed != answer.changed
+        });
     if let Some((place, _)) = wrong {
         let why = format!("statement {place} did not answer its rows alone or its count alone");
         return Err(Failure::new(why));

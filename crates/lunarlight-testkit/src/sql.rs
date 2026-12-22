@@ -174,9 +174,11 @@ mod tests {
 
     #[test]
     fn a_statement_is_answered_the_half_it_asked_for() {
-        let both = || Answer {
-            rows: vec![vec![7.into()]],
-            changed: 1,
+        // What no database answers: rows and a count at once.
+        let both = || {
+            let mut both = Answer::rows(vec![vec![7.into()]]);
+            both.changed = 1;
+            both
         };
         let sql = ScriptedSql::new(Dialect::Sqlite).answering([(READ, both()), (WRITE, both())]);
         assert_eq!(
