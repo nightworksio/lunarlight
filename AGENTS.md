@@ -13,7 +13,8 @@ an internal note in `.planning/internal/`, which git ignores.
 
 ## The rules you cannot break
 
-1. **No component depends on one in its own or a higher layer** (SPEC §2.2).
+1. **No component depends on one placed at or above it**: a higher layer,
+   or its own layer at its own rank or a higher one (SPEC §2.2).
    `lunarlight-arch` fails the build if one does.
 2. **No runtime in a core crate.** Every core crate builds for
    `wasm32-unknown-unknown` and `wasm32-wasip2`. No tokio, no async-trait.
