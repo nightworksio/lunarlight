@@ -2,7 +2,7 @@ import { isSecret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { Redactor } from '../src/index.ts';
-import { type Keys, isAccount, listed, meansOtherwise, position } from '../src/keys.ts';
+import { type Keys, isAccount, isCount, listed, meansOtherwise, position } from '../src/keys.ts';
 
 function entry(keys: Keys, key: string): string | undefined {
     const entries = listed(keys);
@@ -165,6 +165,19 @@ test('the password of an account is one whatever it looks like', () => {
     for (const key of ['pass', 'tests_pass', 'db__pass', 'db_passes', 'db', 'mydbxxxx']) {
         expect(isAccount(key), key).toBe(false);
     }
+});
+
+test('a count under pass is no credential from zero up, and never under an account', () => {
+    // Zero is the least a count is, so it is kept, and anything below it is no count.
+    for (const number of [0, -0, 1e-7, 2.5e3, 1e21]) {
+        expect(isCount('pass', number), String(number)).toBe(true);
+    }
+    for (const number of [-1e-7, -1, Number.NEGATIVE_INFINITY]) {
+        expect(isCount('pass', number), String(number)).toBe(false);
+    }
+    expect(isCount('tests_pass', 0)).toBe(true);
+    expect(isCount('DB_PASS', 0)).toBe(false);
+    expect(isCount('pwd', 0)).toBe(false);
 });
 
 test('what is under a word of the settings goes, whatever it says', () => {
