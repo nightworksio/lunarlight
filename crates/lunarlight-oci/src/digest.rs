@@ -50,7 +50,7 @@ impl Algorithm {
 
     /// The value of `bytes`, in lower-case hexadecimal.
     fn hex(self, bytes: &[u8]) -> String {
-        base16ct::lower::encode_string(&self.hash().digest(bytes))
+        lunarlight_encoding::encode_hex(&self.hash().digest(bytes))
     }
 }
 

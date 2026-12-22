@@ -1173,10 +1173,10 @@ dependencies = [
 name = "lunarlight-oci"
 version = "0.0.0"
 dependencies = [
- "base16ct",
  "jiff",
  "lunarlight-clock",
  "lunarlight-crypto",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-secret",

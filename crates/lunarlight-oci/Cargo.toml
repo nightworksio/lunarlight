@@ -15,13 +15,13 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# A digest is written in lower-case hexadecimal.
-base16ct.workspace = true
 # When a token ends, by the clock the session is given.
 jiff.workspace = true
 lunarlight-clock.workspace = true
 # The SHA-256 and SHA-512 a registry addresses content by.
 lunarlight-crypto.workspace = true
+# A digest is written in lower-case hexadecimal.
+lunarlight-encoding.workspace = true
 lunarlight-http.workspace = true
 # A manifest, a tag listing and a token service's answer read through serde,
 # each struct from an object alone.
