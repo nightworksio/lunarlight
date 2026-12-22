@@ -954,6 +954,7 @@ dependencies = [
  "lunarlight-socket",
  "lunarlight-sse",
  "lunarlight-statement",
+ "lunarlight-tar",
  "lunarlight-testkit",
  "lunarlight-token",
  "lunarlight-units",
@@ -1299,6 +1300,13 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-xml",
  "serde",
+]
+
+[[package]]
+name = "lunarlight-tar"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-glob",
 ]
 
 [[package]]

@@ -1,0 +1,14 @@
+# What a tar archive is written with, for the tar target:
+# cargo +nightly fuzz run --fuzz-dir fuzz tar_read -- -dict=fuzz/tar.dict
+"ustar\x0000"
+"ustar  \x00"
+"path="
+"size="
+"GNU.sparse."
+"././@LongLink"
+"../"
+"./"
+"/"
+"\\"
+"\x0a"
+"\x80"

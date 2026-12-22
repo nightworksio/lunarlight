@@ -75,6 +75,9 @@ lunarlight-signature = { path = "../crates/lunarlight-signature" }
 lunarlight-socket = { path = "../crates/lunarlight-socket" }
 lunarlight-sse = { path = "../crates/lunarlight-sse" }
 lunarlight-statement = { path = "../crates/lunarlight-statement" }
+# An archive read from any bytes, and one written from entries, changed
+# and read again.
+lunarlight-tar = { path = "../crates/lunarlight-tar" }
 # The fakes every test draws and tells the time with: a source of the bytes
 # it is handed, which the gateway targets fill with the fuzzer's own, a
 # clock that stands still, and ports that sign and seal without
@@ -724,6 +727,17 @@ bench = false
 [[bin]]
 name = "jsonld_read"
 path = "fuzz_targets/jsonld_read.rs"
+test = false
+doc = false
+bench = false
+
+# `tar`'s reading of any bytes as an archive within the default limits and
+# small ones, every path below its directory and every bound held, and of
+# entries written as an archive, read as themselves and, changed, as any
+# bytes.
+[[bin]]
+name = "tar_read"
+path = "fuzz_targets/tar_read.rs"
 test = false
 doc = false
 bench = false
