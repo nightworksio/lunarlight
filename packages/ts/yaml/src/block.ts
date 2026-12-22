@@ -2,8 +2,8 @@
 // edit writes it.
 //
 // An author who wrote a value as a block, a `|` or a `>` and its lines below it, chose to read it as
-// lines, so a new text is written the same way: at the column the block's lines stood at, with its
-// line ends, and with the comment after its mark where it has one.
+// lines, so a new text is written the same way: at the column the block's lines stood at, with the
+// line end that follows it, and with the comment after its mark where it has one.
 //
 // The chomping indicator is the one that says how the new text ends: `-` for no line end, none for
 // one, `+` for more. The indentation indicator the block was written with is kept. One is written
@@ -38,7 +38,8 @@ const INDICATORS = '+-123456789';
 /**
  * Where the characters from the target's start to its block's last line end, and the block that
  * takes their place, or nothing where a block cannot hold `value` there. `mark` is where the
- * block's `|` or `>` is, `holder` the column of what holds it, and `ending` the text's line end.
+ * block's `|` or `>` is, `holder` the column of what holds it, and `ending` the text's line end,
+ * which the block is written with where no line end follows it.
  */
 export function block(
     chars: readonly string[],
@@ -76,15 +77,26 @@ export function block(
         return undefined;
     }
     const kept = chomping(breaks, lines.length);
+    // The block's line ends are of the kind that follows it, so the last of them meets it as two: a
+    // `\r` written before a `\n` would read as one line end with it, and lose a line the text keeps.
+    const after = followed(chars, end) ?? ending;
     let written = `${folded ? '>' : '|'}${indent ?? ''}${kept}${chars.slice(header, line).join('')}`;
-    written += indented(folded ? unfolded(lines) : lines, column, ending);
+    written += indented(folded ? unfolded(lines) : lines, column, after);
     // The line end after the block's last line is the text's own, and is the text's last break; a
     // block of no lines has none of its own. At the end of the text, a reader counts the line end
     // the block's last line does not have, but not an empty line after it: the line end that would
     // follow the block, and end the last of them, is written.
     const extra = lines.length === 0 ? breaks : Math.max(0, breaks - 1);
-    written += ending.repeat(extra + (end === chars.length && extra > 0 ? 1 : 0));
+    written += after.repeat(extra + (end === chars.length && extra > 0 ? 1 : 0));
     return [end, written];
+}
+
+/** The line end at `end`, which follows the block's last line, or nothing at the end of the text. */
+function followed(chars: readonly string[], end: number): string | undefined {
+    if (chars[end] === '\r') {
+        return chars[end + 1] === '\n' ? '\r\n' : '\r';
+    }
+    return chars[end] === '\n' ? '\n' : undefined;
 }
 
 /** The lines a folded block reads `lines` from: an empty line more between two that it would join. */

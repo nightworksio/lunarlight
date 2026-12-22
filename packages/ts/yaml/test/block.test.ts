@@ -20,6 +20,18 @@ function written(text: string, path: string, value: string): string {
 }
 
 describe('a text set over a literal block', () => {
+    test('has the line ends that follow the block', () => {
+        // The text's first line ends in a lone `\r`, and the block's in `\n`: a `\r` written last
+        // would read as one line end with that `\n`.
+        expect(written('\r  <: |\n', '<', 'x\n\n')).toBe('\r  <: |+\n    x\n\n');
+        expect(written('\r  <: |\n', '<', '\n x\ty\n\nz\nw\n\n')).toBe(
+            '\r  <: |2+\n\n     x\ty\n\n    z\n    w\n\n',
+        );
+        expect(written('a: |\r  x\r\nb: 1\n', 'a', 'y\n\n')).toBe('a: |+\r\n  y\r\n\r\nb: 1\n');
+        expect(written('a: |\n  x\rb: 1\n', 'a', 'y\n\n')).toBe('a: |+\r  y\r\rb: 1\n');
+        expect(written('a: 1\r\nb: |\n  x', 'b', 'y\n\n')).toBe('a: 1\r\nb: |+\r\n  y\r\n\r\n');
+    });
+
     test('stays one at its column', () => {
         expect(written('title: |\n    a\n    b\nx: y\n', 'title', 'c\nd\n')).toBe(
             'title: |\n    c\n    d\nx: y\n',
