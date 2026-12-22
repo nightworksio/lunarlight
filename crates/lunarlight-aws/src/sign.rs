@@ -306,9 +306,11 @@ impl Signer {
     /// # Errors
     ///
     /// [`Error::Url`] when the request's URL is not one of a host over HTTP
-    /// or HTTPS, and [`Error::Misdirected`] when the key, its id or the
-    /// session token is bound to hosts and the URL's is not one of them, as
-    /// [`misdirected`](Self::misdirected) tells it.
+    /// or HTTPS, or is one a client would not send as it is written: with a
+    /// tab or a newline, a space or a control at an end, or its host after
+    /// anything but `//`, and [`Error::Misdirected`] when the key, its id
+    /// or the session token is bound to hosts and the URL's is not one of
+    /// them, as [`misdirected`](Self::misdirected) tells it.
     pub fn sign(&self, request: Request, now: Timestamp) -> Result<Request, Error> {
         self.signed(request, now, Keys::Used)
     }
@@ -392,8 +394,10 @@ impl Signer {
     /// # Errors
     ///
     /// [`Error::Url`] when the request's URL is not one of a host over HTTP
-    /// or HTTPS, or has a fragment, after which no query can be added, and
-    /// [`Error::Misdirected`] as [`sign`](Self::sign) refuses one.
+    /// or HTTPS, is one a client would not send as it is written, as
+    /// [`sign`](Self::sign) refuses one, or has a fragment, after which no
+    /// query can be added, and [`Error::Misdirected`] as
+    /// [`sign`](Self::sign) refuses one.
     pub fn presign(
         &self,
         request: Request,
