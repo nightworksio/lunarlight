@@ -53,6 +53,11 @@ answers it writes.
 - `Passkeys`: registration and sign-in by passkey through
   `lunarlight-webauthn`, each ceremony kept in the store and answered
   once.
+- `Policy`: who may do what to which thing, a rule of the
+  application's in one place, which a test asks with no request. A
+  handler names the policy it needs as an `Allowed` argument and
+  asks it of the thing it found: one denied is `403`, and one hidden
+  is `404`, answered as a thing that is not there is.
 - `AuthRefusal`: every refusal, its own kind with its own status,
   handed to the core as a `lunarlight_moth::FeatureRefusal` and
   answered through the application's pipeline as each of the core's
@@ -76,8 +81,8 @@ puts what each request it routes carries beside it, on every host alike.
 
 A handler takes it by the extractors here: a `Session`, a
 `MaybeSession` for a page anyone may see, a `Bearer`, `SameOrigin`
-for a request that changes something, and a `Callback` for the browser
-that comes back from a provider.
+for a request that changes something, an `Allowed` policy, and a
+`Callback` for the browser that comes back from a provider.
 
 A request that carries what was refused is answered with the refusal in
 the handler's place, and a `Bearer` or a `Session` of an application

@@ -47,6 +47,12 @@ pub(crate) fn every() -> Vec<AuthRefusal> {
         AuthRefusal::NoToken,
         AuthRefusal::TokenExpired,
         AuthRefusal::Accounts,
+        AuthRefusal::Forbidden {
+            ability: "note.edit",
+        },
+        AuthRefusal::NotFound {
+            hidden: Some("note.read"),
+        },
         AuthRefusal::Store {
             failed: FailedKind::Unavailable,
         },
@@ -164,6 +170,12 @@ const EXPECTED: &[(&str, u16, &str)] = &[
     ),
     ("accounts", 503, "the application's accounts did not answer"),
     (
+        "forbidden",
+        403,
+        "the request asks for what its sender may not do",
+    ),
+    ("not_found", 404, "what the request asks for is not there"),
+    (
         "store",
         503,
         "the store the application keeps sign-ins in did not answer",
@@ -205,6 +217,7 @@ fn a_refusal_names_the_cause_its_component_gave_for_the_log_alone() {
             ("exchange", "refused"),
             ("id_token", "wrong_nonce"),
             ("passkey", "challenge"),
+            ("forbidden", "note.edit"),
             ("store", "unavailable"),
             ("setting", "session's cookie"),
         ]
@@ -410,4 +423,37 @@ fn a_refusal_of_a_password_or_a_link_says_what_it_means_for_who_asked() {
         AuthRefusal::TokenExpired.explanation()[2],
         "Ask for a new link, and follow it sooner."
     );
+}
+
+#[test]
+fn a_thing_hidden_is_answered_and_logged_as_a_thing_that_is_not_there() {
+    let hidden = AuthRefusal::NotFound {
+        hidden: Some("note.read"),
+    };
+    let missing = AuthRefusal::NotFound { hidden: None };
+    assert_ne!(hidden, missing);
+    assert_eq!(hidden.cause(), None);
+    assert_eq!(format!("{hidden:?}"), format!("{missing:?}"));
+    assert_eq!(hidden.to_string(), missing.to_string());
+    assert_eq!(hidden.explanation(), missing.explanation());
+    let hid = crate::testing::answered(hidden.clone());
+    let missed = crate::testing::answered(missing.clone());
+    assert_eq!(hid.status().as_u16(), 404);
+    assert_eq!((hid.status(), hid.body()), (missed.status(), missed.body()));
+    assert_eq!(hid.headers(), missed.headers());
+    let body = String::from_utf8(hid.body().clone()).unwrap();
+    assert!(!body.contains("note.read"), "{body}");
+    // The core is handed the same sentence and no cause for either.
+    let (hid, missed) = (FeatureRefusal::from(hidden), FeatureRefusal::from(missing));
+    assert_eq!(hid.to_string(), missed.to_string());
+    assert_eq!((hid.cause(), missed.cause()), (None, None));
+    // A thing denied names its ability for the log, and not in its answer.
+    let denied = AuthRefusal::Forbidden {
+        ability: "note.edit",
+    };
+    assert_eq!(denied.cause(), Some("note.edit"));
+    let answered = crate::testing::answered(denied);
+    assert_eq!(answered.status().as_u16(), 403);
+    let body = String::from_utf8(answered.body().clone()).unwrap();
+    assert!(!body.contains("note.edit"), "{body}");
 }

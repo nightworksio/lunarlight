@@ -138,6 +138,20 @@ pub enum AuthRefusal {
     TokenExpired,
     /// The application's accounts did not answer. `503`.
     Accounts,
+    /// A policy of the application's denies who asks what the request
+    /// asks for. `403`.
+    Forbidden {
+        /// The ability the policy rules of, as the application names it.
+        ability: &'static str,
+    },
+    /// What the request asks for is not there, or a policy of the
+    /// application's hides it from who asks. The two are answered and
+    /// logged as one, so that neither says which it was. `404`.
+    NotFound {
+        /// The ability of the policy that hid it, where one did: for the
+        /// application's own reading, and in no answer and no log line.
+        hidden: Option<&'static str>,
+    },
     /// The store the application keeps sign-ins in did not answer: its
     /// sessions, its sign-ins' flows, its devices' and its passkeys'
     /// ceremonies. `503`.
@@ -191,6 +205,8 @@ impl AuthRefusal {
             Self::NoToken => "no_token",
             Self::TokenExpired => "token_expired",
             Self::Accounts => "accounts",
+            Self::Forbidden { .. } => "forbidden",
+            Self::NotFound { .. } => "not_found",
             Self::Store { .. } => "store",
             Self::Unrandom => "unrandom",
             Self::Setting { .. } => "setting",
@@ -210,9 +226,12 @@ impl AuthRefusal {
             | Self::IdToken { .. }
             | Self::Passkey { .. }
             | Self::Credentials => StatusCode::UNAUTHORIZED,
-            Self::CrossOrigin | Self::CsrfToken | Self::Denied { .. } | Self::Unverified => {
-                StatusCode::FORBIDDEN
-            }
+            Self::CrossOrigin
+            | Self::CsrfToken
+            | Self::Denied { .. }
+            | Self::Unverified
+            | Self::Forbidden { .. } => StatusCode::FORBIDDEN,
+            Self::NotFound { .. } => StatusCode::NOT_FOUND,
             Self::NoFlow
             | Self::FlowExpired
             | Self::State
@@ -293,6 +312,8 @@ impl AuthRefusal {
             Self::NoToken => "The link's token opens nothing.",
             Self::TokenExpired => "The link was made too long ago.",
             Self::Accounts => "The application could not reach its accounts.",
+            Self::Forbidden { .. } => "The request asks for something its sender may not do.",
+            Self::NotFound { .. } => "What the request asks for is not there.",
             Self::Store { .. } => "The application could not reach the store it keeps sign-ins in.",
             Self::Unrandom => "The application could not draw a random value.",
             Self::Setting { .. } => "The application is not set up to answer this.",
@@ -315,6 +336,8 @@ impl AuthRefusal {
             | Self::NoToken
             | Self::TokenExpired
             | Self::Accounts
+            | Self::Forbidden { .. }
+            | Self::NotFound { .. }
             | Self::Store { .. }
             | Self::Unrandom => UNDONE,
             Self::NoSession
@@ -369,6 +392,8 @@ impl AuthRefusal {
             Self::NoToken => "Ask for a new link, and follow that one.",
             Self::TokenExpired => "Ask for a new link, and follow it sooner.",
             Self::Accounts | Self::Store { .. } | Self::Unrandom => "Try again later.",
+            Self::Forbidden { .. } => "Ask whoever runs the application for the right to do it.",
+            Self::NotFound { .. } => "Check the address, and send the request again.",
             Self::Setting { .. } => "Report it to whoever runs the application.",
         }
     }
@@ -376,8 +401,10 @@ impl AuthRefusal {
     /// The reason of the component that refused, by its own name, for the
     /// application's log and never for the person: the token's kind, the
     /// OAuth reason, the ID token's refusal, the passkey's kind, the side
-    /// the store failed on, or the setting. None for a refusal of this
-    /// crate's own.
+    /// the store failed on, the setting, or the ability a policy denied.
+    /// None for a refusal of this crate's own, and for a thing a policy
+    /// hid: an application may show a problem's detail, and that of a
+    /// thing hidden is the one of a thing that is not there.
     #[must_use]
     pub const fn cause(&self) -> Option<&'static str> {
         match self {
@@ -387,6 +414,7 @@ impl AuthRefusal {
             Self::Passkey { reason } => Some(reason.name()),
             Self::Store { failed } => Some(failed.name()),
             Self::Setting { what } => Some(*what),
+            Self::Forbidden { ability } => Some(*ability),
             _ => None,
         }
     }
@@ -426,6 +454,8 @@ impl fmt::Display for AuthRefusal {
             Self::NoToken => "the link's token names nothing that is kept",
             Self::TokenExpired => "the link's token was made longer ago than it lasts",
             Self::Accounts => "the application's accounts did not answer",
+            Self::Forbidden { .. } => "the request asks for what its sender may not do",
+            Self::NotFound { .. } => "what the request asks for is not there",
             Self::Store { .. } => "the store the application keeps sign-ins in did not answer",
             Self::Unrandom => "the host gave no random bytes",
             Self::Setting { what } => {
