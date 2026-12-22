@@ -45,6 +45,7 @@ use lunarlight_json::{
 use crate::carrier::Carrier;
 use crate::contract::{Contract, DEFS};
 use crate::error::{Error, Kind};
+use crate::media::{EVENTS, FILE, JSON, PROBLEM, STREAMED};
 use crate::moved::{moved, tree};
 use crate::operation::{Carried, Form, Held, Method, Operation, Query, Success};
 use crate::typed::Types;
@@ -62,27 +63,12 @@ const DIALECT: &str = "https://json-schema.org/draft/2020-12/schema";
 /// Where the document names a type: its components' schemas.
 const COMPONENTS: &str = "#/components/schemas/";
 
-/// The media type of every body.
-const JSON: &str = "application/json";
-
-/// The media type of a stream of server-sent events.
-const EVENTS: &str = "text/event-stream";
-
-/// The media type of a file of any content type.
-const FILE: &str = "application/octet-stream";
-
-/// The extension of a file's media type that says a client streams it.
-const STREAMED: &str = "x-streamed";
-
 /// The name of the one scheme of security a document writes, the
 /// contract's credential.
 const SCHEME: &str = "credential";
 
 /// The member of a problem that names its code.
 const CODE: &str = "code";
-
-/// The media type of every error's answer.
-const PROBLEM: &str = "application/problem+json";
 
 /// The status a body that is off its type is answered with, as the key of
 /// its response.

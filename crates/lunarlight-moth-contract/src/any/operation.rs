@@ -12,24 +12,10 @@ use super::skipped::Reason;
 use super::{Found, Guard, Reader, token};
 use crate::carrier::Carrier;
 use crate::error::{Error, Kind};
+use crate::media::{EVENTS, FILE, JSON, PROBLEM, STREAMED};
 use crate::openapi::{UNPROCESSABLE, unread};
 use crate::operation::{Carried, Form, Held, Operation, Query, Success};
 use crate::valid::{ERRORS, ERRORS_CUT, POINTER, REASON};
-
-/// The media type of a body and an answer read as a type.
-const JSON: &str = "application/json";
-
-/// The media type of a stream of server-sent events.
-const EVENTS: &str = "text/event-stream";
-
-/// The media type of a file.
-const FILE: &str = "application/octet-stream";
-
-/// The media type of an error's answer.
-const PROBLEM: &str = "application/problem+json";
-
-/// The extension of a file's media type that says a client streams it.
-const STREAMED: &str = "x-streamed";
 
 /// What a schema says of a file and no more, beside that it is a string:
 /// how its bytes are written.

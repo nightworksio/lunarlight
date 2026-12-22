@@ -11,6 +11,7 @@ use lunarlight_schema::{Model, Schema};
 use crate::carrier::{Carrier, token};
 use crate::error::{Error, Kind};
 use crate::keyword::identifiers;
+use crate::media::{EVENTS, JSON};
 use crate::operation::{Method, Operation, Refusal, Success, folded, shape};
 use crate::typed::Types;
 
@@ -361,8 +362,7 @@ fn model(types: &[(String, String)]) -> Result<Model, Error> {
 /// answers in a form of its own and `OpenAPI` would read back so.
 fn filed(media: &str) -> bool {
     let halves = media.split_once('/');
-    halves.is_some_and(|(kind, sub)| token(kind) && token(sub))
-        && !matches!(media, "application/json" | "text/event-stream")
+    halves.is_some_and(|(kind, sub)| token(kind) && token(sub)) && ![JSON, EVENTS].contains(&media)
 }
 
 /// The name of the type a place in the document of every type is within,
