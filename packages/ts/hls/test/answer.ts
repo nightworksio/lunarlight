@@ -6,7 +6,8 @@
 // Every text a rewrite writes is read back, and its addresses are those the case replaced, in
 // their places, as the Rust runner holds them.
 
-import { fromBase64, hex, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { fromBase64, hex } from '@nightworksio/lunarlight-encoding';
 
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import { Limits, Options, type Playlist, Value, Variables, read } from '../src/index.ts';

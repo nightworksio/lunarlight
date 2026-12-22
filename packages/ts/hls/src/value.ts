@@ -5,7 +5,8 @@
 // a value is kept as it is written, and read as a type only when the caller, who knows the
 // attribute, asks for that type.
 
-import { MOST_U64, byteLength, cut, fromHex } from '@nightworksio/lunarlight-bytes';
+import { MOST_U64, byteLength, cut } from '@nightworksio/lunarlight-bytes';
+import { fromHex } from '@nightworksio/lunarlight-encoding';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 /** The most digits a decimal integer has (RFC 8216 §4.2): 2⁶⁴ − 1 has 20. */
