@@ -32,6 +32,9 @@
 //!   holds where a call is made, each found without a scan of every fact.
 //!   [`Facts::around`] names the declarations around a fact, from the
 //!   innermost out.
+//! - [`Facts::directives`]: what each directive of a tool in the comments
+//!   covers, `// lint-ignore-next-line` or a region from a disable to its
+//!   enable, and the [`Fact`] it is on. One that covers nothing says so.
 //! - One module per parser, each behind a feature of the same name: [`php`],
 //!   [`rust`], [`script`] for TypeScript, JavaScript and Vue, and [`blade`]
 //!   for Laravel's templates, whose PHP the PHP parser reads. The HTML of a
@@ -62,6 +65,7 @@ mod bind;
 #[cfg(feature = "blade")]
 pub mod blade;
 mod comment;
+mod directive;
 mod facts;
 mod location;
 mod lookup;
@@ -84,12 +88,14 @@ mod testing;
 mod value;
 
 pub use comment::{Comment, CommentKind};
+pub use directive::{Directed, Fact};
 pub use facts::{
     Argument, Attribute, Binding, Call, CallKind, Declaration, DeclarationKind, Error, Exit,
     ExitKind, Facts, Import, ImportKind, Literal, Parameter, Parent, ParentKind, Position, Step,
 };
 pub use location::{Lines, Location};
 pub use lookup::Lookup;
+pub use lunarlight_directive::{Covers, Directive, Form, Nothing};
 
 /// How many joined values and choices a value is taken apart inside. Each
 /// one is a step down the stack, and the code people write stays well below

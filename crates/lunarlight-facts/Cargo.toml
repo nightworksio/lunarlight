@@ -26,6 +26,9 @@ rust = ["dep:proc-macro2", "dep:syn"]
 script = ["dep:oxc_allocator", "dep:oxc_ast", "dep:oxc_ast_visit", "dep:oxc_parser", "dep:oxc_span", "dep:oxc_str"]
 
 [dependencies]
+# What each directive of a tool in the comments covers, in lines, which
+# `Facts::directives` puts on a fact.
+lunarlight-directive.workspace = true
 # The line and the column of a location, counted as every component counts
 # them.
 lunarlight-lines.workspace = true
