@@ -138,7 +138,7 @@ fn kind(method: &Item) -> Method {
 
 /// The inputs of a function, each its tokens, split at the commas of their
 /// own level. A comma at the end opens no input.
-fn split(inputs: &[TokenTree]) -> Vec<Vec<TokenTree>> {
+pub(super) fn split(inputs: &[TokenTree]) -> Vec<Vec<TokenTree>> {
     let mut split = vec![Vec::new()];
     let mut depth = 0_usize;
     for tree in inputs {
@@ -162,7 +162,7 @@ fn split(inputs: &[TokenTree]) -> Vec<Vec<TokenTree>> {
 }
 
 /// The type of an input, written after its first `:`.
-fn after_colon(input: &[TokenTree]) -> Vec<String> {
+pub(super) fn after_colon(input: &[TokenTree]) -> Vec<String> {
     let at = input
         .iter()
         .position(|tree| is_punct(Some(tree), ':'))
@@ -172,7 +172,7 @@ fn after_colon(input: &[TokenTree]) -> Vec<String> {
 
 /// The type a function answers, written between its `->` and its body or
 /// its `;`.
-fn answered(method: &Item) -> Vec<String> {
+pub(super) fn answered(method: &Item) -> Vec<String> {
     let words = written(&method.tokens);
     let start = words
         .windows(2)
