@@ -249,9 +249,6 @@ pub use refusal::Refusal;
 pub use request::{Request, WithBody};
 pub use response::Response;
 pub use service_answer::ServiceAnswer;
-/// The name of [`ServiceAnswer`] a client spells it by.
-#[doc(hidden)]
-pub use service_answer::ServiceAnswer as Answered;
 pub use session::{Session, SessionError, SessionKind, Signed};
 pub use target::{Target, TargetError, TargetKind};
 pub use template::{FillError, PathTemplate, TemplateError, encode_segment, is_segment_value};
