@@ -4,6 +4,7 @@ use crate::table::{self, CASSETTE, PROBLEM, RUNTIMES, TABLE, TESTKIT};
 
 mod framework;
 mod moth;
+mod ranks;
 
 /// The real table's crates, with no edge between them.
 fn placed() -> Workspace {
@@ -499,7 +500,7 @@ fn each_violation_of_the_layers_names_its_crates_and_the_fix() {
                 from: from(),
                 to: to(),
             },
-            "lunarlight-a depends on lunarlight-b, which is in its own layer; move what they share into a lower layer",
+            "lunarlight-a depends on lunarlight-b, which is in its own layer and at no lower rank; move what they share lower, or give lunarlight-a the rank above the one lunarlight-b has",
         ),
         (
             Violation::Adapter {
