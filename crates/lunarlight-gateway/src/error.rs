@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::Credential;
+use lunarlight_http::{Answered, Credential};
 use lunarlight_secret::withheld::Quoted;
 
 /// Why a frame was not read, a frame not sent, or a session stopped.
@@ -125,9 +125,9 @@ pub struct Error {
     reason: Reason,
     at: Option<usize>,
     code: Option<u16>,
-    status: Option<u16>,
-    said: Option<Quoted>,
-    wait: Option<Duration>,
+    /// The status and the word of a refusal, and the wait of a send
+    /// refused, as every client of a service holds them.
+    answered: Answered,
 }
 
 impl Error {
@@ -137,9 +137,7 @@ impl Error {
             reason,
             at: None,
             code: None,
-            status: None,
-            said: None,
-            wait: None,
+            answered: Answered::NONE,
         }
     }
 
@@ -163,8 +161,7 @@ impl Error {
     /// where it named it.
     pub(crate) fn refused(status: u16, said: Option<&str>) -> Self {
         Self {
-            status: Some(status),
-            said: said.map(Quoted::new),
+            answered: Answered::of(status).saying(said.map(Quoted::new)),
             ..Self::new(Reason::Refused)
         }
     }
@@ -173,7 +170,7 @@ impl Error {
     /// `wait`.
     pub(crate) fn limited(wait: Duration) -> Self {
         Self {
-            wait: Some(wait),
+            answered: Answered::NONE.waiting(Some(wait)),
             ..Self::new(Reason::Limited)
         }
     }
@@ -206,21 +203,21 @@ impl Error {
     /// The status the platform answered with, for [`Reason::Refused`].
     #[must_use]
     pub const fn status(&self) -> Option<u16> {
-        self.status
+        self.answered.status()
     }
 
     /// The error code the platform named a refusal by, where it is a short
     /// word.
     #[must_use]
-    pub const fn said(&self) -> Option<&Quoted> {
-        self.said.as_ref()
+    pub fn said(&self) -> Option<&Quoted> {
+        self.answered.said()
     }
 
     /// How long until the rate limit lets one more through, for
     /// [`Reason::Limited`].
     #[must_use]
     pub const fn retry_after(&self) -> Option<Duration> {
-        self.wait
+        self.answered.retry_after()
     }
 }
 
@@ -233,13 +230,13 @@ impl fmt::Display for Error {
         if let Some(code) = self.code {
             write!(f, ", with close code {code}")?;
         }
-        if let Some(status) = self.status {
+        if let Some(status) = self.answered.status() {
             write!(f, ", with status {status}")?;
         }
-        if let Some(said) = &self.said {
+        if let Some(said) = self.answered.said() {
             write!(f, ", saying {said}")?;
         }
-        if let Some(wait) = self.wait {
+        if let Some(wait) = self.answered.retry_after() {
             write!(f, ", for {} ms more", wait.as_millis())?;
         }
         Ok(())
@@ -315,7 +312,12 @@ mod tests {
 
         let plain = Error::new(Reason::NotReady);
         assert_eq!(
-            (plain.offset(), plain.code(), plain.status(), plain.retry_after()),
+            (
+                plain.offset(),
+                plain.code(),
+                plain.status(),
+                plain.retry_after()
+            ),
             (None, None, None, None)
         );
         let boxed: Box<dyn std::error::Error> = Box::new(plain);
