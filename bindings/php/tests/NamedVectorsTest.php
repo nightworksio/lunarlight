@@ -25,6 +25,11 @@ final class NamedVectorsTest extends VectorsTestCase
 
         return match ($kind) {
             'edits' => ['ok' => ['edits' => Nearest::edits($input->text('one'), $input->text('other'))]],
+            'within' => ['ok' => ['edits' => Nearest::within(
+                $input->text('one'),
+                $input->text('other'),
+                $input->number('most'),
+            )]],
             'budget' => ['ok' => ['edits' => self::budget($input)->allows($input->text('name'))]],
             'nearest' => ['ok' => [
                 'nearest' => Nearest::to($input->text('name'), $input->texts('known'), self::budget($input)),

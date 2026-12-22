@@ -121,6 +121,16 @@ final class NamedClassesTest extends TestCase
         self::assertSame(1, Nearest::edits('🦀', '🐘'));
     }
 
+    public function testACountWithinABoundAnswersOnlyWhereItIsAtMostTheBound(): void
+    {
+        self::assertSame(3, Nearest::within('kitten', 'sitting', 3));
+        self::assertNull(Nearest::within('kitten', 'sitting', 2));
+        self::assertSame(1, Nearest::within('🦀', '🐘', 1));
+        self::assertNull(Nearest::within('a', 'abcd', 2));
+        $this->expectException(ValueError::class);
+        Nearest::within('a', 'b', -1);
+    }
+
     public function testBytesThatAreNoUtf8AreReadAsTheReplacementCharacter(): void
     {
         self::assertSame(0, Nearest::edits("a\xFF", "a\u{FFFD}"));
