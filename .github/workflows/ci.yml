@@ -291,6 +291,10 @@ jobs:
       # the changed one can lose a line of its own.
       coverage-tools: cargo-nextest cargo-llvm-cov
       coverage: .github/scripts/over.sh .github/scripts/coverage.sh --workspace
+      # The instrumented build of every dependency is the largest cache the
+      # workspace would keep, near 2 GB of the 10 the repository's share, a
+      # minute to restore, and one job reads it. The tier builds them anew.
+      coverage-target: false
       coverage-report: coverage.txt
       # Licences, bans and sources, and the advisories and yanked crates of
       # every lockfile git tracks, each read by its own tool (advisories.sh),

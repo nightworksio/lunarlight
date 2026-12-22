@@ -145,6 +145,11 @@ class Kinds(unittest.TestCase):
         self.assertRegex(kit, r"(?m)^      coverage-target:\n        description: .*\n        type: boolean\n"
                               r"        default: true$")
 
+    def test_the_workspace_s_coverage_keeps_the_registry_alone(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text()
+        rust = ci[ci.index("\n  rust:\n"):ci.index("\n  adapters:\n")]
+        self.assertIn("      coverage-target: false\n", rust)
+
     def test_a_cache_is_saved_from_main_alone(self):
         text = (ROOT / ".github/actions/rust-cache-save/action.yml").read_text()
         conditions = re.findall(r"(?m)^    - if: (.*)$", text)
