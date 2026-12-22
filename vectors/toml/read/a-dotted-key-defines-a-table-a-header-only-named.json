@@ -1,0 +1,34 @@
+{
+  "component": "toml",
+  "case": "read/a-dotted-key-defines-a-table-a-header-only-named",
+  "input": {
+    "text": "[a.b.c]\nx = 1\n[a]\nb.d = 2\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "path": [
+            "a",
+            "b",
+            "c",
+            "x"
+          ],
+          "value": {
+            "integer": 1
+          }
+        },
+        {
+          "path": [
+            "a",
+            "b",
+            "d"
+          ],
+          "value": {
+            "integer": 2
+          }
+        }
+      ]
+    }
+  }
+}

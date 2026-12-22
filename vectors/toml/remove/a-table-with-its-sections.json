@@ -1,0 +1,13 @@
+{
+  "component": "toml",
+  "case": "remove/a-table-with-its-sections",
+  "input": {
+    "text": "[t]\na = 1\n[t.u]\nb = 2\n\n[v]\nc = 3\n",
+    "path": [
+      "t"
+    ]
+  },
+  "expect": {
+    "ok": "\n[v]\nc = 3\n"
+  }
+}

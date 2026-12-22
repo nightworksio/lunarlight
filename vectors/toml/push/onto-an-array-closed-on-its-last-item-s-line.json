@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "push/onto-an-array-closed-on-its-last-item-s-line",
+  "input": {
+    "text": "a = [\r\n  1,\r\n  2]\r\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "integer": 3
+    }
+  },
+  "expect": {
+    "ok": "a = [\r\n  1,\r\n  2,\r\n  3]\r\n"
+  }
+}

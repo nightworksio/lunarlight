@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "put/a-text-single-quotes-cannot-hold",
+  "input": {
+    "text": "name = 'old'\n",
+    "path": [
+      "name"
+    ],
+    "typed": {
+      "text": "it's"
+    }
+  },
+  "expect": {
+    "ok": "name = \"it's\"\n"
+  }
+}

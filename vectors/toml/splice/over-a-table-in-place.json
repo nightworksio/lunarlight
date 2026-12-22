@@ -1,0 +1,18 @@
+{
+  "component": "toml",
+  "case": "splice/over-a-table-in-place",
+  "input": {
+    "text": "a = 1\n\n[theme] # mine\nbg = \"#fff\"\n[theme.extra]\nz = 1\n\n[after]\nq = 1\n",
+    "path": [
+      "theme"
+    ],
+    "from": "# presets\n[preset.dark] # the dark one\n# colours\nbg = \"#000\"   # black\nfg = 1\n\n[preset.dark.extra]\nk = true\n\n[other]\nz = 0\n",
+    "from_path": [
+      "preset",
+      "dark"
+    ]
+  },
+  "expect": {
+    "ok": "a = 1\n\n[theme] # the dark one\n# colours\nbg = \"#000\"   # black\nfg = 1\n\n[theme.extra]\nk = true\n\n[after]\nq = 1\n"
+  }
+}

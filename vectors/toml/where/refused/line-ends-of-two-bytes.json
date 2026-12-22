@@ -1,0 +1,25 @@
+{
+  "component": "toml",
+  "case": "where/refused/line-ends-of-two-bytes",
+  "input": {
+    "text": "name = \"a\"\r\n[server]\r\nport = 1\r\nhost = 2\r\n",
+    "span": {
+      "start": 39,
+      "end": 40
+    },
+    "message": "invalid type: integer `2`, expected a string"
+  },
+  "expect": {
+    "ok": {
+      "error": "invalid_type",
+      "at": 39,
+      "line": 4,
+      "column": 8,
+      "path": [
+        "server",
+        "host"
+      ],
+      "fix": "Write the value as the type the setting takes, such as text in quotes."
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "toml",
+  "case": "splice/from-an-array-of-tables",
+  "input": {
+    "text": "",
+    "path": [
+      "t"
+    ],
+    "from": "[[p]]\n",
+    "from_path": [
+      "p"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 2,
+      "line": 1
+    }
+  }
+}

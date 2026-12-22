@@ -1,0 +1,19 @@
+{
+  "component": "toml",
+  "case": "setting/found",
+  "input": {
+    "text": "[server]\nport = 1\n",
+    "path": [
+      "server",
+      "port"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 9,
+      "line": 2,
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

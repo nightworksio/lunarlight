@@ -1,0 +1,30 @@
+{
+  "component": "toml",
+  "case": "read/a-quoted-key-with-a-dot",
+  "input": {
+    "text": "\"a.b\" = 1\n'c d'.e = 2\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "path": [
+            "a.b"
+          ],
+          "value": {
+            "integer": 1
+          }
+        },
+        {
+          "path": [
+            "c d",
+            "e"
+          ],
+          "value": {
+            "integer": 2
+          }
+        }
+      ]
+    }
+  }
+}

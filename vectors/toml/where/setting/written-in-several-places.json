@@ -1,0 +1,22 @@
+{
+  "component": "toml",
+  "case": "where/setting/written-in-several-places",
+  "input": {
+    "text": "a.b = 1\n[a.c]\nd = 2\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 0,
+      "line": 1,
+      "column": 1,
+      "path": [
+        "a"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "toml",
+  "case": "where/refused/a-program-s-own-check",
+  "input": {
+    "text": "[server]\nport = 1\nhost = \"h\"\n",
+    "span": {
+      "start": 16,
+      "end": 17
+    },
+    "message": "port 1 is taken"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 16,
+      "line": 2,
+      "column": 8,
+      "path": [
+        "server",
+        "port"
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

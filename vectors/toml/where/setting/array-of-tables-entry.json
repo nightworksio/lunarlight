@@ -1,0 +1,24 @@
+{
+  "component": "toml",
+  "case": "where/setting/array-of-tables-entry",
+  "input": {
+    "text": "[[v]]\nid = \"a\"\n[[v]]\nid = \"b\"\n",
+    "path": [
+      "v",
+      "1"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 17,
+      "line": 3,
+      "column": 3,
+      "path": [
+        "v",
+        "1"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "toml",
+  "case": "where/read/a-bare-carriage-return",
+  "input": {
+    "text": "a = 1\rb = 2\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 5,
+      "line": 1,
+      "column": 6,
+      "path": [
+        "a"
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

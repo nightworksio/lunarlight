@@ -1,0 +1,12 @@
+{
+  "component": "toml",
+  "case": "bare/the-least-integer",
+  "input": {
+    "text": "-9223372036854775808"
+  },
+  "expect": {
+    "ok": {
+      "integer": "-9223372036854775808"
+    }
+  }
+}

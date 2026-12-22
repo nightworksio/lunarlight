@@ -1,0 +1,21 @@
+{
+  "component": "toml",
+  "case": "where/remove/a-key-the-file-has-not",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 0,
+      "column": 1,
+      "error": "no_path",
+      "line": 1,
+      "path": [
+        "b"
+      ]
+    }
+  }
+}

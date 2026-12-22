@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "remove/the-last-item-of-an-array",
+  "input": {
+    "text": "a = [1, 2, 3]\n",
+    "path": [
+      "a",
+      "2"
+    ]
+  },
+  "expect": {
+    "ok": "a = [1, 2]\n"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "quoted/the-short-escapes",
+  "input": {
+    "text": "\b\t\n\f\r"
+  },
+  "expect": {
+    "ok": "\"\\b\\t\\n\\f\\r\""
+  }
+}

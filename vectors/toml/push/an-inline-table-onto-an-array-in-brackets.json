@@ -1,0 +1,23 @@
+{
+  "component": "toml",
+  "case": "push/an-inline-table-onto-an-array-in-brackets",
+  "input": {
+    "text": "routes = [{ id = \"a\" }]\n",
+    "path": [
+      "routes"
+    ],
+    "typed": {
+      "inline": [
+        {
+          "key": "id",
+          "value": {
+            "text": "b"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "routes = [{ id = \"a\" }, { id = \"b\" }]\n"
+  }
+}

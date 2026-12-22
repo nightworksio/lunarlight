@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "splice/sections-before-its-own-header-and-in-runs-of-their-own",
+  "input": {
+    "text": "",
+    "path": [
+      "t"
+    ],
+    "from": "[s.x]\nk = 1\n[s]\nj = 2\n[o]\n[s.y]\n",
+    "from_path": [
+      "s"
+    ]
+  },
+  "expect": {
+    "ok": "[t.x]\nk = 1\n[t]\nj = 2\n[t.y]\n"
+  }
+}

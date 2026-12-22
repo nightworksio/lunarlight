@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "set/a-value-that-says-the-same-is-left-as-written",
+  "input": {
+    "text": "n = 0x10\n",
+    "path": [
+      "n"
+    ],
+    "typed": {
+      "integer": 16
+    }
+  },
+  "expect": {
+    "ok": "n = 0x10\n"
+  }
+}

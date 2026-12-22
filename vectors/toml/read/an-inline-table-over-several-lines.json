@@ -1,0 +1,35 @@
+{
+  "component": "toml",
+  "case": "read/an-inline-table-over-several-lines",
+  "input": {
+    "text": "t = {\n  a = 1, # one\n  b = [\n    2,\n  ],\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "path": [
+            "t",
+            "a"
+          ],
+          "value": {
+            "integer": 1
+          }
+        },
+        {
+          "path": [
+            "t",
+            "b"
+          ],
+          "value": {
+            "list": [
+              {
+                "integer": 2
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

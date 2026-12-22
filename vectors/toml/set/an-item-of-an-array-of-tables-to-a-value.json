@@ -1,0 +1,21 @@
+{
+  "component": "toml",
+  "case": "set/an-item-of-an-array-of-tables-to-a-value",
+  "input": {
+    "text": "[[p]]\n",
+    "path": [
+      "p",
+      "0"
+    ],
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 2,
+      "line": 1
+    }
+  }
+}

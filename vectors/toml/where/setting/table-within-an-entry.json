@@ -1,0 +1,28 @@
+{
+  "component": "toml",
+  "case": "where/setting/table-within-an-entry",
+  "input": {
+    "text": "[[v]]\nid = 1\n[v.t]\nc = 2\n[[v]]\nid = 2\n[v.t]\nc = 3\n",
+    "path": [
+      "v",
+      "1",
+      "t",
+      "c"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 44,
+      "line": 8,
+      "column": 1,
+      "path": [
+        "v",
+        "1",
+        "t",
+        "c"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

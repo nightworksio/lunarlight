@@ -1,0 +1,24 @@
+{
+  "component": "toml",
+  "case": "where/refused/date-and-time-parted-by-a-space",
+  "input": {
+    "text": "name = \"a\"\nmode = 1979-05-27 07:32:00Z\n",
+    "span": {
+      "start": 18,
+      "end": 38
+    },
+    "message": "wanted string or table"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 18,
+      "line": 2,
+      "column": 8,
+      "path": [
+        "mode"
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

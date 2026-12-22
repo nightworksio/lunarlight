@@ -1,0 +1,12 @@
+{
+  "component": "toml",
+  "case": "bare/zero",
+  "input": {
+    "text": "0"
+  },
+  "expect": {
+    "ok": {
+      "integer": 0
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "span/a-header-s-table-is-where-its-key-is",
+  "input": {
+    "text": "[hero]\nname = 'Kelp'\n",
+    "path": [
+      "hero"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "start": 1,
+      "end": 1
+    }
+  }
+}

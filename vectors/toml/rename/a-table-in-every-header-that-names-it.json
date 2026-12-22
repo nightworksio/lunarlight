@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "rename/a-table-in-every-header-that-names-it",
+  "input": {
+    "text": "[t]\nx = 1\n[t.u]\ny = 2\n[v.t]\n",
+    "path": [
+      "t"
+    ],
+    "key": "s"
+  },
+  "expect": {
+    "ok": "[s]\nx = 1\n[s.u]\ny = 2\n[v.t]\n"
+  }
+}

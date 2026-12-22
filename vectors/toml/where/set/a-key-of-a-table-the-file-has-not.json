@@ -1,0 +1,28 @@
+{
+  "component": "toml",
+  "case": "where/set/a-key-of-a-table-the-file-has-not",
+  "input": {
+    "text": "\n[t]\n",
+    "path": [
+      "t",
+      "x",
+      "y"
+    ],
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 2,
+      "column": 2,
+      "error": "no_path",
+      "line": 2,
+      "path": [
+        "t",
+        "x",
+        "y"
+      ]
+    }
+  }
+}

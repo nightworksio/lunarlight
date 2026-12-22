@@ -1,0 +1,19 @@
+{
+  "component": "toml",
+  "case": "splice/into-the-file-s-own-table",
+  "input": {
+    "text": "a = 1\n",
+    "path": [],
+    "from": "[t]\n",
+    "from_path": [
+      "t"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "no_path",
+      "at": 0,
+      "line": 1
+    }
+  }
+}

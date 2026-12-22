@@ -1,0 +1,34 @@
+{
+  "component": "toml",
+  "case": "put/a-table-that-holds-a-key-twice",
+  "input": {
+    "text": "x = 1\n",
+    "path": [
+      "t"
+    ],
+    "typed": {
+      "table": [
+        {
+          "key": "a",
+          "value": {
+            "integer": 1
+          }
+        },
+        {
+          "key": "a",
+          "value": {
+            "integer": 2
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "duplicate_key",
+      "at": 0,
+      "line": 1,
+      "fix": "Keep one of the two, or move one into the table it belongs in."
+    }
+  }
+}

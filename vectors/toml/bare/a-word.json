@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "bare/a-word",
+  "input": {
+    "text": "yes"
+  },
+  "expect": {
+    "ok": null
+  }
+}

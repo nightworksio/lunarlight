@@ -1,0 +1,13 @@
+{
+  "component": "toml",
+  "case": "remove/a-line-and-not-the-comment-above-it",
+  "input": {
+    "text": "# about a\na = 1 # a\nb = 2\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": "# about a\nb = 2\n"
+  }
+}

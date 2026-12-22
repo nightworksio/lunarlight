@@ -1,0 +1,22 @@
+{
+  "component": "toml",
+  "case": "where/setting/byte-order-mark-missing-first-step",
+  "input": {
+    "text": "﻿a = 1\n",
+    "path": [
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 0,
+      "line": 1,
+      "column": 1,
+      "path": [
+        "b"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

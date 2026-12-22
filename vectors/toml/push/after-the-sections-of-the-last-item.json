@@ -1,0 +1,36 @@
+{
+  "component": "toml",
+  "case": "push/after-the-sections-of-the-last-item",
+  "input": {
+    "text": "[[p]]\nn = 1\n[p.t]\nk = 1\n[x]\n",
+    "path": [
+      "p"
+    ],
+    "typed": {
+      "table": [
+        {
+          "key": "n",
+          "value": {
+            "integer": 2
+          }
+        },
+        {
+          "key": "t",
+          "value": {
+            "table": [
+              {
+                "key": "k",
+                "value": {
+                  "integer": 2
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "[[p]]\nn = 1\n[p.t]\nk = 1\n\n[[p]]\nn = 2\n\n[p.t]\nk = 2\n[x]\n"
+  }
+}

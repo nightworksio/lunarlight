@@ -1,0 +1,13 @@
+{
+  "component": "toml",
+  "case": "remove/a-value-of-several-lines",
+  "input": {
+    "text": "a = \"\"\"\nx\ny\"\"\"\nb = [\n  1,\n]\nc = 3\n",
+    "path": [
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": "a = \"\"\"\nx\ny\"\"\"\nc = 3\n"
+  }
+}

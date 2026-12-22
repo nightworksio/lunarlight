@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "put/a-text-with-control-characters",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "tab\tline\nbell\u0007delquote\"back\\"
+    }
+  },
+  "expect": {
+    "ok": "a = \"tab\\tline\\nbell\\u0007del\\u007Fquote\\\"back\\\\\"\n"
+  }
+}

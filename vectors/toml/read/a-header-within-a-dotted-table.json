@@ -1,0 +1,34 @@
+{
+  "component": "toml",
+  "case": "read/a-header-within-a-dotted-table",
+  "input": {
+    "text": "a.b.c = 1\n[a.b.d]\ne = 2\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "path": [
+            "a",
+            "b",
+            "c"
+          ],
+          "value": {
+            "integer": 1
+          }
+        },
+        {
+          "path": [
+            "a",
+            "b",
+            "d",
+            "e"
+          ],
+          "value": {
+            "integer": 2
+          }
+        }
+      ]
+    }
+  }
+}

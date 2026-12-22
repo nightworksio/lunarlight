@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "rename/a-table-within-an-item",
+  "input": {
+    "text": "[[p]]\n[p.s]\nx = 1\n",
+    "path": [
+      "p",
+      "0",
+      "s"
+    ],
+    "key": "t"
+  },
+  "expect": {
+    "ok": "[[p]]\n[p.t]\nx = 1\n"
+  }
+}

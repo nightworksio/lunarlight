@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "bare/a-sign-before-a-base",
+  "input": {
+    "text": "-0x1F"
+  },
+  "expect": {
+    "ok": null
+  }
+}

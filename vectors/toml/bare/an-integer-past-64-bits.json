@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "bare/an-integer-past-64-bits",
+  "input": {
+    "text": "9223372036854775808"
+  },
+  "expect": {
+    "ok": null
+  }
+}

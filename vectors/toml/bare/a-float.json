@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "bare/a-float",
+  "input": {
+    "text": "1.5"
+  },
+  "expect": {
+    "ok": null
+  }
+}

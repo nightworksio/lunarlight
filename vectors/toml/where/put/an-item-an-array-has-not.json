@@ -1,0 +1,26 @@
+{
+  "component": "toml",
+  "case": "where/put/an-item-an-array-has-not",
+  "input": {
+    "text": "a = [1]\n",
+    "path": [
+      "a",
+      "1"
+    ],
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 0,
+      "column": 1,
+      "error": "no_path",
+      "line": 1,
+      "path": [
+        "a",
+        "1"
+      ]
+    }
+  }
+}

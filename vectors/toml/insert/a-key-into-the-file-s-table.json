@@ -1,0 +1,15 @@
+{
+  "component": "toml",
+  "case": "insert/a-key-into-the-file-s-table",
+  "input": {
+    "text": "a = 0\n[t]\n",
+    "path": [],
+    "key": "b",
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": "a = 0\nb = 1\n[t]\n"
+  }
+}
