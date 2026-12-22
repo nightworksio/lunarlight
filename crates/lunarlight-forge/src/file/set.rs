@@ -68,9 +68,11 @@ pub enum WriteError<E> {
     /// made before it stay on the branch.
     Refused {
         /// Why, as every flow of the crate says. A conflict names the file
-        /// that differs where the forge says which, or the commit wrote
-        /// one file alone. It is boxed, so what a flow answers stays small
-        /// whatever it carries.
+        /// that differs where the forge says which, as GitHub's compare
+        /// of several files does, or the commit wrote one file alone.
+        /// GitLab and Forgejo refuse a commit of several files without
+        /// saying which differed, and the conflict then names none. It is
+        /// boxed, so what a flow answers stays small whatever it carries.
         error: Box<Error>,
         /// The sha of each commit made before it, in order.
         commits: Vec<String>,
@@ -138,29 +140,41 @@ impl<E> From<HttpError> for WriteError<E> {
     }
 }
 
-/// One file that changes: what it comes to hold, or nothing where it is
-/// removed, and the revision it was read at, or none where it was not
-/// there.
-struct Kept {
-    path: String,
-    to: Option<Vec<u8>>,
-    revision: Option<Revision>,
+/// One file that changes, and how: made where it was not there, or
+/// replaced or removed at the revision it was read at.
+enum Kept {
+    Made(String, Vec<u8>),
+    Replaced(String, Vec<u8>, Revision),
+    Removed(String, Revision),
+}
+
+impl Kept {
+    fn path(&self) -> &str {
+        match self {
+            Self::Made(path, _) | Self::Replaced(path, _, _) | Self::Removed(path, _) => path,
+        }
+    }
+
+    /// `change`, writing this file too.
+    fn onto(&self, change: Change) -> Change {
+        match self {
+            Self::Made(path, to) => change.create(path, to.clone()),
+            Self::Replaced(path, to, at) => change.update(path, to.clone(), at.clone()),
+            Self::Removed(path, at) => change.delete(path, at.clone()),
+        }
+    }
 }
 
 /// What the file read as `held` changes to where `wanted` is wanted of it,
 /// or nothing where it is left be.
 fn changed(path: &str, held: Option<File>, wanted: Wanted) -> Option<Kept> {
-    let kept = |to, revision| Kept {
-        path: path.to_owned(),
-        to,
-        revision,
-    };
+    let path = path.to_owned();
     match (wanted, held) {
         (Wanted::Leave, _) | (Wanted::Remove, None) => None,
-        (Wanted::Hold(bytes), None) => Some(kept(Some(bytes), None)),
+        (Wanted::Hold(bytes), None) => Some(Kept::Made(path, bytes)),
         (Wanted::Hold(bytes), Some(file)) if file.content() == bytes => None,
-        (Wanted::Hold(bytes), Some(file)) => Some(kept(Some(bytes), Some(file.revision))),
-        (Wanted::Remove, Some(file)) => Some(kept(None, Some(file.revision))),
+        (Wanted::Hold(bytes), Some(file)) => Some(Kept::Replaced(path, bytes, file.revision)),
+        (Wanted::Remove, Some(file)) => Some(Kept::Removed(path, file.revision)),
     }
 }
 
@@ -259,17 +273,7 @@ impl<W, E> Writing<W, E> {
         let from = at.saturating_mul(MOST_CHANGED);
         let chunk = self.kept.iter().skip(from).take(MOST_CHANGED);
         let message = message_of(&self.message, at, self.chunks());
-        let mut change = Change::new(&message);
-        for kept in chunk {
-            change = match (&kept.to, &kept.revision) {
-                (Some(to), None) => change.create(&kept.path, to.clone()),
-                (Some(to), Some(revision)) => {
-                    change.update(&kept.path, to.clone(), revision.clone())
-                }
-                (None, Some(revision)) => change.delete(&kept.path, revision.clone()),
-                (None, None) => change,
-            };
-        }
+        let change = chunk.fold(Change::new(&message), |change, kept| kept.onto(change));
         if change.is_empty() {
             return Ok(Step::Done(std::mem::take(&mut self.commits)));
         }
@@ -288,7 +292,7 @@ impl<W, E> Writing<W, E> {
         let mut chunk = self.kept.iter().skip(from).take(MOST_CHANGED);
         match (chunk.next(), chunk.next()) {
             (Some(only), None) if error.reason() == Kind::Conflict && error.path().is_none() => {
-                error.of_file(&only.path)
+                error.of_file(only.path())
             }
             _ => error,
         }

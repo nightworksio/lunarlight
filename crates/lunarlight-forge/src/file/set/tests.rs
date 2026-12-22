@@ -399,8 +399,16 @@ fn a_file_changes_only_where_what_is_wanted_is_not_what_it_holds() {
         })
     };
     let hold = |text: &str| Wanted::Hold(text.as_bytes().to_vec());
-    let came =
-        |held, wanted| changed("a", held, wanted).map(|kept| (kept.path, kept.to, kept.revision));
+    let came = |was, wanted| {
+        changed("a", was, wanted).map(|kept| {
+            let path = kept.path().to_owned();
+            match kept {
+                Kept::Made(_, to) => (path, Some(to), None),
+                Kept::Replaced(_, to, at) => (path, Some(to), Some(at)),
+                Kept::Removed(_, at) => (path, None, Some(at)),
+            }
+        })
+    };
     let at = Some(Revision::new("r1"));
     assert_eq!(came(file("1"), Wanted::Leave), None);
     assert_eq!(came(None, Wanted::Leave), None);
