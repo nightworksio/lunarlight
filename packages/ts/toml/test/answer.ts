@@ -2,7 +2,7 @@
 // crate's `tests/vectors.rs` describes them.
 
 import { type Fields, fields, list, number, text } from '../../tools/vectors.ts';
-import { bare, Limits, quoted, Toml, TomlError, Value as TomlValue } from '../src/index.ts';
+import { bare, Limits, quoted, spelt, Toml, TomlError, Value as TomlValue } from '../src/index.ts';
 
 /**
  * What this package answers for `input`, by its kind, a refusal as its name and the byte and the
@@ -103,6 +103,7 @@ const ASKED = new Set([
     'splice',
     'comment',
     'sectioned',
+    'spelling',
 ]);
 
 /**
@@ -114,10 +115,13 @@ const ASKED = new Set([
  */
 function answered(input: Fields): unknown {
     const { kind: how, limits: bounds, ...rest } = input;
-    if (how === 'quoted' || how === 'bare') {
+    if (how === 'quoted' || how === 'bare' || how === 'spelt') {
         const { text: written } = fields(rest, ['text']);
         if (how === 'quoted') {
             return quoted(text(written));
+        }
+        if (how === 'spelt') {
+            return spelt(text(written)) ?? null;
         }
         const value = bare(text(written));
         return value === undefined ? null : shown(value);
@@ -175,6 +179,9 @@ function answered(input: Fields): unknown {
                 break;
             case 'sectioned':
                 return file.sectioned(named()) ?? null;
+            case 'spelling':
+                file.spelling();
+                return true;
             case 'keys':
                 return file.keys(named()) ?? null;
             case 'len':
