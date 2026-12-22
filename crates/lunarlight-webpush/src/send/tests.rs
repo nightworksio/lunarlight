@@ -1,11 +1,10 @@
 use std::task::Poll;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
 use lunarlight_crypto::jws::Compact;
 use lunarlight_crypto::{Algorithm, CryptoError};
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_encoding::decode_base64url;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::exchange::header;
 use lunarlight_testkit::{FakeClock, FakeCrypto, FakeRandom};
@@ -52,7 +51,7 @@ fn sender<S: Signer, P: PushSealer>(signer: S, sealer: P) -> Sender<S, P, FakeCl
 fn rfc8291() -> Sender<RustCrypto<FakeRandom>, RustCrypto<FakeRandom>, FakeClock> {
     sender(
         RustCrypto::new(FakeRandom::seeded(7)),
-        RustCrypto::new(FakeRandom::of(URL_SAFE_NO_PAD.decode(DRAWN).unwrap())),
+        RustCrypto::new(FakeRandom::of(decode_base64url(DRAWN).unwrap())),
     )
 }
 
@@ -98,7 +97,7 @@ fn the_message_of_rfc_8291_is_pushed_whole() {
         header(&request, "Content-Type").as_deref(),
         Some("application/octet-stream")
     );
-    assert_eq!(request.body, URL_SAFE_NO_PAD.decode(BODY).unwrap());
+    assert_eq!(request.body, decode_base64url(BODY).unwrap());
     assert!(!request.sealed);
     assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
     assert!(!request.repeats());

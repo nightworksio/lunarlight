@@ -55,13 +55,12 @@
 mod runner {
     use std::time::Duration;
 
-    use base64::Engine as _;
-    use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
     use jiff::Timestamp;
     use lunarlight_crypto::Algorithm;
     use lunarlight_crypto::jws::Compact;
     use lunarlight_crypto::vapid::{Subject, VapidKey};
     use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_encoding::{decode_base64, decode_base64url, encode_base64};
     use lunarlight_secret::Secret;
     use lunarlight_testkit::exchange::response;
     use lunarlight_testkit::vectors::{Vector, unhex};
@@ -126,7 +125,7 @@ mod runner {
         );
         let written = read.signing_input().split('.').next().unwrap_or_default();
         let header = if holds == Ok(true) {
-            String::from_utf8(URL_SAFE_NO_PAD.decode(written).unwrap()).unwrap()
+            String::from_utf8(decode_base64url(written).unwrap()).unwrap()
         } else {
             "unverified".to_owned()
         };
@@ -157,7 +156,7 @@ mod runner {
         let asked = &input["message"];
         let payload = asked
             .get("payload")
-            .map(|bytes| STANDARD.decode(text(bytes)).unwrap());
+            .map(|bytes| decode_base64(text(bytes)).unwrap());
         let ttl = Duration::from_secs(number(&asked["ttl"]));
         let mut message = payload
             .as_deref()
@@ -196,7 +195,7 @@ mod runner {
             "url": written.url.expose().as_str(),
             "headers": headers,
             "token": signed,
-            "body": STANDARD.encode(&written.body),
+            "body": encode_base64(&written.body),
         }))
     }
 
