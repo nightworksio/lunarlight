@@ -19,12 +19,16 @@
 //! the same syntax give each mismatch a place within the text it is about.
 //! Read leniently, the text gives marks in its order, none overlapping
 //! another, each within it on the boundaries of its characters.
+//! Read as i18next with its first two characters for the delimiters of a
+//! value, the rest of the text gives placeholders within it, each in its
+//! place.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_messageformat::placeholder::{
-    MismatchKind, Placeholder, PlaceholderError, PlaceholderKind, Style, compare, lenient,
+    MismatchKind, Placeholder, PlaceholderError, PlaceholderKind, Style, compare, i18next_with,
+    lenient,
 };
 
 fuzz_target!(|data: &[u8]| {
@@ -34,6 +38,17 @@ fuzz_target!(|data: &[u8]| {
     let Ok(text) = std::str::from_utf8(rest) else {
         return;
     };
+    let mut characters = text.chars();
+    if let (Some(prefix), Some(suffix)) = (characters.next(), characters.next()) {
+        let rest = characters.as_str();
+        let (prefix, suffix) = (prefix.to_string(), suffix.to_string());
+        let found = read(rest, i18next_with(rest, &prefix, &suffix));
+        for placeholder in found.unwrap_or_default() {
+            let span = placeholder.span;
+            assert!(span.start < span.end && span.end <= rest.len(), "{span:?}");
+            assert!(rest.is_char_boundary(span.start) && rest.is_char_boundary(span.end));
+        }
+    }
     let style = Style::ALL[usize::from(*first) % Style::ALL.len()];
     let mut end = 0;
     for mark in lenient(text) {
