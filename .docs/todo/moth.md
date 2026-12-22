@@ -30,10 +30,11 @@ P9.96 and P9.100. Before P10.18: P9.97.
       taken out by name.
 
 - [ ] **P10.26 Groups and middleware.** (M) `App::group`: routes under a
-      shared prefix and guards, nestable, the table flat; and
+      shared prefix, guards, rate limits counted by each route's
+      template, and middleware, nestable, the table flat; and
       `App::before`, middleware of the application's own, asked after
       every guard and admission, which may answer in the handler's
-      place.
+      place, with `before_fn` for a function.
 
 ## Hosts
 

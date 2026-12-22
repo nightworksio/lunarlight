@@ -20,7 +20,8 @@ A route is a method, a path template and a handler:
 
 ## Groups
 
-`App::group` adds routes that share the start of their path and a guard.
+`App::group` adds routes that share the start of their path, guards, rate
+limits and middleware.
 Inside it a template is written after the group's prefix, and an empty
 one is the prefix's own path:
 
@@ -63,8 +64,18 @@ It does not wait, as an extractor does not. It is asked once a route of
 the group is found and each admission ran, so it reads who sent the
 request, and before any extractor of the handler.
 
-A group's guards are named before its routes are added, so no route of
-a group is added ahead of its guard.
+A group may have rate limits and middleware of its own:
+
+- `Group::rate_limits` takes the `RateLimits` an application takes. A
+  request is counted once the group's guards let it past, and each route
+  has buckets of its own, named by its template: `/orders/1` and
+  `/orders/2` take from one.
+- `Group::before` takes a `Before`, asked after the application's own,
+  the group's guards and its limits. A group inside asks its own after
+  the outer one's.
+
+Everything a group holds a request by is named before its routes are
+added, so no route of a group is added ahead of it.
 
 ## Extractors
 
