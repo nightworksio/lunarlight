@@ -9,8 +9,7 @@
 mod runner {
     use std::str::FromStr;
 
-    use base64::Engine;
-    use base64::engine::general_purpose::STANDARD;
+    use lunarlight_encoding::decode_base64;
     use lunarlight_locale::{
         AcceptLanguage, Range, Spelling, Tag, TagError, fallbacks, filter, is_iso_639_1, lookup,
         shortened,
@@ -29,7 +28,7 @@ mod runner {
 
     /// The bytes a base64 text of a vector stands for.
     fn bytes(text: &str) -> Vec<u8> {
-        STANDARD.decode(text).unwrap()
+        decode_base64(text).unwrap()
     }
 
     fn parse(text: &str) -> Result<Value, TagError> {
