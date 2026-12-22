@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "request/keep-pull-of-no-text",
+  "input": {
+    "forge": "github",
+    "call": {
+      "keep_pull": {
+        "title": "Bump",
+        "head": "deps",
+        "base": "main",
+        "by": "ci[bot]",
+        "marker": "deps"
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

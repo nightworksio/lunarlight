@@ -1,0 +1,75 @@
+{
+  "component": "forge",
+  "case": "flow/github-keep-pull-made",
+  "input": {
+    "forge": "github",
+    "call": {
+      "keep_pull": {
+        "title": "Bump",
+        "head": "deps",
+        "base": "main",
+        "body": "Why",
+        "by": "ci[bot]",
+        "marker": "deps"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[]"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"number\": 9, \"title\": \"Bump\", \"body\": \"Why\\n\\n<!-- deps -->\", \"state\": \"open\", \"html_url\": \"https://github.com/acme/app/pull/9\", \"user\": {\"login\": \"ci[bot]\", \"type\": \"Bot\"}, \"draft\": false, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"base\": {\"ref\": \"main\", \"sha\": \"aaa\", \"repo\": {\"full_name\": \"acme/app\"}}, \"head\": {\"ref\": \"deps\", \"sha\": \"bbb\", \"repo\": {\"full_name\": \"acme/app\"}}, \"labels\": []}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "kept": "made",
+        "pull": {
+          "number": 9,
+          "title": "Bump",
+          "body": "Why\n\n<!-- deps -->",
+          "state": "open",
+          "draft": false,
+          "author": {
+            "login": "ci[bot]",
+            "bot": true
+          },
+          "base": "main",
+          "head": "deps",
+          "head_sha": "bbb",
+          "merged_by": null,
+          "labels": [],
+          "url": "https://github.com/acme/app/pull/9",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "merged": null,
+          "closed": null
+        }
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/pulls?state=open&head=acme:deps&sort=updated&direction=desc&per_page=100",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/pulls",
+          "body": {
+            "title": "Bump",
+            "head": "deps",
+            "base": "main",
+            "body": "Why\n\n<!-- deps -->",
+            "draft": false
+          }
+        }
+      ]
+    }
+  }
+}

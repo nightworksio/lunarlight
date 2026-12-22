@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "flow/github-keep-pull-beside-a-person-s",
+  "input": {
+    "forge": "github",
+    "call": {
+      "keep_pull": {
+        "title": "Bump",
+        "head": "deps",
+        "base": "main",
+        "body": "Why",
+        "by": "ci[bot]",
+        "marker": "deps"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[{\"number\": 6, \"title\": \"Mine\", \"body\": \"Mine\", \"state\": \"open\", \"html_url\": \"https://github.com/acme/app/pull/6\", \"user\": {\"login\": \"someone\", \"type\": \"User\"}, \"draft\": false, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"base\": {\"ref\": \"main\", \"sha\": \"aaa\", \"repo\": {\"full_name\": \"acme/app\"}}, \"head\": {\"ref\": \"deps\", \"sha\": \"bbb\", \"repo\": {\"full_name\": \"acme/app\"}}, \"labels\": []}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

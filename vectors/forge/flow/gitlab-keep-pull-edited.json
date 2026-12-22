@@ -1,0 +1,73 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-keep-pull-edited",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "keep_pull": {
+        "title": "Bump",
+        "head": "deps",
+        "base": "main",
+        "body": "Why",
+        "by": "ci-bot",
+        "marker": "deps"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[{\"iid\": 5, \"title\": \"Old\", \"description\": \"Why\\n\\n<!-- deps -->\", \"state\": \"opened\", \"web_url\": \"https://gitlab.com/acme/app/-/merge_requests/5\", \"author\": {\"username\": \"ci-bot\"}, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"source_branch\": \"deps\", \"target_branch\": \"main\", \"sha\": \"bbb\", \"source_project_id\": 8, \"target_project_id\": 8, \"labels\": []}]"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"iid\": 5, \"title\": \"Bump\", \"description\": \"Why\\n\\n<!-- deps -->\", \"state\": \"opened\", \"web_url\": \"https://gitlab.com/acme/app/-/merge_requests/5\", \"author\": {\"username\": \"ci-bot\"}, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"source_branch\": \"deps\", \"target_branch\": \"main\", \"sha\": \"bbb\", \"source_project_id\": 8, \"target_project_id\": 8, \"labels\": []}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "kept": "edited",
+        "pull": {
+          "number": 5,
+          "title": "Bump",
+          "body": "Why\n\n<!-- deps -->",
+          "state": "open",
+          "draft": false,
+          "author": {
+            "login": "ci-bot",
+            "bot": true
+          },
+          "base": "main",
+          "head": "deps",
+          "head_sha": "bbb",
+          "merged_by": null,
+          "labels": [],
+          "url": "https://gitlab.com/acme/app/-/merge_requests/5",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "merged": null,
+          "closed": null
+        }
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests?state=opened&source_branch=deps&order_by=updated_at&sort=desc&per_page=100",
+          "body": null
+        },
+        {
+          "method": "PUT",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5",
+          "body": {
+            "title": "Bump",
+            "description": "Why\n\n<!-- deps -->",
+            "target_branch": "main"
+          }
+        }
+      ]
+    }
+  }
+}

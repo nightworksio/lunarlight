@@ -1,0 +1,59 @@
+{
+  "component": "forge",
+  "case": "flow/github-keep-comment-found-on-a-full-page",
+  "input": {
+    "forge": "github",
+    "call": {
+      "keep_comment": {
+        "pull": 7,
+        "by": "ci[bot]",
+        "marker": "report",
+        "body": "All passed."
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[{\"id\": 2, \"body\": \"Two failed.\\n\\n<!-- report -->\", \"user\": {\"login\": \"ci[bot]\", \"type\": \"User\"}, \"html_url\": \"https://github.com/acme/app/pull/7#issuecomment-2\", \"created_at\": \"2026-01-01T00:00:00Z\"}]"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 2, \"body\": \"All passed.\\n\\n<!-- report -->\", \"user\": {\"login\": \"ci[bot]\", \"type\": \"User\"}, \"html_url\": \"https://github.com/acme/app/pull/7#issuecomment-2\", \"created_at\": \"2026-01-01T00:00:00Z\"}"
+      }
+    ],
+    "page": 1
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "kept": "edited",
+        "comment": {
+          "id": 2,
+          "body": "All passed.\n\n<!-- report -->",
+          "author": {
+            "login": "ci[bot]",
+            "bot": true
+          },
+          "url": "https://github.com/acme/app/pull/7#issuecomment-2",
+          "created": "2026-01-01T00:00:00Z"
+        }
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/issues/7/comments?per_page=1",
+          "body": null
+        },
+        {
+          "method": "PATCH",
+          "url": "https://api.github.com/repos/acme/app/issues/comments/2",
+          "body": {
+            "body": "All passed.\n\n<!-- report -->"
+          }
+        }
+      ]
+    }
+  }
+}
