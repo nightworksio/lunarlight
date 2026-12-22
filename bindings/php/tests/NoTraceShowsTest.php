@@ -523,6 +523,13 @@ final class NoTraceShowsTest extends TestCase
             'a form past its bytes' => [
                 static fn(): mixed => Http\Form::read('password=' . self::SECRET, new Http\FormLimits(4)),
             ],
+            'a form in parts past its bytes' => [
+                static fn(): mixed => Http\Multipart::read(
+                    "--b\r\nContent-Disposition: form-data; name=\"password\"\r\n\r\n" . self::SECRET . "\r\n--b--",
+                    Http\Boundary::read('b') ?? throw new RuntimeException('a boundary'),
+                    new Http\MultipartLimits(4),
+                ),
+            ],
             'a path template that is relative' => [static fn(): mixed => new Http\PathTemplate(self::SECRET)],
             'a template filled with a dot segment' => [
                 static fn(): mixed => new Http\PathTemplate('/v1/{id}/{key}')

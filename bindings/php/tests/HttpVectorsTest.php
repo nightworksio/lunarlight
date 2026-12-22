@@ -60,6 +60,7 @@ use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Tests\Support\HttpAnswers;
 use Lunarlight\Tests\Support\HttpFlows;
+use Lunarlight\Tests\Support\HttpMultipart;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\VectorsTestCase;
 use RuntimeException;
@@ -69,8 +70,8 @@ use stdClass;
  * Every vector under `vectors/http/`, answered by the extension's classes as the crate's own
  * runner answers it. A case's kind is told by its first directory, and by its second below one
  * that has several; the shapes are written at the head of `crates/lunarlight-http/tests/vectors.rs`.
- * What a client reads of a response and how a request goes are answered by {@see HttpAnswers}, and
- * a poll and a session by {@see HttpFlows}.
+ * What a client reads of a response and how a request goes are answered by {@see HttpAnswers}, a
+ * poll and a session by {@see HttpFlows}, and a form posted in parts by {@see HttpMultipart}.
  */
 final class HttpVectorsTest extends VectorsTestCase
 {
@@ -85,6 +86,9 @@ final class HttpVectorsTest extends VectorsTestCase
         }
         if (HttpFlows::answers($path)) {
             return HttpFlows::answer($path, $input);
+        }
+        if (HttpMultipart::answers($path)) {
+            return HttpMultipart::answer($path, $input);
         }
 
         try {

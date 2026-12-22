@@ -37,6 +37,7 @@ mod link;
 mod local;
 mod media;
 mod method;
+mod multipart;
 mod next;
 mod percent;
 mod poll;
@@ -66,9 +67,9 @@ pub(crate) use errors::{
     AuthorityError, AuthorityFault, BaseError, BaseFault, ByteRangeError, ByteRangeKind,
     CookieError, CookieKind, CredentialError, CredentialKind, FillError, FillFault, FormError,
     FormKind, HeaderError, HeaderKind, HostNameError, HostNameFault, IdempotencyKeyError,
-    IdempotencyKeyKind, JarError, JarKind, LinkError, LinkFault, NotHere, NotHereKind,
-    PercentError, PercentKind, StructuredError, StructuredFault, TargetError, TargetKind,
-    TemplateError, TemplateFault,
+    IdempotencyKeyKind, JarError, JarKind, LinkError, LinkFault, MultipartError, MultipartKind,
+    NotHere, NotHereKind, PercentError, PercentKind, StructuredError, StructuredFault, TargetError,
+    TargetKind, TemplateError, TemplateFault,
 };
 pub(crate) use faults::{
     CallError, CallKind, NextPageError, NextPageFault, PartError, PartKind, SessionError,
@@ -84,6 +85,7 @@ pub(crate) use link::{Link, WrittenLink};
 pub(crate) use local::Listening;
 pub(crate) use media::{MediaReading, MediaType};
 pub(crate) use method::Method;
+pub(crate) use multipart::{Boundary, FormPart, Multipart, MultipartLimits};
 pub(crate) use next::NextPage;
 pub(crate) use percent::Percent;
 pub(crate) use poll::{After, Cursor, ReadBack, Stamped, Validators};
@@ -120,6 +122,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<AuthorityError>()
         .class::<IdempotencyKeyError>()
         .class::<FormError>()
+        .class::<MultipartError>()
         .class::<TemplateError>()
         .class::<FillError>()
         .class::<ByteRangeError>()
@@ -143,6 +146,10 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<IdempotencyKey>()
         .class::<FormLimits>()
         .class::<Form>()
+        .class::<MultipartLimits>()
+        .class::<Boundary>()
+        .class::<FormPart>()
+        .class::<Multipart>()
         .class::<PathTemplate>()
         .class::<ByteRange>()
         .class::<ByteRanges>()
@@ -194,6 +201,7 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
         cases::plain::<AuthorityFault>,
         cases::plain::<IdempotencyKeyKind>,
         cases::plain::<FormKind>,
+        cases::plain::<MultipartKind>,
         cases::plain::<TemplateFault>,
         cases::plain::<FillFault>,
         cases::plain::<ByteRangeKind>,

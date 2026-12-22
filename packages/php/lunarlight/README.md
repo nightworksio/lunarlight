@@ -28,7 +28,7 @@ has a file for each of its parts, `<component>-<part>.stub.php`:
   registers where its build carries `crypto-rustcrypto`;
 - `http`'s are `http-headers`, `http-structured`, `http-urls`,
   `http-forms`, `http-templates`, `http-ranges`, `http-cookies`,
-  `http-messages`, `http-polls` and `http-sessions`;
+  `http-messages`, `http-multipart`, `http-polls` and `http-sessions`;
 - `ident`'s are `ident-error`, `ident-codes`, `ident-vat`, `ident-phone`
   and `ident-sums`;
 - `json`'s are `json`, `json-edits` and `json-rpc`;

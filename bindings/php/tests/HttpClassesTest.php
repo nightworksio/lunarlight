@@ -65,6 +65,15 @@ final class HttpClassesTest extends TestCase
                     'TEXT' => Http\MediaType::TEXT,
                     'XML' => Http\MediaType::XML,
                 ],
+                'MULTIPART' => [
+                    'MEDIA' => Http\Multipart::MEDIA,
+                    'MOST_BOUNDARY_BYTES' => Http\Boundary::MOST_BYTES,
+                    'MOST_BYTES' => Http\MultipartLimits::MOST_BYTES,
+                    'MOST_HEADER_BYTES' => Http\MultipartLimits::MOST_HEADER_BYTES,
+                    'MOST_NAME_BYTES' => Http\MultipartLimits::MOST_NAME_BYTES,
+                    'MOST_PARTS' => Http\MultipartLimits::MOST_PARTS,
+                    'MOST_PART_BYTES' => Http\MultipartLimits::MOST_PART_BYTES,
+                ],
                 'RANGE' => ['MOST_RANGES' => Http\ByteRanges::MOST_RANGES],
                 'REQUEST' => ['MOST' => Http\Request::MOST],
                 'SESSION' => ['HANDED' => Http\Session::HANDED, 'SIGNED_OUT' => Http\Session::SIGNED_OUT],
@@ -99,6 +108,7 @@ final class HttpClassesTest extends TestCase
                 'JAR' => ['KINDS' => self::names(Http\JarKind::class), 'SCOPES' => self::names(Http\Scope::class)],
                 'LINK' => ['KINDS' => self::names(Http\LinkFault::class)],
                 'METHODS' => self::names(Http\Method::class),
+                'MULTIPART' => ['KINDS' => self::names(Http\MultipartKind::class)],
                 'NEXT_PAGE' => [
                     'KINDS' => self::names(Http\NextPageFault::class),
                     'UNTAKEN' => self::names(Http\Untaken::class),

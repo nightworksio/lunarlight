@@ -22,8 +22,8 @@ use RuntimeException;
  * Nothing a class of `Lunarlight\Http\` holds can be printed (AGENTS.md rule 3), as
  * NothingPrintsTest holds every other class the extension registers: each made holding a
  * credential wherever it can hold one, printed every way PHP prints an object and refused by
- * `serialize`. A header's value, an `Authorization`, a credential, a cookie, a jar, a form, a link's
- * target and a URL with a login show their redaction or their names alone; a host name, a media
+ * `serialize`. A header's value, an `Authorization`, a credential, a cookie, a jar, a form, a form in
+ * parts, a link's target and a URL with a login show their redaction or their names alone; a host name, a media
  * type and a range are no secret, and show what they are. The credentials here are made up, and
  * spelled in two halves so that no scanner reads them as real ones.
  */
@@ -162,6 +162,18 @@ final class HttpPrintsNothingTest extends TestCase
                 static fn(): object => Printing::thrown(
                     static fn(): mixed => Http\Form::read('a=' . self::SECRET, new Http\FormLimits(4)),
                 ),
+                self::SHOWN,
+            ],
+            // A form in parts may carry a password or a file, and shows its names alone.
+            Http\MultipartLimits::class => [static fn(): object => new Http\MultipartLimits(), self::SHOWN],
+            Http\Boundary::class => [static fn(): object => Http\Boundary::read('b') ?? self::none(), self::SHOWN],
+            Http\Multipart::class => [static fn(): object => self::parts(), self::SHOWN],
+            Http\FormPart::class => [
+                static fn(): object => self::parts()->get('password') ?? self::none(),
+                self::SHOWN,
+            ],
+            Http\MultipartError::class => [
+                static fn(): object => Printing::thrown(static fn(): mixed => self::parts(new Http\MultipartLimits(4))),
                 self::SHOWN,
             ],
             Http\PathTemplate::class => [static fn(): object => new Http\PathTemplate('/v1/{id}'), self::SHOWN],
@@ -342,6 +354,7 @@ final class HttpPrintsNothingTest extends TestCase
             Http\Credential::of(new Secret(self::SECRET))->under('Bearer'),
             Http\Cookies::read('session=' . self::SECRET)[0][1],
             Http\Form::read('password=' . self::SECRET)->get('password'),
+            self::parts()->get('password')?->content(),
             self::jar()->header('https://api.example/'),
         ];
 
@@ -378,6 +391,16 @@ final class HttpPrintsNothingTest extends TestCase
         $jar->set('https://api.example/', new Http\SetCookie('session', new Secret(self::SECRET)));
 
         return $jar;
+    }
+
+    /** A form in parts whose one part, `password`, holds the secret, read within `limits`. */
+    private static function parts(?Http\MultipartLimits $limits = null): Http\Multipart
+    {
+        return Http\Multipart::read(
+            "--b\r\nContent-Disposition: form-data; name=\"password\"\r\n\r\n" . self::SECRET . "\r\n--b--",
+            Http\Boundary::read('b') ?? self::none(),
+            $limits,
+        );
     }
 
     private static function none(): never

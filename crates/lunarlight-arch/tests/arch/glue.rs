@@ -139,6 +139,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/http/media.rs", 250),
     ("bindings/php/src/http/method.rs", 100),
     ("bindings/php/src/http/mod.rs", 450),
+    ("bindings/php/src/http/multipart.rs", 450),
     ("bindings/php/src/http/next.rs", 200),
     ("bindings/php/src/http/percent.rs", 150),
     ("bindings/php/src/http/poll.rs", 550),

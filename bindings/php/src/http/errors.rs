@@ -1,8 +1,8 @@
 //! The refusals of HTTP's values, each with the enum of its kinds: a
 //! header, a host name, a credential, a percent-encoded text, a cookie
 //! and a jar's keeping of one, a structured field, links, a request's
-//! target, a base and an authority, an idempotency key, a form, a path
-//! template and its filling, a byte range, and a request a local API does
+//! target, a base and an authority, an idempotency key, a form, a form
+//! posted in parts, a path template and its filling, a byte range, and a request a local API does
 //! not answer. Each names its fault, and the byte it is at where it has
 //! one, and never the text: any of them may carry a credential.
 
@@ -307,6 +307,54 @@ refusal!(
     /// field has: why, and nothing of the form.
     FormError = "Lunarlight\\Http\\FormError" extends invalid_argument_exception "\\InvalidArgumentException",
     of lunarlight_http::FormError, reason FormKind
+);
+
+kinds!(
+    /// Why a body is not read as a form's parts, or a part not answered.
+    MultipartKind = "Lunarlight\\Http\\MultipartKind", default TooLong, [
+        /// The body is longer than is read.
+        TooLong = "TooLong": "too_long",
+        /// No line of the body is its boundary.
+        Unopened = "Unopened": "unopened",
+        /// A line of the boundary neither starts a part nor ends the body.
+        Delimiter = "Delimiter": "delimiter",
+        /// A line of the boundary follows the one that ends the body.
+        AfterClose = "AfterClose": "after_close",
+        /// The body holds more parts than are read.
+        TooMany = "TooMany": "too_many",
+        /// A part's headers are longer than are read.
+        HeaderTooLong = "HeaderTooLong": "header_too_long",
+        /// A line of a part's headers is no header.
+        Header = "Header": "header",
+        /// A part has no one `Content-Disposition` of `form-data` that
+        /// names it once.
+        Disposition = "Disposition": "disposition",
+        /// A part's name is longer than is read.
+        NameTooLong = "NameTooLong": "name_too_long",
+        /// A part's content is longer than is read.
+        PartTooLong = "PartTooLong": "part_too_long",
+        /// The body ends before the boundary that ends its last part.
+        Unclosed = "Unclosed": "unclosed",
+        /// The one part of a name was asked for, and more than one part
+        /// has it.
+        Repeated = "Repeated": "repeated",
+    ]
+);
+
+refusal!(
+    /// A body that is not read as a form's parts, or one part of a name
+    /// that more than one part has: why, the byte of the body the fault is
+    /// at and the part it is in, and nothing of the body.
+    MultipartError = "Lunarlight\\Http\\MultipartError" extends invalid_argument_exception "\\InvalidArgumentException",
+    of lunarlight_http::MultipartError, reason MultipartKind, at at, with {
+        /// The part the fault is in, the first being 0, or `null` where it
+        /// is in none.
+        #[php(getter)]
+        pub fn get_part(&self) -> Option<i64> {
+            let part = self.refusal.as_ref().and_then(lunarlight_http::MultipartError::part);
+            part.map(crate::number::whole)
+        }
+    }
 );
 
 kinds!(
