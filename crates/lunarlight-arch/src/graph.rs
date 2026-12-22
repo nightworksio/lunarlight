@@ -10,6 +10,10 @@
 //! publish where none may be. It
 //! reads only a table and a [`Workspace`], so each rule is tested against a
 //! graph built by hand as well as against the real one.
+//!
+//! [`ranks`] names every crate whose rank within its layer is not the one
+//! the crates it names give it. It is a rule of its own, so that a table
+//! which ranks its layers some other way is still judged by [`violations`].
 
 use std::fmt;
 
@@ -139,6 +143,19 @@ pub enum Violation {
         /// The crate.
         name: String,
     },
+    /// A crate whose rank within its layer is not the one the crates of
+    /// that layer it names give it.
+    Rank {
+        /// The crate.
+        name: String,
+        /// The rank its row gives it.
+        rank: u8,
+        /// The rank it has by what it names: 0 where it names none of its
+        /// layer, and else one above the highest rank it names there.
+        due: u8,
+        /// The file the table is written in.
+        table: &'static str,
+    },
 }
 
 impl fmt::Display for Violation {
@@ -205,6 +222,15 @@ impl fmt::Display for Violation {
                 f,
                 "{name} could be published, and no crate of the workspace may be; set `publish = false`"
             ),
+            Self::Rank {
+                name,
+                rank,
+                due,
+                table,
+            } => write!(
+                f,
+                "{name} is at rank {rank} of its layer, and the crates of its layer it names put it at rank {due}; write `rank: {due}` in the row of {name} in {table}"
+            ),
         }
     }
 }
@@ -258,6 +284,63 @@ fn violations_by(table: &Facts, workspace: &Workspace) -> Vec<Violation> {
             }),
     );
     found
+}
+
+/// Every crate of `workspace` whose rank within its layer is not the one
+/// its dependencies give it, in the order its packages are listed.
+///
+/// A rank is no choice. A crate that names no crate of its own layer is at
+/// rank 0, and any other is one rank above the highest it names there, so
+/// a rank says how long the chain of its own layer beneath a crate is, and
+/// a crate cannot be given a high one to name whatever is below it.
+///
+/// Every kind of dependency is counted, a test's and a build script's too.
+/// Not counted are a crate naming itself, as its tests do to turn a
+/// feature on, a dev-dependency on what tests are written with
+/// ([`Table::tested_with`]), and a crate the row lists as a sibling, which
+/// it names whatever the rank of each. An adapter is counted from the
+/// crate it adapts as from any other, so it stands a rank above it.
+///
+/// A crate the table does not place is passed over, and so is a dependency
+/// on one: [`violations`] names the first, and the second is no crate of
+/// any layer.
+#[must_use]
+pub fn ranks<L: Ord>(table: &Table<L>, workspace: &Workspace) -> Vec<Violation> {
+    ranks_by(&table.ranked(), workspace)
+}
+
+/// [`ranks`], over a table whose layers are ranks.
+fn ranks_by(table: &Facts, workspace: &Workspace) -> Vec<Violation> {
+    workspace
+        .packages
+        .iter()
+        .filter_map(|package| {
+            let from = table.row(&package.name)?;
+            let due = package
+                .dependencies
+                .iter()
+                .filter_map(|dependency| {
+                    let to = table.row(&dependency.name)?;
+                    counted(table, from, to, dependency).then(|| to.within.saturating_add(1))
+                })
+                .max()
+                .unwrap_or(0);
+            (due != from.within).then(|| Violation::Rank {
+                name: from.name.to_owned(),
+                rank: from.within,
+                due,
+                table: table.file,
+            })
+        })
+        .collect()
+}
+
+/// Whether the rank of `from` is counted from `to`, which it names by
+/// `dependency`: a crate of its own layer that is not itself, not what its
+/// tests are written with, and not a sibling its row lists.
+fn counted(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> bool {
+    let tested = table.tested_with.contains(&to.name) && dependency.kind == Kind::Dev;
+    to.rank == from.rank && to.name != from.name && !tested && !from.siblings.contains(&to.name)
 }
 
 /// The layer rule for one edge between two placed crates.
