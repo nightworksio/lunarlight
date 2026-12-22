@@ -1,0 +1,419 @@
+use super::*;
+use crate::testing::{everything, notes};
+use crate::{Carrier, Form, Held, Operation};
+
+mod checked;
+mod guarded;
+mod operations;
+mod types;
+
+/// A service of notes as a writer of `OpenAPI` 3.0 describes one.
+const NOTES: &str = include_str!("../../tests/documents/notes-3.0.json");
+
+/// A library of media as a writer of `OpenAPI` 3.1 describes one.
+const LIBRARY: &str = include_str!("../../tests/documents/library-3.1.json");
+
+/// What an operation that answers nothing says of its answers.
+const GONE: &str = r#""responses": {"204": {"description": "Gone."}}"#;
+
+/// A document of `version`, of `paths` and `components` as they are
+/// written.
+fn document(version: &str, paths: &str, components: &str) -> String {
+    format!(
+        r#"{{"openapi": "{version}", "info": {{"title": "Notes", "version": "1"}}, "paths": {paths}, "components": {components}}}"#
+    )
+}
+
+/// A document of 3.1 of one operation, of `method` on `/notes`, of the
+/// members `operation`, and of the components `components`.
+fn one(method: &str, operation: &str, components: &str) -> String {
+    let paths = format!(r#"{{"/notes": {{"{method}": {{{operation}}}}}}}"#);
+    document("3.1.0", &paths, components)
+}
+
+/// The contract of the document [`one`] writes, and what it skips.
+fn read(method: &str, operation: &str, components: &str) -> (Contract, Vec<Skipped>) {
+    Contract::read_any(&one(method, operation, components)).unwrap()
+}
+
+/// What the contract refused of the one operation `skipped` leaves out:
+/// its kind and its place.
+fn refused(skipped: &[Skipped]) -> (Kind, &str) {
+    let mut errors = skipped.iter().filter_map(Skipped::error);
+    let error = errors.next().unwrap();
+    assert!(errors.next().is_none());
+    (error.reason(), error.at())
+}
+
+/// Each part of `skipped`, as its place and its reason's name.
+fn places(skipped: &[Skipped]) -> Vec<(&str, &str)> {
+    skipped
+        .iter()
+        .map(|part| (part.at(), part.kind()))
+        .collect()
+}
+
+/// The names of the operations of `contract`.
+fn named(contract: &Contract) -> Vec<&str> {
+    contract.operations().iter().map(Operation::name).collect()
+}
+
+#[test]
+fn a_document_of_3_0_is_read_with_what_it_says_beside_listed() {
+    let (contract, skipped) = Contract::read_any(NOTES).unwrap();
+    let operations: Vec<(&str, Method, &str)> = contract
+        .operations()
+        .iter()
+        .map(|operation| (operation.name(), operation.method(), operation.template()))
+        .collect();
+    assert_eq!(
+        operations,
+        [
+            ("listNotes", Method::Get, "/notes"),
+            ("createNote", Method::Post, "/notes"),
+            ("get notes by id", Method::Get, "/notes/{id}"),
+            ("delete notes by id", Method::Delete, "/notes/{id}"),
+            ("exportNote", Method::Get, "/notes/{id}/export"),
+        ]
+    );
+    let [list, create, show, forget, export] = contract.operations() else {
+        panic!("five operations");
+    };
+    let queries: Vec<(&str, bool, bool)> = list
+        .queries()
+        .iter()
+        .map(|query| (query.name(), query.required(), query.repeated()))
+        .collect();
+    assert_eq!(queries, [("limit", false, false), ("tag", false, true)]);
+    assert_eq!(list.successes()[0].answer(), Some("Page"));
+    assert_eq!(create.body_type(), Some("NewNote"));
+    assert_eq!(
+        (
+            create.successes()[0].status(),
+            create.successes()[0].answer()
+        ),
+        (201, Some("Note"))
+    );
+    assert_eq!(show.successes()[0].answer(), Some("Note"));
+    assert_eq!(export.successes()[0].form(), Form::File(Held::Memory));
+    assert_eq!(contract.carrier(), Some(&Carrier::bearer()));
+    let public: Vec<bool> = contract
+        .operations()
+        .iter()
+        .map(Operation::is_public)
+        .collect();
+    assert_eq!(public, [false, false, false, true, false]);
+    assert_eq!(forget.successes()[0].status(), 204);
+    assert_eq!(
+        places(&skipped),
+        [
+            ("/info/description", "unheld"),
+            ("/info/license", "unheld"),
+            ("/servers", "unheld"),
+            ("/tags", "unheld"),
+            ("/paths/~1notes/get/tags", "unheld"),
+            ("/paths/~1notes/get/summary", "unheld"),
+            ("/paths/~1notes/get/parameters/2", "parameter"),
+            (
+                "/paths/~1notes/get/responses/200/content/application~1xml",
+                "media_type"
+            ),
+            ("/paths/~1notes/get/responses/default", "response"),
+            ("/paths/~1notes/post/requestBody", "optional_body"),
+            ("/paths/~1notes/post/responses/201/headers", "unheld"),
+            ("/paths/~1notes/post/responses/422", "response"),
+            (
+                "/paths/~1notes~1{id}/parameters/0/schema",
+                "parameter_schema"
+            ),
+            ("/paths/~1notes~1import/post", "operation"),
+            ("/components/parameters/Limit/description", "unheld"),
+            ("/components/parameters/Limit/schema", "parameter_schema"),
+            ("/components/securitySchemes/token/bearerFormat", "unheld"),
+            ("/components/schemas/NewNote/xml", "keyword"),
+        ]
+    );
+    let refused = skipped.iter().find_map(Skipped::error).unwrap();
+    assert_eq!(
+        (refused.reason(), refused.at()),
+        (
+            Kind::Unread,
+            "/paths/~1notes~1import/post/requestBody/content"
+        )
+    );
+}
+
+#[test]
+fn the_schemas_of_a_document_of_3_0_are_translated() {
+    let (contract, _) = Contract::read_any(NOTES).unwrap();
+    let types: Vec<(&str, &str)> = contract.types().collect();
+    assert_eq!(
+        types,
+        [
+            (
+                "NewNote",
+                r#"{"type":"object","required":["text"],"properties":{"text":{"type":"string"}}}"#
+            ),
+            (
+                "Note",
+                concat!(
+                    r#"{"type":"object","required":["id","text"],"properties":{"#,
+                    r#""id":{"type":"string"},"#,
+                    r#""text":{"type":"string","examples":["Buy milk"]},"#,
+                    r#""pinned_by":{"type":["string","null"]},"#,
+                    r#""weight":{"type":"number","exclusiveMinimum":0},"#,
+                    r#""cover":{"type":"string","contentEncoding":"base64"}}}"#
+                )
+            ),
+            (
+                "Page",
+                concat!(
+                    r##"{"type":"object","required":["notes"],"properties":{"##,
+                    r##""notes":{"type":"array","items":{"$ref":"#/$defs/Note"}},"##,
+                    r##""next":{"type":["string","null"]}}}"##
+                )
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_document_of_3_1_is_read_with_what_it_says_beside_listed() {
+    let (contract, skipped) = Contract::read_any(LIBRARY).unwrap();
+    assert_eq!(
+        named(&contract),
+        [
+            "GetInfo",
+            "get items",
+            "post items",
+            "get items by item id events"
+        ]
+    );
+    let [info, items, find, follow] = contract.operations() else {
+        panic!("four operations");
+    };
+    assert_eq!(info.successes()[0].answer(), Some("GetInfoAnswer"));
+    let refused: Vec<(&str, u16)> = items
+        .refusals()
+        .iter()
+        .map(|refusal| (refusal.code(), refusal.status()))
+        .collect();
+    assert_eq!(refused, [("NO_LIBRARY", 404)]);
+    assert_eq!(items.queries()[0].name(), "ids");
+    assert!(!items.queries()[0].repeated());
+    assert_eq!(find.body_type(), Some("Query"));
+    assert_eq!(
+        (follow.successes()[0].answer(), follow.successes()[0].form()),
+        (Some("Change"), Form::Events)
+    );
+    assert_eq!(
+        contract.carrier(),
+        Some(&Carrier::header("X-Library-Token"))
+    );
+    let public: Vec<bool> = contract
+        .operations()
+        .iter()
+        .map(Operation::is_public)
+        .collect();
+    assert_eq!(public, [true, false, false, false]);
+    let types: Vec<&str> = contract.types().map(|(name, _)| name).collect();
+    assert_eq!(types, ["Change", "GetInfoAnswer", "Item", "Items", "Query"]);
+    assert_eq!(
+        places(&skipped),
+        [
+            ("/webhooks", "unheld"),
+            ("/paths/~1Items/get/parameters/0/schema", "parameter_schema"),
+            ("/paths/~1Items/post/security/1", "security"),
+            ("/paths/~1Items~1{itemId}~1Images/get", "operation"),
+            (
+                "/components/requestBodies/Query/content/application~1json/example",
+                "unheld"
+            ),
+            ("/components/securitySchemes/session", "security"),
+            ("/components/schemas/Item/discriminator", "keyword"),
+            ("/components/schemas/Image/$ref", "reference"),
+            ("/components/schemas/Images", "reference"),
+        ]
+    );
+    let refused = skipped.iter().find_map(Skipped::error).unwrap();
+    assert_eq!(
+        (refused.reason(), refused.at()),
+        (Kind::Reference, "Images")
+    );
+}
+
+#[test]
+fn a_document_this_crate_writes_is_read_as_it_is_read_back_with_nothing_skipped() {
+    let guarded = notes().guarded_by(Carrier::header("x-api-key")).unwrap();
+    for contract in [notes(), everything(), guarded] {
+        let openapi = contract.openapi("Notes", "1.0.0");
+        let (read, skipped) = Contract::read_any(&openapi).unwrap();
+        assert!(skipped.is_empty(), "{:?}", places(&skipped));
+        assert_eq!(read, Contract::read(&openapi).unwrap());
+        assert_eq!(read.openapi("Notes", "1.0.0"), openapi);
+    }
+}
+
+#[test]
+fn a_document_of_each_version_read_is_read() {
+    for version in ["3.0.0", "3.0.4", "3.1.0", "3.1.2"] {
+        let (contract, skipped) = Contract::read_any(&document(version, "{}", "{}")).unwrap();
+        assert_eq!(contract, Contract::new(), "{version}");
+        assert!(skipped.is_empty(), "{version}");
+    }
+}
+
+#[test]
+fn a_schema_is_translated_in_a_document_of_3_0_alone() {
+    let components = r#"{"schemas": {"Note": {"type": "object", "properties": {"text": {"type": "string", "nullable": true}}}}}"#;
+    let (old, skipped) = Contract::read_any(&document("3.0.3", "{}", components)).unwrap();
+    let types: Vec<(&str, &str)> = old.types().collect();
+    assert_eq!(
+        types,
+        [(
+            "Note",
+            r#"{"type":"object","properties":{"text":{"type":["string","null"]}}}"#
+        )]
+    );
+    assert_eq!(places(&skipped), Vec::<(&str, &str)>::new());
+    let (new, skipped) = Contract::read_any(&document("3.1.0", "{}", components)).unwrap();
+    let types: Vec<(&str, &str)> = new.types().collect();
+    assert_eq!(
+        types,
+        [(
+            "Note",
+            r#"{"type":"object","properties":{"text":{"type":"string"}}}"#
+        )]
+    );
+    assert_eq!(
+        places(&skipped),
+        [(
+            "/components/schemas/Note/properties/text/nullable",
+            "keyword"
+        )]
+    );
+}
+
+#[test]
+fn a_document_of_any_other_version_is_refused_by_its_version() {
+    for version in ["2.0", "3.2.0", "4.0.0", "3.1", "3.0", "31.0.0", ""] {
+        let error = Contract::read_any(&document(version, "{}", "{}")).unwrap_err();
+        assert_eq!((error.reason(), error.at()), (Kind::Version, "/openapi"));
+    }
+    for document in [
+        r#"{"swagger": "2.0", "paths": {}}"#,
+        r#"{"openapi": 3.1}"#,
+        "[]",
+        "3",
+    ] {
+        let error = Contract::read_any(document).unwrap_err();
+        assert_eq!((error.reason(), error.at()), (Kind::Version, "/openapi"));
+    }
+}
+
+#[test]
+fn a_document_that_is_not_json_with_each_key_once_is_unread() {
+    for document in ["", "{", r#"{"openapi": "3.1.0", "openapi": "3.1.0"}"#] {
+        let error = Contract::read_any(document).unwrap_err();
+        assert_eq!((error.reason(), error.at()), (Kind::Unread, ""));
+    }
+}
+
+#[test]
+fn a_document_nested_deeper_than_is_read_is_unread() {
+    let deep = format!(
+        r#"{{"openapi": "3.1.0", "x-deep": {}0{}}}"#,
+        "[".repeat(200),
+        "]".repeat(200)
+    );
+    let error = Contract::read_any(&deep).unwrap_err();
+    assert_eq!(error.reason(), Kind::Unread);
+}
+
+#[test]
+fn what_stands_around_the_paths_is_listed() {
+    let document = r#"{
+        "openapi": "3.1.0",
+        "info": {"title": "Notes", "version": "1", "summary": "Notes.", "contact": {}},
+        "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
+        "externalDocs": {"url": "https://notes.example"},
+        "x-audience": "public",
+        "paths": {
+            "x-paths": 1,
+            "/notes": {"summary": "Notes.", "servers": [], "x-item": 1, "parameters": []}
+        },
+        "components": {"schemas": {}, "headers": {}, "examples": {}, "links": {}, "callbacks": {}, "pathItems": {}}
+    }"#;
+    let (contract, skipped) = Contract::read_any(document).unwrap();
+    assert_eq!(contract, Contract::new());
+    assert_eq!(
+        places(&skipped),
+        [
+            ("/info/summary", "unheld"),
+            ("/info/contact", "unheld"),
+            ("/jsonSchemaDialect", "unheld"),
+            ("/externalDocs", "unheld"),
+            ("/x-audience", "unheld"),
+            ("/paths/x-paths", "unheld"),
+            ("/paths/~1notes/summary", "unheld"),
+            ("/paths/~1notes/servers", "unheld"),
+            ("/paths/~1notes/x-item", "unheld"),
+            ("/components/headers", "unheld"),
+            ("/components/examples", "unheld"),
+            ("/components/links", "unheld"),
+            ("/components/callbacks", "unheld"),
+            ("/components/pathItems", "unheld"),
+        ]
+    );
+}
+
+#[test]
+fn a_document_of_as_many_operations_as_are_read_is_read_and_of_one_more_is_too_large() {
+    let paths = |count: usize| {
+        let each: Vec<String> = (0..count)
+            .map(|at| format!(r#""/p{at}": {{"get": {{{GONE}}}}}"#))
+            .collect();
+        format!("{{{}}}", each.join(","))
+    };
+    let (contract, skipped) =
+        Contract::read_any(&document("3.1.0", &paths(OPERATIONS), "{}")).unwrap();
+    assert_eq!(contract.operations().len(), OPERATIONS);
+    assert_eq!(places(&skipped), Vec::<(&str, &str)>::new());
+    let more = paths(OPERATIONS.saturating_add(1));
+    let error = Contract::read_any(&document("3.1.0", &more, "{}")).unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::TooLarge, "/paths"));
+}
+
+#[test]
+fn a_document_of_as_many_parts_skipped_as_are_kept_is_read_and_of_one_more_is_too_large() {
+    let extended = |count: usize| {
+        let each: Vec<String> = (0..count).map(|at| format!(r#""x-{at}": 0"#)).collect();
+        format!(r#"{{"openapi": "3.1.0", {}}}"#, each.join(","))
+    };
+    let (_, skipped) = Contract::read_any(&extended(SKIPPED)).unwrap();
+    assert_eq!(skipped.len(), SKIPPED);
+    let error = Contract::read_any(&extended(SKIPPED.saturating_add(1))).unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::TooLarge, ""));
+}
+
+#[test]
+fn a_part_many_operations_read_is_listed_once() {
+    let paths = format!(
+        r#"{{"/notes/{{id}}": {{
+            "parameters": [{{"name": "id", "in": "path", "required": true, "description": "Which.", "schema": {{"type": "integer"}}}}],
+            "get": {{{GONE}}}, "put": {{{GONE}}}, "delete": {{{GONE}}}
+        }}}}"#
+    );
+    let (contract, skipped) = Contract::read_any(&document("3.0.3", &paths, "{}")).unwrap();
+    assert_eq!(contract.operations().len(), 3);
+    assert_eq!(
+        places(&skipped),
+        [
+            ("/paths/~1notes~1{id}/parameters/0/description", "unheld"),
+            (
+                "/paths/~1notes~1{id}/parameters/0/schema",
+                "parameter_schema"
+            ),
+        ]
+    );
+}

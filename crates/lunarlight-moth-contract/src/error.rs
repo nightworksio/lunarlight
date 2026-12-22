@@ -54,11 +54,17 @@ pub enum Kind {
     /// A credential's header is not named as RFC 9110 names a field, or is
     /// one a client or HTTP writes itself, `accept` or `content-type`.
     Header,
+    /// A document of any writer is of a version of `OpenAPI` that is not
+    /// read: any but 3.1 and 3.0.
+    Version,
+    /// A document of any writer holds more operations, or more parts a
+    /// contract does not hold, than one is read with.
+    TooLarge,
 }
 
 impl Kind {
     /// Every kind, in the order they are declared.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 17] = [
         Self::Unrouted,
         Self::Repeated,
         Self::Name,
@@ -74,6 +80,8 @@ impl Kind {
         Self::Body,
         Self::Collided,
         Self::Header,
+        Self::Version,
+        Self::TooLarge,
     ];
 
     /// The kind's name, in `snake_case`: what a caller logs and matches on.
@@ -95,6 +103,8 @@ impl Kind {
             Self::Body => "body",
             Self::Collided => "collided",
             Self::Header => "header",
+            Self::Version => "version",
+            Self::TooLarge => "too_large",
         }
     }
 }
@@ -117,6 +127,8 @@ impl fmt::Display for Kind {
             Self::Body => "the method or the status carries no body",
             Self::Collided => "two names are written alike",
             Self::Header => "the header is not one a credential can be sent in",
+            Self::Version => "the document is of no version of OpenAPI that is read",
+            Self::TooLarge => "the document holds more than is read",
         })
     }
 }

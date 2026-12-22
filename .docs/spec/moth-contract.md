@@ -99,6 +99,21 @@ with the same members. It names 32 places at most, in 16 KiB at most.
 A place is named by the body's own keys, so it is in the answer and
 nowhere else: the refusal's line in the log holds the number of places.
 
+`read_any` reads an OpenAPI 3.1 or 3.0 document of any writer. It keeps
+what a contract holds and lists each other part as a `Skipped`: its JSON
+Pointer and a reason named in snake case. Nothing is left out unsaid.
+
+- A 3.0 schema is translated into JSON Schema 2020-12: `nullable`,
+  `format: binary`, `format: byte`, a boolean `exclusiveMinimum` or
+  `exclusiveMaximum`, and `example`.
+- An operation with no `operationId` of its own is named from its method
+  and its path, `get notes by id`, and names made alike are numbered in
+  the order of the document.
+- A `$ref` to a component of its kind is followed, through sixteen at
+  most. Any other is listed.
+- A document is a megabyte, 128 levels and 1024 operations at most, and
+  costs in proportion to its length.
+
 `diff` fails a change that breaks a client: an operation removed, a body
 newly read or of another type, an answer gone or of another type, a query
 newly required, or a change of a type that breaks a client writing it

@@ -20,6 +20,11 @@ impl Explain for Error {
                 "It is not compared, and no client is written from it.",
                 "Keep the contract released as the OpenAPI document this crate wrote of it.",
             ],
+            Kind::Version | Kind::TooLarge => [
+                "A document could not be read as a contract.",
+                "No contract is read from it, and no client is written.",
+                "Hand over an OpenAPI 3.1 or 3.0 document within what the reader takes.",
+            ],
             Kind::Namespace => [
                 "A client's namespace is not one PHP writes.",
                 "No client is written.",

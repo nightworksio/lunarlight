@@ -88,7 +88,7 @@ const INVALID: &str = "422";
 
 /// The same status as a number, which orders it among the statuses of the
 /// problems an operation names.
-const UNPROCESSABLE: u16 = 422;
+pub(crate) const UNPROCESSABLE: u16 = 422;
 
 impl Contract {
     /// The contract as an `OpenAPI` 3.1 document, titled `title` at
@@ -554,7 +554,7 @@ fn object(node: Node<'_>) -> Result<Vec<Node<'_>>, Error> {
 }
 
 /// `node`, which is not as an operation is written.
-fn unread(node: Node<'_>) -> Error {
+pub(crate) fn unread(node: Node<'_>) -> Error {
     Error::new(Kind::Unread, &node.pointer().to_string())
 }
 

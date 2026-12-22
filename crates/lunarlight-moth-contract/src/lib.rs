@@ -72,6 +72,9 @@
 //! - [`Contract::openapi`] writes it as an `OpenAPI` 3.1 document, and
 //!   [`Contract::read`] reads one back, so the contract released is kept as
 //!   the document it was published as.
+//! - [`Contract::read_any`] reads a document of any writer, of `OpenAPI`
+//!   3.1 or 3.0: it keeps what a contract holds, and lists each part it
+//!   does not as a [`Skipped`], by its place and its [`Reason`].
 //! - [`diff`] compares the contract released with the one an application
 //!   builds, and [`Diff::holds`] fails where a change breaks a client
 //!   written against the first: a release's check.
@@ -148,6 +151,7 @@
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod any;
 mod app;
 mod carrier;
 mod client;
@@ -165,6 +169,7 @@ mod testing;
 mod typed;
 mod valid;
 
+pub use any::{Reason, Skipped};
 pub use app::AppContract;
 pub use carrier::Carrier;
 pub use client::{Client, Source};
