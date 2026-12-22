@@ -12,6 +12,9 @@
 # gives that shard, and of a change, the lines on them. A shard with no
 # such line says so and passes.
 #
+# Stryker runs under kit-stryker.sh, so a mutant whose tests time out runs
+# again alone, and fails the shard where it then survives.
+#
 #   ts-mutants.sh [<base>]
 #   ts-mutants.sh --plan [<base>]   the shards with a line to mutate, a JSON
 #                                   list, which the kit's matrix runs
@@ -47,7 +50,8 @@ if [[ -z "${1:-}" ]]; then
     exec python3 "${here}/ts-shards.py" plan "$shards"
   fi
   if [[ "$shards" == 1 ]]; then
-    exec pnpm --dir packages/ts run mutants
+    cd packages/ts
+    exec "${here}/kit-stryker.sh"
   fi
   mutate="$(python3 "${here}/ts-shards.py" files "$shard" "$shards")"
   if [[ -z "$mutate" ]]; then
@@ -66,4 +70,5 @@ else
   fi
 fi
 echo "ts-mutants: shard ${shard} of ${shards}: ${mutate}"
-exec pnpm --dir packages/ts exec stryker run --mutate "$mutate"
+cd packages/ts
+exec "${here}/kit-stryker.sh" --mutate "$mutate"

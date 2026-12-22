@@ -57,6 +57,25 @@ class Ranges(unittest.TestCase):
         self.assertIn("mutate: ['*/src/**/*.ts', 'tools/vectors.ts']", config)
 
 
+class Timeouts(unittest.TestCase):
+    """A mutant whose tests time out runs again alone (kit-stryker.sh),
+    which reads the report the configuration writes."""
+
+    def test_the_configuration_writes_the_report_kit_stryker_sh_reads(self):
+        config = (SCRIPT.parents[2] / "packages/ts/stryker.config.js").read_text()
+        self.assertIn("    reporters: ['clear-text', 'progress-append-only', 'json'],\n", config)
+        self.assertIn("    jsonReporter: { fileName: 'reports/mutation/mutation.json' },\n", config)
+        self.assertIn('report="${REPORT:-reports/mutation/mutation.json}"\n',
+                      (SCRIPT.parent / "kit-stryker.sh").read_text())
+
+    def test_every_run_of_stryker_is_under_kit_stryker_sh_in_the_packages_directory(self):
+        script = SCRIPT.read_text()
+        self.assertIn('    cd packages/ts\n    exec "${here}/kit-stryker.sh"\n', script)
+        self.assertTrue(script.endswith('cd packages/ts\nexec "${here}/kit-stryker.sh" --mutate "$mutate"\n'))
+        self.assertEqual(script.count("kit-stryker.sh\""), 2)
+        self.assertNotIn("pnpm", script)
+
+
 def sharded(*arguments: str, **env: str) -> subprocess.CompletedProcess:
     return subprocess.run(["bash", str(SCRIPT), *arguments], capture_output=True, text=True, check=False,
                           env={**os.environ, **env})

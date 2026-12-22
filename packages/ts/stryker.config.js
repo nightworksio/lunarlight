@@ -23,7 +23,10 @@ export default {
     // workstation, past Stryker's own five. A test that never ends still fails it, by its own time
     // (vitest.config.js).
     dryRunTimeoutMinutes: 60,
-    reporters: ['clear-text', 'progress-append-only'],
+    // The report is what CI reads the mutants that timed out from, which it runs again alone
+    // (kit-stryker.sh): a timeout on a busy runner is not yet a catch.
+    reporters: ['clear-text', 'progress-append-only', 'json'],
+    jsonReporter: { fileName: 'reports/mutation/mutation.json' },
     clearTextReporter: {
         logTests: false,
         reportTests: false,
