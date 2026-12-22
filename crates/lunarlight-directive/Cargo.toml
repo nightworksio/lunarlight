@@ -1,0 +1,19 @@
+[package]
+name = "lunarlight-directive"
+description = "A tool's directives in comments, `<tool>-ignore-next-line` and `<tool>-disable` among them, read and resolved to the lines each covers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+# Every vector answered, and every wrong answer named at once.
+lunarlight-testkit = { workspace = true, features = ["vectors"] }
+serde = { workspace = true, features = ["std", "derive"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

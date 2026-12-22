@@ -232,7 +232,7 @@ L0 base      secret · clock · rand · lines · glob · port · shown · backof
              named · ip · cbor · units · slack · bytes · calendar · idna · encoding · unicode · lock
 L1 values    http · socket · problem · locale · xml · json · yaml · sse
              version · codegen · schedule · csv · ident · gitconfig · url
-             schema · trace · tar · gzip · merge · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
+             schema · trace · tar · gzip · merge · directive · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws (+ aws-lambda) · feed · signature · oauth · codeowners · hls · ci · oci
              mail · gateway · forge · config · llm (+ llm-workers, llm-spin) · token · webpush
@@ -380,7 +380,7 @@ Each layer's components are described in a file of their own:
   archive](.docs/spec/l1-archives.md), and [keys, signatures and sealed
   values](.docs/spec/l1-crypto.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
-  `ident`, `gitconfig`, `schema`, `url`, `trace`, `tar`, `gzip`, `merge`,
+  `ident`, `gitconfig`, `schema`, `url`, `trace`, `tar`, `gzip`, `merge`, `directive`,
   `crypto`, `crypto-rustcrypto`, `crypto-native` and `crypto-webcrypto`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to
   services](.docs/spec/l2-services.md), [to clouds and registries](.docs/spec/l2-cloud.md)
