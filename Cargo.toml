@@ -347,8 +347,6 @@ base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 # holds. One family with the hashes, without `std`, and already in Cargo.lock
 # as an optional dependency of `rsa`'s big integers.
 base16ct = { version = "1.0", default-features = false, features = ["alloc"] }
-# The fields of a form, which one vendor signs. Already beneath `url`.
-form_urlencoded = { version = "1.2", default-features = false, features = ["alloc"] }
 # The patterns credentials are written in, matched in linear time. Without the
 # Unicode tables, which no pattern uses, and without the automata that cost the
 # most size: the wasm build has a budget (SPEC 2.3). The two that are on cost
