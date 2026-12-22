@@ -765,8 +765,9 @@ whose work is another service's requests and answers; the others are in
   provider's side, a refusal by the model or its safety layer, an answer
   cut off, not JSON or off the schema (with its pointer and keyword), and
   an answer too long (with the limit that held, `Error::most`), too deep
-  or malformed. What an error quotes is
-  withheld and bounded, and the place of an answer off its schema is made
+  or malformed. A provider's own words tell the kind first, and its
+  status and headers, read as `lunarlight-http`'s `Refusal` reads them,
+  where none is known. What an error quotes is withheld and bounded, and the place of an answer off its schema is made
   only of the schema's property names and indexes, never a key the model
   wrote.
 - A schema is refused where one value could be tried against more than
