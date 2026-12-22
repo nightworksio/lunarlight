@@ -38,8 +38,8 @@ pub enum Violation {
         /// The crate of the higher layer.
         to: String,
     },
-    /// A crate naming a crate of its own layer that the table does not list
-    /// for it.
+    /// A crate naming a crate of its own layer that is at its own rank or
+    /// a higher one, and that the table does not list for it.
     Sideways {
         /// The naming crate.
         from: String,
@@ -157,7 +157,7 @@ impl fmt::Display for Violation {
             ),
             Self::Sideways { from, to } => write!(
                 f,
-                "{from} depends on {to}, which is in its own layer; move what they share into a lower layer"
+                "{from} depends on {to}, which is in its own layer and at no lower rank; move what they share lower, or give {from} the rank above the one {to} has"
             ),
             Self::Adapter {
                 from,
@@ -287,7 +287,8 @@ fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Optio
         let (from, to) = named();
         return Some(Violation::Tooling { from, to });
     }
-    if to.rank < from.rank || listed(from, to) {
+    // A crate of a lower layer, or of its own at a lower rank.
+    if to.place < from.place || listed(from, to) {
         return adapted(table, from, to, dependency);
     }
     let (from_name, to_name) = named();
@@ -326,7 +327,8 @@ fn adapted(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Op
     })
 }
 
-/// Whether the table lists `to` as a crate of its own layer `from` may name.
+/// Whether the table lists `to` as a crate of its own layer `from` may
+/// name, whatever the rank of each.
 fn listed(from: &Fact, to: &Fact) -> bool {
     if to.rank != from.rank {
         return false;
