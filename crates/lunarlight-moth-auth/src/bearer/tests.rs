@@ -138,7 +138,13 @@ fn a_handler_takes_the_bearer_a_request_was_admitted_with() {
     let ports = Ports::seeded(1);
     let token = minted(&ports, "api-1", "api", "account-7");
     let app = App::new(())
-        .bearers(bearers(), crypto(), ports.clock.clone())
+        .bearers(
+            bearers(),
+            crypto(),
+            ports.clock.clone(),
+            Sessions::new(),
+            Arc::clone(&ports.kv),
+        )
         .get("/me", |bearer: Bearer| async move {
             bearer.subject().unwrap_or_default().to_owned()
         })
@@ -206,14 +212,14 @@ fn a_bearer_is_read_from_the_extensions_of_a_request_admitted_past_the_router() 
         .body(())
         .unwrap()
         .into_parts();
-    run(bearers().admit(&crypto(), &ports.clock, &mut head));
+    run(bearers().admit_unheld(&crypto(), &ports.clock, &mut head));
     let bearer = Bearer::admitted(&head.extensions).unwrap();
     assert_eq!(bearer.subject(), Some("account-7"));
     let (mut bare, ()) = http::Request::get("https://api.notes.example/socket")
         .body(())
         .unwrap()
         .into_parts();
-    run(bearers().admit(&crypto(), &ports.clock, &mut bare));
+    run(bearers().admit_unheld(&crypto(), &ports.clock, &mut bare));
     assert_eq!(
         Bearer::admitted(&bare.extensions),
         Err(AuthRefusal::NoBearer)

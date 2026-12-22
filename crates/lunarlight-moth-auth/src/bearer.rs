@@ -3,8 +3,14 @@
 //! A client that is not a browser, a script or another service, signs in
 //! by the token it carries in its `Authorization`, as RFC 6750 has it.
 //! The token is one of `lunarlight-token`'s, made for one purpose under a
-//! key the application holds, so a token is checked without the store,
-//! and one made for another purpose, a magic link's, opens nothing here.
+//! key the application holds, so what a token says is checked without
+//! the store, and one made for another purpose, a magic link's, opens
+//! nothing here.
+//!
+//! A token that is taken is then held to its subject's sessions, which
+//! the store keeps: one issued no later than they were last all ended is
+//! of before a password was reset, and is refused. An application whose
+//! tokens are to outlive a reset says so as it admits them.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -111,27 +117,17 @@ impl Bearers {
     /// a request that carries nothing beside it was never admitted, which
     /// is the application's setting and not the request's fault.
     ///
+    /// A token that is taken is held to its subject's sessions: one
+    /// issued no later than they were last all ended, as `sessions`
+    /// keeps it in `kv`, is refused [`AuthRefusal::BearerEnded`], and one
+    /// whose subject's epoch the store did not answer for is refused as
+    /// the store is. The store is read for a token that is taken and
+    /// names a subject, and for no other.
+    ///
     /// [`AppAuth::bearers`](crate::AppAuth::bearers) admits each request
     /// so before the application answers it: an extractor does not wait
-    /// for a verifier.
-    pub(crate) async fn admit<V, C>(&self, verifier: &V, clock: &C, request: &mut Parts)
-    where
-        V: Verifier + ?Sized,
-        C: Clock + ?Sized,
-    {
-        let checked = self.check(verifier, clock, &request.headers).await;
-        request.extensions.insert(Carried(checked));
-    }
-
-    /// As [`admit`](Self::admit), and a token that is taken is held to
-    /// its subject's sessions: one issued no later than they were last
-    /// all ended, as `sessions` keeps it in `kv`, is refused
-    /// [`AuthRefusal::BearerEnded`], and one whose subject's epoch the
-    /// store did not answer for is refused as the store is.
-    ///
-    /// The store is read for a token that is taken and names a subject,
-    /// and for no other.
-    pub(crate) async fn admit_with<V, C, K>(
+    /// for a verifier or a store.
+    pub(crate) async fn admit<V, C, K>(
         &self,
         verifier: &V,
         clock: &C,
@@ -149,6 +145,19 @@ impl Bearers {
         {
             checked = Err(ended);
         }
+        request.extensions.insert(Carried(checked));
+    }
+
+    /// As [`admit`](Self::admit), with no store read: a token is taken
+    /// whatever became of its subject's sessions, as
+    /// [`AppAuth::bearers_outliving_resets`](crate::AppAuth::bearers_outliving_resets)
+    /// admits each request.
+    pub(crate) async fn admit_unheld<V, C>(&self, verifier: &V, clock: &C, request: &mut Parts)
+    where
+        V: Verifier + ?Sized,
+        C: Clock + ?Sized,
+    {
+        let checked = self.check(verifier, clock, &request.headers).await;
         request.extensions.insert(Carried(checked));
     }
 }

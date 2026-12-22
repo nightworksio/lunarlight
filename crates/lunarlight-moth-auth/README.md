@@ -32,10 +32,11 @@ answers it writes.
   `Origin` first, and the synchronizer token of the session's forms for
   a request that says neither.
 - `Bearers`: bearer tokens of `lunarlight-token`, made for a purpose
-  under the application's keys and checked without the store.
-  `AppAuth::bearers_with` holds each to its subject's sessions as
-  well, at the cost of a read: one issued no later than they were last
-  all ended is refused.
+  under the application's keys. `AppAuth::bearers` holds each to its
+  subject's sessions, at the cost of a read of the store: one issued
+  no later than they were last all ended is refused, so a password
+  reset ends an account's tokens too. `AppAuth::bearers_outliving_resets`
+  admits tokens without the store, for those no reset is to end.
 - `Passwords`: sign-in by an address and a password. An account is
   asked for, signed in to, and its password changed, each through the
   application's own `Accounts`; a password is reset, and an address

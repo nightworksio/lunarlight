@@ -57,7 +57,13 @@ fn an_application_admits_bearer_tokens_and_sessions_side_by_side() {
     ))
     .unwrap();
     let app = App::new(())
-        .bearers(bearers("api"), crypto(), ports.clock.clone())
+        .bearers(
+            bearers("api"),
+            crypto(),
+            ports.clock.clone(),
+            Sessions::new(),
+            Arc::clone(&ports.kv),
+        )
         .sessions(sessions, Arc::clone(&ports.kv), ports.clock.clone())
         .get("/api", |bearer: Bearer| async move {
             bearer.subject().unwrap_or_default().to_owned()
@@ -94,7 +100,7 @@ fn bearer_tokens_held_to_sessions_are_ended_with_their_subject_s() {
     let sessions = Sessions::new();
     let route = |bearer: Bearer| async move { bearer.subject().unwrap_or_default().to_owned() };
     let held = App::new(())
-        .bearers_with(
+        .bearers(
             bearers("api"),
             crypto(),
             ports.clock.clone(),
@@ -104,7 +110,7 @@ fn bearer_tokens_held_to_sessions_are_ended_with_their_subject_s() {
         .get("/api", route)
         .unwrap();
     let plain = App::new(())
-        .bearers(bearers("api"), crypto(), ports.clock.clone())
+        .bearers_outliving_resets(bearers("api"), crypto(), ports.clock.clone())
         .get("/api", route)
         .unwrap();
     let token = minted(&ports);
@@ -121,17 +127,9 @@ fn bearer_tokens_held_to_sessions_are_ended_with_their_subject_s() {
         document.ends_with(r#","kind":"bearer_ended"}"#),
         "{document}"
     );
-    // An application that holds its tokens to nothing takes it still.
+    // An application whose tokens outlive a reset takes it still.
     assert_eq!(
         get(&plain, "/api", bearing(&token)).status(),
-        StatusCode::OK
-    );
-    let outliving = App::new(())
-        .bearers_outliving_resets(bearers("api"), crypto(), ports.clock.clone())
-        .get("/api", route)
-        .unwrap();
-    assert_eq!(
-        get(&outliving, "/api", bearing(&token)).status(),
         StatusCode::OK
     );
     // One issued after the ending is taken.
@@ -155,14 +153,33 @@ fn bearer_tokens_held_to_sessions_are_ended_with_their_subject_s() {
     let none = get(&held, "/api", http::HeaderMap::new());
     assert_eq!(none.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(none.headers()[http::header::WWW_AUTHENTICATE], "Bearer");
+    // That read no store, whose failure is still to come; nor does an
+    // application whose tokens outlive a reset, whatever it is sent.
+    assert_eq!(
+        get(&plain, "/api", bearing(&token)).status(),
+        StatusCode::OK
+    );
+    assert!(run(ports.kv.get(&["auth".to_owned()])).is_err());
 }
 
 #[test]
 fn bearer_tokens_admitted_again_are_admitted_as_the_last_call_says() {
     let ports = Ports::seeded(1);
     let app = App::new(())
-        .bearers(bearers("magic-link"), crypto(), ports.clock.clone())
-        .bearers(bearers("api"), crypto(), ports.clock.clone())
+        .bearers(
+            bearers("magic-link"),
+            crypto(),
+            ports.clock.clone(),
+            Sessions::new(),
+            Arc::clone(&ports.kv),
+        )
+        .bearers(
+            bearers("api"),
+            crypto(),
+            ports.clock.clone(),
+            Sessions::new(),
+            Arc::clone(&ports.kv),
+        )
         .get("/api", |_: Bearer| async {})
         .unwrap();
     let token = minted(&ports);
@@ -185,7 +202,13 @@ fn a_session_of_an_application_that_admits_none_is_its_setting_s_fault() {
     ))
     .unwrap();
     let app = App::new(())
-        .bearers(bearers("api"), crypto(), ports.clock.clone())
+        .bearers(
+            bearers("api"),
+            crypto(),
+            ports.clock.clone(),
+            Sessions::new(),
+            Arc::clone(&ports.kv),
+        )
         .get("/me", |session: Session| async move {
             session.subject().to_owned()
         })
@@ -208,7 +231,13 @@ fn the_doctor_s_report_is_answered_past_a_bearer_token() {
     let ports = Ports::seeded(1);
     let health = Health::new("notes doctor");
     let app = App::new(())
-        .bearers(bearers("api"), crypto(), ports.clock.clone())
+        .bearers(
+            bearers("api"),
+            crypto(),
+            ports.clock.clone(),
+            Sessions::new(),
+            Arc::clone(&ports.kv),
+        )
         .doctor::<Bearer>("/doctor", &health)
         .unwrap();
     let token = minted(&ports);

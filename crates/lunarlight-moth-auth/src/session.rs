@@ -391,11 +391,10 @@ impl Sessions {
     /// last all ended: issued in a later second than they were. A token
     /// that names no subject is one, as nobody's sessions end it.
     ///
-    /// A token is checked without the store, so one issued before a
-    /// password was reset is taken until it expires, unless the
-    /// application asks this of it:
-    /// [`AppAuth::bearers_with`](crate::AppAuth::bearers_with) asks it of
-    /// every request's.
+    /// What a token says is checked without the store, so one issued
+    /// before a password was reset reads as good until it expires. This
+    /// is what ends it: [`AppAuth::bearers`](crate::AppAuth::bearers)
+    /// asks it of every request's.
     ///
     /// # Errors
     ///

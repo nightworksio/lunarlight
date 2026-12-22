@@ -29,6 +29,7 @@ use crate::session::Sessions;
 /// request past it.
 ///
 /// ```
+/// use std::sync::Arc;
 /// use std::time::Duration;
 ///
 /// use lunarlight_crypto::SharedKey;
@@ -41,14 +42,17 @@ use crate::session::Sessions;
 /// use lunarlight_token::Keys;
 ///
 /// let key = SharedKey::new(Secret::named("API_KEY", vec![7; 32]))?;
-/// let clock = FakeClock::default();
+/// let (kv, clock) = (Arc::new(FakeKv::default()), FakeClock::default());
+/// let sessions = Sessions::new().idle(Duration::from_mins(10));
 /// let app = App::new(())
 ///     .bearers(
 ///         Bearers::new(Keys::new().hmac("api-1", key)?, "api"),
 ///         RustCrypto::new(Undrawn),
 ///         clock.clone(),
+///         sessions.clone(),
+///         Arc::clone(&kv),
 ///     )
-///     .sessions(Sessions::new().idle(Duration::from_secs(600)), FakeKv::default(), clock)
+///     .sessions(sessions, kv, clock)
 ///     .get("/me", |bearer: Bearer| async move {
 ///         bearer.subject().unwrap_or_default().to_owned()
 ///     })?;
@@ -58,23 +62,29 @@ use crate::session::Sessions;
 pub trait AppAuth: Sized {
     /// The application, checking the bearer token of each request it
     /// routes as `bearers` says, through `verifier` at the time `clock`
-    /// reads.
-    #[must_use]
-    fn bearers<V, T>(self, bearers: Bearers, verifier: V, clock: T) -> Self
-    where
-        V: Verifier + Send + 'static,
-        T: Clock + Send + 'static;
-
-    /// The application, checking bearer tokens as
-    /// [`bearers`](Self::bearers) does, and refusing one issued no later
-    /// than its subject's sessions were last all ended, as `sessions`
-    /// keeps it in `kv`: a token of before a password was reset.
+    /// reads, and holding it to its subject's sessions as `sessions`
+    /// keeps them in `kv`: a token issued in the second they were last
+    /// all ended, or before it, is refused
+    /// [`AuthRefusal::BearerEnded`](crate::AuthRefusal::BearerEnded). So
+    /// a password reset ends the account's bearer tokens with its
+    /// sessions.
     ///
-    /// A token is checked without the store otherwise, and one made
-    /// before the reset is taken until it expires. This reads the store
-    /// once for each request whose token is taken and names a subject.
+    /// `sessions` and `kv` are the ones the application's sessions are
+    /// kept by. The store is read once for each request whose token is
+    /// taken and names a subject; where it does not answer, the request
+    /// is refused as the store is.
+    ///
+    /// The two seconds compared are read by two clocks: the token's by
+    /// whoever minted it, the ending's by this application. A token
+    /// minted in the second of the ending is refused, since nothing says
+    /// which came first: one minted for whoever just reset a password is
+    /// minted a second later. A minter whose clock is behind by some
+    /// seconds has its tokens refused for that long after an ending. One
+    /// whose clock is ahead by some seconds has a token minted that long
+    /// before an ending taken, so the minter's clock is kept in step
+    /// with the application's.
     #[must_use]
-    fn bearers_with<V, T, K>(
+    fn bearers<V, T, K>(
         self,
         bearers: Bearers,
         verifier: V,
@@ -114,20 +124,7 @@ pub trait AppAuth: Sized {
 }
 
 impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
-    fn bearers<V, T>(self, bearers: Bearers, verifier: V, clock: T) -> Self
-    where
-        V: Verifier + Send + 'static,
-        T: Clock + Send + 'static,
-    {
-        self.admitting(BearerAdmission {
-            bearers,
-            verifier: Box::new(verifier),
-            clock: Box::new(clock),
-            held: None,
-        })
-    }
-
-    fn bearers_with<V, T, K>(
+    fn bearers<V, T, K>(
         self,
         bearers: Bearers,
         verifier: V,
@@ -181,8 +178,8 @@ struct BearerAdmission {
     bearers: Bearers,
     verifier: Box<dyn DynVerifier + Send>,
     clock: Box<dyn Clock + Send>,
-    /// The sessions a token is held to, and the store they are kept in,
-    /// where the application holds its tokens to them.
+    /// The sessions a token is held to, and the store they are kept in;
+    /// none where the application admits tokens that outlive a reset.
     held: Option<(Sessions, Box<dyn DynKv + Send>)>,
 }
 
@@ -192,10 +189,10 @@ impl Admission for BearerAdmission {
         match &self.held {
             Some((sessions, kv)) => {
                 self.bearers
-                    .admit_with(verifier, clock, sessions, &**kv, request)
+                    .admit(verifier, clock, sessions, &**kv, request)
                     .await;
             }
-            None => self.bearers.admit(verifier, clock, request).await,
+            None => self.bearers.admit_unheld(verifier, clock, request).await,
         }
     }
 }
