@@ -7,6 +7,18 @@
   },
   "expect": {
     "ok": {
+      "calls": [
+        {
+          "at": [
+            0,
+            3,
+            1,
+            1
+          ],
+          "kind": "element",
+          "name": "p"
+        }
+      ],
       "errors": [
         {
           "at": [
@@ -21,15 +33,15 @@
       "strings": [
         {
           "at": [
-            0,
-            8,
+            3,
+            4,
             1,
-            1
+            4
           ],
           "position": "output",
           "text": {
             "pieces": [
-              "<p>a</p>"
+              "a"
             ],
             "quote": "bare"
           }

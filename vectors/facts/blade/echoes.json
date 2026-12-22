@@ -9,6 +9,16 @@
     "ok": {
       "calls": [
         {
+          "at": [
+            0,
+            4,
+            1,
+            1
+          ],
+          "kind": "element",
+          "name": "h1"
+        },
+        {
           "arguments": [
             {
               "value": {
@@ -35,6 +45,16 @@
           ],
           "kind": "function",
           "name": "__"
+        },
+        {
+          "at": [
+            57,
+            60,
+            3,
+            1
+          ],
+          "kind": "element",
+          "name": "p"
         }
       ],
       "comments": [
@@ -52,28 +72,13 @@
       "strings": [
         {
           "at": [
-            0,
-            4,
-            1,
-            1
-          ],
-          "position": "output",
-          "text": {
-            "pieces": [
-              "<h1>"
-            ],
-            "quote": "bare"
-          }
-        },
-        {
-          "at": [
             10,
             22,
             1,
             11
           ],
           "position": {
-            "call": 0,
+            "call": 1,
             "index": 0
           },
           "text": {
@@ -81,36 +86,6 @@
               "cart.title"
             ],
             "quote": "single"
-          }
-        },
-        {
-          "at": [
-            26,
-            32,
-            1,
-            27
-          ],
-          "position": "output",
-          "text": {
-            "pieces": [
-              "</h1>\n"
-            ],
-            "quote": "bare"
-          }
-        },
-        {
-          "at": [
-            56,
-            60,
-            2,
-            25
-          ],
-          "position": "output",
-          "text": {
-            "pieces": [
-              "\n<p>"
-            ],
-            "quote": "bare"
           }
         },
         {
@@ -141,21 +116,6 @@
               "now"
             ],
             "quote": "single"
-          }
-        },
-        {
-          "at": [
-            90,
-            95,
-            3,
-            34
-          ],
-          "position": "output",
-          "text": {
-            "pieces": [
-              "</p>\n"
-            ],
-            "quote": "bare"
           }
         }
       ]

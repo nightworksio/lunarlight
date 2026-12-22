@@ -9,6 +9,16 @@
     "ok": {
       "calls": [
         {
+          "at": [
+            0,
+            3,
+            1,
+            1
+          ],
+          "kind": "element",
+          "name": "p"
+        },
+        {
           "arguments": [
             {
               "name": "name",
@@ -203,43 +213,13 @@
       "strings": [
         {
           "at": [
-            0,
-            3,
-            1,
-            1
-          ],
-          "position": "output",
-          "text": {
-            "pieces": [
-              "<p>"
-            ],
-            "quote": "bare"
-          }
-        },
-        {
-          "at": [
-            27,
-            32,
-            1,
-            28
-          ],
-          "position": "output",
-          "text": {
-            "pieces": [
-              "</p>\n"
-            ],
-            "quote": "bare"
-          }
-        },
-        {
-          "at": [
             46,
             49,
             2,
             15
           ],
           "position": {
-            "call": 0,
+            "call": 1,
             "index": 0
           },
           "text": {
@@ -257,7 +237,7 @@
             74
           ],
           "position": {
-            "call": 0,
+            "call": 1,
             "index": 2
           },
           "text": {
@@ -275,7 +255,7 @@
             24
           ],
           "position": {
-            "call": 4,
+            "call": 5,
             "index": 0
           },
           "text": {
