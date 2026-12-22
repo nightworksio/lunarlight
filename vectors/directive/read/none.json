@@ -1,0 +1,29 @@
+{
+  "component": "directive",
+  "case": "read/none",
+  "input": {
+    "tool": "lint",
+    "texts": [
+      "lint-ignored",
+      "lint-",
+      "lint",
+      "lintignore",
+      "other-ignore",
+      "see lint-ignore",
+      "@@lint-ignore",
+      ""
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}

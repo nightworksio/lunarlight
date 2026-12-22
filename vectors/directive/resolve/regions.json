@@ -1,0 +1,89 @@
+{
+  "component": "directive",
+  "case": "resolve/regions",
+  "input": {
+    "tool": "lint",
+    "lines": 10,
+    "comments": [
+      {
+        "text": "lint-disable a b a",
+        "first": 1,
+        "last": 1,
+        "trailing": false
+      },
+      {
+        "text": "lint-disable",
+        "first": 2,
+        "last": 2,
+        "trailing": false
+      },
+      {
+        "text": "lint-enable a",
+        "first": 4,
+        "last": 4,
+        "trailing": false
+      },
+      {
+        "text": "lint-enable b c",
+        "first": 6,
+        "last": 6,
+        "trailing": false
+      },
+      {
+        "text": "lint-enable",
+        "first": 8,
+        "last": 8,
+        "trailing": false
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "comment": 0,
+        "form": "disable",
+        "covers": {
+          "lines": [
+            1,
+            6
+          ]
+        }
+      },
+      {
+        "comment": 1,
+        "form": "disable",
+        "covers": {
+          "lines": [
+            2,
+            8
+          ]
+        }
+      },
+      {
+        "comment": 2,
+        "form": "enable",
+        "covers": {
+          "ends": []
+        }
+      },
+      {
+        "comment": 3,
+        "form": "enable",
+        "covers": {
+          "ends": [
+            0
+          ]
+        }
+      },
+      {
+        "comment": 4,
+        "form": "enable",
+        "covers": {
+          "ends": [
+            1
+          ]
+        }
+      }
+    ]
+  }
+}
