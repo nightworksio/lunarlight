@@ -364,8 +364,18 @@ mod runner {
     }
 
     #[test]
-    fn an_input_with_nothing_in_it_is_the_default() {
-        let input = Input::default();
-        assert_eq!(input.limits(), Limits::new());
+    fn an_input_reads_within_the_bounds_it_names_and_the_defaults_for_the_rest() {
+        assert_eq!(Input::default().limits(), Limits::new());
+        let named = |bytes, lines| Input {
+            limits: Some(Bounds { bytes, lines }),
+            ..Input::default()
+        };
+        assert_eq!(named(None, None).limits(), Limits::new());
+        assert_eq!(named(Some(9), None).limits(), Limits::new().bytes(9));
+        assert_eq!(named(None, Some(2)).limits(), Limits::new().lines(2));
+        assert_eq!(
+            named(Some(9), Some(2)).limits(),
+            Limits::new().bytes(9).lines(2)
+        );
     }
 }
