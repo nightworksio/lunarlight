@@ -13,6 +13,7 @@ never what.
 | [`csv`](#csv) | CSV read and written, with the spreadsheet guard | yes | yes | yes |
 | [`config`](#config) | `.env`, INI, TOML and PHP arrays edited in place, regions of others' files | yes | | yes |
 | [`gitconfig`](#gitconfig) | git's config read as git reads it | yes | | |
+| [`tar`](#tar) | tar archives read within limits, no path let out, no link followed, and written | yes | | |
 | [`schema`](#schema) | JSON Schema 2020-12 checks and a model of its types | yes | | yes |
 | [`codegen`](#codegen) | names, literals and code written for each language | yes | yes | yes |
 | [`cbor`](#cbor) | CBOR in the one form CTAP2 writes | yes | yes | yes |
@@ -191,6 +192,34 @@ assert_eq!(config.author().name.as_deref(), Some("Ada"));
 
 See the [crate README](../../crates/lunarlight-gitconfig/README.md) and
 [the spec](../spec/l1-formats.md).
+
+## `tar`
+
+A stranger's archive, read whole before anything is written. A path that
+climbs out, a size the archive does not hold and a header cut short are
+each refused by a kind of their own:
+
+<!-- from: crates/lunarlight-tar/src/lib.rs -->
+
+```rust
+use lunarlight_tar::{EntryKind, Kind, Limits, read};
+
+// An archive of no entries is the two empty blocks that end one.
+let empty = [0_u8; 1024];
+assert!(read(&empty, Limits::new())?.is_empty());
+
+// One cut short is refused, and says so by its kind.
+let cut = read(&empty[..512], Limits::new()).unwrap_err();
+assert_eq!(cut.reason(), Kind::Truncated);
+assert_eq!(cut.kind(), "truncated");
+assert_eq!(EntryKind::SymbolicLink.name(), "symbolic_link");
+```
+
+A link is told as a link and never followed. Unpacking below a
+directory is [`files-std`](storage.md)'s.
+
+See the [crate README](../../crates/lunarlight-tar/README.md),
+[the spec](../spec/l1-formats.md) and [`vectors/tar`](../../vectors/tar).
 
 ## `schema`
 

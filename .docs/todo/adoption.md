@@ -428,3 +428,13 @@ which is taken when; each box earns its place by P8's rule.
       alone (`Directory::create_open`); a bucket refuses what it has no
       one step for as `FilesErrorKind::Unsupported`, a move and a listing
       among it, and never does it in several. Rust only, as the crate is.
+- [ ] **P9.131 `tar`: an archive read from bytes, within limits.**
+      (agent: `lunarlight-extractor`, M) `lunarlight-tar`, in the values
+      layer: `read` reads ustar, GNU and the first tar's archives, with
+      pax paths and sizes and GNU long names, into entries of a path, a
+      kind, a mode and bytes. Paths are held below their directory, links
+      are told and never followed, checksums are held, and `Limits` bound
+      entries, sizes, a path's length and its depth. The owner's choice: a
+      reader of our own, with no I/O. `write` writes entries as the
+      archive `read` reads as them. Vectors under `vectors/tar/`, fuzz
+      target `tar_read`. Rust only: no caller outside Rust asks for it.

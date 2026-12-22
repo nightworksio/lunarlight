@@ -828,6 +828,9 @@ binding, package, vector and tool lives.
   `gitconfig_read` (any text read as a git config within its limits and a
   small one, every setting reached again by its name, every include put
   in its place and a remote's URL read for where it points),
+  `tar_read` (any bytes read as a tar archive within its limits and small
+  ones, every path below its directory and every bound held, and entries
+  written as an archive, read as themselves and, changed, as any bytes),
   `ical_read` (any bytes read as calendars within their limits, every
   calendar, event and free/busy answer written back and read as itself, a
   refusal on a line the bytes have, and a year's occurrences, alarms and

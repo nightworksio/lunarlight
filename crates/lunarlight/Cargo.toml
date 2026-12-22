@@ -78,6 +78,7 @@ values = [
   "schema",
   "socket",
   "sse",
+  "tar",
   "trace",
   "url",
   "version",
@@ -281,6 +282,7 @@ problem = [
   "lunarlight-sse?/problem",
   "lunarlight-statement?/problem",
   "lunarlight-store?/problem",
+  "lunarlight-tar?/problem",
   "lunarlight-token?/problem",
   "lunarlight-trace?/problem",
   "lunarlight-url?/problem",
@@ -320,6 +322,7 @@ store-js = ["dep:lunarlight-store-js"]
 store-postgres = ["dep:lunarlight-store-postgres"]
 store-spin = ["dep:lunarlight-store-spin"]
 store-sqlite = ["dep:lunarlight-store-sqlite"]
+tar = ["dep:lunarlight-tar"]
 token = ["dep:lunarlight-token"]
 trace = ["dep:lunarlight-trace"]
 units = ["dep:lunarlight-units"]
@@ -413,6 +416,7 @@ lunarlight-store-dynamodb = { workspace = true, optional = true }
 lunarlight-store-forge = { workspace = true, optional = true }
 lunarlight-store-js = { workspace = true, optional = true }
 lunarlight-store-spin = { workspace = true, optional = true }
+lunarlight-tar = { workspace = true, optional = true }
 lunarlight-token = { workspace = true, optional = true }
 lunarlight-trace = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }

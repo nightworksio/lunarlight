@@ -842,6 +842,54 @@ others are in [L1 values](l1.md).
   The error explains itself behind `problem`. Vectors under
   `vectors/gitconfig/`, those named `git-…` answered by git itself.
 
+## L1 `lunarlight-tar` (Rust only)
+
+- tar archives read from bytes, so that a release, a plugin or a backup a
+  stranger packed is known whole before any of it is written. Nothing
+  touches a disk: bytes go in and entries come out.
+- `read` reads an archive into its entries, in order, within `Limits`.
+  An `Entry` has its path, its `EntryKind`, its mode as twelve bits, its
+  size and its bytes, borrowed from the archive. POSIX ustar with its
+  prefix, GNU tar's format and the first tar's are read, with pax
+  records for `path` and `size` and GNU's long names. A pax path is read
+  before a GNU long name, and a global pax header names no entry.
+- A path is relative and parted by `/`. One that is absolute, names a
+  drive, holds `..`, a `\` or a NUL, is no UTF-8 or names nothing is
+  refused: the rule of `glob`'s `stays_below`. Its empty and `.`
+  segments are passed over, and so is the directory itself, as `./`
+  names it.
+- The path that is told is held to the rule too, so `./C:x`, which is
+  `C:x` without its `.`, is refused as `absolute`. An entry that is made
+  for writing is held to the same reading, so what is written is read.
+- An `EntryKind` is `file`, `directory`, `hard_link`, `symbolic_link`,
+  `character_device`, `block_device` or `fifo`. Only a file holds bytes.
+  No link is followed or made, and a link's target is not read.
+- A header's checksum is the sum of its bytes as unsigned numbers. An
+  archive ends at two empty blocks; one that ends before them, or with a
+  pax header or a long name no entry follows, is refused as `truncated`.
+- `Limits` bound the entries (65 536), the bytes of one entry and of all
+  together (a gibibyte each, a pax header's and a long name's counted),
+  a path's bytes (4096) and its depth (64). A size is held to its limit
+  before its bytes are looked for.
+- A refusal is an `Error` of a `Kind` and the number of the header it
+  was found at, counted from 1: `too_many_entries`, `entry_too_large`,
+  `too_large`, `path_too_long`, `too_deep`, `absolute`, `parent`,
+  `backslash`, `nul`, `empty_path`, `not_text`, `checksum`, `header`,
+  `truncated` and `unsupported`. A sparse file, and a type of entry of a
+  writer's own, are `unsupported`.
+- `write` writes entries as a ustar archive that `read` reads as them
+  again: a directory named with a `/` at its end, a name longer than a
+  header's 100 bytes in a pax record before its entry, no owner and no
+  time, so the same entries are the same bytes. `Entry::file` and
+  `Entry::of` make an entry to write, its path held to the same rule. A
+  link is written with no target.
+- An `Error` holds nothing of the archive, and an `Entry` prints its
+  kind, its mode and its size, never its path or its bytes.
+  The error explains itself behind `problem`. Vectors under
+  `vectors/tar/`, those named `python-…` written by Python's `tarfile`
+  and those below `write/` read by it.
+  Fuzz target `tar_read`.
+
 ## L1 `lunarlight-url` (Rust + TS)
 
 - A URL read as the WHATWG URL Standard reads one, state for state, so
