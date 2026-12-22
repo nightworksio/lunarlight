@@ -51,6 +51,10 @@ impl MediaType {
     const HTML: &str = media::HTML;
     /// The most bytes of a field that is read.
     const MOST_BYTES: i64 = 1024;
+    /// The most bytes of a type or a subtype (RFC 6838, section 4.2).
+    const MOST_NAME_BYTES: i64 = 127;
+    /// The most parameters read on one media type.
+    const MOST_PARAMETERS: i64 = 16;
 
     /// `text` read strictly as a media type, or `null` where it is none.
     #[php(sensitive(text))]

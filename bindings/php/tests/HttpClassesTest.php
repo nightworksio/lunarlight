@@ -60,6 +60,8 @@ final class HttpClassesTest extends TestCase
                     'HTML' => Http\MediaType::HTML,
                     'JSON' => Http\MediaType::JSON,
                     'MOST_BYTES' => Http\MediaType::MOST_BYTES,
+                    'MOST_NAME_BYTES' => Http\MediaType::MOST_NAME_BYTES,
+                    'MOST_PARAMETERS' => Http\MediaType::MOST_PARAMETERS,
                     'OCTET_STREAM' => Http\MediaType::OCTET_STREAM,
                     'PROBLEM' => Http\MediaType::PROBLEM,
                     'TEXT' => Http\MediaType::TEXT,
