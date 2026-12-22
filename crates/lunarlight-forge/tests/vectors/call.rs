@@ -78,6 +78,15 @@ pub(crate) struct Branching {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+pub(crate) struct Moving {
+    name: String,
+    to: String,
+    #[serde(default)]
+    force: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Treed {
     reference: String,
     path: Option<String>,
@@ -162,6 +171,8 @@ pub(crate) enum Call {
     CreateOrphanBranch(Changing),
     Branch(String),
     CreateBranch(Branching),
+    DeleteBranch(String),
+    MoveBranch(Moving),
     Tree(Treed),
     Checks(String),
     RequiredChecks(String),
@@ -487,6 +498,11 @@ pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Made, Error> {
         Call::Branch(name) => got(repository.branch(&name)?, branch),
         Call::CreateBranch(branching) => made(
             repository.create_branch(&branching.name, &branching.from)?,
+            branch,
+        ),
+        Call::DeleteBranch(name) => acted(repository.delete_branch(&name)?),
+        Call::MoveBranch(moving) => made(
+            repository.move_branch(&moving.name, &moving.to, moving.force)?,
             branch,
         ),
         Call::Tree(treed) => listed(

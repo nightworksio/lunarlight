@@ -7,10 +7,11 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::answer::json;
-use crate::api::Forge;
+use crate::api::{Forge, github_alone};
 use crate::error::{Error, Kind};
+use crate::file::{moved, path_segments};
 use crate::repository::{Repository, queried, segment};
-use crate::single::{Create, Get};
+use crate::single::{Acting, Create, Get};
 
 /// What a branch is named under, as a reference.
 pub(crate) const HEADS: &str = "refs/heads/";
@@ -215,6 +216,57 @@ impl Repository {
         };
         Ok(Create::compared(self.forge(), request, made))
     }
+
+    /// The flow that removes the branch `name`.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where `name` is no name git gives a branch, as
+    /// `git check-ref-format --branch` holds one, or is longer than is
+    /// read. Sent, it is refused as a [`Kind::Missing`] where the branch is
+    /// not there on GitLab and Forgejo, which answer it `404`; GitHub
+    /// answers it `422`, as it answers a branch it will not remove, which
+    /// is refused as [`Kind::Answered`] with what GitHub said.
+    pub fn delete_branch(&self, name: &str) -> Result<Acting, Error> {
+        branch_name(name)?;
+        let tail = match self.forge() {
+            Forge::GitHub => format!("/git/refs/heads/{}", path_segments(name)),
+            Forge::GitLab => format!("/repository/branches/{}", segment(name)?),
+            Forge::Forgejo => format!("/branches/{}", segment(name)?),
+        };
+        let request = self.api().request(Method::Delete, self.below(&tail));
+        Ok(Acting::new(self.forge(), request))
+    }
+
+    /// The flow that moves the branch `name` to the commit `to`, its full
+    /// sha, and reads it as it was moved: only to a commit that follows on
+    /// from where it is, unless `force` says to move it wherever it is, as
+    /// a caller that keeps a branch of its own sets it back.
+    ///
+    /// GitHub alone moves a branch. GitLab and Forgejo only remove one and
+    /// make it again, between which another may write to it.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] on GitLab and Forgejo; [`Kind::BadName`] where
+    /// `name` is no name git gives a branch, as `git check-ref-format
+    /// --branch` holds one, or is longer than is read, or `to` is not a
+    /// full sha in lower case. Sent, it is refused as a [`Kind::Conflict`]
+    /// where `to` does not follow on from where the branch is and `force`
+    /// is not set, and where the branch is not there, both of which GitHub
+    /// answers `422`.
+    pub fn move_branch(&self, name: &str, to: &str, force: bool) -> Result<Create<Branch>, Error> {
+        github_alone(self.forge())?;
+        branch_name(name)?;
+        if !full_sha(to) {
+            return Err(Error::new(Kind::BadName));
+        }
+        Ok(Create::compared(
+            self.forge(),
+            moved(self, name, to, force),
+            made,
+        ))
+    }
 }
 
 #[cfg(test)]
@@ -370,5 +422,33 @@ mod tests {
         // A branch is read by any name, as one made elsewhere may be named
         // so.
         assert!(github.branch("state.lock").is_ok());
+    }
+
+    #[test]
+    fn a_branch_is_removed_on_every_forge_and_moved_on_github_alone() {
+        let github = Api::github().repository("a/b").unwrap();
+        let at = "https://api.github.com/repos/a/b/git/refs/heads/feature/x";
+        let removed = shown(&first(github.delete_branch("feature/x").unwrap()));
+        assert_eq!(removed, (at.to_owned(), json!(null)));
+        let moved = shown(&first(github.move_branch("feature/x", SHA, true).unwrap()));
+        assert_eq!(moved, (at.to_owned(), json!({ "sha": SHA, "force": true })));
+        for name in ["a/../b", ".a", "a//b"] {
+            let refused = github.delete_branch(name).unwrap_err();
+            assert_eq!(refused.reason(), Kind::BadName, "{name:?}");
+            let refused = github.move_branch(name, SHA, false).unwrap_err();
+            assert_eq!(refused.reason(), Kind::BadName, "{name:?}");
+        }
+        let short = github.move_branch("b", "0123456", false).unwrap_err();
+        assert_eq!(short.reason(), Kind::BadName);
+        let behind = r#"{"message":"Update is not a fast forward"}"#;
+        let refused = answered(github.move_branch("b", SHA, false).unwrap(), 422, behind);
+        assert_eq!(refused.unwrap_err().reason(), Kind::Conflict);
+        for api in [Api::gitlab(), Api::codeberg()] {
+            let repository = api.repository("a/b").unwrap();
+            let refused = repository.move_branch("b", SHA, true).unwrap_err();
+            assert_eq!(refused.reason(), Kind::Unsupported);
+            let (url, _) = shown(&first(repository.delete_branch("feature/x").unwrap()));
+            assert!(url.ends_with("/branches/feature%2Fx"), "{url}");
+        }
     }
 }

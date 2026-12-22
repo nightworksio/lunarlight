@@ -30,6 +30,7 @@ use crate::repository::{MOST_NAME, Repository, queried, segment};
 mod ladder;
 mod orphan;
 
+pub(crate) use ladder::moved;
 use ladder::{Head, Ladder};
 
 pub use orphan::Orphaning;

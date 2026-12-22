@@ -95,9 +95,11 @@
 //!   "head", "base", "body", "draft" }`; `publish` `{ "tag", "target",
 //!   "name", "body", "draft", "prerelease" }`; `comment_on_issue` and
 //!   `comment_on_pull` `{ "number", "body" }`.
-//! - `file` `{ "branch", "path" }`; `branch`: a name; `create_branch` `{
-//!   "name", "from" }`; `tree` `{ "reference", "path" }`, `path` left out
-//!   for the root.
+//! - `file` `{ "branch", "path" }`; `branch` and `delete_branch`: a name;
+//!   `create_branch` `{ "name", "from" }`; `move_branch` `{ "name", "to",
+//!   "force" }`, `force` `true` where the branch is moved wherever it is,
+//!   which may be left out; `tree` `{ "reference", "path" }`, `path` left
+//!   out for the root.
 //! - `commit_files` `{ "branch", "message", "files" }`, each file `{
 //!   "create" }`, `{ "update", "revision" }` or `{ "delete", "revision" }`
 //!   with its path, and what it holds as `content`, a text, or `base64`;

@@ -54,14 +54,15 @@
 //!   [`Poll::every`] each item the pages listed, [`Judged`] fresh or not,
 //!   for a caller that sorts them by a record of its own. A cursor is kept
 //!   by its parts, its [`Validators`], its mark and the ids it has seen.
-//! - Files on a branch: [`ReadFile`] reads a [`File`] with the
-//!   [`Revision`] a write names to replace it, and [`Committing`] writes a
-//!   [`Change`] of one file or several as one commit, each file made only
-//!   where none is and replaced or removed only at the revision it names,
-//!   which is the compare-and-set; a [`Branch`] read, or made from a
-//!   commit, or by [`Orphaning`] with no history, its first commit a
-//!   change of files each made where none is; and the [`Entry`]s of a
-//!   tree, however deep, as a [`List`].
+//! - Files on a branch: [`ReadFile`] reads a [`File`] with the [`Revision`]
+//!   a write names to replace it, and [`Committing`] writes a [`Change`] of
+//!   one file or several as one commit, each file made only where none is
+//!   and replaced or removed only at the revision it names, which is the
+//!   compare-and-set; a [`Branch`] read, or made from a commit, or by
+//!   [`Orphaning`] with no history, its first commit a change of files each
+//!   made where none is, removed, or on GitHub moved to a commit, forced or
+//!   only forward; and the [`Entry`]s of a tree, however deep, as a
+//!   [`List`].
 //! - What CI said: [`Checking`] lists a commit's [`Check`]s, GitHub's check
 //!   runs and every forge's statuses, each read into one [`CheckState`];
 //!   [`Requiring`] reads what a branch [`Required`] of them, GitHub's
