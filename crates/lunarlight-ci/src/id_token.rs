@@ -23,8 +23,8 @@ use std::fmt;
 use lunarlight_crypto::jws::Compact;
 use lunarlight_http::percent::{self, Kept};
 use lunarlight_http::{
-    Answered, Base, CallError, Credential, Flow, HttpError, MediaReading, Method, Plain, Request,
-    Response, Step, media,
+    Base, CallError, Credential, Flow, HttpError, MediaReading, Method, Plain, Request, Response,
+    ServiceAnswer, Step, media,
 };
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
@@ -533,7 +533,7 @@ impl IdTokenKind {
 pub struct IdTokenError {
     kind: IdTokenKind,
     ci: Option<Ci>,
-    answered: Answered,
+    answered: ServiceAnswer,
 }
 
 impl IdTokenError {
@@ -541,7 +541,7 @@ impl IdTokenError {
         Self {
             kind,
             ci,
-            answered: Answered::NONE,
+            answered: ServiceAnswer::NONE,
         }
     }
 
@@ -553,7 +553,7 @@ impl IdTokenError {
             _ => IdTokenKind::Refused,
         };
         Self {
-            answered: Answered::from(call),
+            answered: ServiceAnswer::from(call),
             ..Self::new(kind, Some(ci))
         }
     }
@@ -608,7 +608,7 @@ impl IdTokenError {
     /// Nothing answered the request to `ci`, as `http` says.
     fn unreachable(http: HttpError, ci: Option<Ci>) -> Self {
         Self {
-            answered: Answered::unanswered(http),
+            answered: ServiceAnswer::unanswered(http),
             ..Self::new(IdTokenKind::Unreachable, ci)
         }
     }
@@ -669,15 +669,11 @@ impl fmt::Display for IdTokenError {
                 }
                 Ok(())
             }
-            IdTokenKind::TooLong => {
-                write!(
-                    f,
-                    "{ci} answered the request for an ID token with more than is read"
-                )?;
-                self.answered
-                    .too_long()
-                    .map_or(Ok(()), |long| write!(f, "{}", long.clause()))
-            }
+            IdTokenKind::TooLong => write!(
+                f,
+                "{ci} answered the request for an ID token with more than is read{}",
+                self.answered.clause()
+            ),
             IdTokenKind::Unanswered => {
                 write!(f, "{ci} answered the request for an ID token with no token")
             }
