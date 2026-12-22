@@ -184,6 +184,9 @@ pub(super) const ROWS: &[Component] = &[
         siblings: &[PROBLEM],
         ..core("lunarlight-url", Layer::Values)
     },
+    // A tool's directives in comments, read and resolved to the lines each
+    // covers. It names nothing.
+    core("lunarlight-directive", Layer::Values),
     Component {
         // `json` converts its error in the same way, behind the same feature.
         siblings: &[PROBLEM],

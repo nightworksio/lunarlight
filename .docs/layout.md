@@ -25,6 +25,7 @@ lunarlight/
     lunarlight-unicode/
     lunarlight-webauthn/ -session/ -registry/ -native/ -egress-tokio/
     lunarlight-egress-workers/ -chat/ -url/ -trace/ -trace-grpc/ -tar/ -gzip/ -translate/ -merge/
+    lunarlight-directive/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-moth/      Moth's core (2.4), and its feature crates and hosts:
     lunarlight-moth-sql/ -moth-queue/ -moth-workflow/ -moth-auth/
@@ -77,7 +78,8 @@ lunarlight/
                           schedule, config, llm, token, ip, ci, lines, csv,
                           units, registry, socket, aws, xml, crawl, jsonld,
                           schema, backoff, cbor, chat, gitconfig, ical, ident,
-                          webauthn, webpush, tar, gzip, translate, merge
+                          webauthn, webpush, tar, gzip, translate, merge,
+                          directive
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```

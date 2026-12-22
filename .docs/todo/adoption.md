@@ -502,3 +502,13 @@ which is taken when; each box earns its place by P8's rule.
       refused with a typed error, never merged more coarsely. The hard
       part: the same hunks in every language, which the same choice
       between two shortest differences gives.
+- [ ] **P9.172 `directive`: a tool's directives in comments.** (agent:
+      `lunarlight-extractor`, S) A new L1 component, Rust only, with no
+      dependency and no parser: `read` reads `<tool>-ignore`,
+      `-ignore-next-line`, `-ignore-file`, `-disable` and `-enable` from
+      a comment's text, with the rules each names and its reason, and
+      `resolve` says what each covers, in lines, of a file whose comments
+      are handed over in their order. What covers nothing is answered as
+      such and never dropped. `facts` hands over the comments of the
+      languages it reads and puts each directive on the facts it covers.
+      Vectors under `vectors/directive/`, fuzz target `directive_read`.

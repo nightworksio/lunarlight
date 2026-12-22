@@ -1713,6 +1713,7 @@ dependencies = [
  "lunarlight-crypto-rustcrypto",
  "lunarlight-crypto-webcrypto",
  "lunarlight-csv",
+ "lunarlight-directive",
  "lunarlight-doctor",
  "lunarlight-egress",
  "lunarlight-egress-fetch",
@@ -2186,6 +2187,15 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
  "lunarlight-problem",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-directive"
+version = "0.0.0"
+dependencies = [
  "lunarlight-testkit",
  "serde",
  "serde_json",

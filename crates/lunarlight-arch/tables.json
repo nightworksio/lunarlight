@@ -46,6 +46,7 @@
     "crawl": "Engines",
     "crypto": "Values",
     "csv": "Values",
+    "directive": "Values",
     "doctor": "Proof",
     "egress": "Edges",
     "encoding": "Base",
