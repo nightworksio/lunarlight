@@ -147,6 +147,17 @@ fn each_client_answers_a_file_in_memory_or_hands_it_over_unread() {
     ));
 }
 
+/// The contract of notes and `operation`.
+fn with(operation: Operation) -> Contract {
+    notes().with(operation).unwrap()
+}
+
+/// The paths of the files of the PHP client of `contract`.
+fn php_paths(contract: &Contract) -> Vec<String> {
+    let files = Client::new(Language::Php).files(contract).unwrap();
+    files.into_iter().map(|file| file.path).collect()
+}
+
 /// Fails unless `text` holds each of `held` and none of `left`.
 fn holds(text: &str, held: &[&str], left: &[&str]) {
     for part in held {
@@ -155,6 +166,159 @@ fn holds(text: &str, held: &[&str], left: &[&str]) {
     for part in left {
         assert!(!text.contains(part), "{part}\n{text}");
     }
+}
+
+#[test]
+fn a_client_of_events_alone_reads_a_header_and_writes_no_file() {
+    let contract = streaming();
+    let written = |language, path| {
+        let files = Client::new(language).files(&contract).unwrap();
+        text(&files, path).to_owned()
+    };
+    holds(
+        &written(Language::Rust, "client.rs"),
+        &[
+            "pub struct Opened<S> {",
+            "pub struct Events<S, E> {",
+            "fn header_(",
+            "fn file_name_(",
+            "fn unescaped_(",
+        ],
+        &["pub struct Download"],
+    );
+    holds(
+        &written(Language::TypeScript, "client.ts"),
+        &[
+            "export interface Opened {",
+            "function _opened(answer: Response): Opened {",
+            "function _events<E>(answer: Response, name: string): Events<E> {",
+            "function _fileName(",
+            "    return _events<_types.Note>(_answer, \"Note\");\n  }\n",
+        ],
+        &["export interface Download", "function _download("],
+    );
+    let paths = php_paths(&contract);
+    for path in ["Events.php", "Headers.php", "Opened.php", "Streams.php"] {
+        assert!(paths.iter().any(|held| held == path), "{path}");
+    }
+    assert!(paths.iter().all(|held| held != "Download.php"));
+    holds(
+        &written(Language::Python, "client.py"),
+        &[
+            "class Streams(Transport, _typing.Protocol):",
+            "class Opened:",
+            "def _open(",
+            "def _events(",
+            "def _header(",
+            "def _file_name(",
+        ],
+        &["class Download", "def _download("],
+    );
+}
+
+#[test]
+fn a_client_of_a_file_in_memory_alone_writes_no_stream() {
+    let export =
+        Operation::get("export note", "/notes/{id}/export").answers_file(200, Held::Memory);
+    let contract = with(export);
+    let written = |language, path| {
+        let files = Client::new(language).files(&contract).unwrap();
+        text(&files, path).to_owned()
+    };
+    holds(
+        &written(Language::Rust, "client.rs"),
+        &["pub struct Download {", "fn header_(", "fn file_name_("],
+        &["Streams", "Opened", "pub struct Events"],
+    );
+    holds(
+        &written(Language::TypeScript, "client.ts"),
+        &[
+            "export interface Download {",
+            "async function _download(answer: Response): Promise<Download> {",
+            "function _fileName(",
+            "    return await _download(_answer);\n  }\n",
+        ],
+        &["Opened", "Events"],
+    );
+    let paths = php_paths(&contract);
+    for path in ["Download.php", "Headers.php"] {
+        assert!(paths.iter().any(|held| held == path), "{path}");
+    }
+    for path in ["Events.php", "Opened.php", "Streams.php"] {
+        assert!(paths.iter().all(|held| held != path), "{path}");
+    }
+    holds(
+        &written(Language::Php, "Client.php"),
+        &["        return new Download(Headers::fileName($_headers), Headers::of($_headers, 'content-type'), $_answer);\n    }\n"],
+        &["Opened", "Streams"],
+    );
+    holds(
+        &written(Language::Php, "Headers.php"),
+        &["$escapes = preg_match('/%(?![0-9A-Fa-f]{2})/', $extended[1] ?? '') !== 1;"],
+        &[],
+    );
+    holds(
+        &written(Language::Python, "client.py"),
+        &[
+            "class Download:",
+            "def _download(",
+            "def _file_name(",
+            "    if quotes and charset.lower() == \"utf-8\" and escapes:\n",
+        ],
+        &["Streams", "Opened", "Events", "def _open("],
+    );
+    assert!(written(Language::Python, "__init__.py").ends_with(
+        "from .client import ClientError as ClientError\nfrom .client import Download as Download\nfrom .client import Transport as Transport\n"
+    ));
+}
+
+#[test]
+fn a_client_of_a_streamed_file_alone_writes_no_download_and_no_events() {
+    let download =
+        Operation::get("download note", "/notes/{id}/download").answers_file(200, Held::Stream);
+    let contract = with(download);
+    let written = |language, path| {
+        let files = Client::new(language).files(&contract).unwrap();
+        text(&files, path).to_owned()
+    };
+    holds(
+        &written(Language::Rust, "client.rs"),
+        &[
+            "pub trait Streams: Transport {",
+            "pub struct Opened<S> {",
+            "fn file_name_(",
+        ],
+        &["pub struct Download", "pub struct Events"],
+    );
+    holds(
+        &written(Language::TypeScript, "client.ts"),
+        &[
+            "export interface Opened {",
+            "function _fileName(",
+            "    return _opened(_answer);\n  }\n",
+        ],
+        &["export interface Download", "function _download(", "Events"],
+    );
+    let paths = php_paths(&contract);
+    for path in ["Headers.php", "Opened.php", "Streams.php"] {
+        assert!(paths.iter().any(|held| held == path), "{path}");
+    }
+    for path in ["Download.php", "Events.php"] {
+        assert!(paths.iter().all(|held| held != path), "{path}");
+    }
+    holds(
+        &written(Language::Php, "Client.php"),
+        &[
+            "    public function downloadNote(string $id): Opened\n",
+            "        return new Opened($_status, $_headers, $_body);\n    }\n",
+        ],
+        &["Events", "new Download("],
+    );
+    holds(
+        &written(Language::Python, "client.py"),
+        &["class Opened:", "def _open(", "def _file_name("],
+        &["class Download", "def _download(", "Events"],
+    );
 }
 
 /// What the PHP method of [`streaming`]'s stream holds after its target.
