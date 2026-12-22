@@ -21,6 +21,12 @@ const SCALAR = '8278d4ee9b03c11c2ef14cc6b5aedc6cb4a6fbaf9cd02c0521f7a451ed8f2445
 const POINT =
     'BPu3Ek71e2RBHwE-PBNEllManMqfkOMtZs0wvaR3uxeHQWn5GGQX5ZHSGTDDu_RsrQMCm1J6cNguW9Tm_Sm9qaY';
 
+/** The names `of` holds, in the order of their code units, a space between them. */
+const namesOf = (of: object): string =>
+    Object.keys(of)
+        .sort((one, other) => (one < other ? -1 : Number(one > other)))
+        .join(' ');
+
 /** Throws `what` where `held` is not so. */
 function holds(held: boolean, what: string): void {
     if (!held) {
@@ -37,22 +43,21 @@ const seeded = async (): Promise<web.crypto.VapidKey> =>
     crypto.VapidKey.of(await signing.drawn('ec_p256', (drawn) => drawn.set(unhex(SCALAR))));
 
 /** Each check by what it shows; one that throws has failed, and says why. */
-export const checks: Readonly<Record<string, () => Promise<void>>> = {
-    async 'it exports what its README names'() {
-        const names = Object.keys(web).sort().join(' ');
+export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
+    'it exports what its README names'() {
+        const names = namesOf(web);
         holds(
             names ===
                 'ENGINES ModuleRequired bytes clock crypto http ip requireExports requireModule secret signing url webhook webpush whyNot',
             `it exports ${names}`,
         );
         holds(
-            Object.keys(signing).sort().join(' ') ===
-                'DrawError drawn publicOf sealPush sign verify',
+            namesOf(signing) === 'DrawError drawn publicOf sealPush sign verify',
             `signing holds ${Object.keys(signing).join(' ')}`,
         );
     },
 
-    async 'ip, url and webpush answer before the module is started'() {
+    'ip, url and webpush answer before the module is started'() {
         holds(ip.Address.read('2001:DB8:0:0:0:0:0:1').toString() === '2001:db8::1', 'RFC 5952');
         holds(url.Url.parse('https://example.org/a').origin() === 'https://example.org', 'origin');
         holds(webpush.Message.wake(60).payload() === undefined, 'a wake carries a payload');
@@ -90,7 +95,7 @@ export const checks: Readonly<Record<string, () => Promise<void>>> = {
         holds(refused === 'outside_tolerance', `a delivery an hour old is ${String(refused)}`);
     },
 
-    async 'an address is read one way, and a client counted by its range'() {
+    'an address is read one way, and a client counted by its range'() {
         const mapped = ip.Address.read('::ffff:10.1.2.3');
         holds(
             ip.Range.read('10.0.0.0/8').contains(mapped),
@@ -112,7 +117,7 @@ export const checks: Readonly<Record<string, () => Promise<void>>> = {
         holds(refused('010.0.0.0/8'), 'an octet with a leading zero is read');
     },
 
-    async 'a URL is read as the standard reads it, and shows no login'() {
+    'a URL is read as the standard reads it, and shows no login'() {
         const read = url.Url.parse('HTTPS://user:hunter2@Example.ORG:443/a/../b?q=1#f');
         holds(
             read.scheme() === 'https' && read.hostStr() === 'example.org',
