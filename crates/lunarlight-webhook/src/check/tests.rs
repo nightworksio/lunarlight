@@ -1,11 +1,10 @@
 use std::future::ready;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
 use lunarlight_crypto::CryptoError;
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_encoding::{encode_base64url, encode_hex};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, answered};
 use serde_json::json;
@@ -77,14 +76,14 @@ fn a_key_that_is_no_ed25519_key_signed_nothing_and_the_verifier_is_not_asked() {
 
 #[test]
 fn a_token_whose_key_the_verifier_refuses_cannot_be_used() {
-    let part = |value: serde_json::Value| URL_SAFE_NO_PAD.encode(value.to_string());
+    let part = |value: serde_json::Value| encode_base64url(value.to_string().as_bytes());
     let token = format!(
         "{}.{}.{}",
         part(json!({ "alg": "RS256", "kid": "one" })),
         part(json!({})),
-        URL_SAFE_NO_PAD.encode([1; 256])
+        encode_base64url(&[1; 256])
     );
-    let modulus = URL_SAFE_NO_PAD.encode([0xC5; 256]);
+    let modulus = encode_base64url(&[0xC5; 256]);
     let jwks = json!({ "keys": [{ "kty": "RSA", "kid": "one", "n": modulus, "e": "AQAB" }] });
     let keys = lunarlight_crypto::JwkSet::read(jwks.to_string().as_bytes()).unwrap();
     let headers = Headers::received([("authorization", format!("Bearer {token}"))]);
@@ -116,7 +115,7 @@ fn the_clock_is_read_once_a_signature_holds_and_only_for_a_signed_time() {
     let keys = Keys::from(Secret::new(secret));
     let hmac = |content: &[u8]| {
         let mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
-        base16ct::lower::encode_string(&mac.chain_update(content).finalize().into_bytes())
+        encode_hex(&mac.chain_update(content).finalize().into_bytes())
     };
     let read = |scheme: &Scheme<'_>, value: &str| {
         let clock = Counting::default();

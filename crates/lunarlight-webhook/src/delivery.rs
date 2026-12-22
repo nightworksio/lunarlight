@@ -2,10 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use lunarlight_crypto::SharedKey;
+use lunarlight_encoding::{decode_base64, decode_hex};
 use lunarlight_http::form::{Form, Limits};
 use lunarlight_http::{Authorization, Headers};
 use lunarlight_secret::Secret;
@@ -378,8 +377,8 @@ fn instant(written: &str, unit: Unit) -> Option<Timestamp> {
 fn decoded(encoding: Encoding, written: &str) -> Option<Vec<u8>> {
     match encoding {
         Encoding::Text => Some(written.as_bytes().to_vec()),
-        Encoding::Hex => base16ct::mixed::decode_vec(written).ok(),
-        Encoding::Base64 => STANDARD.decode(written).ok(),
+        Encoding::Hex => decode_hex(written),
+        Encoding::Base64 => decode_base64(written),
     }
 }
 
@@ -389,10 +388,10 @@ fn decoded(encoding: Encoding, written: &str) -> Option<Vec<u8>> {
 pub(crate) fn key_bytes(form: &KeyForm<'_>, written: &str) -> Option<SharedKey> {
     let bytes = match form {
         KeyForm::Text => Some(written.as_bytes().to_vec()),
-        KeyForm::Hex => base16ct::mixed::decode_vec(written).ok(),
-        KeyForm::Base64 { prefix } => STANDARD
-            .decode(written.strip_prefix(prefix).unwrap_or(written))
-            .ok(),
+        KeyForm::Hex => decode_hex(written),
+        KeyForm::Base64 { prefix } => {
+            decode_base64(written.strip_prefix(prefix).unwrap_or(written))
+        }
     }?;
     SharedKey::new(Secret::new(bytes)).ok()
 }

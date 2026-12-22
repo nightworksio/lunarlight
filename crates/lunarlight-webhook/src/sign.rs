@@ -3,12 +3,11 @@
 
 use std::fmt;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit as _, Mac as _};
 use jiff::Timestamp;
 use lunarlight_clock::whole_second;
 use lunarlight_crypto::{PrivateKey, Signer, SigningKey};
+use lunarlight_encoding::{encode_base64, encode_hex};
 use lunarlight_http::Headers;
 use sha1::Sha1;
 use sha2::{Digest as _, Sha256};
@@ -246,8 +245,8 @@ async fn signing(
     };
     let (signature, settings) = signature(signer, scheme, key, covered).await?;
     let signature = match scheme.encoding {
-        Encoding::Hex => base16ct::lower::encode_string(&signature),
-        Encoding::Base64 => STANDARD.encode(&signature),
+        Encoding::Hex => encode_hex(&signature),
+        Encoding::Base64 => encode_base64(&signature),
         Encoding::Text => return Err(Unsigned::Encoding),
     };
     let mut headers = carrying(scheme.carried, &time, &signature)?;

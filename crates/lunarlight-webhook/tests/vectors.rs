@@ -365,8 +365,6 @@ mod runner {
     mod signed {
         use std::collections::BTreeMap;
 
-        use base64::Engine as _;
-        use base64::engine::general_purpose::STANDARD;
         use lunarlight_crypto::PrivateKey;
         use lunarlight_testkit::FakeRandom;
         use lunarlight_testkit::vectors::unhex;
@@ -488,7 +486,10 @@ mod runner {
                 let public = if scheme.name() == "discord" {
                     PUBLIC.to_owned()
                 } else {
-                    format!("whpk_{}", STANDARD.encode(unhex(PUBLIC).unwrap()))
+                    format!(
+                        "whpk_{}",
+                        lunarlight_encoding::encode_base64(&unhex(PUBLIC).unwrap())
+                    )
                 };
                 let private = private();
                 let written = sign(&scheme, SendingKey::Private(&private, id), &outgoing).unwrap();

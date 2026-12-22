@@ -1,5 +1,6 @@
 use lunarlight_crypto::{PrivateKey, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_encoding::decode_base64url;
 use lunarlight_testkit::{FakeClock, FakeRandom, answered};
 use serde_json::json;
 
@@ -43,7 +44,7 @@ fn pair() -> KeyPair {
 }
 
 fn part(value: &Value) -> String {
-    URL_SAFE_NO_PAD.encode(serde_json::to_vec(value).unwrap())
+    encode_base64url(&serde_json::to_vec(value).unwrap())
 }
 
 fn signed_by(pair: &KeyPair, head: &Value, claims: &Value) -> String {
@@ -55,7 +56,7 @@ fn signed_by(pair: &KeyPair, head: &Value, claims: &Value) -> String {
             signed.as_bytes(),
         )
         .unwrap();
-    format!("{signed}.{}", URL_SAFE_NO_PAD.encode(signature))
+    format!("{signed}.{}", encode_base64url(&signature))
 }
 
 fn signed(claims: &Value) -> String {
@@ -63,7 +64,7 @@ fn signed(claims: &Value) -> String {
 }
 
 fn key(pair: &KeyPair) -> Value {
-    json!({ "kty": "OKP", "crv": "Ed25519", "x": URL_SAFE_NO_PAD.encode(&pair.public), "kid": "one" })
+    json!({ "kty": "OKP", "crv": "Ed25519", "x": encode_base64url(&pair.public), "kid": "one" })
 }
 
 fn keys(listed: &[Value]) -> JwkSet {
@@ -186,7 +187,7 @@ fn a_token_not_in_its_form_is_malformed() {
         format!("{head}.{body}.{signature}."),
         format!("!!.{body}.{signature}"),
         format!("{head}.!!.{signature}"),
-        format!("{}.{body}.{signature}", URL_SAFE_NO_PAD.encode(b"not json")),
+        format!("{}.{body}.{signature}", encode_base64url(b"not json")),
         format!("{}.{body}.{signature}", part(&json!(["alg", "EdDSA"]))),
         format!("{head}.{}.{signature}", part(&json!("claims"))),
         format!("{head}.{body}.!!"),
@@ -214,7 +215,7 @@ fn a_token_is_read_up_to_its_most_bytes() {
     // A signature longer than any algorithm makes is no signature, told once the key is found.
     let head = json!({ "alg": "EdDSA", "kid": "one" });
     let signed = format!("{}.{}", part(&head), part(&claims()));
-    let long = format!("{signed}.{}", URL_SAFE_NO_PAD.encode([7; 1025]));
+    let long = format!("{signed}.{}", encode_base64url(&[7; 1025]));
     assert_eq!(checked(&rules(), &long).err(), Some(malformed()));
 }
 
@@ -339,7 +340,7 @@ fn a_key_is_of_the_type_the_algorithm_is_checked_with() {
         json!({ "x": "AAAA" }),
         json!({ "x": "!!" }),
         json!({ "x": 1 }),
-        json!({ "x": URL_SAFE_NO_PAD.encode([1; 33]) }),
+        json!({ "x": encode_base64url(&[1; 33]) }),
     ] {
         assert_eq!(check(&changes), Some(Refused::UnusableKey), "{changes}");
     }
@@ -355,7 +356,8 @@ fn a_key_is_of_the_type_the_algorithm_is_checked_with() {
 fn an_rsa_key_is_read_for_rs256_and_one_too_short_is_refused() {
     let head = json!({ "alg": "RS256", "kid": "one" });
     let token = signed_by(&pair(), &head, &claims());
-    let rsa = |n: &[u8]| json!({ "kty": "RSA", "kid": "one", "n": URL_SAFE_NO_PAD.encode(n), "e": "AQAB" });
+    let rsa =
+        |n: &[u8]| json!({ "kty": "RSA", "kid": "one", "n": encode_base64url(n), "e": "AQAB" });
     let check = |key: Value| checking(&rules(), &token, &keys(&[key])).err();
     assert_eq!(check(rsa(&[0xC5; 255])), Some(Refused::UnusableKey));
     // An Ed25519 signature is no RSA one, whatever the key.
@@ -376,7 +378,8 @@ fn an_rsa_key_is_read_for_rs256_and_one_too_short_is_refused() {
 fn the_rules_may_take_rsa_keys_from_more_bits_and_never_from_fewer() {
     let head = json!({ "alg": "RS256", "kid": "one" });
     let token = signed_by(&pair(), &head, &claims());
-    let rsa = |n: &[u8]| json!({ "kty": "RSA", "kid": "one", "n": URL_SAFE_NO_PAD.encode(n), "e": "AQAB" });
+    let rsa =
+        |n: &[u8]| json!({ "kty": "RSA", "kid": "one", "n": encode_base64url(n), "e": "AQAB" });
     let check = |rules: &Rules, key: Value| checking(rules, &token, &keys(&[key])).err();
     let mut fewest = [0xC5; 256];
     fewest[0] = 1;
@@ -491,10 +494,10 @@ fn a_screen_refuses_with_no_key_what_the_check_would_refuse() {
 fn a_signature_that_does_not_hold_is_wrong() {
     let token = signed(&claims());
     let (signed, signature) = token.rsplit_once('.').unwrap();
-    let mut bytes = URL_SAFE_NO_PAD.decode(signature).unwrap();
+    let mut bytes = decode_base64url(signature).unwrap();
     bytes[0] ^= 1;
-    let altered = format!("{signed}.{}", URL_SAFE_NO_PAD.encode(&bytes));
-    let short = format!("{signed}.{}", URL_SAFE_NO_PAD.encode(&bytes[..63]));
+    let altered = format!("{signed}.{}", encode_base64url(&bytes));
+    let short = format!("{signed}.{}", encode_base64url(&bytes[..63]));
     let other = format!(
         "{}.{}.{signature}",
         part(&json!({ "alg": "EdDSA", "kid": "one" })),

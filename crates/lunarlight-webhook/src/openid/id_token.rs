@@ -38,12 +38,11 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::time::Duration;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, whole_second, whole_seconds};
 use lunarlight_crypto::jws::Compact;
 use lunarlight_crypto::{Algorithm, Hash, JwkSet, Verifier};
+use lunarlight_encoding::encode_base64url;
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
@@ -714,7 +713,7 @@ fn half_hash(algorithm: Algorithm, issued: &Secret<String>) -> Secret<String> {
     };
     let hash = hash.digest(issued.expose().as_bytes());
     let half = hash.get(..hash.len() / 2).unwrap_or_default();
-    Secret::new(URL_SAFE_NO_PAD.encode(half))
+    Secret::new(encode_base64url(half))
 }
 
 /// The claim `name` of `claims`, as text the way a pattern reads it.

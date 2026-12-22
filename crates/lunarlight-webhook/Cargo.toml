@@ -23,14 +23,15 @@ sign = []
 id-token = ["dep:lunarlight-glob"]
 
 [dependencies]
-base16ct.workspace = true
-base64.workspace = true
 hmac.workspace = true
 jiff.workspace = true
 lunarlight-clock.workspace = true
 # The ports a signature is checked and made through, and the keys they take:
 # the implementation is the caller's to choose and hand over.
 lunarlight-crypto.workspace = true
+# A signature and a key, written in hexadecimal or in base64 as each
+# vendor writes them.
+lunarlight-encoding.workspace = true
 # The claim patterns are its globs, read with `**` crossing no `/`.
 lunarlight-glob = { workspace = true, optional = true }
 # A delivery's headers and its credentials; and a form a vendor signs the
