@@ -15,7 +15,7 @@ use crate::kept::{Kept, KeptError};
 /// How many times a change to a breaker is tried where another process
 /// changed it first. A change that keeps losing is to a breaker that many
 /// change at once, and the store is taken as unable to keep it.
-const TRIES: usize = 8;
+pub(crate) const TRIES: usize = 8;
 
 /// Any [`Http`], asking a service through a [`Breaker`]: after the
 /// [`Trip`]'s failures in a row it refuses every request for a pause,

@@ -133,6 +133,8 @@ mod retry;
 mod retrying;
 
 #[cfg(test)]
+mod tables;
+#[cfg(test)]
 mod testing;
 
 pub use allowance::{Allowance, Overdrawn, Reserved, Unit};
