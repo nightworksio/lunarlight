@@ -1,0 +1,22 @@
+{
+  "component": "translate",
+  "case": "request/google/characters-past",
+  "input": {
+    "service": "google",
+    "token": "t",
+    "bounds": {
+      "characters": 9
+    },
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Wörld"
+      ]
+    }
+  },
+  "expect": {
+    "error": "too_large",
+    "text": 1
+  }
+}

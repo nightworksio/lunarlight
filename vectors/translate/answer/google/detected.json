@@ -1,0 +1,46 @@
+{
+  "component": "translate",
+  "case": "answer/google/detected",
+  "input": {
+    "service": "google",
+    "token": "t",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translations": [
+          {
+            "translatedText": "Hallo",
+            "detectedLanguageCode": "en"
+          },
+          {
+            "translatedText": "Guten Morgen",
+            "detectedLanguageCode": ""
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "text": "Hallo",
+          "detected": "en"
+        },
+        {
+          "text": "Guten Morgen",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

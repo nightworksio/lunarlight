@@ -1,0 +1,37 @@
+{
+  "component": "translate",
+  "case": "request/azure/plain",
+  "input": {
+    "service": "azure",
+    "key": "test-key",
+    "region": "westeurope",
+    "translate": {
+      "to": "nl",
+      "texts": [
+        "Hello",
+        "Bye"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&to=nl",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Ocp-Apim-Subscription-Region: westeurope",
+        "Ocp-Apim-Subscription-Key: test-key"
+      ],
+      "sealed": false,
+      "body": [
+        {
+          "Text": "Hello"
+        },
+        {
+          "Text": "Bye"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "translate",
+  "case": "request/google/too-many",
+  "input": {
+    "service": "google",
+    "token": "t",
+    "bounds": {
+      "texts": 1
+    },
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "World"
+      ]
+    }
+  },
+  "expect": {
+    "error": "too_many",
+    "text": 1
+  }
+}

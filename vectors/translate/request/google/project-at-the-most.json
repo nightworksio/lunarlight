@@ -1,0 +1,34 @@
+{
+  "component": "translate",
+  "case": "request/google/project-at-the-most",
+  "input": {
+    "service": "google",
+    "project": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "token": "t",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://translation.googleapis.com/v3/projects/pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp/locations/global:translateText",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: Bearer t"
+      ],
+      "sealed": false,
+      "body": {
+        "contents": [
+          "Hello"
+        ],
+        "targetLanguageCode": "de",
+        "mimeType": "text/plain"
+      }
+    }
+  }
+}

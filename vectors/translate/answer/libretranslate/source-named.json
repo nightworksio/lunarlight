@@ -1,0 +1,34 @@
+{
+  "component": "translate",
+  "case": "answer/libretranslate/source-named",
+  "input": {
+    "service": "libretranslate",
+    "translate": {
+      "to": "de",
+      "from": "en",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translatedText": [
+          "Hallo"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "text": "Hallo",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

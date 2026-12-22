@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "language/deepl/zh-Hant-HK",
+  "input": {
+    "service": "deepl",
+    "tag": "zh-Hant-HK"
+  },
+  "expect": {
+    "ok": {
+      "to": "ZH-HANT",
+      "from": "ZH"
+    }
+  }
+}

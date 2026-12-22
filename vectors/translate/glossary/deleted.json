@@ -1,0 +1,17 @@
+{
+  "component": "translate",
+  "case": "glossary/deleted",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "delete": "def3a26b-3e84-45b3-84ae-0c0aaf3525f7",
+    "response": {
+      "status": 204,
+      "headers": [],
+      "body": ""
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}

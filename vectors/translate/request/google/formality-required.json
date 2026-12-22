@@ -1,0 +1,18 @@
+{
+  "component": "translate",
+  "case": "request/google/formality-required",
+  "input": {
+    "service": "google",
+    "token": "ya29.test-token",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ],
+      "formality": "less"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

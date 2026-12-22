@@ -1,0 +1,25 @@
+{
+  "component": "translate",
+  "case": "answer/libretranslate/invalid",
+  "input": {
+    "service": "libretranslate",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 400,
+      "headers": [],
+      "body": {
+        "error": "Invalid request: missing q parameter"
+      }
+    }
+  },
+  "expect": {
+    "error": "rejected",
+    "status": 400
+  }
+}

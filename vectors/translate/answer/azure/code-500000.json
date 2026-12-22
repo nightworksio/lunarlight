@@ -1,0 +1,30 @@
+{
+  "component": "translate",
+  "case": "answer/azure/code-500000",
+  "input": {
+    "service": "azure",
+    "key": "test-key",
+    "region": "westeurope",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 500,
+      "headers": [],
+      "body": {
+        "error": {
+          "code": 500000,
+          "message": "Refused."
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "server_error",
+    "status": 500
+  }
+}

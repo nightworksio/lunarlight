@@ -1,0 +1,41 @@
+{
+  "component": "translate",
+  "case": "answer/google-basic/at-the-depth",
+  "input": {
+    "service": "google-basic",
+    "key": "test-key",
+    "limits": {
+      "depth": 4
+    },
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "data": {
+          "translations": [
+            {
+              "translatedText": "Hallo"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "text": "Hallo",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "language/azure/sr",
+  "input": {
+    "service": "azure",
+    "tag": "sr"
+  },
+  "expect": {
+    "ok": {
+      "to": "sr-Cyrl",
+      "from": "sr-Cyrl"
+    }
+  }
+}

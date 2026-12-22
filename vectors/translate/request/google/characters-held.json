@@ -1,0 +1,38 @@
+{
+  "component": "translate",
+  "case": "request/google/characters-held",
+  "input": {
+    "service": "google",
+    "token": "t",
+    "bounds": {
+      "characters": 10
+    },
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Wörld"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://translation.googleapis.com/v3/projects/my-project/locations/global:translateText",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: Bearer t"
+      ],
+      "sealed": false,
+      "body": {
+        "contents": [
+          "Hello",
+          "Wörld"
+        ],
+        "targetLanguageCode": "de",
+        "mimeType": "text/plain"
+      }
+    }
+  }
+}

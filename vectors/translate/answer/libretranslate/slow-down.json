@@ -1,0 +1,25 @@
+{
+  "component": "translate",
+  "case": "answer/libretranslate/slow-down",
+  "input": {
+    "service": "libretranslate",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 429,
+      "headers": [],
+      "body": {
+        "error": "Slow down: 30 per minute"
+      }
+    }
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 429
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/too-many-requests-529",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 529,
+      "headers": [],
+      "body": ""
+    }
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 529
+  }
+}

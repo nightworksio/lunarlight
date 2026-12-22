@@ -1,0 +1,33 @@
+{
+  "component": "translate",
+  "case": "request/deepl/free-key",
+  "input": {
+    "service": "deepl",
+    "key": "test-key:fx",
+    "translate": {
+      "to": "en-GB",
+      "texts": [
+        "Hallo"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api-free.deepl.com/v2/translate",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: DeepL-Auth-Key test-key:fx"
+      ],
+      "sealed": false,
+      "body": {
+        "text": [
+          "Hallo"
+        ],
+        "target_lang": "EN-GB",
+        "show_billed_characters": true
+      }
+    }
+  }
+}

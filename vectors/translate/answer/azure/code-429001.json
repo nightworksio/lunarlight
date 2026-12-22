@@ -1,0 +1,36 @@
+{
+  "component": "translate",
+  "case": "answer/azure/code-429001",
+  "input": {
+    "service": "azure",
+    "key": "test-key",
+    "region": "westeurope",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 429,
+      "headers": [
+        [
+          "Retry-After",
+          "5"
+        ]
+      ],
+      "body": {
+        "error": {
+          "code": 429001,
+          "message": "Too many."
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 429,
+    "wait_ms": 5000
+  }
+}

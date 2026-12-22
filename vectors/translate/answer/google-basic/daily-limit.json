@@ -1,0 +1,36 @@
+{
+  "component": "translate",
+  "case": "answer/google-basic/daily-limit",
+  "input": {
+    "service": "google-basic",
+    "key": "AIza-test",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 403,
+      "headers": [],
+      "body": {
+        "error": {
+          "code": 403,
+          "message": "Daily Limit Exceeded",
+          "errors": [
+            {
+              "message": "Daily Limit Exceeded",
+              "domain": "usageLimits",
+              "reason": "dailyLimitExceeded"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "quota",
+    "status": 403
+  }
+}

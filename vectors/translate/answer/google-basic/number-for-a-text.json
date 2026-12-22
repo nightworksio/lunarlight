@@ -1,0 +1,30 @@
+{
+  "component": "translate",
+  "case": "answer/google-basic/number-for-a-text",
+  "input": {
+    "service": "google-basic",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "data": {
+          "translations": [
+            {
+              "translatedText": 5
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

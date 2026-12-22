@@ -1,0 +1,19 @@
+{
+  "component": "translate",
+  "case": "batches/one",
+  "input": {
+    "service": "deepl",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "World"
+      ]
+    }
+  },
+  "expect": {
+    "ok": [
+      2
+    ]
+  }
+}

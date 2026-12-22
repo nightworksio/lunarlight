@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "language/google/pt-PT",
+  "input": {
+    "service": "google",
+    "tag": "pt-PT"
+  },
+  "expect": {
+    "ok": {
+      "to": "pt-PT",
+      "from": "pt-PT"
+    }
+  }
+}

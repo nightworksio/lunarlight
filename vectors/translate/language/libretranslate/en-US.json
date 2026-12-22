@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "language/libretranslate/en-US",
+  "input": {
+    "service": "libretranslate",
+    "tag": "en-US"
+  },
+  "expect": {
+    "ok": {
+      "to": "en",
+      "from": "en"
+    }
+  }
+}

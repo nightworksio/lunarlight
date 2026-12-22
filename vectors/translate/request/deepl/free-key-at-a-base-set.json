@@ -1,0 +1,34 @@
+{
+  "component": "translate",
+  "case": "request/deepl/free-key-at-a-base-set",
+  "input": {
+    "service": "deepl",
+    "key": "test-key:fx",
+    "base": "https://deepl.example/",
+    "translate": {
+      "to": "fr",
+      "texts": [
+        "Hallo"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://deepl.example/v2/translate",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: DeepL-Auth-Key test-key:fx"
+      ],
+      "sealed": false,
+      "body": {
+        "text": [
+          "Hallo"
+        ],
+        "target_lang": "FR",
+        "show_billed_characters": true
+      }
+    }
+  }
+}

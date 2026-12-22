@@ -1,0 +1,26 @@
+{
+  "component": "translate",
+  "case": "glossary/bad-empty-name",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "glossary": {
+      "name": "",
+      "dictionaries": [
+        {
+          "from": "en",
+          "to": "de",
+          "terms": [
+            [
+              "car",
+              "Auto"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_glossary"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/markup-other-tag",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        [
+          {
+            "translate": "Hello, "
+          },
+          {
+            "keep": "{name}"
+          },
+          {
+            "translate": "!"
+          }
+        ],
+        "Tom & Jerry"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translations": [
+          {
+            "text": "<b>Hallo</b><x id=\"0\"></x>"
+          },
+          {
+            "text": "Tom"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "lost": "markup",
+          "detected": null
+        },
+        {
+          "text": "Tom",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

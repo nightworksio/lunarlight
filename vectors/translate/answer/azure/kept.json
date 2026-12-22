@@ -1,0 +1,47 @@
+{
+  "component": "translate",
+  "case": "answer/azure/kept",
+  "input": {
+    "service": "azure",
+    "key": "test-key",
+    "region": "westeurope",
+    "translate": {
+      "to": "de",
+      "texts": [
+        [
+          {
+            "translate": "Hi "
+          },
+          {
+            "keep": "%s"
+          }
+        ]
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": [
+        {
+          "translations": [
+            {
+              "text": "Hallo <span class=\"notranslate\" id=\"0\">%s</span>",
+              "to": "de"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "text": "Hallo %s",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

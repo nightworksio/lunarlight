@@ -1,0 +1,23 @@
+{
+  "component": "translate",
+  "case": "answer/libretranslate/text-for-a-list",
+  "input": {
+    "service": "libretranslate",
+    "translate": {
+      "to": "es",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translatedText": "Hola"
+      }
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

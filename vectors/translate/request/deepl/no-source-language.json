@@ -1,0 +1,18 @@
+{
+  "component": "translate",
+  "case": "request/deepl/no-source-language",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "from": "x-private",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_language"
+  }
+}

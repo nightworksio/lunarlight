@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "batches/no-texts",
+  "input": {
+    "service": "azure",
+    "translate": {
+      "to": "de",
+      "texts": []
+    }
+  },
+  "expect": {
+    "error": "no_texts"
+  }
+}

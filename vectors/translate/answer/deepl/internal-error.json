@@ -1,0 +1,24 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/internal-error",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 500,
+      "headers": [],
+      "body": "oops"
+    }
+  },
+  "expect": {
+    "error": "server_error",
+    "status": 500
+  }
+}

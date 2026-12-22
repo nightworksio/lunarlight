@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "language/azure/mn",
+  "input": {
+    "service": "azure",
+    "tag": "mn"
+  },
+  "expect": {
+    "ok": {
+      "to": "mn-Cyrl",
+      "from": "mn-Cyrl"
+    }
+  }
+}

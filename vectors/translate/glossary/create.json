@@ -1,0 +1,66 @@
+{
+  "component": "translate",
+  "case": "glossary/create",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "glossary": {
+      "name": "Terms",
+      "dictionaries": [
+        {
+          "from": "en",
+          "to": "de",
+          "terms": [
+            [
+              "car",
+              "Auto"
+            ],
+            [
+              "house",
+              "Haus"
+            ]
+          ]
+        },
+        {
+          "from": "de",
+          "to": "en-GB",
+          "terms": [
+            [
+              "Auto",
+              "car"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.deepl.com/v3/glossaries",
+      "headers": [
+        "Authorization: DeepL-Auth-Key test-key",
+        "Content-Type: application/json",
+        "Accept: application/json"
+      ],
+      "sealed": false,
+      "body": {
+        "name": "Terms",
+        "dictionaries": [
+          {
+            "source_lang": "EN",
+            "target_lang": "DE",
+            "entries": "car\tAuto\nhouse\tHaus\n",
+            "entries_format": "tsv"
+          },
+          {
+            "source_lang": "DE",
+            "target_lang": "EN",
+            "entries": "Auto\tcar\n",
+            "entries_format": "tsv"
+          }
+        ]
+      }
+    }
+  }
+}

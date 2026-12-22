@@ -1,0 +1,12 @@
+{
+  "component": "translate",
+  "case": "glossary/delete-bad-id",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "delete": "a/b"
+  },
+  "expect": {
+    "error": "bad_glossary"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/kept-among-attributes",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        [
+          {
+            "translate": "Hello, "
+          },
+          {
+            "keep": "{name}"
+          },
+          {
+            "translate": "!"
+          }
+        ],
+        "Tom & Jerry"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translations": [
+          {
+            "text": "<x  lang = \"de\"  id = '0' >{x}</x>!"
+          },
+          {
+            "text": "Tom"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "text": "{name}!",
+          "detected": null
+        },
+        {
+          "text": "Tom",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

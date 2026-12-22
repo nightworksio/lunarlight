@@ -1,0 +1,54 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/kept-repeated",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        [
+          {
+            "translate": "Hello, "
+          },
+          {
+            "keep": "{name}"
+          },
+          {
+            "translate": "!"
+          }
+        ],
+        "Tom & Jerry"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translations": [
+          {
+            "text": "<x id=\"0\">a</x><x id=\"0\">b</x>"
+          },
+          {
+            "text": "Tom"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "lost": "repeated",
+          "detected": null
+        },
+        {
+          "text": "Tom",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

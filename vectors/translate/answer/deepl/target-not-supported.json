@@ -1,0 +1,26 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/target-not-supported",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 400,
+      "headers": [],
+      "body": {
+        "message": "Value for 'target_lang' not supported."
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported_language",
+    "status": 400
+  }
+}

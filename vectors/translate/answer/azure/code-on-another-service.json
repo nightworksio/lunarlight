@@ -1,0 +1,29 @@
+{
+  "component": "translate",
+  "case": "answer/azure/code-on-another-service",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 403,
+      "headers": [],
+      "body": {
+        "error": {
+          "code": 403001,
+          "message": "Refused."
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "unauthorized",
+    "status": 403
+  }
+}

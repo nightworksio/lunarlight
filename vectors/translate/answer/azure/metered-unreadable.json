@@ -1,0 +1,46 @@
+{
+  "component": "translate",
+  "case": "answer/azure/metered-unreadable",
+  "input": {
+    "service": "azure",
+    "key": "test-key",
+    "region": "westeurope",
+    "translate": {
+      "to": "de",
+      "from": "en",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [
+        [
+          "X-metered-usage",
+          "many"
+        ]
+      ],
+      "body": [
+        {
+          "translations": [
+            {
+              "text": "Hallo",
+              "to": "de"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "text": "Hallo",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

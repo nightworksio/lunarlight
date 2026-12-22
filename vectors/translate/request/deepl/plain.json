@@ -1,0 +1,37 @@
+{
+  "component": "translate",
+  "case": "request/deepl/plain",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "from": "en",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.deepl.com/v2/translate",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: DeepL-Auth-Key test-key"
+      ],
+      "sealed": false,
+      "body": {
+        "text": [
+          "Hello",
+          "Good morning"
+        ],
+        "target_lang": "DE",
+        "source_lang": "EN",
+        "show_billed_characters": true
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "translate",
+  "case": "glossary/bad-no-dictionary",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "glossary": {
+      "name": "Terms",
+      "dictionaries": []
+    }
+  },
+  "expect": {
+    "error": "bad_glossary"
+  }
+}

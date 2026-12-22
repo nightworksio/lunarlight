@@ -1,0 +1,17 @@
+{
+  "component": "translate",
+  "case": "request/google/key",
+  "input": {
+    "service": "google",
+    "key": "AIza-test",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "component": "translate",
+  "case": "glossary/bad-pair-twice",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "glossary": {
+      "name": "Terms",
+      "dictionaries": [
+        {
+          "from": "en",
+          "to": "de",
+          "terms": [
+            [
+              "car",
+              "Auto"
+            ]
+          ]
+        },
+        {
+          "from": "en-US",
+          "to": "de-AT",
+          "terms": [
+            [
+              "house",
+              "Haus"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_glossary"
+  }
+}

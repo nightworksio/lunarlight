@@ -1,0 +1,39 @@
+{
+  "component": "translate",
+  "case": "answer/google-basic/detected",
+  "input": {
+    "service": "google-basic",
+    "key": "AIza-test",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "data": {
+          "translations": [
+            {
+              "translatedText": "Hallo",
+              "detectedSourceLanguage": "en"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "text": "Hallo",
+          "detected": "en"
+        }
+      ],
+      "billed": null
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "component": "translate",
+  "case": "request/deepl/bytes-held",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "bounds": {
+      "bytes": 75
+    },
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "World"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.deepl.com/v2/translate",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: DeepL-Auth-Key test-key"
+      ],
+      "sealed": false,
+      "body": {
+        "text": [
+          "Hello",
+          "World"
+        ],
+        "target_lang": "DE",
+        "show_billed_characters": true
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/two",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translations": [
+          {
+            "detected_source_language": "EN",
+            "text": "Hallo",
+            "billed_characters": 5
+          },
+          {
+            "detected_source_language": "EN",
+            "text": "Guten Morgen",
+            "billed_characters": 12
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "text": "Hallo",
+          "detected": "en"
+        },
+        {
+          "text": "Guten Morgen",
+          "detected": "en"
+        }
+      ],
+      "billed": 17
+    }
+  }
+}

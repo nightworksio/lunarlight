@@ -1,0 +1,77 @@
+{
+  "component": "translate",
+  "case": "glossary/created",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "glossary": {
+      "name": "Terms",
+      "dictionaries": [
+        {
+          "from": "en",
+          "to": "de",
+          "terms": [
+            [
+              "car",
+              "Auto"
+            ],
+            [
+              "house",
+              "Haus"
+            ]
+          ]
+        },
+        {
+          "from": "de",
+          "to": "en-GB",
+          "terms": [
+            [
+              "Auto",
+              "car"
+            ]
+          ]
+        }
+      ]
+    },
+    "response": {
+      "status": 201,
+      "headers": [],
+      "body": {
+        "glossary_id": "def3a26b-3e84-45b3-84ae-0c0aaf3525f7",
+        "name": "Terms",
+        "dictionaries": [
+          {
+            "source_lang": "EN",
+            "target_lang": "DE",
+            "entry_count": 2
+          },
+          {
+            "source_lang": "DE",
+            "target_lang": "EN",
+            "entry_count": 1
+          }
+        ],
+        "creation_time": "2026-12-22T10:00:00.000Z"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "id": "def3a26b-3e84-45b3-84ae-0c0aaf3525f7",
+      "name": "Terms",
+      "dictionaries": [
+        {
+          "from": "en",
+          "to": "de",
+          "entries": 2
+        },
+        {
+          "from": "de",
+          "to": "en",
+          "entries": 1
+        }
+      ],
+      "created": "2026-12-22T10:00:00.000Z"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/not-json",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": "<html>"
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

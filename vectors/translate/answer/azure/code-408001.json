@@ -1,0 +1,30 @@
+{
+  "component": "translate",
+  "case": "answer/azure/code-408001",
+  "input": {
+    "service": "azure",
+    "key": "test-key",
+    "region": "westeurope",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 408,
+      "headers": [],
+      "body": {
+        "error": {
+          "code": 408001,
+          "message": "Preparing."
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "overloaded",
+    "status": 408
+  }
+}

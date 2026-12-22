@@ -1,0 +1,17 @@
+{
+  "component": "translate",
+  "case": "request/google/project-too-long",
+  "input": {
+    "service": "google",
+    "project": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_project"
+  }
+}

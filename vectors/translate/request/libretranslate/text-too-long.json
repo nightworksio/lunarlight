@@ -1,0 +1,21 @@
+{
+  "component": "translate",
+  "case": "request/libretranslate/text-too-long",
+  "input": {
+    "service": "libretranslate",
+    "bounds": {
+      "text_characters": 4
+    },
+    "translate": {
+      "to": "es",
+      "texts": [
+        "Hi",
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "error": "too_large",
+    "text": 1
+  }
+}

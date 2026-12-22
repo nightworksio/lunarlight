@@ -1,0 +1,29 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/fewer-than-sent",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translations": [
+          {
+            "text": "Hallo"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

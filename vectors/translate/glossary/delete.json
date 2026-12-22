@@ -1,0 +1,20 @@
+{
+  "component": "translate",
+  "case": "glossary/delete",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "delete": "def3a26b-3e84-45b3-84ae-0c0aaf3525f7"
+  },
+  "expect": {
+    "ok": {
+      "method": "DELETE",
+      "url": "https://api.deepl.com/v3/glossaries/def3a26b-3e84-45b3-84ae-0c0aaf3525f7",
+      "headers": [
+        "Authorization: DeepL-Auth-Key test-key"
+      ],
+      "sealed": false,
+      "body": null
+    }
+  }
+}

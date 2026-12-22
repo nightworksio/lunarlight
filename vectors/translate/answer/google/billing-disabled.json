@@ -1,0 +1,35 @@
+{
+  "component": "translate",
+  "case": "answer/google/billing-disabled",
+  "input": {
+    "service": "google",
+    "token": "t",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 403,
+      "headers": [],
+      "body": {
+        "error": {
+          "code": 403,
+          "message": "Billing is disabled.",
+          "status": "PERMISSION_DENIED",
+          "details": [
+            {
+              "reason": "BILLING_DISABLED"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "quota",
+    "status": 403
+  }
+}

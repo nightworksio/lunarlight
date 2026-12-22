@@ -1,0 +1,24 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/payload-too-large",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 413,
+      "headers": [],
+      "body": ""
+    }
+  },
+  "expect": {
+    "error": "too_large",
+    "status": 413
+  }
+}

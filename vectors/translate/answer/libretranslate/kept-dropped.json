@@ -1,0 +1,43 @@
+{
+  "component": "translate",
+  "case": "answer/libretranslate/kept-dropped",
+  "input": {
+    "service": "libretranslate",
+    "translate": {
+      "to": "es",
+      "texts": [
+        [
+          {
+            "translate": "Hello, "
+          },
+          {
+            "keep": "{name}"
+          },
+          {
+            "translate": " & <b>"
+          }
+        ]
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translatedText": [
+          "Hola & <b>"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "lost": "dropped",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

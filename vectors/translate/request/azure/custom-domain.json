@@ -1,0 +1,32 @@
+{
+  "component": "translate",
+  "case": "request/azure/custom-domain",
+  "input": {
+    "service": "azure",
+    "key": "test-key",
+    "base": "https://my-translator.cognitiveservices.azure.com/translator/text/v3.0",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://my-translator.cognitiveservices.azure.com/translator/text/v3.0/translate?api-version=3.0&to=de",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Ocp-Apim-Subscription-Key: test-key"
+      ],
+      "sealed": false,
+      "body": [
+        {
+          "Text": "Hello"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/formality-not-supported",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 400,
+      "headers": [],
+      "body": {
+        "message": "'formality' is not supported for given 'target_lang'."
+      }
+    }
+  },
+  "expect": {
+    "error": "rejected",
+    "status": 400
+  }
+}

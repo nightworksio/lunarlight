@@ -1,0 +1,66 @@
+{
+  "component": "translate",
+  "case": "answer/azure/metered",
+  "input": {
+    "service": "azure",
+    "key": "test-key",
+    "region": "westeurope",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [
+        [
+          "X-metered-usage",
+          "17"
+        ]
+      ],
+      "body": [
+        {
+          "detectedLanguage": {
+            "language": "en",
+            "score": 1.0
+          },
+          "translations": [
+            {
+              "text": "Hallo",
+              "to": "de"
+            }
+          ]
+        },
+        {
+          "detectedLanguage": {
+            "language": "en",
+            "score": 0.9
+          },
+          "translations": [
+            {
+              "text": "Guten Morgen",
+              "to": "de"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "text": "Hallo",
+          "detected": "en"
+        },
+        {
+          "text": "Guten Morgen",
+          "detected": "en"
+        }
+      ],
+      "billed": 17
+    }
+  }
+}

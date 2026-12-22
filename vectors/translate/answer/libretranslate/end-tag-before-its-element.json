@@ -1,0 +1,37 @@
+{
+  "component": "translate",
+  "case": "answer/libretranslate/end-tag-before-its-element",
+  "input": {
+    "service": "libretranslate",
+    "translate": {
+      "to": "es",
+      "texts": [
+        [
+          {
+            "keep": "{name}"
+          }
+        ]
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translatedText": [
+          "a</span> <span translate=\"no\" id=\"0\">b</span>c"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "text": "a</span> {name}c",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

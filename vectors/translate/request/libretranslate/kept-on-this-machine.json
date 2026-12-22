@@ -1,0 +1,44 @@
+{
+  "component": "translate",
+  "case": "request/libretranslate/kept-on-this-machine",
+  "input": {
+    "service": "libretranslate",
+    "base": "http://localhost:5000",
+    "translate": {
+      "to": "es",
+      "from": "en",
+      "texts": [
+        [
+          {
+            "translate": "Hello, "
+          },
+          {
+            "keep": "{name}"
+          },
+          {
+            "translate": " & <b>"
+          }
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "http://localhost:5000/translate",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json"
+      ],
+      "sealed": false,
+      "body": {
+        "q": [
+          "Hello, <span translate=\"no\" id=\"0\"></span> &amp; &lt;b&gt;"
+        ],
+        "source": "en",
+        "target": "es",
+        "format": "html"
+      }
+    }
+  }
+}

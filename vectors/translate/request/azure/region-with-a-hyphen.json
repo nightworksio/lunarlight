@@ -1,0 +1,17 @@
+{
+  "component": "translate",
+  "case": "request/azure/region-with-a-hyphen",
+  "input": {
+    "service": "azure",
+    "region": "west-europe",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_region"
+  }
+}

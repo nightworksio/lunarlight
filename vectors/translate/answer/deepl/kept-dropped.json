@@ -1,0 +1,54 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/kept-dropped",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        [
+          {
+            "translate": "Hello, "
+          },
+          {
+            "keep": "{name}"
+          },
+          {
+            "translate": "!"
+          }
+        ],
+        "Tom & Jerry"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translations": [
+          {
+            "text": "Hallo!"
+          },
+          {
+            "text": "Tom"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "lost": "dropped",
+          "detected": null
+        },
+        {
+          "text": "Tom",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

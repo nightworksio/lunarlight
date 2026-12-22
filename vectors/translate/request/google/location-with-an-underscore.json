@@ -1,0 +1,17 @@
+{
+  "component": "translate",
+  "case": "request/google/location-with-an-underscore",
+  "input": {
+    "service": "google",
+    "location": "us_central1",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_project"
+  }
+}

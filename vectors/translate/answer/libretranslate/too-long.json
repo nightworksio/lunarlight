@@ -1,0 +1,23 @@
+{
+  "component": "translate",
+  "case": "answer/libretranslate/too-long",
+  "input": {
+    "service": "libretranslate",
+    "translate": {
+      "to": "es",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": null,
+      "most_bytes": 10
+    }
+  },
+  "expect": {
+    "error": "too_long",
+    "most_bytes": 10
+  }
+}

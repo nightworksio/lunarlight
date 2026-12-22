@@ -1,0 +1,26 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/quota",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 456,
+      "headers": [],
+      "body": {
+        "message": "Quota exceeded"
+      }
+    }
+  },
+  "expect": {
+    "error": "quota",
+    "status": 456
+  }
+}

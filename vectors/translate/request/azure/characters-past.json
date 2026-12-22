@@ -1,0 +1,22 @@
+{
+  "component": "translate",
+  "case": "request/azure/characters-past",
+  "input": {
+    "service": "azure",
+    "key": "k",
+    "bounds": {
+      "characters": 8
+    },
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "World"
+      ]
+    }
+  },
+  "expect": {
+    "error": "too_large",
+    "text": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "translate",
+  "case": "batches/unsupported",
+  "input": {
+    "service": "azure",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hi"
+      ],
+      "formality": "more"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

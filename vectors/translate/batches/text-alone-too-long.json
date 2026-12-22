@@ -1,0 +1,21 @@
+{
+  "component": "translate",
+  "case": "batches/text-alone-too-long",
+  "input": {
+    "service": "azure",
+    "bounds": {
+      "characters": 10
+    },
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Longer text"
+      ]
+    }
+  },
+  "expect": {
+    "error": "too_large",
+    "text": 1
+  }
+}

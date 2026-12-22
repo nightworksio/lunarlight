@@ -1,0 +1,17 @@
+{
+  "component": "translate",
+  "case": "request/google/empty-project",
+  "input": {
+    "service": "google",
+    "project": "",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_project"
+  }
+}
