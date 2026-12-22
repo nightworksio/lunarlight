@@ -465,3 +465,19 @@ which is taken when; each box earns its place by P8's rule.
       - a way to tell a holder that died from one that lives: a port
         that asks, or a lease with a time;
       - a release only the holder can do.
+- [ ] **P9.162 `translate`: requests to machine translation services.**
+      (agent: `lunarlight-extractor`, M) A new L2 component, Rust only
+      and sans-IO, for a translation tool: the request each service takes
+      as a value over `http`, its key a `Secret`, for DeepL (`v2`'s
+      translate and `v3`'s glossaries), Google's Cloud Translation (`v3`
+      with a token, `v2` with a key), Azure's Translator and a
+      LibreTranslate server; and each answer read within limits as a
+      translation of each text or a refusal of a known kind, with the
+      wait the service asked for. A text's parts to keep, such as a
+      placeholder, are sent as markup the service does not translate and
+      read back as the caller wrote them, a translation that lost one
+      named alone. Texts are split into batches by each service's bounds.
+      Which service to ask, retries, caching and which parts to keep stay
+      with the caller. The owner's choices: a bare `pt` is Brazil's
+      Portuguese, as CLDR reads it, and a kept part's tag is read within
+      a fixed bound.
