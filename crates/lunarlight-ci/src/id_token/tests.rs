@@ -279,7 +279,9 @@ fn an_answer_that_is_no_success_is_refused_with_what_was_said_withheld() {
             .to_string()
             .starts_with("GitHub Actions refused the request for an ID token with 403: ")
     );
-    assert!(std::error::Error::source(&error).is_some());
+    // A refusal's status and words are the error's own: nothing is beneath.
+    assert!(std::error::Error::source(&error).is_none());
+    assert_eq!(error.unanswered_by(), None);
 }
 
 #[test]
@@ -346,10 +348,18 @@ fn the_flow_asks_once_and_reads_the_answer() {
 #[test]
 fn nothing_answering_is_unreachable() {
     let url = SecretText::plain("https://token.example");
-    let error = IdTokenError::from(HttpError::new(UnansweredKind::Unconnected, &url, "refused"));
+    let http = HttpError::new(UnansweredKind::Unconnected, &url, "refused");
+    let error = IdTokenError::from(http.clone());
     assert_eq!(error.reason(), IdTokenKind::Unreachable);
-    assert!(error.unanswered_by().is_some());
-    assert!(std::error::Error::source(&error).is_some());
+    assert_eq!(error.unanswered_by(), Some(&http));
+    assert_eq!(
+        std::error::Error::source(&error).map(ToString::to_string),
+        Some(http.to_string())
+    );
+    assert_eq!(
+        (error.status(), error.said(), error.most()),
+        (None, None, None)
+    );
     assert!(
         error
             .to_string()
