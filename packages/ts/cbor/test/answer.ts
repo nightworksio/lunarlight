@@ -2,7 +2,7 @@
 // `crates/lunarlight-cbor/tests/vectors.rs`. The kind of a case is its directory, which `cases.ts`
 // hands over as `kind`.
 
-import { hex } from '@nightworksio/lunarlight-bytes';
+import { hex } from '@nightworksio/lunarlight-encoding';
 
 import { type Fields, fields, hexBytes, text } from '../../tools/vectors.ts';
 import { CborError, Document, type Item, Limits } from '../src/index.ts';
