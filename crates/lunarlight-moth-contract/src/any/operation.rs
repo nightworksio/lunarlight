@@ -1,0 +1,507 @@
+//! One operation of a document of any writer, read as the operation of a
+//! contract it is, with each part of it a contract does not hold listed.
+
+use std::collections::BTreeSet;
+
+use lunarlight_codegen::Casing;
+use lunarlight_http::PathTemplate;
+use lunarlight_json::{Node, Value};
+
+use super::schema::COMPONENTS;
+use super::skipped::Reason;
+use super::{Found, Guard, Reader, token};
+use crate::carrier::Carrier;
+use crate::error::{Error, Kind};
+use crate::openapi::{UNPROCESSABLE, unread};
+use crate::operation::{Form, Held, Operation, Query};
+use crate::valid::{ERRORS, ERRORS_CUT, POINTER, REASON};
+
+/// The media type of a body and an answer read as a type.
+const JSON: &str = "application/json";
+
+/// The media type of a stream of server-sent events.
+const EVENTS: &str = "text/event-stream";
+
+/// The media type of a file.
+const FILE: &str = "application/octet-stream";
+
+/// The media type of an error's answer.
+const PROBLEM: &str = "application/problem+json";
+
+/// The extension of a file's media type that says a client streams it.
+const STREAMED: &str = "x-streamed";
+
+/// What a schema says of a file and no more, beside that it is a string:
+/// how its bytes are written.
+const BYTES: [&str; 3] = ["format", "contentMediaType", "contentEncoding"];
+
+/// The media type `written` names, without its parameters, in lower
+/// case: `Application/JSON; charset=utf-8` is `application/json`.
+fn essence(written: &str) -> String {
+    let named = written.split(';').next().unwrap_or(written);
+    named.trim().to_ascii_lowercase()
+}
+
+/// The media type of `content` that is `media`, where it has one.
+fn of<'d>(content: Node<'d>, media: &str) -> Option<Node<'d>> {
+    content
+        .children()
+        .find(|written| essence(written.name()) == media)
+}
+
+/// Whether `schema` says a text and nothing more.
+fn text(schema: Node<'_>) -> bool {
+    let mut members = schema.children();
+    let only = members.next().filter(|_| members.next().is_none());
+    only.is_some_and(|only| only.name() == "type" && only.as_str() == Some("string"))
+}
+
+/// Whether `node`'s member `key` is `true`.
+fn yes(node: Node<'_>, key: &str) -> bool {
+    matches!(
+        node.get(key.into()).map(|it| it.value()),
+        Some(Value::Bool(true))
+    )
+}
+
+/// How the credential of the scheme of security `scheme` is sent: a key
+/// of `apiKey` in a header a credential can be sent in, or a bearer token,
+/// which `http` and `bearer`, `oauth2` and `openIdConnect` each are.
+fn carrier(scheme: Node<'_>) -> Option<Carrier> {
+    let field = |key: &str| scheme.get(key.into()).and_then(|node| node.as_str());
+    match (field("type"), field("in"), field("name"), field("scheme")) {
+        (Some("apiKey"), Some("header"), Some(header), _) => {
+            Some(Carrier::header(header)).filter(Carrier::sendable)
+        }
+        (Some("http"), _, _, Some(bearer)) if bearer.eq_ignore_ascii_case("bearer") => {
+            Some(Carrier::bearer())
+        }
+        (Some("oauth2" | "openIdConnect"), _, _, _) => Some(Carrier::bearer()),
+        _ => None,
+    }
+}
+
+/// The one scheme `requirement` names, where it names one and no more.
+fn one(requirement: Node<'_>) -> Option<Node<'_>> {
+    let mut schemes = requirement.children();
+    schemes.next().filter(|_| schemes.next().is_none())
+}
+
+impl<'d> Reader<'d> {
+    /// The credential the document `root` is guarded by: the first
+    /// requirement of its `security` that is of one scheme a credential is
+    /// sent as, or, where the document has no `security`, the first such
+    /// of an operation. Each scheme and each requirement of the document
+    /// that is not it is listed.
+    pub(super) fn guard(&mut self, root: Node<'d>, found: &[Found<'d>]) -> Option<Guard<'d>> {
+        let rooted = root.get("security".into());
+        let required: Vec<Node<'d>> = match rooted {
+            Some(security) => vec![security],
+            None => found
+                .iter()
+                .filter_map(|found| found.item.get("security".into()))
+                .collect(),
+        };
+        let schemes = self.schemes.clone();
+        let guard = required
+            .iter()
+            .flat_map(Node::children)
+            .filter_map(one)
+            .find_map(|named| {
+                let scheme = schemes.get(named.name())?;
+                Some((named.name(), *scheme, carrier(*scheme)?))
+            });
+        if let Some(security) = rooted {
+            let held = guard.as_ref().map(|(scheme, _, _)| *scheme);
+            self.required(security, held);
+        }
+        for (name, scheme) in &schemes {
+            match &guard {
+                Some((held, _, _)) if held == name => {
+                    let known = ["type", "in", "name", "scheme"];
+                    self.skips.rest(*scheme, &known);
+                }
+                _ => self.skips.push(Reason::Security, *scheme),
+            }
+        }
+        guard.map(|(scheme, _, carrier)| Guard {
+            scheme,
+            carrier,
+            rooted: rooted.is_some(),
+        })
+    }
+
+    /// Whether `security` requires the scheme `held` alone, in one of the
+    /// requirements it may be met by; each other requirement is listed,
+    /// and the scopes it asks of the scheme.
+    fn required(&mut self, security: Node<'d>, held: Option<&str>) -> bool {
+        let mut guarded = false;
+        for requirement in security.children() {
+            match one(requirement).filter(|named| Some(named.name()) == held) {
+                Some(named) if !guarded => {
+                    guarded = true;
+                    if named.children().next().is_some() {
+                        self.skips.push(Reason::Security, named);
+                    }
+                }
+                _ => self.skips.push(Reason::Security, requirement),
+            }
+        }
+        guarded
+    }
+
+    /// The operation `found` writes, named `name`, in a document guarded
+    /// by `scheme`, required of each operation where its flag says so.
+    ///
+    /// # Errors
+    ///
+    /// [`Error`] where the operation is not one a contract holds: of the
+    /// kind [`Kind::Template`] where its path is no template,
+    /// [`Kind::Unread`] at the part that is not read, and
+    /// [`Kind::Conflict`] where a type written in place is named as another
+    /// type is.
+    pub(super) fn operation(
+        &mut self,
+        found: &Found<'d>,
+        name: &str,
+        scheme: Option<(&str, bool)>,
+    ) -> Result<Operation, Error> {
+        let read = self.read(found, name, scheme);
+        // A type written in place of an operation left out is no type of
+        // the contract.
+        let written = std::mem::take(&mut self.pending);
+        if read.is_ok() {
+            for candidate in written {
+                self.keep(candidate);
+            }
+        }
+        read
+    }
+
+    /// The operation `found` writes, as [`operation`](Self::operation)
+    /// reads it, each type written in place kept.
+    fn read(
+        &mut self,
+        found: &Found<'d>,
+        name: &str,
+        scheme: Option<(&str, bool)>,
+    ) -> Result<Operation, Error> {
+        let item = found.item;
+        let known = [
+            "operationId",
+            "description",
+            "parameters",
+            "requestBody",
+            "responses",
+            "security",
+        ];
+        self.skips.rest(item, &known);
+        if found.path.is_none() {
+            return Err(Error::new(Kind::Template, found.template));
+        }
+        let mut operation = Operation::new(found.method, name, found.template);
+        operation.doc = item
+            .get("description".into())
+            .and_then(|node| node.as_str())
+            .map(str::to_owned);
+        operation.query = self.parameters(found);
+        if let Some(body) = item.get("requestBody".into()) {
+            operation.body = Some(self.body(body, name)?);
+        }
+        let responses = item.get("responses".into()).ok_or_else(|| unread(item))?;
+        operation = self.responses(operation, responses)?;
+        let held = scheme.map(|(held, _)| held);
+        operation.public = match item.get("security".into()) {
+            Some(security) => !self.required(security, held),
+            None => scheme.is_some_and(|(_, rooted)| !rooted),
+        };
+        Ok(operation)
+    }
+
+    /// The parameters of the query of `found`: those of its path item
+    /// that it does not write itself, then its own. A parameter of the
+    /// path is its template's already; any other is listed.
+    fn parameters(&mut self, found: &Found<'d>) -> Vec<Query> {
+        let own: Vec<Node<'d>> = found
+            .item
+            .get("parameters".into())
+            .into_iter()
+            .flat_map(|parameters| parameters.children())
+            .filter_map(|node| self.parameter(node))
+            .collect();
+        let placed = |node: &Node<'d>| {
+            let field = |key: &str| node.get(key.into()).and_then(|it| it.as_str());
+            (field("in"), field("name"))
+        };
+        let written: BTreeSet<_> = own.iter().map(placed).collect();
+        let shared: Vec<Node<'d>> = found
+            .shared
+            .into_iter()
+            .flat_map(|parameters| parameters.children())
+            .filter_map(|node| self.parameter(node))
+            .filter(|shared| !written.contains(&placed(shared)))
+            .collect();
+        let mut query = Vec::new();
+        for parameter in shared.into_iter().chain(own) {
+            let field = |key: &str| parameter.get(key.into()).and_then(|it| it.as_str());
+            let known = [
+                "name", "in", "required", "schema", "content", "style", "explode",
+            ];
+            let routed = |name: &str| {
+                let mut named = found.path.iter().flat_map(PathTemplate::parameters);
+                named.any(|held| held == name)
+            };
+            match (field("in"), field("name")) {
+                (Some("path"), Some(name)) if routed(name) => {
+                    self.skips.rest(parameter, &known);
+                    // A parameter of the path is one text, however its
+                    // schema is written.
+                    let _listed = self.texts(parameter);
+                }
+                (Some("query"), Some(name)) => {
+                    self.skips.rest(parameter, &known);
+                    query.push(Query {
+                        name: name.to_owned(),
+                        required: yes(parameter, "required"),
+                        repeated: self.texts(parameter),
+                    });
+                }
+                _ => self.skips.push(Reason::Parameter, parameter),
+            }
+        }
+        query
+    }
+
+    /// The parameter `written` is, or names by a `$ref`.
+    fn parameter(&mut self, written: Node<'d>) -> Option<Node<'d>> {
+        Self::resolved(&mut self.skips, &self.parameters, "parameters", written)
+    }
+
+    /// Whether `parameter` is texts repeated, each a pair of its own: a
+    /// list written in the `form` style and exploded, as a query writes
+    /// one by default. Where its schema says more than a text, or than
+    /// texts so repeated, it is listed, and the parameter is a text.
+    fn texts(&mut self, parameter: Node<'d>) -> bool {
+        let Some(schema) = parameter.get("schema".into()) else {
+            self.skips.push(Reason::ParameterSchema, parameter);
+            return false;
+        };
+        if text(schema) {
+            return false;
+        }
+        let field = |key: &str| parameter.get(key.into()).map(|node| node.value());
+        let formed = matches!(field("style"), None | Some(Value::String("form")));
+        let exploded = matches!(field("explode"), None | Some(Value::Bool(true)));
+        let listed = schema.get("type".into()).and_then(|it| it.as_str()) == Some("array");
+        let repeated = listed && formed && exploded;
+        let plain = repeated
+            && schema.children().count() == 2
+            && schema.get("items".into()).is_some_and(text);
+        if !plain {
+            self.skips.push(Reason::ParameterSchema, schema);
+        }
+        repeated
+    }
+
+    /// The name of the type of the body `written`, of `application/json`,
+    /// of the operation `name`. A body a request may leave out is listed,
+    /// and each other media type.
+    fn body(&mut self, written: Node<'d>, name: &str) -> Result<String, Error> {
+        let body = Self::resolved(&mut self.skips, &self.bodies, "requestBodies", written)
+            .ok_or_else(|| unread(written))?;
+        self.skips.rest(body, &["required", "content"]);
+        let content = body.get("content".into()).ok_or_else(|| unread(body))?;
+        let json = of(content, JSON).ok_or_else(|| unread(content))?;
+        self.others(content, json);
+        if !yes(body, "required") {
+            self.skips.push(Reason::OptionalBody, body);
+        }
+        self.carried(json, &format!("{name} body"))
+    }
+
+    /// Lists each media type of `content` but `read`.
+    fn others(&mut self, content: Node<'d>, read: Node<'d>) {
+        for other in content.children().filter(|other| *other != read) {
+            self.skips.push(Reason::MediaType, other);
+        }
+    }
+
+    /// The name of the type the media type `media` carries, which is
+    /// named after `base` where its schema is written in place.
+    fn carried(&mut self, media: Node<'d>, base: &str) -> Result<String, Error> {
+        self.skips.rest(media, &["schema"]);
+        let schema = media.get("schema".into()).ok_or_else(|| unread(media))?;
+        let reference = schema.get("$ref".into());
+        let alone = self.old || schema.children().count() == 1;
+        let component = reference
+            .filter(|_| alone)
+            .and_then(|reference| reference.as_str())
+            .and_then(|to| to.strip_prefix(COMPONENTS))
+            .filter(|name| !name.is_empty() && !name.contains('/'));
+        if let Some(component) = component {
+            // What stands beside a `$ref` says nothing in 3.0.
+            for beside in schema.children().filter(|member| member.name() != "$ref") {
+                self.skips.push(Reason::Keyword, beside);
+            }
+            return Ok(token(component));
+        }
+        let name = Casing::Pascal.of(base);
+        let candidate = self.candidate(&name, schema);
+        match self
+            .types
+            .get(&name)
+            .and_then(|at| self.candidates.get(*at))
+        {
+            Some(held) if held.schema == candidate.schema => {}
+            Some(_) => return Err(Error::new(Kind::Conflict, &name)),
+            None => self.pending.push(candidate),
+        }
+        Ok(name)
+    }
+
+    /// `operation`, answering as `responses` say: each status of success
+    /// with its answer, each status of an error with the problems it
+    /// names, and `422` with each place its body is off, which says the
+    /// body is checked. Any other response is listed.
+    fn responses(
+        &mut self,
+        mut operation: Operation,
+        responses: Node<'d>,
+    ) -> Result<Operation, Error> {
+        let mut successes = Vec::new();
+        for written in responses.children() {
+            let status = written.name().parse::<u16>().ok();
+            let Some(response) =
+                Self::resolved(&mut self.skips, &self.responses, "responses", written)
+            else {
+                continue;
+            };
+            match status {
+                Some(status) if (200..=299).contains(&status) => {
+                    successes.push((status, response));
+                }
+                Some(status) if (400..=599).contains(&status) => {
+                    // The places a body is off are read as this crate
+                    // writes them, on their status alone, beside any
+                    // problem the status names by its code.
+                    let checked = status == UNPROCESSABLE && places(response);
+                    if checked {
+                        operation.checked = true;
+                    }
+                    match codes(response) {
+                        Some(named) => {
+                            for code in named {
+                                operation = operation.refuses(code, status);
+                            }
+                        }
+                        None if checked => {}
+                        None => self.skips.push(Reason::Response, written),
+                    }
+                }
+                None if written.name() == "default" && problem(response) => {}
+                _ => self.skips.push(Reason::Response, written),
+            }
+        }
+        if successes.is_empty() {
+            return Err(unread(responses));
+        }
+        let several = successes.len() > 1;
+        for (status, response) in successes {
+            self.skips.rest(response, &["description", "content"]);
+            let base = if several {
+                format!("{} answer {status}", operation.name)
+            } else {
+                format!("{} answer", operation.name)
+            };
+            let (answer, form) = self.answer(response, &base)?;
+            // A stream and a file are each their operation's one success.
+            if several && form != Form::Json {
+                return Err(unread(response));
+            }
+            operation = operation.succeeds_as(status, answer, form);
+        }
+        Ok(operation)
+    }
+
+    /// What `response` answers with, and in which form: JSON of a type
+    /// where it has any, else a stream of events of a type, else a file,
+    /// or nothing where it has no content. Each other media type is
+    /// listed, and content of none of the three is not read.
+    fn answer(&mut self, response: Node<'d>, base: &str) -> Result<(Option<String>, Form), Error> {
+        let content = response
+            .get("content".into())
+            .filter(|content| content.children().next().is_some());
+        let Some(content) = content else {
+            return Ok((None, Form::Json));
+        };
+        if let Some(json) = of(content, JSON) {
+            self.others(content, json);
+            return Ok((Some(self.carried(json, base)?), Form::Json));
+        }
+        if let Some(events) = of(content, EVENTS) {
+            self.others(content, events);
+            return Ok((Some(self.carried(events, base)?), Form::Events));
+        }
+        let file = of(content, FILE).ok_or_else(|| unread(content))?;
+        self.others(content, file);
+        self.skips.rest(file, &["schema", STREAMED]);
+        let bytes = |schema: Node<'d>| {
+            schema.children().all(|said| match said.name() {
+                "type" => said.as_str() == Some("string"),
+                other => BYTES.contains(&other),
+            })
+        };
+        if let Some(schema) = file.get("schema".into()).filter(|schema| !bytes(*schema)) {
+            self.skips.push(Reason::Unheld, schema);
+        }
+        let held = if yes(file, STREAMED) {
+            Held::Stream
+        } else {
+            Held::Memory
+        };
+        Ok((None, Form::File(held)))
+    }
+}
+
+/// The members of the problem `response` answers with, where it is one.
+fn members(response: Node<'_>) -> Option<Node<'_>> {
+    response
+        .get("content".into())
+        .and_then(|content| of(content, PROBLEM))
+        .and_then(|problem| problem.get("schema".into()))
+        .and_then(|schema| schema.get("properties".into()))
+}
+
+/// Whether `response` names each place a body is off its type as this
+/// crate writes them: a problem whose `errors` are each of a `pointer` and
+/// a `reason`, beside `errors_cut`. Another writer's `errors` are of its
+/// own making, which no client reads as these.
+fn places(response: Node<'_>) -> bool {
+    let members = members(response);
+    let place = members
+        .and_then(|members| members.get(ERRORS.into()))
+        .and_then(|errors| errors.get("items".into()))
+        .and_then(|place| place.get("properties".into()));
+    members.is_some_and(|members| members.get(ERRORS_CUT.into()).is_some())
+        && place.is_some_and(|place| {
+            place.get(POINTER.into()).is_some() && place.get(REASON.into()).is_some()
+        })
+}
+
+/// The code of each problem `response` answers with, as the member `code`
+/// of its schema names them; nothing where it names none so.
+fn codes(response: Node<'_>) -> Option<Vec<&str>> {
+    let named = members(response)
+        .and_then(|members| members.get("code".into()))
+        .and_then(|code| code.get("enum".into()))?;
+    let codes: Vec<&str> = named.children().filter_map(|code| code.as_str()).collect();
+    (!codes.is_empty() && codes.len() == named.children().count()).then_some(codes)
+}
+
+/// Whether `response` is a problem and nothing else: content of
+/// `application/problem+json` alone.
+fn problem(response: Node<'_>) -> bool {
+    response
+        .get("content".into())
+        .is_some_and(|content| content.children().count() == 1 && of(content, PROBLEM).is_some())
+}

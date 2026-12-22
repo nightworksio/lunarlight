@@ -25,6 +25,8 @@ fn each_kind_has_its_name_and_its_sentence() {
             "body",
             "collided",
             "header",
+            "version",
+            "too_large",
         ]
     );
     let said: Vec<String> = Kind::ALL.iter().map(ToString::to_string).collect();
@@ -46,6 +48,8 @@ fn each_kind_has_its_name_and_its_sentence() {
             "the method or the status carries no body",
             "two names are written alike",
             "the header is not one a credential can be sent in",
+            "the document is of no version of OpenAPI that is read",
+            "the document holds more than is read",
         ]
     );
 }

@@ -52,6 +52,25 @@ fn a_contract_not_read_back_and_a_namespace_refused_say_so() {
 }
 
 #[test]
+fn a_document_not_read_as_a_contract_says_what_is_read() {
+    for kind in [Kind::Version, Kind::TooLarge] {
+        let problem = Error::new(kind, "/openapi").explain(UNDESCRIBED);
+        assert_eq!(
+            problem.what(),
+            "A document could not be read as a contract."
+        );
+        assert_eq!(
+            problem.means(),
+            "No contract is read from it, and no client is written."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Hand over an OpenAPI 3.1 or 3.0 document within what the reader takes."
+        );
+    }
+}
+
+#[test]
 fn names_written_alike_say_how_to_part_them() {
     let error = Error::new(Kind::Collided, "`AB` names both `a-b` and `a_b`");
     let problem = error.explain(UNDESCRIBED);

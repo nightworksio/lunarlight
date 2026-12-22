@@ -1,0 +1,142 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Library", "version": "10.9.0"},
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "webhooks": {
+    "scanned": {"post": {"responses": {"200": {"description": "Read."}}}}
+  },
+  "paths": {
+    "/System/Info/Public": {
+      "get": {
+        "operationId": "GetInfo",
+        "responses": {
+          "200": {
+            "description": "What the server is.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"Version": {"type": "string"}},
+                  "required": ["Version"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/Items": {
+      "get": {
+        "operationId": "GetItems",
+        "security": [{"key": []}],
+        "parameters": [
+          {"name": "ids", "in": "query", "explode": false, "schema": {"type": "array", "items": {"type": "string"}}}
+        ],
+        "responses": {
+          "200": {
+            "description": "The items.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/Items"}}
+            }
+          },
+          "404": {
+            "description": "No such library.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"code": {"enum": ["NO_LIBRARY"]}}
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "GetItems",
+        "security": [{"key": []}, {"session": []}],
+        "requestBody": {"$ref": "#/components/requestBodies/Query"},
+        "responses": {
+          "200": {
+            "description": "The items.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/Items"}}
+            }
+          }
+        }
+      }
+    },
+    "/Items/{itemId}/Events": {
+      "get": {
+        "security": [{"key": []}],
+        "responses": {
+          "200": {
+            "description": "What happens to the item.",
+            "content": {
+              "text/event-stream": {"schema": {"$ref": "#/components/schemas/Change"}}
+            }
+          }
+        }
+      }
+    },
+    "/Items/{itemId}/Images": {
+      "get": {
+        "operationId": "GetImages",
+        "security": [{"key": []}],
+        "responses": {
+          "200": {
+            "description": "The images.",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/Images"}}
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "requestBodies": {
+      "Query": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {"$ref": "#/components/schemas/Query"},
+            "example": {"Name": "a"}
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "key": {"type": "apiKey", "in": "header", "name": "X-Library-Token"},
+      "session": {"type": "apiKey", "in": "cookie", "name": "sid"}
+    },
+    "schemas": {
+      "Item": {
+        "type": "object",
+        "properties": {"Id": {"type": "string"}, "Name": {"type": ["string", "null"]}},
+        "required": ["Id"],
+        "discriminator": {"propertyName": "Type"}
+      },
+      "Items": {
+        "type": "object",
+        "properties": {
+          "Items": {"type": "array", "items": {"$ref": "#/components/schemas/Item"}}
+        },
+        "required": ["Items"]
+      },
+      "Query": {"type": "object", "properties": {"Name": {"type": "string"}}},
+      "Change": {
+        "type": "object",
+        "properties": {"Kind": {"type": "string"}},
+        "required": ["Kind"]
+      },
+      "Image": {"$ref": "https://images.example/schemas/image.json"},
+      "Images": {
+        "type": "object",
+        "properties": {
+          "Images": {"type": "array", "items": {"$ref": "#/components/schemas/Image"}}
+        }
+      }
+    }
+  }
+}

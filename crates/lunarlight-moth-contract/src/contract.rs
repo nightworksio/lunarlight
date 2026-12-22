@@ -117,14 +117,22 @@ impl Contract {
     /// and `not-found`, or named with another status.
     pub fn with(self, operation: Operation) -> Result<Self, Error> {
         let mut contract = self.taking(&operation.types)?;
-        let path = contract.check(&operation)?;
+        contract.hold(operation)?;
+        Ok(contract)
+    }
+
+    /// Takes `operation`, whose types the contract holds already, as
+    /// [`with`](Self::with) takes one, and is as it was where it refuses
+    /// it.
+    pub(crate) fn hold(&mut self, operation: Operation) -> Result<(), Error> {
+        let path = self.check(&operation)?;
         for name in operation.body.iter().chain(operation.answers_named()) {
-            let model = contract.model.as_ref();
+            let model = self.model.as_ref();
             if model.is_none_or(|model| objects(model, Language::Rust, name).is_none()) {
                 return Err(Error::new(Kind::Shape, name));
             }
         }
-        contract.operations.push(Operation {
+        self.operations.push(Operation {
             types: Types::default(),
             path: Some(path),
             untold: false,
@@ -133,7 +141,7 @@ impl Contract {
             checked: operation.checked && operation.body.is_some(),
             ..operation
         });
-        Ok(contract)
+        Ok(())
     }
 
     /// Each operation, in the order they were added.
