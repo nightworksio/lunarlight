@@ -20,8 +20,8 @@ use crate::structured::{self, StructuredError};
 use crate::template::{self, FillError, TemplateError};
 use crate::{
     CallKind, CredentialKind, FormKind, HeaderKind, IdempotencyKeyKind, Method, NextPageError,
-    Request, SessionKind, TargetKind, UnansweredKind, Untaken, authorization, call, idempotency,
-    media, session, target,
+    Refusal, Request, SessionKind, TargetKind, UnansweredKind, Untaken, authorization, call,
+    idempotency, media, session, target,
 };
 
 #[test]
@@ -36,6 +36,17 @@ fn the_tables_are_the_constants() {
     let unanswered = every!(UnansweredKind: Unsendable, Refused, Unconnected, Broken, TimedOut);
     assert_eq!(UnansweredKind::ALL, unanswered);
     let methods = every!(Method: Get, Head, Post, Put, Patch, Delete).map(Method::as_str);
+    let refusals = every!(
+        Refusal: Unauthorized,
+        Quota,
+        RateLimited,
+        Overloaded,
+        TooLarge,
+        Gone,
+        ServerError,
+        Rejected
+    )
+    .map(Refusal::name);
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
             "AUTHORIZATION": {
@@ -71,6 +82,7 @@ fn the_tables_are_the_constants() {
             "NOT_HERE_KINDS": not_here,
             "PERCENT_KINDS": percent,
             "RANGE": range(),
+            "REFUSALS": refusals,
             "REQUEST": { "MOST": Request::MOST },
             "SESSION": {
                 "HANDED": session::HANDED,

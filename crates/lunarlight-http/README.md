@@ -50,6 +50,9 @@ What is here:
   take back to the caller to refuse in its own words.
   `http_date` reads the dates, and `mail_date` a date as RFC 5322
   writes it, as mail and RSS do, for every component that reads one.
+- The `Refusal` a response that is no success is, by its status and
+  headers alone: what a client of a service falls back on where the
+  service's own words name no kind it knows.
 - The `Challenge`s a response asks for a credential with, in its
   `WWW-Authenticate`.
 - The `Authorization` a request carries, read as a service reads it:

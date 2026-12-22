@@ -83,6 +83,10 @@
 //! refuses for a rate limit, and the whole milliseconds it asks to wait for
 //! one, or `null` where it names none.
 //!
+//! A case of `refusal/` has `status` and `headers` in its `input`, and
+//! `expect` is `{ "ok": <kind> }`, the name of the refusal the response is
+//! by its status and headers alone, or `{ "ok": null }` where it succeeded.
+//!
 //! A case of `announced/` has `status` and `headers` in its `input`, and
 //! `expect` is `{ "ok": <length> }`, the length the response's body is
 //! announced as, or `{ "ok": null }` where none is: a status with no
@@ -423,7 +427,7 @@ mod runner {
         Base, Headers, HostName, MediaReading, MediaType, PathTemplate, Plain, Response, http_date,
         mail_date,
     };
-    use lunarlight_http::{Credential, IdempotencyKey};
+    use lunarlight_http::{Credential, IdempotencyKey, Refusal};
     use lunarlight_http::{Form, form, host, percent};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::vectors::Vector;
@@ -531,6 +535,12 @@ mod runner {
             let wait = response.rate_limit_wait().map(|wait| wait.as_millis());
             let wait = wait.map(|wait| u64::try_from(wait).expect("a wait a vector holds"));
             return json!({ "ok": { "limited": response.rate_limited(), "wait": wait } });
+        }
+        if case.starts_with("refusal/") {
+            let headers = input.headers.clone().expect("the vector names headers");
+            let status = input.status.expect("the vector names a status");
+            let response = Response::new(status, Headers::received(headers), "");
+            return json!({ "ok": response.refusal().map(Refusal::name) });
         }
         if case.starts_with("announced/") {
             let headers = input.headers.clone().expect("the vector names headers");

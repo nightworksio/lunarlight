@@ -19,6 +19,7 @@ use crate::link::{
 use crate::media::{MediaReading, MediaType};
 use crate::ratelimit::{self, Reset};
 use crate::reference::resolve;
+use crate::refusal::Refusal;
 use crate::status;
 
 /// One response, as a value.
@@ -282,6 +283,15 @@ impl Response {
     #[must_use]
     pub fn rate_limit_wait(&self) -> Option<Duration> {
         self.retry_after().or_else(|| self.rate_limit_reset())
+    }
+
+    /// The kind of refusal it is, by its status and headers alone, or
+    /// nothing where it succeeded: what a client of a service falls back on
+    /// where the service's own words name no kind it knows, as
+    /// [`Refusal`] says.
+    #[must_use]
+    pub fn refusal(&self) -> Option<Refusal> {
+        Refusal::of(self)
     }
 
     /// When what was asked for is to stop answering, as its `Sunset` names it
