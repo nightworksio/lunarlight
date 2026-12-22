@@ -168,11 +168,7 @@ impl Ids {
 /// `bytes` as lowercase hexadecimal digits, two for each: how a drawn id is
 /// written, and the suffix an audit entry's key ends in.
 pub(crate) fn lower_hex(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .flat_map(|byte| [byte / 16, byte % 16])
-        .filter_map(|digit| char::from_digit(u32::from(digit), 16))
-        .collect()
+    lunarlight_encoding::encode_hex(bytes)
 }
 
 /// The id the request with `headers` names in `header`, where it has one

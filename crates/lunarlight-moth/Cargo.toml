@@ -66,6 +66,9 @@ lunarlight-crypto = { workspace = true, optional = true }
 # default features: its renderers for a CI, and what they are written
 # with, are no part of an application.
 lunarlight-doctor = { workspace = true, optional = true, default-features = false }
+# The hexadecimal a drawn id is written in, and the suffix an audit
+# entry's key ends in.
+lunarlight-encoding.workspace = true
 # The path templates routes are written as, the strict decoder of a path's
 # values and a query's, the headers received a verifier reads, and the
 # answer to a request whose work failed.
