@@ -460,8 +460,8 @@ whose work is another service's requests and answers; the others are in
   `Api::at_allowing_http`. A `Repository` is named by its path, and a
   GitLab project may be named by its number.
 - A repository lists issues, pull requests, commits and releases page by
-  page, gets one of them, opens an issue or a pull request, publishes a
-  release and writes a comment. `keep_comment` keeps one comment up to
+  page, gets one of them, opens an issue or a pull request, edits or
+  closes a pull request, publishes a release and writes a comment. `keep_comment` keeps one comment up to
   date by a marker it carries, and takes it only where its author wrote
   it, the login given compared in any ASCII case: a marker in anyone
   else's comment is passed over, and a comment is made. Forgejo labels an
@@ -658,6 +658,11 @@ whose work is another service's requests and answers; the others are in
   mutation are asked; a queue's listing says how many wait. An owner's
   open pull requests are listed across its repositories, each with its
   repository, every item a search lists read as a pull request is.
+- The pull requests from one head are those of the repository's own
+  branch: asked of GitHub as `owner:branch` and of GitLab by its
+  `source_branch`, every page of Forgejo's read, and on every forge a
+  fork's pull request from a branch of the same name passed over.
+  `vectors/forge/request/`, `pages/`.
 - A repository's CI runs are listed (GitHub's workflow runs, GitLab's
   pipelines, Forgejo's runs and tasks), a run's jobs, GitHub's check suites
   and every forge's commit statuses, each read into one `CheckState`
