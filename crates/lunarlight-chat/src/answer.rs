@@ -11,9 +11,9 @@
 use std::time::Duration;
 
 use lunarlight_http::MediaReading;
-use lunarlight_http::Response;
 use lunarlight_http::call::MOST_SAID;
 use lunarlight_http::percent::{Kept, encode};
+use lunarlight_http::{Refusal as ServiceRefusal, Response};
 use lunarlight_json::{Document, Limits, Node, Options, Step, Unit, Value, parse_object};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_slack::Refusal;
@@ -192,25 +192,25 @@ impl Target {
     /// it names one, the wait it asks for, and an excerpt of what it said,
     /// withheld:
     ///
-    /// - [`Kind::RateLimited`] for `429`, Slack's `ratelimited` and
-    ///   Matrix's `M_LIMIT_EXCEEDED`, with the wait Discord's
-    ///   `retry_after` and Matrix's `retry_after_ms` name, else the
-    ///   `Retry-After`, else the rate-limit fields' reset, as Mastodon
-    ///   names it.
-    /// - [`Kind::AuthFailed`] for `401` and `403`, Slack's errors of a
-    ///   token, Discord's `50001` and `50013`, and Matrix's `M_FORBIDDEN`,
+    /// - [`Kind::RateLimited`] for `429`, a `403` that asks for a wait or says
+    ///   no request is left, Slack's `ratelimited` and Matrix's
+    ///   `M_LIMIT_EXCEEDED`, with the wait Discord's `retry_after` and Matrix's
+    ///   `retry_after_ms` name, else the `Retry-After`, else the rate-limit
+    ///   fields' reset, as Mastodon names it.
+    /// - [`Kind::AuthFailed`] for `401` and any other `403`, Slack's errors of
+    ///   a token, Discord's `50001` and `50013`, and Matrix's `M_FORBIDDEN`,
     ///   `M_MISSING_TOKEN` and `M_UNKNOWN_TOKEN`.
-    /// - [`Kind::Gone`] for a webhook's `404` and `410`, Slack's errors of
-    ///   a webhook or a channel that is no more, Discord's `10003` and
-    ///   `10015`, and the Bot Framework's `ConversationNotFound`,
+    /// - [`Kind::Gone`] for a webhook's `404` and `410`, Slack's errors of a
+    ///   webhook or a channel that is no more, Discord's `10003` and `10015`,
+    ///   and the Bot Framework's `ConversationNotFound`,
     ///   `BotNotInConversationRoster` and `ConversationBlockedByUser`.
     /// - [`Kind::TooLarge`] for `413`, Slack's `msg_too_long`, Discord's
     ///   `40005` and Matrix's `M_TOO_LARGE`.
-    /// - [`Kind::Down`] for `5xx`, Slack's errors of its own failure and a
-    ///   Teams bot's `412`, which Microsoft says to send again, with the
-    ///   wait its `Retry-After` asks for.
-    /// - [`Kind::Refused`] for any other, a redirect among them, which is
-    ///   never followed with a credential.
+    /// - [`Kind::Down`] for `408` and `5xx` but `501`, Slack's errors of its
+    ///   own failure and a Teams bot's `412`, which Microsoft says to send
+    ///   again, with the wait its `Retry-After` asks for.
+    /// - [`Kind::Refused`] for any other, a `501` and a redirect among them,
+    ///   which is never followed with a credential.
     pub fn read(&self, response: &Response) -> Result<Posted, Error> {
         let vendor = self.vendor;
         let document = response
@@ -245,7 +245,7 @@ impl Target {
             });
         }
         let code = coded(self, document.as_ref(), response);
-        let kind = classified(self, response.status, code.as_deref());
+        let kind = classified(self, response, code.as_deref());
         let said = response
             .json_body(MediaReading::Strict)
             .err()
@@ -490,9 +490,10 @@ fn needed(target: &Target, read: Option<&Document<'_>>) -> Option<String> {
     written.then(|| needed.to_owned())
 }
 
-/// The kind of refusal `status` and the vendor's `code` name, for
-/// `target`.
-fn classified(target: &Target, status: u16, code: Option<&str>) -> Kind {
+/// The kind of refusal `response` and the vendor's `code` name, for
+/// `target`: the code where the vendor names one, and else the status and
+/// headers, read as [`Refusal`] reads them for every client of a service.
+fn classified(target: &Target, response: &Response, code: Option<&str>) -> Kind {
     let vendor = target.vendor;
     let named = code.and_then(|code| match vendor {
         Vendor::Slack => Refusal::of(code).map(slack_kind),
@@ -505,15 +506,17 @@ fn classified(target: &Target, status: u16, code: Option<&str>) -> Kind {
         Vendor::Teams if TEAMS_GONE.contains(&code) => Some(Kind::Gone),
         _ => None,
     });
-    if target.is_teams_bot() && status == PRECONDITION_FAILED {
+    if target.is_teams_bot() && response.status == PRECONDITION_FAILED {
         return Kind::Down;
     }
-    named.unwrap_or(match status {
-        401 | 403 => Kind::AuthFailed,
-        404 | 410 if target.is_webhook() => Kind::Gone,
-        413 => Kind::TooLarge,
-        429 => Kind::RateLimited,
-        500.. => Kind::Down,
+    named.unwrap_or(match response.refusal() {
+        Some(ServiceRefusal::Unauthorized) => Kind::AuthFailed,
+        // Only a webhook's URL is gone where it is not found: an API's
+        // channel or message is the request's to change.
+        Some(ServiceRefusal::Gone) if target.is_webhook() => Kind::Gone,
+        Some(ServiceRefusal::TooLarge) => Kind::TooLarge,
+        Some(ServiceRefusal::RateLimited) => Kind::RateLimited,
+        Some(ServiceRefusal::Overloaded | ServiceRefusal::ServerError) => Kind::Down,
         _ => Kind::Refused,
     })
 }

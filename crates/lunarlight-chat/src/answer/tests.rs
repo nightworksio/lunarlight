@@ -704,6 +704,28 @@ fn an_ntfy_or_gotify_refusal_is_read_by_its_status_and_ntfy_s_code() {
     }
 }
 
+#[test]
+fn a_status_no_code_tells_is_read_as_every_client_reads_it() {
+    let [hook, ..] = targets();
+    let wait = Some(Duration::from_secs(20));
+    for (response, expected) in [
+        // A 403 that asks for a wait is a rate limit, and one that does not
+        // a token refused.
+        (
+            answer(403, &[("Retry-After", "20")], ""),
+            (Kind::RateLimited, None, wait),
+        ),
+        (answer(403, &[], ""), (Kind::AuthFailed, None, None)),
+        (answer(408, &[], ""), (Kind::Down, None, None)),
+        // No try cures a 501, and a 402 is no outage.
+        (answer(501, &[], ""), (Kind::Refused, None, None)),
+        (answer(402, &[], ""), (Kind::Refused, None, None)),
+    ] {
+        let (kind, code, wait) = refused(&hook, &response);
+        assert_eq!((kind, code.as_deref(), wait), expected);
+    }
+}
+
 fn bot() -> Target {
     Target::teams_bot(
         "https://smba.trafficmanager.net/teams/",
