@@ -15,8 +15,6 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# The query of a URL, which clients write in different ways.
-form_urlencoded.workspace = true
 jiff.workspace = true
 lunarlight-clock.workspace = true
 # How a body that is no text is written.

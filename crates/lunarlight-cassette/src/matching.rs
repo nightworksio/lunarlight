@@ -1,9 +1,9 @@
 //! Which requests are the same.
 
-use std::borrow::Cow;
 use std::fmt;
 use std::sync::Arc;
 
+use lunarlight_http::form::{Form, Limits};
 use lunarlight_http::{PathTemplate, Request};
 use lunarlight_secret::{SecretText, Segment};
 use serde_json::Value;
@@ -42,7 +42,9 @@ impl Matching {
 
     /// Compares the query by the values of `keys` alone, in whatever order the
     /// keys are and however the values are encoded. Without keys it is not
-    /// compared.
+    /// compared. Each query is read as a form is, within a form's own
+    /// limits: a mebibyte and a thousand fields. A request whose query is
+    /// more, or recorded with more, is not the same as any.
     #[must_use]
     pub fn query(mut self, keys: &[&str]) -> Self {
         self.query = Some(keys.iter().map(|&key| key.to_owned()).collect());
@@ -103,9 +105,7 @@ impl Matching {
             && (covers(path, asked.1) || templated())
             && match &self.query {
                 None => covers(query, asked.2),
-                Some(keys) => keys
-                    .iter()
-                    .all(|key| same_each(&values(query, key), &values(asked.2, key))),
+                Some(keys) => same_query(keys, query, asked.2),
             }
     }
 }
@@ -139,11 +139,26 @@ fn apart(url: &str) -> (&str, &str, &str) {
     (origin, if path.is_empty() { "/" } else { path }, query)
 }
 
-/// Each value of `key` in `query`, decoded.
-fn values<'q>(query: &'q str, key: &str) -> Vec<Cow<'q, str>> {
-    let pairs = form_urlencoded::parse(query.as_bytes());
-    let pairs = pairs.filter(|(name, _)| name == key);
-    pairs.map(|(_, value)| value).collect()
+/// Whether each of `keys` has the values in the query `asked` that it has
+/// in the query `recorded`, in their order.
+///
+/// Each query is read once, as [`Form`] reads one, within a form's own
+/// limits. One longer, or of more fields, than those read is not read, and
+/// no request is the same as another where either's query is not read.
+fn same_query(keys: &[String], recorded: &str, asked: &str) -> bool {
+    let read = |query: &str| Form::read(query.as_bytes(), Limits::new());
+    let (Ok(recorded), Ok(asked)) = (read(recorded), read(asked)) else {
+        return false;
+    };
+    keys.iter()
+        .all(|key| same_each(&values(&recorded, key), &values(&asked, key)))
+}
+
+/// Each value of `key` in `query`, decoded. A value may be a token, so it
+/// stays the form's secret, and is read where it is.
+fn values<'q>(query: &'q Form, key: &str) -> Vec<&'q str> {
+    let values = query.all(key);
+    values.map(|value| value.expose().as_str()).collect()
 }
 
 fn same_each<R: AsRef<str>, A: AsRef<str>>(recorded: &[R], asked: &[A]) -> bool {
