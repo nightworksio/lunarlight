@@ -478,7 +478,8 @@ pub(super) const ROWS: &[Component] = &[
     // name `glob` for whether a path stays below its root.
     core("lunarlight-files", Layer::Edges),
     // The files port over the host's file system, through the directory-handle
-    // calls on Unix.
+    // calls on Unix, with an archive `tar` reads, out of `gzip` where it is
+    // packed, unpacked below it.
     adapter("lunarlight-files-std", Layer::Edges, "lunarlight-files"),
     // The files port kept in a bucket of S3's, or of any service that speaks
     // its API, through `aws`'s requests over any client.
