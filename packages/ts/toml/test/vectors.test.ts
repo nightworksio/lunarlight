@@ -6,8 +6,9 @@ import { cases } from './cases.ts';
 
 test('every vector of a file, its string writer and a refusal’s place is answered', async () => {
     const all = cases();
-    expect(all.length).toBeGreaterThanOrEqual(430);
-    for (const kind of ['keys', 'len', 'span', 'quoted', 'bare', 'where/set']) {
+    expect(all.length).toBeGreaterThanOrEqual(590);
+    const kinds = ['keys', 'len', 'span', 'quoted', 'bare', 'spelt', 'spelling', 'where/set'];
+    for (const kind of kinds) {
         expect(all.some(({ input }) => input['kind'] === kind)).toBe(true);
     }
     expect(await failures(all, answer)).toEqual([]);

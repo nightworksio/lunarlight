@@ -103,9 +103,9 @@ describe('the span of a value', () => {
     });
 
     test('is in bytes of the file’s UTF-8, at its start and at its end', () => {
-        const file = Toml.read('é = "ü"\nb = 1\n');
-        expect(file.span(['é'])).toEqual({ start: 5, end: 9 });
-        expect(file.span(['b'])).toEqual({ start: 14, end: 15 });
+        const file = Toml.read('"é" = "ü"\nb = 1\n');
+        expect(file.span(['é'])).toEqual({ start: 7, end: 11 });
+        expect(file.span(['b'])).toEqual({ start: 16, end: 17 });
     });
 
     test('is empty where a table no value writes is first named', () => {
@@ -222,9 +222,9 @@ describe('a file past its bounds', () => {
     });
 
     test('is measured in bytes of UTF-8, and placed in characters', () => {
-        expect(Toml.read('é = 1\n', new Limits().bytes(7)).text).toBe('é = 1\n');
-        const error = thrown(() => Toml.read('é = 1\n', new Limits().bytes(6)));
-        expect([error.kind, error.at, error.line, error.column]).toEqual(['too_large', 6, 1, 6]);
+        expect(Toml.read('"é" = 1\n', new Limits().bytes(9)).text).toBe('"é" = 1\n');
+        const error = thrown(() => Toml.read('"é" = 1\n', new Limits().bytes(8)));
+        expect([error.kind, error.at, error.line, error.column]).toEqual(['too_large', 8, 1, 8]);
     });
 
     test('is refused at the first line past its lines', () => {
@@ -352,5 +352,62 @@ describe('a refusal', () => {
         // The path is the error's own: what the caller does to its steps changes nothing.
         steps.push('more');
         expect(error.path).toEqual(['KEYNAME', 'inner']);
+    });
+});
+
+describe('the spelling of a file', () => {
+    test('holds where every value written without quotes is spelt as TOML spells one', () => {
+        for (const text of [
+            '',
+            FILE,
+            'a = 1_000\nb = -0.5e3\nc = true\nd = 1979-05-27 07:32:00Z\ne = 07:32\nf = +inf\n',
+            'a = [1, 2.5, { b = 0x1F }]\n[[t]]\nu.v = 1979-05-27T07:32:00\n',
+            // What is between quotes is text, whatever it says.
+            'a = "012"\nb = \'1979-13-01\'\nc = """\n1__0"""\n',
+        ]) {
+            expect(() => {
+                Toml.read(text).spelling();
+            }, text).not.toThrow();
+        }
+    });
+
+    test('refuses a value spelt as none where it is written, about its setting', () => {
+        const cases: readonly (readonly [string, number, readonly string[]])[] = [
+            ['a = 012\n', 4, ['a']],
+            ['a = 1\nb = 1979-13-01 # x\n', 10, ['b']],
+            ['[t]\nu = 1__0\n', 8, ['t', 'u']],
+            ['a = [1, 2., 3]\n', 8, ['a', '1']],
+            ['a = { b = +-inf }\n', 10, ['a', 'b']],
+            ['[[t]]\nu = 1\n[[t]]\nu = 07:60\n', 22, ['t', '1', 'u']],
+            ['a = 1e\n', 4, ['a']],
+            // The place is a byte of the file's UTF-8.
+            ['"é" = "ü"\nb = 7:32:00\n', 16, ['b']],
+        ];
+        for (const [text, at, path] of cases) {
+            const error = thrown(() => {
+                Toml.read(text).spelling();
+            });
+            expect([error.reason, error.kind, error.at], text).toEqual(['refused', 'toml', at]);
+            expect(error.path, text).toEqual(path);
+        }
+    });
+
+    test('refuses the first of several, by where it is written', () => {
+        const error = thrown(() => {
+            Toml.read('a = 1\nb = 02\nc = 03\n[t]\nd = 1.\n').spelling();
+        });
+        expect([error.at, error.line, error.column]).toEqual([10, 2, 5]);
+        expect(error.fix).toBe('Correct the file at that place, as TOML writes it.');
+        expect(error.message).toBe('line 2, column 5: the TOML reader refuses the file');
+        const second = thrown(() => {
+            Toml.read('[t]\na = 1.\n[u]\nb = 02\n').spelling();
+        });
+        expect(second.at).toBe(8);
+        // An edit that mends it leaves the file well spelt.
+        const file = Toml.read('a = 012\n');
+        file.set(['a'], Value.integer(12n));
+        expect(() => {
+            file.spelling();
+        }).not.toThrow();
     });
 });

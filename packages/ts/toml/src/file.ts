@@ -14,6 +14,7 @@ import { TomlError } from './error.ts';
 import { type Bounds, Limits } from './limits.ts';
 import { bounded } from './lines.ts';
 import { read, Refusal, type Walk } from './document.ts';
+import { spelt } from './spelt.ts';
 import { dottedKey, TomlValue } from './value.ts';
 import type { Document } from './walk.ts';
 
@@ -164,6 +165,30 @@ export class Toml {
         }
         const [start, end] = this.#document.node(walk.found).value;
         return { start: bytesBefore(this.#text, start), end: bytesBefore(this.#text, end) };
+    }
+
+    /**
+     * Holds every value the file writes without quotes to how TOML spells one, as {@link spelt}
+     * reads it: a boolean, an integer, a float, a date or a time.
+     *
+     * `read` leaves the spelling of such a value to the program the file is for, so that a file is
+     * edited whatever its numbers say. A caller that is that program, and takes the file as TOML
+     * whole, asks here once it is read.
+     *
+     * @throws {TomlError} `toml` at the first byte of the first value that is spelt as none of
+     * them, about the setting there
+     */
+    spelling(): void {
+        const misspelt = this.#document.nodes
+            .filter(
+                ({ shape, value }) =>
+                    shape === 'bare' && spelt(this.#text.slice(...value)) === undefined,
+            )
+            .map(({ value: [start] }) => start);
+        if (misspelt.length > 0) {
+            const first = bytesBefore(this.#text, Math.min(...misspelt));
+            throw TomlError.read(this.#text, first, 'toml');
+        }
     }
 
     /**

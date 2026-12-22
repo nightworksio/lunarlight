@@ -47,6 +47,11 @@ try {
   by `\u` and four capital hexadecimal digits. Every other character is
   written as it is. `bare` reads a word written without quotes as the
   boolean or the integer it holds.
+- `spelt` says what a word written without quotes is where it is spelt as
+  TOML spells one: `bool`, `integer`, `float`, `offset_date_time`,
+  `local_date_time`, `local_date` or `local_time`. Reading a file leaves
+  that spelling to the program the file is for; `spelling()` holds every
+  such value of a file to it, and refuses the first that is none.
 - A `TomlError` says its `kind` by the word every language uses, the byte,
   the line and the column it is at, and the key path of its setting. It
   never quotes the file. `TomlError.refused` reads another TOML reader's
