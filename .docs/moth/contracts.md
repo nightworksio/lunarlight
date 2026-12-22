@@ -171,6 +171,26 @@ client tells a problem of a code its operation names from any other
 error: Rust's `Error::Refused`, and the `refusal` of the others'
 `ClientError`.
 
+## A stream of events
+
+An operation may answer with a stream of server-sent events, each one's
+data JSON of a type. A stream is its operation's one success:
+
+<!-- from: crates/lunarlight-moth-contract/src/operation.rs -->
+
+```rust
+let follow = Operation::get("follow notes", "/notes/events").streams::<Note>(200);
+let success = &follow.successes()[0];
+assert_eq!((success.answer(), success.form()), (Some("Note"), Form::Events));
+```
+
+Each client hands the stream over unread, through a transport that
+streams: Rust's `Streams`, PHP's `Streams` and Python's `Streams` add
+`open` to `send`, and TypeScript hands over the body `fetch` streams. The
+answer comes as `Events` of the event's type, whose `read` reads one
+event's data in TypeScript, PHP and Python. Heartbeats and resuming are
+read by the caller's own code.
+
 ## Hold a release to its contract
 
 Keep the OpenAPI document you released. In CI, read it back with
