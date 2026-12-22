@@ -82,8 +82,9 @@ it `web-v<version>`.
 as the tag holds them, to GitHub Packages at that exact version
 (`web-publish.yml` runs it with an attestation of the tarball, from main
 alone, of a tag and a commit signed by a key `.github/allowed_signers`
-names). It is
-installed with the scope's registry set:
+names).
+
+It is installed with the scope's registry set:
 `@nightworksio:registry=https://npm.pkg.github.com`, and a token that may
 read the packages of nightworksio in `NODE_AUTH_TOKEN`.
 
