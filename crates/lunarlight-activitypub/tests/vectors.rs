@@ -79,7 +79,7 @@
 //!   with no header, signed as a delivery is. `input` is `{ "url", "body",
 //!   "key_id", "key", "now" }`, and `expect` as for a delivery.
 //! - `outbox/outcome/…`: an inbox's answer to a delivery. `input` is
-//!   `{ "status", "headers" }`. `expect` is `{ "ok": { "outcome", "after",
+//!   `{ "status", "headers" }`. `expect` is `{ "ok": { "outcome", "retry_after",
 //!   "status" } }`: `delivered`, `gone`, `later` or `refused`, the wait a
 //!   later one names in seconds, and the status a refused one answered,
 //!   each `null` where it is not given.
@@ -535,14 +535,16 @@ mod runner {
         if case.split('/').nth(1) == Some("outcome") {
             let input: Answered = serde_json::from_value(input).unwrap();
             let response = Response::new(input.status, Headers::received(input.headers), "");
-            let (outcome, after, status) = match outbox::outcome(&response) {
+            let (outcome, retry_after, status) = match outbox::outcome(&response) {
                 Outcome::Delivered => ("delivered", None, None),
                 Outcome::Gone => ("gone", None, None),
-                Outcome::Later { after } => ("later", after.map(|wait| wait.as_secs_f64()), None),
+                Outcome::Later { retry_after } => {
+                    ("later", retry_after.map(|wait| wait.as_secs_f64()), None)
+                }
                 Outcome::Refused { status } => ("refused", None, Some(status)),
                 _ => panic!("{case}: no such outcome"),
             };
-            return Ok(json!({ "outcome": outcome, "after": after, "status": status }));
+            return Ok(json!({ "outcome": outcome, "retry_after": retry_after, "status": status }));
         }
         if case.split('/').nth(1) == Some("sign") {
             let input: Unchecked = serde_json::from_value(input).unwrap();
