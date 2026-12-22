@@ -34,9 +34,7 @@ fn at_milliseconds(input: &Value) -> Value {
 
 /// The bytes the base64url `text` writes, as a list.
 fn bytes(text: &Value) -> Value {
-    use base64::Engine as _;
-    let engine = base64::engine::general_purpose::URL_SAFE_NO_PAD;
-    json!(engine.decode(text.as_str().unwrap()).unwrap())
+    json!(lunarlight_encoding::decode_base64url(text.as_str().unwrap()).unwrap())
 }
 
 /// `extensions`, a list of bytes or `null`, in hex as the vectors write them.

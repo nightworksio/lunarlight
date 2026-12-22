@@ -7,8 +7,7 @@ use crate::surface::locale::{
     AcceptLanguage, Range, Tag, fallbacks, filter, is_iso_639_1, lookup, read_any_spelled,
     read_spelled, shortened, write_spelled,
 };
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::decode_base64;
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde_json::{Value, json};
 
@@ -124,7 +123,7 @@ fn answer(input: &Value) -> Value {
         .find(|(key, _)| !["available", "spelling", "base64"].contains(&key.as_str()))
         .unwrap();
     if input["base64"] == json!(true) {
-        let bytes = |text: &str| STANDARD.decode(text).unwrap();
+        let bytes = |text: &str| decode_base64(text).unwrap();
         return match asked.as_str() {
             "parse" => each(given, |text| parse(&bytes(text))),
             "accept" => each(given, |text| {

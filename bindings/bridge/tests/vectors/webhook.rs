@@ -264,8 +264,7 @@ mod signed {
     use std::collections::BTreeMap;
 
     use crate::surface::webhook::{sign, vendors};
-    use base64::Engine;
-    use base64::engine::general_purpose::STANDARD;
+    use lunarlight_encoding::{decode_hex_lower, encode_base64};
 
     use super::*;
 
@@ -342,8 +341,8 @@ mod signed {
             let public = if scheme(input) == Some("discord") {
                 PUBLIC.to_owned()
             } else {
-                let bytes = base16ct::lower::decode_vec(PUBLIC).unwrap();
-                format!("whpk_{}", STANDARD.encode(bytes))
+                let bytes = decode_hex_lower(PUBLIC).unwrap();
+                format!("whpk_{}", encode_base64(&bytes))
             };
             let pem = Secret::new(PEM.as_bytes(), None);
             let written = sign(&signing.to_string(), &body, &[&pem]).unwrap();

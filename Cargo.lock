@@ -1870,8 +1870,6 @@ dependencies = [
 name = "lunarlight-bridge"
 version = "0.0.0"
 dependencies = [
- "base16ct",
- "base64 0.23.1",
  "jiff",
  "lunarlight-cassette",
  "lunarlight-clock",
@@ -1879,6 +1877,7 @@ dependencies = [
  "lunarlight-crypto-rustcrypto",
  "lunarlight-doctor",
  "lunarlight-egress",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-locale",
  "lunarlight-messageformat",

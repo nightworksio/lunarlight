@@ -57,9 +57,8 @@ use std::fmt;
 use std::str::from_utf8;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use lunarlight_cassette::{Body, Ids, Limits, Matching, Refused, Scrub};
+use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_http::{
     Headers, Http, HttpError, Method, PathTemplate, Request, Response, UnansweredKind,
 };
@@ -200,7 +199,7 @@ fn held(body: &Body) -> Value {
         Body::Omitted(why) => json!({ "omitted": why.name() }),
         Body::Held { bytes, scrubbed } => {
             let (form, held) = from_utf8(bytes).map_or_else(
-                |_| ("base64", STANDARD.encode(bytes)),
+                |_| ("base64", encode_base64(bytes)),
                 |text| ("text", text.to_owned()),
             );
             json!({ form: held, "scrubbed": scrubbed })
@@ -343,7 +342,7 @@ fn answered(response: &Response) -> String {
         .collect();
     let body = response.body.as_deref().map(|bytes| {
         from_utf8(bytes).map_or_else(
-            |_| json!({ "base64": STANDARD.encode(bytes) }),
+            |_| json!({ "base64": encode_base64(bytes) }),
             |text| json!({ "text": text }),
         )
     });
@@ -612,7 +611,7 @@ impl Form {
     fn bytes(self) -> Result<Vec<u8>, ()> {
         match self {
             Self::Text(text) => Ok(text.into_bytes()),
-            Self::Base64(encoded) => STANDARD.decode(encoded).map_err(drop),
+            Self::Base64(encoded) => decode_base64(&encoded).ok_or(()),
         }
     }
 }
