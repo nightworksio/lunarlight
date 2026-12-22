@@ -11,7 +11,7 @@ use lunarlight_schema::{Model, Schema};
 use crate::carrier::{Carrier, token};
 use crate::error::{Error, Kind};
 use crate::keyword::identifiers;
-use crate::media::{EVENTS, JSON};
+use crate::media::{EVENTS, is_json};
 use crate::operation::{Method, Operation, Refusal, Success, folded, shape};
 use crate::typed::Types;
 
@@ -120,8 +120,9 @@ impl Contract {
     /// two of one member; and [`Kind::Body`] where it reads a body with
     /// `GET`, `HEAD` or `TRACE`, or answers with one to `HEAD` or on `204`
     /// or `205`; and [`Kind::Media`] where the content type of a file it
-    /// answers with is not a type and a subtype, or is `application/json`
-    /// or `text/event-stream`. A problem it
+    /// answers with is not a type and a subtype, or is JSON,
+    /// `application/json` or one of the suffix `+json`, or
+    /// `text/event-stream`. A problem it
     /// [`refuses`](Operation::refuses) with is
     /// [`Kind::Status`] where its status is not an error's, `4xx` or `5xx`,
     /// [`Kind::Name`] where its code holds no word, and [`Kind::Conflict`]
@@ -358,11 +359,14 @@ fn model(types: &[(String, String)]) -> Result<Model, Error> {
 
 /// Whether `media` is a content type a file is answered with: a type and
 /// a subtype, each a token, so that it is sent as `accept` as it is
-/// written, and neither JSON nor a stream of events, which an operation
-/// answers in a form of its own and `OpenAPI` would read back so.
+/// written, and neither JSON, `application/json` or one of the suffix
+/// `+json`, nor a stream of events, which an operation answers in a form
+/// of its own and a reader of its document would read so.
 fn filed(media: &str) -> bool {
     let halves = media.split_once('/');
-    halves.is_some_and(|(kind, sub)| token(kind) && token(sub)) && ![JSON, EVENTS].contains(&media)
+    halves.is_some_and(|(kind, sub)| token(kind) && token(sub))
+        && !is_json(media)
+        && media != EVENTS
 }
 
 /// The name of the type a place in the document of every type is within,

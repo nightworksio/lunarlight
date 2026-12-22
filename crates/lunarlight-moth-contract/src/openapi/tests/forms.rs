@@ -251,3 +251,49 @@ fn one_media_type_that_is_neither_json_nor_events_is_read_as_a_file_of_it() {
         (Kind::Media, "image/png; q=1")
     );
 }
+
+#[test]
+fn a_media_type_of_the_suffix_json_is_json_and_no_file_and_none_a_document_is_written_with() {
+    // JSON is of a type, so it is no file; a document is written with
+    // `application/json` alone, so another is not read back.
+    let at = "/paths/~1notes~1{id}~1picture/get/responses/200/content";
+    for (media, pointer) in [
+        ("application/vnd.api+json", "application~1vnd.api+json"),
+        ("application/problem+json", "application~1problem+json"),
+        ("Application/Vnd.Api+JSON", "Application~1Vnd.Api+JSON"),
+        ("Application/JSON", "Application~1JSON"),
+        ("Text/Event-Stream", "Text~1Event-Stream"),
+    ] {
+        for said in [
+            serde_json::json!({}),
+            serde_json::json!({ "schema": { "type": "object" } }),
+        ] {
+            let error = pictured(&serde_json::json!({ media: said })).unwrap_err();
+            assert_eq!(
+                (error.reason(), error.at().to_owned()),
+                (Kind::Unread, format!("{at}/{pointer}")),
+                "{media}"
+            );
+        }
+    }
+    // One that only ends alike is a file.
+    let read = pictured(&serde_json::json!({ "application/json-seq": {} })).unwrap();
+    assert_eq!(
+        read.operations()[0].successes()[0].content_type(),
+        Some("application/json-seq")
+    );
+
+    // A body of one is not read back either.
+    let mut document: serde_json::Value =
+        serde_json::from_str(&notes().openapi("Notes", "1.0.0")).unwrap();
+    let content = &mut document["paths"]["/notes"]["post"]["requestBody"]["content"];
+    let schema = content["application/json"].take();
+    *content = serde_json::json!({ "application/vnd.api+json": schema });
+    assert_eq!(
+        unread(&document.to_string()),
+        (
+            Kind::Unread,
+            "/paths/~1notes/post/requestBody/content/application~1vnd.api+json".to_owned()
+        )
+    );
+}

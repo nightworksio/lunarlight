@@ -21,7 +21,10 @@
 //!   own, of the path and of the query, each a text or texts repeated. Its
 //!   body and its answers are those of `application/json`, or a stream
 //!   of `text/event-stream`; a schema written in place is a type named
-//!   after the operation. An answer of neither is a file of the content
+//!   after the operation. A media type of the structured suffix `+json`,
+//!   `application/vnd.api+json`, is JSON and read as it, and listed as
+//!   one a client sends and asks for as `application/json`. An answer of
+//!   neither is a file of the content
 //!   type its media type names, `image/png` or `text/plain`, held in
 //!   memory, or streamed where it says `x-streamed`; a body of neither
 //!   leaves its operation out. A body

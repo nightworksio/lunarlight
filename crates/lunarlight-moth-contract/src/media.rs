@@ -19,3 +19,11 @@ pub(crate) const PROBLEM: &str = "application/problem+json";
 
 /// The extension of a file's media type that says a client streams it.
 pub(crate) const STREAMED: &str = "x-streamed";
+
+/// Whether `media`, in lower case and without its parameters, is JSON:
+/// `application/json`, or a media type of the structured suffix `+json`
+/// that RFC 6839 gives each format written as JSON,
+/// `application/vnd.api+json` or `application/hal+json`.
+pub(crate) fn is_json(media: &str) -> bool {
+    media == JSON || media.ends_with("+json")
+}

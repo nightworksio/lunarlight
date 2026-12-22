@@ -12,7 +12,7 @@ use super::skipped::Reason;
 use super::{Found, Guard, Reader, token};
 use crate::carrier::Carrier;
 use crate::error::{Error, Kind};
-use crate::media::{EVENTS, FILE, JSON, PROBLEM, STREAMED};
+use crate::media::{EVENTS, FILE, JSON, PROBLEM, STREAMED, is_json};
 use crate::openapi::{UNPROCESSABLE, unread};
 use crate::operation::{Carried, Form, Held, Operation, Query, Success};
 use crate::valid::{ERRORS, ERRORS_CUT, POINTER, REASON};
@@ -296,20 +296,38 @@ impl<'d> Reader<'d> {
         repeated
     }
 
-    /// The name of the type of the body `written`, of `application/json`,
-    /// of the operation `name`, and whether the body is a list of it. A
-    /// body a request may leave out is listed, and each other media type.
+    /// The name of the type of the body `written`, of JSON, of the
+    /// operation `name`, and whether the body is a list of it. A body a
+    /// request may leave out is listed, and each other media type.
     fn body(&mut self, written: Node<'d>, name: &str) -> Result<(String, bool), Error> {
         let body = Self::resolved(&mut self.skips, &self.bodies, "requestBodies", written)
             .ok_or_else(|| unread(written))?;
         self.skips.rest(body, &["required", "content"]);
         let content = body.get("content".into()).ok_or_else(|| unread(body))?;
-        let json = of(content, JSON).ok_or_else(|| unread(content))?;
-        self.others(content, json);
+        let json = self.json(content).ok_or_else(|| unread(content))?;
         if !yes(body, "required") {
             self.skips.push(Reason::OptionalBody, body);
         }
         self.carried(json, &format!("{name} body"))
+    }
+
+    /// The media type of `content` that is read as JSON, with each other
+    /// one listed: `application/json` where it has it, and else the first
+    /// of the structured suffix `+json`, as `application/vnd.api+json`,
+    /// which is JSON too. A contract holds no media type of its own, so
+    /// one of the suffix is listed as what a client sends and asks for as
+    /// `application/json`.
+    fn json(&mut self, content: Node<'d>) -> Option<Node<'d>> {
+        let suffixed = || {
+            let mut written = content.children();
+            written.find(|written| is_json(&essence(written.name())))
+        };
+        let json = of(content, JSON).or_else(suffixed)?;
+        if essence(json.name()) != JSON {
+            self.skips.push(Reason::SentAsJson, json);
+        }
+        self.others(content, json);
+        Some(json)
     }
 
     /// Lists each media type of `content` but `read`.
@@ -454,6 +472,7 @@ impl<'d> Reader<'d> {
     /// What `response` answers with on `status`, and in which form: JSON
     /// of a type or of a list of it where it has any, else a stream of
     /// events of a type, else a file, or nothing where it has no content.
+    /// JSON is `application/json` or a media type of the suffix `+json`.
     /// A file is of the content type its media type names: the bytes of
     /// anything where the content has them, and the first it has where it
     /// does not. Each other media type is listed, and a stream whose
@@ -464,8 +483,7 @@ impl<'d> Reader<'d> {
         let Some((content, first)) = first else {
             return Ok(Success::new(status, None, Form::Json));
         };
-        if let Some(json) = of(content, JSON) {
-            self.others(content, json);
+        if let Some(json) = self.json(content) {
             let (answer, listed) = self.carried(json, base)?;
             return Ok(Success {
                 listed,

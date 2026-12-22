@@ -585,7 +585,8 @@ fn a_file_s_content_type_is_a_type_and_a_subtype_and_neither_json_nor_events() {
         "image/png",
         "image/*",
         "text/plain",
-        "application/vnd.notes+json",
+        "application/vnd.notes",
+        "application/jsonl",
         "application/x-www-form-urlencoded",
     ] {
         let contract = notes().with(picture(media)).unwrap();
@@ -603,6 +604,9 @@ fn a_file_s_content_type_is_a_type_and_a_subtype_and_neither_json_nor_events() {
         "image/png\r\nx-other: 1",
         "application/json",
         "Application/JSON",
+        "application/vnd.notes+json",
+        "application/problem+json",
+        "Application/HAL+JSON",
         "text/event-stream",
     ] {
         assert_eq!(
