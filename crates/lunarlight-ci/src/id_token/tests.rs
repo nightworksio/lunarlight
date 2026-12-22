@@ -272,7 +272,7 @@ fn an_answer_that_is_no_success_is_refused_with_what_was_said_withheld() {
         .unwrap_err();
     assert_eq!(error.reason(), IdTokenKind::Refused);
     assert_eq!(error.status(), Some(403));
-    let said = error.said().unwrap();
+    let said = error.said().unwrap().as_str();
     assert!(!said.contains(&token), "{said}");
     assert!(
         error

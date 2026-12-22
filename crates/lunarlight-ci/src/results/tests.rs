@@ -478,7 +478,7 @@ fn a_refusal_keeps_its_status_and_what_was_said_withheld() {
         (error.reason(), error.status()),
         (ResultsKind::Refused, Some(401))
     );
-    assert!(!error.said().unwrap().contains(&token));
+    assert!(!error.said().unwrap().as_str().contains(&token));
     assert!(
         error
             .to_string()
