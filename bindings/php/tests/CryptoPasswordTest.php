@@ -40,6 +40,8 @@ final class CryptoPasswordTest extends TestCase
          * @var array{
          *     salt_length: int,
          *     most_bcrypt_bytes: int,
+         *     fewest_password_chars: int,
+         *     most_password_bytes: int,
          *     qt_iterations: int,
          *     most_written_bytes: int,
          *     floor: array{argon2id_work: int, bcrypt_cost: int, qt_iterations: int},
@@ -56,6 +58,8 @@ final class CryptoPasswordTest extends TestCase
             [
                 $password['salt_length'],
                 $password['most_bcrypt_bytes'],
+                $password['fewest_password_chars'],
+                $password['most_password_bytes'],
                 $password['qt_iterations'],
                 $password['most_written_bytes'],
                 $password['floor']['argon2id_work'],
@@ -68,6 +72,8 @@ final class CryptoPasswordTest extends TestCase
             [
                 PasswordHash::SALT_LENGTH,
                 PasswordHash::MOST_BCRYPT_BYTES,
+                PasswordHash::FEWEST_PASSWORD_CHARS,
+                PasswordHash::MOST_PASSWORD_BYTES,
                 PasswordHash::QT_ITERATIONS,
                 PasswordHash::MOST_WRITTEN_BYTES,
                 Hashing::FLOOR_ARGON2_WORK,

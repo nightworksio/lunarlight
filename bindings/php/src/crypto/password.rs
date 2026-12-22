@@ -343,6 +343,14 @@ impl PasswordHash {
     /// The most bytes of a password bcrypt reads.
     const MOST_BCRYPT_BYTES: usize = password::MOST_BCRYPT_BYTES;
 
+    /// The fewest characters of a password a person chooses, for a program
+    /// that sets no other.
+    const FEWEST_PASSWORD_CHARS: usize = password::FEWEST_PASSWORD_CHARS;
+
+    /// The most bytes of a password that is chosen or checked, for a
+    /// program that sets no other.
+    const MOST_PASSWORD_BYTES: usize = password::MOST_PASSWORD_BYTES;
+
     /// The iterations a Qt hash is read with unless the caller says
     /// otherwise: the form names none.
     const QT_ITERATIONS: u32 = password::QT_ITERATIONS;

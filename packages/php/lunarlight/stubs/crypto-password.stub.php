@@ -193,6 +193,12 @@ namespace Lunarlight\Crypto {
         /** The most bytes of a password bcrypt reads. */
         public const int MOST_BCRYPT_BYTES = 72;
 
+        /** The fewest characters of a password a person chooses, for a program that sets no other. */
+        public const int FEWEST_PASSWORD_CHARS = 8;
+
+        /** The most bytes of a password that is chosen or checked, for a program that sets no other. */
+        public const int MOST_PASSWORD_BYTES = 1024;
+
         /** The iterations a Qt hash is read with unless the caller says otherwise: the form names none. */
         public const int QT_ITERATIONS = 100000;
 
