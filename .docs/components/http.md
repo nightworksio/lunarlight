@@ -77,7 +77,8 @@ What is here:
   listing read page by page, written as values and run over any `Http`.
 - Fields: `Authorization` and `Credential`, cookies and a `Jar`, `Link`,
   ranges, media types, structured fields, dates, `Idempotency-Key`.
-- `Base`, `HostName` and `PathTemplate`; `form`; `proxy`, the client
+- `Base`, `HostName` and `PathTemplate`; `form`, and `multipart`, a
+  form posted in parts with its files; `proxy`, the client
   behind trusted proxies; `local::Listening`, the guard against DNS
   rebinding.
 
