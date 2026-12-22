@@ -51,7 +51,7 @@ A description of a route the application does not have is refused as
 ## An operation
 
 An operation names its parameters of the query, the type of its body,
-and its status and type of success:
+and what it answers on each status of success, one or several:
 
 <!-- from: crates/lunarlight-moth-contract/src/operation.rs -->
 
@@ -59,10 +59,15 @@ and its status and type of success:
 let operation = Operation::get("show note", "/notes/{id}")
     .doc("The note of this id.")
     .query("version", false)
-    .answers::<Note>(200);
+    .answers::<Note>(200)
+    .answers_nothing(202);
 assert_eq!(operation.method(), Method::Get);
-assert_eq!(operation.answer(), Some("Note"));
-assert_eq!(operation.status(), 200);
+let successes: Vec<(u16, Option<&str>)> = operation
+    .successes()
+    .iter()
+    .map(|success| (success.status(), success.answer()))
+    .collect();
+assert_eq!(successes, [(200, Some("Note")), (202, None)]);
 ```
 
 A type that names another adds it with `uses`, so the contract holds
