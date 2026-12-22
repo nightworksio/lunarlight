@@ -196,3 +196,93 @@ fn commits_are_listed_from_a_branch_and_read_where_each_forge_keeps_them() {
         None
     );
 }
+
+#[test]
+fn the_last_commit_that_changed_a_path_is_asked_of_each_forge_as_one_page_of_one() {
+    for (api, asked) in [
+        (
+            Api::github(),
+            "https://api.github.com/repos/a/b/commits?per_page=1&sha=feature%2Fx&path=state%2Fa+b.json",
+        ),
+        (
+            Api::gitlab(),
+            "https://gitlab.com/api/v4/projects/a%2Fb/repository/commits?per_page=1&ref_name=feature%2Fx&path=state%2Fa+b.json",
+        ),
+        (
+            Api::codeberg(),
+            "https://codeberg.org/api/v1/repos/a/b/commits?limit=1&stat=false&verification=false&files=false&sha=feature%2Fx&path=state%2Fa+b.json",
+        ),
+    ] {
+        let repository = api.repository("a/b").unwrap();
+        let mut last = repository
+            .last_commit("feature/x", "state/a b.json")
+            .unwrap();
+        let request = last.start();
+        assert_eq!(request.url.expose().as_str(), asked);
+        assert_eq!(request.method, lunarlight_http::Method::Get);
+    }
+    let github = Api::github().repository("a/b").unwrap();
+    for (reference, path, kind) in [
+        ("", "a", Kind::BadName),
+        ("main", "", Kind::BadPath),
+        ("main", "a/../b", Kind::BadPath),
+        ("main", "/a", Kind::BadPath),
+        // The path is held first, as a file's is wherever it is read.
+        ("", "", Kind::BadPath),
+    ] {
+        let refused = github.last_commit(reference, path).unwrap_err();
+        assert_eq!(refused.reason(), kind, "{reference:?} {path:?}");
+    }
+}
+
+#[test]
+fn the_last_commit_is_the_first_listed_and_nothing_where_none_is() {
+    let github = Api::github().repository("a/b").unwrap();
+    let other = GITHUB_COMMIT.replace("abc123", "older");
+    let listed = format!("[{GITHUB_COMMIT},{other}]");
+    let last = answered(github.last_commit("main", "a").unwrap(), 200, &listed).unwrap();
+    let last = last.unwrap();
+    assert_eq!(last.sha(), "abc123");
+    assert_eq!(
+        last.committer()
+            .and_then(Person::at)
+            .map(|at| at.to_string())
+            .as_deref(),
+        Some("2026-01-01T00:01:00Z")
+    );
+    assert_eq!(
+        answered(github.last_commit("main", "a").unwrap(), 200, "[]").unwrap(),
+        None
+    );
+    assert_eq!(
+        answered(github.last_commit("main", "a").unwrap(), 404, "").unwrap(),
+        None
+    );
+    let gitlab = Api::gitlab().repository("a/b").unwrap();
+    let listed = format!("[{GITLAB_COMMIT}]");
+    let last = answered(gitlab.last_commit("main", "a").unwrap(), 200, &listed).unwrap();
+    assert_eq!(
+        last.map(|last| last.sha().to_owned()).as_deref(),
+        Some("def456")
+    );
+    assert_eq!(
+        answered(gitlab.last_commit("main", "a").unwrap(), 200, "[]").unwrap(),
+        None
+    );
+    let forgejo = Api::codeberg().repository("a/b").unwrap();
+    let last = answered(forgejo.last_commit("main", "a").unwrap(), 200, &listed);
+    assert_eq!(last.unwrap_err().reason(), Kind::Malformed);
+    // Every commit listed is read, so a page whose second is none is refused.
+    let second = format!(r#"[{GITHUB_COMMIT},{{"sha": "s"}}]"#);
+    for (repository, body) in [
+        (&github, second.as_str()),
+        (&github, "{}"),
+        (&gitlab, "{}"),
+        (&gitlab, r#"[{"id": 1}]"#),
+    ] {
+        let refused = answered(repository.last_commit("main", "a").unwrap(), 200, body);
+        assert_eq!(refused.unwrap_err().reason(), Kind::Malformed, "{body}");
+    }
+    let refused = answered(github.last_commit("main", "a").unwrap(), 409, "{}");
+    assert_eq!(refused.unwrap_err().reason(), Kind::Answered);
+}

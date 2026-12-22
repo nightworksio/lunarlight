@@ -125,8 +125,9 @@ What is here:
   `IssueCounts` of a GitLab milestone; the issues in a milestone or
   across a GitLab group; an organization's or a group's alerts; a GitLab
   project's container `Image`s and their `ImageTag`s; one directory
-  with each blob's size; and a file at any reference with its `ETag`, or
-  as its `Raw` bytes alone.
+  with each blob's size; the last commit of a reference that changed a
+  path, whose time is when the path last changed; and a file at any
+  reference with its `ETag`, or as its `Raw` bytes alone.
 - Administration: an app's installations and an app by its slug, an
   `AppInfo`; a GitLab namespace's `NamespaceKind`; an account's
   access as one `AccessLevel` of a `Permission`; a GitLab token's

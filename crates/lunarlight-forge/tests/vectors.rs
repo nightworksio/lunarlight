@@ -98,6 +98,8 @@
 //!   `comment_on_pull` `{ "number", "body" }`; `edit_pull` `{ "number",
 //!   "title", "body", "base" }`, each part but `number` left out where it
 //!   is left as it is; `close_pull`: a number.
+//! - `last_commit` `{ "reference", "path" }`, which finds a commit as
+//!   `commit` does, or `null`.
 //! - `file` `{ "branch", "path" }`; `texts`: files, each `{ "reference",
 //!   "path" }`, which find the base64 of each file's bytes, or `null`;
 //!   `branch` and `delete_branch`: a name;

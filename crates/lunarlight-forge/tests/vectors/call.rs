@@ -73,6 +73,13 @@ pub(crate) struct Placed {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+pub(crate) struct Traced {
+    reference: String,
+    path: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct At {
     reference: String,
     path: String,
@@ -194,6 +201,7 @@ pub(crate) enum Call {
     Issue(u64),
     Pull(u64),
     Commit(String),
+    LastCommit(Traced),
     Release(String),
     OpenIssue(Opened),
     OpenPull(Opened),
@@ -492,6 +500,10 @@ pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Made, Error> {
         Call::Issue(number) => got(repository.issue(number)?, issue),
         Call::Pull(number) => got(repository.pull(number)?, pull),
         Call::Commit(sha) => got(repository.commit(&sha)?, commit),
+        Call::LastCommit(traced) => got(
+            repository.last_commit(&traced.reference, &traced.path)?,
+            commit,
+        ),
         Call::Release(tag) => got(repository.release(&tag)?, release),
         Call::OpenIssue(opened) => {
             let mut issue_asked = NewIssue::new(text(opened.title.as_ref()))

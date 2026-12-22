@@ -1,4 +1,5 @@
-//! A repository's commits: listed from a branch, and read one at a time.
+//! A repository's commits: listed from a branch, read one at a time, and
+//! the last of a branch's that changed a path.
 
 use jiff::Timestamp;
 use lunarlight_http::Stamped;
@@ -8,6 +9,7 @@ use crate::account::HubUser;
 use crate::answer::{at_any, json};
 use crate::api::Forge;
 use crate::error::Error;
+use crate::file::checked_path;
 use crate::list::{List, Weighed};
 use crate::repository::{Repository, queried, segment};
 use crate::single::Get;
@@ -261,6 +263,23 @@ pub(crate) fn one(forge: Forge, body: &[u8]) -> Result<Option<Commit>, Error> {
     }
 }
 
+/// The first commit `forge` listed, the newest, or nothing where it listed
+/// none: every commit of the page is read, so a page that is not commits is
+/// refused whichever of them is asked for.
+fn newest(forge: Forge, body: &[u8]) -> Result<Option<Commit>, Error> {
+    let read: Vec<Commit> = match forge {
+        Forge::GitLab => json::<Vec<LabCommit>>(body)?
+            .into_iter()
+            .map(LabCommit::read)
+            .collect::<Result<_, _>>()?,
+        Forge::GitHub | Forge::Forgejo => json::<Vec<HubCommit>>(body)?
+            .into_iter()
+            .map(HubCommit::read)
+            .collect::<Result<_, _>>()?,
+    };
+    Ok(read.into_iter().next())
+}
+
 impl Repository {
     /// The flow that lists the commits reachable from `reference`, a branch,
     /// a tag or a commit, or from the default branch where it names none,
@@ -307,6 +326,36 @@ impl Repository {
             Forge::Forgejo => format!("/git/commits/{sha}"),
         };
         Ok(Get::new(self.forge(), self.get(&tail), one))
+    }
+
+    /// The flow that reads the last commit reachable from `reference`, a
+    /// branch, a tag or a commit, that changed `path`, a file or what lies
+    /// below a directory: it, or nothing where none did, as where nothing
+    /// is at the path. Its committer's time is when the path last changed
+    /// there, which no read of a file or a tree says.
+    ///
+    /// One page of one commit is asked of the forge's listing of commits,
+    /// so the forge walks the history and answers the newest alone.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadPath`](crate::Kind::BadPath) where `path` is not a
+    /// file's path, and [`Kind::BadName`](crate::Kind::BadName) where
+    /// `reference` is empty or longer than is read.
+    pub fn last_commit(&self, reference: &str, path: &str) -> Result<Get<Commit>, Error> {
+        let path = lunarlight_http::percent::form(checked_path(path)?.as_bytes());
+        let reference = queried(reference)?;
+        let tail = match self.forge() {
+            Forge::GitHub => format!("/commits?per_page=1&sha={reference}&path={path}"),
+            Forge::GitLab => {
+                format!("/repository/commits?per_page=1&ref_name={reference}&path={path}")
+            }
+            Forge::Forgejo => format!(
+                "/commits?limit=1&stat=false&verification=false&files=false\
+                 &sha={reference}&path={path}"
+            ),
+        };
+        Ok(Get::new(self.forge(), self.get(&tail), newest))
     }
 }
 
