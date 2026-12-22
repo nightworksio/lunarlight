@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/folded-block-keeps-its-indentation-indicator",
+  "input": {
+    "text": "a: >2-\n   x\n",
+    "path": [
+      "a"
+    ],
+    "value": "y\n"
+  },
+  "expect": {
+    "ok": "a: >2\n  y\n"
+  }
+}

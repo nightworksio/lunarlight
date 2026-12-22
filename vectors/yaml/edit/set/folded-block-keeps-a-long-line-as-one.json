@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/folded-block-keeps-a-long-line-as-one",
+  "input": {
+    "text": "a: >\n  x\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word end"
+  },
+  "expect": {
+    "ok": "a: >-\n  word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word end\nb: 1\n"
+  }
+}

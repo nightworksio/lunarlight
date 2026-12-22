@@ -108,15 +108,57 @@ describe('a text set over a literal block', () => {
         );
     });
 
-    test('over a folded block is written as before', () => {
-        expect(written('a: >\n  x\nb: 1\n', 'a', 'y')).toBe('a: y\nb: 1\n');
-    });
-
     test('holds a tab after the margin', () => {
-        expect(written('a: |\n  x\n', 'a', '\ty\n')).toBe('a: |\n  \ty\n');
+        expect(written('a: |\n  x\n', 'a', '\ty\n')).toBe('a: |2\n  \ty\n');
     });
 
     test('holds a line beyond ASCII', () => {
         expect(written('a: |\n  x\n  é\nb: 1\n', 'a', 'ü\n')).toBe('a: |\n  ü\nb: 1\n');
     });
+});
+
+describe('a text set over a folded block', () => {
+    const text = 'a: >\n  x\nb: 1\n';
+
+    test('stays one at its column, with the comment after its mark', () => {
+        expect(written('a: >\n    one two\n    three\nb: 1\n', 'a', 'een twee drie')).toBe(
+            'a: >-\n    een twee drie\nb: 1\n',
+        );
+        expect(written('a: >-  # kept\n  x\n\nb: 1\n', 'a', 'y\n')).toBe(
+            'a: >  # kept\n  y\n\nb: 1\n',
+        );
+    });
+
+    test('has an empty line more for each line end the block would join', () => {
+        expect(written(text, 'a', 'c\nd\n\ne\n')).toBe('a: >\n  c\n\n  d\n\n\n  e\nb: 1\n');
+        expect(written(text, 'a', '\n\nc\nd')).toBe('a: >-\n\n\n  c\n\n  d\nb: 1\n');
+    });
+
+    test('has the line ends around a line that starts with white space as they are', () => {
+        expect(written(text, 'a', 'c\n  d\n\n\te\n\nf\ng\n')).toBe(
+            'a: >\n  c\n    d\n\n  \te\n\n  f\n\n  g\nb: 1\n',
+        );
+        expect(written(text, 'a', ' c\nd')).toBe('a: >2-\n   c\n  d\nb: 1\n');
+    });
+
+    test('is quoted where a block cannot hold it there', () => {
+        expect(written(text, 'a', 'y\r\n')).toBe('a: "y\\r\\n"\nb: 1\n');
+        expect(written('>\n  x\n', '', 'y')).toBe('y\n');
+    });
+});
+
+test('a text of any lines reads back from its block', () => {
+    const pieces = ['a', 'b c', ' ', '\t', '\n', '\n\n', 'é'];
+    // Every text of up to four pieces.
+    let texts = [''];
+    for (let length = 0; length < 4; length++) {
+        texts = ['', ...texts.flatMap((text) => pieces.map((piece) => text + piece))];
+    }
+    for (const mark of ['|', '>']) {
+        for (const value of new Set(texts)) {
+            const result = written(`a: ${mark}\n  x y\n  z\nb: 1\n`, 'a', value);
+            expect(result.startsWith(`a: ${mark}`), result).toBe(true);
+            expect(result.endsWith('\nb: 1\n'), result).toBe(true);
+        }
+    }
 });

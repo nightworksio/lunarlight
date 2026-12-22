@@ -22,7 +22,7 @@ use lunarlight_yaml::{Error, Kind};
 
 pub(crate) use error::{Reason, YamlError};
 pub(crate) use node::{Document, Key, Mapping, Node, Sequence};
-pub(crate) use options::{Limits, MergeKeys, Options};
+pub(crate) use options::{Limits, MergeKeys, Options, Quoting};
 
 use crate::failure;
 use crate::thrown::made_by_factories;
@@ -134,7 +134,9 @@ pub struct Edit;
 impl Edit {
     /// `text` with the scalar `path` names written as `value`, `null`, a
     /// bool, an int or a string, in the style the old one was written in
-    /// where that style holds it.
+    /// where that style holds it, a block after `|` or `>` among them. A
+    /// string is quoted where the readers `Options::$quoting` names would
+    /// read it as anything else.
     ///
     /// # Errors
     ///
@@ -261,6 +263,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Style>()
         .enumeration::<MergeKeys>()
+        .enumeration::<Quoting>()
         .class::<YamlError>()
         .class::<Limits>()
         .class::<Options>()

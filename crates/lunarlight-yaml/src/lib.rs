@@ -17,8 +17,9 @@
 //!   [`Mapping`]. Text is written in a [`Style`], and [`Node::text_at`]
 //!   finds where its own text starts, past its anchor and its tag.
 //! - [`Options`] hold the bounds: the bytes and the depth of [`Limits`],
-//!   and the number of values; and whether a tag is taken, and what a
-//!   plain `<<` key is, as [`MergeKeys`] says.
+//!   and the number of values; and whether a tag is taken, what a plain
+//!   `<<` key is, as [`MergeKeys`] says, and which readers an edit quotes
+//!   a text for, as [`Quoting`] says.
 //! - [`edit::set`] writes a scalar at a path with every other byte of the
 //!   text as it was, comments and blank lines among them, and
 //!   [`edit::put`] adds the keys on the way that a block mapping does not
@@ -116,10 +117,18 @@
 //! and writes the new value in its place, in the style the old one was
 //! written in where that style holds it.
 //!
-//! A text written over a literal block, a `|` and its lines, is a literal
-//! block at the same column, its chomping indicator saying how the text
-//! ends, and one written over a folded block, after `>`, is plain or
-//! quoted.
+//! A text written over a block, `|` or `>` and its lines, is a block of the
+//! same mark at the same column, its chomping indicator saying how the text
+//! ends. In a folded one, after `>`, a line of the text is one line, however
+//! long, with an empty line more where the block would join two. A text no
+//! block can hold there is plain or quoted.
+//!
+//! A text is quoted where the core schema would read it as anything else. A
+//! file that a reader of YAML 1.1 reads too is edited with
+//! [`Options::quoting`] set to [`Quoting::Yaml11`], which also quotes what
+//! 1.1 reads as a type of its own: `no`, `on`, `1:30`, `1_000`,
+//! `2001-12-14`, `=` and the rest. It quotes a plain `no` that is set to
+//! `no`, too.
 //!
 //! A key that [`edit::put`] adds goes in a line of its own after the last
 //! member of its block mapping, at the column of its keys, with the text's
@@ -192,5 +201,5 @@ mod tables;
 
 pub use document::{Document, Key, Mapping, Node, Sequence, Style, Value};
 pub use error::{Error, Kind};
-pub use options::{Limits, MergeKeys, Options};
+pub use options::{Limits, MergeKeys, Options, Quoting};
 pub use read::{read, read_all};

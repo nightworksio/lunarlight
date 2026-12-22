@@ -220,13 +220,22 @@ others are in [L1 values](l1.md).
   an alias or an anchor, or that would add a key to a flow mapping is
   refused, each by a kind of its own. `config` and `markdown`'s front
   matter edit YAML with it.
+- A text set over a literal or a folded block is a block of that mark at
+  its column, with the chomping indicator that says how the text ends, and
+  an empty line more in a folded one where the block would join two lines.
+  It is quoted where no block can hold it there.
+- `Options::quoting` says which readers an edit quotes a text for, a
+  closed set found by its name: `core`, the default, and `yaml_1_1`, which
+  also quotes each word and form <https://yaml.org/type/> gives a type,
+  such as `no`, `1:30` and `2001-12-14`. A form its readers differ on is
+  quoted. How a text is read does not change.
 - A TypeScript package reads, refuses and edits as the crate does, with
   the same options, and answers `vectors/yaml/`.
 - The extension's `Lunarlight\Yaml\…` answers every kind of
   `vectors/yaml/` over the crate: `Yaml::read()` and `readAll()` within
   `Options` and their `Limits`, a `Document` of `Node`s, `Sequence`s,
   `Mapping`s and `Key`s whose texts are behind methods, `Edit::set()` and
-  `put()`, the enums `Style`, `MergeKeys` and `Reason`, and `YamlError`,
+  `put()`, the enums `Style`, `MergeKeys`, `Quoting` and `Reason`, and `YamlError`,
   whose `at`, `textLine` and `limit` say where and which bound, and which
   implements `Problem\Explain` where the build carries `problem`. A text
   that is not UTF-8 is refused as `syntax` at its first byte that is no

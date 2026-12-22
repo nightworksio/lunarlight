@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/folded-block-keeps-spaces-inside-a-line-and-at-its-end",
+  "input": {
+    "text": "a: >\n  x\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "c  d \ne"
+  },
+  "expect": {
+    "ok": "a: >-\n  c  d \n\n  e\nb: 1\n"
+  }
+}

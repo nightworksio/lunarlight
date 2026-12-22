@@ -54,6 +54,10 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   holds a translation's to its source's; it is Rust alone. `android` reads
   a string resource with its escapes and quotes, and `android_text` the text
   they give, for a caller that has read them.
+- `placeholder::lenient` reads a text of no known syntax for every span
+  any of them reads, and its tags, refusing nothing, with overlaps settled
+  by the first and then the longest and each syntax bounded in its
+  refusals.
 - In PHP the extension's classes answer as the crate does. A TypeScript
   package answers the same; the module does not carry it, so in TypeScript
   the package is the engine on its own.
@@ -77,6 +81,11 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   a concatenation in their order, the values a `?:`, a `??` or a `match`
   chooses among, and which parameter of which function it is. The
   language's own syntax tree stays reachable for what the model leaves out.
+- Lookups over the facts of one source, each put in order once so that a
+  lookup takes the logarithm of their number: the call a value is, the
+  literals inside a value, the declarations around a fact from the
+  innermost out, and the last binding of a name before a call in the
+  innermost declaration around it that has one.
 - A fact's `Location` holds its byte range and a `lines::Position` whose
   column counts characters, and `doctor`'s `Location` is made from it.
 - Fast enough to run over a whole large application on every commit: a full
@@ -111,6 +120,8 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   takes it, a merge key, a key written twice or one that is no scalar, and
   a value reached through an anchor or an alias; a value the core schema
   reads as no text, such as `12` or one written as nothing, is no field.
+  `Options::yaml_quoting` says which readers a text set in YAML is quoted
+  for, those of YAML 1.1 where a site's generator reads it.
   TOML is written in the field's own style, and a value that cannot be
   written so that it reads back as itself is refused.
 - `chat` writes Markdown in the markup a chat target reads, which its

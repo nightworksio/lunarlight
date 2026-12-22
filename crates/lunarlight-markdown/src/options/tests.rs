@@ -44,13 +44,15 @@ fn each_option_turns_on_its_own_and_keeps_the_rest() {
 }
 
 #[test]
-fn yaml_front_matter_is_read_within_these_limits_and_takes_tags_where_asked() {
+fn yaml_front_matter_is_read_and_quoted_as_these_options_say() {
     let limits = Limits::default().bytes(10).depth(3);
     let options = Options::new().limits(limits);
     let yaml = lunarlight_yaml::Options::new()
         .limits(lunarlight_yaml::Limits::default().bytes(10).depth(3));
     assert_eq!(options.yaml(), yaml);
     assert_eq!(options.yaml_tags().yaml(), yaml.tags(true));
+    let quoting = lunarlight_yaml::Quoting::Yaml11;
+    assert_eq!(options.yaml_quoting(quoting).yaml(), yaml.quoting(quoting));
 }
 
 #[test]

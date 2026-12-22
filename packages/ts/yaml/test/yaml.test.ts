@@ -12,6 +12,8 @@ import {
     type MergeKeys,
     type Node,
     Options,
+    QUOTING,
+    type Quoting,
     read,
     readAll,
     Sequence,
@@ -291,6 +293,21 @@ describe('the options', () => {
         expect(b?.get('x')?.asInteger()).toBe(2n);
         const twice = refusal("'<<': 1\n<<: 2\n", plain);
         expect([twice.kind, twice.at, twice.line]).toEqual(['duplicate_key', 8, 2]);
+    });
+
+    test('say which readers a text is quoted for, those of the core schema by default', () => {
+        expect(QUOTING).toEqual(['core', 'yaml_1_1']);
+        expect([new Options().quoting(), new Options({ tags: true }).quoting()]).toEqual([
+            'core',
+            'core',
+        ]);
+        const quoted = new Options({ quoting: 'yaml_1_1', mergeKeys: 'plain' });
+        expect([quoted.quoting(), quoted.mergeKeys()]).toEqual(['yaml_1_1', 'plain']);
+        expect(read('a: no', quoted).root().get('a')?.asString()).toBe('no');
+        expect(() => new Options({ quoting: '1.1' as Quoting })).toThrow(
+            '`quoting` is `core` or `yaml_1_1`',
+        );
+        expect(() => new Options({ quoting: 'Core' as Quoting })).toThrow(RangeError);
     });
 
     test('refuse a way of reading merge keys that is none', () => {

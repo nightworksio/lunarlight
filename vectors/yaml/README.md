@@ -3,15 +3,18 @@
 What the `input` and the `expect` of a vector in this directory hold. The
 format around them is in [`vectors/README.md`](../README.md).
 
-`input` is `{ "text", "limits", "tags", "merge_keys" }`. `text` is the YAML.
-`limits` is `{ "bytes", "depth", "values" }` and may be left out: without it
+`input` is `{ "text", "limits", "tags", "merge_keys", "quoting" }`.
+
+`text` is the YAML. `limits` is `{ "bytes", "depth", "values" }` and may be left out: without it
 the default limits hold, which are 1048576 bytes, 64 deep and 100000 values.
 `tags` says whether a tagged scalar is read, and is `false` where it is left
 out. `merge_keys` says what a plain `<<` key is: `refused`, as `merge_key`,
 or `plain`, the key `<<` it is written as, with nothing merged.
 
 It is `refused` where it is left out, and the names are the crate's
-`MERGE_KEYS` in its `tables.json`.
+`MERGE_KEYS` in its `tables.json`. `quoting`, which an edit reads, says
+which readers a text is quoted for: `core`, which it is where it is left
+out, or `yaml_1_1`, the crate's `QUOTING`.
 
 A vector's case says what is asked of the text.
 

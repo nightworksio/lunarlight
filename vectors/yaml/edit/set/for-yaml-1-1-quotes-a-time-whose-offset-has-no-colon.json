@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/for-yaml-1-1-quotes-a-time-whose-offset-has-no-colon",
+  "input": {
+    "text": "a: b\n",
+    "path": [
+      "a"
+    ],
+    "value": "2001-12-14T21:59:43+0530",
+    "quoting": "yaml_1_1"
+  },
+  "expect": {
+    "ok": "a: '2001-12-14T21:59:43+0530'\n"
+  }
+}

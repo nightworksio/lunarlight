@@ -8,12 +8,14 @@ use Closure;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
 use Lunarlight\Problem\Problem;
+use Lunarlight\Yaml\Edit;
 use Lunarlight\Yaml\Key;
 use Lunarlight\Yaml\Limits;
 use Lunarlight\Yaml\Mapping;
 use Lunarlight\Yaml\MergeKeys;
 use Lunarlight\Yaml\Node;
 use Lunarlight\Yaml\Options;
+use Lunarlight\Yaml\Quoting;
 use Lunarlight\Yaml\Reason;
 use Lunarlight\Yaml\Sequence;
 use Lunarlight\Yaml\Style;
@@ -193,12 +195,13 @@ final class YamlAnswersTest extends TestCase
     public function testOptionsHoldWhatEachMethodSetsAndKeepTheRest(): void
     {
         $limits = new Limits()->bytes(65_000)->depth(17);
-        $set = new Options()->values(12_345)->tags(true)->mergeKeys(MergeKeys::Plain)->limits($limits);
+        $set = new Options()->values(12_345)->tags(true)->mergeKeys(MergeKeys::Plain)
+            ->quoting(Quoting::Yaml11)->limits($limits);
 
         self::assertSame([65_000, 17], [$limits->mostBytes(), $limits->mostDepth()]);
         self::assertSame(
-            [65_000, 17, 12_345, true, MergeKeys::Plain],
-            [$set->limits->mostBytes(), $set->limits->mostDepth(), $set->values, $set->tags, $set->mergeKeys],
+            [65_000, 17, 12_345, true, MergeKeys::Plain, Quoting::Yaml11],
+            self::held($set),
         );
         $deep = new Limits()->depth(17);
         $large = new Limits()->bytes(65_000);
@@ -206,11 +209,40 @@ final class YamlAnswersTest extends TestCase
             [Limits::MOST_BYTES, 17, 65_000, Limits::MOST_DEPTH],
             [$deep->mostBytes(), $deep->mostDepth(), $large->mostBytes(), $large->mostDepth()],
         );
-        $kept = $set->values(4321)->tags(false)->mergeKeys(MergeKeys::Refused);
+        $kept = $set->values(4321)->tags(false)->mergeKeys(MergeKeys::Refused)->quoting(Quoting::Core);
         self::assertSame(
-            [65_000, 17, 4321, false, MergeKeys::Refused],
-            [$kept->limits->mostBytes(), $kept->limits->mostDepth(), $kept->values, $kept->tags, $kept->mergeKeys],
+            [65_000, 17, 4321, false, MergeKeys::Refused, Quoting::Core],
+            self::held($kept),
         );
+    }
+
+    /** @return list<bool|int|MergeKeys|Quoting> */
+    private static function held(Options $options): array
+    {
+        return [
+            $options->limits->mostBytes(),
+            $options->limits->mostDepth(),
+            $options->values,
+            $options->tags,
+            $options->mergeKeys,
+            $options->quoting,
+        ];
+    }
+
+    public function testATextIsQuotedForTheReadersTheOptionsName(): void
+    {
+        $quoted = new Options()->quoting(Quoting::Yaml11);
+
+        self::assertSame("a: no\n", Edit::set("a: b\n", ['a'], 'no'));
+        self::assertSame("a: 'no'\n", Edit::set("a: b\n", ['a'], 'no', $quoted));
+        self::assertSame("a: b\n'on': '1:30'\n", Edit::put("a: b\n", ['on'], '1:30', $quoted));
+        self::assertSame('no', Yaml::read('a: no', $quoted)->root()->get('a')?->asString());
+    }
+
+    public function testATextSetOverABlockIsABlockOfTheSameMark(): void
+    {
+        self::assertSame("a: |-\n  c\n  d\n", Edit::set("a: |\n  b\n", ['a'], "c\nd"));
+        self::assertSame("a: >-\n  c\n\n  d\n", Edit::set("a: >\n  b\n", ['a'], "c\nd"));
     }
 
     public function testEachOptionChangesWhatIsRead(): void

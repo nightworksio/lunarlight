@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/for-yaml-1-1-quotes-a-date-and-a-time-in-utc",
+  "input": {
+    "text": "a: b\n",
+    "path": [
+      "a"
+    ],
+    "value": "2001-12-15T02:59:43.1Z",
+    "quoting": "yaml_1_1"
+  },
+  "expect": {
+    "ok": "a: '2001-12-15T02:59:43.1Z'\n"
+  }
+}

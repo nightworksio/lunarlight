@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/for-yaml-1-1-leaves-a-word-that-ends-in-a-number-in-base-16-plain",
+  "input": {
+    "text": "a: b\n",
+    "path": [
+      "a"
+    ],
+    "value": "a0x1",
+    "quoting": "yaml_1_1"
+  },
+  "expect": {
+    "ok": "a: a0x1\n"
+  }
+}

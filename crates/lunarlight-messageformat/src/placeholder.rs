@@ -29,12 +29,17 @@
 //!   another, and in the `printf` family a conversion holds a placeholder
 //!   for each of its stars. Both are answered, the outer first. Otherwise
 //!   placeholders do not overlap.
+//!
+//! A text whose syntax is not known, such as one compared with a text of
+//! another catalog, is read by [`lenient`], which takes what every syntax
+//! reads in it, and its tags, and refuses nothing.
 
 mod android;
 mod brace;
 mod compare;
 mod error;
 mod laravel;
+mod lenient;
 mod message;
 mod printf;
 mod scan;
@@ -42,6 +47,7 @@ mod template;
 
 pub use compare::{Mismatch, MismatchKind, compare};
 pub use error::{PlaceholderError, PlaceholderErrorKind};
+pub use lenient::{MOST_REFUSALS, Mark, Tag};
 
 use crate::{Message, Span};
 
@@ -524,6 +530,38 @@ pub fn python_percent(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> 
 /// order.
 pub fn python_brace(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
     brace::read(text)
+}
+
+/// What a text whose syntax is not known holds: every span a syntax of
+/// [`Style::ALL`] reads as a placeholder, and every tag, in the order of
+/// the text and none overlapping another. Nothing is refused.
+///
+/// Each syntax reads the text as its function does. Where it refuses, it
+/// reads what is before the place it refuses at, and the text after the
+/// character there, as if the text started after it, so that `{name}` is
+/// found in `Hi {name}, {` and a broken placeholder is text. Where ICU or
+/// MF2 refuses at the end of what it reads, as they do a brace that is not
+/// closed, the place is the last `{` before it. A syntax
+/// that refuses [`MOST_REFUSALS`] times reads no more, and only the first
+/// [`MOST_BYTES`] bytes of a text are read, so the work is in proportion
+/// to the text. What a syntax reads is what it reads in prose too: a space
+/// is a flag of `printf`, so `50% off` holds `% o`.
+///
+/// Where marks overlap, the one that starts first stands, the longest of
+/// those that start at one place, and of those of one span the one of the
+/// first syntax of [`Style::ALL`]; a tag comes after every syntax. So
+/// `{{name}}` is Mustache's, `{0}` is ICU's, an ICU plural stands for the
+/// placeholders in it, and `<a href="{url}">` is a tag.
+///
+/// A tag is `<`, a name, space and attributes, and `>`, or `/>` for one
+/// that stands alone; `</`, a name, and `>` closes. A name is a letter and
+/// then letters, digits, `-`, `_`, `.` and `:`, or digits alone with
+/// nothing after them, as i18next numbers the elements of a translation.
+/// A tag holds no `<` and ends at its first `>`, so an attribute that
+/// holds a `>` ends it.
+#[must_use]
+pub fn lenient(text: &str) -> Vec<Mark> {
+    lenient::read(text)
 }
 
 #[cfg(test)]

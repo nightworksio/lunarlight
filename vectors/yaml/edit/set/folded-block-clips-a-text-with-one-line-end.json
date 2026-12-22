@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/folded-block-clips-a-text-with-one-line-end",
+  "input": {
+    "text": "title: >-\n    one two\n    three\nx: y\n",
+    "path": [
+      "title"
+    ],
+    "value": "een twee drie\n"
+  },
+  "expect": {
+    "ok": "title: >\n    een twee drie\nx: y\n"
+  }
+}

@@ -1,14 +1,24 @@
-//! Text written over a literal block as a literal block, where one can
+//! Text written over a block as a block of the same mark, where one can
 //! hold it.
 //!
-//! An author who wrote a value as a block, a `|` and its lines below it,
-//! chose to read it as lines, so a new text is written the same way: at the
-//! column the block's lines stood at, with its line ends, and with the
-//! comment after its `|` where it has one. The chomping indicator is the
-//! one that says how the new text ends: `-` for no line end, none for one,
-//! `+` for more. The indentation indicator the block was written with is
-//! kept, and one is written where the text's first line that holds anything
-//! starts with a space, which would otherwise be read as indentation.
+//! An author who wrote a value as a block, a `|` or a `>` and its lines
+//! below it, chose to read it as lines, so a new text is written the same
+//! way: at the column the block's lines stood at, with its line ends, and
+//! with the comment after its mark where it has one.
+//!
+//! The chomping indicator is the one that says how the new text ends: `-`
+//! for no line end, none for one, `+` for more. The indentation indicator
+//! the block was written with is kept. One is written where the text's
+//! first line that holds anything starts with a space, which would
+//! otherwise be read as indentation, or with a tab, which some readers
+//! refuse where they look for the indentation themselves.
+//!
+//! A folded block, after `>`, reads the end of one line before another as a
+//! space, and each empty line between the two as a line end. So a line end
+//! between two lines is written as one more than the text has. Beside a
+//! line that starts with a space or a tab, and before the first line that
+//! holds anything, a folded block keeps each line end as it is, and so does
+//! this writer.
 //!
 //! A block cannot hold every text. A carriage return in it would read back
 //! as a line feed, and a character that does not stand as itself cannot be
@@ -21,12 +31,46 @@
 //! blank lines after the block would join a text that keeps its last line
 //! ends. Such a text is written as any other is.
 
+use saphyr_parser::ScalarStyle;
+
 use super::{STEP, Target, line_end, own, spell};
 
+/// What a block starts with, which says how its line ends read.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Mark {
+    /// `|`: each line end is one of the text.
+    Literal,
+    /// `>`: a line end between two lines joins them with a space.
+    Folded,
+}
+
+impl Mark {
+    /// The mark a scalar of `style` starts with, where it is a block.
+    pub(super) const fn of(style: ScalarStyle) -> Option<Self> {
+        match style {
+            ScalarStyle::Literal => Some(Self::Literal),
+            ScalarStyle::Folded => Some(Self::Folded),
+            ScalarStyle::Plain | ScalarStyle::SingleQuoted | ScalarStyle::DoubleQuoted => None,
+        }
+    }
+
+    const fn character(self) -> char {
+        match self {
+            Self::Literal => '|',
+            Self::Folded => '>',
+        }
+    }
+}
+
 /// The bytes of `text` from the target's start to the end of its block's
-/// last line, and the block that takes their place, or none where a block
-/// cannot hold `value` there.
-pub(super) fn literal(text: &str, target: &Target, value: &str) -> Option<(usize, String)> {
+/// last line, and the block of `mark` that takes their place, or none where
+/// a block cannot hold `value` there.
+pub(super) fn written(
+    text: &str,
+    target: &Target,
+    mark: Mark,
+    value: &str,
+) -> Option<(usize, String)> {
     if !value
         .chars()
         .all(|character| character == '\n' || spell::stands(character))
@@ -34,7 +78,7 @@ pub(super) fn literal(text: &str, target: &Target, value: &str) -> Option<(usize
         return None;
     }
     let holder = target.holder?;
-    let header = Header::read(text, own(text, target.start))?;
+    let header = Header::read(text, own(text, target.start), mark)?;
     let rest = text.get(header.end..)?;
     let line = header
         .end
@@ -47,10 +91,10 @@ pub(super) fn literal(text: &str, target: &Target, value: &str) -> Option<(usize
     let end = last_line(text, line, column).unwrap_or(line);
     let body = value.trim_end_matches('\n');
     let breaks = value.len().saturating_sub(body.len());
-    let lines: Vec<&str> = if body.is_empty() {
-        Vec::new()
-    } else {
-        body.split('\n').collect()
+    let lines: Vec<&str> = match mark {
+        _ if body.is_empty() => Vec::new(),
+        Mark::Literal => body.split('\n').collect(),
+        Mark::Folded => unfolded(body),
     };
     let indent = match header.indent {
         Some(indent) => Some(indent),
@@ -74,7 +118,7 @@ pub(super) fn literal(text: &str, target: &Target, value: &str) -> Option<(usize
         }
     };
     let ending = line_end(text);
-    let mut written = String::from("|");
+    let mut written = String::from(mark.character());
     if let Some(indent) = indent {
         written.push_str(&indent.to_string());
     }
@@ -107,6 +151,25 @@ pub(super) fn literal(text: &str, target: &Target, value: &str) -> Option<(usize
     Some((end, written))
 }
 
+/// The lines a folded block reads `body` from, which ends in no line end:
+/// its own, with an empty line more between two that a block would join.
+fn unfolded(body: &str) -> Vec<&str> {
+    let mut lines = Vec::new();
+    // Whether the last line that holds anything is one a block joins.
+    let mut joins = false;
+    for line in body.split('\n') {
+        if !line.is_empty() {
+            let folds = !line.starts_with([' ', '\t']);
+            if joins && folds {
+                lines.push("");
+            }
+            joins = folds;
+        }
+        lines.push(line);
+    }
+    lines
+}
+
 /// A block's header: the indentation indicator it was written with, and
 /// where its indicators end.
 struct Header {
@@ -115,11 +178,11 @@ struct Header {
 }
 
 impl Header {
-    /// The header of the literal block whose `|` is at byte `at`, or none
-    /// where none is there. A header has two indicators at most, which the
-    /// reader checked.
-    fn read(text: &str, at: usize) -> Option<Self> {
-        let rest = text.get(at..)?.strip_prefix('|')?;
+    /// The header of the block whose `mark` is at byte `at`, or none where
+    /// none is there. A header has two indicators at most, which the reader
+    /// checked.
+    fn read(text: &str, at: usize, mark: Mark) -> Option<Self> {
+        let rest = text.get(at..)?.strip_prefix(mark.character())?;
         let length = rest
             .find(|character| !"+-123456789".contains(character))
             .unwrap_or(rest.len());
@@ -196,13 +259,13 @@ fn blank_after(text: &str, end: usize) -> bool {
     })
 }
 
-/// Whether the first of `lines` that holds anything starts with a space,
+/// Whether the first of `lines` that holds anything starts with white space,
 /// which a reader would take for the block's indentation.
 fn spaced(lines: &[&str]) -> bool {
     lines
         .iter()
         .find(|line| !line.is_empty())
-        .is_some_and(|line| line.starts_with(' '))
+        .is_some_and(|line| line.starts_with([' ', '\t']))
 }
 
 #[cfg(test)]

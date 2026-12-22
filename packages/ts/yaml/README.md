@@ -55,6 +55,9 @@ try {
   as a reader of YAML 1.2's core schema alone reads it and GitHub reads a
   workflow. Nothing is merged, and a key twice is refused still. `MERGE_KEYS`
   names the ways, `refused` and `plain`, as the Rust crate's `MergeKeys` does.
+- `new Options({ quoting: 'yaml_1_1' })` says that a text an edit writes is
+  read by YAML 1.1 too, and is quoted for it, as below. `QUOTING` names the
+  choices, `core` first.
 - A `YamlError` names its reason, `kind`, by the word every language uses:
   `syntax`, `empty`, `documents`, `tag`, `merge_key`, `key`,
   `duplicate_key`, `alias` or `overflow`, and `too_large`, `too_deep`,
@@ -90,9 +93,17 @@ text = put(text, ['service', 'port'], 80n);
 
 A step names a key, or an item of a sequence by its index in decimal
 digits. A value is `null`, a boolean, a `bigint` or a string; a string keeps
-the quotes the old value had where they hold it, and is quoted wherever a
-reader would take it for anything else. A value that already says the same
-is left as it is.
+the quotes the old value had where they hold it, and is quoted wherever the
+core schema would take it for anything else. A value that already says the
+same is left as it is.
+
+With the quoting `yaml_1_1`, a string is quoted too where YAML 1.1 reads a
+type of its own: `no`, `on`, `1:30`, `1_000`, `2001-12-14`, `=` and the rest.
+A plain `no` that is set to `no` is quoted as well.
+
+A string set over a block, `|` or `>` and its lines, is a block of the same
+mark at the same column, its chomping indicator saying how the string ends.
+Where no block can hold it there, it is quoted.
 
 A path that names no value is `no_path`, one that steps into a scalar
 `mismatch`, one that names a collection `not_scalar`, one that reaches its

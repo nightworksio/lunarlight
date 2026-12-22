@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "front/write/yaml/folded-block-written-over-stays-a-block-at-its-column",
+  "input": {
+    "text": "---\ntitle: >\n  one two\n  three\n---\nText\n",
+    "path": [
+      "title"
+    ],
+    "value": "een twee drie\n\nvier\n"
+  },
+  "expect": {
+    "ok": "---\ntitle: >\n  een twee drie\n\n\n  vier\n---\nText\n"
+  }
+}

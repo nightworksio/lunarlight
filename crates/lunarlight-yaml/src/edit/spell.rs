@@ -7,21 +7,30 @@
 //! reads it back as the same text and no reader could take it for anything
 //! else; in single quotes where it holds no line break and nothing that
 //! does not print; and in double quotes, which hold anything, otherwise.
+//!
 //! The rules are a little stricter than YAML's own, so that a reader of
-//! YAML 1.1, which breaks lines at more characters, reads the same text.
+//! YAML 1.1, which breaks lines at more characters, reads the same lines.
+//! What it reads as a type of its own, such as `no`, is quoted for it where
+//! the caller asks, with [`Quoting::Yaml11`].
 
 use std::fmt::Write as _;
 
 use saphyr_parser::ScalarStyle;
 
 use super::Scalar;
-use crate::scalar::{Plain, plain};
+use crate::Quoting;
+use crate::scalar::{Plain, plain, yaml11};
 
 /// `value` as it is written where a scalar written in `old` stood, or
 /// under a new key where there was none. `flow` says the scalar stands
 /// inside a flow collection, where `,`, `[`, `]`, `{` and `}` end a plain
-/// one.
-pub(crate) fn scalar(value: Scalar<'_>, old: Option<ScalarStyle>, flow: bool) -> String {
+/// one, and `quoting` which readers a text is quoted for.
+pub(crate) fn scalar(
+    value: Scalar<'_>,
+    old: Option<ScalarStyle>,
+    flow: bool,
+    quoting: Quoting,
+) -> String {
     match value {
         Scalar::Null => "null".to_owned(),
         Scalar::Bool(true) => "true".to_owned(),
@@ -30,7 +39,7 @@ pub(crate) fn scalar(value: Scalar<'_>, old: Option<ScalarStyle>, flow: bool) ->
         Scalar::Text(text) => match old {
             Some(ScalarStyle::DoubleQuoted) => double(text),
             Some(ScalarStyle::SingleQuoted) if single_fits(text) => single(text),
-            _ if plain_fits(text, flow) => text.to_owned(),
+            _ if plain_fits(text, flow, quoting) => text.to_owned(),
             _ if single_fits(text) => single(text),
             _ => double(text),
         },
@@ -38,9 +47,10 @@ pub(crate) fn scalar(value: Scalar<'_>, old: Option<ScalarStyle>, flow: bool) ->
 }
 
 /// `name` as a key of a block mapping is written: plainly where it reads
-/// back as itself and is no merge key, quoted otherwise.
-pub(crate) fn key(name: &str) -> String {
-    if name != "<<" && plain_fits(name, false) {
+/// back as itself, to the readers `quoting` names, and is no merge key,
+/// quoted otherwise.
+pub(crate) fn key(name: &str, quoting: Quoting) -> String {
+    if name != "<<" && plain_fits(name, false, quoting) {
         name.to_owned()
     } else if single_fits(name) {
         single(name)
@@ -77,16 +87,22 @@ const INDICATORS: &[char] = &[
 /// The characters that end a plain scalar inside a flow collection.
 const FLOW: &[char] = &[',', '[', ']', '{', '}', ':'];
 
-/// Whether `text` can be written plainly: the core schema reads it as
-/// text, not a null, a boolean or a number; it starts with no indicator
-/// and no space, ends with no space and no `:`, holds no tab, no `: `, no
-/// ` #` and nothing that does not stand as itself, and is no document
-/// marker. Inside a flow collection it holds none of `,[]{}:` either.
-fn plain_fits(text: &str, flow: bool) -> bool {
+/// Whether the plain scalar `text` is text to the readers `quoting` names,
+/// and no null, boolean, number or any other type of theirs.
+pub(super) fn is_text(text: &str, quoting: Quoting) -> bool {
+    matches!(plain(text), Ok(Plain::Text)) && (quoting == Quoting::Core || !yaml11::typed(text))
+}
+
+/// Whether `text` can be written plainly: the readers `quoting` names read
+/// it as text; it starts with no indicator and no space, ends with no space
+/// and no `:`, holds no tab, no `: `, no ` #` and nothing that does not
+/// stand as itself, and is no document marker. Inside a flow collection it
+/// holds none of `,[]{}:` either.
+fn plain_fits(text: &str, flow: bool, quoting: Quoting) -> bool {
     let Some(first) = text.chars().next() else {
         return false;
     };
-    matches!(plain(text), Ok(Plain::Text))
+    is_text(text, quoting)
         && !INDICATORS.contains(&first)
         && first != ' '
         && !text.ends_with([' ', ':'])

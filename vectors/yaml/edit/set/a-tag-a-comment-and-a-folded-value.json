@@ -10,6 +10,6 @@
     "tags": true
   },
   "expect": {
-    "ok": "a: \"new\\nline\"\nb: 1\n"
+    "ok": "a: >-\n  new\n\n  line\nb: 1\n"
   }
 }

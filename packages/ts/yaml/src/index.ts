@@ -9,7 +9,8 @@
  *   {@link Mapping}. Text is written in a {@link Style}, and {@link Node.textAt} finds where its
  *   own text starts, past its anchor and its tag.
  * - {@link Options} hold the bounds: the {@link Limits} on the bytes and the depth, and the number
- *   of values; and whether a tag is taken, and what a plain `<<` key is, as {@link MergeKeys} says.
+ *   of values; and whether a tag is taken, what a plain `<<` key is, as {@link MergeKeys} says, and
+ *   which readers an edit quotes a text for, as {@link Quoting} says.
  * - {@link set} writes a scalar at a path with every other byte of the text as it was, comments and
  *   blank lines among them, and {@link put} adds the keys on the way that a block mapping does not
  *   have.
@@ -36,6 +37,8 @@ export {
     MERGE_KEYS,
     type MergeKeys,
     Options,
+    QUOTING,
+    type Quoting,
     read,
     readAll,
     VALUES,

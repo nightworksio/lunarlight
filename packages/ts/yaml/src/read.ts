@@ -61,8 +61,29 @@ export type MergeKeys = 'refused' | 'plain';
 export const MERGE_KEYS: readonly MergeKeys[] = Object.freeze(['refused', 'plain']);
 
 /**
+ * Which readers a text that an edit writes is quoted for: `core`, where the core schema of YAML 1.2
+ * reads anything but text, or `yaml_1_1`, where YAML 1.1 does as well.
+ *
+ * Many programs still read YAML 1.1, whose types take more words and forms: `title: no` is false to
+ * one, and `at: 1:30` ninety. By the definitions of <https://yaml.org/type/>, `yaml_1_1` quotes
+ *
+ * - a boolean: `y`, `yes`, `n`, `no`, `on` and `off`, in any case;
+ * - an integer: `0b101`, `-0x1f`, `1_000`, and `1:30` in base 60;
+ * - a float: `1_000.5`, `1:30.5`, and any digits and points after a point, `1.2.3` among them;
+ * - a date and a time: `2001-12-14`, `2001-12-14 21:59:43.10 -5`;
+ * - the merge key `<<` and the default value `=`.
+ *
+ * Where readers of YAML 1.1 differ on a form, such as `nO` or `01:30`, it is quoted. How a text is read does
+ * not change: `no` written plainly is text here still.
+ */
+export type Quoting = 'core' | 'yaml_1_1';
+
+/** Every choice of {@link Quoting}, the default first, by the names the Rust crate gives them. */
+export const QUOTING: readonly Quoting[] = Object.freeze(['core', 'yaml_1_1']);
+
+/**
  * What a text is read within: its {@link Limits}, how many values, whether a tagged scalar is read,
- * and what a plain `<<` key is.
+ * and what a plain `<<` key is; and which readers an edit quotes a text for.
  *
  * The values are every scalar, sequence, mapping and key, each alias counted as the value it
  * names. By default the default limits and a hundred thousand values. The count is held to be one
@@ -73,6 +94,7 @@ export class Options {
     readonly #values: number;
     readonly #tags: boolean;
     readonly #mergeKeys: MergeKeys;
+    readonly #quoting: Quoting;
 
     /**
      * Options of `given`, each left out its default. `tags` says whether a tagged scalar is read,
@@ -80,10 +102,11 @@ export class Options {
      * program reads, as `password: !secret db_password` does; with tags taken such a scalar is read
      * as text, kept with its tag as written, which {@link Node.tag} answers. A tag is not followed,
      * so `!!int 5` is the text `5`, and a tag on a sequence or a mapping is refused still.
-     * `mergeKeys` says what a plain `<<` key is, as {@link MergeKeys} says, `refused` by default.
+     * `mergeKeys` says what a plain `<<` key is, as {@link MergeKeys} says, `refused` by default, and
+     * `quoting` which readers an edit quotes a text for, as {@link Quoting} says, `core` by default.
      *
      * @throws {RangeError} where `values` is no count: a whole number, and not negative; or where
-     * `mergeKeys` is none of {@link MERGE_KEYS}
+     * `mergeKeys` is none of {@link MERGE_KEYS} or `quoting` none of {@link QUOTING}
      */
     constructor(
         given: {
@@ -91,6 +114,7 @@ export class Options {
             readonly values?: number;
             readonly tags?: boolean;
             readonly mergeKeys?: MergeKeys;
+            readonly quoting?: Quoting;
         } = {},
     ) {
         this.#limits = given.limits ?? new Limits();
@@ -101,6 +125,11 @@ export class Options {
             throw new RangeError('`mergeKeys` is `refused` or `plain`');
         }
         this.#mergeKeys = mergeKeys;
+        const quoting = given.quoting ?? 'core';
+        if (!QUOTING.includes(quoting)) {
+            throw new RangeError('`quoting` is `core` or `yaml_1_1`');
+        }
+        this.#quoting = quoting;
     }
 
     /** The bytes and the depth read. */
@@ -121,6 +150,11 @@ export class Options {
     /** What a plain `<<` key is. */
     mergeKeys(): MergeKeys {
         return this.#mergeKeys;
+    }
+
+    /** Which readers an edit quotes a text for. */
+    quoting(): Quoting {
+        return this.#quoting;
     }
 }
 

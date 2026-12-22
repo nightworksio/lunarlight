@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/set/folded-block-that-is-the-document-goes-plain",
+  "input": {
+    "text": ">\n  x\n",
+    "path": [],
+    "value": "y"
+  },
+  "expect": {
+    "ok": "y\n"
+  }
+}

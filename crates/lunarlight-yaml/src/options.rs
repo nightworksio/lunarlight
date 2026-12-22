@@ -23,6 +23,7 @@ pub struct Options {
     pub(crate) values: usize,
     pub(crate) tags: bool,
     pub(crate) merge_keys: MergeKeys,
+    pub(crate) quoting: Quoting,
 }
 
 impl Options {
@@ -71,6 +72,16 @@ impl Options {
         Self { merge_keys, ..self }
     }
 
+    /// Which readers a text an [edit](crate::edit) writes is quoted for,
+    /// those of the core schema by default.
+    ///
+    /// It says nothing of how a text is read: with [`Quoting::Yaml11`], `no`
+    /// written plainly is text here still, and an edit writes `'no'`.
+    #[must_use]
+    pub const fn quoting(self, quoting: Quoting) -> Self {
+        Self { quoting, ..self }
+    }
+
     /// With at most `most` values, each alias counted as the value it
     /// names: every scalar, sequence, mapping and key is one.
     ///
@@ -96,6 +107,7 @@ impl Default for Options {
             values: Self::VALUES,
             tags: false,
             merge_keys: MergeKeys::Refused,
+            quoting: Quoting::Core,
         }
     }
 }
@@ -144,6 +156,51 @@ impl MergeKeys {
 // `MergeKeys::nearest`, the one a misspelt name most likely meant.
 lunarlight_named::named!(MergeKeys);
 
+/// Which readers a text an [edit](crate::edit) writes is quoted for, which
+/// [`Options::quoting`] sets.
+///
+/// Many programs still read YAML 1.1, whose types take more words and forms
+/// than the core schema of YAML 1.2: `title: no` is false to one, and
+/// `at: 1:30` ninety. A file such a program reads is edited with
+/// [`Yaml11`](Self::Yaml11), so that a text is the same text to both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Quoting {
+    /// Quoted where the core schema of YAML 1.2 reads anything but text.
+    /// The default.
+    #[default]
+    Core,
+    /// Quoted where YAML 1.1 reads anything but text as well, by the
+    /// definitions of its types at <https://yaml.org/type/>:
+    ///
+    /// - a boolean: `y`, `yes`, `n`, `no`, `on` and `off`, in any case;
+    /// - an integer: `0b101`, `-0x1f`, `1_000`, and `1:30` in base 60;
+    /// - a float: `1_000.5`, `1:30.5`, and any digits and points after a
+    ///   point, `1.2.3` and `.` among them;
+    /// - a date and a time: `2001-12-14`, `2001-12-14 21:59:43.10 -5`;
+    /// - the merge key `<<` and the default value `=`.
+    ///
+    /// Where readers of YAML 1.1 differ on a form, such as `nO`, `01:30`
+    /// or `08_9`, it is quoted: a quoted text is that text to all of them.
+    Yaml11,
+}
+
+impl Quoting {
+    /// Every choice of readers.
+    pub const ALL: [Self; 2] = [Self::Core, Self::Yaml11];
+
+    /// Its name, in `snake_case`, as a vector and every language write it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Core => "core",
+            Self::Yaml11 => "yaml_1_1",
+        }
+    }
+}
+
+// `Quoting::named` and `Quoting::nearest`, as for `MergeKeys`.
+lunarlight_named::named!(Quoting);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -162,6 +219,8 @@ mod tests {
             "a merge key is refused"
         );
         assert_eq!(MergeKeys::default(), MergeKeys::Refused);
+        assert_eq!(options.quoting, Quoting::Core);
+        assert_eq!(Quoting::default(), Quoting::Core);
         assert_eq!(Options::VALUES, 100_000);
         assert_eq!(options, Options::default());
     }
@@ -183,6 +242,9 @@ mod tests {
         assert_eq!((options.values, options.tags), (7, false));
         assert_eq!(options.limits, Limits::default().bytes(10).depth(2));
         assert!(options.tags(true).merge_keys(MergeKeys::Refused).tags);
+        let quoted = options.quoting(Quoting::Yaml11);
+        assert_eq!(quoted.quoting, Quoting::Yaml11);
+        assert_eq!(quoted.quoting(Quoting::Core), options);
     }
 
     #[test]
@@ -195,5 +257,15 @@ mod tests {
         assert_eq!(MergeKeys::named("merged"), None);
         assert_eq!(MergeKeys::nearest("plan"), Some(MergeKeys::Plain));
         assert_eq!(MergeKeys::nearest("refuse"), Some(MergeKeys::Refused));
+    }
+
+    #[test]
+    fn the_readers_quoted_for_are_found_by_name() {
+        assert_eq!(Quoting::ALL.map(Quoting::name), ["core", "yaml_1_1"]);
+        for quoting in Quoting::ALL {
+            assert_eq!(Quoting::named(quoting.name()), Some(quoting));
+        }
+        assert_eq!(Quoting::named("1.1"), None);
+        assert_eq!(Quoting::nearest("yaml_1_2"), Some(Quoting::Yaml11));
     }
 }

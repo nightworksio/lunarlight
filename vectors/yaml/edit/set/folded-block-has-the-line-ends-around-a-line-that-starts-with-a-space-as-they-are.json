@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/folded-block-has-the-line-ends-around-a-line-that-starts-with-a-space-as-they-are",
+  "input": {
+    "text": "a: >\n  x\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "c\n  d\n\ne\nf\n"
+  },
+  "expect": {
+    "ok": "a: >\n  c\n    d\n\n  e\n\n  f\nb: 1\n"
+  }
+}

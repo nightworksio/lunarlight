@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/folded-block-counts-a-leading-space-from-what-holds-it",
+  "input": {
+    "text": "a:\n- >\n    x\n",
+    "path": [
+      "a",
+      "0"
+    ],
+    "value": " c\nd\n"
+  },
+  "expect": {
+    "ok": "a:\n- >4\n     c\n    d\n"
+  }
+}

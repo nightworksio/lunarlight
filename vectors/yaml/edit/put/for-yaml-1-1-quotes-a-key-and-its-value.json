@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/put/for-yaml-1-1-quotes-a-key-and-its-value",
+  "input": {
+    "text": "a: b\n",
+    "path": [
+      "on",
+      "y"
+    ],
+    "value": "off",
+    "quoting": "yaml_1_1"
+  },
+  "expect": {
+    "ok": "a: b\n'on':\n  'y': 'off'\n"
+  }
+}

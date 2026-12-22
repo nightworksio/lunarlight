@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/put/for-the-core-schema-leaves-a-key-of-yaml-1-1-plain",
+  "input": {
+    "text": "a: b\n",
+    "path": [
+      "on"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "a: b\non: 1\n"
+  }
+}

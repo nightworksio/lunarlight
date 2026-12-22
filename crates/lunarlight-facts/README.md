@@ -29,6 +29,11 @@ assert_eq!(found, [(Some("<h1>Cart</h1>\n"), 1), (Some("Pay"), 2)]);
   value that is a parameter says which one. Each has
   its exact bytes, so a source can be edited and everything between two
   facts copied as it stands.
+- `Lookup`, for a caller that looks facts up many times: the call a
+  `Value` is, the literals inside one, and the binding of a name that
+  holds where a call is made, each found without a scan of every fact.
+  `Facts::around` names the declarations around a fact, from the
+  innermost out.
 - One module per parser, each behind a feature of the same name: `php`,
   `rust`, `script` for TypeScript, JavaScript and Vue, and `blade`
   for Laravel's templates, whose PHP the PHP parser reads. A source with

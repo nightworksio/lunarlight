@@ -18,6 +18,7 @@ pub struct Options {
     pub(crate) mdx: bool,
     pub(crate) front_matter: bool,
     pub(crate) tags: Tags,
+    pub(crate) quoting: lunarlight_yaml::Quoting,
     pub(crate) limits: Limits,
 }
 
@@ -82,6 +83,20 @@ impl Options {
         }
     }
 
+    /// With a text that [`FrontMatter::set`](crate::FrontMatter::set)
+    /// writes into YAML front matter quoted for the readers `quoting`
+    /// names, those of the core schema by default.
+    ///
+    /// A site whose generator reads YAML 1.1 takes `title: no` for false.
+    /// With `lunarlight_yaml::Quoting::Yaml11` a title set to `no` is
+    /// written `'no'`, and so is every text that YAML 1.1 reads as a type.
+    /// TOML has one reading, so its front matter is written as it is
+    /// whichever is set.
+    #[must_use]
+    pub const fn yaml_quoting(self, quoting: lunarlight_yaml::Quoting) -> Self {
+        Self { quoting, ..self }
+    }
+
     /// With `limits` in place of the default ones.
     #[must_use]
     pub const fn limits(self, limits: Limits) -> Self {
@@ -89,7 +104,8 @@ impl Options {
     }
 
     /// What YAML front matter is read within: these limits, the values
-    /// `lunarlight-yaml` allows by default, and tags where they are taken.
+    /// `lunarlight-yaml` allows by default, and tags where they are taken;
+    /// and the readers a text is quoted for when it is set.
     pub(crate) fn yaml(&self) -> lunarlight_yaml::Options {
         let limits = lunarlight_yaml::Limits::default()
             .bytes(self.limits.most_bytes())
@@ -97,6 +113,7 @@ impl Options {
         lunarlight_yaml::Options::new()
             .limits(limits)
             .tags(matches!(self.tags, Tags::Taken))
+            .quoting(self.quoting)
     }
 
     /// The parser's options for these.

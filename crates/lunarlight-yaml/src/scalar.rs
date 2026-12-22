@@ -6,6 +6,8 @@
 //! `yes`, `no`, `on`, `off`, `y` and `n` are text, as are `1_000`, `1:30`,
 //! `2001-12-14` and `-0x1f`, whatever YAML 1.1 made of them.
 
+pub(crate) mod yaml11;
+
 /// What a plain scalar is.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Plain {

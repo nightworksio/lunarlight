@@ -107,6 +107,20 @@ namespace Lunarlight\Yaml {
         case Plain = 'plain';
     }
 
+    /** Which readers a text that {@see Edit} writes is quoted for. How a text is read does not change. */
+    enum Quoting: string
+    {
+        /** Quoted where the core schema of YAML 1.2 reads anything but text: the default. */
+        case Core = 'core';
+
+        /**
+         * Quoted where YAML 1.1 reads anything but text as well: a boolean such as `no` and `on`, a
+         * number such as `1_000` and `1:30`, a date such as `2001-12-14`, `<<` and `=`, and what its
+         * readers differ on.
+         */
+        case Yaml11 = 'yaml_1_1';
+    }
+
     /**
      * Why a text was not read, or an edit not made: the reason, the byte and its line, and the bound
      * the text passed. It never quotes the text. Only the extension makes one. Where the extension
@@ -186,8 +200,8 @@ namespace Lunarlight\Yaml {
 
     /**
      * What a text is read within: its {@see Limits}, how many values, each alias counted as the
-     * value it names, whether a tagged scalar is read, and what a plain `<<` key is. Each method
-     * answers new options.
+     * value it names, whether a tagged scalar is read, and what a plain `<<` key is; and which
+     * readers {@see Edit} quotes a text for. Each method answers new options.
      */
     final class Options
     {
@@ -206,7 +220,13 @@ namespace Lunarlight\Yaml {
         /** What a plain `<<` key is read as. */
         public readonly MergeKeys $mergeKeys;
 
-        /** The reader's own options: its limits, {@see Options::VALUES} values, no tag, `<<` refused. */
+        /** Which readers {@see Edit} quotes a text for. */
+        public readonly Quoting $quoting;
+
+        /**
+         * The reader's own options: its limits, {@see Options::VALUES} values, no tag, `<<` refused,
+         * and a text quoted for the core schema.
+         */
         public function __construct() {}
 
         /** The same options, with `limits` in place of these. */
@@ -227,6 +247,9 @@ namespace Lunarlight\Yaml {
 
         /** The same options, reading a plain `<<` key as `keys` says. */
         public function mergeKeys(MergeKeys $keys): self {}
+
+        /** The same options, {@see Edit} quoting a text for the readers `quoting` says. */
+        public function quoting(Quoting $quoting): self {}
     }
 
     /** YAML read as the crate reads it. Its methods are static, and nothing makes one. */
@@ -266,7 +289,8 @@ namespace Lunarlight\Yaml {
 
         /**
          * `text` with the scalar `path` names written as `value`, in the style the old one was written
-         * in where that style holds it.
+         * in where that style holds it, a block after `|` or `>` among them. A string is quoted where
+         * the readers {@see Options::$quoting} names would read it as anything else.
          *
          * @param list<string> $path
          * @throws YamlError whatever {@see Yaml::read()} refuses the text for; `no_path` where a key or

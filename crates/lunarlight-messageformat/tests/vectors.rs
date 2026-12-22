@@ -8,7 +8,7 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_locale::Tag;
-    use lunarlight_messageformat::placeholder::{self, Placeholder, PlaceholderKind, Style};
+    use lunarlight_messageformat::placeholder::{self, Mark, Placeholder, PlaceholderKind, Style};
     use lunarlight_messageformat::{
         Arguments, Call, Category, Direction, Finding, FormFinding, Formatted, FormattedPart,
         Formatter, FunctionErrorKind, Input, Message, MessageError, MessageFunction, Number,
@@ -473,6 +473,38 @@ mod runner {
         )
     }
 
+    /// The marks of a text read leniently: a placeholder is its place, the
+    /// syntax that reads it, and what that reads, and a tag its place,
+    /// `tag`, its kind and its name.
+    fn marks(text: &str) -> Value {
+        let found = placeholder::lenient(text)
+            .into_iter()
+            .map(|mark| match mark {
+                Mark::Placeholder { style, placeholder } => {
+                    let [kind, value] = refers(&placeholder.kind);
+                    let Span { start, end } = placeholder.span;
+                    json!([
+                        start,
+                        end,
+                        style.name(),
+                        kind,
+                        value,
+                        placeholder.format,
+                        placeholder.conversion
+                    ])
+                }
+                Mark::Tag(tag) => json!([
+                    tag.span.start,
+                    tag.span.end,
+                    "tag",
+                    tag.kind.name(),
+                    tag.name
+                ]),
+                other => panic!("{other:?} has no answer yet"),
+            });
+        found.collect()
+    }
+
     /// What is wrong with a translation's placeholders, each its kind, what
     /// it refers to and its place.
     fn mismatches(style: Style, source: &str, translation: &str) -> Value {
@@ -533,6 +565,7 @@ mod runner {
             "plural_categories" => plural_categories(given),
             "plural_samples" => plural_samples(given),
             "placeholders" => texts(given, |text| placeholders(style(), text)),
+            "placeholder_lenient" => texts(given, marks),
             "placeholder_compare" => each(given, |source, translations| {
                 texts(translations, |translation| {
                     mismatches(style(), source, translation)

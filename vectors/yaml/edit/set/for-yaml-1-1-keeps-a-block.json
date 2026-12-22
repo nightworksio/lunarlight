@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/for-yaml-1-1-keeps-a-block",
+  "input": {
+    "text": "a: >\n  x\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "no",
+    "quoting": "yaml_1_1"
+  },
+  "expect": {
+    "ok": "a: >-\n  no\nb: 1\n"
+  }
+}

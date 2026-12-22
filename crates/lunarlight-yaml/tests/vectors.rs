@@ -2,12 +2,13 @@
 //!
 //! # The shape of a vector
 //!
-//! `input` is `{ "text", "limits", "tags", "merge_keys" }`. `limits` is `{
-//! "bytes", "depth", "values" }` and may be left out, and then the default
-//! limits hold. `tags`, `false` where it is left out, says whether a tagged
-//! scalar is read. `merge_keys`, `refused` where it is left out, is the name
-//! of the `MergeKeys` a plain `<<` key is read by. A vector's case says what
-//! is asked of the text.
+//! `input` is `{ "text", "limits", "tags", "merge_keys", "quoting" }`.
+//! `limits` is `{ "bytes", "depth", "values" }` and may be left out, and
+//! then the default limits hold. `tags`, `false` where it is left out, says
+//! whether a tagged scalar is read. `merge_keys`, `refused` where it is left
+//! out, is the name of the `MergeKeys` a plain `<<` key is read by, and
+//! `quoting`, `core` where it is left out, that of the `Quoting` an edit
+//! writes a text by. A vector's case says what is asked of the text.
 //!
 //! - `read/…`: the one document of the text. `expect` is `{ "ok": <value>
 //!   }`, or the kind of the error.
@@ -56,7 +57,7 @@ mod runner {
     use lunarlight_testkit::vectors::Vector;
     use lunarlight_yaml::edit::{self, Scalar};
     use lunarlight_yaml::{
-        Document, Error, Limits, MergeKeys, Node, Options, Style, Value, read, read_all,
+        Document, Error, Limits, MergeKeys, Node, Options, Quoting, Style, Value, read, read_all,
     };
     use serde::Deserialize;
     use serde_json::{Map, Value as Json, json};
@@ -75,6 +76,8 @@ mod runner {
         tags: bool,
         /// The name of what a plain `<<` key is read as.
         merge_keys: Option<String>,
+        /// The name of the readers an edit quotes a text for.
+        quoting: Option<String>,
         /// The value an edit writes, which may be `null`.
         #[serde(default)]
         value: Json,
@@ -105,6 +108,9 @@ mod runner {
                             MergeKeys::named(name).expect("`merge_keys` names a way to read one")
                         }),
                 )
+                .quoting(self.quoting.as_deref().map_or(Quoting::Core, |name| {
+                    Quoting::named(name).expect("`quoting` names readers to quote for")
+                }))
         }
     }
 
