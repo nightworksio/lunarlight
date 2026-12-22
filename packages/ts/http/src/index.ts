@@ -8,8 +8,8 @@
 // target held to its normal form; cookies read and written, and kept in a jar by origin or by host;
 // a JSON call sent and read; an idempotency key made, carried and read, and a UUID's text; how a
 // request went unanswered; a media type read; whether a text is a token of RFC 9110; percent-
-// encoding written and read; a form's fields read within bounds; a listing read back by a poll to
-// where the poll before stopped; byte ranges read, written and answered; the client a request came
+// encoding written and read; a form's fields read within bounds, and a form posted in parts; a
+// listing read back by a poll to where the poll before stopped; byte ranges read, written and answered; the client a request came
 // from as the proxies a server trusts name it, and the headers a proxy drops; a request held to
 // where a local API listens; a conversation with a service held as values, which sends nothing
 // itself; and a session with a service, carried on each request of one and opened again where it is
@@ -111,6 +111,22 @@ export {
 } from './percent.ts';
 export { type After, Cursor, Polled, ReadBack, Stamped, Validators } from './poll.ts';
 export { Listening, NotHere, type NotHereKind } from './local.ts';
+export {
+    BOUNDARY_BYTES,
+    Boundary,
+    FormPart,
+    MULTIPART_BYTES,
+    MULTIPART_HEADER_BYTES,
+    MULTIPART_NAME_BYTES,
+    MULTIPART_PART_BYTES,
+    MULTIPART_PARTS,
+    MULTIPART_TYPE,
+    Multipart,
+    MultipartError,
+    type MultipartKind,
+    MultipartLimits,
+    safeName,
+} from './multipart.ts';
 export {
     HANDED,
     type Reader,

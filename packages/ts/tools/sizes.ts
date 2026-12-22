@@ -225,8 +225,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // proxy drops; the addresses and ranges are `ip`'s. Raised for a local API's guard, which holds
     // a request's `Host` and `Origin` to where it listens, and for a session carried on each request
     // of a flow and opened again where one is refused for it. Raised for the GraphQL endpoint beside
-    // a REST API, and a form's fields read within bounds, each value a secret.
-    http: 23_600,
+    // a REST API, and a form's fields read within bounds, each value a secret. Raised for a form
+    // posted in parts, read within its limits and refused by its kind, its byte and its part.
+    http: 26_000,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the

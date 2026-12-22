@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/http/date/`, `mail-date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `refusal/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `form/`, `poll/read/`, `proxy/`, `range/`, `local/`, `session/` and `token/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `refusal/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `form/`, `multipart/`, `poll/read/`, `proxy/`, `range/`, `local/`, `session/` and `token/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
@@ -19,6 +19,7 @@ import {
 } from '../../tools/vectors.ts';
 
 import { cookie } from './answer-cookie.ts';
+import { multipart } from './answer-multipart.ts';
 import {
     type After,
     Cursor,
@@ -53,6 +54,7 @@ import {
     Listening,
     MediaType,
     type MediaReading,
+    MultipartError,
     type Member,
     type Parameters,
     PercentError,
@@ -111,9 +113,13 @@ import {
 
 /**
  * The places a refusal names beside its kind: the byte of a credential's, a header's or a range's
- * fault, or the origin a next page is at where it is at one.
+ * fault, the byte of a body a form in parts is refused at and the part where it is in one, or the
+ * origin a next page is at where it is at one.
  */
 export function places(error: unknown): Readonly<Record<string, unknown>> {
+    if (error instanceof MultipartError) {
+        return error.part === undefined ? { at: error.at } : { at: error.at, part: error.part };
+    }
     if (error instanceof NextPageError) {
         return error.origin === undefined ? {} : { origin: error.origin };
     }
@@ -135,6 +141,9 @@ export function answer(input: Fields): unknown {
     }
     if (typeof input['case'] === 'string' && input['case'].startsWith('form/')) {
         return form(input, input['case']);
+    }
+    if (typeof input['case'] === 'string' && input['case'].startsWith('multipart/')) {
+        return multipart(input, input['case']);
     }
     if (typeof input['case'] === 'string' && input['case'].startsWith('call/unsendable/')) {
         return unsendableCall(input);

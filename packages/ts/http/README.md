@@ -20,6 +20,8 @@ HTTP read as the Rust crate `lunarlight-http` reads it:
 - an idempotency key made, carried and read, and a UUID's text;
 - how a request went unanswered;
 - a media type read, and whether a text is a token of RFC 9110;
+- a form posted in parts, `multipart/form-data`, read within bounds, a
+  file's name held as a stranger's text;
 - percent-encoding written and read, and a `Form`'s fields read within
   bounds;
 - a listing read back by a poll to where the poll before stopped;
