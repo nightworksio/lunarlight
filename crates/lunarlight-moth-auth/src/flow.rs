@@ -12,33 +12,30 @@
 use std::time::Duration;
 
 use http::HeaderMap;
-use lunarlight_clock::{Clock, whole_second, whole_seconds};
+use lunarlight_clock::Clock;
 use lunarlight_http::SetCookie;
 use lunarlight_json::New;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Kv, Versionstamp};
-use lunarlight_token::Token;
 
 use crate::cookie::{Jar, Presented};
-use crate::kept::{self, Place, Record};
+use crate::kept;
+use crate::link::Link;
 use crate::refused::{AuthRefusal, stored};
-
-/// The member of a flow's record that holds the second it ends at.
-const EXPIRES: &str = "expires";
 
 /// How long a sign-in or a ceremony lasts unless the application says:
 /// long enough to type a password and answer a second factor at the
 /// provider, and short enough that a flow left open is soon of no use.
 pub const FLOW_LASTS: Duration = Duration::from_mins(10);
 
-/// One kind of flow: the cookie that names it in the browser, how long it
-/// lasts, and where it is kept.
+/// One kind of flow: the cookie that names it in the browser, and the
+/// token the cookie carries, which says how long it lasts and where it
+/// is kept.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Flow {
     jar: Jar,
-    lasts: Duration,
-    place: Place,
+    link: Link,
 }
 
 /// A flow read back and left in place, to be written again or taken: a
@@ -62,10 +59,10 @@ impl Flow {
     /// The flow whose cookie is `cookie`, kept as `kind` below `auth`,
     /// lasting [`FLOW_LASTS`].
     pub(crate) fn new(cookie: &'static str, kind: &'static str) -> Self {
+        let link = Link::new(kind, FLOW_LASTS);
         Self {
             jar: Jar::fixed(cookie),
-            lasts: FLOW_LASTS,
-            place: Place::new(crate::PREFIX, kind),
+            link: link.refusing(AuthRefusal::NoFlow, AuthRefusal::FlowExpired),
         }
     }
 
@@ -83,15 +80,17 @@ impl Flow {
     }
 
     /// It, lasting `lasts`.
-    pub(crate) const fn lasts(mut self, lasts: Duration) -> Self {
-        self.lasts = lasts;
-        self
+    pub(crate) fn lasts(self, lasts: Duration) -> Self {
+        Self {
+            link: self.link.lasting(lasts),
+            ..self
+        }
     }
 
     /// It, kept below `prefix`.
     pub(crate) fn prefix(self, prefix: &str) -> Self {
         Self {
-            place: self.place.below(prefix),
+            link: self.link.prefix(prefix),
             ..self
         }
     }
@@ -118,15 +117,9 @@ impl Flow {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let lasts = lasts.unwrap_or(self.lasts);
-        let id = Token::random(random).map_err(|_| AuthRefusal::Unrandom)?;
-        let expires = whole_second(clock.now())
-            .saturating_add(whole_seconds(lasts))
-            .to_string();
-        let mut members: Vec<(&str, New<'_>)> = members;
-        members.push((EXPIRES, New::Number(&expires)));
-        let record = New::Object(members).compact();
-        kept::put(kv, &self.place.of_token(id.expose()), record).await?;
+        let lasts = lasts.unwrap_or(self.link.lasts());
+        let issued = self.link.issue_for(kv, random, clock, members, lasts);
+        let id = issued.await?;
         self.jar
             .issued(Secret::new(id.expose().to_owned()), lasts, "flow's cookie")
     }
@@ -151,11 +144,7 @@ impl Flow {
         C: Clock + ?Sized,
     {
         let key = self.named(headers)?;
-        let taken = kept::take(kv, &key).await?.ok_or(AuthRefusal::NoFlow)?;
-        let record: Secret<String> =
-            Secret::new(String::from_utf8(taken).map_err(|_| AuthRefusal::NoFlow)?);
-        Self::standing(record.expose(), clock)?;
-        Ok(record)
+        self.link.take_at(kv, clock, &key).await
     }
 
     /// The flow the browser's `headers` name, read and left in place.
@@ -175,10 +164,10 @@ impl Flow {
         C: Clock + ?Sized,
     {
         let key = self.named(headers)?;
-        let stamped = kept::read(kv, &key).await?.ok_or(AuthRefusal::NoFlow)?;
-        let record: Secret<String> =
-            Secret::new(String::from_utf8(stamped.value).map_err(|_| AuthRefusal::NoFlow)?);
-        if let Err(refused) = Self::standing(record.expose(), clock) {
+        let read = kept::read(kv, &key).await?;
+        let stamped = read.ok_or_else(|| self.link.missing())?;
+        let record = self.link.read(stamped.value)?;
+        if let Err(refused) = self.link.standing(record.expose(), clock) {
             kept::remove(kv, &key).await?;
             return Err(refused);
         }
@@ -202,13 +191,8 @@ impl Flow {
         held: Held,
         members: Vec<(&str, New<'_>)>,
     ) -> Result<Option<Held>, AuthRefusal> {
-        let expires = Record::read(held.record())
-            .and_then(|record| record.number(EXPIRES))
-            .ok_or(AuthRefusal::NoFlow)?
-            .to_string();
-        let mut members: Vec<(&str, New<'_>)> = members;
-        members.push((EXPIRES, New::Number(&expires)));
-        let record = New::Object(members).compact();
+        let expires = Link::ends(held.record()).ok_or(AuthRefusal::NoFlow)?;
+        let record = Link::ending(members, expires);
         let written = kv
             .set_if(&held.key, record.clone().into_bytes(), Some(held.stamp))
             .await
@@ -252,21 +236,9 @@ impl Flow {
     /// The key of the flow `headers` name by its cookie.
     fn named(&self, headers: &HeaderMap) -> Result<Vec<String>, AuthRefusal> {
         match self.jar.presented(headers) {
-            Presented::One(id) => Ok(self.place.of_token(id.expose())),
+            Presented::One(id) => Ok(self.link.key(id.expose())),
             Presented::Absent | Presented::Many => Err(AuthRefusal::NoFlow),
         }
-    }
-
-    /// Whether the flow `record` holds still stands at the time `clock`
-    /// reads.
-    fn standing<C: Clock + ?Sized>(record: &str, clock: &C) -> Result<(), AuthRefusal> {
-        let expires = Record::read(record)
-            .and_then(|record| record.number(EXPIRES))
-            .ok_or(AuthRefusal::NoFlow)?;
-        if whole_second(clock.now()) >= expires {
-            return Err(AuthRefusal::FlowExpired);
-        }
-        Ok(())
     }
 }
 

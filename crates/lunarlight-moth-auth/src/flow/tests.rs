@@ -2,6 +2,7 @@ use lunarlight_store::Kv;
 use lunarlight_testkit::FakeRandom;
 
 use super::*;
+use crate::kept::Place;
 use crate::testing::{Ports, carrying, headers, run, written};
 
 fn flow() -> Flow {

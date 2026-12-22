@@ -128,6 +128,7 @@ mod csrf;
 mod device;
 mod flow;
 mod kept;
+mod link;
 mod passkey;
 mod password;
 #[cfg(feature = "problem")]

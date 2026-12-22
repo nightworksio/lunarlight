@@ -29,15 +29,14 @@ use lunarlight_store::{FailedKind, Kv, Limit, Limiter, Rate, RecordError};
 use lunarlight_token::Hash;
 
 use crate::kept::Record;
+use crate::link::Link;
 use crate::refused::{AuthRefusal, stored};
 use crate::session::{Session, Sessions, Started};
 
 mod account;
-mod link;
 mod notice;
 
 pub use account::{Account, Accounts, DynAccounts, Unkept};
-use link::Link;
 pub use notice::{DynSender, Notice, Recorded, Sender, Unsent};
 
 /// The most bytes of an address: the longest path a mail is sent to (RFC
