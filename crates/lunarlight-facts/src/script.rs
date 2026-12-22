@@ -28,14 +28,14 @@ mod vue;
 use std::ops::Range;
 
 use oxc_allocator::Allocator;
-use oxc_ast::ast::Program;
+use oxc_ast::ast::{CommentKind, Program};
 use oxc_ast_visit::Visit;
 use oxc_parser::{ParseOptions, Parser, ParserReturn};
 use oxc_span::{SourceType, Span};
 
 use crate::place::Place;
 use crate::scope::Scopes;
-use crate::{DeclarationKind, Error, Facts, Lines, Location, Text};
+use crate::{CommentKind as Kept, DeclarationKind, Error, Facts, Lines, Location, Text};
 
 pub use self::blocks::{Block, blocks};
 /// The syntax tree, for a caller of [`read_with`] to name its types. Another
@@ -140,7 +140,24 @@ pub fn read_with(
             reader.script(start..source.len(), dialect.kind());
         }
     }
+    reader.facts.place_comments();
     reader.facts
+}
+
+/// What the comment `whole` of the parser's `kind` is, and the marks
+/// around its text. A comment of HTML is one to the end of its line in a
+/// script. One that documents opens with two stars and no more, as `JSDoc`
+/// reads it.
+pub(crate) fn kept(kind: CommentKind, whole: &str) -> (Kept, (&'static str, &'static str)) {
+    match kind {
+        CommentKind::Line => (Kept::Line, ("//", "")),
+        CommentKind::HtmlOpen => (Kept::Line, ("<!--", "")),
+        CommentKind::HtmlClose => (Kept::Line, ("-->", "")),
+        _ if whole.starts_with("/**") && !whole.starts_with("/***") && whole != "/**/" => {
+            (Kept::Doc, ("/**", "*/"))
+        }
+        _ => (Kept::Block, ("/*", "*/")),
+    }
 }
 
 /// The code of a source that nests too deep.
@@ -189,6 +206,7 @@ impl Reader<'_, '_> {
         if read {
             (self.more)(&program, bytes.start);
             self.visit_program(&program);
+            self.comments(&program);
         }
         let wrong = diagnostics.iter().map(|error| {
             let place = error.labels.first();
@@ -225,6 +243,17 @@ impl Reader<'_, '_> {
                     .lines
                     .locate(base.saturating_add(at)..base.saturating_add(at)),
             }),
+        }
+    }
+
+    /// Keeps the comments of `program`, a part read from the base.
+    fn comments(&mut self, program: &Program<'_>) {
+        for comment in &program.comments {
+            let at = self.at(comment.span);
+            let source = self.source;
+            let whole = at.text(source).unwrap_or_default();
+            let (kind, marks) = kept(comment.kind, whole);
+            self.facts.comment(kind, whole, marks, at);
         }
     }
 

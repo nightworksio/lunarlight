@@ -14,7 +14,7 @@ use oxc_span::SourceType;
 use super::element::quoted;
 use super::{Dialect, Reader, SYNTAX};
 use crate::place::Place;
-use crate::{Argument, CallKind, Error, Kind, Position, Value};
+use crate::{Argument, CallKind, CommentKind, Error, Kind, Position, Value};
 
 /// The code of a block in a language that is not read.
 const LANGUAGE: &str = "unknown-language";
@@ -45,13 +45,16 @@ impl<'source> Reader<'source, '_> {
     pub(super) fn component(&mut self) {
         let mut at = 0;
         while let Some(open) = self.next(at, "<") {
-            at = if self.follows(open, "<!--") {
-                self.after(open, "-->")
+            let end = if self.follows(open, "<!--") {
+                self.markup(open)
             } else if let Some(tag) = self.tag(open) {
                 self.block(&tag)
             } else {
-                open.saturating_add(1)
+                open
             };
+            // A comment and a block end past their `<`. The walk steps past
+            // it whatever one answers, so it ends.
+            at = end.max(open.saturating_add(1));
         }
     }
 
@@ -115,7 +118,7 @@ impl<'source> Reader<'source, '_> {
                 }
             } else if self.follows(next, "<!--") {
                 self.shown(text, next);
-                self.after(next, "-->")
+                self.markup(next)
             } else if self.follows(next, "</") {
                 self.shown(text, next);
                 if self.follows(next, "</template") {
@@ -137,6 +140,9 @@ impl<'source> Reader<'source, '_> {
                 at = next.saturating_add(1);
                 continue;
             };
+            // Each of them ends past its mark. The walk steps past it
+            // whatever one answers, so it ends.
+            let end = end.max(next.saturating_add(1));
             (at, text) = (end, end);
         }
         self.shown(text, self.source.len());
@@ -236,7 +242,11 @@ impl<'source> Reader<'source, '_> {
             Ok(expression) => {
                 self.base = bytes.start;
                 self.expression(&expression, place);
-                self.value(&expression)
+                let value = self.value(&expression);
+                if source.contains('/') {
+                    self.expression_comments(source, before);
+                }
+                value
             }
             Err(_) if handler => {
                 self.script(bytes, SourceType::ts());
@@ -251,6 +261,18 @@ impl<'source> Reader<'source, '_> {
                 nothing
             }
         }
+    }
+
+    /// Keeps the comments of an expression whose `source` follows the byte
+    /// `before`. An expression is read without them, so it is read again
+    /// as a program, which keeps them: between parentheses, the last on a
+    /// line of its own so that a line comment ends before it.
+    fn expression_comments(&mut self, source: &str, before: usize) {
+        let held = format!("({source}\n)");
+        let arena = Allocator::default();
+        let parsed = Parser::new(&arena, &held, SourceType::ts()).parse();
+        self.base = before;
+        self.comments(&parsed.program);
     }
 
     /// The opening tag at `open`, if one is there. One that is never closed
@@ -304,6 +326,17 @@ impl<'source> Reader<'source, '_> {
             Some(at) => at.saturating_add(text.len()),
             None => self.unclosed(start),
         }
+    }
+
+    /// Keeps the comment of markup at `open`, and answers the byte after it.
+    /// One that is never closed runs to the end of the source.
+    fn markup(&mut self, open: usize) -> usize {
+        let end = self.after(open, "-->");
+        let whole = self.source.get(open..end).unwrap_or_default();
+        let at = self.lines.locate(open..end);
+        self.facts
+            .comment(CommentKind::Markup, whole, ("<!--", "-->"), at);
+        end
     }
 
     /// Keeps that what starts at `start` does not end, and answers the end of

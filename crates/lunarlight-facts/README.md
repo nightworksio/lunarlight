@@ -25,10 +25,10 @@ assert_eq!(found, [(Some("<h1>Cart</h1>\n"), 1), (Some("Pay"), 2)]);
 
 - `Facts`: declarations with the parameters of each function, calls,
   attributes, string literals with what they are there for, what is
-  returned and thrown, the names that are given values, and imports. A
-  value that is a parameter says which one. Each has
-  its exact bytes, so a source can be edited and everything between two
-  facts copied as it stands.
+  returned and thrown, the names that are given values, imports, and
+  comments with the declaration each is in. A value that is a parameter
+  says which one. Each has its exact bytes, so a source can be edited
+  and everything between two facts copied as it stands.
 - `Lookup`, for a caller that looks facts up many times: the call a
   `Value` is, the literals inside one, and the binding of a name that
   holds where a call is made, each found without a scan of every fact.
