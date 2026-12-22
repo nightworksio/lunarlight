@@ -32,8 +32,10 @@ fn a_stream_of_events_is_written_as_its_media_type_of_each_event_s_type_and_read
     assert_eq!(read.operations(), streaming().operations());
     assert_eq!(read.openapi("Notes", "1.0.0"), written);
     let mut inline = streaming_json();
-    inline["paths"]["/notes/events"]["get"]["responses"]["200"]["content"]["text/event-stream"]["schema"] =
-        serde_json::json!({ "type": "object" });
+    inline["paths"]["/notes/events"]["get"]["responses"]["200"]["content"]["text/event-stream"]["schema"] = serde_json::json!({
+        "type": "object",
+        "properties": { "note": { "$ref": "#/components/schemas/Note" } }
+    });
     let read = Contract::read(&inline.to_string()).unwrap();
     let success = &read.operations()[0].successes()[0];
     assert_eq!(
