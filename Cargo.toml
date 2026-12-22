@@ -144,6 +144,7 @@ lunarlight-store-sqlite-dialect = { path = "crates/lunarlight-store-sqlite-diale
 lunarlight-tar = { path = "crates/lunarlight-tar" }
 lunarlight-testkit = { path = "crates/lunarlight-testkit", default-features = false, features = ["store"] }
 lunarlight-token = { path = "crates/lunarlight-token" }
+lunarlight-toml = { path = "crates/lunarlight-toml" }
 lunarlight-trace = { path = "crates/lunarlight-trace" }
 lunarlight-trace-grpc = { path = "crates/lunarlight-trace-grpc" }
 lunarlight-translate = { path = "crates/lunarlight-translate" }
