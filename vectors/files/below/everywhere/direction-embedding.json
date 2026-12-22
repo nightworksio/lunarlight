@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/everywhere/direction-embedding",
+  "input": {
+    "path": "a\u202ab",
+    "names": "everywhere"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

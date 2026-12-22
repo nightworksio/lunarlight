@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/everywhere/trailing-dot",
+  "input": {
+    "path": "a/b.",
+    "names": "everywhere"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

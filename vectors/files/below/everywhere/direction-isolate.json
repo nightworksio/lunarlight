@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/everywhere/direction-isolate",
+  "input": {
+    "path": "a\u2066b",
+    "names": "everywhere"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

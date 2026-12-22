@@ -1,0 +1,16 @@
+{
+  "component": "files",
+  "case": "below/everywhere/direction-mark",
+  "input": {
+    "path": "\u200f\u05e9\u05dc\u05d5\u05dd",
+    "names": "everywhere"
+  },
+  "expect": {
+    "ok": {
+      "path": "\u200f\u05e9\u05dc\u05d5\u05dd",
+      "segments": [
+        "\u200f\u05e9\u05dc\u05d5\u05dd"
+      ]
+    }
+  }
+}

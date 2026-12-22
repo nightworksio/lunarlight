@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/everywhere/stream",
+  "input": {
+    "path": "a/file.txt:stream",
+    "names": "everywhere"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/everywhere/direction-override",
+  "input": {
+    "path": "photo\u202egpj.exe",
+    "names": "everywhere"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

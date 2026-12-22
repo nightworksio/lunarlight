@@ -1,0 +1,16 @@
+{
+  "component": "files",
+  "case": "below/everywhere/no-break-space-last",
+  "input": {
+    "path": "a\u00a0",
+    "names": "everywhere"
+  },
+  "expect": {
+    "ok": {
+      "path": "a\u00a0",
+      "segments": [
+        "a\u00a0"
+      ]
+    }
+  }
+}

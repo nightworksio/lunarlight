@@ -1,0 +1,16 @@
+{
+  "component": "files",
+  "case": "below/everywhere/accent-after-its-letter",
+  "input": {
+    "path": "cafe\u0301",
+    "names": "everywhere"
+  },
+  "expect": {
+    "ok": {
+      "path": "cafe\u0301",
+      "segments": [
+        "cafe\u0301"
+      ]
+    }
+  }
+}

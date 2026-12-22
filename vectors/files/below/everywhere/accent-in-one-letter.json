@@ -1,0 +1,16 @@
+{
+  "component": "files",
+  "case": "below/everywhere/accent-in-one-letter",
+  "input": {
+    "path": "caf\u00e9",
+    "names": "everywhere"
+  },
+  "expect": {
+    "ok": {
+      "path": "caf\u00e9",
+      "segments": [
+        "caf\u00e9"
+      ]
+    }
+  }
+}

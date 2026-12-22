@@ -1,0 +1,16 @@
+{
+  "component": "files",
+  "case": "below/everywhere/looks-like-a-device",
+  "input": {
+    "path": "\uff23\uff2f\uff2e",
+    "names": "everywhere"
+  },
+  "expect": {
+    "ok": {
+      "path": "\uff23\uff2f\uff2e",
+      "segments": [
+        "\uff23\uff2f\uff2e"
+      ]
+    }
+  }
+}

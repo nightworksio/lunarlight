@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/everywhere/control-above-ascii",
+  "input": {
+    "path": "a\u0085b",
+    "names": "everywhere"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/everywhere/colon",
+  "input": {
+    "path": "a/b:c",
+    "names": "everywhere"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "files",
+  "case": "below/everywhere/looks-like-a-colon",
+  "input": {
+    "path": "a\uff1ab",
+    "names": "everywhere"
+  },
+  "expect": {
+    "ok": {
+      "path": "a\uff1ab",
+      "segments": [
+        "a\uff1ab"
+      ]
+    }
+  }
+}

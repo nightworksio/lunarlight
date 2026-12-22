@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/everywhere/paragraph-separator",
+  "input": {
+    "path": "a\u2029b",
+    "names": "everywhere"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

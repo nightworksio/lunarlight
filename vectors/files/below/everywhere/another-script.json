@@ -1,0 +1,17 @@
+{
+  "component": "files",
+  "case": "below/everywhere/another-script",
+  "input": {
+    "path": "café/日本語.txt",
+    "names": "everywhere"
+  },
+  "expect": {
+    "ok": {
+      "path": "café/日本語.txt",
+      "segments": [
+        "café",
+        "日本語.txt"
+      ]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/everywhere/device-with-extension",
+  "input": {
+    "path": "nul.tar.gz",
+    "names": "everywhere"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

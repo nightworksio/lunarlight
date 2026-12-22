@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/everywhere/drive",
+  "input": {
+    "path": "C:/x",
+    "names": "everywhere"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

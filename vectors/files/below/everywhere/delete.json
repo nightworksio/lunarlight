@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/everywhere/delete",
+  "input": {
+    "path": "a\u007fb",
+    "names": "everywhere"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

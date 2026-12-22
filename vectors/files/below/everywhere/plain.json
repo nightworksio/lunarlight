@@ -1,0 +1,17 @@
+{
+  "component": "files",
+  "case": "below/everywhere/plain",
+  "input": {
+    "path": "notes/kept.json",
+    "names": "everywhere"
+  },
+  "expect": {
+    "ok": {
+      "path": "notes/kept.json",
+      "segments": [
+        "notes",
+        "kept.json"
+      ]
+    }
+  }
+}

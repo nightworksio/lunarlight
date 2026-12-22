@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/everywhere/device-numbered-superscript",
+  "input": {
+    "path": "COM\u00b9",
+    "names": "everywhere"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}
