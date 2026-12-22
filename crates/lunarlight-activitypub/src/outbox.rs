@@ -135,7 +135,7 @@ pub enum Outcome {
     /// the wait it names where it names one.
     Later {
         /// The wait its `Retry-After` names.
-        after: Option<Duration>,
+        retry_after: Option<Duration>,
     },
     /// It refused the activity, and delivering it again changes nothing.
     Refused {
@@ -153,7 +153,7 @@ pub fn outcome(response: &Response) -> Outcome {
         _ if response.succeeded() => Outcome::Delivered,
         status::GONE => Outcome::Gone,
         408 | 425 | 429 | 500..=599 => Outcome::Later {
-            after: response.retry_after(),
+            retry_after: response.retry_after(),
         },
         status => Outcome::Refused { status },
     }
