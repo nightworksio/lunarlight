@@ -13,6 +13,9 @@
  * - {@link texts} reads many files, each a {@link FileAt} a reference, in one query of
  *   {@link MOST_TEXTS} at most, as a {@link ReadingTexts} flow, which finds the bytes of each the
  *   answer holds whole as text, and none of any other, for the caller to read through REST.
+ * - {@link commitFilesGraphed} writes a change of files on a GitHub branch as one commit in two
+ *   requests, as a {@link CommittingGraphed} flow: a query of the head and each file at it, and a
+ *   mutation that moves the branch from that head alone.
  * - {@link batch} asks several repositories, each a {@link Member}, for their newest releases and,
  *   on GitHub, tags in one query, in {@link Fields} light or full, and finds each {@link Watched}
  *   or none, a query held to the {@link GRAPHQL_MOST_NODES} GitHub answers.
@@ -38,4 +41,5 @@ export {
     graphqlFirst,
     graphqlMutation,
 } from './query.ts';
+export { CommittingGraphed, commitFilesGraphed } from './commit.ts';
 export { FileAt, MOST_TEXTS, ReadingTexts, texts } from './texts.ts';

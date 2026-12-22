@@ -8,7 +8,7 @@ import type { Flow, Listed, Release, Repository } from '@nightworksio/lunarlight
 
 import { fields, list, number, text } from '../../tools/vectors.ts';
 import type { Answer } from '../../tools/vectors.ts';
-import { answerWith } from '../../forge/test/answer.ts';
+import { answerWith, changing } from '../../forge/test/answer.ts';
 import { writing } from '../../forge/test/extra/core.ts';
 import { time } from '../../forge/test/item.ts';
 import { restWritten } from '../../forge/test/rest.ts';
@@ -21,6 +21,7 @@ import {
     type Watched,
     FileAt,
     batch,
+    commitFilesGraphed,
     connection,
     graphql,
     graphqlMutation,
@@ -149,6 +150,10 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             return connect(asked, value);
         case 'batch':
             return batched(asked, value);
+        case 'commit_files_graphed':
+            return writing(commitFilesGraphed(asked, ...changing(value)), (found) => ({
+                commit: found.commit(),
+            }));
         case 'texts': {
             const files = list(value).map((asking) => {
                 const file = fields(asking, ['reference', 'path']);
