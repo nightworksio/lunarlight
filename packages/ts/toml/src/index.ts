@@ -12,6 +12,9 @@
  *   boolean, a list, or a table, written as a section of its own or in braces.
  * - {@link quoted} writes any text as a TOML basic string, on one line between double quotes, and
  *   {@link bare} reads a word written without quotes as the boolean or the integer it holds.
+ * - {@link spelt} says what a word written without quotes is where it is spelt as TOML spells one,
+ *   a {@link Spelt}: a boolean, an integer, a float, a date or a time. `Toml.spelling` holds every
+ *   such value of a file to it, which reading leaves to the program the file is for.
  * - `TomlError.refused` reads a TOML reader's refusal of a program's own settings into the line,
  *   the column and the key path of the setting it is at, and its message into a {@link Reason};
  *   `TomlError.setting` goes the other way, for a setting the program refuses by a check of its
@@ -25,5 +28,6 @@ export { type Kind, type Name, TomlError } from './error.ts';
 export { Toml } from './file.ts';
 export { type Bounds, BYTES, LINES, Limits } from './limits.ts';
 export type { TomlReason as Reason } from './place.ts';
+export { type Spelt, spelt } from './spelt.ts';
 export { quoted, type TomlKind as ValueKind, TomlValue as Value } from './value.ts';
 export { bare } from './walk.ts';
