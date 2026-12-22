@@ -19,8 +19,8 @@ export default defineConfig(
     {
         // A decoder made without `ignoreBOM` drops a byte order mark in front, and the text is
         // another than the one Rust reads; `bytes` holds the one encoder and the decoders that
-        // keep it, so that no package can come to read bytes differently. `encoding` is below
-        // `bytes`, and writes a text it is handed as bytes with an encoder of its own.
+        // keep it, so that no package can come to read bytes differently. `encoding` needs no
+        // package, and writes a text it is handed as bytes with an encoder of its own.
         files: ['*/src/**/*.ts'],
         ignores: ['bytes/src/**', 'encoding/src/**'],
         rules: {

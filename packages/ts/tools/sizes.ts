@@ -25,7 +25,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // its integers exact where asked, a text cut after its first characters, the bytes of UTF-8 a
     // character takes, the bytes and the depth every reader's limits hold, the moments a timestamp
     // holds and a date's seconds within them, an instant to the nanosecond cut to its seconds and
-    // to a date, a binary structure read big-endian, a UUID as text and back, Unicode's white space
+    // to a date, a binary structure read big-endian, Unicode's white space
     // and any characters named trimmed a character at a time, a text cut at its first separator, a
     // reader's refusal at a byte and on its line, and the host's source of random bytes.
     // Raised to hold what the packages share, and for the XML reader the readers of a format

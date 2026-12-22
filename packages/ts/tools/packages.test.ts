@@ -19,16 +19,11 @@ import { components, tables } from './files.ts';
 const here = join(import.meta.dirname, '..');
 
 /**
- * The packages below every layer, each with how far below: what the packages share among
- * themselves, `bytes` beside the reader of a structure its crate holds, and under them `encoding`,
- * whose hexadecimal `bytes` writes a UUID in. Any package may need one of them; `encoding` needs
- * nothing, and the two above it nothing but `encoding`, not one another.
+ * The packages below every layer: what the packages share among themselves and promise nobody
+ * else, `bytes` beside the reader of a structure its crate holds, and the byte codecs of
+ * `encoding`. Each needs nothing, and any package may need it.
  */
-const BELOW_EVERY_LAYER: ReadonlyMap<string, number> = new Map([
-    ['encoding', -2],
-    ['bytes', -1],
-    ['handoff', -1],
-]);
+const BELOW_EVERY_LAYER = ['bytes', 'encoding', 'handoff'];
 
 /**
  * The packages that each hold one family of a component's calls, by the package, with the component:
@@ -95,11 +90,14 @@ export function refusal(component: string, needed: string, version: unknown): st
     if (adapted.get(component) === name) {
         return moves;
     }
-    const layer = (of: string, unplaced: number) =>
-        BELOW_EVERY_LAYER.get(of) ?? placed.get(of) ?? unplaced;
+    const layer = (of: string) =>
+        BELOW_EVERY_LAYER.includes(of) ? -1 : (placed.get(of) ?? Number.MAX_SAFE_INTEGER);
     // A component of its own layer is needed only where the table lists it beside the component.
     const sibling = table.SIBLINGS[component]?.includes(name) === true;
-    if (!sibling && layer(name, Number.MAX_SAFE_INTEGER) >= layer(component, 0)) {
+    if (
+        !sibling &&
+        layer(name) >= (BELOW_EVERY_LAYER.includes(component) ? -1 : (placed.get(component) ?? 0))
+    ) {
         return `${name} is not in a layer below ${component}`;
     }
     return moves;
@@ -127,7 +125,7 @@ test('the table is read with every component in its layer, lowest first', () => 
     expect(adapted.get('crypto-rustcrypto')).toBe('crypto');
     expect(adapted.get('store-d1')).toBe('store');
     expect(adapted.get('egress-reqwest')).toBe('egress');
-    for (const component of components.filter((each) => !BELOW_EVERY_LAYER.has(each))) {
+    for (const component of components.filter((each) => !BELOW_EVERY_LAYER.includes(each))) {
         expect(placed.has(component), `${component} has a row`).toBe(true);
     }
 });
@@ -217,34 +215,6 @@ const requirements: readonly [string, string, string, unknown, string | undefine
         '@nightworksio/lunarlight-handoff',
         WORKSPACE,
         'handoff is not in a layer below bytes',
-    ],
-    [
-        'but the byte codecs, which are below it',
-        'bytes',
-        '@nightworksio/lunarlight-encoding',
-        WORKSPACE,
-        undefined,
-    ],
-    [
-        'which every package may need',
-        'http',
-        '@nightworksio/lunarlight-encoding',
-        WORKSPACE,
-        undefined,
-    ],
-    [
-        'and which need nothing, not what is above them',
-        'encoding',
-        '@nightworksio/lunarlight-bytes',
-        WORKSPACE,
-        'bytes is not in a layer below encoding',
-    ],
-    [
-        'nor themselves',
-        'encoding',
-        '@nightworksio/lunarlight-encoding',
-        WORKSPACE,
-        'encoding is not in a layer below encoding',
     ],
     [
         'nor itself',
