@@ -278,8 +278,15 @@ fn an_answer_that_is_no_success_is_refused_with_what_was_said_withheld() {
             .to_string()
             .starts_with("GitHub Actions refused the request for an ID token with 403: ")
     );
-    // A refusal's status and words are the error's own: nothing is beneath.
-    assert!(std::error::Error::source(&error).is_none());
+    // The call's refusal is beneath, and no client's account of a silence.
+    let beneath = std::error::Error::source(&error);
+    assert!(beneath.is_some());
+    assert_eq!(
+        beneath
+            .and_then(|beneath| beneath.downcast_ref::<CallError>())
+            .map(CallError::status),
+        Some(403)
+    );
     assert_eq!(error.unanswered_by(), None);
 }
 
