@@ -509,7 +509,7 @@ fn nothing_answering_is_unreachable() {
     let url = SecretText::plain("https://results.example");
     let error = ResultsError::from(HttpError::new(UnansweredKind::Unconnected, &url, "down"));
     assert_eq!(error.reason(), ResultsKind::Unreachable);
-    assert!(error.http().is_some());
+    assert!(error.unanswered_by().is_some());
     assert!(std::error::Error::source(&error).is_some());
     assert!(
         error
@@ -534,7 +534,7 @@ fn every_kind_has_its_name_and_its_sentence() {
         let error = ResultsError::new(kind);
         assert_eq!((error.reason(), error.kind()), (kind, name));
         assert_eq!((error.status(), error.said()), (None, None));
-        assert!(error.http().is_none());
+        assert!(error.unanswered_by().is_none());
         assert!(std::error::Error::source(&error).is_none());
         assert!(error.to_string().contains("the "), "{error}");
     }

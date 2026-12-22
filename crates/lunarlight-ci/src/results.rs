@@ -31,13 +31,13 @@ use std::fmt;
 
 use lunarlight_crypto::jws::Compact;
 use lunarlight_http::{
-    Base, CallError, Credential, HttpError, MediaReading, Method, Plain, Request, Response, base,
+    Answered, Base, CallError, Credential, HttpError, MediaReading, Method, Plain, Request,
+    Response, base,
 };
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
-use crate::answered::Answered;
 use crate::job::Variables;
 
 /// Where the results service is, as the runner hands it to an action.
@@ -656,7 +656,7 @@ pub enum ResultsKind {
     Unanswered,
     /// The service did not keep what it was asked to.
     NotKept,
-    /// Nothing answered the request, as [`ResultsError::http`] says.
+    /// Nothing answered the request, as [`ResultsError::unanswered_by`] says.
     Unreachable,
 }
 
@@ -703,7 +703,7 @@ impl ResultsError {
             _ => ResultsKind::Refused,
         };
         Self {
-            answered: Answered::called(call),
+            answered: Answered::from(call),
             ..Self::new(kind)
         }
     }
@@ -722,7 +722,7 @@ impl ResultsError {
 
     /// The status the service answered with, where it answered.
     #[must_use]
-    pub fn status(&self) -> Option<u16> {
+    pub const fn status(&self) -> Option<u16> {
         self.answered.status()
     }
 
@@ -732,10 +732,10 @@ impl ResultsError {
         self.answered.said()
     }
 
-    /// Why nothing answered, where nothing did.
+    /// The client's account of why nothing answered, where nothing did.
     #[must_use]
-    pub const fn http(&self) -> Option<&HttpError> {
-        self.answered.http.as_ref()
+    pub fn unanswered_by(&self) -> Option<&HttpError> {
+        self.answered.unanswered_by()
     }
 
     /// The most bytes of an answer too long that were read: the limit that
@@ -781,16 +781,17 @@ impl fmt::Display for ResultsError {
                 }
                 Ok(())
             }
-            ResultsKind::TooLong => write!(
-                f,
-                "the results service answered with more than is read{}",
-                self.answered.clause()
-            ),
+            ResultsKind::TooLong => {
+                f.write_str("the results service answered with more than is read")?;
+                self.answered
+                    .too_long()
+                    .map_or(Ok(()), |long| write!(f, "{}", long.clause()))
+            }
             ResultsKind::Unanswered => {
                 f.write_str("the results service answered with what its method does not")
             }
             ResultsKind::NotKept => f.write_str("the results service did not keep what it was asked to"),
-            ResultsKind::Unreachable => match &self.answered.http {
+            ResultsKind::Unreachable => match self.answered.unanswered_by() {
                 Some(http) => write!(f, "the results service went unanswered: {http}"),
                 None => f.write_str("the results service went unanswered"),
             },
