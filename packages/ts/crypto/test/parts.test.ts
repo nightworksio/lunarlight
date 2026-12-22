@@ -1,4 +1,5 @@
-import { hex, joined, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { joined, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { hex } from '@nightworksio/lunarlight-encoding';
 import { expect, test } from 'vitest';
 
 import { DIGEST_LENGTH, Digest, type Framing, Parts, bucket, rollout } from '../src/index.ts';

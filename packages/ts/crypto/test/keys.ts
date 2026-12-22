@@ -1,6 +1,7 @@
 // The keys and the small makers the crypto tests share: RFC 8037's and RFC 8410's keys, bytes
 // written out, a DER sequence, and the kind of a refusal.
-import { type Bytes, fromBase64 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes } from '@nightworksio/lunarlight-bytes';
+import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 
 import { SEQUENCE, write } from '../src/der.ts';
 import { KeyError } from '../src/index.ts';

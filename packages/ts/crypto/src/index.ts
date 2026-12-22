@@ -104,8 +104,19 @@ export {
     Subscription,
 } from './agreement.ts';
 export { type Coded, type Coding, readCoded } from './coded.ts';
-export { base64url, fromBase64url, fromBase64urlInto } from './base64url.ts';
-export { base64, fromBase64, fromBase64Into, fromHex, hex, isLowerHex } from './encoding.ts';
+// The spellings a key, a signature and a digest are written in, as the Rust crate hands on its
+// own: each is the encoding package's.
+export {
+    base64,
+    base64url,
+    fromBase64,
+    fromBase64Into,
+    fromBase64url,
+    fromBase64urlInto,
+    fromHex,
+    hex,
+} from '@nightworksio/lunarlight-encoding';
+export { isLowerHex } from '@nightworksio/lunarlight-bytes';
 export * as der from './reading.ts';
 export * as password from './password.ts';
 export * as pem from './pem.ts';

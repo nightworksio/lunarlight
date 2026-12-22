@@ -9,13 +9,8 @@
 // byte it does not need. A tag number may take more than one byte, up to `MOST_TAG_NUMBER`. What
 // is not read is left where it was, and the caller says what that means.
 
-import {
-    type Bytes,
-    base64,
-    fromBase64,
-    joined,
-    trimmedWhite,
-} from '@nightworksio/lunarlight-bytes';
+import { type Bytes, joined, trimmedWhite } from '@nightworksio/lunarlight-bytes';
+import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 
 /** The class of a tag: whose numbering its number is in. */
 export type TagClass = 'universal' | 'application' | 'context' | 'private';

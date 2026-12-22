@@ -400,6 +400,9 @@ importers:
       '@nightworksio/lunarlight-cbor':
         specifier: workspace:^
         version: link:../cbor
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret

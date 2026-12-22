@@ -3,9 +3,9 @@
 
 import type { Bytes } from '@nightworksio/lunarlight-bytes';
 import { HoldsSecret, type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
+import { base64url, fromBase64url } from '@nightworksio/lunarlight-encoding';
 
 import { type Algorithm, type KeyKind, keyOf, nameOf } from './algorithm.ts';
-import { fromBase64url, base64url } from './base64url.ts';
 import { KeyError } from './error.ts';
 
 /** The bytes of an uncompressed point on P-256: `0x04`, then `x` and `y`. */

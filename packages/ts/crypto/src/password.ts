@@ -38,21 +38,23 @@
 // allows.
 
 import {
-    BASE64_ALPHABET,
-    BASE64URL_ALPHABET,
     type Bytes,
     HOST_RANDOM,
     type Random,
-    base64,
     byteLength,
     counts,
-    fromBase64,
     utf8,
     wholeWithin,
 } from '@nightworksio/lunarlight-bytes';
+import {
+    base64,
+    BASE64_ALPHABET,
+    BASE64URL_ALPHABET,
+    fromBase64,
+    fromBase64url,
+} from '@nightworksio/lunarlight-encoding';
 import { HoldsSecret, Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
-import { fromBase64url } from './base64url.ts';
 import { argon2id } from './password/argon2.ts';
 import { bcrypt } from './password/bcrypt.ts';
 

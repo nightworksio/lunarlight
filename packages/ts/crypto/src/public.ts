@@ -2,6 +2,7 @@
 
 import { type Bytes, longerThan, same } from '@nightworksio/lunarlight-bytes';
 import { CborError, Document, type Entries, Limits } from '@nightworksio/lunarlight-cbor';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 import {
     type Algorithm,
@@ -14,7 +15,6 @@ import {
     keyOf,
     kindOf,
 } from './algorithm.ts';
-import { base64url } from './base64url.ts';
 import {
     BIT_STRING,
     EC_PUBLIC_KEY,

@@ -192,9 +192,10 @@ describe('a statement', () => {
 
     test('of fido-u2f is of a passkey of ECDSA on P-256 alone', async () => {
         const registration = registering('registration/spec/fido-u2f');
-        const key = fromBase64url(
-            'pQECAzgiIAIhWDBIZr2LAdp4np64BuXqsFrlpjhUIparBXovG7zptY-KCLkXE5C1ijesf__CxfRYV9oiWDAqCwJMf0tyByoflr0wpyYarpVx3TmHDrKeVcCUHGsI6JYpoeoSFqpkzlfCgHvzkBo',
-        ) as Uint8Array<ArrayBuffer>;
+        const key =
+            fromBase64url(
+                'pQECAzgiIAIhWDBIZr2LAdp4np64BuXqsFrlpjhUIparBXovG7zptY-KCLkXE5C1ijesf__CxfRYV9oiWDAqCwJMf0tyByoflr0wpyYarpVx3TmHDrKeVcCUHGsI6JYpoeoSFqpkzlfCgHvzkBo',
+            ) ?? new Uint8Array();
         const object = registration.object.map(([member, value]): [number[], number[]] => {
             if (String.fromCharCode(...member.slice(1)) !== 'authData') {
                 return [member, value];

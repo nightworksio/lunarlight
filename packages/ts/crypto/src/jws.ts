@@ -17,17 +17,11 @@
 // Each certificate is in base64 with its padding, as section 4.1.6 writes it, and there are at
 // most `MOST_CHAIN`.
 
-import {
-    type Bytes,
-    fromBase64,
-    jsonObject,
-    longerThan,
-    utf8,
-} from '@nightworksio/lunarlight-bytes';
+import { type Bytes, jsonObject, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64url, fromBase64, fromBase64url } from '@nightworksio/lunarlight-encoding';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Algorithm, fromJws, keyOf } from './algorithm.ts';
-import { base64url, fromBase64url } from './base64url.ts';
 import { type Jwk, type JwkSet } from './jwk.ts';
 import type { PrivateKey, SharedKey } from './private.ts';
 import { MOST_RSA_BITS, type PublicKey } from './public.ts';

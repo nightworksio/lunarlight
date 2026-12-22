@@ -8,9 +8,9 @@
 
 import { type Bytes, longerThan, secondInDate, utf8 } from '@nightworksio/lunarlight-bytes';
 import { HoldsSecret, Secret, SecretBytes, SecretText } from '@nightworksio/lunarlight-secret';
+import { base64url, fromBase64url } from '@nightworksio/lunarlight-encoding';
 
 import { curveLength } from './algorithm.ts';
-import { base64url, fromBase64url } from './base64url.ts';
 import { KeyError } from './error.ts';
 import { type Sign, sign } from './jws.ts';
 import { JwtClaims } from './jwt.ts';

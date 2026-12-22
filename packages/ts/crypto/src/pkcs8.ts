@@ -8,7 +8,7 @@
 // scalar on P-256 alone is imported as `P256_UNPAIRED_PKCS8_PREFIX` and the scalar: RFC 5915's
 // structure with no point in it, which the runtime works out.
 
-import { type Bytes, fromLenientBase64, same } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, same } from '@nightworksio/lunarlight-bytes';
 import { HoldsSecret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import {
@@ -32,7 +32,9 @@ import { ED25519_LENGTH, MOST_KEY_BYTES, encoding, ended } from './public.ts';
  * algorithm, and the octet string that holds the octet string of the seed. It and the seed are the
  * one form every runtime imports an Ed25519 key from, and the one OpenSSL writes.
  */
-export const ED25519_PKCS8_PREFIX: Bytes = fromLenientBase64('MC4CAQAwBQYDK2VwBCIEIA==');
+export const ED25519_PKCS8_PREFIX: Bytes = new Uint8Array([
+    0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
+]);
 
 /**
  * A PKCS#8 of RFC 5915's `ECPrivateKey` on P-256 up to its scalar, with no public point in it:
@@ -40,9 +42,11 @@ export const ED25519_PKCS8_PREFIX: Bytes = fromLenientBase64('MC4CAQAwBQYDK2VwBC
  * the octet string of the scalar. It and a scalar are a key a runtime imports and works the point
  * out of.
  */
-export const P256_UNPAIRED_PKCS8_PREFIX: Bytes = fromLenientBase64(
-    'MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCA=',
-);
+export const P256_UNPAIRED_PKCS8_PREFIX: Bytes = new Uint8Array([
+    0x30, 0x41, 0x02, 0x01, 0x00, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01,
+    0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x04, 0x27, 0x30, 0x25, 0x02, 0x01,
+    0x01, 0x04, 0x20,
+]);
 
 /** The bytes of an Ed25519 seed, which the key is made from. */
 const SEED_LENGTH = 32;

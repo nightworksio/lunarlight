@@ -6,7 +6,7 @@
 // what it has seen must not allow. WebCrypto takes some of them on some runtimes, so every
 // implementation of the ports refuses them from this one list before it is asked.
 
-import { hex } from '@nightworksio/lunarlight-bytes';
+import { hex } from '@nightworksio/lunarlight-encoding';
 
 import { ED25519_LENGTH } from './public.ts';
 

@@ -2,6 +2,7 @@
 
 import { type Bytes, byUnits, counts, jsonObject, utf8 } from '@nightworksio/lunarlight-bytes';
 import { type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
+import { fromBase64url } from '@nightworksio/lunarlight-encoding';
 
 import {
     type Algorithm,
@@ -12,7 +13,6 @@ import {
     fromJws,
     jwsNameOf,
 } from './algorithm.ts';
-import { fromBase64url } from './base64url.ts';
 import { KeyError, naming } from './error.ts';
 import { PrivateKey, SharedKey } from './private.ts';
 import { MOST_TEXT_BYTES, PublicKey } from './public.ts';

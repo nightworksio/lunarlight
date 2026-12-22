@@ -2,7 +2,8 @@
 // as the Rust crate's `Ed25519Pkcs8` reads them, and the PKCS#8 a seed or a P-256 scalar alone is
 // written into, as the crate's tables hold them.
 
-import { type Bytes, hex } from '@nightworksio/lunarlight-bytes';
+import { type Bytes } from '@nightworksio/lunarlight-bytes';
+import { hex } from '@nightworksio/lunarlight-encoding';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
 import { inspect } from 'node:util';
 import { expect, test } from 'vitest';

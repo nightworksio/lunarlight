@@ -9,9 +9,10 @@ import { RelyingParty, WebAuthnError } from '../src/index.ts';
 import { cases } from './cases.ts';
 
 /** A passkey's key of ES256, in its COSE form. */
-export const KEY = fromBase64url(
-    'pQECAyYgASFYIK_voW-XypstI-uGzLZAmNINuQhWBi6yScM6m2cvJt9hIlggkwpWuHovymYzSwNFir-HlxfBLMaO1zKQry4mZHlrkiA',
-) as Uint8Array<ArrayBuffer>;
+export const KEY: Uint8Array<ArrayBuffer> =
+    fromBase64url(
+        'pQECAyYgASFYIK_voW-XypstI-uGzLZAmNINuQhWBi6yScM6m2cvJt9hIlggkwpWuHovymYzSwNFir-HlxfBLMaO1zKQry4mZHlrkiA',
+    ) ?? new Uint8Array();
 
 /** Section 16.1's root, which every example's chain reaches. */
 export const ROOT =

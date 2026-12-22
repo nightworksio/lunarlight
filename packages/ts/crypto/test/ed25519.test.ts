@@ -1,8 +1,8 @@
 // The Ed25519 points a strict verifier refuses, as the Rust crate's tests of `ed25519_weak` read
 // them.
+import { fromHex } from '@nightworksio/lunarlight-encoding';
 import { expect, test } from 'vitest';
 
-import { fromHex } from '../src/encoding.ts';
 import { ed25519Weak } from '../src/index.ts';
 
 /** The bytes `hex` writes. */

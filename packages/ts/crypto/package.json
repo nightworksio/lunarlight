@@ -29,6 +29,7 @@
     "@nightworksio/lunarlight-bytes": "workspace:^",
     "@nightworksio/lunarlight-calendar": "workspace:^",
     "@nightworksio/lunarlight-cbor": "workspace:^",
+    "@nightworksio/lunarlight-encoding": "workspace:^",
     "@nightworksio/lunarlight-secret": "workspace:^"
   }
 }
