@@ -480,7 +480,7 @@ async function derived(
 /** The number `text` writes in decimal, as the PHC string format writes one, or a refusal. */
 function decimal(text: string): number {
     const value = /^(?:0|[1-9]\d*)$/.test(text) ? Number(text) : Number.NaN;
-    if (!(value <= MOST_PARAMETER)) {
+    if (Number.isNaN(value) || value > MOST_PARAMETER) {
         throw new PasswordError('malformed');
     }
     return value;
