@@ -47,8 +47,9 @@ const MARK: char = '/';
 ///   store's one step, after the same looks a write makes; a directory at
 ///   its name is something there too. A store with no such put refuses it
 ///   as [`Unsupported`](FilesErrorKind::Unsupported).
-/// - A directory is made as its marker, and something stands at a path
-///   where the store holds its object or its marker.
+/// - A directory is made as its marker, put by that same step, so of
+///   several that make it at once one is answered that it did. Something
+///   stands at a path where the store holds its object or its marker.
 /// - When a path was last changed is when its object, or its marker, was
 ///   last put, as [`Objects::modified`] tells it.
 /// - A move is refused as [`Unsupported`](FilesErrorKind::Unsupported): a
@@ -301,15 +302,13 @@ impl<O: Objects> Files for ObjectFiles<O> {
                 "a file stands at its name",
             ));
         }
-        let mark = marker(path.as_str());
-        if self.holds(path, &mark).await? {
-            return Ok(false);
-        }
+        // The store decides whether the marker was there, in the one put,
+        // so of several that make the directory at once one is answered
+        // that it did.
         self.objects
-            .put(&mark, Vec::new())
+            .put_absent(&marker(path.as_str()), Vec::new())
             .await
-            .map_err(|error| error.at(path))?;
-        Ok(true)
+            .map_err(|error| error.at(path))
     }
 
     fn list(
