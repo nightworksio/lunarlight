@@ -1,0 +1,30 @@
+{
+  "component": "markdown",
+  "case": "front/read/toml/a-float-and-a-date-are-no-fields",
+  "input": {
+    "text": "+++\nf = 1.5\nd = 1979-05-27T07:32:00Z\ntitle = 'a'\n+++\n"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        {
+          "at": 45,
+          "path": [
+            "title"
+          ],
+          "style": "literal_string",
+          "value": "a"
+        }
+      ],
+      "inner": [
+        4,
+        48
+      ],
+      "language": "toml",
+      "whole": [
+        0,
+        52
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "front/write/toml/a-control-character-by-its-code",
+  "input": {
+    "text": "+++\ntitle = \"a\"\n+++\n",
+    "path": [
+      "title"
+    ],
+    "value": "x\u0001y\u007fz"
+  },
+  "expect": {
+    "ok": "+++\ntitle = \"x\\u0001y\\u007Fz\"\n+++\n"
+  }
+}
