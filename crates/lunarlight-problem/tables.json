@@ -1,7 +1,14 @@
 {
+  "FAILURE": 1,
   "MOST_MEMBERS": 16,
   "MOST_MEMBER_BYTES": 65536,
   "MOST_MEMBER_DEPTH": 32,
   "MOST_MEMBER_NAME": 64,
+  "RETRY": {
+    "attempts": 3,
+    "first_ms": 200,
+    "jitter": false,
+    "longest_ms": 9007199254740991
+  },
   "VERSION": 1
 }
