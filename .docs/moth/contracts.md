@@ -171,6 +171,37 @@ client tells a problem of a code its operation names from any other
 error: Rust's `Error::Refused`, and the `refusal` of the others'
 `ClientError`.
 
+## A list
+
+A body or an answer may be a list, as a route that lists answers. The
+type named is the type of each item:
+
+<!-- from: crates/lunarlight-moth-contract/src/operation.rs -->
+
+```rust
+let list = Operation::get("list notes", "/notes").answers_list::<Note>(200);
+let success = &list.successes()[0];
+assert_eq!((success.answer(), success.is_list()), (Some("Note"), true));
+```
+
+`body_list` says the same of a body. Each client takes and answers a
+list of the type:
+
+| Language | A body | An answer |
+| --- | --- | --- |
+| Rust | `&[Note]` | `Vec<Note>` |
+| TypeScript | `readonly Note[]` | `Note[]` |
+| PHP | `array`, as `list<Note>` | `array`, as `list<Note>` |
+| Python | `list[Note]` | `list[Note]` |
+
+A client refuses an answer that is no list, or that holds an item that
+is not of its type. PHP's refuses a body that is no list of its type
+before it is sent.
+
+Each item is an object, or one of a few. A list of texts, of maps or of
+lists is refused, as an item that is an object can gain a field without
+breaking a client.
+
 ## A stream of events
 
 An operation may answer with a stream of server-sent events, each one's
@@ -208,6 +239,24 @@ as `content-disposition` gives it, and its content type. A streamed file
 comes as the `Opened` answer a stream of events comes in, with its name
 and content type beside the body.
 
+A file may be of one content type, which each client asks for in
+`accept`:
+
+<!-- from: crates/lunarlight-moth-contract/src/operation.rs -->
+
+```rust
+let picture = Operation::get("show picture", "/notes/{id}/picture")
+    .answers_file_of(200, Held::Memory, "image/PNG");
+assert_eq!(picture.successes()[0].content_type(), Some("image/png"));
+```
+
+A file told with `answers_file` is of any content type: OpenAPI writes
+it as `application/octet-stream`, and a client asks for `*/*`.
+
+A content type is a type and a subtype, without parameters. One that is
+not, or that is `application/json` or `text/event-stream`, is refused as
+`Kind::Media`.
+
 ## Hold a release to its contract
 
 Keep the OpenAPI document you released. In CI, read it back with
@@ -215,8 +264,11 @@ Keep the OpenAPI document you released. In CI, read it back with
 change would break a client written against it: a field taken away, a
 type narrowed, a route gone.
 
-A body and an answer are each an object, so a field can be added without
-breaking anyone.
+A body and an answer are each an object, or a list of objects, so a
+field can be added without breaking anyone.
+
+One value that comes to be a list, or a list one value, breaks a client.
+So does a file of one content type that comes to be of another.
 
 ## A document of another writer
 
@@ -253,8 +305,13 @@ What is kept:
   translated: `nullable`, `format: binary`, `format: byte` and a boolean
   `exclusiveMinimum` become their 3.1 forms. `example` becomes
   `examples`.
-- Each operation whose body and answers are JSON objects, a stream of
-  `text/event-stream`, or a file of `application/octet-stream`.
+- Each operation whose body is a JSON object or a list of objects, and
+  whose answers are those, a stream of `text/event-stream`, or a file.
+- A route that lists: an `array` whose `items` are objects is a list of
+  them, written in place or as a component.
+- An answer of another media type alone, as a file of that content type:
+  `image/png`, `text/plain`, `application/pdf`. It is held in memory, or
+  streamed where its media type says `x-streamed: true`.
 - Parameters of the path and of the query, as text.
 - One credential: a key in a header, or a bearer token.
 

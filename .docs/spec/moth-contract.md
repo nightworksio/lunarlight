@@ -28,6 +28,10 @@ its model. It holds to these rules:
 - A body or an answer is an object or one of a few, so that a client
   names each type it sends and a body can gain a field without breaking
   one.
+- A body or an answer may be a list of such objects, whose type is each
+  item's. OpenAPI writes it as an `array` whose `items` name the type. A
+  list of texts, of maps or of lists is refused. `diff` holds one value
+  that comes to be a list, or a list one value, to break a client.
 - A type keeps the name it is given, which OpenAPI and `diff` write. A
   client writes it as `codegen` names it: as it is where every language
   writes a type by it (`PanelArray_of_Downloader`), and otherwise made of
@@ -72,6 +76,11 @@ its model. It holds to these rules:
   it. A client answers one in memory with its bytes, name and content
   type, and hands a streamed one over as a stream of events is. `diff`
   holds a file held otherwise to break a client.
+- A file may be of one content type, a type and a subtype in lower case,
+  `image/png`. OpenAPI writes it as the media type of the answer, and
+  each client asks for it in `accept`; a file of any is asked for as
+  `*/*`. `diff` holds a file of one content type that comes to be of
+  another, or of any, to break a client.
 - Each request says the media type it accepts, and each answer a
   transport hands back holds its headers.
 - Two names whose words, each in lower case, join to one text are one
@@ -83,7 +92,7 @@ its model. It holds to these rules:
 
 The contract is written as an OpenAPI 3.1 document of paths, JSON bodies,
 each status of success (`text/event-stream` for a stream of events,
-`application/octet-stream` for a file),
+its content type or `application/octet-stream` for a file),
 each status of a problem an operation names with its codes, an RFC 9457
 problem as every other answer, the credential as its one scheme of
 security, and the types as its components.
@@ -111,6 +120,12 @@ Pointer and a reason named in snake case. Nothing is left out unsaid.
   the order of the document.
 - A `$ref` to a component of its kind is followed, through sixteen at
   most. Any other is listed.
+- A body or an answer whose schema is an `array` with `items` is a list,
+  written in place or as a component.
+- An answer that has neither JSON nor a stream of events is a file of the
+  content type its media type names, held in memory, or streamed where
+  it says `x-streamed`. A body of another media type alone leaves its
+  operation out.
 - A document is a megabyte, 128 levels and 1024 operations at most, and
   costs in proportion to its length.
 
