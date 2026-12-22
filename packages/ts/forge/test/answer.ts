@@ -181,6 +181,8 @@ const CALLS = [
     'commit_files',
     'branch',
     'create_branch',
+    'delete_branch',
+    'move_branch',
     'tree',
     'checks',
     'required_checks',
@@ -664,6 +666,12 @@ function flow(asked: Repository, call: unknown, known: Known): Flow<unknown> {
         case 'create_branch': {
             const { name: called, from } = fields(value, ['name', 'from']);
             return asked.createBranch(text(called), text(from));
+        }
+        case 'delete_branch':
+            return asked.deleteBranch(text(value));
+        case 'move_branch': {
+            const { name: called, to, force } = fields(value, ['name', 'to', 'force']);
+            return asked.moveBranch(text(called), text(to), force === true);
         }
         case 'tree': {
             const { reference, path } = fields(value, ['reference', 'path']);

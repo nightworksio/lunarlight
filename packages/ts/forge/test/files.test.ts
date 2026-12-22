@@ -290,6 +290,44 @@ describe('files on a branch', () => {
         expect(github.branch('state.lock').start().url.expose()).toContain('state.lock');
     });
 
+    test('a branch is removed on every forge, and moved on GitHub alone', () => {
+        const github = Api.github().repository('a/b');
+        const at = 'https://api.github.com/repos/a/b/git/refs/heads/feature/x';
+        const removed = github.deleteBranch('feature/x').start();
+        expect([removed.method, removed.url.expose(), removed.body]).toEqual([
+            'DELETE',
+            at,
+            undefined,
+        ]);
+        const moved = github.moveBranch('feature/x', SHA, true).start();
+        expect([moved.method, moved.url.expose(), moved.body]).toEqual([
+            'PATCH',
+            at,
+            `{"force":true,"sha":"${SHA}"}`,
+        ]);
+        for (const name of ['a/../b', '.a', 'a//b']) {
+            expect(
+                kindOf(() => github.deleteBranch(name)),
+                name,
+            ).toBe('bad_name');
+            expect(
+                kindOf(() => github.moveBranch(name, SHA, false)),
+                name,
+            ).toBe('bad_name');
+        }
+        expect(kindOf(() => github.moveBranch('b', '0123456', false))).toBe('bad_name');
+        const behind = github.moveBranch('b', SHA, false);
+        behind.start();
+        const said = '{"message":"Update is not a fast forward"}';
+        expect(kindOf(() => behind.answer(response(422, said)))).toBe('conflict');
+        for (const api of [Api.gitlab(), Api.codeberg()]) {
+            const repository = api.repository('a/b');
+            expect(kindOf(() => repository.moveBranch('b', SHA, true))).toBe('unsupported');
+            const url = repository.deleteBranch('feature/x').start().url.expose();
+            expect(url.endsWith('/branches/feature%2Fx'), url).toBe(true);
+        }
+    });
+
     test('a write says what to do about it', () => {
         const { FORGE: code } = codes('https://acme.example/errors', {
             FORGE: { code: 'ACME-8', status: 502, title: 'Forge', docs: 'Look.' },

@@ -7,17 +7,24 @@ import type { Api, NewIssue, NewPull, NewRelease } from './api.ts';
 import { type Sent, bodyOf } from './body.ts';
 import { Branch, HEADS, fullSha } from './branch.ts';
 import { Check, Checking, Requiring } from './check.ts';
-import { type Change, Committing, ReadFile, checkedChange } from './files.ts';
+import {
+    type Change,
+    Committing,
+    ReadFile,
+    checkedChange,
+    movedReference,
+    pathSegments,
+} from './files.ts';
 import { Entry } from './tree.ts';
 import { ForgeError } from './error.ts';
-import { type Forge, type Which, sizedBy, stateOf } from './forge.ts';
+import { type Forge, type Which, githubAlone, sizedBy, stateOf } from './forge.ts';
 import {
     type Deployment,
     type DeploymentStatus,
     deploymentStatuses,
     deployments,
 } from './deployment.ts';
-import { type Acting, Create, Get } from './flow.ts';
+import { Acting, Create, Get } from './flow.ts';
 import { Comment, Commit, Issue, Release } from './items.ts';
 import { PullRequest } from './pull.ts';
 import { Keeping, type On, commentsAt } from './keep.ts';
@@ -408,6 +415,53 @@ export class Repository {
             request = this.#send('/branches', { new_branch_name: name, old_ref_name: from });
         }
         return new Create(forge, request, (on, body) => Branch.made(on, body), true);
+    }
+
+    /**
+     * The flow that removes the branch `name`.
+     *
+     * @throws {ForgeError} `bad_name` where `name` is no name git gives a branch, as
+     *   `git check-ref-format --branch` holds one, or is longer than is read. The forge refuses a
+     *   branch that is not there as `missing` on GitLab and Forgejo, which answer it `404`; GitHub
+     *   answers it `422`, as it answers a branch it will not remove, which is refused as
+     *   `answered` with what GitHub said.
+     */
+    deleteBranch(name: string): Acting {
+        branchNamed(name);
+        const forge = this.forge();
+        let tail: string;
+        if (forge === 'github') {
+            tail = `/git/refs/heads/${pathSegments(name)}`;
+        } else if (forge === 'gitlab') {
+            tail = `/repository/branches/${segment(name)}`;
+        } else {
+            tail = `/branches/${segment(name)}`;
+        }
+        return new Acting(forge, this.#api.request('DELETE', this.#url + tail));
+    }
+
+    /**
+     * The flow that moves the branch `name` to the commit `to`, its full sha, and reads it as it
+     * was moved: only to a commit that follows on from where it is, unless `force` says to move it
+     * wherever it is, as a caller that keeps a branch of its own sets it back.
+     *
+     * GitHub alone moves a branch. GitLab and Forgejo only remove one and make it again, between
+     * which another may write to it.
+     *
+     * @throws {ForgeError} `unsupported` on GitLab and Forgejo; `bad_name` where `name` is no name
+     *   git gives a branch, as `git check-ref-format --branch` holds one, or is longer than is
+     *   read, or `to` is not a full sha of 40 or 64 lower-case hexadecimal digits. The forge
+     *   refuses as `conflict` a `to` that does not follow on from where the branch is where
+     *   `force` is not set, and a branch that is not there, both of which GitHub answers `422`.
+     */
+    moveBranch(name: string, to: string, force: boolean): Create<Branch> {
+        githubAlone(this.forge());
+        branchNamed(name);
+        if (!fullSha(to)) {
+            throw new ForgeError('bad_name');
+        }
+        const request = movedReference(this, name, to, force);
+        return new Create('github', request, (on, body) => Branch.made(on, body), true);
     }
 
     /**

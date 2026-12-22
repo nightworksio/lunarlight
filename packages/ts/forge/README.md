@@ -116,9 +116,10 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   a file holds, so a file written back as it was has the sha it had: a
   caller that must tell each write from every other writes something new
   into each. `branch` reads a `Branch`, `createBranch` makes one from a
-  commit's full sha, and `tree` lists a tree's `Entry`s however deep. A
-  file's content is sent as a `Secret` body, and no JSON of a file or a
-  change shows it.
+  commit's full sha, `deleteBranch` removes one, `moveBranch` moves one
+  on GitHub to a commit, forced or only forward, and `tree` lists a
+  tree's `Entry`s however deep. A file's content is sent as a `Secret`
+  body, and no JSON of a file or a change shows it.
 - `checks` lists a commit's `Check`s, GitHub's check runs and then its
   statuses, each read into one `CheckState` with the forge's own word kept
   in `said()`; `requiredChecks` reads what a branch `Required`, GitHub's
