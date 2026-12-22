@@ -1,0 +1,26 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/i18next-a-delimiter-that-holds-the-other",
+  "input": {
+    "style": "i18next",
+    "delimiters": ["<%", "%>"],
+    "placeholders": [
+      "<%a%>",
+      "<%>",
+      "<%%>",
+      "<%<%a%>%>"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "<%a%>": [
+        [0, 5, "named", "a", "", null]
+      ],
+      "<%>": {"error": ["unterminated", 0, 3]},
+      "<%%>": {"error": ["empty_name", 0, 4]},
+      "<%<%a%>%>": [
+        [0, 7, "named", "<%a", "", null]
+      ]
+    }
+  }
+}

@@ -71,9 +71,6 @@ exclude_re = [
     # before the first and `count + 0` past the last, so `>=` drops it as
     # `>` does.
     'lunarlight-ical/src/walk\.rs:\d+:\d+: replace > with >= in positioned$',
-    # `{{` and `$t(` cannot start at the same byte, so the one found first
-    # is the one before: `<=` answers as `<`.
-    'lunarlight-messageformat/src/placeholder/template\.rs:\d+:\d+: replace < with <= in i18next$',
     # A handle's `_free` of the C ABI takes the handle and drops it, which a
     # body of `()` does as well, since the handle is its argument: the two
     # are the same code.

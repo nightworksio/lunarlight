@@ -196,6 +196,8 @@ the bridge do not carry it, and their runners pass over this directory.
 - `style` is one of `icu`, `mf2`, `laravel`, `mustache`, `i18next`,
   `vue_i18n`, `printf`, `android`, `apple`, `python_percent` and
   `python_brace`. What each reads is written on the function of its name.
+- `delimiters`, beside an `i18next` style, is the prefix and the suffix of
+  its values, `["{", "}"]`, as `placeholder::i18next_with` reads them.
 - A placeholder is `[start, end, kind, refers, format, conversion]`: its
   place; `named`, `positional`, `next`, `linked` or `markup`; the name or
   key it refers to, or for `positional` and `next` the argument's place as

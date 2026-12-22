@@ -1,0 +1,41 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/i18next-single-braces",
+  "input": {
+    "style": "i18next",
+    "delimiters": ["{", "}"],
+    "placeholders": [
+      "Hi {name}",
+      "{{name}}",
+      "{a} $t(b, {\"n\": {n}}) {c, number}",
+      "{- html}",
+      "{}",
+      "{a",
+      "} {a}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "Hi {name}": [
+        [3, 9, "named", "name", "", null]
+      ],
+      "{{name}}": [
+        [0, 7, "named", "{name", "", null]
+      ],
+      "{a} $t(b, {\"n\": {n}}) {c, number}": [
+        [0, 3, "named", "a", "", null],
+        [4, 21, "linked", "b", "{\"n\": {n}}", null],
+        [10, 19, "named", "\"n\": {n", "", null],
+        [22, 33, "named", "c", "number", "number"]
+      ],
+      "{- html}": [
+        [0, 8, "named", "html", "-", null]
+      ],
+      "{}": {"error": ["empty_name", 0, 2]},
+      "{a": {"error": ["unterminated", 0, 2]},
+      "} {a}": [
+        [2, 5, "named", "a", "", null]
+      ]
+    }
+  }
+}

@@ -8,7 +8,9 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_locale::Tag;
-    use lunarlight_messageformat::placeholder::{self, Mark, Placeholder, PlaceholderKind, Style};
+    use lunarlight_messageformat::placeholder::{
+        self, Mark, Placeholder, PlaceholderError, PlaceholderKind, Style,
+    };
     use lunarlight_messageformat::{
         Arguments, Call, Category, Direction, Finding, FormFinding, Formatted, FormattedPart,
         Formatter, FunctionErrorKind, Input, Message, MessageError, MessageFunction, Number,
@@ -450,10 +452,10 @@ mod runner {
         [json!(kind.name()), value]
     }
 
-    /// The placeholders of a text, each its place, what it refers to, its
-    /// format and its conversion, or why it is refused.
-    fn placeholders(style: Style, text: &str) -> Value {
-        style.find(text).map_or_else(
+    /// The placeholders `found` in a text, each its place, what it refers
+    /// to, its format and its conversion, or why it is refused.
+    fn placeholders(found: Result<Vec<Placeholder>, PlaceholderError>) -> Value {
+        found.map_or_else(
             |error| json!({ "error": [error.kind(), error.span().start, error.span().end] }),
             |found| {
                 let found = found.iter().map(|placeholder: &Placeholder| {
@@ -531,7 +533,7 @@ mod runner {
             .as_object()
             .unwrap()
             .iter()
-            .find(|(key, _)| *key != "syntax" && *key != "style")
+            .find(|(key, _)| !["syntax", "style", "delimiters"].contains(&key.as_str()))
             .unwrap();
         match asked.as_str() {
             "parse" => texts(given, |text| parse(text, syntax)),
@@ -564,7 +566,16 @@ mod runner {
             "plural_evaluate" => plural_evaluate(given),
             "plural_categories" => plural_categories(given),
             "plural_samples" => plural_samples(given),
-            "placeholders" => texts(given, |text| placeholders(style(), text)),
+            "placeholders" => texts(given, |text| {
+                placeholders(match input.get("delimiters") {
+                    Some(delimiters) => placeholder::i18next_with(
+                        text,
+                        delimiters[0].as_str().unwrap(),
+                        delimiters[1].as_str().unwrap(),
+                    ),
+                    None => style().find(text),
+                })
+            }),
             "placeholder_lenient" => texts(given, marks),
             "placeholder_compare" => each(given, |source, translations| {
                 texts(translations, |translation| {

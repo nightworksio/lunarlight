@@ -1,0 +1,22 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/i18next-empty-delimiters",
+  "input": {
+    "style": "i18next",
+    "delimiters": ["", ""],
+    "placeholders": [
+      "{{a}} {b}",
+      "{{- a, number}}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "{{a}} {b}": [
+        [0, 5, "named", "a", "", null]
+      ],
+      "{{- a, number}}": [
+        [0, 15, "named", "a", "- number", "number"]
+      ]
+    }
+  }
+}

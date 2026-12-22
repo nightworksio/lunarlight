@@ -1,0 +1,20 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/i18next-an-empty-suffix",
+  "input": {
+    "style": "i18next",
+    "delimiters": ["{", ""],
+    "placeholders": [
+      "{a}} {b}",
+      "{{a}}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "{a}} {b}": {"error": ["unterminated", 5, 8]},
+      "{{a}}": [
+        [0, 5, "named", "{a", "", null]
+      ]
+    }
+  }
+}

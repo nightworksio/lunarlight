@@ -1,0 +1,23 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/i18next-a-prefix-where-a-nesting-starts",
+  "input": {
+    "style": "i18next",
+    "delimiters": ["$", ")"],
+    "placeholders": [
+      "$t(a)",
+      "$x) and $t(b)"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "$t(a)": [
+        [0, 5, "named", "t(a", "", null]
+      ],
+      "$x) and $t(b)": [
+        [0, 3, "named", "x", "", null],
+        [8, 13, "named", "t(b", "", null]
+      ]
+    }
+  }
+}

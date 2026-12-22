@@ -1,0 +1,28 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/i18next-equal-delimiters",
+  "input": {
+    "style": "i18next",
+    "delimiters": ["%", "%"],
+    "placeholders": [
+      "%a% and %b%",
+      "%a%%b%",
+      "%%",
+      "100% sure"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "%a% and %b%": [
+        [0, 3, "named", "a", "", null],
+        [8, 11, "named", "b", "", null]
+      ],
+      "%a%%b%": [
+        [0, 3, "named", "a", "", null],
+        [3, 6, "named", "b", "", null]
+      ],
+      "%%": {"error": ["empty_name", 0, 2]},
+      "100% sure": {"error": ["unterminated", 3, 9]}
+    }
+  }
+}
