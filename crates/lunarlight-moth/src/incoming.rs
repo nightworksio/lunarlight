@@ -95,6 +95,12 @@ impl Incoming {
         &self.parts.extensions
     }
 
+    /// What the `http` crate holds of it, whole: what a guard of a group
+    /// is asked of.
+    pub(crate) const fn parts(&self) -> &Parts {
+        &self.parts
+    }
+
     /// What the host and the pipeline put beside it, to put more: what a
     /// webhook's check proved, and the connection its route holds.
     #[cfg(any(feature = "webhook", feature = "sse", feature = "socket"))]

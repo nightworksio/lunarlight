@@ -24,6 +24,7 @@ use crate::after::{After, Afters, Then};
 use crate::answer::{Answer, Answered, Response, empty};
 use crate::cors::Cors;
 use crate::extensions::Extensions;
+use crate::group::Scope;
 use crate::guard::Guards;
 use crate::handler::{Answering, Handler};
 use crate::held::{Hold, Unheld};
@@ -70,6 +71,8 @@ pub struct App<C, K: Hold = Unheld> {
     guards: Guards,
     /// What finds who sent each request before its handler runs.
     pub(crate) admissions: Admissions,
+    /// What each route added now shares: the groups it is added inside.
+    pub(crate) scope: Scope,
     /// The steps it runs as it starts. A future that can be sent need not
     /// be shared, so they are behind a lock, which the application's
     /// builders and its start reach through `&mut` alone, for the
@@ -103,6 +106,7 @@ impl<C: Send + Sync + 'static> App<C> {
             pipeline: Pipeline::new(),
             guards: Guards::default(),
             admissions: Admissions::default(),
+            scope: Scope::default(),
             steps: Mutex::new(Vec::new()),
             extensions: Extensions::default(),
             #[cfg(feature = "schedule")]
@@ -124,6 +128,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             pipeline: self.pipeline,
             guards: self.guards,
             admissions: self.admissions,
+            scope: self.scope,
             steps: self.steps,
             extensions: self.extensions,
             #[cfg(feature = "schedule")]
@@ -419,7 +424,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     ///
     /// [`RouteError::Template`] where `template` is not a path template,
     /// and [`RouteError::Repeated`] where `method` is routed already to a
-    /// template written alike.
+    /// template written alike. Inside [`App::group`], the template is the
+    /// group's prefix and `template`.
     pub fn route<H, Args>(
         mut self,
         method: Method,
@@ -430,7 +436,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         H: Handler<C, Args>,
     {
         let erased: Erased<C> = Box::new(move |incoming, context| handler.call(incoming, context));
-        self.router.add(method, template, erased)?;
+        self.add(method, template, erased)?;
         Ok(self)
     }
 
@@ -536,7 +542,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 }
             })
         });
-        self.router.add(Method::POST, template, erased)?;
+        self.add(Method::POST, template, erased)?;
         Ok(self)
     }
 
@@ -691,7 +697,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// is refused `413`, a browser's preflight is answered, and the rate
     /// limits are asked. The route its method and its path find answers
     /// it, once each admission the application took has put beside it
-    /// what it found, as [`App::admitting`] says; a path no route matches
+    /// what it found, as [`App::admitting`] says, and each guard of its
+    /// group let it past; a path no route matches
     /// is answered `404`, and one routed for other methods alone `405`,
     /// with an `Allow` that names them. The body
     /// is whatever the host read of it, whole. A refusal and a problem are

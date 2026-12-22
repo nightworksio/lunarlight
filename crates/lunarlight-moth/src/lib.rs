@@ -124,6 +124,8 @@
 //!   extractors of a feature crate, such as `lunarlight-moth-auth`'s, to
 //!   read: whatever waits for a store or a verifier, which an extractor
 //!   does not.
+//! - [`App::group`]: routes that share a [`Group`]'s prefix and guards,
+//!   each a route of the one flat table under its whole template.
 //! - [`App::after`]: an [`After`]'s work, done once the application has
 //!   answered, which its host asks for with [`App::afterwards`] where it
 //!   can do work that answers no one, [`Then`] saying whether it goes on
@@ -397,6 +399,7 @@ mod extensions;
 mod extract;
 mod failure;
 mod feature;
+mod group;
 mod guard;
 mod handler;
 #[cfg(feature = "health")]
@@ -442,6 +445,7 @@ pub use events::{
 pub use extract::{Body, Extract, Holds, Part, Path, Query, Text};
 pub use failure::{Failure, GivenUp, GivenUpKind};
 pub use feature::FeatureRefusal;
+pub use group::Group;
 pub use handler::{Answering, Handler};
 #[cfg(feature = "health")]
 pub use health::{HEALTH_JSON, Health};

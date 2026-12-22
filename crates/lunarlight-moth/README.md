@@ -125,6 +125,8 @@ assert_eq!(response.body(), b"Buy milk");
   extractors of a feature crate, such as `lunarlight-moth-auth`'s, to
   read: whatever waits for a store or a verifier, which an extractor
   does not.
+- `App::group`: routes that share a `Group`'s prefix and guards,
+  each a route of the one flat table under its whole template.
 - `App::after`: an `After`'s work, done once the application has
   answered, which its host asks for with `App::afterwards` where it
   can do work that answers no one, `Then` saying whether it goes on

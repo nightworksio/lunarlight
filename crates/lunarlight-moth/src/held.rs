@@ -228,7 +228,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             incoming.extensions_mut().insert(holds);
             handler.call(incoming, context)
         });
-        self.router.add(Method::GET, template, erased)?;
+        self.add(Method::GET, template, erased)?;
         Ok(self)
     }
 }
