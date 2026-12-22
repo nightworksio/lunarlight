@@ -7,8 +7,10 @@
 # other.
 #
 #   bundle-publish.sh <bundle> pack <tag>
-#     Takes the tag's tree as it is (git archive), checks it is the package
-#     at the tag's version, that its commit has no parent, and that
+#     Takes the tag's tree as it is (git archive), checks that the tag and
+#     its commit are each signed by a key .github/allowed_signers of this
+#     checkout names, that it is the package at the tag's version, that its
+#     commit has no parent, and that
 #     SHA256SUMS names every other file it holds and each one's sum, then
 #     packs it with npm into target/lunarlight-<bundle>-publish/<tag>/ and
 #     prints the tarball's path. Its SHA-256 and npm integrity are written
@@ -67,6 +69,15 @@ pack() {
   [[ "$(git cat-file -t "refs/tags/${tag}")" == tag ]] || fail "${tag} is not an annotated tag, as bundle.sh --commit makes"
   local commit
   commit="$(git rev-parse "refs/tags/${tag}^{commit}")"
+  # Signed, tag and commit, by a key this checkout's list of signers names:
+  # the commit has no parent, so nothing else says who made it. The list is
+  # the checkout's own, which the workflows take from main, and never the
+  # tag's.
+  local signers="${PWD}/.github/allowed_signers"
+  [[ -f "$signers" ]] || fail "there is no .github/allowed_signers here to hold ${tag}'s signature to"
+  local verify=(git -c gpg.format=ssh -c "gpg.ssh.allowedSignersFile=${signers}")
+  "${verify[@]}" verify-tag "refs/tags/${tag}" >&2 || fail "${tag} is not signed by a key .github/allowed_signers names: tag it where tags are signed (tag.gpgsign)"
+  "${verify[@]}" verify-commit "$commit" >&2 || fail "${tag}'s commit ${commit} is not signed by a key .github/allowed_signers names: build it where commits are signed (commit.gpgsign)"
   # The package alone, on a commit of its own, as bundle.sh --commit makes it.
   [[ "$(git rev-list --parents -n 1 "$commit")" == "$commit" ]] || fail "${tag} is at ${commit}, which has a parent: it is no package bundle.sh committed"
 
