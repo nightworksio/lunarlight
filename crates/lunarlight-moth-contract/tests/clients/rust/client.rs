@@ -393,6 +393,75 @@ impl<T: Transport> Client<T> {
             bytes: answer_.body,
         })
     }
+
+    /// # Errors
+    ///
+    /// [`Error`] where the request was not sent, the service did not answer with a success, or a body was not JSON of its type.
+    pub async fn list_notes(&self) -> Result<Vec<super::types::Note>, Error<T::Error>> {
+        let mut target_ = String::new();
+        target_.push_str("/notebook");
+        let request_ = Request {
+            method: "GET",
+            accept: "application/json",
+            target: target_,
+            body: None,
+            credential: self.credential.clone(),
+        };
+        let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
+        if !(200..300).contains(&answer_.status) {
+            return Err(Error::Status(answer_));
+        }
+        ::serde_json::from_slice(&answer_.body).map_err(Error::Json)
+    }
+
+    /// # Errors
+    ///
+    /// [`Error`] where the request was not sent, the service did not answer with a success the operation names, or a body was not JSON of its type.
+    pub async fn replace_notes(&self, body: &[super::types::NewNote]) -> Result<ReplaceNotesAnswer, Error<T::Error>> {
+        let mut target_ = String::new();
+        target_.push_str("/notebook");
+        ::serde::Serialize::serialize(body, FiniteBody).map_err(Error::Json)?;
+        let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;
+        let request_ = Request {
+            method: "PUT",
+            accept: "application/json",
+            target: target_,
+            body: Some(body_),
+            credential: self.credential.clone(),
+        };
+        let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
+        match answer_.status {
+            200 => ::serde_json::from_slice(&answer_.body).map(ReplaceNotesAnswer::Ok).map_err(Error::Json),
+            202 => Ok(ReplaceNotesAnswer::Accepted),
+            _ => Err(Error::Status(answer_)),
+        }
+    }
+
+    /// # Errors
+    ///
+    /// [`Error`] where the request was not sent, or the service did not answer with a success.
+    pub async fn show_picture(&self, id: &str) -> Result<Download, Error<T::Error>> {
+        let mut target_ = String::new();
+        target_.push_str("/notes/");
+        target_.push_str(&encoded_(id));
+        target_.push_str("/picture");
+        let request_ = Request {
+            method: "GET",
+            accept: "image/png",
+            target: target_,
+            body: None,
+            credential: self.credential.clone(),
+        };
+        let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
+        if !(200..300).contains(&answer_.status) {
+            return Err(Error::Status(answer_));
+        }
+        Ok(Download {
+            name: file_name_(&answer_.headers),
+            content_type: header_(&answer_.headers, "content-type"),
+            bytes: answer_.body,
+        })
+    }
 }
 
 impl<T: Streams> Client<T> {
@@ -450,6 +519,15 @@ pub enum ArchiveNoteAnswer {
     Accepted(super::types::Owner),
     /// Answered on `204`.
     NoContent,
+}
+
+/// What `replace_notes` answers with: a variant for each status it succeeds on.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ReplaceNotesAnswer {
+    /// Answered on `200`.
+    Ok(Vec<super::types::Note>),
+    /// Answered on `202`.
+    Accepted,
 }
 
 /// Each problem an operation of the service names, by its code, which an

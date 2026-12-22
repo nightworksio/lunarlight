@@ -91,8 +91,10 @@ impl Typed for Shape {
 
 /// The contract the round trips call: one operation of each kind, each
 /// but a public one sent with a credential in a header of its own, two
-/// that name the problems they refuse with, one that streams events, and
-/// two that answer a file, in memory and streamed.
+/// that name the problems they refuse with, one that streams events,
+/// two that answer a file, in memory and streamed, one that answers a
+/// list, one that reads a list and answers one or nothing, and one that
+/// answers a file of one content type.
 fn notes() -> Result<Contract, Error> {
     [
         Operation::get("show note", "/notes/{id}")
@@ -121,6 +123,16 @@ fn notes() -> Result<Contract, Error> {
             .refuses("NOTE_GONE", 410),
         Operation::get("export note", "/notes/{id}/export").answers_file(200, Held::Memory),
         Operation::get("download note", "/notes/{id}/download").answers_file(200, Held::Stream),
+        Operation::get("list notes", "/notebook").answers_list::<Note>(200),
+        Operation::put("replace notes", "/notebook")
+            .body_list::<NewNote>()
+            .answers_list::<Note>(200)
+            .answers_nothing(202),
+        Operation::get("show picture", "/notes/{id}/picture").answers_file_of(
+            200,
+            Held::Memory,
+            "image/png",
+        ),
     ]
     .into_iter()
     .try_fold(Contract::new(), Contract::with)?
@@ -816,4 +828,95 @@ fn the_rust_client_answers_a_file_in_memory_or_hands_it_over_unread() {
         .map(|request| request.accept)
         .collect::<Vec<_>>();
     assert_eq!(sent, ["*/*"; 7]);
+}
+
+#[test]
+fn the_rust_client_sends_and_reads_a_list_of_its_type() {
+    let answer = |status: u16, body: &str| Answer {
+        status,
+        headers: Vec::new(),
+        body: body.as_bytes().to_vec(),
+    };
+    let client = client(vec![
+        answer(200, r#"[{"text": "a"}, {"text": "b"}]"#),
+        answer(200, "[]"),
+        answer(200, r#"{"text": "a"}"#),
+        answer(200, r#"[{"text": "a"}, {"text": 3}]"#),
+        answer(200, r#"[{"text": "kept"}]"#),
+        answer(202, ""),
+    ]);
+    let note = |text: &str| types::Note {
+        text: text.to_owned(),
+        created_at: None,
+        owner: None,
+        tags: None,
+        meta: None,
+    };
+    let listed = answered(client.list_notes()).unwrap().unwrap();
+    assert_eq!(listed, vec![note("a"), note("b")]);
+    let empty = answered(client.list_notes()).unwrap().unwrap();
+    assert_eq!(empty, Vec::<types::Note>::new());
+    // One note, and a list that holds what is no note, are no list of notes.
+    for _ in 0..2 {
+        let unfit = answered(client.list_notes()).unwrap();
+        assert!(matches!(unfit, Err(rust::Error::Json(_))), "{unfit:?}");
+    }
+
+    let new = |text: &str| types::NewNote {
+        text: text.to_owned(),
+    };
+    let replaced = answered(client.replace_notes(&[new("x"), new("y")]))
+        .unwrap()
+        .unwrap();
+    assert_eq!(replaced, rust::ReplaceNotesAnswer::Ok(vec![note("kept")]));
+    let taken = answered(client.replace_notes(&[])).unwrap().unwrap();
+    assert_eq!(taken, rust::ReplaceNotesAnswer::Accepted);
+
+    let sent = client
+        .transport
+        .sent
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    assert_eq!(
+        (sent[0].method, sent[0].target.as_str(), sent[0].accept),
+        ("GET", "/notebook", "application/json")
+    );
+    assert_eq!(sent[0].body, None);
+    assert_eq!(
+        (sent[4].method, sent[4].target.as_str()),
+        ("PUT", "/notebook")
+    );
+    assert_eq!(
+        sent[4].body.as_deref(),
+        Some(br#"[{"text":"x"},{"text":"y"}]"#.as_slice())
+    );
+    assert_eq!(sent[5].body.as_deref(), Some(b"[]".as_slice()));
+}
+
+#[test]
+fn the_rust_client_asks_for_the_content_type_of_a_file_of_one() {
+    let client = client(vec![Answer {
+        status: 200,
+        headers: vec![("content-type".to_owned(), "image/png".to_owned())],
+        body: b"\x89PNG".to_vec(),
+    }]);
+    let picture = answered(client.show_picture("n 1")).unwrap();
+    assert_eq!(
+        picture.ok(),
+        Some(rust::Download {
+            name: None,
+            content_type: Some("image/png".to_owned()),
+            bytes: b"\x89PNG".to_vec(),
+        })
+    );
+    let sent = client
+        .transport
+        .sent
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    assert_eq!(
+        (sent[0].method, sent[0].target.as_str(), sent[0].accept),
+        ("GET", "/notes/n%201/picture", "image/png")
+    );
+    assert!(sent[0].credential.is_some());
 }
