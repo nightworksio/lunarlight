@@ -1,0 +1,44 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/names-derived-numbered",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"body-device-keys\": {\"type\": \"object\"}, \"BodyDeviceKeys\": {\"type\": \"object\", \"properties\": {\"keys\": {\"$ref\": \"#/$defs/body-device-keys\"}}}, \"body_device_keys\": {\"type\": \"string\"}, \"Pet_ID\": {\"type\": \"integer\"}, \"PET_ID\": {\"type\": \"boolean\"}}}"
+      ]
+    ],
+    "numbered": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "body_device_keys.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct BodyDeviceKeys {\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub keys: ::std::option::Option<super::BodyDeviceKeys2>,\n}\n"
+        },
+        {
+          "path": "body_device_keys2.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\npub type BodyDeviceKeys2 = ::std::collections::BTreeMap<::std::string::String, ::serde_json::Value>;\n"
+        },
+        {
+          "path": "body_device_keys3.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\npub type BodyDeviceKeys3 = ::std::string::String;\n"
+        },
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod body_device_keys;\nmod body_device_keys2;\nmod body_device_keys3;\nmod pet_id;\nmod pet_id2;\n\npub use self::body_device_keys::BodyDeviceKeys;\npub use self::body_device_keys2::BodyDeviceKeys2;\npub use self::body_device_keys3::BodyDeviceKeys3;\npub use self::pet_id::PET_ID;\npub use self::pet_id2::Pet_ID2;\n"
+        },
+        {
+          "path": "pet_id.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[allow(non_camel_case_types)]\npub type PET_ID = bool;\n"
+        },
+        {
+          "path": "pet_id2.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[allow(non_camel_case_types)]\npub type Pet_ID2 = i64;\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/names-derived-collided",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"body-device-keys\": {\"type\": \"object\"}, \"BodyDeviceKeys\": {\"type\": \"object\", \"properties\": {\"keys\": {\"$ref\": \"#/$defs/body-device-keys\"}}}, \"body_device_keys\": {\"type\": \"string\"}, \"Pet_ID\": {\"type\": \"integer\"}, \"PET_ID\": {\"type\": \"boolean\"}}}"
+      ]
+    ],
+    "collisions": true
+  },
+  "expect": {
+    "ok": {
+      "collisions": [
+        {
+          "name": "Pet_ID",
+          "within": null,
+          "first": "PET_ID",
+          "second": "Pet_ID"
+        },
+        {
+          "name": "BodyDeviceKeys",
+          "within": null,
+          "first": "BodyDeviceKeys",
+          "second": "body-device-keys"
+        },
+        {
+          "name": "BodyDeviceKeys",
+          "within": null,
+          "first": "BodyDeviceKeys",
+          "second": "body_device_keys"
+        }
+      ]
+    }
+  }
+}

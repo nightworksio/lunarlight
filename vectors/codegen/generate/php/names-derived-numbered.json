@@ -1,0 +1,28 @@
+{
+  "component": "codegen",
+  "case": "generate/php/names-derived-numbered",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"body-device-keys\": {\"type\": \"object\"}, \"BodyDeviceKeys\": {\"type\": \"object\", \"properties\": {\"keys\": {\"$ref\": \"#/$defs/body-device-keys\"}}}, \"body_device_keys\": {\"type\": \"string\"}, \"Pet_ID\": {\"type\": \"integer\"}, \"PET_ID\": {\"type\": \"boolean\"}}}"
+      ]
+    ],
+    "numbered": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "BodyDeviceKeys.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class BodyDeviceKeys\n{\n    /** @param array<string, mixed>|_Unset $keys */\n    public function __construct(\n        public array|_Unset $keys = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Unset.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The value of a field that is left out, which no JSON value is. */\nenum _Unset\n{\n    case Unset;\n}\n"
+        }
+      ]
+    }
+  }
+}

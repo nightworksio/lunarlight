@@ -1,0 +1,59 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/names-derived",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"body-setup-answer\": {\"type\": \"object\", \"properties\": {\"answer\": {\"$ref\": \"#/$defs/body-setup-answer-union\"}, \"panel\": {\"$ref\": \"#/$defs/PanelArray_of_Downloader\"}}, \"required\": [\"answer\"]}, \"body-setup-answer-union\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"house\": {\"type\": \"string\"}}, \"required\": [\"house\"]}, {\"type\": \"object\", \"properties\": {\"service-user\": {\"type\": \"string\"}}, \"required\": [\"service-user\"]}]}, \"PanelArray_of_Downloader\": {\"type\": \"object\", \"properties\": {\"device-keys\": {\"$ref\": \"#/$defs/body-device-keys\"}}}, \"body-device-keys\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"PetID\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"integer\"}}}, \"Pet-Owner\": {\"type\": \"string\"}, \"kebab-Case\": {\"type\": \"string\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "body_device_keys.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\npub type BodyDeviceKeys = ::std::vec::Vec<::std::string::String>;\n"
+        },
+        {
+          "path": "body_setup_answer.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct BodySetupAnswer {\n    pub answer: super::BodySetupAnswerUnion,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub panel: ::std::option::Option<super::PanelArray_of_Downloader>,\n}\n"
+        },
+        {
+          "path": "body_setup_answer_union.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum BodySetupAnswerUnion {\n    BodySetupAnswerUnionHouse(super::BodySetupAnswerUnionHouse),\n    BodySetupAnswerUnionServiceUser(super::BodySetupAnswerUnionServiceUser),\n}\n"
+        },
+        {
+          "path": "body_setup_answer_union_house.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct BodySetupAnswerUnionHouse {\n    pub house: ::std::string::String,\n}\n"
+        },
+        {
+          "path": "body_setup_answer_union_service_user.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct BodySetupAnswerUnionServiceUser {\n    #[serde(rename = \"service-user\")]\n    pub service_user: ::std::string::String,\n}\n"
+        },
+        {
+          "path": "kebab_case.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\npub type KebabCase = ::std::string::String;\n"
+        },
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod body_device_keys;\nmod body_setup_answer;\nmod body_setup_answer_union;\nmod body_setup_answer_union_house;\nmod body_setup_answer_union_service_user;\nmod kebab_case;\nmod panel_array_of_downloader;\nmod pet_id;\nmod pet_owner;\n\npub use self::body_device_keys::BodyDeviceKeys;\npub use self::body_setup_answer::BodySetupAnswer;\npub use self::body_setup_answer_union::BodySetupAnswerUnion;\npub use self::body_setup_answer_union_house::BodySetupAnswerUnionHouse;\npub use self::body_setup_answer_union_service_user::BodySetupAnswerUnionServiceUser;\npub use self::kebab_case::KebabCase;\npub use self::panel_array_of_downloader::PanelArray_of_Downloader;\npub use self::pet_id::PetID;\npub use self::pet_owner::PetOwner;\n"
+        },
+        {
+          "path": "panel_array_of_downloader.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[allow(non_camel_case_types)]\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct PanelArray_of_Downloader {\n    #[serde(rename = \"device-keys\")]\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub device_keys: ::std::option::Option<super::BodyDeviceKeys>,\n}\n"
+        },
+        {
+          "path": "pet_id.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct PetID {\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub id: ::std::option::Option<i64>,\n}\n"
+        },
+        {
+          "path": "pet_owner.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\npub type PetOwner = ::std::string::String;\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "component": "codegen",
+  "case": "generate/php/names-derived",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"body-setup-answer\": {\"type\": \"object\", \"properties\": {\"answer\": {\"$ref\": \"#/$defs/body-setup-answer-union\"}, \"panel\": {\"$ref\": \"#/$defs/PanelArray_of_Downloader\"}}, \"required\": [\"answer\"]}, \"body-setup-answer-union\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"house\": {\"type\": \"string\"}}, \"required\": [\"house\"]}, {\"type\": \"object\", \"properties\": {\"service-user\": {\"type\": \"string\"}}, \"required\": [\"service-user\"]}]}, \"PanelArray_of_Downloader\": {\"type\": \"object\", \"properties\": {\"device-keys\": {\"$ref\": \"#/$defs/body-device-keys\"}}}, \"body-device-keys\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"PetID\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"integer\"}}}, \"Pet-Owner\": {\"type\": \"string\"}, \"kebab-Case\": {\"type\": \"string\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "BodySetupAnswer.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class BodySetupAnswer\n{\n    public function __construct(\n        public BodySetupAnswerUnionHouse|BodySetupAnswerUnionServiceUser $answer,\n        public PanelArray_of_Downloader|_Unset $panel = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "BodySetupAnswerUnionHouse.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class BodySetupAnswerUnionHouse\n{\n    public function __construct(\n        public string $house,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "BodySetupAnswerUnionServiceUser.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class BodySetupAnswerUnionServiceUser\n{\n    public function __construct(\n        #[_Json('service-user')]\n        public string $serviceUser,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "PanelArray_of_Downloader.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class PanelArray_of_Downloader\n{\n    /** @param list<string>|_Unset $deviceKeys */\n    public function __construct(\n        #[_Json('device-keys')]\n        public array|_Unset $deviceKeys = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "PetID.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class PetID\n{\n    public function __construct(\n        public int|_Unset $id = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Json.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The name a property has in the JSON, where it is named apart from it. */\n#[\\Attribute(\\Attribute::TARGET_PARAMETER | \\Attribute::TARGET_PROPERTY)]\nfinal readonly class _Json\n{\n    public function __construct(\n        public string $name,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Unset.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The value of a field that is left out, which no JSON value is. */\nenum _Unset\n{\n    case Unset;\n}\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/names-derived",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"body-setup-answer\": {\"type\": \"object\", \"properties\": {\"answer\": {\"$ref\": \"#/$defs/body-setup-answer-union\"}, \"panel\": {\"$ref\": \"#/$defs/PanelArray_of_Downloader\"}}, \"required\": [\"answer\"]}, \"body-setup-answer-union\": {\"anyOf\": [{\"type\": \"object\", \"properties\": {\"house\": {\"type\": \"string\"}}, \"required\": [\"house\"]}, {\"type\": \"object\", \"properties\": {\"service-user\": {\"type\": \"string\"}}, \"required\": [\"service-user\"]}]}, \"PanelArray_of_Downloader\": {\"type\": \"object\", \"properties\": {\"device-keys\": {\"$ref\": \"#/$defs/body-device-keys\"}}}, \"body-device-keys\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"PetID\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"integer\"}}}, \"Pet-Owner\": {\"type\": \"string\"}, \"kebab-Case\": {\"type\": \"string\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "body-device-keys.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type BodyDeviceKeys = string[];\n"
+        },
+        {
+          "path": "body-setup-answer-union-house.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface BodySetupAnswerUnionHouse {\n  house: string;\n}\n"
+        },
+        {
+          "path": "body-setup-answer-union-service-user.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface BodySetupAnswerUnionServiceUser {\n  \"service-user\": string;\n}\n"
+        },
+        {
+          "path": "body-setup-answer-union.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { BodySetupAnswerUnionHouse } from \"./body-setup-answer-union-house.js\";\nimport type { BodySetupAnswerUnionServiceUser } from \"./body-setup-answer-union-service-user.js\";\n\nexport type BodySetupAnswerUnion = BodySetupAnswerUnionHouse | BodySetupAnswerUnionServiceUser;\n"
+        },
+        {
+          "path": "body-setup-answer.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { BodySetupAnswerUnion } from \"./body-setup-answer-union.js\";\nimport type { PanelArray_of_Downloader } from \"./panel-array-of-downloader.js\";\n\nexport interface BodySetupAnswer {\n  answer: BodySetupAnswerUnion;\n  panel?: PanelArray_of_Downloader;\n}\n"
+        },
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { BodyDeviceKeys } from \"./body-device-keys.js\";\nexport type { BodySetupAnswer } from \"./body-setup-answer.js\";\nexport type { BodySetupAnswerUnion } from \"./body-setup-answer-union.js\";\nexport type { BodySetupAnswerUnionHouse } from \"./body-setup-answer-union-house.js\";\nexport type { BodySetupAnswerUnionServiceUser } from \"./body-setup-answer-union-service-user.js\";\nexport type { KebabCase } from \"./kebab-case.js\";\nexport type { PanelArray_of_Downloader } from \"./panel-array-of-downloader.js\";\nexport type { PetID } from \"./pet-id.js\";\nexport type { PetOwner } from \"./pet-owner.js\";\n"
+        },
+        {
+          "path": "kebab-case.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type KebabCase = string;\n"
+        },
+        {
+          "path": "panel-array-of-downloader.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { BodyDeviceKeys } from \"./body-device-keys.js\";\n\nexport interface PanelArray_of_Downloader {\n  \"device-keys\"?: BodyDeviceKeys;\n}\n"
+        },
+        {
+          "path": "pet-id.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface PetID {\n  id?: number;\n}\n"
+        },
+        {
+          "path": "pet-owner.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type PetOwner = string;\n"
+        }
+      ]
+    }
+  }
+}

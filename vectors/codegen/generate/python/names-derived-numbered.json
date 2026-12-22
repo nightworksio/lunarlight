@@ -1,0 +1,48 @@
+{
+  "component": "codegen",
+  "case": "generate/python/names-derived-numbered",
+  "input": {
+    "language": "python",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"body-device-keys\": {\"type\": \"object\"}, \"BodyDeviceKeys\": {\"type\": \"object\", \"properties\": {\"keys\": {\"$ref\": \"#/$defs/body-device-keys\"}}}, \"body_device_keys\": {\"type\": \"string\"}, \"Pet_ID\": {\"type\": \"integer\"}, \"PET_ID\": {\"type\": \"boolean\"}}}"
+      ]
+    ],
+    "numbered": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "__init__.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom ._unset import _UNSET as _UNSET\nfrom ._unset import _Unset as _Unset\nfrom .body_device_keys import BodyDeviceKeys as BodyDeviceKeys\nfrom .body_device_keys2 import BodyDeviceKeys2 as BodyDeviceKeys2\nfrom .body_device_keys3 import BodyDeviceKeys3 as BodyDeviceKeys3\nfrom .pet_id import PET_ID as PET_ID\nfrom .pet_id2 import Pet_ID2 as Pet_ID2\n"
+        },
+        {
+          "path": "_unset.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nimport enum as _enum\nimport typing as _typing\n\n\nclass _Unset(_enum.Enum):\n    \"\"\"The value of a field that is left out, which no JSON value is.\"\"\"\n\n    UNSET = _enum.auto()\n\n\n_UNSET: _typing.Final = _Unset.UNSET\n\"\"\"A field that is left out.\"\"\"\n"
+        },
+        {
+          "path": "body_device_keys.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nfrom ._unset import _UNSET, _Unset\n\nif _typing.TYPE_CHECKING:\n    from .body_device_keys2 import BodyDeviceKeys2\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass BodyDeviceKeys:\n    keys: BodyDeviceKeys2 | _Unset = _UNSET\n"
+        },
+        {
+          "path": "body_device_keys2.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype BodyDeviceKeys2 = dict[str, _typing.Any]\n"
+        },
+        {
+          "path": "body_device_keys3.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\n\ntype BodyDeviceKeys3 = str\n"
+        },
+        {
+          "path": "pet_id.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\n\ntype PET_ID = bool\n"
+        },
+        {
+          "path": "pet_id2.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\n\ntype Pet_ID2 = int\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/names-derived-numbered",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"body-device-keys\": {\"type\": \"object\"}, \"BodyDeviceKeys\": {\"type\": \"object\", \"properties\": {\"keys\": {\"$ref\": \"#/$defs/body-device-keys\"}}}, \"body_device_keys\": {\"type\": \"string\"}, \"Pet_ID\": {\"type\": \"integer\"}, \"PET_ID\": {\"type\": \"boolean\"}}}"
+      ]
+    ],
+    "numbered": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "body-device-keys.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { BodyDeviceKeys2 } from \"./body-device-keys2.js\";\n\nexport interface BodyDeviceKeys {\n  keys?: BodyDeviceKeys2;\n}\n"
+        },
+        {
+          "path": "body-device-keys2.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type BodyDeviceKeys2 = { [key: string]: unknown };\n"
+        },
+        {
+          "path": "body-device-keys3.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type BodyDeviceKeys3 = string;\n"
+        },
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { BodyDeviceKeys } from \"./body-device-keys.js\";\nexport type { BodyDeviceKeys2 } from \"./body-device-keys2.js\";\nexport type { BodyDeviceKeys3 } from \"./body-device-keys3.js\";\nexport type { PET_ID } from \"./pet-id.js\";\nexport type { Pet_ID2 } from \"./pet-id2.js\";\n"
+        },
+        {
+          "path": "pet-id.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type PET_ID = boolean;\n"
+        },
+        {
+          "path": "pet-id2.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type Pet_ID2 = number;\n"
+        }
+      ]
+    }
+  }
+}
