@@ -1,0 +1,16 @@
+{
+  "component": "ci",
+  "case": "mask/every-line-end",
+  "input": {
+    "secret": "one\rtwo\r\nthree\nfour\r"
+  },
+  "expect": {
+    "ok": [
+      "::add-mask::one%0Dtwo%0D%0Athree%0Afour%0D",
+      "::add-mask::one",
+      "::add-mask::two",
+      "::add-mask::three",
+      "::add-mask::four"
+    ]
+  }
+}
