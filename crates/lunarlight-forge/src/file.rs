@@ -30,6 +30,7 @@ use crate::repository::{MOST_NAME, Repository, queried, segment};
 mod graphed;
 mod ladder;
 mod orphan;
+mod set;
 mod texts;
 
 pub(crate) use ladder::moved;
@@ -37,6 +38,7 @@ use ladder::{Head, Ladder};
 
 pub use graphed::CommittingGraphed;
 pub use orphan::{Ensured, Ensuring, Orphaning};
+pub use set::{MOST_WRITTEN, Wanted, WriteError, Writing};
 pub use texts::{FileAt, MOST_TEXTS, ReadingTexts};
 
 /// The most bytes of a file's path read: as long a path as git and the
@@ -434,7 +436,7 @@ fn lab(path: &str, body: &[u8]) -> Result<File, Error> {
 /// of a file past 1 MB, they are asked of its blob, by the sha that answer
 /// gave, so they are the bytes of that sha and of no later write, and the
 /// file carries the `ETag` of the answer that gave it.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ReadFile {
     repository: Repository,
     path: String,

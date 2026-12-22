@@ -13,7 +13,7 @@ use lunarlight_encoding::decode_base64;
 use lunarlight_forge::{
     Change, Comment, Commit, Cursor, Error, FileAt, Flow, Issue, Judged, Keeping, List, Listed,
     NewIssue, NewPull, NewRelease, On, Pollable, Polled, PullEdit, PullRequest, Release,
-    Repository, Revision, Step, Which,
+    Repository, Revision, Step, Wanted, Which, WriteError,
 };
 use lunarlight_http::{Request, Response};
 use lunarlight_testkit::exchange;
@@ -178,6 +178,78 @@ impl Changing {
     }
 }
 
+/// A set of files written: the branch, the message, and what the caller's
+/// function answers for each path, in the order they are read.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Setting {
+    branch: String,
+    message: String,
+    files: Vec<SetFile>,
+}
+
+/// What the caller's function answers for the file at `path`: these bytes
+/// where it names `hold`, nothing of it where it says `remove`, an error
+/// that says `fail`, and that it is left be where it names none of them.
+#[derive(Deserialize, Clone)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SetFile {
+    path: String,
+    hold: Option<String>,
+    #[serde(default)]
+    remove: bool,
+    fail: Option<String>,
+}
+
+/// The function a case's files stand for, boxed so the flow has one type.
+type Asked = Box<dyn FnMut(&str, Option<&[u8]>) -> Result<Wanted, String>>;
+
+/// A set of files written, what it found written as `{ "commits" }`, and
+/// what it failed with as `{ "failed": { "error", "path", "said",
+/// "commits" } }` beside the requests it had asked for by then.
+struct Set(lunarlight_forge::Writing<Asked, String>);
+
+impl Driven for Set {
+    fn start(&mut self) -> Request {
+        self.0.start()
+    }
+
+    fn answer(&mut self, response: Response) -> Result<Step<Json>, Error> {
+        let failed = match self.0.answer(response) {
+            Ok(Step::Send(next)) => return Ok(Step::Send(next)),
+            Ok(Step::Done(commits)) => return Ok(Step::Done(json!({ "commits": commits }))),
+            Err(failed) => failed,
+        };
+        let (kind, path, commits) = (failed.kind(), failed.path(), failed.commits());
+        let said = match &failed {
+            WriteError::Wanted { error, .. } => Some(error.as_str()),
+            _ => None,
+        };
+        let failed = json!({ "error": kind, "path": path, "said": said, "commits": commits });
+        Ok(Step::Done(json!({ "failed": failed })))
+    }
+}
+
+impl Setting {
+    /// The flow the case names.
+    fn flow(&self, repository: &Repository) -> Result<Made, Error> {
+        let paths: Vec<&str> = self.files.iter().map(|file| file.path.as_str()).collect();
+        let files = self.files.clone();
+        let asked: Asked = Box::new(move |path, _| {
+            let file = files.iter().find(|file| file.path == path).unwrap();
+            match (&file.hold, file.remove, &file.fail) {
+                (Some(text), false, None) => Ok(Wanted::Hold(text.clone().into_bytes())),
+                (None, true, None) => Ok(Wanted::Remove),
+                (None, false, Some(why)) => Err(why.clone()),
+                (None, false, None) => Ok(Wanted::Leave),
+                _ => panic!("a file is held, removed, failed or left be"),
+            }
+        });
+        let flow = repository.write_files(&self.branch, &paths, &self.message, asked)?;
+        Ok(Made::Driven(Box::new(Set(flow))))
+    }
+}
+
 impl Changed {
     fn bytes(&self) -> Vec<u8> {
         match (&self.content, &self.base64) {
@@ -216,6 +288,7 @@ pub(crate) enum Call {
     CommitFilesGraphed(Changing),
     CreateOrphanBranch(Changing),
     EnsureOrphanBranch(Changing),
+    WriteFiles(Setting),
     Branch(String),
     CreateBranch(Branching),
     DeleteBranch(String),
@@ -578,6 +651,7 @@ fn files_flow(repository: &Repository, call: Call) -> Result<Made, Error> {
             repository.ensure_orphan_branch(&changing.branch, &changing.change())?,
             ensured,
         ),
+        Call::WriteFiles(setting) => setting.flow(repository)?,
         Call::Branch(name) => got(repository.branch(&name)?, branch),
         Call::CreateBranch(branching) => made(
             repository.create_branch(&branching.name, &branching.from)?,

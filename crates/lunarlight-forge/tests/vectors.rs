@@ -112,6 +112,14 @@
 //!   with its path, and what it holds as `content`, a text, or `base64`;
 //!   `commit_files_graphed` the same; `create_orphan_branch` and
 //!   `ensure_orphan_branch` the same, its `branch` the one it makes.
+//! - `write_files` `{ "branch", "message", "files" }`, each file `{ "path"
+//!   }` in the order it is read, with what the caller's function answers
+//!   for it: `hold`, a text it should hold; `remove: true`; `fail`, the
+//!   error it fails with; or none of them, which leaves it be. It finds `{
+//!   "commits" }`, the sha of each commit, or `{ "failed": { "error",
+//!   "path", "said", "commits" } }`: the kind, `wanted` where the function
+//!   failed, the file it is of, what the function said, and the commits
+//!   made before it.
 //! - `checks`: a commit's sha; `required_checks`: a branch's name;
 //!   `keep_comment` `{ "issue" }` or `{ "pull" }` with its number, and `{
 //!   "by", "marker", "body" }`, `by` the login of its author.

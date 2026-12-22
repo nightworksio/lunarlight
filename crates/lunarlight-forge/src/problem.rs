@@ -4,7 +4,7 @@
 use lunarlight_http::Credential;
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
+use crate::{Error, Kind, WriteError};
 
 /// What it means that the caller's own input was refused: nothing was
 /// asked of the forge.
@@ -98,6 +98,24 @@ impl Explain for Error {
     }
 }
 
+impl<E> Explain for WriteError<E> {
+    /// A refusal explains itself as the [`Error`] it holds. What the
+    /// caller's function failed with is the caller's to explain: the
+    /// problem names the file alone.
+    fn explain(&self, code: Code) -> Problem {
+        match self {
+            Self::Refused { error, .. } => error.explain(code),
+            Self::Wanted { path, .. } => Problem::new(
+                code,
+                "What a file should hold could not be told.",
+                "Nothing was written.",
+                "Read why the function that says what each file holds failed, put that right, then write again.",
+            )
+            .with_detail(&format!("the file at `{path}`")),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -106,6 +124,24 @@ mod tests {
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
         FORGE = "ACME-8" { status: 502, title: "Forge", docs: "Look at the forge." }
+    }
+
+    #[test]
+    fn a_set_of_files_not_written_explains_its_refusal_or_names_the_file() {
+        let refused: WriteError<String> = WriteError::Refused {
+            error: Box::new(Error::answered(Kind::Conflict, 409, None)),
+            commits: vec!["c1".to_owned()],
+        };
+        let problem = refused.explain(FORGE);
+        assert!(problem.what().starts_with("The branch holds other"));
+        let wanted = WriteError::Wanted {
+            path: "a/b".to_owned(),
+            error: "no template",
+        };
+        let problem = wanted.explain(FORGE);
+        assert_eq!(problem.code(), FORGE);
+        assert_eq!(problem.what(), "What a file should hold could not be told.");
+        assert_eq!(problem.detail(), Some("the file at `a/b`"));
     }
 
     #[test]

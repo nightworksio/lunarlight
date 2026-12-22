@@ -64,9 +64,12 @@
 //!   a commit, or by [`Orphaning`] with no history, its first commit a
 //!   change of files each made where none is, which [`Ensuring`] makes only
 //!   where it is not there, removed, or on GitHub moved to a commit, forced
-//!   or only forward; many files read in one GraphQL query by
-//!   [`ReadingTexts`], each [`FileAt`] a reference; and the [`Entry`]s of a
-//!   tree, however deep, as a [`List`].
+//!   or only forward; a set of files written by [`Writing`], which reads
+//!   each, asks the caller what is [`Wanted`] of it, and commits those that
+//!   change, each only where it is still as it was read, [`MOST_CHANGED`] a
+//!   commit; many files read in one GraphQL query by [`ReadingTexts`], each
+//!   [`FileAt`] a reference; and the [`Entry`]s of a tree, however deep, as
+//!   a [`List`].
 //! - What CI said: [`Checking`] lists a commit's [`Check`]s, GitHub's check
 //!   runs and every forge's statuses, each read into one [`CheckState`];
 //!   [`Requiring`] reads what a branch [`Required`] of them, GitHub's
@@ -332,7 +335,8 @@ pub use event::{
 };
 pub use file::{
     Change, Committed, Committing, CommittingGraphed, Ensured, Ensuring, File, FileAt,
-    MOST_CHANGED, MOST_FILE_PATH, MOST_TEXTS, Orphaning, ReadFile, ReadingTexts, Revision,
+    MOST_CHANGED, MOST_FILE_PATH, MOST_TEXTS, MOST_WRITTEN, Orphaning, ReadFile, ReadingTexts,
+    Revision, Wanted, WriteError, Writing,
 };
 pub use gesture::{LabelEvent, PushRecord};
 pub use graphql::{GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT};
