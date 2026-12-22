@@ -738,6 +738,12 @@ whose work is another service's requests and answers; the others are in
   or the decimal text of one as Rust's `u64` reads it, is read; any other
   is `None`, for the caller to read through REST. `vectors/forge/flow/`,
   `request/`.
+- `commit_files_graphed` writes a change on a GitHub branch in two
+  requests of its GraphQL API: one query of the head and each file at
+  it, compared as `commit_files` compares them, and one
+  `createCommitOnBranch` from that head alone. A `STALE_DATA` error is a
+  `Conflict`; the message is a headline and a body. GitLab and Forgejo
+  are `unsupported`. `vectors/forge/flow/`, `request/`.
 - A refusal's error says what the forge said of it, where it said why,
   and an answer too long names the most bytes that were read of it; the
   vectors expect both, as `said` and `most_bytes`.
