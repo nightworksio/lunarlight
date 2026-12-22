@@ -3,7 +3,8 @@
 // `cases.ts` hands over as `kind`, and a case of any other is refused rather than answered as one
 // it resembles.
 
-import { fromBase64, lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-bytes';
+import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 
 import {
     type Fields,
