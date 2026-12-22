@@ -1,4 +1,4 @@
-//! Layer 3, edges: `ActivityPub` without a runtime. The documents a server
+//! Layer 2, engines: `ActivityPub` without a runtime. The documents a server
 //! is found and known by, read within bounds; what an inbox checks of a
 //! delivery before anything reads it; and a delivery, a fetch and a
 //! discovery as requests, each sent by whatever client the caller holds.
