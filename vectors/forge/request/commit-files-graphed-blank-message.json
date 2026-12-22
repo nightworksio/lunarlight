@@ -1,0 +1,31 @@
+{
+  "component": "forge",
+  "case": "request/commit-files-graphed-blank-message",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files_graphed": {
+        "branch": "main",
+        "message": " ",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "update": "b",
+            "content": "2",
+            "revision": "r1"
+          },
+          {
+            "delete": "c",
+            "revision": "r2"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

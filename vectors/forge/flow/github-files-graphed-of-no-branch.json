@@ -1,0 +1,38 @@
+{
+  "component": "forge",
+  "case": "flow/github-files-graphed-of-no-branch",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files_graphed": {
+        "branch": "main",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "update": "b",
+            "content": "2",
+            "revision": "r1"
+          },
+          {
+            "delete": "c",
+            "revision": "r2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"ref\": null}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

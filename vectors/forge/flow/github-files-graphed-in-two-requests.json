@@ -1,0 +1,101 @@
+{
+  "component": "forge",
+  "case": "flow/github-files-graphed-in-two-requests",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files_graphed": {
+        "branch": "main",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "update": "b",
+            "content": "2",
+            "revision": "r1"
+          },
+          {
+            "delete": "c",
+            "revision": "r2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"ref\": {\"target\": {\"oid\": \"h1\", \"f0\": null, \"f1\": {\"type\": \"blob\", \"mode\": 33188, \"oid\": \"r1\"}, \"f2\": {\"type\": \"blob\", \"mode\": 33261, \"oid\": \"r2\"}}}}}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"createCommitOnBranch\": {\"commit\": {\"oid\": \"c2\"}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commit": "c2"
+      },
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($owner: String!, $name: String!, $ref: String!, $p0: String!, $p1: String!, $p2: String!) { repository(owner: $owner, name: $name) { ref(qualifiedName: $ref) { target { ... on Commit { oid f0: file(path: $p0) { type mode oid } f1: file(path: $p1) { type mode oid } f2: file(path: $p2) { type mode oid } } } } } }",
+            "variables": {
+              "owner": "acme",
+              "name": "app",
+              "ref": "refs/heads/main",
+              "p0": "a",
+              "p1": "b",
+              "p2": "c"
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+            "variables": {
+              "input": {
+                "branch": {
+                  "repositoryNameWithOwner": "acme/app",
+                  "branchName": "main"
+                },
+                "message": {
+                  "headline": "Sync",
+                  "body": "Why it is"
+                },
+                "expectedHeadOid": "h1",
+                "fileChanges": {
+                  "additions": [
+                    {
+                      "path": "a",
+                      "contents": "MQ=="
+                    },
+                    {
+                      "path": "b",
+                      "contents": "Mg=="
+                    }
+                  ],
+                  "deletions": [
+                    {
+                      "path": "c"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

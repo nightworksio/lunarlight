@@ -1,0 +1,39 @@
+{
+  "component": "forge",
+  "case": "flow/github-files-graphed-a-link-where-a-file-was",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files_graphed": {
+        "branch": "main",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "update": "b",
+            "content": "2",
+            "revision": "r1"
+          },
+          {
+            "delete": "c",
+            "revision": "r2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"ref\": {\"target\": {\"oid\": \"h1\", \"f0\": null, \"f1\": {\"type\": \"blob\", \"mode\": 40960, \"oid\": \"r1\"}, \"f2\": {\"type\": \"blob\", \"mode\": 33261, \"oid\": \"r2\"}}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "conflict",
+    "path": "b"
+  }
+}

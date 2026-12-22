@@ -1,0 +1,31 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-commit-files-graphed",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "commit_files_graphed": {
+        "branch": "main",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "update": "b",
+            "content": "2",
+            "revision": "r1"
+          },
+          {
+            "delete": "c",
+            "revision": "r2"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
