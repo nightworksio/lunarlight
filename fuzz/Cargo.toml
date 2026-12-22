@@ -89,6 +89,7 @@ lunarlight-tar = { path = "../crates/lunarlight-tar" }
 # cryptography, which a push is written through.
 lunarlight-testkit = { path = "../crates/lunarlight-testkit", default-features = false, features = ["clock", "crypto", "rand"] }
 lunarlight-token = { path = "../crates/lunarlight-token" }
+lunarlight-toml = { path = "../crates/lunarlight-toml" }
 lunarlight-translate = { path = "../crates/lunarlight-translate" }
 # Where the grapheme clusters of any text end.
 lunarlight-unicode = { path = "../crates/lunarlight-unicode" }
@@ -549,12 +550,22 @@ test = false
 doc = false
 bench = false
 
-# The `.env`, INI and TOML readers and editors of `config`, its regions and
-# its marker, each read back as what it wrote, and any byte of any text read
-# as where a TOML reader refused it.
+# The `.env`, INI and PHP readers and editors of `config`, its regions and
+# its marker, each read back as what it wrote.
 [[bin]]
 name = "config_edit"
 path = "fuzz_targets/config_edit.rs"
+test = false
+doc = false
+bench = false
+
+# The reader, the editor and the string writer of `toml`: a file read back
+# as what was written, a value where the file says it is, any text written
+# as a string that reads back, and any byte of any text read as where a TOML
+# reader refused it.
+[[bin]]
+name = "toml_edit"
+path = "fuzz_targets/toml_edit.rs"
 test = false
 doc = false
 bench = false

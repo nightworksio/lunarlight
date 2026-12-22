@@ -953,6 +953,7 @@ dependencies = [
  "lunarlight-tar",
  "lunarlight-testkit",
  "lunarlight-token",
+ "lunarlight-toml",
  "lunarlight-translate",
  "lunarlight-unicode",
  "lunarlight-units",
