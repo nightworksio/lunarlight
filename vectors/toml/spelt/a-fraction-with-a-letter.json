@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-fraction-with-a-letter",
+  "input": {
+    "text": "07:32:00.5x"
+  },
+  "expect": {
+    "ok": null
+  }
+}

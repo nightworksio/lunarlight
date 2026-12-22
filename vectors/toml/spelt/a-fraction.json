@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-fraction",
+  "input": {
+    "text": "3.1415"
+  },
+  "expect": {
+    "ok": "float"
+  }
+}

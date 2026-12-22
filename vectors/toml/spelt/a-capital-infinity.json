@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-capital-infinity",
+  "input": {
+    "text": "Inf"
+  },
+  "expect": {
+    "ok": null
+  }
+}

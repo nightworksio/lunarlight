@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/letters-as-a-time",
+  "input": {
+    "text": "ab:cd"
+  },
+  "expect": {
+    "ok": null
+  }
+}

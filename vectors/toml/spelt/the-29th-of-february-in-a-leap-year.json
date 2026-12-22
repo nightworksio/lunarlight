@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/the-29th-of-february-in-a-leap-year",
+  "input": {
+    "text": "2024-02-29"
+  },
+  "expect": {
+    "ok": "local_date"
+  }
+}

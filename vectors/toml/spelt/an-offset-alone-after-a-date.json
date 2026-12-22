@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-offset-alone-after-a-date",
+  "input": {
+    "text": "1979-05-27TZ"
+  },
+  "expect": {
+    "ok": null
+  }
+}

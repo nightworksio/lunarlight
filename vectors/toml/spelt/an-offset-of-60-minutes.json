@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-offset-of-60-minutes",
+  "input": {
+    "text": "1979-05-27T07:32:00+08:60"
+  },
+  "expect": {
+    "ok": null
+  }
+}

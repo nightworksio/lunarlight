@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-binary-digit-past-one",
+  "input": {
+    "text": "0b2"
+  },
+  "expect": {
+    "ok": null
+  }
+}

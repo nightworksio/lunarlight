@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-hyphen-before-seconds",
+  "input": {
+    "text": "07:32-00"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/negative-infinity",
+  "input": {
+    "text": "-inf"
+  },
+  "expect": {
+    "ok": "float"
+  }
+}

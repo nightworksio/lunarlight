@@ -1,0 +1,21 @@
+{
+  "component": "toml",
+  "case": "where/spelling/minute-60-in-an-array-of-tables",
+  "input": {
+    "text": "[[t]]\nu = 1\n[[t]]\nu = 07:60\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 22,
+      "line": 4,
+      "column": 5,
+      "path": [
+        "t",
+        "1",
+        "u"
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

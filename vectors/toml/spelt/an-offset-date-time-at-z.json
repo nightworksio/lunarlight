@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-offset-date-time-at-z",
+  "input": {
+    "text": "1979-05-27T07:32:00Z"
+  },
+  "expect": {
+    "ok": "offset_date_time"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-plus-before-a-binary-prefix",
+  "input": {
+    "text": "+0b1"
+  },
+  "expect": {
+    "ok": null
+  }
+}
