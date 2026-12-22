@@ -91,7 +91,56 @@ async fn a_file_is_its_owner_s_alone_and_is_there_the_next_time() {
     drop(sql);
     let sql = opened(&path);
     let read = sql.transaction(vec![query("SELECT id FROM notes")]);
-    assert_eq!(read.await.unwrap(), [Answer::rows(vec![vec![1.into()]])]);
+    assert_eq!(
+        read.await.unwrap(),
+        [Answer::named(["id"], vec![vec![1.into()]])]
+    );
+}
+
+#[tokio::test]
+async fn an_answer_names_its_columns_as_sqlite_reports_them() {
+    let sql = Sqlite::in_memory().unwrap();
+    let answers = sql
+        .transaction(vec![
+            change("CREATE TABLE notes (id BIGINT, said TEXT)"),
+            change("INSERT INTO notes (id, said) VALUES (1, 'a') RETURNING id"),
+            // Every column, in the table's order.
+            query("SELECT * FROM notes"),
+            // A name of a table's, a name AS gave, and an expression's text.
+            query("SELECT notes.said, id AS number, id + 1, count(*) FROM notes"),
+            // Two columns of one name are named twice, with both values.
+            query("SELECT id, id, said AS id FROM notes"),
+            // A statement that returns no row names its columns all the same.
+            query("SELECT said, id FROM notes WHERE id > 8"),
+            query("UPDATE notes SET said = 'b' RETURNING said AS now"),
+        ])
+        .await
+        .unwrap();
+    let names: Vec<Vec<&str>> = answers
+        .iter()
+        .map(|answer| answer.names.iter().map(String::as_str).collect())
+        .collect();
+    let none: Vec<&str> = Vec::new();
+    assert_eq!(
+        names,
+        [
+            none.clone(),
+            none,
+            vec!["id", "said"],
+            vec!["said", "number", "id + 1", "count(*)"],
+            vec!["id", "id", "id"],
+            vec!["said", "id"],
+            vec!["now"],
+        ]
+    );
+    assert_eq!(
+        answers[4].rows,
+        [vec![1.into(), 1.into(), Value::from("a")]]
+    );
+    assert_eq!(answers[5].rows, Vec::<Vec<Value>>::new());
+    assert_eq!(answers[6].rows, [vec![Value::from("b")]]);
+    // What was asked for its count names none, whatever it returned.
+    assert_eq!(answers[1], Answer::changed(1));
 }
 
 #[test]

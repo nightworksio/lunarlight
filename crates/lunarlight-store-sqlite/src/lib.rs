@@ -153,6 +153,14 @@ fn answered(
         .prepare(&statement.sql)
         .map_err(|error| unread(place, error))?;
     let columns = prepared.column_count();
+    // Read before the statement runs, as SQLite knows them once it is
+    // prepared: so a statement that returns no row names its columns too.
+    let names: Vec<String> = if statement.answers == Answers::Rows {
+        let names = prepared.column_names();
+        names.map(str::to_owned).collect()
+    } else {
+        Vec::new()
+    };
     let mut found = prepared
         .query(params_from_iter(statement.params.iter().map(bound)))
         .map_err(failed)?;
@@ -164,7 +172,7 @@ fn answered(
         }
     }
     Ok(match statement.answers {
-        Answers::Rows => Answer::rows(rows),
+        Answers::Rows => Answer::named(names, rows),
         Answers::Changes => {
             let moved = transaction.total_changes() != before;
             Answer::changed(sqlite::own_changes(moved, transaction.changes()))
