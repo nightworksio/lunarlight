@@ -1,30 +1,38 @@
-//! The components of Blade: `<x-alert type="error" :message="$text" />`.
+//! The elements of a template, Blade's components among them:
+//! `<x-alert type="error" :message="$text" />`, `<p class="note">`.
 //!
-//! A component's opening tag is an element whose arguments are its
-//! attributes, in their order. Its name is written as the tag has it,
-//! `x-alert`.
+//! An opening tag is an element whose arguments are its attributes, in
+//! their order. Its name is written as the tag has it, `x-alert`.
 //!
 //! | Attribute | Argument |
 //! |---|---|
 //! | `name="text"` | `name`, the text |
 //! | `name="a {{ $b }}"` | `name`, joined of the text and the PHP |
 //! | `name` | `name`, `true` |
-//! | `:name="php"` | `name`, the PHP |
-//! | `:$name` | `name`, the variable `$name` |
-//! | `::name="text"` | `:name`, the text, which Blade writes out as it is |
-//! | `{{ $attributes }}` | spread, the PHP |
+//! | `:name="php"` of a component | `name`, the PHP |
+//! | `:$name` of a component | `name`, the variable `$name` |
+//! | `::name="text"` of a component | `:name`, the text, which Blade writes out as it is |
+//! | `{{ $attributes }}`, and `{!! … !!}` of an element | spread, the PHP |
 //! | `@class([…])`, `@style([…])` | `class` or `style`, the PHP |
+//!
+//! Blade gives the attributes of an element that is no component to the
+//! browser as they are written, so `:name` and `@click` are text there, for
+//! a script of the page. A directive Blade knows is read in the tag of
+//! such an element, `<input @checked($on)>`, and so is PHP: they are no
+//! attributes of it.
 
 use std::ops::Range;
 
 use super::code::closing;
-use super::{Reader, Target};
+use super::{Reader, Target, known};
+use crate::markup::blank;
 use crate::place::Place;
 use crate::{Argument, Call, CallKind, Kind, Position, Quote, Text, Value};
 
 impl Reader<'_> {
-    /// Reads the opening tag of a component at `at`.
-    pub(super) fn component(&mut self, at: usize) -> usize {
+    /// Reads the opening tag of an element at `at`, a component's where
+    /// `component` says so.
+    pub(super) fn element(&mut self, at: usize, component: bool) -> usize {
         self.shown(at);
         // The `<` ends no name, so the name is read from it.
         let named = self.until(at, |byte| blank(byte) || matches!(byte, b'>' | b'/'));
@@ -52,12 +60,18 @@ impl Reader<'_> {
             } else if rest.starts_with("/>") {
                 break cursor.saturating_add(2);
             }
+            if !component && let Some(after) = self.in_tag(cursor) {
+                cursor = after.max(cursor.saturating_add(1));
+                continue;
+            }
             let argument = if rest.starts_with("{{") {
-                self.bag(call, cursor)
+                self.bag(call, cursor, ("{{", "}}"))
+            } else if rest.starts_with("{!!") && !component {
+                self.bag(call, cursor, ("{!!", "!!}"))
             } else if rest.starts_with("@class(") || rest.starts_with("@style(") {
                 self.styled(call, cursor)
             } else {
-                self.attribute(call, cursor)
+                self.attribute(call, cursor, component)
             };
             cursor = argument.1;
             self.give(call, argument.0);
@@ -65,7 +79,35 @@ impl Reader<'_> {
         if let Some(element) = self.facts.calls.get_mut(call) {
             element.at = self.template.locate(at..end);
         }
-        self.resume(end)
+        self.resume(end);
+        // HTML reads `/>` as `>` where the element is no empty one.
+        if !component {
+            self.raw(name, end);
+        }
+        end
+    }
+
+    /// Reads what Blade compiles in the tag of an element that is no
+    /// component at `at`, where it is no attribute: PHP, or a directive
+    /// Blade knows. Answers where to go on.
+    fn in_tag(&mut self, at: usize) -> Option<usize> {
+        let rest = self.source.get(at..).unwrap_or_default();
+        if rest.starts_with("<?php") || rest.starts_with("<?=") {
+            self.text = at;
+            return Some(self.inline_php(at));
+        }
+        let start = at.saturating_add(1);
+        let name = rest
+            .strip_prefix('@')
+            .and_then(|_| self.source.get(start..self.word_end(start)))?;
+        let lower = name.to_ascii_lowercase();
+        if matches!(lower.as_str(), "class" | "style")
+            || known::DIRECTIVES.binary_search(&lower.as_str()).is_err()
+        {
+            return None;
+        }
+        self.text = at;
+        Some(self.directive(at))
     }
 
     /// Gives the element at `call` one more argument.
@@ -93,12 +135,13 @@ impl Reader<'_> {
         at.saturating_add(found.unwrap_or(rest.len()))
     }
 
-    /// Reads `{{ … }}` in a tag at `at`: what it is, spread over the
-    /// attributes. Answers the argument and the byte after it.
-    fn bag(&mut self, call: usize, at: usize) -> (Argument, usize) {
-        let start = at.saturating_add(2);
-        let (end, after) = match self.find(start, "}}") {
-            Some(end) => (end, end.saturating_add(2)),
+    /// Reads an echo that `marks` open and close in a tag at `at`: what it
+    /// is, spread over the attributes. Answers the argument and the byte
+    /// after it.
+    fn bag(&mut self, call: usize, at: usize, (open, close): (&str, &str)) -> (Argument, usize) {
+        let start = at.saturating_add(open.len());
+        let (end, after) = match self.find(start, close) {
+            Some(end) => (end, end.saturating_add(close.len())),
             None => (self.source.len(), self.unclosed(at..start, "echo")),
         };
         let argument = Argument {
@@ -133,8 +176,9 @@ impl Reader<'_> {
         (argument, after)
     }
 
-    /// Reads an attribute at `start`.
-    fn attribute(&mut self, call: usize, start: usize) -> (Argument, usize) {
+    /// Reads an attribute at `start`, of a component where `component`
+    /// says so.
+    fn attribute(&mut self, call: usize, start: usize, component: bool) -> (Argument, usize) {
         let ends = |byte| blank(byte) || matches!(byte, b'=' | b'>' | b'/');
         let named = self.until(start.saturating_add(1), ends);
         let name = self.source.get(start..named).unwrap_or_default();
@@ -152,7 +196,9 @@ impl Reader<'_> {
         } else {
             (None, named)
         };
-        let argument = if let Some(written) = name.strip_prefix("::") {
+        let argument = if !component {
+            self.plain(call, name, start..named, value)
+        } else if let Some(written) = name.strip_prefix("::") {
             self.plain(call, &format!(":{written}"), start..named, value)
         } else if let Some(bound) = name.strip_prefix(':') {
             match value {
@@ -289,9 +335,4 @@ impl Reader<'_> {
         };
         value.map_or(unread, |given| given.value)
     }
-}
-
-/// Whether `byte` is blank space between attributes.
-fn blank(byte: u8) -> bool {
-    byte.is_ascii_whitespace()
 }
