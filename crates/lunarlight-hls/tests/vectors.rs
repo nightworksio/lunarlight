@@ -56,8 +56,7 @@
 mod runner {
     use std::collections::BTreeMap;
 
-    use base64::Engine;
-    use base64::engine::general_purpose::STANDARD;
+    use lunarlight_encoding::decode_base64;
     use lunarlight_hls::{Limits, Options, Playlist, Value, Variables, read};
     use lunarlight_testkit::vectors::{Vector, hex};
     use serde::Deserialize;
@@ -94,7 +93,7 @@ mod runner {
         fn bytes(&self, case: &str) -> Vec<u8> {
             match (&self.text, &self.bytes) {
                 (Some(text), None) => text.clone().into_bytes(),
-                (None, Some(encoded)) => STANDARD.decode(encoded).unwrap(),
+                (None, Some(encoded)) => decode_base64(encoded).unwrap(),
                 _ => panic!("{case}: give `playlist` or `playlist_base64`"),
             }
         }
