@@ -105,10 +105,10 @@ What is here:
   it, and `Response::json_body` hands the caller's JSON reader the
   body of a success, or a `CallError` that quotes what a refusal said,
   withheld.
-- What a service `Answered`, as the error of every client of one holds
-  it and answers it: the status, the service's code, the wait it asked
-  for as `retry_after()`, what it `said()`, withheld, and why nothing
-  answered.
+- A `ServiceAnswer`, what a service answered as the error of every
+  client of one holds it and answers it: the status, the service's
+  code, the wait it asked for as `retry_after()`, what it `said()`,
+  withheld, and why nothing answered.
 - A request's `Target` held to the one normal form every reader of it
   agrees on, so a gate that checks a path and the service that serves
   it read the same one.

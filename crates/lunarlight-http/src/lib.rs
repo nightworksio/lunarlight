@@ -103,10 +103,10 @@
 //!   it, and [`Response::json_body`] hands the caller's JSON reader the
 //!   body of a success, or a [`CallError`] that quotes what a refusal said,
 //!   withheld.
-//! - What a service [`Answered`], as the error of every client of one holds
-//!   it and answers it: the status, the service's code, the wait it asked
-//!   for as `retry_after()`, what it `said()`, withheld, and why nothing
-//!   answered.
+//! - A [`ServiceAnswer`], what a service answered as the error of every
+//!   client of one holds it and answers it: the status, the service's
+//!   code, the wait it asked for as `retry_after()`, what it `said()`,
+//!   withheld, and why nothing answered.
 //! - A request's [`Target`] held to the one normal form every reader of it
 //!   agrees on, so a gate that checks a path and the service that serves
 //!   it read the same one.
@@ -184,7 +184,6 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
-mod answered;
 pub mod authorization;
 pub mod base;
 pub mod call;
@@ -220,6 +219,7 @@ pub mod reference;
 mod refusal;
 mod request;
 mod response;
+mod service_answer;
 pub mod session;
 mod shared;
 pub mod status;
@@ -232,7 +232,6 @@ mod tables;
 #[cfg(test)]
 mod testing;
 
-pub use answered::Answered;
 pub use authorization::Authorization;
 pub use base::{Base, BaseError, Plain};
 pub use call::{CallError, CallKind};
@@ -263,6 +262,10 @@ pub use range::{ByteRange, ByteRangeError, ByteRanges, ContentRange, PartError};
 pub use refusal::Refusal;
 pub use request::{Request, WithBody};
 pub use response::Response;
+pub use service_answer::ServiceAnswer;
+/// The name of [`ServiceAnswer`] a client spells it by.
+#[doc(hidden)]
+pub use service_answer::ServiceAnswer as Answered;
 pub use session::{Session, SessionError, SessionKind, Signed};
 pub use target::{Target, TargetError, TargetKind};
 pub use template::{FillError, PathTemplate, TemplateError, encode_segment, is_segment_value};
