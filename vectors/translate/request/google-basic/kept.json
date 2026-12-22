@@ -1,0 +1,47 @@
+{
+  "component": "translate",
+  "case": "request/google-basic/kept",
+  "input": {
+    "service": "google-basic",
+    "key": "AIza-test",
+    "translate": {
+      "to": "pt-PT",
+      "from": "en",
+      "texts": [
+        [
+          {
+            "translate": "Hello, "
+          },
+          {
+            "keep": "{name}"
+          },
+          {
+            "translate": " & <b>"
+          }
+        ],
+        "Bye"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://translation.googleapis.com/language/translate/v2",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "x-goog-api-key: AIza-test"
+      ],
+      "sealed": false,
+      "body": {
+        "q": [
+          "Hello, <span translate=\"no\" id=\"0\">{name}</span> &amp; &lt;b&gt;",
+          "Bye"
+        ],
+        "target": "pt-PT",
+        "source": "en",
+        "format": "html"
+      }
+    }
+  }
+}

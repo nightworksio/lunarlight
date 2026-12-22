@@ -1,0 +1,37 @@
+{
+  "component": "translate",
+  "case": "answer/libretranslate/tags-that-do-not-end",
+  "input": {
+    "service": "libretranslate",
+    "translate": {
+      "to": "es",
+      "texts": [
+        [
+          {
+            "keep": "{name}"
+          }
+        ]
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translatedText": [
+          "<span translate=\"no\" id=\"0\"><span translate=\"no\" id=\"0\">Hola < b"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "lost": "dropped",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

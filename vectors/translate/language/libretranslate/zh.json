@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "language/libretranslate/zh",
+  "input": {
+    "service": "libretranslate",
+    "tag": "zh"
+  },
+  "expect": {
+    "ok": {
+      "to": "zh-Hans",
+      "from": "zh-Hans"
+    }
+  }
+}

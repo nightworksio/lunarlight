@@ -1,0 +1,22 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/key-twice",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"translations\": [], \"translations\": [{\"text\": \"Hallo\"}]}"
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

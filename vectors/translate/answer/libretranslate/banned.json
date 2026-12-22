@@ -1,0 +1,25 @@
+{
+  "component": "translate",
+  "case": "answer/libretranslate/banned",
+  "input": {
+    "service": "libretranslate",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 403,
+      "headers": [],
+      "body": {
+        "error": "Banned"
+      }
+    }
+  },
+  "expect": {
+    "error": "unauthorized",
+    "status": 403
+  }
+}

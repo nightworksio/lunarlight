@@ -1,0 +1,17 @@
+{
+  "component": "translate",
+  "case": "request/azure/region-in-capitals",
+  "input": {
+    "service": "azure",
+    "region": "West Europe",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_region"
+  }
+}

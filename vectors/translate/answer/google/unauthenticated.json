@@ -1,0 +1,30 @@
+{
+  "component": "translate",
+  "case": "answer/google/unauthenticated",
+  "input": {
+    "service": "google",
+    "token": "t",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 401,
+      "headers": [],
+      "body": {
+        "error": {
+          "code": 401,
+          "message": "Invalid credentials.",
+          "status": "UNAUTHENTICATED"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "unauthorized",
+    "status": 401
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "component": "translate",
+  "case": "glossary/create-refused",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "glossary": {
+      "name": "Terms",
+      "dictionaries": [
+        {
+          "from": "en",
+          "to": "de",
+          "terms": [
+            [
+              "car",
+              "Auto"
+            ],
+            [
+              "house",
+              "Haus"
+            ]
+          ]
+        },
+        {
+          "from": "de",
+          "to": "en-GB",
+          "terms": [
+            [
+              "Auto",
+              "car"
+            ]
+          ]
+        }
+      ]
+    },
+    "response": {
+      "status": 400,
+      "headers": [],
+      "body": {
+        "message": "Invalid glossary entries"
+      }
+    }
+  },
+  "expect": {
+    "error": "rejected",
+    "status": 400
+  }
+}

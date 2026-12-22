@@ -1,0 +1,26 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/a-byte-past-the-limit",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "limits": {
+      "answer": 34
+    },
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"translations\":[{\"text\":\"Hallo\"}]}"
+    }
+  },
+  "expect": {
+    "error": "too_long",
+    "most_bytes": 34
+  }
+}

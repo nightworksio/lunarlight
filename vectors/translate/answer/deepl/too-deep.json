@@ -1,0 +1,31 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/too-deep",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "limits": {
+      "depth": 2
+    },
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translations": [
+          {
+            "text": "Hallo"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

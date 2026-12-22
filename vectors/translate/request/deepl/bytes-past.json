@@ -1,0 +1,22 @@
+{
+  "component": "translate",
+  "case": "request/deepl/bytes-past",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "bounds": {
+      "bytes": 74
+    },
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "World"
+      ]
+    }
+  },
+  "expect": {
+    "error": "too_large",
+    "text": 1
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/array-for-object",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translations": [
+          [
+            "Hallo",
+            "EN",
+            5
+          ]
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

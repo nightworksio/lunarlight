@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "language/google-basic/de-CH",
+  "input": {
+    "service": "google-basic",
+    "tag": "de-CH"
+  },
+  "expect": {
+    "ok": {
+      "to": "de",
+      "from": "de"
+    }
+  }
+}

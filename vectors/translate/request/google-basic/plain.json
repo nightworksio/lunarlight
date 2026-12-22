@@ -1,0 +1,33 @@
+{
+  "component": "translate",
+  "case": "request/google-basic/plain",
+  "input": {
+    "service": "google-basic",
+    "key": "AIza-test",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://translation.googleapis.com/language/translate/v2",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "x-goog-api-key: AIza-test"
+      ],
+      "sealed": false,
+      "body": {
+        "q": [
+          "Hello"
+        ],
+        "target": "de",
+        "format": "text"
+      }
+    }
+  }
+}

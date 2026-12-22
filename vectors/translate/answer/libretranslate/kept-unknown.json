@@ -1,0 +1,43 @@
+{
+  "component": "translate",
+  "case": "answer/libretranslate/kept-unknown",
+  "input": {
+    "service": "libretranslate",
+    "translate": {
+      "to": "es",
+      "texts": [
+        [
+          {
+            "translate": "Hello, "
+          },
+          {
+            "keep": "{name}"
+          },
+          {
+            "translate": " & <b>"
+          }
+        ]
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translatedText": [
+          "<span translate=\"no\" id=\"0\"></span><span translate=\"no\" id=\"7\"></span>"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "lost": "markup",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "component": "translate",
+  "case": "request/azure/no-bounds",
+  "input": {
+    "service": "azure",
+    "key": "k",
+    "bounds": {},
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&to=de",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Ocp-Apim-Subscription-Key: k"
+      ],
+      "sealed": false,
+      "body": [
+        {
+          "Text": "Hello"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "translate",
+  "case": "glossary/bad-term-with-a-space-at-its-end",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "glossary": {
+      "name": "Terms",
+      "dictionaries": [
+        {
+          "from": "en",
+          "to": "de",
+          "terms": [
+            [
+              "car",
+              "Auto "
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_glossary"
+  }
+}

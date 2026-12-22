@@ -1,0 +1,36 @@
+{
+  "component": "translate",
+  "case": "request/libretranslate/text-at-the-most",
+  "input": {
+    "service": "libretranslate",
+    "bounds": {
+      "text_characters": 5,
+      "texts": 0
+    },
+    "translate": {
+      "to": "es",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://translate.example/translate",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json"
+      ],
+      "sealed": false,
+      "body": {
+        "q": [
+          "Hello"
+        ],
+        "source": "auto",
+        "target": "es",
+        "format": "text"
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "component": "translate",
+  "case": "answer/azure/object-for-a-list",
+  "input": {
+    "service": "azure",
+    "key": "test-key",
+    "region": "westeurope",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translations": [
+          {
+            "text": "Hallo",
+            "to": "de"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

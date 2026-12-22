@@ -1,0 +1,56 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/kept",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        [
+          {
+            "translate": "Hello, "
+          },
+          {
+            "keep": "{name}"
+          },
+          {
+            "translate": "!"
+          }
+        ],
+        "Tom & Jerry"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translations": [
+          {
+            "detected_source_language": "EN",
+            "text": "Hallo, <x id=\"0\">{Name}</x>!"
+          },
+          {
+            "detected_source_language": "EN",
+            "text": "Tom &amp; Jerry &#228;&#xE4;&quot;&apos;&lt;&gt;&nbsp;"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "text": "Hallo, {name}!",
+          "detected": "en"
+        },
+        {
+          "text": "Tom & Jerry ää\"'<> ",
+          "detected": "en"
+        }
+      ],
+      "billed": null
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "component": "translate",
+  "case": "answer/google-basic/user-rate-limit",
+  "input": {
+    "service": "google-basic",
+    "key": "AIza-test",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 403,
+      "headers": [],
+      "body": {
+        "error": {
+          "code": 403,
+          "message": "User Rate Limit Exceeded",
+          "errors": [
+            {
+              "reason": "userRateLimitExceeded"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 403
+  }
+}

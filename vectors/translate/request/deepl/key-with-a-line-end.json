@@ -1,0 +1,17 @@
+{
+  "component": "translate",
+  "case": "request/deepl/key-with-a-line-end",
+  "input": {
+    "service": "deepl",
+    "key": "test\nkey",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_key"
+  }
+}

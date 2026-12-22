@@ -1,0 +1,35 @@
+{
+  "component": "translate",
+  "case": "request/google/domain-scoped-project",
+  "input": {
+    "service": "google",
+    "project": "example.com:my-project",
+    "location": "europe-west1",
+    "token": "ya29.test-token",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://translation.googleapis.com/v3/projects/example.com:my-project/locations/europe-west1:translateText",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: Bearer ya29.test-token"
+      ],
+      "sealed": false,
+      "body": {
+        "contents": [
+          "Hello"
+        ],
+        "targetLanguageCode": "de",
+        "mimeType": "text/plain"
+      }
+    }
+  }
+}

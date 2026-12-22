@@ -1,0 +1,24 @@
+{
+  "component": "translate",
+  "case": "answer/azure/gateway-page",
+  "input": {
+    "service": "azure",
+    "key": "test-key",
+    "region": "westeurope",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 502,
+      "headers": [],
+      "body": "<html><body>Bad Gateway</body></html>"
+    }
+  },
+  "expect": {
+    "error": "server_error",
+    "status": 502
+  }
+}

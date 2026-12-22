@@ -1,0 +1,12 @@
+{
+  "component": "translate",
+  "case": "glossary/at-azure",
+  "input": {
+    "service": "azure",
+    "key": "test-key",
+    "list": true
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

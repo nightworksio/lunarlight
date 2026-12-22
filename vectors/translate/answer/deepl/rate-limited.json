@@ -1,0 +1,32 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/rate-limited",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 429,
+      "headers": [
+        [
+          "Retry-After",
+          "2"
+        ]
+      ],
+      "body": {
+        "message": "Too many requests"
+      }
+    }
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 429,
+    "wait_ms": 2000
+  }
+}

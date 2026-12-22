@@ -1,0 +1,20 @@
+{
+  "component": "translate",
+  "case": "glossary/list-at-free-plan",
+  "input": {
+    "service": "deepl",
+    "key": "test-key:fx",
+    "list": true
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api-free.deepl.com/v3/glossaries",
+      "headers": [
+        "Authorization: DeepL-Auth-Key test-key:fx"
+      ],
+      "sealed": false,
+      "body": null
+    }
+  }
+}

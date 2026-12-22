@@ -1,0 +1,39 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/at-the-depth",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "limits": {
+      "depth": 3
+    },
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translations": [
+          {
+            "text": "Hallo"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "text": "Hallo",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

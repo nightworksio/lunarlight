@@ -1,0 +1,31 @@
+{
+  "component": "translate",
+  "case": "answer/google/more-than-sent",
+  "input": {
+    "service": "google",
+    "token": "t",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translations": [
+          {
+            "translatedText": "Hallo"
+          },
+          {
+            "translatedText": "Welt"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

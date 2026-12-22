@@ -1,0 +1,17 @@
+{
+  "component": "translate",
+  "case": "request/deepl/region",
+  "input": {
+    "service": "deepl",
+    "region": "westeurope",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

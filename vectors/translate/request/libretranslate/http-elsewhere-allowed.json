@@ -1,0 +1,34 @@
+{
+  "component": "translate",
+  "case": "request/libretranslate/http-elsewhere-allowed",
+  "input": {
+    "service": "libretranslate",
+    "base": "http://translate.example",
+    "http": true,
+    "translate": {
+      "to": "es",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "http://translate.example/translate",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json"
+      ],
+      "sealed": false,
+      "body": {
+        "q": [
+          "Hello"
+        ],
+        "source": "auto",
+        "target": "es",
+        "format": "text"
+      }
+    }
+  }
+}

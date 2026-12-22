@@ -1,0 +1,52 @@
+{
+  "component": "translate",
+  "case": "request/google/kept-with-a-glossary",
+  "input": {
+    "service": "google",
+    "token": "ya29.test-token",
+    "location": "us-central1",
+    "translate": {
+      "to": "zh-TW",
+      "from": "en",
+      "texts": [
+        [
+          {
+            "translate": "Hello, "
+          },
+          {
+            "keep": "{name}"
+          },
+          {
+            "translate": " & <b>"
+          }
+        ]
+      ],
+      "glossary": "terms",
+      "formality": "prefer_more",
+      "context": "Unread"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://translation.googleapis.com/v3/projects/my-project/locations/us-central1:translateText",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: Bearer ya29.test-token"
+      ],
+      "sealed": false,
+      "body": {
+        "contents": [
+          "Hello, <span translate=\"no\" id=\"0\">{name}</span> &amp; &lt;b&gt;"
+        ],
+        "targetLanguageCode": "zh-TW",
+        "sourceLanguageCode": "en",
+        "mimeType": "text/html",
+        "glossaryConfig": {
+          "glossary": "projects/my-project/locations/us-central1/glossaries/terms"
+        }
+      }
+    }
+  }
+}

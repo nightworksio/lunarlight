@@ -1,0 +1,17 @@
+{
+  "component": "translate",
+  "case": "request/google/project-in-capitals",
+  "input": {
+    "service": "google",
+    "project": "My-Project",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_project"
+  }
+}

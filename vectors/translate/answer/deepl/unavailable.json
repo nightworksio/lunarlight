@@ -1,0 +1,30 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/unavailable",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 503,
+      "headers": [
+        [
+          "Retry-After",
+          "30"
+        ]
+      ],
+      "body": ""
+    }
+  },
+  "expect": {
+    "error": "overloaded",
+    "status": 503,
+    "wait_ms": 30000
+  }
+}

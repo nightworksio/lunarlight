@@ -1,0 +1,25 @@
+{
+  "component": "translate",
+  "case": "answer/libretranslate/not-supported-from-the-server",
+  "input": {
+    "service": "libretranslate",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 500,
+      "headers": [],
+      "body": {
+        "error": "xx is not supported"
+      }
+    }
+  },
+  "expect": {
+    "error": "server_error",
+    "status": 500
+  }
+}

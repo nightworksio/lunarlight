@@ -1,0 +1,27 @@
+{
+  "component": "translate",
+  "case": "batches/by-count",
+  "input": {
+    "service": "google-basic",
+    "bounds": {
+      "texts": 2
+    },
+    "translate": {
+      "to": "de",
+      "texts": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    }
+  },
+  "expect": {
+    "ok": [
+      2,
+      2,
+      1
+    ]
+  }
+}

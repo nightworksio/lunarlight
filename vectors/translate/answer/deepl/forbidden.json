@@ -1,0 +1,26 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/forbidden",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 403,
+      "headers": [],
+      "body": {
+        "message": "Wrong endpoint"
+      }
+    }
+  },
+  "expect": {
+    "error": "unauthorized",
+    "status": 403
+  }
+}

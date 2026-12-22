@@ -1,0 +1,49 @@
+{
+  "component": "translate",
+  "case": "answer/libretranslate/detected",
+  "input": {
+    "service": "libretranslate",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translatedText": [
+          "Hallo",
+          "Guten Morgen"
+        ],
+        "detectedLanguage": [
+          {
+            "confidence": 90.0,
+            "language": "en"
+          },
+          {
+            "confidence": 90.0,
+            "language": "en"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "text": "Hallo",
+          "detected": "en"
+        },
+        {
+          "text": "Guten Morgen",
+          "detected": "en"
+        }
+      ],
+      "billed": null
+    }
+  }
+}

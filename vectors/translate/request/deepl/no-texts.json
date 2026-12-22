@@ -1,0 +1,15 @@
+{
+  "component": "translate",
+  "case": "request/deepl/no-texts",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": []
+    }
+  },
+  "expect": {
+    "error": "no_texts"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "component": "translate",
+  "case": "answer/google/glossary-unwritten",
+  "input": {
+    "service": "google",
+    "token": "t",
+    "location": "us-central1",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ],
+      "glossary": "terms"
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translations": [
+          {
+            "translatedText": "Hallo"
+          },
+          {
+            "translatedText": "Guten Morgen"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

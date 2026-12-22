@@ -1,0 +1,43 @@
+{
+  "component": "translate",
+  "case": "answer/google/kept",
+  "input": {
+    "service": "google",
+    "token": "t",
+    "translate": {
+      "to": "de",
+      "texts": [
+        [
+          {
+            "keep": "{n}"
+          },
+          {
+            "translate": " don't"
+          }
+        ]
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translations": [
+          {
+            "translatedText": "<span id=\"0\" translate=\"no\">{n}</span> nicht &#39;"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "text": "{n} nicht '",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

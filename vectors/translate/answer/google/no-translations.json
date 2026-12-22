@@ -1,0 +1,22 @@
+{
+  "component": "translate",
+  "case": "answer/google/no-translations",
+  "input": {
+    "service": "google",
+    "token": "t",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {}
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

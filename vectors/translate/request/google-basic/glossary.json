@@ -1,0 +1,18 @@
+{
+  "component": "translate",
+  "case": "request/google-basic/glossary",
+  "input": {
+    "service": "google-basic",
+    "key": "AIza-test",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ],
+      "glossary": "terms"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

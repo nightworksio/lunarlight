@@ -1,0 +1,33 @@
+{
+  "component": "translate",
+  "case": "answer/google-basic/too-deep",
+  "input": {
+    "service": "google-basic",
+    "key": "test-key",
+    "limits": {
+      "depth": 3
+    },
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "data": {
+          "translations": [
+            {
+              "translatedText": "Hallo"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

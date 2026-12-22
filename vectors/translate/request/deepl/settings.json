@@ -1,0 +1,39 @@
+{
+  "component": "translate",
+  "case": "request/deepl/settings",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ],
+      "formality": "prefer_less",
+      "glossary": "def3a26b-3e84-45b3-84ae-0c0aaf3525f7",
+      "context": "A greeting on a sign"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.deepl.com/v2/translate",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: DeepL-Auth-Key test-key"
+      ],
+      "sealed": false,
+      "body": {
+        "text": [
+          "Hello"
+        ],
+        "target_lang": "DE",
+        "show_billed_characters": true,
+        "formality": "prefer_less",
+        "glossary_id": "def3a26b-3e84-45b3-84ae-0c0aaf3525f7",
+        "context": "A greeting on a sign"
+      }
+    }
+  }
+}

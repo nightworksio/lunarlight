@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "language/google-basic/zh-TW",
+  "input": {
+    "service": "google-basic",
+    "tag": "zh-TW"
+  },
+  "expect": {
+    "ok": {
+      "to": "zh-TW",
+      "from": "zh-TW"
+    }
+  }
+}

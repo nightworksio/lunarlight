@@ -1,0 +1,18 @@
+{
+  "component": "translate",
+  "case": "request/google/glossary-in-global",
+  "input": {
+    "service": "google",
+    "token": "ya29.test-token",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ],
+      "glossary": "terms"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

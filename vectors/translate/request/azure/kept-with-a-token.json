@@ -1,0 +1,42 @@
+{
+  "component": "translate",
+  "case": "request/azure/kept-with-a-token",
+  "input": {
+    "service": "azure",
+    "token": "entra-token",
+    "translate": {
+      "to": "zh-Hant",
+      "from": "en",
+      "texts": [
+        [
+          {
+            "translate": "Hello, "
+          },
+          {
+            "keep": "{name}"
+          },
+          {
+            "translate": " & <b>"
+          }
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&to=zh-Hant&from=en&textType=html",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: Bearer entra-token"
+      ],
+      "sealed": false,
+      "body": [
+        {
+          "Text": "Hello, <span class=\"notranslate\" id=\"0\">{name}</span> &amp; &lt;b&gt;"
+        }
+      ]
+    }
+  }
+}

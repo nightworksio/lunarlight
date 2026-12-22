@@ -1,0 +1,30 @@
+{
+  "component": "translate",
+  "case": "answer/google/invalid-argument",
+  "input": {
+    "service": "google",
+    "token": "t",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 400,
+      "headers": [],
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Target language is invalid.",
+          "status": "INVALID_ARGUMENT"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "rejected",
+    "status": 400
+  }
+}

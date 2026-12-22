@@ -1,0 +1,26 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/glossary-not-found",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 404,
+      "headers": [],
+      "body": {
+        "message": "Glossary not found"
+      }
+    }
+  },
+  "expect": {
+    "error": "not_found",
+    "status": 404
+  }
+}

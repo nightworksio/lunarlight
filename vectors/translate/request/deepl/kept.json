@@ -1,0 +1,55 @@
+{
+  "component": "translate",
+  "case": "request/deepl/kept",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        [
+          {
+            "translate": "Hello, "
+          },
+          {
+            "keep": "{name}"
+          },
+          {
+            "translate": " & <b>"
+          }
+        ],
+        "Plain & simple",
+        [
+          {
+            "keep": "<br/>"
+          }
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.deepl.com/v2/translate",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: DeepL-Auth-Key test-key"
+      ],
+      "sealed": false,
+      "body": {
+        "text": [
+          "Hello, <x id=\"0\">{name}</x> &amp; &lt;b&gt;",
+          "Plain &amp; simple",
+          "<x id=\"0\">&lt;br/&gt;</x>"
+        ],
+        "target_lang": "DE",
+        "show_billed_characters": true,
+        "tag_handling": "xml",
+        "ignore_tags": [
+          "x"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "translate",
+  "case": "glossary/without-a-key",
+  "input": {
+    "service": "deepl",
+    "list": true
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

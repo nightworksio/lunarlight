@@ -1,0 +1,33 @@
+{
+  "component": "translate",
+  "case": "request/google/plain",
+  "input": {
+    "service": "google",
+    "token": "ya29.test-token",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://translation.googleapis.com/v3/projects/my-project/locations/global:translateText",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: Bearer ya29.test-token"
+      ],
+      "sealed": false,
+      "body": {
+        "contents": [
+          "Hello"
+        ],
+        "targetLanguageCode": "de",
+        "mimeType": "text/plain"
+      }
+    }
+  }
+}

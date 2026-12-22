@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "language/deepl/en",
+  "input": {
+    "service": "deepl",
+    "tag": "en"
+  },
+  "expect": {
+    "ok": {
+      "to": "EN-US",
+      "from": "EN"
+    }
+  }
+}

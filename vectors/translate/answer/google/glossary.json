@@ -1,0 +1,54 @@
+{
+  "component": "translate",
+  "case": "answer/google/glossary",
+  "input": {
+    "service": "google",
+    "token": "t",
+    "location": "us-central1",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ],
+      "glossary": "terms"
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": {
+        "translations": [
+          {
+            "translatedText": "Hallo"
+          },
+          {
+            "translatedText": "Guten Morgen"
+          }
+        ],
+        "glossaryTranslations": [
+          {
+            "translatedText": "Servus"
+          },
+          {
+            "translatedText": "Moin"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "text": "Servus",
+          "detected": null
+        },
+        {
+          "text": "Moin",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

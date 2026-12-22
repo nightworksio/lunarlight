@@ -1,0 +1,31 @@
+{
+  "component": "translate",
+  "case": "request/deepl/no-key",
+  "input": {
+    "service": "deepl",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.deepl.com/v2/translate",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json"
+      ],
+      "sealed": false,
+      "body": {
+        "text": [
+          "Hello"
+        ],
+        "target_lang": "DE",
+        "show_billed_characters": true
+      }
+    }
+  }
+}

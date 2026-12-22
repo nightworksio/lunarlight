@@ -1,0 +1,33 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/at-the-limit",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "limits": {
+      "answer": 35
+    },
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"translations\":[{\"text\":\"Hallo\"}]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "translations": [
+        {
+          "text": "Hallo",
+          "detected": null
+        }
+      ],
+      "billed": null
+    }
+  }
+}

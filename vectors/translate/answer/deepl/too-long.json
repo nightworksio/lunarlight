@@ -1,0 +1,25 @@
+{
+  "component": "translate",
+  "case": "answer/deepl/too-long",
+  "input": {
+    "service": "deepl",
+    "key": "test-key",
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "Good morning"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body": null,
+      "most_bytes": 10
+    }
+  },
+  "expect": {
+    "error": "too_long",
+    "most_bytes": 10
+  }
+}

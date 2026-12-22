@@ -1,0 +1,25 @@
+{
+  "component": "translate",
+  "case": "batches/by-characters",
+  "input": {
+    "service": "azure",
+    "bounds": {
+      "characters": 10
+    },
+    "translate": {
+      "to": "de",
+      "texts": [
+        "Hello",
+        "World",
+        "Hi",
+        "Again"
+      ]
+    }
+  },
+  "expect": {
+    "ok": [
+      2,
+      2
+    ]
+  }
+}

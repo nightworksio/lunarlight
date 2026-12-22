@@ -1,0 +1,36 @@
+{
+  "component": "translate",
+  "case": "batches/by-bytes-as-markup",
+  "input": {
+    "service": "deepl",
+    "bounds": {
+      "bytes": 140
+    },
+    "translate": {
+      "to": "de",
+      "texts": [
+        [
+          {
+            "keep": "a"
+          }
+        ],
+        [
+          {
+            "keep": "a"
+          }
+        ],
+        [
+          {
+            "keep": "a"
+          }
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": [
+      2,
+      1
+    ]
+  }
+}
