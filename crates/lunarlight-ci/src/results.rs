@@ -31,8 +31,8 @@ use std::fmt;
 
 use lunarlight_crypto::jws::Compact;
 use lunarlight_http::{
-    Answered, Base, CallError, Credential, HttpError, MediaReading, Method, Plain, Request,
-    Response, base,
+    Base, CallError, Credential, HttpError, MediaReading, Method, Plain, Request, Response,
+    ServiceAnswer, base,
 };
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
@@ -685,14 +685,14 @@ impl ResultsKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResultsError {
     kind: ResultsKind,
-    answered: Answered,
+    answered: ServiceAnswer,
 }
 
 impl ResultsError {
     const fn new(kind: ResultsKind) -> Self {
         Self {
             kind,
-            answered: Answered::NONE,
+            answered: ServiceAnswer::NONE,
         }
     }
 
@@ -703,7 +703,7 @@ impl ResultsError {
             _ => ResultsKind::Refused,
         };
         Self {
-            answered: Answered::from(call),
+            answered: ServiceAnswer::from(call),
             ..Self::new(kind)
         }
     }
@@ -751,7 +751,7 @@ impl ResultsError {
 impl From<HttpError> for ResultsError {
     fn from(http: HttpError) -> Self {
         Self {
-            answered: Answered::unanswered(http),
+            answered: ServiceAnswer::unanswered(http),
             ..Self::new(ResultsKind::Unreachable)
         }
     }
@@ -781,12 +781,11 @@ impl fmt::Display for ResultsError {
                 }
                 Ok(())
             }
-            ResultsKind::TooLong => {
-                f.write_str("the results service answered with more than is read")?;
-                self.answered
-                    .too_long()
-                    .map_or(Ok(()), |long| write!(f, "{}", long.clause()))
-            }
+            ResultsKind::TooLong => write!(
+                f,
+                "the results service answered with more than is read{}",
+                self.answered.clause()
+            ),
             ResultsKind::Unanswered => {
                 f.write_str("the results service answered with what its method does not")
             }
