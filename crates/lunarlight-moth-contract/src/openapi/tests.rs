@@ -897,3 +897,16 @@ fn a_response_of_an_error_s_status_that_names_no_code_is_unread() {
         )
     );
 }
+
+#[test]
+fn a_refusal_on_the_first_and_the_last_status_of_an_error_is_read_back() {
+    let contract = Contract::new()
+        .with(
+            Operation::delete("forgetNote", "/notes/{id}")
+                .refuses("NOTE_BAD", 400)
+                .refuses("NOTE_DOWN", 599),
+        )
+        .unwrap();
+    let read = Contract::read(&contract.openapi("Notes", "1.0.0")).unwrap();
+    assert_eq!(read, contract);
+}
