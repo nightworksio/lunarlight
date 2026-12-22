@@ -187,3 +187,10 @@ fn a_repeated_query_is_held_as_one_and_said_to_be() {
         .collect();
     assert_eq!(queries, [("tag", true, true), ("not", false, true)]);
 }
+
+#[test]
+fn an_operation_is_sent_with_the_credential_until_it_is_said_to_be_public() {
+    let sent = Operation::post("sign in", "/sessions");
+    assert!(!sent.is_public());
+    assert!(sent.public().is_public());
+}

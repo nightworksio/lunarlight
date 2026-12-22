@@ -10,7 +10,7 @@ use std::sync::{Mutex, PoisonError};
 
 use lunarlight_json::New;
 use lunarlight_moth_contract::{
-    Client, Contract, Described, Error, Language, Operation, Typed, Types,
+    Carrier, Client, Contract, Described, Error, Language, Operation, Typed, Types,
 };
 use lunarlight_testkit::answered;
 
@@ -89,7 +89,8 @@ impl Typed for Shape {
     }"#;
 }
 
-/// The contract the round trips call: one operation of each kind.
+/// The contract the round trips call: one operation of each kind, each
+/// but a public one sent with a credential in a header of its own.
 fn notes() -> Result<Contract, Error> {
     [
         Operation::get("show note", "/notes/{id}")
@@ -99,7 +100,7 @@ fn notes() -> Result<Contract, Error> {
             .body::<NewNote>()
             .query("draft", true)
             .answers::<Note>(201),
-        Operation::delete("forget note", "/notes/{id}"),
+        Operation::delete("forget note", "/notes/{id}").public(),
         Operation::put("draw", "/shapes/{name}:draw").body::<Shape>(),
         Operation::get("show shape", "/shapes/{name}").answers::<Shape>(200),
         Operation::post("archive note", "/notes/{id}/archive")
@@ -112,7 +113,8 @@ fn notes() -> Result<Contract, Error> {
             .answers::<Note>(200),
     ]
     .into_iter()
-    .try_fold(Contract::new(), Contract::with)
+    .try_fold(Contract::new(), Contract::with)?
+    .guarded_by(Carrier::header("X-Token"))
 }
 
 /// A canvas: a closed set of strings, a tagged union and a union whose
@@ -336,6 +338,21 @@ struct Fake {
     answers: Mutex<Vec<Answer>>,
 }
 
+/// The credential the client of the round trips holds.
+const CREDENTIAL: &str = "s3cret";
+
+/// A client over a transport that answers `answers` in turn, which holds
+/// [`CREDENTIAL`].
+fn client(answers: Vec<Answer>) -> rust::Client<Fake> {
+    rust::Client {
+        transport: Fake {
+            sent: Mutex::new(Vec::new()),
+            answers: Mutex::new(answers),
+        },
+        credential: Some(rust::Credential::new(CREDENTIAL)),
+    }
+}
+
 impl Transport for Fake {
     type Error = Infallible;
 
@@ -356,19 +373,16 @@ fn the_rust_client_sends_its_requests_and_reads_its_answers() {
         body: body.as_bytes().to_vec(),
     };
     let note = r#"{"text": "hi", "created-at": "2026-12-14", "owner": {"id": "o 1", "pinned": {"text": "p"}}, "tags": ["a"], "meta": {"n": 2}}"#;
-    let client = rust::Client(Fake {
-        sent: Mutex::new(Vec::new()),
-        answers: Mutex::new(vec![
-            answer(200, note),
-            answer(201, r#"{"text": "new"}"#),
-            answer(204, ""),
-            answer(204, ""),
-            answer(200, r#"{"kind": "square", "side": 3}"#),
-            answer(404, r#"{"title": "Not Found"}"#),
-            answer(200, r#"{"text": 3}"#),
-        ]),
-    });
-    let sent = |at: usize| client.0.sent.lock().unwrap()[at].clone();
+    let client = client(vec![
+        answer(200, note),
+        answer(201, r#"{"text": "new"}"#),
+        answer(204, ""),
+        answer(204, ""),
+        answer(200, r#"{"kind": "square", "side": 3}"#),
+        answer(404, r#"{"title": "Not Found"}"#),
+        answer(200, r#"{"text": 3}"#),
+    ]);
+    let sent = |at: usize| client.transport.sent.lock().unwrap()[at].clone();
 
     let read = answered(client.show_note("a/b c", Some("2")))
         .unwrap()
@@ -428,7 +442,7 @@ fn the_rust_client_sends_its_requests_and_reads_its_answers() {
         let refused = answered(client.draw("c", &circle(radius))).unwrap();
         assert!(matches!(refused, Err(rust::Error::Json(_))), "{refused:?}");
     }
-    assert_eq!(client.0.sent.lock().unwrap().len(), 4);
+    assert_eq!(client.transport.sent.lock().unwrap().len(), 4);
 
     let shape = answered(client.show_shape("s")).unwrap().unwrap();
     assert_eq!(
@@ -451,16 +465,13 @@ fn the_rust_client_reads_an_answer_by_the_status_it_was_answered_on() {
         status,
         body: body.as_bytes().to_vec(),
     };
-    let client = rust::Client(Fake {
-        sent: Mutex::new(Vec::new()),
-        answers: Mutex::new(vec![
-            answer(200, r#"{"text": "kept"}"#),
-            answer(202, r#"{"id": "o 2"}"#),
-            answer(204, ""),
-            answer(206, r#"{"text": "kept"}"#),
-            answer(202, r#"{"text": "kept"}"#),
-        ]),
-    });
+    let client = client(vec![
+        answer(200, r#"{"text": "kept"}"#),
+        answer(202, r#"{"id": "o 2"}"#),
+        answer(204, ""),
+        answer(206, r#"{"text": "kept"}"#),
+        answer(202, r#"{"text": "kept"}"#),
+    ]);
     let archived = |id| answered(client.archive_note(id)).unwrap();
     let kept = types::Note {
         text: "kept".to_owned(),
@@ -470,7 +481,7 @@ fn the_rust_client_reads_an_answer_by_the_status_it_was_answered_on() {
         meta: None,
     };
     assert_eq!(archived("a").unwrap(), rust::ArchiveNoteAnswer::Ok(kept));
-    let request = client.0.sent.lock().unwrap()[0].clone();
+    let request = client.transport.sent.lock().unwrap()[0].clone();
     assert_eq!(
         (request.method, request.target.as_str()),
         ("POST", "/notes/a/archive")
@@ -499,16 +510,45 @@ fn the_rust_client_writes_each_text_of_a_repeated_query_as_a_pair() {
         status: 200,
         body: br#"{"text": "found"}"#.to_vec(),
     };
-    let client = rust::Client(Fake {
-        sent: Mutex::new(Vec::new()),
-        answers: Mutex::new(vec![found.clone(), found]),
-    });
+    let client = client(vec![found.clone(), found]);
     let read = answered(client.find_notes(&["a b", "c"], &[]))
         .unwrap()
         .unwrap();
     assert_eq!(read.text, "found");
     answered(client.find_notes(&[], &["d"])).unwrap().unwrap();
-    let sent = client.0.sent.lock().unwrap();
+    let sent = client.transport.sent.lock().unwrap();
     let targets: Vec<&str> = sent.iter().map(|request| request.target.as_str()).collect();
     assert_eq!(targets, ["/notes?tag=a%20b&tag=c", "/notes?not=d"]);
+}
+
+#[test]
+fn the_rust_client_sends_its_credential_on_each_operation_but_a_public_one() {
+    let nothing = || Answer {
+        status: 204,
+        body: Vec::new(),
+    };
+    let client = client(vec![nothing(), nothing()]);
+    answered(client.draw("c", &types::Shape::Square(types::ShapeSquare { side: 1.0 })))
+        .unwrap()
+        .unwrap();
+    answered(client.forget_note("x")).unwrap().unwrap();
+    let sent = client.transport.sent.lock().unwrap();
+    let credential = sent[0].credential.as_ref().map(rust::Credential::header);
+    assert_eq!(credential, Some(("x-token", CREDENTIAL.to_owned())));
+    assert_eq!(sent[1].credential, None);
+    let printed = format!("{:?}", sent[0]);
+    assert!(!printed.contains(CREDENTIAL), "{printed}");
+    assert!(printed.contains("Credential([REDACTED])"), "{printed}");
+
+    let unheld = rust::Client {
+        transport: Fake {
+            sent: Mutex::new(Vec::new()),
+            answers: Mutex::new(vec![nothing()]),
+        },
+        credential: None,
+    };
+    answered(unheld.draw("c", &types::Shape::Square(types::ShapeSquare { side: 1.0 })))
+        .unwrap()
+        .unwrap();
+    assert_eq!(unheld.transport.sent.lock().unwrap()[0].credential, None);
 }

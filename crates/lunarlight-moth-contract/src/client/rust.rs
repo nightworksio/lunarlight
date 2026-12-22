@@ -10,10 +10,11 @@
 use lunarlight_codegen::{Casing, Language, Place, Writer};
 
 use super::{Answered, Call, HEADER, Piece, Source, literal, named};
+use crate::carrier::Carrier;
 
 /// What `client.rs` holds before its operations: the request, the answer,
 /// the transport, the error and the client.
-const OPENING: &str = r#"/// A request, as a transport sends it.
+const REQUEST: &str = r"/// A request, as a transport sends it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
     /// Its method, in upper case.
@@ -22,10 +23,16 @@ pub struct Request {
     /// address.
     pub target: String,
     /// Its body, JSON, where it has one.
-    pub body: Option<Vec<u8>>,
-}
+    pub body: Option<Vec<u8>>,";
 
-/// An answer, as a transport received it.
+/// The field of a request of a guarded contract: its credential.
+const REQUEST_CREDENTIAL: &str = r"    /// The credential, where the operation is sent with one, which the
+    /// transport sends in the header [`Credential::header`] names.
+    pub credential: Option<Credential>,";
+
+/// What `client.rs` holds after the request and before its operations: the
+/// answer, the transport and the error.
+const OPENING: &str = r#"/// An answer, as a transport received it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Answer {
     /// Its status.
@@ -40,9 +47,10 @@ pub trait Transport {
     /// Why a request was not sent, or its answer not received.
     type Error;
 
-    /// Sends `request`, with `accept: application/json`, and with
-    /// `content-type: application/json` where it has a body, and answers
-    /// what the service answered.
+    /// Sends `request`, with `accept: application/json`, with
+    /// `content-type: application/json` where it has a body, and with the
+    /// header of its credential where it holds one, and answers what the
+    /// service answered.
     fn send(
         &self,
         request: Request,
@@ -71,10 +79,43 @@ impl<E: ::std::fmt::Display> ::std::fmt::Display for Error<E> {
     }
 }
 
-impl<E: ::std::fmt::Debug + ::std::fmt::Display> ::std::error::Error for Error<E> {}
+impl<E: ::std::fmt::Debug + ::std::fmt::Display> ::std::error::Error for Error<E> {}"#;
 
-/// The service's operations, each sent through the transport it holds.
-pub struct Client<T>(pub T);"#;
+/// The client of a contract of no credential.
+const CLIENT: &str = r"/// The service's operations, each sent through the transport it holds.
+pub struct Client<T>(pub T);";
+
+/// The client of a guarded contract.
+const GUARDED_CLIENT: &str = r"/// The service's operations, each sent through the transport it holds,
+/// and with the credential it holds but a public one.
+pub struct Client<T> {
+    /// What sends each request.
+    pub transport: T,
+    /// The credential each operation but a public one is sent with, where
+    /// the caller has one.
+    pub credential: Option<Credential>,
+}";
+
+/// The credential of a guarded contract, before what it is sent as.
+const CREDENTIAL: &str = r"/// A credential, which nothing prints: each operation but a public one
+/// is sent with it, in the header [`header`](Self::header) names.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Credential(String);
+
+impl Credential {
+    /// The credential `text`.
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+
+    /// The header it is sent in, and its value.";
+
+/// The credential's redacting `Debug`.
+const CREDENTIAL_DEBUG: &str = r#"impl ::std::fmt::Debug for Credential {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str("Credential([REDACTED])")
+    }
+}"#;
 
 /// The function that writes a value of a path or a query.
 const ENCODED: &str = r#"/// `value` as a path's segment or a query's value holds it as itself:
@@ -339,8 +380,9 @@ const REASONS: [(u16, &str); 10] = [
 ];
 
 /// The files of the client of `calls`: `mod.rs` and `client.rs`, and
-/// `types/mod.rs` where `untyped`, the contract naming no type.
-pub(super) fn files(calls: &[Call<'_>], untyped: bool) -> Vec<Source> {
+/// `types/mod.rs` where `untyped`, the contract naming no type; sent with
+/// a credential as `carrier` says where the contract has one.
+pub(super) fn files(calls: &[Call<'_>], untyped: bool, carrier: Option<&Carrier>) -> Vec<Source> {
     let mut module = Writer::new(Language::Rust);
     module.comment(HEADER);
     module.blank();
@@ -351,7 +393,7 @@ pub(super) fn files(calls: &[Call<'_>], untyped: bool) -> Vec<Source> {
     client.blank();
     client.module_doc("The service's operations, over a transport of the caller's.");
     client.blank();
-    client.line(OPENING);
+    opening(&mut client, carrier);
     let encoded = calls
         .iter()
         .any(|call| call.queried() || !call.path.is_empty());
@@ -364,7 +406,14 @@ pub(super) fn files(calls: &[Call<'_>], untyped: bool) -> Vec<Source> {
             if index > 0 {
                 client.blank();
             }
-            operation(&mut client, call);
+            let sent = carrier.map(|_| {
+                if call.guarded {
+                    "credential: self.credential.clone(),"
+                } else {
+                    "credential: None,"
+                }
+            });
+            operation(&mut client, call, sent);
         }
         client.close("}");
     }
@@ -403,6 +452,43 @@ pub(super) fn files(calls: &[Call<'_>], untyped: bool) -> Vec<Source> {
         });
     }
     files
+}
+
+/// Writes what `client.rs` holds before its operations: the request, the
+/// answer, the transport, the error and the client, and the credential
+/// where the contract has one.
+fn opening(writer: &mut Writer, carrier: Option<&Carrier>) {
+    writer.line(REQUEST);
+    if carrier.is_some() {
+        writer.line(REQUEST_CREDENTIAL);
+    }
+    writer.line("}");
+    writer.blank();
+    writer.line(OPENING);
+    writer.blank();
+    let Some(carrier) = carrier else {
+        writer.line(CLIENT);
+        return;
+    };
+    writer.line(GUARDED_CLIENT);
+    writer.blank();
+    writer.line(CREDENTIAL);
+    writer.indent();
+    writer.open("pub fn header(&self) -> (&'static str, String) {");
+    let value = if carrier.is_bearer() {
+        "format!(\"Bearer {}\", self.0)"
+    } else {
+        "self.0.clone()"
+    };
+    writer.line(&format!(
+        "({}, {value})",
+        literal(Language::Rust, carrier.header_name())
+    ));
+    writer.close("}");
+    writer.dedent();
+    writer.line("}");
+    writer.blank();
+    writer.line(CREDENTIAL_DEBUG);
 }
 
 /// A name of the contract as a Rust variable.
@@ -456,8 +542,9 @@ fn answers(writer: &mut Writer, call: &Call<'_>) {
     writer.close("}");
 }
 
-/// Writes the function of `call`.
-fn operation(writer: &mut Writer, call: &Call<'_>) {
+/// Writes the function of `call`, of a client that holds a credential
+/// where `credential` is how its request takes it.
+fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
     let operation = call.operation;
     let single = call.single();
     let errors = if single.is_some() {
@@ -544,8 +631,18 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
     ));
     writer.line("target: target_,");
     writer.line(&format!("body: {body},"));
+    if let Some(credential) = credential {
+        writer.line(credential);
+    }
     writer.close("};");
-    writer.line("let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;");
+    let transport = if credential.is_some() {
+        "transport"
+    } else {
+        "0"
+    };
+    writer.line(&format!(
+        "let answer_ = self.{transport}.send(request_).await.map_err(Error::Transport)?;"
+    ));
     returned(writer, call);
     writer.close("}");
 }

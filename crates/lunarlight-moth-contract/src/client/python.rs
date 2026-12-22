@@ -5,6 +5,7 @@
 use lunarlight_codegen::{Casing, Language, Place, Writer};
 
 use super::{Call, HEADER, Piece, Source, literal, named};
+use crate::carrier::Carrier;
 
 /// What `client.py` holds before its operations: its imports, the
 /// transport, the error and the client's constructor.
@@ -50,6 +51,53 @@ class Client:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport"#;
 
+/// The client of a guarded contract, after the client's doc; its `repr`
+/// leaves the credential out.
+const GUARDED: &str = r#"    def __init__(self, transport: Transport, credential: str | None = None) -> None:
+        self._transport = transport
+        self._credential = credential
+
+    def __repr__(self) -> str:
+        return f"Client({self._transport!r})"
+
+    def _credentialed(self) -> dict[str, str]:
+        """The header of the credential, where the client holds one."""
+        if self._credential is None:
+            return {}"#;
+
+/// Where the client's constructor starts in [`OPENING`], which a guarded
+/// contract's client writes otherwise.
+const CONSTRUCTOR: &str = "    def __init__(self, transport: Transport)";
+
+/// Writes what `client.py` holds before its operations, of a credential
+/// sent as `carrier` says where the contract has one, and leaves the
+/// client's class open.
+fn opening(writer: &mut Writer, carrier: Option<&Carrier>) {
+    let Some(carrier) = carrier else {
+        writer.line(OPENING);
+        writer.indent();
+        return;
+    };
+    let (start, _) = OPENING.split_at(OPENING.find(CONSTRUCTOR).unwrap_or(OPENING.len()));
+    writer.line(start.replace(
+        "\"\"\"The service's operations, each sent through its transport.\"\"\"",
+        "\"\"\"The service's operations, each sent through its transport, and each but a\n    public one with its credential.\"\"\"",
+    ).trim_end());
+    writer.blank();
+    writer.line(GUARDED);
+    writer.indent().indent();
+    let value = if carrier.is_bearer() {
+        "f\"Bearer {self._credential}\""
+    } else {
+        "self._credential"
+    };
+    writer.line(&format!(
+        "return {{{}: {value}}}",
+        literal(Language::Python, carrier.header_name())
+    ));
+    writer.dedent();
+}
+
 /// What `client.py` holds after its operations: the reader and the writer
 /// of the types' JSON, and the writer of a path's and a query's values.
 const CLOSING: &str = r#"class _Unfit(Exception):
@@ -70,10 +118,17 @@ def _query(pairs: list[tuple[str, str | list[str] | None]]) -> str:
     ]
     return "?" + "&".join(given) if given else ""
 
-def _sent(transport: Transport, method: str, target: str, body: object) -> tuple[int, bytes]:
-    """Sends a request, of `body` as JSON where it is not None, and answers
-    the status and the body of its answer, which is a success."""
-    headers = {"accept": "application/json"}
+def _sent(
+    transport: Transport,
+    method: str,
+    target: str,
+    body: object,
+    credentialed: dict[str, str] | None,
+) -> tuple[int, bytes]:
+    """Sends a request, of `body` as JSON where it is not None, and with the
+    header of a credential where it is `credentialed`, and answers the
+    status and the body of its answer, which is a success."""
+    headers = {"accept": "application/json", **(credentialed or {})}
     sent = None
     if body is not None:
         headers["content-type"] = "application/json"
@@ -95,19 +150,29 @@ def _answered(status: int, answer: bytes, hint: object) -> _typing.Any:
         raise ClientError(status, answer, "the answer is not of its type") from error
 
 def _call(
-    transport: Transport, method: str, target: str, body: object, hint: object
+    transport: Transport,
+    method: str,
+    target: str,
+    body: object,
+    hint: object,
+    credentialed: dict[str, str] | None = None,
 ) -> _typing.Any:
     """Sends a request and answers the body of its answer, of any status of
     success, read as JSON of `hint`."""
-    status, answer = _sent(transport, method, target, body)
+    status, answer = _sent(transport, method, target, body, credentialed)
     return _answered(status, answer, hint)
 
 def _calls(
-    transport: Transport, method: str, target: str, body: object, hints: dict[int, object]
+    transport: Transport,
+    method: str,
+    target: str,
+    body: object,
+    hints: dict[int, object],
+    credentialed: dict[str, str] | None = None,
 ) -> _typing.Any:
     """Sends a request and answers the status of its answer and its body,
     read as JSON of the type `hints` gives the status, which names it."""
-    status, answer = _sent(transport, method, target, body)
+    status, answer = _sent(transport, method, target, body, credentialed)
     if status not in hints:
         raise ClientError(status, answer, f"the service answered {status}")
     return status, _answered(status, answer, hints[status])
@@ -257,7 +322,12 @@ def _other(cls: _typing.Any, known: _typing.Mapping[str, _typing.Any], value: ob
 /// The files of the client of `calls`: `__init__.py` and `client.py`, and
 /// `types/__init__.py` where `untyped`, the contract naming no type. The types
 /// are `open` where a union holds a value it was not generated with.
-pub(super) fn files(calls: &[Call<'_>], untyped: bool, open: bool) -> Vec<Source> {
+pub(super) fn files(
+    calls: &[Call<'_>],
+    untyped: bool,
+    open: bool,
+    carrier: Option<&Carrier>,
+) -> Vec<Source> {
     let mut package = Writer::new(Language::Python);
     package.comment(HEADER);
     package.blank();
@@ -267,8 +337,7 @@ pub(super) fn files(calls: &[Call<'_>], untyped: bool, open: bool) -> Vec<Source
     let mut client = Writer::new(Language::Python);
     client.comment(HEADER);
     client.blank();
-    client.line(OPENING);
-    client.indent();
+    opening(&mut client, carrier);
     for call in calls {
         client.blank();
         operation(&mut client, call);
@@ -424,8 +493,13 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
         "_calls"
     };
     let answered = call.single().is_none_or(|single| single.answer.is_some());
+    let credentialed = if call.guarded {
+        ", self._credentialed()"
+    } else {
+        ""
+    };
     let call = format!(
-        "{function}(self._transport, {}, {}, {body}, {hint})",
+        "{function}(self._transport, {}, {}, {body}, {hint}{credentialed})",
         literal(Language::Python, operation.method.as_str()),
         target.join(" + "),
     );

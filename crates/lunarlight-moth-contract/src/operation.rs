@@ -178,6 +178,8 @@ pub struct Operation {
     /// Whether its successes are the `204` of nothing it has until it is
     /// told one, which the first it is told takes the place of.
     pub(crate) untold: bool,
+    /// Whether it is sent without the contract's credential.
+    pub(crate) public: bool,
     pub(crate) types: Types,
     /// Its template as `lunarlight-http` reads it, which a contract reads
     /// as it takes the operation.
@@ -203,6 +205,7 @@ impl Operation {
                 answer: None,
             }],
             untold: true,
+            public: false,
             types: Types::default(),
             path: None,
         }
@@ -244,6 +247,17 @@ impl Operation {
     pub fn doc(self, text: &str) -> Self {
         Self {
             doc: Some(text.to_owned()),
+            ..self
+        }
+    }
+
+    /// The operation, sent without the credential of the contract's
+    /// [`Carrier`](crate::Carrier): one a caller makes before it has
+    /// one, as it signs in. An operation is sent with it otherwise.
+    #[must_use]
+    pub fn public(self) -> Self {
+        Self {
+            public: true,
             ..self
         }
     }
@@ -377,6 +391,12 @@ impl Operation {
     #[must_use]
     pub fn successes(&self) -> &[Success] {
         &self.successes
+    }
+
+    /// Whether it is sent without the contract's credential.
+    #[must_use]
+    pub const fn is_public(&self) -> bool {
+        self.public
     }
 
     /// The name of each type it answers with, in the order of their

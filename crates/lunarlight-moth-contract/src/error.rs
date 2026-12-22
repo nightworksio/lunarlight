@@ -49,11 +49,14 @@ pub enum Kind {
     /// Two names of the contract's types are written alike by the language a
     /// client is written in.
     Collided,
+    /// A credential's header is not named as RFC 9110 names a field, or is
+    /// one a client or HTTP writes itself, `accept` or `content-type`.
+    Header,
 }
 
 impl Kind {
     /// Every kind, in the order they are declared.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Unrouted,
         Self::Repeated,
         Self::Name,
@@ -68,6 +71,7 @@ impl Kind {
         Self::Namespace,
         Self::Body,
         Self::Collided,
+        Self::Header,
     ];
 
     /// The kind's name, in `snake_case`: what a caller logs and matches on.
@@ -88,6 +92,7 @@ impl Kind {
             Self::Namespace => "namespace",
             Self::Body => "body",
             Self::Collided => "collided",
+            Self::Header => "header",
         }
     }
 }
@@ -109,6 +114,7 @@ impl fmt::Display for Kind {
             Self::Namespace => "the namespace is not written as PHP writes one",
             Self::Body => "the method or the status carries no body",
             Self::Collided => "two names are written alike",
+            Self::Header => "the header is not one a credential can be sent in",
         })
     }
 }

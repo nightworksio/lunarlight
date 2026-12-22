@@ -38,6 +38,11 @@
 //! [`AppContract::describe`] holds the description to a route the
 //! application has, and keeps it in the application's [`Contract`].
 //!
+//! [`AppContract::guarded_by`] says, by a [`Carrier`], how each operation
+//! but a [`public`](Operation::public) one is sent its credential: in a
+//! header of its own, or as a bearer token. Each client holds the one its
+//! caller gives it, sends it, and never prints it.
+//!
 //! # What is here
 //!
 //! - [`Contract`]: the operations, and every type they name read as one
@@ -123,6 +128,7 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod app;
+mod carrier;
 mod client;
 mod contract;
 mod diff;
@@ -138,6 +144,7 @@ mod testing;
 mod typed;
 
 pub use app::AppContract;
+pub use carrier::Carrier;
 pub use client::{Client, Source};
 pub use contract::Contract;
 pub use diff::{Breaking, Change, Diff, Difference, diff};

@@ -6,6 +6,7 @@ use lunarlight_http::PathTemplate;
 use lunarlight_json::{New, Options, parse};
 use lunarlight_schema::{Model, Schema};
 
+use crate::carrier::Carrier;
 use crate::error::{Error, Kind};
 use crate::keyword::identifiers;
 use crate::operation::{Method, Operation, folded, shape};
@@ -40,6 +41,10 @@ const CONSTRUCTOR: &str = "constructor";
 /// language writes a type by it (`PanelArray_of_Downloader`), and otherwise
 /// made of its words (`body-setup-answer` makes `BodySetupAnswer`). Two
 /// types written alike are a [`Kind::Collided`] of the client.
+///
+/// A contract [`guarded_by`](Self::guarded_by) a credential has each
+/// operation but a [`public`](Operation::public) one sent with it, as its
+/// [`Carrier`] says.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Contract {
     pub(crate) operations: Vec<Operation>,
@@ -47,6 +52,9 @@ pub struct Contract {
     pub(crate) types: Vec<(String, String)>,
     /// The model of every type, where there is one.
     pub(crate) model: Option<Model>,
+    /// How each operation that is not public is sent its credential, where
+    /// one is.
+    pub(crate) carrier: Option<Carrier>,
 }
 
 impl Contract {
@@ -54,6 +62,33 @@ impl Contract {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The contract, each of whose operations but a
+    /// [`public`](Operation::public) one is sent with a credential as
+    /// `carrier` says, in place of any it had.
+    ///
+    /// # Errors
+    ///
+    /// [`Error`] of the kind [`Kind::Header`] where the carrier's header
+    /// is not named as RFC 9110 names a field, or is one a client or HTTP
+    /// writes itself: `accept`, `connection`, `content-length`,
+    /// `content-type`, `host`, `te` or `transfer-encoding`.
+    pub fn guarded_by(self, carrier: Carrier) -> Result<Self, Error> {
+        if !carrier.sendable() {
+            return Err(Error::new(Kind::Header, carrier.header_name()));
+        }
+        Ok(Self {
+            carrier: Some(carrier),
+            ..self
+        })
+    }
+
+    /// How each operation that is not public is sent its credential, where
+    /// the contract is [`guarded_by`](Self::guarded_by) one.
+    #[must_use]
+    pub const fn carrier(&self) -> Option<&Carrier> {
+        self.carrier.as_ref()
     }
 
     /// The contract, with `operation` and the types it names.

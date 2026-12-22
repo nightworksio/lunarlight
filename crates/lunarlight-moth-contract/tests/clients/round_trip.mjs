@@ -43,11 +43,15 @@ async function fetch(input, init) {
   const [status, body] = answers.shift();
   return new Response(body === "" ? null : body, { status });
 }
-const client = new Client("https://service.test/", fetch);
+const client = new Client("https://service.test/", fetch, "s3cret");
+const { inspect } = await import("node:util");
+assert.ok(!inspect(client, { showHidden: true, depth: null }).includes("s3cret"));
+assert.ok(!JSON.stringify(client).includes("s3cret"));
 
 assert.deepEqual(await client.showNote("a/b c", "2"), NOTE);
 assert.deepEqual(sent[0].slice(0, 2), ["GET", "https://service.test/notes/a%2Fb%20c?version=2"]);
 assert.equal(sent[0][3], undefined);
+assert.equal(sent[0][2]["x-token"], "s3cret");
 
 assert.deepEqual(await client.writeNote("yes", { text: "new" }), { text: "new" });
 assert.deepEqual(sent[1].slice(0, 2), ["POST", "https://service.test/notes?draft=yes"]);
@@ -56,6 +60,7 @@ assert.deepEqual(JSON.parse(sent[1][3]), { text: "new" });
 
 assert.equal(await client.forgetNote("x"), undefined);
 assert.deepEqual(sent[2].slice(0, 2), ["DELETE", "https://service.test/notes/x"]);
+assert.equal(sent[2][2]["x-token"], undefined);
 
 await client.draw("c", { kind: "circle", radius: 2.5 });
 assert.deepEqual(sent[3].slice(0, 2), ["PUT", "https://service.test/shapes/c:draw"]);
@@ -92,5 +97,10 @@ assert.deepEqual(await client.findNotes(["a b", "c"]), { text: "found" });
 assert.equal(sent.at(-1)[1], "https://service.test/notes?tag=a%20b&tag=c");
 await client.findNotes([], ["d"]);
 assert.equal(sent.at(-1)[1], "https://service.test/notes?not=d");
+assert.equal(sent.at(-1)[2]["x-token"], "s3cret");
+
+answers.push([204, ""]);
+await new Client("https://service.test/", fetch).archiveNote("a");
+assert.deepEqual(sent.at(-1)[2], { accept: "application/json" });
 
 console.log("it conforms");

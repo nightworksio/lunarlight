@@ -24,6 +24,10 @@
 //!   or given before as one that may be left out; one taken out does not;
 //!   one given once coming to be repeated does not, as one value is a list
 //!   of one, and one repeated coming to be given once does;
+//! - a credential coming to be required breaks it, as does one sent in
+//!   another header or as a bearer token where it was not; one no longer
+//!   required does not. An operation coming to be sent with it breaks it
+//!   where the contract has one; one coming to be public does not;
 //! - within the types, each change `lunarlight-schema` finds breaks it
 //!   where it breaks a writer of a type the client sends, or a reader of
 //!   one it reads, as the contract last released uses them. A type is
@@ -38,6 +42,9 @@ use lunarlight_schema::{Model, Rest, Shape, Struct, Type, What, compare};
 
 use crate::contract::Contract;
 use crate::operation::{Operation, Success, folded};
+
+/// Where a change of the contract's credential is.
+const CREDENTIAL: &str = "credential";
 
 /// What changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -83,6 +90,19 @@ pub enum Change {
     /// A parameter of a query given as many times as it has texts is given
     /// once.
     QueryOnce,
+    /// The contract requires a credential where it required none.
+    CredentialAdded,
+    /// The contract requires no credential where it required one.
+    CredentialRemoved,
+    /// The contract's credential is sent in another header, or as a
+    /// bearer token where it was not, or the other way.
+    CredentialChanged,
+    /// An operation is sent with the contract's credential where it was
+    /// public.
+    Guarded,
+    /// An operation is public where it was sent with the contract's
+    /// credential.
+    Public,
     /// A type changed, as `lunarlight-schema` compares two types.
     Type(What),
 }
@@ -111,6 +131,11 @@ impl Change {
             Self::QueryOptional => "query_optional",
             Self::QueryRepeated => "query_repeated",
             Self::QueryOnce => "query_once",
+            Self::CredentialAdded => "credential_added",
+            Self::CredentialRemoved => "credential_removed",
+            Self::CredentialChanged => "credential_changed",
+            Self::Guarded => "guarded",
+            Self::Public => "public",
             Self::Type(what) => what.name(),
         }
     }
@@ -119,7 +144,7 @@ impl Change {
 /// One change, where it is, and whether it breaks a client.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Difference {
-    /// Where it is: an operation as its method and template,
+    /// Where it is: `credential`, the contract's; an operation as its method and template,
     /// `GET /notes/{id}`, with ` body`, ` answer`, ` answer 202` (an answer
     /// on a status where the operation has several successes, before or
     /// after) or ` ?name` after it for a part of it; or a place within a type, as `lunarlight-schema`
@@ -139,8 +164,9 @@ pub struct Diff {
 }
 
 impl Diff {
-    /// Every change: each operation of the contract before, in its order,
-    /// then each that is new, then each change within the types.
+    /// Every change: of the credential, then each operation of the
+    /// contract before, in its order, then each that is new, then each
+    /// change within the types.
     #[must_use]
     pub fn differences(&self) -> &[Difference] {
         &self.differences
@@ -216,11 +242,30 @@ pub fn diff(before: &Contract, after: &Contract) -> Diff {
     let mut push = |at: String, change: Change, breaks: bool| {
         differences.push(Difference { at, change, breaks });
     };
+    match (&before.carrier, &after.carrier) {
+        (None, Some(_)) => push(CREDENTIAL.to_owned(), Change::CredentialAdded, true),
+        (Some(_), None) => push(CREDENTIAL.to_owned(), Change::CredentialRemoved, false),
+        (Some(was), Some(now)) if was != now => {
+            push(CREDENTIAL.to_owned(), Change::CredentialChanged, true);
+        }
+        _ => {}
+    }
+    let guarded = after.carrier.is_some();
     for was in &before.operations {
         let at = format!("{} {}", was.method.as_str(), was.template);
         match after.operations.iter().find(|now| same(was, now)) {
             None => push(at, Change::Removed, true),
-            Some(now) => operation(&at, was, now, &mut push),
+            Some(now) => {
+                if was.public != now.public {
+                    let change = if now.public {
+                        Change::Public
+                    } else {
+                        Change::Guarded
+                    };
+                    push(at.clone(), change, guarded && !now.public);
+                }
+                operation(&at, was, now, &mut push);
+            }
         }
     }
     for now in &after.operations {

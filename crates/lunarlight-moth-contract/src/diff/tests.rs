@@ -1,4 +1,5 @@
 use super::*;
+use crate::carrier::Carrier;
 use crate::testing::{NewNote, Note, Shape, notes};
 use crate::typed::Typed;
 
@@ -429,6 +430,11 @@ fn each_change_is_named() {
         (Change::QueryOptional, "query_optional"),
         (Change::QueryRepeated, "query_repeated"),
         (Change::QueryOnce, "query_once"),
+        (Change::CredentialAdded, "credential_added"),
+        (Change::CredentialRemoved, "credential_removed"),
+        (Change::CredentialChanged, "credential_changed"),
+        (Change::Guarded, "guarded"),
+        (Change::Public, "public"),
         (Change::Type(What::NowNullable), "now_nullable"),
     ];
     for (change, name) in named {
@@ -503,4 +509,45 @@ fn a_type_is_compared_by_the_name_it_was_given() {
     let after = contract([Operation::put("set up", "/setup").body::<KebabRetyped>()]);
     let found = changes(&before, &after);
     assert_eq!(found, [change("body-setup.house", "retyped", true)]);
+}
+
+#[test]
+fn a_credential_breaks_a_client_where_it_comes_to_be_required_or_sent_otherwise() {
+    let open = contract([Operation::delete("forget note", "/notes/{id}")]);
+    let header = open.clone().guarded_by(Carrier::header("x-token")).unwrap();
+    let other = open.clone().guarded_by(Carrier::header("x-key")).unwrap();
+    let bearer = open.clone().guarded_by(Carrier::bearer()).unwrap();
+    let credential = |change, breaks| vec![("credential".to_owned(), change, breaks)];
+    assert_eq!(
+        changes(&open, &header),
+        credential("credential_added", true)
+    );
+    assert_eq!(
+        changes(&header, &open),
+        credential("credential_removed", false)
+    );
+    assert_eq!(
+        changes(&header, &other),
+        credential("credential_changed", true)
+    );
+    assert_eq!(
+        changes(&header, &bearer),
+        credential("credential_changed", true)
+    );
+    assert_eq!(changes(&header, &header.clone()), []);
+}
+
+#[test]
+fn an_operation_breaks_a_client_where_it_comes_to_be_sent_with_the_credential() {
+    let forget = || Operation::delete("forget note", "/notes/{id}");
+    let guarded = |contract: Contract| contract.guarded_by(Carrier::bearer()).unwrap();
+    let sent = guarded(contract([forget()]));
+    let public = guarded(contract([forget().public()]));
+    let at = "DELETE /notes/{id}".to_owned();
+    assert_eq!(changes(&sent, &public), [(at.clone(), "public", false)]);
+    assert_eq!(changes(&public, &sent), [(at.clone(), "guarded", true)]);
+    assert_eq!(
+        changes(&contract([forget().public()]), &contract([forget()])),
+        [(at, "guarded", false)]
+    );
 }

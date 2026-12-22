@@ -40,6 +40,11 @@ Each client names one after the union and that member (`SetBody` and
 `AppContract::describe` holds the description to a route the
 application has, and keeps it in the application's `Contract`.
 
+`AppContract::guarded_by` says, by a `Carrier`, how each operation
+but a `public` one is sent its credential: in a
+header of its own, or as a bearer token. Each client holds the one its
+caller gives it, sends it, and never prints it.
+
 ## What is here
 
 - `Contract`: the operations, and every type they name read as one

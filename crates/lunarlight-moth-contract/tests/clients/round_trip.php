@@ -71,11 +71,17 @@ $fake = new Fake([
     [200, '{"text": "found"}'],
     [200, '{"text": "found"}'],
 ]);
-$client = new Client($fake);
+$client = new Client($fake, 's3cret');
+ob_start();
+var_dump($client);
+print_r($client);
+$printed = (string) ob_get_clean();
+holds(!str_contains($printed, 's3cret') && str_contains($printed, '[REDACTED]'), 'the client printed its credential ' . $printed);
 
 $read = $client->showNote('a/b c', '2');
 holds($fake->sent[0][0] === 'GET' && $fake->sent[0][1] === '/notes/a%2Fb%20c?version=2', 'show note sent ' . $fake->sent[0][1]);
 holds($fake->sent[0][3] === null, 'show note sent a body');
+holds(($fake->sent[0][2]['x-token'] ?? '') === 's3cret', 'show note sent no credential');
 holds($read->text === 'hi' && $read->createdAt === '2026-12-14', 'the note read ' . var_export($read, true));
 holds($read->owner instanceof Owner && $read->owner->id === 'o 1', 'the owner read ' . var_export($read->owner, true));
 holds($read->owner->pinned instanceof Note && $read->owner->pinned->text === 'p', 'the pinned note read');
@@ -89,6 +95,7 @@ holds($written->text === 'new' && $written->owner === _Unset::Unset, 'the note w
 
 $client->forgetNote('x');
 holds($fake->sent[2][0] === 'DELETE' && $fake->sent[2][1] === '/notes/x', 'forget note sent ' . $fake->sent[2][1]);
+holds(!isset($fake->sent[2][2]['x-token']), 'forget note, which is public, sent the credential');
 
 $client->draw('c', new ShapeCircle(2.5));
 holds($fake->sent[3][0] === 'PUT' && $fake->sent[3][1] === '/shapes/c:draw', 'draw sent ' . $fake->sent[3][1]);
@@ -133,5 +140,10 @@ holds($client->findNotes(['a b', 'c'])->text === 'found', 'the note found read')
 holds(end($fake->sent)[1] === '/notes?tag=a%20b&tag=c', 'find notes sent ' . end($fake->sent)[1]);
 $client->findNotes([], ['d']);
 holds(end($fake->sent)[1] === '/notes?not=d', 'find notes sent ' . end($fake->sent)[1]);
+holds((end($fake->sent)[2]['x-token'] ?? '') === 's3cret', 'find notes sent no credential');
+
+$unheld = new Fake([[204, '']]);
+(new Client($unheld))->archiveNote('a');
+holds(!isset($unheld->sent[0][2]['x-token']), 'a client of no credential sent one');
 
 echo "it conforms\n";
