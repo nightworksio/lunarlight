@@ -132,6 +132,9 @@ answered: `moth-queue` keeps the consumers of its queues so, and
   `Allow` that names them, `HEAD` beside `GET`. A `HEAD` is answered by
   its `GET` where it has no route of its own, with no body. A `.` or `..`
   segment, encoded or not, matches no route.
+- Routes in groups, under a shared prefix and guards, and middleware of
+  the application's own, asked before a handler runs, are in
+  [Moth's requests](moth-requests.md).
 - The router is a tree of segments in which each node is the child of
   one alone, so a search visits each node once at most: it takes no more
   steps than twice the nodes of the table, whatever the path, and none

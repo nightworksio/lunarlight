@@ -18,6 +18,54 @@ A route is a method, a path template and a handler:
 - A template that is no template is refused as `template`; the same
   method on a template written alike, as `repeated`.
 
+## Groups
+
+`App::group` adds routes that share the start of their path and a guard.
+Inside it a template is written after the group's prefix, and an empty
+one is the prefix's own path:
+
+<!-- from: crates/lunarlight-moth/src/group.rs -->
+
+```rust
+let admin = Group::new("/admin").guard(office);
+let app = App::new(()).group(admin, |admin| {
+    admin
+        .get("/users", users)?
+        .group("/users/{id}", |one| one.get("", user)?.delete("", user))
+})?;
+```
+
+- A prefix is written as a template is, with no `/` at its end. It may
+  hold parameters, and may be empty, for a group that shares a guard
+  alone.
+- A group inside a group adds its prefix and its guards after the outer
+  one's.
+- The route table stays flat: `App::routes`, a log line, a watch and the
+  contract each see `/admin/users/{id}`.
+- Any builder that adds a route adds it to the group: a webhook, a
+  stream of events, a health route.
+
+A guard is a function of the request that lets it past or refuses it:
+
+<!-- from: crates/lunarlight-moth/src/group.rs -->
+
+```rust
+fn office(request: &Parts) -> Result<(), Refusal> {
+    if request.headers.contains_key("x-office") {
+        Ok(())
+    } else {
+        Err(Refusal::NotFound)
+    }
+}
+```
+
+It does not wait, as an extractor does not. It is asked once a route of
+the group is found and each admission ran, so it reads who sent the
+request, and before any extractor of the handler.
+
+A group's guards are named before its routes are added, so no route of
+a group is added ahead of its guard.
+
 ## Extractors
 
 A handler is an `async fn` or a closure with up to eight arguments, each
@@ -143,6 +191,42 @@ assert_eq!(response.headers().get("x-request-id").ok_or("no id")?, "1");
 
 `App::codes` names a code of `lunarlight-problem`'s for a refusal, so its
 document has your type instead of `about:blank`.
+
+## Middleware of your own
+
+`App::before` takes a `Before`: what the application does with each
+request before its handler runs. It lets the request past, perhaps with
+something put beside it for an extractor to read, or answers it:
+
+<!-- from: crates/lunarlight-moth/src/before.rs -->
+
+```rust
+impl Before for Maintenance {
+    fn before(&self, _: &mut Parts) -> impl Future<Output = Result<(), Answered>> + Send {
+        let answer = if self.closed {
+            Err(StatusCode::SERVICE_UNAVAILABLE.answer())
+        } else {
+            Ok(())
+        };
+        std::future::ready(answer)
+    }
+}
+```
+
+Where it sits is fixed, so it takes out no guard of the application's:
+
+1. the guard of `App::listening`, the body limit, a preflight and the
+   rate limits hold the request;
+2. a route is found for it, or it is `404` or `405`;
+3. each admission puts beside it who sent it;
+4. each `Before` is asked, in the order the application took them;
+5. the guards of the route's group are asked, then its extractors, then
+   the handler.
+
+What a `Before` answers with passes the pipeline as a handler's answer
+does: a refusal is a problem document, and the answer has the request's
+id, its CORS headers and its line in the log. A `Before` may wait, as an
+admission may.
 
 ## Guards
 
@@ -326,4 +410,5 @@ Each part is a feature of `lunarlight-moth`, on by default, for an
 application that takes none of it to leave out: `webhook`, `health`,
 `schedule`, `limit`, `audit`, `sse` and `socket`.
 
-The specification is [moth.md](../spec/moth.md#an-application).
+The specification is [moth.md](../spec/moth.md#an-application), and
+[moth-requests.md](../spec/moth-requests.md) for groups and middleware.

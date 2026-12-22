@@ -46,7 +46,9 @@ assert!(client.text.contains("async showNote(id: string): Promise<_types.Note> {
 ```
 
 A description of a route the application does not have is refused as
-`unrouted`.
+`unrouted`. A route added in a group is described by its whole template,
+the group's prefix and its own, and that is the path of the OpenAPI
+document and of each client.
 
 ## An operation
 
