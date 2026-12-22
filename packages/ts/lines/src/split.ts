@@ -1,6 +1,6 @@
 // Where a text's lines are, one after another, without an index.
 
-import { firstLineEnd, lineAt, utf8 } from '@nightworksio/lunarlight-bytes';
+import { firstLineEnd, joined, lineAt, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /**
  * Which line ends a text's lines end at.
@@ -157,4 +157,31 @@ export function lineIn(bytes: Uint8Array, ends: Ends, offset: number): number {
  */
 export function lineOf(text: string, ends: Ends, offset: number): number {
     return lineIn(utf8(text), ends, offset);
+}
+
+/**
+ * `text` without the bytes of each of `ranges` of its UTF-8, which name whole characters of it,
+ * each range starting at or after the one before it; ranges that overlap are taken out as the one
+ * they make.
+ *
+ * An editor that takes lines out of a file names each with its line end, and the last line of a
+ * file may have none. So where what is taken reaches the end of a text whose last line has no line
+ * end, the line end before it goes too, and no empty line is left at the end: that line end is the
+ * one what is left ends in, as `ends` ends lines, however many lines taken out come after it. A
+ * text that ends in a line end keeps the one before what is taken, which is its own from then on.
+ */
+export function without(text: string, ranges: readonly Range[], ends: Ends = 'all'): string {
+    const bytes = utf8(text);
+    const kept: Uint8Array[] = [];
+    let at = 0;
+    for (const [start, end] of ranges) {
+        kept.push(bytes.subarray(at, start));
+        at = Math.max(at, end);
+    }
+    const left = joined(kept);
+    const rest = bytes.subarray(at);
+    // Only a text whose last line has no line end loses the one before what is taken from its end.
+    const bare = rest.length === 0 && contentEnd(ends, bytes, 0, bytes.length) === bytes.length;
+    const cut = bare ? contentEnd(ends, left, 0, left.length) : left.length;
+    return lossy(joined([left.subarray(0, cut), rest]));
 }

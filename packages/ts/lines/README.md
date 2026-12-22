@@ -35,6 +35,9 @@ const back = lines.offset(new Position(line, column), 'utf16');
   `cr`, or nothing for a text of one line: the one a line added to the
   text is written with, whatever its later lines end in. `LINE_ENDS` is
   each line end itself.
+- `without` is a text with ranges of its bytes taken out, as an editor
+  takes lines out of a file: where what is taken reaches the end of a text
+  whose last line has no line end, the line end before it goes too.
 - An offset past the end, one inside a character for a column in
   characters or UTF-16, and a line or a column the text does not have are
   each a `LinesError` of its kind.
