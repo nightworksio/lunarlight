@@ -2775,10 +2775,12 @@ dependencies = [
 name = "lunarlight-moth-contract"
 version = "0.0.0"
 dependencies = [
+ "http",
  "lunarlight-codegen",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-moth",
+ "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-schema",
  "lunarlight-testkit",

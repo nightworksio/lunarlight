@@ -69,6 +69,10 @@ caller gives it, sends it, and never prints it.
   names of a type that the language writes alike are refused, unless
   `Client::numbered` asks for a number after the second.
 
+- `Valid` reads a request's body as `Typed` says it is: a body that
+  is off its type's schema is answered `422` with one problem that
+  names every place it is off, before the handler has it.
+
 With the `problem` feature, on by default as it is in every crate of
 Moth, an `Error` and a `Breaking` each explain themselves as a
 `lunarlight_problem::Problem`.
