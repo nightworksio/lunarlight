@@ -125,6 +125,9 @@ module. Each case is a JSON file of what is given and what is expected.
   implementation passes them.
 - A twin reads the crate's constants from its `tables.json`, never from
   Rust source.
+- A crate that has a TypeScript package and declares a public constant
+  has that file, and a test of the package reads it:
+  `packages/ts/tools/tables.test.ts` fails where one does not.
 - [`vectors/ENGINES`](../../vectors/ENGINES) lists the engines held to
   this.
 
