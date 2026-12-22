@@ -152,6 +152,18 @@
           "name": "t"
         }
       ],
+      "comments": [
+        {
+          "at": [
+            199,
+            215,
+            20,
+            1
+          ],
+          "kind": "doc",
+          "text": " The last. "
+        }
+      ],
       "declarations": [
         {
           "at": [

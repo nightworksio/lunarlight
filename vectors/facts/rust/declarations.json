@@ -189,6 +189,29 @@
           "within": 18
         }
       ],
+      "comments": [
+        {
+          "at": [
+            0,
+            15,
+            1,
+            1
+          ],
+          "kind": "doc",
+          "text": " Not a fact."
+        },
+        {
+          "at": [
+            54,
+            69,
+            4,
+            1
+          ],
+          "kind": "doc",
+          "text": " Not a fact.",
+          "within": 0
+        }
+      ],
       "declarations": [
         {
           "at": [
