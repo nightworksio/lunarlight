@@ -44,7 +44,7 @@ fn each_reason_has_its_name() {
 
 #[test]
 fn a_refusal_says_its_code_its_number_and_its_status() {
-    let refused = Error::refused(Some(400), Some("invalid_client".into()), Some(7_000_215));
+    let refused = Error::refused(Some(400), Some("invalid_client"), Some(7_000_215));
     assert_eq!(
         refused.to_string(),
         "the service refused: invalid_client (7000215), status 400"
@@ -54,7 +54,7 @@ fn a_refusal_says_its_code_its_number_and_its_status() {
         (Some(400), Some("invalid_client"), Some(7_000_215))
     );
     assert_eq!(
-        Error::refused(Some(401), Some("invalid_grant".into()), None).to_string(),
+        Error::refused(Some(401), Some("invalid_grant"), None).to_string(),
         "the service refused: invalid_grant, status 401"
     );
     assert_eq!(
