@@ -295,6 +295,15 @@ fn a_gnu_long_name_names_the_entry_after_it_and_pax_s_path_is_read_before_it() {
         entry(b"short", b'0', b""),
     ]);
     assert_eq!(paths(&whole, limits), Ok(vec!["whole".to_owned()]));
+    // A long name of nothing is the name, and names nothing: the header's
+    // own is not read in its place.
+    for nothing in [&b""[..], b"\0", b"\0ignored"] {
+        let whole = archive(&[
+            entry(b"@LongLink", b'L', nothing),
+            entry(b"short", b'0', b""),
+        ]);
+        assert_eq!(refused(&whole, limits), (Kind::EmptyPath, 2));
+    }
     for headers in [
         [long.clone(), pax(&[record("path", "pax")])],
         [pax(&[record("path", "pax")]), long],
