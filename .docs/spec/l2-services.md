@@ -695,6 +695,12 @@ whose work is another service's requests and answers; the others are in
   GitLab's commits API and Forgejo's contents API; in any other it is
   `unsupported`. A change that replaces or removes a file is `conflict`
   before anything is sent. `vectors/forge/flow/`, `request/`.
+- `delete_branch` removes a branch on every forge; GitHub answers one
+  that is not there `422`, which is `answered`. `move_branch` moves one
+  to a commit's full sha on GitHub alone, only forward unless forced, and
+  is `unsupported` on GitLab and Forgejo, which only remove a branch and
+  make it again. A move that is not forward is `conflict`.
+  `vectors/forge/request/`, `answer/`.
 - Administration of repositories and owners: an app's installations and
   an app by slug, a GitLab namespace's kind, an account's access as one
   `AccessLevel`, a GitLab token's scopes, GitHub's workflow and Actions
