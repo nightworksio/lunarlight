@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { thrown } from '../../tools/thrown.ts';
 import {
@@ -93,6 +93,16 @@ test('a field named by a credential is renamed, and one that comes out the same 
 test('a key that a marker makes is a key', () => {
     const redactor = new Redactor({ known: known('hunter2'), marker: 'password' });
     expect(cleaned(redactor, { hunter2: 1 })).toEqual({ password: 'password' });
+    // What is under it goes whole, and is not read: a toJSON within it is not asked.
+    let asked = 0;
+    const within = {
+        toJSON: () => {
+            asked++;
+            return 'x';
+        },
+    };
+    expect(cleaned(redactor, { hunter2: { within } })).toEqual({ password: 'password' });
+    expect(asked).toBe(0);
 });
 
 test('a name that every object has is a name like any other', () => {
@@ -215,6 +225,43 @@ test('what JSON cannot write is judged under a key by what stands in for it', ()
         call_pass: '[REDACTED]',
         null_pass: null,
     });
+});
+
+test('the engine of its own judges a number under a key by its value, and a list as no result', () => {
+    // A redactor hands an engine a number as 1 or -1, and what is under a key whole as the marker,
+    // but an engine reads any JSON as the module does.
+    expect(
+        new Own({}).value(
+            {
+                big_pass: 1e21,
+                small_pass: 1e-7,
+                low_pass: -1,
+                list_pass: ['passed'],
+                run_pass: [12],
+            },
+            new Map(),
+        ),
+    ).toEqual({
+        big_pass: 1e21,
+        small_pass: 1e-7,
+        low_pass: '[REDACTED]',
+        list_pass: '[REDACTED]',
+        run_pass: '[REDACTED]',
+    });
+});
+
+test('a name and a text are each asked about once a value, however often they are in it', () => {
+    const keyed = vi.spyOn(Own.prototype, 'keyed');
+    const text = vi.spyOn(Own.prototype, 'text');
+    try {
+        const item = { list: [1], text: 'the same text' };
+        expect(standard.value([item, item, { ...item }])).toEqual([item, item, item]);
+        expect(keyed.mock.calls.filter(([name]) => name === 'list')).toHaveLength(1);
+        expect(text.mock.calls.filter(([given]) => given === 'the same text')).toHaveLength(1);
+    } finally {
+        keyed.mockRestore();
+        text.mockRestore();
+    }
 });
 
 // Before the test below: where the reading does not count, it reads all two to the power of forty
