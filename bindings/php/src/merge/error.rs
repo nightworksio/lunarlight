@@ -6,9 +6,9 @@ use lunarlight_merge::{Error, Kind};
 
 use super::Version;
 use crate::entries::runtime_exception;
-use crate::failure;
 use crate::number::whole;
-use crate::thrown::{Made, made_by_factories};
+use crate::refused::refused;
+use crate::thrown::made_by_factories;
 
 /// Why three texts were not merged, by the name each has in every
 /// language. An object PHP makes with no constructor holds the first,
@@ -81,19 +81,11 @@ impl MergeError {
 }
 
 impl MergeError {
-    /// The crate's refusal, to be thrown. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown, as `refused` makes it.
     pub(crate) fn thrown(error: &Error) -> PhpException {
-        let unknown = failure::uncased(error.kind());
-        let made = Reason::try_from(error.kind()).ok().map(|reason| {
-            let fields = Self {
-                reason,
-                refusal: *error,
-            };
-            Made::new(fields, error.to_string())
-        });
-        made.map_or(unknown, Made::thrown)
+        refused(error, |reason| Self {
+            reason,
+            refusal: *error,
+        })
     }
 }

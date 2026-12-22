@@ -250,6 +250,8 @@ mod problem;
 mod property;
 #[cfg(feature = "redact")]
 mod redact;
+#[cfg(any(feature = "csv", feature = "merge"))]
+mod refused;
 #[cfg(any(feature = "cbor", feature = "ident", feature = "ip", feature = "units"))]
 mod says;
 #[cfg(feature = "schedule")]
