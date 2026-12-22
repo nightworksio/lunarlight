@@ -1,4 +1,5 @@
-import { type Bytes, fromBase64 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes } from '@nightworksio/lunarlight-bytes';
+import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 import {
     CryptoError,
     Ed25519Pkcs8,

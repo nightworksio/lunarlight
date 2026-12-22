@@ -1,4 +1,4 @@
-import { hex } from '@nightworksio/lunarlight-bytes';
+import { hex } from '@nightworksio/lunarlight-encoding';
 import { expect, test } from 'vitest';
 
 import { Shake, shake256 } from '../src/shake.ts';

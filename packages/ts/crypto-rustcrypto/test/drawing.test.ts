@@ -1,11 +1,12 @@
-import { type Bytes, fromHex } from '@nightworksio/lunarlight-bytes';
+import { type Bytes } from '@nightworksio/lunarlight-bytes';
+import { fromHex } from '@nightworksio/lunarlight-encoding';
 import { type Algorithm, type KeyKind, Jwk, PrivateKey } from '@nightworksio/lunarlight-crypto';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import { drawing } from '../../tools/vectors.ts';
-import { isScalar } from '../src/curves.ts';
+import { coordinate, isScalar } from '../src/curves.ts';
 import { drawnUntil } from '../src/drawing.ts';
 import {
     DrawError,
@@ -197,5 +198,13 @@ test('an RSA key of a size that is not drawn is refused', async () => {
             message:
                 'an RSA key of that size is not drawn: one of 2048, 3072, 4096 or 8192 bits is',
         });
+    }
+});
+
+test('a number of a JWK is read as base64url without padding, and is none otherwise', () => {
+    expect(coordinate('-_8')).toEqual(Uint8Array.of(0xfb, 0xff));
+    expect(coordinate('AQAB')).toEqual(Uint8Array.of(1, 0, 1));
+    for (const wrong of ['+/8', '-_8=', '-_9', 'AQ AB', undefined, 7]) {
+        expect(coordinate(wrong), String(wrong)).toEqual(new Uint8Array());
     }
 });

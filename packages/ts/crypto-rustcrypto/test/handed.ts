@@ -2,7 +2,7 @@
 // something runs: whether any key can be exported again, and whether the bytes of a secret it was
 // handed were wiped once it was done.
 
-import { hex } from '@nightworksio/lunarlight-bytes';
+import { hex } from '@nightworksio/lunarlight-encoding';
 import { vi } from 'vitest';
 
 /** One key handed to WebCrypto: its format and algorithm, and whether it can be exported again. */

@@ -3,7 +3,7 @@
 // to sign or verify. A key is checked before WebCrypto is asked, so a key every implementation
 // refuses is refused here too, by the same name.
 
-import { type Bytes, fromLenientBase64 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes } from '@nightworksio/lunarlight-bytes';
 import {
     type Algorithm,
     CryptoError,
@@ -23,6 +23,7 @@ import {
     signs,
 } from '@nightworksio/lunarlight-crypto';
 
+import { coordinate } from './curves.ts';
 import { ed25519Imported, ed25519Signed, ed25519Verifies } from './ed25519.ts';
 import { mlDsaHolds } from './mldsa.ts';
 import { withBytes } from './wiping.ts';
@@ -196,8 +197,7 @@ export async function publicOf(key: PrivateKey): Promise<PublicKey> {
         );
         const jwk = (await crypto.subtle.exportKey('jwk', imported)) as Record<string, unknown>;
         // WebCrypto writes every number of a key in base64url.
-        const number = (member: string) =>
-            fromLenientBase64(String(jwk[member]).replaceAll('-', '+').replaceAll('_', '/'));
+        const number = (member: string) => coordinate(jwk[member]);
         const curve = curveOf(kind);
         if (kind === 'rsa') {
             half = PublicKey.rsa(number('n'), number('e'));

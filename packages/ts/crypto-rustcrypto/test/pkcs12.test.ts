@@ -1,4 +1,5 @@
-import { type Bytes, fromBase64 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes } from '@nightworksio/lunarlight-bytes';
+import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { CryptoError, PrivateKey, der, fromHex, x509 } from '@nightworksio/lunarlight-crypto';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';

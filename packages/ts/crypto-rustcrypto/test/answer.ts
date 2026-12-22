@@ -8,7 +8,8 @@
 // `drawn/`, drawn here, each of which signs what its public half then checks, an RSA key held to
 // its shape; and the HMACs of `hmac/` and `hmac-holds/`, computed here.
 
-import { type Bytes, base64, fromBase64, fromHex, hex, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64, fromBase64, fromHex, hex } from '@nightworksio/lunarlight-encoding';
 import {
     AgreementPrivateKey,
     AgreementPublicKey,

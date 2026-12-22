@@ -1,4 +1,5 @@
-import { hex, utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { hex } from '@nightworksio/lunarlight-encoding';
 import {
     CryptoError,
     Jwk,
