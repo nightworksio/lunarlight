@@ -16,9 +16,11 @@ use lunarlight_clock::Clock;
 use lunarlight_crypto::Verifier;
 use lunarlight_http::{Authorization, Headers};
 use lunarlight_moth::{Extract, Incoming};
+use lunarlight_store::Kv;
 use lunarlight_token::{Claims, Expect, Keys, Kind, LEEWAY};
 
 use crate::refused::AuthRefusal;
+use crate::session::Sessions;
 
 /// How bearer tokens are checked: the keys they are read under, and the
 /// purpose they are made for.
@@ -118,6 +120,35 @@ impl Bearers {
         C: Clock + ?Sized,
     {
         let checked = self.check(verifier, clock, &request.headers).await;
+        request.extensions.insert(Carried(checked));
+    }
+
+    /// As [`admit`](Self::admit), and a token that is taken is held to
+    /// its subject's sessions: one issued no later than they were last
+    /// all ended, as `sessions` keeps it in `kv`, is refused
+    /// [`AuthRefusal::BearerEnded`], and one whose subject's epoch the
+    /// store did not answer for is refused as the store is.
+    ///
+    /// The store is read for a token that is taken and names a subject,
+    /// and for no other.
+    pub(crate) async fn admit_with<V, C, K>(
+        &self,
+        verifier: &V,
+        clock: &C,
+        sessions: &Sessions,
+        kv: &K,
+        request: &mut Parts,
+    ) where
+        V: Verifier + ?Sized,
+        C: Clock + ?Sized,
+        K: Kv + ?Sized,
+    {
+        let mut checked = self.check(verifier, clock, &request.headers).await;
+        if let Ok(bearer) = &checked
+            && let Err(ended) = sessions.still(kv, bearer).await
+        {
+            checked = Err(ended);
+        }
         request.extensions.insert(Carried(checked));
     }
 }

@@ -12,6 +12,18 @@
 //! in the browser before the person signed in, or one copied from it, is
 //! not the one they are signed in under. Nothing presented is ever taken
 //! as an id: one the store does not hold is refused, never begun.
+//!
+//! Every session of one subject is ended at once by moving the subject's
+//! epoch on: a number the store keeps for each subject, which a session
+//! is begun under and has to equal when it is found. So ending them all
+//! is one write, whichever browsers hold them, and a session begun as
+//! they were ended is ended too: it was begun under the number it read
+//! before the write. What it costs is a read of the epoch beside the
+//! read of the session, on each request that carries one.
+//!
+//! A list of each subject's sessions would cost that read nothing and a
+//! write on every sign-in, and could not end a session that was being
+//! begun while the list was read.
 
 use std::convert::Infallible;
 use std::fmt;
@@ -27,8 +39,9 @@ use lunarlight_moth::{Extract, Incoming, Response};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use lunarlight_session::{FormToken, Limits, SessionId, SessionKey, Standing};
-use lunarlight_store::Kv;
+use lunarlight_store::{FailedKind, Kv, Versionstamp};
 
+use crate::bearer::Bearer;
 use crate::cookie::{self, Jar, Presented};
 use crate::kept::{self, Place, Record};
 use crate::refused::{AuthRefusal, stored};
@@ -47,6 +60,18 @@ const WHAT: &str = "session's cookie";
 /// What setting the refusal of a session nothing admitted names.
 const UNADMITTED: &str = "admission of sessions";
 
+/// What setting the refusal of a subject's epoch that cannot be read, or
+/// moved on no further, names.
+const EPOCH: &str = "epoch of a subject's sessions";
+
+/// What setting the refusal of a subject that is none names.
+const SUBJECT: &str = "session's subject";
+
+/// How many times a subject's epoch is read again to move it on, where
+/// another request moved it between the read and the write: two people
+/// ending one account's sessions in the same moment.
+const TURNS: usize = 8;
+
 /// How sessions are kept: the cookie that names one, how long one lasts
 /// unused and at all, as `session`'s [`Limits`] judge it, and where in the
 /// store.
@@ -55,6 +80,7 @@ pub struct Sessions {
     jar: Jar,
     limits: Limits,
     place: Place,
+    epochs: Place,
 }
 
 impl Default for Sessions {
@@ -73,6 +99,7 @@ impl Sessions {
             jar: Jar::fixed(SESSION_COOKIE),
             limits: Limits::new(),
             place: Place::new(crate::PREFIX, "session"),
+            epochs: Place::new(crate::PREFIX, "session-epoch"),
         }
     }
 
@@ -124,6 +151,7 @@ impl Sessions {
     pub fn prefix(self, prefix: &str) -> Self {
         Self {
             place: self.place.below(prefix),
+            epochs: self.epochs.below(prefix),
             ..self
         }
     }
@@ -161,15 +189,18 @@ impl Sessions {
         C: Clock + ?Sized,
     {
         if subject.is_empty() {
-            return Err(AuthRefusal::Setting {
-                what: "session's subject",
-            });
+            return Err(AuthRefusal::Setting { what: SUBJECT });
         }
         if let Presented::One(before) = self.jar.presented(headers) {
             kept::remove(kv, &self.place.of_session(&SessionKey::of(before.expose()))).await?;
         }
+        // Read before the session is written: where the subject's sessions
+        // are ended between the two, this one was begun under the number
+        // they were ended at, and is ended with them.
+        let (epoch, _) = self.epoch(kv, subject).await?;
         let now = whole_second(clock.now());
-        self.begun(kv, random, subject, (now, now)).await
+        self.begun(kv, random, subject, epoch.number, (now, now))
+            .await
     }
 
     /// The session the request's `headers` carry, where they carry its
@@ -177,15 +208,19 @@ impl Sessions {
     /// may see does.
     ///
     /// A session whose time is up, unused for longer than its idle time
-    /// or older than its absolute lifetime, is ended as it is found. One
+    /// or older than its absolute lifetime, is ended as it is found, and
+    /// so is one begun before its subject's sessions were all ended. One
     /// that is used is written as used now, at most once a minute.
     ///
     /// # Errors
     ///
-    /// [`AuthRefusal::NoSession`] where the cookie is there twice, or
-    /// names no session the store holds; [`AuthRefusal::SessionIdle`] and
-    /// [`AuthRefusal::SessionExpired`] where its time is up; and
-    /// [`AuthRefusal::Store`] where the store did not answer.
+    /// [`AuthRefusal::NoSession`] where the cookie is there twice, names
+    /// no session the store holds, or names one of a subject whose
+    /// sessions were ended since it was begun;
+    /// [`AuthRefusal::SessionIdle`] and [`AuthRefusal::SessionExpired`]
+    /// where its time is up; [`AuthRefusal::Store`] where the store did
+    /// not answer; and [`AuthRefusal::Setting`] where the subject's epoch
+    /// is kept as nothing that is one.
     pub async fn load<K, C>(
         &self,
         kv: &K,
@@ -207,6 +242,11 @@ impl Sessions {
             kept::remove(kv, &key).await?;
             return Err(AuthRefusal::NoSession);
         };
+        let (epoch, _) = self.epoch(kv, &found.subject).await?;
+        if epoch.number != found.epoch {
+            kept::remove(kv, &key).await?;
+            return Err(AuthRefusal::NoSession);
+        }
         let now = whole_second(clock.now());
         let standing = self.limits.standing(found.created, found.seen, now);
         if !standing.holds() {
@@ -261,8 +301,118 @@ impl Sessions {
     {
         kept::remove(kv, &session.key).await?;
         let now = whole_second(clock.now());
-        self.begun(kv, random, &session.subject, (session.created, now))
+        // Under the number it was found under: one whose subject's sessions
+        // were ended since is begun again as ended as it was.
+        let times = (session.created, now);
+        self.begun(kv, random, &session.subject, session.epoch, times)
             .await
+    }
+
+    /// Every session of `subject` ended, whichever browsers hold them and
+    /// however many there are: for an account whose password was reset,
+    /// or that was closed. A session begun while this runs is ended with
+    /// them, and one begun after it has answered is not.
+    ///
+    /// The sessions' records stay in the store until their cookies are
+    /// next presented, or for good; none of them admits a request.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthRefusal::Setting`] where `subject` is empty, or its epoch is
+    /// kept as nothing that is one; and [`AuthRefusal::Store`] where the
+    /// store did not answer, or the epoch was moved by other requests
+    /// each of the times it was read.
+    pub async fn end_all<K, C>(&self, kv: &K, clock: &C, subject: &str) -> Result<(), AuthRefusal>
+    where
+        K: Kv + ?Sized,
+        C: Clock + ?Sized,
+    {
+        self.moved(kv, clock, subject, None).await?;
+        Ok(())
+    }
+
+    /// Every session of `session`'s subject ended but this one, which is
+    /// begun again under a new id as [`rotate`](Self::rotate) begins it:
+    /// for whoever just changed their password, who stays signed in in
+    /// the browser they changed it in and nowhere else.
+    ///
+    /// The others are ended only where `session` still stands. One whose
+    /// subject's sessions were all ended since it was found is refused,
+    /// and ends nothing: it is no session to keep.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthRefusal::NoSession`] where the subject's sessions were ended
+    /// since `session` was found; as [`end_all`](Self::end_all) says; and
+    /// [`AuthRefusal::Unrandom`] where no id could be drawn. Where the
+    /// new session could not be begun, every session of the subject is
+    /// ended, this one too.
+    pub async fn end_others<K, R, C>(
+        &self,
+        kv: &K,
+        random: &R,
+        clock: &C,
+        session: &Session,
+    ) -> Result<Started, AuthRefusal>
+    where
+        K: Kv + ?Sized,
+        R: Random + ?Sized,
+        C: Clock + ?Sized,
+    {
+        let held = Some(session.epoch);
+        let epoch = self.moved(kv, clock, &session.subject, held).await?;
+        kept::remove(kv, &session.key).await?;
+        let times = (session.created, whole_second(clock.now()));
+        self.begun(kv, random, &session.subject, epoch, times).await
+    }
+
+    /// The second every session of `subject` was last ended at, by
+    /// [`end_all`](Self::end_all) or [`end_others`](Self::end_others), in
+    /// seconds since 1970; none where they never were.
+    ///
+    /// It is for a credential of the subject's that is no session, which
+    /// the application holds to it: one issued in that second or before
+    /// it is of before the password was reset, as
+    /// [`still`](Self::still) judges a bearer token.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthRefusal::Store`] where the store did not answer, and
+    /// [`AuthRefusal::Setting`] where the epoch is kept as nothing that
+    /// is one.
+    pub async fn ended<K>(&self, kv: &K, subject: &str) -> Result<Option<i64>, AuthRefusal>
+    where
+        K: Kv + ?Sized,
+    {
+        Ok(self.epoch(kv, subject).await?.0.ended)
+    }
+
+    /// Whether `bearer` is a token of after its subject's sessions were
+    /// last all ended: issued in a later second than they were. A token
+    /// that names no subject is one, as nobody's sessions end it.
+    ///
+    /// A token is checked without the store, so one issued before a
+    /// password was reset is taken until it expires, unless the
+    /// application asks this of it:
+    /// [`AppAuth::bearers_with`](crate::AppAuth::bearers_with) asks it of
+    /// every request's.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthRefusal::BearerEnded`] where it is not, and as
+    /// [`ended`](Self::ended) says.
+    pub async fn still<K>(&self, kv: &K, bearer: &Bearer) -> Result<(), AuthRefusal>
+    where
+        K: Kv + ?Sized,
+    {
+        let Some(subject) = bearer.subject() else {
+            return Ok(());
+        };
+        let issued = whole_second(bearer.claims().issued());
+        match self.ended(kv, subject).await? {
+            Some(ended) if issued <= ended => Err(AuthRefusal::BearerEnded),
+            _ => Ok(()),
+        }
     }
 
     /// `session` ended: no longer kept, and the cookie that takes its id
@@ -313,14 +463,87 @@ impl Sessions {
         request.extensions.insert(Admitted(admitted));
     }
 
-    /// A session of `subject`, signed in to at `created` and used last at
-    /// `now`, under an id drawn from `random`, and the cookie that carries
-    /// it for as long as it is kept.
+    /// The epoch of `subject`'s sessions as the store keeps it, with the
+    /// versionstamp it is moved on from: the first, with none, where the
+    /// store keeps none.
+    async fn epoch<K>(
+        &self,
+        kv: &K,
+        subject: &str,
+    ) -> Result<(Epoch, Option<Versionstamp>), AuthRefusal>
+    where
+        K: Kv + ?Sized,
+    {
+        let key = self.epochs.of_token(subject);
+        let Some(stamped) = kept::read(kv, &key).await? else {
+            return Ok((Epoch::default(), None));
+        };
+        // One that cannot be read admits nobody: read as the first, it
+        // would admit every session the subject's last ending ended.
+        let epoch = Epoch::read(&stamped.value).ok_or(AuthRefusal::Setting { what: EPOCH })?;
+        Ok((epoch, Some(stamped.versionstamp)))
+    }
+
+    /// The epoch of `subject`'s sessions moved on by one, at the time
+    /// `clock` reads, and the number it is moved to: only from `held`,
+    /// where one is given.
+    ///
+    /// It is written where no other request wrote it since it was read,
+    /// and read again where one did, so of two that end one subject's
+    /// sessions at once each moves it on by one.
+    async fn moved<K, C>(
+        &self,
+        kv: &K,
+        clock: &C,
+        subject: &str,
+        held: Option<i64>,
+    ) -> Result<i64, AuthRefusal>
+    where
+        K: Kv + ?Sized,
+        C: Clock + ?Sized,
+    {
+        if subject.is_empty() {
+            return Err(AuthRefusal::Setting { what: SUBJECT });
+        }
+        let key = self.epochs.of_token(subject);
+        let now = whole_second(clock.now());
+        for _ in 0..TURNS {
+            let (epoch, stamp) = self.epoch(kv, subject).await?;
+            if held.is_some_and(|held| held != epoch.number) {
+                return Err(AuthRefusal::NoSession);
+            }
+            let number = epoch.number.checked_add(1);
+            let number = number.ok_or(AuthRefusal::Setting { what: EPOCH })?;
+            // Never earlier than it was ended before, whatever the clock
+            // reads: a credential that was ended stays ended.
+            let ended = epoch.ended.map_or(now, |before| before.max(now));
+            let moved = Epoch {
+                number,
+                ended: Some(ended),
+            };
+            let written = kv
+                .set_if(&key, moved.written().into_bytes(), stamp)
+                .await
+                .map_err(|error| stored(&error))?;
+            if written.is_some() {
+                return Ok(number);
+            }
+        }
+        Err(AuthRefusal::Store {
+            failed: FailedKind::Unavailable,
+        })
+    }
+
+    /// A session of `subject`, begun under its epoch `epoch`, signed in
+    /// to at `created` and used last at `now`, under an id drawn from
+    /// `random`, and the cookie that carries it for as long as it is
+    /// kept.
     async fn begun<K, R>(
         &self,
         kv: &K,
         random: &R,
         subject: &str,
+        epoch: i64,
         (created, now): (i64, i64),
     ) -> Result<Started, AuthRefusal>
     where
@@ -333,6 +556,7 @@ impl Sessions {
             key: self.place.of_session(&id.key()),
             subject: subject.to_owned(),
             csrf,
+            epoch,
             created,
             seen: now,
         };
@@ -354,6 +578,7 @@ pub struct Session {
     key: Vec<String>,
     subject: String,
     csrf: FormToken,
+    epoch: i64,
     created: i64,
     seen: i64,
 }
@@ -489,10 +714,42 @@ impl<C> Extract<C> for MaybeSession {
     }
 }
 
+/// The epoch of one subject's sessions, as the store keeps it: the number
+/// a session of the subject's is begun under and found under, and the
+/// second they were last all ended at, where they ever were.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Epoch {
+    number: i64,
+    ended: Option<i64>,
+}
+
+impl Epoch {
+    /// The epoch `value` keeps, where it keeps one.
+    fn read(value: &[u8]) -> Option<Self> {
+        let record = Record::read(std::str::from_utf8(value).ok()?)?;
+        Some(Self {
+            number: record.number("epoch")?,
+            ended: Some(record.number("ended")?),
+        })
+    }
+
+    /// It, as the store keeps it once the sessions were ended.
+    fn written(self) -> String {
+        let number = self.number.to_string();
+        let ended = self.ended.unwrap_or_default().to_string();
+        New::Object(vec![
+            ("epoch", New::Number(&number)),
+            ("ended", New::Number(&ended)),
+        ])
+        .compact()
+    }
+}
+
 /// A session as the store keeps it.
 struct Kept {
     subject: String,
     csrf: FormToken,
+    epoch: i64,
     created: i64,
     seen: i64,
 }
@@ -503,6 +760,7 @@ impl Kept {
         Self {
             subject: session.subject.clone(),
             csrf: session.csrf.clone(),
+            epoch: session.epoch,
             created: session.created,
             seen,
         }
@@ -514,6 +772,7 @@ impl Kept {
         Some(Self {
             subject: record.text("subject")?.to_owned(),
             csrf: FormToken::kept(record.text("csrf")?.to_owned()),
+            epoch: record.number("epoch")?,
             created: record.number("created")?,
             seen: record.number("seen")?,
         })
@@ -522,9 +781,11 @@ impl Kept {
     /// It, as the store keeps it.
     fn written(&self) -> String {
         let (created, seen) = (self.created.to_string(), self.seen.to_string());
+        let epoch = self.epoch.to_string();
         New::Object(vec![
             ("subject", New::String(&self.subject)),
             ("csrf", New::String(self.csrf.expose())),
+            ("epoch", New::Number(&epoch)),
             ("created", New::Number(&created)),
             ("seen", New::Number(&seen)),
         ])
@@ -537,6 +798,7 @@ impl Kept {
             key,
             subject: self.subject,
             csrf: self.csrf,
+            epoch: self.epoch,
             created: self.created,
             seen: self.seen,
         }

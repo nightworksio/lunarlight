@@ -10,6 +10,8 @@ use super::*;
 use crate::AppAuth;
 use crate::testing::{NOW, Ports, carrying, headers, run, written};
 
+mod ended;
+
 fn started(ports: &Ports, sessions: &Sessions, before: &HeaderMap, subject: &str) -> Started {
     run(sessions.start(&ports.kv, &ports.random, &ports.clock, before, subject)).unwrap()
 }
@@ -61,7 +63,7 @@ fn a_session_is_begun_under_an_opaque_id_in_a_host_cookie() {
     assert_eq!(
         value,
         format!(
-            r#"{{"subject":"account-7","csrf":"{}","created":{NOW},"seen":{NOW}}}"#,
+            r#"{{"subject":"account-7","csrf":"{}","epoch":0,"created":{NOW},"seen":{NOW}}}"#,
             session.csrf().expose()
         )
     );

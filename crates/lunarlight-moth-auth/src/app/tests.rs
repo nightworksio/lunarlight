@@ -89,6 +89,67 @@ fn an_application_admits_bearer_tokens_and_sessions_side_by_side() {
 }
 
 #[test]
+fn bearer_tokens_held_to_sessions_are_ended_with_their_subject_s() {
+    let ports = Ports::seeded(1);
+    let sessions = Sessions::new();
+    let route = |bearer: Bearer| async move { bearer.subject().unwrap_or_default().to_owned() };
+    let held = App::new(())
+        .bearers_with(
+            bearers("api"),
+            crypto(),
+            ports.clock.clone(),
+            sessions.clone(),
+            Arc::clone(&ports.kv),
+        )
+        .get("/api", route)
+        .unwrap();
+    let plain = App::new(())
+        .bearers(bearers("api"), crypto(), ports.clock.clone())
+        .get("/api", route)
+        .unwrap();
+    let token = minted(&ports);
+    assert_eq!(get(&held, "/api", bearing(&token)).status(), StatusCode::OK);
+    run(sessions.end_all(&*ports.kv, &ports.clock, "account-7")).unwrap();
+    let ended = get(&held, "/api", bearing(&token));
+    assert_eq!(ended.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        ended.headers()[http::header::WWW_AUTHENTICATE],
+        "Bearer error=\"invalid_token\""
+    );
+    let document = String::from_utf8_lossy(ended.body()).into_owned();
+    assert!(
+        document.ends_with(r#","kind":"bearer_ended"}"#),
+        "{document}"
+    );
+    // An application that holds its tokens to nothing takes it still.
+    assert_eq!(
+        get(&plain, "/api", bearing(&token)).status(),
+        StatusCode::OK
+    );
+    // One issued after the ending is taken.
+    ports.later(1);
+    let fresh = minted(&ports);
+    let admitted = get(&held, "/api", bearing(&fresh));
+    assert_eq!(
+        (admitted.status(), admitted.body().as_slice()),
+        (StatusCode::OK, &b"account-7"[..])
+    );
+    // A store that does not answer admits no token it was to be asked of,
+    // and a request with no token is asked for one without it.
+    ports
+        .kv
+        .fail_next(lunarlight_store::StoreError::unavailable("down"));
+    let unanswered = get(&held, "/api", bearing(&fresh));
+    assert_eq!(unanswered.status(), StatusCode::SERVICE_UNAVAILABLE);
+    ports
+        .kv
+        .fail_next(lunarlight_store::StoreError::unavailable("down"));
+    let none = get(&held, "/api", http::HeaderMap::new());
+    assert_eq!(none.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(none.headers()[http::header::WWW_AUTHENTICATE], "Bearer");
+}
+
+#[test]
 fn bearer_tokens_admitted_again_are_admitted_as_the_last_call_says() {
     let ports = Ports::seeded(1);
     let app = App::new(())

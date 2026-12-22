@@ -42,6 +42,10 @@ pub enum AuthRefusal {
         /// Why `lunarlight-token` refused it.
         reason: lunarlight_token::Kind,
     },
+    /// The request's bearer token was issued no later than its subject's
+    /// sessions were last all ended, as by a password that was reset.
+    /// `401`, with a `Bearer` challenge naming the token invalid.
+    BearerEnded,
     /// The request carries no session cookie, two of them, or one that
     /// names no session: never begun here, or ended. `401`.
     NoSession,
@@ -131,6 +135,7 @@ impl AuthRefusal {
         match self {
             Self::NoBearer => "no_bearer",
             Self::Bearer { .. } => "bearer",
+            Self::BearerEnded => "bearer_ended",
             Self::NoSession => "no_session",
             Self::SessionIdle => "session_idle",
             Self::SessionExpired => "session_expired",
@@ -158,6 +163,7 @@ impl AuthRefusal {
         match self {
             Self::NoBearer
             | Self::Bearer { .. }
+            | Self::BearerEnded
             | Self::NoSession
             | Self::SessionIdle
             | Self::SessionExpired
@@ -182,7 +188,7 @@ impl AuthRefusal {
     pub const fn challenge(&self) -> Option<&'static str> {
         match self {
             Self::NoBearer => Some("Bearer"),
-            Self::Bearer { .. } => Some("Bearer error=\"invalid_token\""),
+            Self::Bearer { .. } | Self::BearerEnded => Some("Bearer error=\"invalid_token\""),
             _ => None,
         }
     }
@@ -198,7 +204,7 @@ impl AuthRefusal {
                 UNDONE,
                 "Send the request with a bearer token in its Authorization.",
             ],
-            Self::Bearer { .. } => [
+            Self::Bearer { .. } | Self::BearerEnded => [
                 "The request's bearer token was refused.",
                 UNDONE,
                 "Send the request with an unexpired token the application issued for it.",
@@ -305,6 +311,9 @@ impl fmt::Display for AuthRefusal {
         let sentence = match self {
             Self::NoBearer => "the request carries no bearer token",
             Self::Bearer { .. } => "the request's bearer token is not one the application takes",
+            Self::BearerEnded => {
+                "the request's bearer token is of before its subject's sessions were ended"
+            }
             Self::NoSession => "the request carries no session the application holds",
             Self::SessionIdle => "the session was left unused for longer than it is kept",
             Self::SessionExpired => "the session is older than it is kept",

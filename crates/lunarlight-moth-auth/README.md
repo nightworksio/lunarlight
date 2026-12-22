@@ -23,12 +23,18 @@ answers it writes.
   signed in under, and `Sessions::rotate` does the same for a session
   whose rights change. A session is ended once it is left unused for
   its idle time, or is older than its absolute lifetime.
+  `Sessions::end_all` ends every session of one subject at once, and
+  `Sessions::end_others` every one but the caller's, by an epoch the
+  store keeps for each subject and each session is begun under.
 - `Csrf`: the check that a request which changes something was sent
   from the application's own pages: the browser's `Sec-Fetch-Site` and
   `Origin` first, and the synchronizer token of the session's forms for
   a request that says neither.
 - `Bearers`: bearer tokens of `lunarlight-token`, made for a purpose
   under the application's keys and checked without the store.
+  `AppAuth::bearers_with` holds each to its subject's sessions as
+  well, at the cost of a read: one issued no later than they were last
+  all ended is refused.
 - `Provider`: sign-in by OAuth and `OpenID` Connect, its state, its
   PKCE verifier and its nonce kept in the store and answered once, its
   ID token checked by `lunarlight-webhook`'s rules; a device's sign-in
@@ -89,6 +95,10 @@ SHA-256 of the token that names it.
 The store's `Kv` keeps a record until it is removed. A session or a
 flow whose time is up is removed when it is next presented; one never
 presented again stays until the application clears its prefix.
+
+The epoch of a subject's sessions is kept under the SHA-256 of the
+subject, once its sessions were first ended, and is never removed: a
+store that lost it would admit the sessions it ended.
 
 Every secret is a `lunarlight_secret::Secret`, and no type here prints
 one: a cookie's value, a state, a verifier, a nonce, a code and a token

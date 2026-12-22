@@ -10,6 +10,7 @@ pub(crate) fn every() -> Vec<AuthRefusal> {
         AuthRefusal::Bearer {
             reason: lunarlight_token::Kind::Expired,
         },
+        AuthRefusal::BearerEnded,
         AuthRefusal::NoSession,
         AuthRefusal::SessionIdle,
         AuthRefusal::SessionExpired,
@@ -53,6 +54,11 @@ fn each_refusal_has_its_own_kind_status_and_sentence() {
             "bearer",
             401,
             "the request's bearer token is not one the application takes",
+        ),
+        (
+            "bearer_ended",
+            401,
+            "the request's bearer token is of before its subject's sessions were ended",
         ),
         (
             "no_session",
@@ -190,6 +196,11 @@ fn a_refusal_answers_as_a_problem_with_a_bearer_challenge_where_a_token_was_aske
         .challenge(),
         Some("Bearer error=\"invalid_token\"")
     );
+    assert_eq!(
+        AuthRefusal::BearerEnded.challenge(),
+        Some("Bearer error=\"invalid_token\"")
+    );
+    assert_eq!(AuthRefusal::BearerEnded.cause(), None);
     assert_eq!(AuthRefusal::NoSession.challenge(), None);
 }
 

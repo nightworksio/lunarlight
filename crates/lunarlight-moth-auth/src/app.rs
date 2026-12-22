@@ -65,6 +65,28 @@ pub trait AppAuth: Sized {
         V: Verifier + Send + 'static,
         T: Clock + Send + 'static;
 
+    /// The application, checking bearer tokens as
+    /// [`bearers`](Self::bearers) does, and refusing one issued no later
+    /// than its subject's sessions were last all ended, as `sessions`
+    /// keeps it in `kv`: a token of before a password was reset.
+    ///
+    /// A token is checked without the store otherwise, and one made
+    /// before the reset is taken until it expires. This reads the store
+    /// once for each request whose token is taken and names a subject.
+    #[must_use]
+    fn bearers_with<V, T, K>(
+        self,
+        bearers: Bearers,
+        verifier: V,
+        clock: T,
+        sessions: Sessions,
+        kv: K,
+    ) -> Self
+    where
+        V: Verifier + Send + 'static,
+        T: Clock + Send + 'static,
+        K: Kv + Send + 'static;
+
     /// The application, finding the session of each request it routes as
     /// `sessions` says, in `kv`, at the time `clock` reads.
     #[must_use]
@@ -84,6 +106,28 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
             bearers,
             verifier: Box::new(verifier),
             clock: Box::new(clock),
+            held: None,
+        })
+    }
+
+    fn bearers_with<V, T, K>(
+        self,
+        bearers: Bearers,
+        verifier: V,
+        clock: T,
+        sessions: Sessions,
+        kv: K,
+    ) -> Self
+    where
+        V: Verifier + Send + 'static,
+        T: Clock + Send + 'static,
+        K: Kv + Send + 'static,
+    {
+        self.admitting(BearerAdmission {
+            bearers,
+            verifier: Box::new(verifier),
+            clock: Box::new(clock),
+            held: Some((sessions, Box::new(kv))),
         })
     }
 
@@ -107,13 +151,22 @@ struct BearerAdmission {
     bearers: Bearers,
     verifier: Box<dyn DynVerifier + Send>,
     clock: Box<dyn Clock + Send>,
+    /// The sessions a token is held to, and the store they are kept in,
+    /// where the application holds its tokens to them.
+    held: Option<(Sessions, Box<dyn DynKv + Send>)>,
 }
 
 impl Admission for BearerAdmission {
     async fn admit(&self, request: &mut Parts) {
-        self.bearers
-            .admit(&*self.verifier, &*self.clock, request)
-            .await;
+        let (verifier, clock) = (&*self.verifier, &*self.clock);
+        match &self.held {
+            Some((sessions, kv)) => {
+                self.bearers
+                    .admit_with(verifier, clock, sessions, &**kv, request)
+                    .await;
+            }
+            None => self.bearers.admit(verifier, clock, request).await,
+        }
     }
 }
 
