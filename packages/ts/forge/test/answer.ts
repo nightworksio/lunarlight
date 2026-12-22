@@ -2,7 +2,7 @@
 // of `crates/lunarlight-forge/tests/vectors.rs`. What a case does is named by its first directory,
 // which `cases.ts` hands over as `kind`.
 
-import { base64, fromBase64 } from '@nightworksio/lunarlight-bytes';
+import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { PrivateKey, type Sign } from '@nightworksio/lunarlight-crypto';
 import { type HttpRequest, exposedBody, headerIn } from '@nightworksio/lunarlight-http';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';

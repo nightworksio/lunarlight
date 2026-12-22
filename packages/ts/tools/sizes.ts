@@ -147,8 +147,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     'forge/family/answer': 3_700,
     // The requests below a repository or an owner, a body written as the Rust crate writes it, and
     // a number or a name put into a path or a query, with where the CI variables are, which brings
-    // the reader of a variable.
-    'forge/family/ask': 4_100,
+    // the reader of a variable. Raised near 10 for the Base64 a file's content is read by, which
+    // is `encoding`'s.
+    'forge/family/ask': 4_200,
     // A file's path taken as the core takes it, what asks for a file's bytes alone, and a commit of
     // files written as the core writes one: a change checked, its one request where a forge takes
     // it whole, a blob made, and what a forge answers it made, and a branch to be made held to the

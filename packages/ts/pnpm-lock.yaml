@@ -465,6 +465,9 @@ importers:
       '@nightworksio/lunarlight-crypto':
         specifier: workspace:^
         version: link:../crypto
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
       '@nightworksio/lunarlight-http':
         specifier: workspace:^
         version: link:../http
