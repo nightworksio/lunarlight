@@ -10,7 +10,8 @@
 // counted as the Rust crate counts them, so that a question is spent at the same step in every
 // language.
 
-import { upperHex, utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { UNRESERVED, percentEscape, unescaped } from '@nightworksio/lunarlight-encoding';
 
 /** The steps a question has left, which each step of the matcher takes one of. */
 export interface Steps {
@@ -22,29 +23,7 @@ export interface Steps {
  * 3986, which RFC 9309 has decoded before a path and a rule are compared.
  */
 function unreserved(byte: number): boolean {
-    return (
-        (byte >= 0x30 && byte <= 0x39) ||
-        (byte >= 0x41 && byte <= 0x5a) ||
-        (byte >= 0x61 && byte <= 0x7a) ||
-        byte === 0x2d ||
-        byte === 0x2e ||
-        byte === 0x5f ||
-        byte === 0x7e
-    );
-}
-
-/**
- * The byte the two hexadecimal digits at `at` of `bytes` write, or nothing where they are none: the
- * pair is two characters at most, so two digits are all of it.
- */
-function hexAt(bytes: string, at: number): number | undefined {
-    const pair = bytes.slice(at, at + 2);
-    return /[0-9A-Fa-f]{2}/.test(pair) ? Number.parseInt(pair, 16) : undefined;
-}
-
-/** `byte` as `%` and two hexadecimal digits in capitals. */
-function percent(byte: number): string {
-    return `%${upperHex(byte, 2)}`;
+    return UNRESERVED.includes(String.fromCodePoint(byte));
 }
 
 /**
@@ -62,22 +41,18 @@ function percent(byte: number): string {
  * refuses it without encoding the rest of a stranger's text, which may be far longer.
  */
 export function encoded(text: string, path: boolean, most: number): string {
-    // Each byte of the text's UTF-8 as the character of its value, so that a byte is read as a
-    // number wherever it is. Each turn of the loop writes a character or more and moves three
-    // bytes at most, reading the byte it is at and the two after it, so a turn starts within the
-    // first `3 * most` bytes and reads none past the first `3 * (most + 1)`: the bytes after them
-    // are never made characters.
-    const bytes = Array.from(utf8(text).subarray(0, 3 * (most + 1)), (byte) =>
-        String.fromCodePoint(byte),
-    ).join('');
+    // Each turn of the loop writes a character or more and moves three bytes at most, reading the
+    // byte it is at and the two after it, so a turn starts within the first `3 * most` bytes and
+    // reads none past the first `3 * (most + 1)`: the bytes after them are never read.
+    const bytes = utf8(text).subarray(0, 3 * (most + 1));
     let written = '';
     let at = 0;
     while (written.length <= most && at < bytes.length) {
-        const byte = Number(bytes.codePointAt(at));
+        const byte = Number(bytes[at]);
         const next = at + 1;
-        const value = byte === 0x25 ? hexAt(bytes, next) : undefined;
+        const value = unescaped(bytes, at);
         if (value !== undefined) {
-            written += unreserved(value) ? String.fromCodePoint(value) : percent(value);
+            written += unreserved(value) ? String.fromCodePoint(value) : percentEscape(value);
             at += 3;
             continue;
         }
@@ -89,7 +64,7 @@ export function encoded(text: string, path: boolean, most: number): string {
         } else {
             special = byte >= 0x80;
         }
-        written += special ? percent(byte) : String.fromCodePoint(byte);
+        written += special ? percentEscape(byte) : String.fromCodePoint(byte);
         at = next;
     }
     return written;
