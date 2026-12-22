@@ -166,6 +166,39 @@ impl<T: Transport> Client<T> {
         }
         ::serde_json::from_slice(&answer_.body).map_err(Error::Json)
     }
+
+    /// # Errors
+    ///
+    /// [`Error`] where the request was not sent, the service did not answer with a success the operation names, or a body was not JSON of its type.
+    pub async fn archive_note(&self, id: &str) -> Result<ArchiveNoteAnswer, Error<T::Error>> {
+        let mut target_ = String::new();
+        target_.push_str("/notes/");
+        target_.push_str(&encoded_(id));
+        target_.push_str("/archive");
+        let request_ = Request {
+            method: "POST",
+            target: target_,
+            body: None,
+        };
+        let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;
+        match answer_.status {
+            200 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Ok).map_err(Error::Json),
+            202 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Accepted).map_err(Error::Json),
+            204 => Ok(ArchiveNoteAnswer::NoContent),
+            _ => Err(Error::Status(answer_)),
+        }
+    }
+}
+
+/// What `archive_note` answers with: a variant for each status it succeeds on.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ArchiveNoteAnswer {
+    /// Answered on `200`.
+    Ok(super::types::Note),
+    /// Answered on `202`.
+    Accepted(super::types::Owner),
+    /// Answered on `204`.
+    NoContent,
 }
 
 /// `value` as a path's segment or a query's value holds it as itself:

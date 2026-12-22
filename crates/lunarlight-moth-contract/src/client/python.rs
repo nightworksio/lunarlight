@@ -65,12 +65,9 @@ def _query(pairs: list[tuple[str, str | None]]) -> str:
     given = [_segment(name) + "=" + _segment(value) for name, value in pairs if value is not None]
     return "?" + "&".join(given) if given else ""
 
-def _call(
-    transport: Transport, method: str, target: str, body: object, hint: object
-) -> _typing.Any:
+def _sent(transport: Transport, method: str, target: str, body: object) -> tuple[int, bytes]:
     """Sends a request, of `body` as JSON where it is not None, and answers
-    the body of its answer read as JSON of `hint`, or None where `hint` is
-    None."""
+    the status and the body of its answer, which is a success."""
     headers = {"accept": "application/json"}
     sent = None
     if body is not None:
@@ -81,12 +78,34 @@ def _call(
     status, answer = transport.send(method, target, headers, sent)
     if not 200 <= status <= 299:
         raise ClientError(status, answer, f"the service answered {status}")
+    return status, answer
+
+def _answered(status: int, answer: bytes, hint: object) -> _typing.Any:
+    """`answer` read as JSON of `hint`, or None where `hint` is None."""
     if hint is None:
         return None
     try:
         return _read(hint, _json.loads(answer))
     except (ValueError, _Unfit) as error:
         raise ClientError(status, answer, "the answer is not of its type") from error
+
+def _call(
+    transport: Transport, method: str, target: str, body: object, hint: object
+) -> _typing.Any:
+    """Sends a request and answers the body of its answer, of any status of
+    success, read as JSON of `hint`."""
+    status, answer = _sent(transport, method, target, body)
+    return _answered(status, answer, hint)
+
+def _calls(
+    transport: Transport, method: str, target: str, body: object, hints: dict[int, object]
+) -> _typing.Any:
+    """Sends a request and answers the status of its answer and its body,
+    read as JSON of the type `hints` gives the status, which names it."""
+    status, answer = _sent(transport, method, target, body)
+    if status not in hints:
+        raise ClientError(status, answer, f"the service answered {status}")
+    return status, _answered(status, answer, hints[status])
 
 def _value(alias: _typing.TypeAliasType) -> object:
     """What `alias` names. A module of the types imports the names its
@@ -296,6 +315,39 @@ fn variable(name: &str) -> String {
     }
 }
 
+/// The type of the answer of `call`'s method, and what `_call` or `_calls`
+/// reads it by: the type of its one success, or a tuple of the status and
+/// the body of each of several, and the type of each by its status.
+fn answer_and_hint(call: &Call<'_>) -> (String, String) {
+    let typed = |answer: Option<&(&str, String)>| {
+        answer.map_or_else(
+            || "None".to_owned(),
+            |(_, answer)| format!("_types.{answer}"),
+        )
+    };
+    if let Some(single) = call.single() {
+        let typed = typed(single.answer.as_ref());
+        return (typed.clone(), typed);
+    }
+    let each: Vec<String> = call
+        .answers
+        .iter()
+        .map(|answered| {
+            format!(
+                "tuple[_typing.Literal[{}], {}]",
+                answered.status,
+                typed(answered.answer.as_ref())
+            )
+        })
+        .collect();
+    let hints: Vec<String> = call
+        .answers
+        .iter()
+        .map(|answered| format!("{}: {}", answered.status, typed(answered.answer.as_ref())))
+        .collect();
+    (each.join(" | "), format!("{{{}}}", hints.join(", ")))
+}
+
 /// Writes the method of `call`.
 fn operation(writer: &mut Writer, call: &Call<'_>) {
     let operation = call.operation;
@@ -323,10 +375,7 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
             .iter()
             .map(|name| format!("{}: str | None = None", variable(name))),
     );
-    let answer = call
-        .answer
-        .as_ref()
-        .map_or_else(|| "None".to_owned(), |answer| format!("_types.{answer}"));
+    let (answer, hint) = answer_and_hint(call);
     let name = named(
         Language::Python,
         &operation.name,
@@ -360,13 +409,18 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
     } else {
         "None"
     };
+    let function = if call.single().is_some() {
+        "_call"
+    } else {
+        "_calls"
+    };
+    let answered = call.single().is_none_or(|single| single.answer.is_some());
     let call = format!(
-        "_call(self._transport, {}, {}, {body}, {})",
+        "{function}(self._transport, {}, {}, {body}, {hint})",
         literal(Language::Python, operation.method.as_str()),
         target.join(" + "),
-        answer
     );
-    if operation.answer.is_some() {
+    if answered {
         writer.line(&format!("return {call}"));
     } else {
         writer.line(&call);

@@ -18,8 +18,11 @@
 //! implements [`Typed`], its name and its JSON Schema, written by hand as
 //! Moth has no procedural macro, and each route a client calls is
 //! described, after it is added, as an [`Operation`]: its name, its method
-//! and template, the parameters of its query, the type of its body, and its
-//! status and type of success.
+//! and template, the parameters of its query, the type of its body, and
+//! what it answers on each status of success.
+//!
+//! An operation may answer on several: `200` with what it made and `202`
+//! with a job that makes it, say, which each client tells apart.
 //!
 //! An application whose schemas are made when it runs, derived from its
 //! types, describes each as a [`Described`] instead: the types a schema
@@ -144,5 +147,5 @@ pub use lunarlight_codegen::Language;
 /// How a type changed, as `lunarlight-schema` compares two: what a
 /// [`Change::Type`] holds.
 pub use lunarlight_schema::What;
-pub use operation::{Method, Operation, Query};
+pub use operation::{Method, Operation, Query, Success};
 pub use typed::{Described, Typed, Types};

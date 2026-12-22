@@ -148,6 +148,71 @@ fn an_answer_breaks_where_it_comes_to_be_nothing_or_changes_its_type() {
 }
 
 #[test]
+fn a_status_of_several_breaks_where_it_comes_to_be_answered_and_each_answer_is_judged_alone() {
+    let show = || Operation::post("show", "/notes/{id}");
+    let one = contract([show().answers::<Note>(200)]);
+    let several = contract([show().answers::<Note>(200).answers::<Other>(202)]);
+    let at = |status: u16| format!("POST /notes/{{id}} answer {status}");
+    // What changed of the operation, and not of its types.
+    let changes = |before: &Contract, after: &Contract| {
+        let mut found = changes(before, after);
+        found.retain(|(at, _, _)| at.starts_with("POST"));
+        found
+    };
+    assert_eq!(
+        changes(&one, &several),
+        [change(&at(202), "status_added", true)]
+    );
+    assert_eq!(
+        changes(&several, &one),
+        [change(&at(202), "status_removed", false)]
+    );
+    let retyped = contract([show().answers::<Other>(200).answers_nothing(202)]);
+    assert_eq!(
+        changes(&several, &retyped),
+        [
+            change(&at(200), "answer_retyped", true),
+            change(&at(202), "answer_removed", true),
+        ]
+    );
+    assert_eq!(
+        changes(&retyped, &several),
+        [
+            change(&at(200), "answer_retyped", true),
+            change(&at(202), "answer_added", false),
+        ]
+    );
+    // A status of one success, moved, is taken by any client of it, and is
+    // no change of several.
+    let moved = contract([show().answers::<Note>(201)]);
+    assert_eq!(
+        changes(&one, &moved),
+        [change("POST /notes/{id} answer", "status_changed", false)]
+    );
+}
+
+#[test]
+fn a_type_answered_on_any_status_is_judged_as_one_a_client_reads() {
+    let before = contract([Operation::post("show", "/notes/{id}")
+        .answers_nothing(200)
+        .answers::<Page>(202)]);
+    let after = contract([Operation::post("show", "/notes/{id}")
+        .answers_nothing(200)
+        .answers::<PageMore>(202)]);
+    assert_eq!(
+        changes(&before, &after),
+        [change("Page.at", "added", false)]
+    );
+    let less = contract([Operation::post("show", "/notes/{id}")
+        .answers_nothing(200)
+        .answers::<PageLess>(202)]);
+    assert_eq!(
+        changes(&before, &less),
+        [change("Page.size", "now_optional", true)]
+    );
+}
+
+#[test]
 fn a_query_breaks_where_it_comes_to_be_required() {
     let base = Operation::get("list", "/notes");
     let before = contract([base
@@ -336,6 +401,8 @@ fn each_change_is_named() {
         (Change::AnswerRemoved, "answer_removed"),
         (Change::AnswerRetyped, "answer_retyped"),
         (Change::StatusChanged, "status_changed"),
+        (Change::StatusAdded, "status_added"),
+        (Change::StatusRemoved, "status_removed"),
         (Change::QueryAdded, "query_added"),
         (Change::QueryRemoved, "query_removed"),
         (Change::QueryRequired, "query_required"),

@@ -174,13 +174,13 @@ fn a_document_written_reads_back_as_its_contract() {
     assert_eq!(names, ["showNote", "forgetNote", "writeNote", "draw"]);
     let shown = &read.operations()[0];
     assert_eq!(shown.what(), Some("The note of this id."));
-    assert_eq!(shown.answer(), Some("Note"));
-    assert_eq!(shown.status(), 200);
+    let success = &shown.successes()[0];
+    assert_eq!((success.status(), success.answer()), (200, Some("Note")));
     let written = &read.operations()[2];
     assert_eq!(written.body_type(), Some("NewNote"));
     assert_eq!(written.queries(), contract.operations()[1].queries());
-    assert_eq!(read.operations()[1].answer(), None);
-    assert_eq!(read.operations()[1].status(), 204);
+    let success = &read.operations()[1].successes()[0];
+    assert_eq!((success.status(), success.answer()), (204, None));
 }
 
 #[test]
@@ -357,10 +357,12 @@ fn a_body_not_required_or_of_another_media_is_unread() {
 }
 
 #[test]
-fn a_second_success_or_a_status_that_is_none_is_unread() {
+fn a_status_that_is_none_or_no_success_is_unread() {
     let at = "/paths/~1notes~1{id}/delete/responses";
-    let document = changed(r#""204": {"#, r#""204": {}, "200": {"#);
-    assert_eq!(unread(&document), (Kind::Unread, format!("{at}/200")));
+    let document = changed(r#""204": {"#, r#""204": {}, "300": {"#);
+    assert_eq!(unread(&document), (Kind::Unread, format!("{at}/300")));
+    let document = changed(r#""204": {"#, r#""199": {}, "204": {"#);
+    assert_eq!(unread(&document), (Kind::Unread, format!("{at}/199")));
     let document = changed(r#""204": {"#, r#""404": {"#);
     assert_eq!(unread(&document), (Kind::Unread, format!("{at}/404")));
     let document = changed(r#""204": {"#, r#""2XX": {"#);
@@ -406,6 +408,66 @@ fn a_schema_s_null_boolean_and_number_are_written_and_read_as_they_are() {
 }
 
 #[test]
+fn each_status_of_success_is_written_and_read_back_with_its_answer() {
+    let operation = Operation::post("archive note", "/notes/{id}/archive")
+        .answers::<crate::testing::Note>(200)
+        .answers_nothing(202)
+        .answers::<NewNote>(203);
+    let contract = Contract::new().with(operation).unwrap();
+    let document = contract.openapi("Notes", "1.0.0");
+    let tree = parse(&document, &Options::new()).unwrap();
+    let responses = ["paths", "/notes/{id}/archive", "post", "responses"]
+        .into_iter()
+        .try_fold(tree.root(), |node, key| node.get(key.into()))
+        .unwrap();
+    let statuses: Vec<&str> = object(responses).unwrap().iter().map(Node::name).collect();
+    assert_eq!(statuses, ["200", "202", "203", "default"]);
+    let read = Contract::read(&document).unwrap();
+    assert_eq!(
+        read.operations()[0].successes(),
+        contract.operations()[0].successes()
+    );
+    assert_eq!(read.openapi("Notes", "1.0.0"), document);
+}
+
+#[test]
+fn an_answer_written_in_place_among_several_is_named_after_its_status() {
+    let place = r##"{"$ref": "#/components/schemas/Note"}"##;
+    let inline =
+        r##"{"type": "object", "properties": {"note": {"$ref": "#/components/schemas/Note"}}}"##;
+    let answer = |schema: &str| {
+        format!(
+            r#"{{"description": "The answer.", "content": {{"application/json": {{"schema": {schema}}}}}}}"#
+        )
+    };
+    let document = changed(
+        r#""204": {
+            "description": "No content."
+          }"#,
+        &format!(
+            r#""200": {}, "202": {}, "204": {{"description": "No content."}}"#,
+            answer(inline),
+            answer(place)
+        ),
+    );
+    let contract = Contract::read(&document).unwrap();
+    let forget = &contract.operations()[1];
+    let answered: Vec<(u16, Option<&str>)> = forget
+        .successes()
+        .iter()
+        .map(|success| (success.status(), success.answer()))
+        .collect();
+    assert_eq!(
+        answered,
+        [
+            (200, Some("ForgetNoteAnswer200")),
+            (202, Some("Note")),
+            (204, None)
+        ]
+    );
+}
+
+#[test]
 fn a_type_written_in_place_is_named_after_its_operation() {
     let document = changed(
         r##""$ref": "#/components/schemas/NewNote""##,
@@ -428,7 +490,10 @@ fn a_type_written_in_place_is_named_after_its_operation() {
     let named: Vec<(&str, Option<&str>, Option<&str>)> = contract
         .operations()
         .iter()
-        .map(|operation| (operation.name(), operation.body_type(), operation.answer()))
+        .map(|operation| {
+            let answer = operation.successes()[0].answer();
+            (operation.name(), operation.body_type(), answer)
+        })
         .collect();
     assert_eq!(
         named,

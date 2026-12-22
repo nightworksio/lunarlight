@@ -63,8 +63,15 @@ pub struct Source {
 ///   read by their annotations, resolved with the package's names, and
 ///   their fields' `"json"` names.
 ///
-/// A status of `2xx` is a success in each; any other is an error that
-/// holds the status and the body, an RFC 9457 problem as Moth answers one.
+/// A function of an operation of one success answers its type, and takes
+/// any status of `2xx` as that success. One of several answers which it
+/// answered with and on which status: an enum of a variant for each in
+/// Rust, named by the status's reason (`Ok`, `Accepted`, or `Status207`
+/// for one of none), an object of its `status` and its `body` in
+/// TypeScript, a list of the two keyed alike in PHP, and a tuple of the
+/// two in Python. A status of `2xx` it names none of is an error, as any
+/// other status is: an error that holds the status and the body, an RFC
+/// 9457 problem as Moth answers one.
 /// A value of a path's parameter or of a query is written as RFC 3986
 /// writes a text it holds as itself: every byte but a letter, a digit and
 /// `-._~` escaped.
@@ -227,8 +234,17 @@ struct Call<'c> {
     optional: Vec<&'c str>,
     /// The type of the body, by the name the language writes it by.
     body: Option<String>,
-    /// The type of the answer, by the name the language writes it by.
-    answer: Option<String>,
+    /// What it answers with on each status of success, in their order.
+    answers: Vec<Answered<'c>>,
+}
+
+/// What an operation answers with on one status of success, as a client
+/// reads it.
+struct Answered<'c> {
+    status: u16,
+    /// The type, by its name in the contract and the name the language
+    /// writes it by, where it answers with a body.
+    answer: Option<(&'c str, String)>,
 }
 
 impl<'c> Call<'c> {
@@ -259,8 +275,35 @@ impl<'c> Call<'c> {
             required: named(true),
             optional: named(false),
             body: operation.body.as_ref().map(written),
-            answer: operation.answer.as_ref().map(written),
+            answers: operation
+                .successes
+                .iter()
+                .map(|success| Answered {
+                    status: success.status,
+                    answer: success
+                        .answer
+                        .as_ref()
+                        .map(|name| (name.as_str(), written(name))),
+                })
+                .collect(),
         }
+    }
+
+    /// What it answers with where it succeeds on one status, which a client
+    /// takes any success as; and nothing where it succeeds on several,
+    /// which a client tells apart by their status.
+    fn single(&self) -> Option<&Answered<'c>> {
+        match self.answers.as_slice() {
+            [one] => Some(one),
+            _ => None,
+        }
+    }
+
+    /// Whether it answers with a body on any status.
+    fn answered(&self) -> bool {
+        self.answers
+            .iter()
+            .any(|answered| answered.answer.is_some())
     }
 
     /// Whether it reads a query.

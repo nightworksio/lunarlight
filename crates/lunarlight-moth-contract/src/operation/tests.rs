@@ -1,7 +1,16 @@
 use lunarlight_http::PathTemplate;
 
 use super::*;
-use crate::testing::{NewNote, Note};
+use crate::testing::{NewNote, Note, Owner};
+
+/// What `operation` answers with on each status of success.
+fn answered(operation: &Operation) -> Vec<(u16, Option<&str>)> {
+    operation
+        .successes()
+        .iter()
+        .map(|success| (success.status(), success.answer()))
+        .collect()
+}
 
 #[test]
 fn each_method_is_written_as_a_request_and_keyed_as_openapi_keys_it() {
@@ -52,8 +61,7 @@ fn an_operation_answers_nothing_with_204_until_it_says_otherwise() {
     let operation = Operation::delete("forget note", "/notes/{id}");
     assert_eq!(operation.name(), "forget note");
     assert_eq!(operation.template(), "/notes/{id}");
-    assert_eq!(operation.status(), 204);
-    assert_eq!(operation.answer(), None);
+    assert_eq!(answered(&operation), [(204, None)]);
     assert_eq!(operation.body_type(), None);
     assert_eq!(operation.what(), None);
     assert_eq!(operation.queries(), Vec::<Query>::new());
@@ -75,8 +83,7 @@ fn an_operation_holds_its_query_body_answer_and_the_types_they_name() {
         .collect();
     assert_eq!(queries, [("draft", true), ("tag", false)]);
     assert_eq!(operation.body_type(), Some("NewNote"));
-    assert_eq!(operation.answer(), Some("Note"));
-    assert_eq!(operation.status(), 201);
+    assert_eq!(answered(&operation), [(201, Some("Note"))]);
     let names: Vec<&str> = operation
         .types
         .held
@@ -87,12 +94,33 @@ fn an_operation_holds_its_query_body_answer_and_the_types_they_name() {
 }
 
 #[test]
-fn answering_nothing_takes_the_answer_back() {
+fn each_status_told_is_answered_beside_the_others_in_their_order() {
+    let operation = Operation::get("a", "/")
+        .answers::<Note>(202)
+        .answers_nothing(204)
+        .answers::<Owner>(200)
+        .answers::<Note>(201);
+    let expected = [
+        (200, Some("Owner")),
+        (201, Some("Note")),
+        (202, Some("Note")),
+        (204, None),
+    ];
+    assert_eq!(answered(&operation), expected);
+    let named: Vec<&String> = operation.answers_named().collect();
+    assert_eq!(named, ["Owner", "Note", "Note"]);
+}
+
+#[test]
+fn a_status_told_again_is_answered_as_it_was_told_last() {
     let operation = Operation::get("a", "/")
         .answers::<Note>(200)
-        .answers_nothing(202);
-    assert_eq!(operation.answer(), None);
-    assert_eq!(operation.status(), 202);
+        .answers_nothing(200);
+    assert_eq!(answered(&operation), [(200, None)]);
+    let operation = Operation::get("a", "/")
+        .answers_nothing(204)
+        .answers::<Note>(204);
+    assert_eq!(answered(&operation), [(204, Some("Note"))]);
 }
 
 /// The shape of the template `text`, as `lunarlight-http` reads it.

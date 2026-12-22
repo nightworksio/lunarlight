@@ -196,6 +196,9 @@ fn a_body_or_an_answer_where_the_method_or_the_status_carries_none_is_refused() 
         Operation::new(Method::Head, "list", "/list").answers::<Note>(200),
         Operation::get("list", "/list").answers::<Note>(204),
         Operation::post("list", "/list").answers::<Note>(205),
+        Operation::post("list", "/list")
+            .answers::<Note>(200)
+            .answers::<Note>(204),
     ] {
         assert_eq!(refused(operation), (Kind::Body, "list".to_owned()));
     }
@@ -203,6 +206,9 @@ fn a_body_or_an_answer_where_the_method_or_the_status_carries_none_is_refused() 
         Operation::new(Method::Head, "list", "/list"),
         Operation::delete("list", "/list").body::<NewNote>(),
         Operation::post("list", "/list").answers::<Note>(206),
+        Operation::post("list", "/list")
+            .answers::<Note>(200)
+            .answers_nothing(204),
     ] {
         assert!(notes().with(operation).is_ok());
     }
@@ -215,6 +221,10 @@ fn a_status_that_is_no_success_is_refused() {
             refused(Operation::get("list", "/list").answers_nothing(status)),
             (Kind::Status, "list".to_owned())
         );
+        let among = Operation::get("list", "/list")
+            .answers_nothing(200)
+            .answers_nothing(status);
+        assert_eq!(refused(among), (Kind::Status, "list".to_owned()));
     }
     for status in [200, 299] {
         assert!(
@@ -265,7 +275,10 @@ fn a_type_named_as_no_language_writes_a_type_keeps_its_name() {
         let contract = notes().with(operation).unwrap();
         assert!(contract.types().any(|(held, _)| held == name), "{name}");
         assert_eq!(
-            contract.operations().last().and_then(Operation::answer),
+            contract
+                .operations()
+                .last()
+                .and_then(|operation| operation.successes()[0].answer()),
             Some(name)
         );
     }
@@ -383,7 +396,10 @@ fn an_answer_of_one_of_a_few_objects_is_taken() {
         r##"{"anyOf": [{"$ref": "#/$defs/Either"}, {"$ref": "#/$defs/Note"}]}"##,
     ] {
         let contract = answering(schema).unwrap();
-        assert_eq!(contract.operations()[0].answer(), Some("Answer"));
+        assert_eq!(
+            contract.operations()[0].successes()[0].answer(),
+            Some("Answer")
+        );
     }
 }
 
@@ -400,7 +416,10 @@ fn an_answer_of_objects_each_of_one_member_of_its_own_is_taken() {
         ]}"##,
     ] {
         let contract = answering(schema).unwrap();
-        assert_eq!(contract.operations()[0].answer(), Some("Answer"));
+        assert_eq!(
+            contract.operations()[0].successes()[0].answer(),
+            Some("Answer")
+        );
     }
 }
 

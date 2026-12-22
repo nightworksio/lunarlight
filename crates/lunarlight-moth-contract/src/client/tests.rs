@@ -648,3 +648,99 @@ fn a_name_made_of_a_type_s_own_that_is_taken_is_refused_or_numbered() {
     let client = text(&files, "client.rs");
     assert!(client.contains("super::types::Note2"), "{client}");
 }
+
+/// The contract of notes, with an operation that answers a note on `200`,
+/// a shape on `202`, and nothing on `204`.
+fn archived() -> Contract {
+    let archive = Operation::post("archive note", "/notes/{id}/archive")
+        .answers::<Note>(200)
+        .answers::<Shape>(202)
+        .answers_nothing(204);
+    notes().with(archive).unwrap()
+}
+
+#[test]
+fn each_client_answers_an_operation_of_several_successes_with_its_status() {
+    let contract = archived();
+    let client = |language| Client::new(language).files(&contract).unwrap();
+    let rust = client(Language::Rust);
+    let written = text(&rust, "client.rs");
+    for line in [
+        "pub async fn archive_note(&self, id: &str) -> Result<ArchiveNoteAnswer, Error<T::Error>> {",
+        "200 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Ok).map_err(Error::Json),",
+        "204 => Ok(ArchiveNoteAnswer::NoContent),",
+        "_ => Err(Error::Status(answer_)),",
+        "pub enum ArchiveNoteAnswer {",
+        "Accepted(super::types::Shape),",
+        "a success the operation names",
+    ] {
+        assert!(written.contains(line), "{line}\n{written}");
+    }
+    let typescript = client(Language::TypeScript);
+    let written = text(&typescript, "client.ts");
+    for line in [
+        "async archiveNote(id: string): Promise<{ status: 200; body: _types.Note } | { status: 202; body: _types.Shape } | { status: 204 }> {",
+        "switch (_answer.status) {",
+        r#"return { status: 202, body: (await _answered(_answer, "Shape")) as _types.Shape };"#,
+        "return { status: 204 };",
+        "throw new ClientError(_answer.status, await _answer.text());",
+    ] {
+        assert!(written.contains(line), "{line}\n{written}");
+    }
+    let php = client(Language::Php);
+    let written = text(&php, "Client.php");
+    for line in [
+        "@return array{status: 200, body: \\Contract\\Types\\Note}|array{status: 202, body: \\Contract\\Types\\Shape}|array{status: 204, body: null}",
+        "public function archiveNote(string $id): array",
+        "if ($_status === 202) {",
+        "return ['status' => 204, 'body' => null];",
+    ] {
+        assert!(written.contains(line), "{line}\n{written}");
+    }
+    let python = client(Language::Python);
+    let written = text(&python, "client.py");
+    for line in [
+        "def archive_note(self, id: str) -> tuple[_typing.Literal[200], _types.Note] | tuple[_typing.Literal[202], _types.Shape] | tuple[_typing.Literal[204], None]:",
+        r#"return _calls(self._transport, "POST", "/notes/" + _segment(id) + "/archive", None, {200: _types.Note, 202: _types.Shape, 204: None})"#,
+    ] {
+        assert!(written.contains(line), "{line}\n{written}");
+    }
+    for (language, files) in [
+        (Language::Rust, &rust),
+        (Language::TypeScript, &typescript),
+        (Language::Php, &php),
+    ] {
+        assert_eq!(
+            unread(language, files),
+            Vec::<String>::new(),
+            "{language:?}"
+        );
+    }
+}
+
+#[test]
+fn a_variant_of_a_status_of_no_reason_is_named_by_its_number() {
+    let operation = Operation::post("keep", "/keep")
+        .answers_nothing(226)
+        .answers_nothing(299);
+    let contract = notes().with(operation).unwrap();
+    let rust = Client::new(Language::Rust).files(&contract).unwrap();
+    let written = text(&rust, "client.rs");
+    assert!(written.contains("    ImUsed,\n"), "{written}");
+    assert!(written.contains("    Status299,\n"), "{written}");
+    assert!(
+        written.contains("299 => Ok(KeepAnswer::Status299),"),
+        "{written}"
+    );
+}
+
+#[test]
+fn a_client_of_operations_of_several_successes_and_no_body_writes_no_table() {
+    let operation = Operation::post("keep", "/keep")
+        .answers_nothing(200)
+        .answers_nothing(202);
+    let contract = Contract::new().with(operation).unwrap();
+    let typescript = Client::new(Language::TypeScript).files(&contract).unwrap();
+    let written = text(&typescript, "client.ts");
+    assert!(!written.contains("_TYPES"), "{written}");
+}

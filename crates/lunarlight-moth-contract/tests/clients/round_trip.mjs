@@ -29,6 +29,11 @@ const answers = [
   [200, '{"kind": "triangle"}'],
   [200, '{"kind": "circle"}'],
   [200, '{"text": "hi", "meta": {"n": -9007199254740991}}'],
+  [200, '{"text": "kept"}'],
+  [202, '{"id": "o 2"}'],
+  [204, ""],
+  [206, '{"text": "kept"}'],
+  [202, '{"text": "kept"}'],
 ];
 const sent = [];
 async function fetch(input, init) {
@@ -63,6 +68,7 @@ await assert.rejects(client.showNote("x"), (error) => error instanceof ClientErr
 
 // An answer that is no JSON of its type is refused as the other clients refuse it,
 // an integer too large for a number to hold exactly among them.
+const unfit202 = (error) => error instanceof ClientError && error.status === 202 && error.message === "the answer is not of its type";
 const unfit = (error) => error instanceof ClientError && error.status === 200 && error.message === "the answer is not of its type";
 for (let at = 0; at < 6; at += 1) {
   await assert.rejects(client.showNote("x"), unfit);
@@ -72,5 +78,12 @@ for (let at = 0; at < 2; at += 1) {
 }
 
 assert.deepEqual(await client.showNote("x"), { text: "hi", meta: { n: -Number.MAX_SAFE_INTEGER } });
+
+assert.deepEqual(await client.archiveNote("a"), { status: 200, body: { text: "kept" } });
+assert.deepEqual(sent.at(-1).slice(0, 2), ["POST", "https://service.test/notes/a/archive"]);
+assert.deepEqual(await client.archiveNote("a"), { status: 202, body: { id: "o 2" } });
+assert.deepEqual(await client.archiveNote("a"), { status: 204 });
+await assert.rejects(client.archiveNote("a"), (error) => error instanceof ClientError && error.status === 206);
+await assert.rejects(client.archiveNote("a"), unfit202);
 
 console.log("it conforms");

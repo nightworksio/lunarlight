@@ -8,7 +8,7 @@
 //! - `paths`: each template, and under it each operation by its method,
 //!   with its `operationId` (its name in camel case), its `description`,
 //!   its `parameters`, those of its path and of its query, each a string,
-//!   its `requestBody` of `application/json`, and its `responses`: the
+//!   its `requestBody` of `application/json`, and its `responses`: each
 //!   status it answers on success, with a body of `application/json` or
 //!   none, and `default`, an RFC 9457 problem of
 //!   `application/problem+json`, which Moth answers every error with;
@@ -143,7 +143,9 @@ impl Contract {
     /// [`openapi`](Self::openapi) holds: its operations, in the order of
     /// their paths and of their methods under each, and its types. A body or
     /// an answer whose type is written in place has a type named after the
-    /// operation, `ShowNoteBody` or `ShowNoteAnswer`, and each client names
+    /// operation, `ShowNoteBody` or `ShowNoteAnswer`, and after its status
+    /// too where the operation answers on several, `ShowNoteAnswer202`, and
+    /// each client names
     /// an option of it that is an object of one member after that member
     /// too, `ShowNoteAnswerFontSize`. What the document or an operation
     /// holds beside the parts written is passed over.
@@ -154,8 +156,9 @@ impl Contract {
     /// JSON with each key once, is not of `OpenAPI` 3.1, has a path that
     /// holds more than its operations, or an operation in other parts than
     /// the ones written: a body or an answer
-    /// of another media type, a parameter of a header or a cookie, or more
-    /// than one success. The operations and
+    /// of another media type, a parameter of a header or a cookie, a
+    /// response of a status that is not a success, or none that is. The
+    /// operations and
     /// types read are then taken as [`Contract::with`] takes them, with its
     /// errors.
     pub fn read(openapi: &str) -> Result<Self, Error> {
@@ -196,16 +199,24 @@ impl Contract {
 /// for the operation's tree to borrow.
 struct Refs {
     body: Option<String>,
-    answer: Option<String>,
-    status: String,
+    /// Each status of success, and the place of the type answered on it.
+    successes: Vec<(String, Option<String>)>,
 }
 
 /// The places `operation`'s types are named at in the document.
 fn refs(operation: &Operation) -> Refs {
     Refs {
         body: operation.body.as_deref().map(place),
-        answer: operation.answer.as_deref().map(place),
-        status: operation.status.to_string(),
+        successes: operation
+            .successes
+            .iter()
+            .map(|success| {
+                (
+                    success.status.to_string(),
+                    success.answer.as_deref().map(place),
+                )
+            })
+            .collect(),
     }
 }
 
@@ -256,17 +267,22 @@ fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs) -> New<'a>
             ]),
         ));
     }
-    let answer = match &refs.answer {
-        Some(answer) => New::Object(vec![
-            ("description", New::String("The answer.")),
-            ("content", content(JSON, schema(answer))),
-        ]),
-        None => New::Object(vec![("description", New::String("No content."))]),
-    };
-    members.push((
-        "responses",
-        New::Object(vec![(refs.status.as_str(), answer), ("default", problem())]),
-    ));
+    let mut responses: Vec<(&str, New<'a>)> = refs
+        .successes
+        .iter()
+        .map(|(status, answer)| {
+            let answer = match answer {
+                Some(answer) => New::Object(vec![
+                    ("description", New::String("The answer.")),
+                    ("content", content(JSON, schema(answer))),
+                ]),
+                None => New::Object(vec![("description", New::String("No content."))]),
+            };
+            (status.as_str(), answer)
+        })
+        .collect();
+    responses.push(("default", problem()));
+    members.push(("responses", New::Object(responses)));
     New::Object(members)
 }
 
@@ -376,26 +392,32 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
         )?);
     }
     let responses = item.get("responses".into()).ok_or_else(|| unread(item))?;
-    let mut answered = false;
-    for response in object(responses)? {
-        if response.name() == "default" {
-            continue;
-        }
+    let successes: Vec<Node<'_>> = object(responses)?
+        .into_iter()
+        .filter(|response| response.name() != "default")
+        .collect();
+    if successes.is_empty() {
+        return Err(unread(responses));
+    }
+    let several = successes.len() > 1;
+    for response in successes {
         let status = response
             .name()
             .parse::<u16>()
             .ok()
-            .filter(|status| (200..=299).contains(status) && !answered)
+            .filter(|status| (200..=299).contains(status))
             .ok_or_else(|| unread(response))?;
-        answered = true;
-        operation.status = status;
-        if response.get("content".into()).is_some() {
-            let base = format!("{name} answer");
-            operation.answer = Some(named(response, false, &mut operation.types, &base)?);
-        }
-    }
-    if !answered {
-        return Err(unread(responses));
+        let answer = if response.get("content".into()).is_some() {
+            let base = if several {
+                format!("{name} answer {status}")
+            } else {
+                format!("{name} answer")
+            };
+            Some(named(response, false, &mut operation.types, &base)?)
+        } else {
+            None
+        };
+        operation = operation.succeeds(status, answer);
     }
     Ok(operation)
 }

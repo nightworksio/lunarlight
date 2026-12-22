@@ -286,7 +286,7 @@ pub(super) fn files(
         client.line(WRITE);
     }
     if let Some(model) = model
-        && calls.iter().any(|call| call.operation.answer.is_some())
+        && calls.iter().any(Call::answered)
     {
         client.blank();
         client.line(&said(SHAPES));
@@ -341,10 +341,7 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
             .iter()
             .map(|name| format!("{}?: string", variable(name))),
     );
-    let answer = call
-        .answer
-        .as_ref()
-        .map_or_else(|| "void".to_owned(), |answer| format!("_types.{answer}"));
+    let answer = answer_type(call);
     let name = named(
         Language::TypeScript,
         &operation.name,
@@ -394,12 +391,65 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
     writer.open("if (!_answer.ok) {");
     writer.line("throw new ClientError(_answer.status, await _answer.text());");
     writer.close("}");
-    if let Some(type_name) = &operation.answer {
-        writer.line(&format!(
-            "return (await _answered(_answer, {})) as {answer};",
-            literal(Language::TypeScript, type_name)
-        ));
+    returned(writer, call);
+    writer.close("}");
+}
+
+/// The type the method of `call` answers with: the type of its one
+/// success, or an object of the status and the body of each of several.
+fn answer_type(call: &Call<'_>) -> String {
+    if let Some(single) = call.single() {
+        return single.answer.as_ref().map_or_else(
+            || "void".to_owned(),
+            |(_, answer)| format!("_types.{answer}"),
+        );
     }
+    let each: Vec<String> = call
+        .answers
+        .iter()
+        .map(|answered| match &answered.answer {
+            Some((_, answer)) => {
+                format!("{{ status: {}; body: _types.{answer} }}", answered.status)
+            }
+            None => format!("{{ status: {} }}", answered.status),
+        })
+        .collect();
+    each.join(" | ")
+}
+
+/// Writes what the method of `call` returns, from `_answer`.
+fn returned(writer: &mut Writer, call: &Call<'_>) {
+    let read = |name: &str, written: &str| {
+        format!(
+            "(await _answered(_answer, {})) as _types.{written}",
+            literal(Language::TypeScript, name)
+        )
+    };
+    if let Some(single) = call.single() {
+        if let Some((name, written)) = &single.answer {
+            writer.line(&format!("return {};", read(name, written)));
+        }
+        return;
+    }
+    writer.open("switch (_answer.status) {");
+    for answered in &call.answers {
+        let status = answered.status;
+        writer.line(&format!("case {status}:"));
+        writer.indent();
+        let line = match &answered.answer {
+            Some((name, written)) => format!(
+                "return {{ status: {status}, body: {} }};",
+                read(name, written)
+            ),
+            None => format!("return {{ status: {status} }};"),
+        };
+        writer.line(&line);
+        writer.dedent();
+    }
+    writer.line("default:");
+    writer.indent();
+    writer.line("throw new ClientError(_answer.status, await _answer.text());");
+    writer.dedent();
     writer.close("}");
 }
 

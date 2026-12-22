@@ -102,6 +102,10 @@ fn notes() -> Result<Contract, Error> {
         Operation::delete("forget note", "/notes/{id}"),
         Operation::put("draw", "/shapes/{name}:draw").body::<Shape>(),
         Operation::get("show shape", "/shapes/{name}").answers::<Shape>(200),
+        Operation::post("archive note", "/notes/{id}/archive")
+            .answers::<Note>(200)
+            .answers::<Owner>(202)
+            .answers_nothing(204),
     ]
     .into_iter()
     .try_fold(Contract::new(), Contract::with)
@@ -434,5 +438,53 @@ fn the_rust_client_sends_its_requests_and_reads_its_answers() {
         "{missing:?}"
     );
     let unfit = answered(client.show_note("x", None)).unwrap();
+    assert!(matches!(unfit, Err(rust::Error::Json(_))), "{unfit:?}");
+}
+
+#[test]
+fn the_rust_client_reads_an_answer_by_the_status_it_was_answered_on() {
+    let answer = |status: u16, body: &str| Answer {
+        status,
+        body: body.as_bytes().to_vec(),
+    };
+    let client = rust::Client(Fake {
+        sent: Mutex::new(Vec::new()),
+        answers: Mutex::new(vec![
+            answer(200, r#"{"text": "kept"}"#),
+            answer(202, r#"{"id": "o 2"}"#),
+            answer(204, ""),
+            answer(206, r#"{"text": "kept"}"#),
+            answer(202, r#"{"text": "kept"}"#),
+        ]),
+    });
+    let archived = |id| answered(client.archive_note(id)).unwrap();
+    let kept = types::Note {
+        text: "kept".to_owned(),
+        created_at: None,
+        owner: None,
+        tags: None,
+        meta: None,
+    };
+    assert_eq!(archived("a").unwrap(), rust::ArchiveNoteAnswer::Ok(kept));
+    let request = client.0.sent.lock().unwrap()[0].clone();
+    assert_eq!(
+        (request.method, request.target.as_str()),
+        ("POST", "/notes/a/archive")
+    );
+    let owner = types::Owner {
+        id: "o 2".to_owned(),
+        pinned: None,
+    };
+    assert_eq!(
+        archived("a").unwrap(),
+        rust::ArchiveNoteAnswer::Accepted(owner)
+    );
+    assert_eq!(archived("a").unwrap(), rust::ArchiveNoteAnswer::NoContent);
+    let unnamed = archived("a");
+    assert!(
+        matches!(&unnamed, Err(rust::Error::Status(answer)) if answer.status == 206),
+        "{unnamed:?}"
+    );
+    let unfit = archived("a");
     assert!(matches!(unfit, Err(rust::Error::Json(_))), "{unfit:?}");
 }

@@ -63,6 +63,11 @@ $fake = new Fake([
     [200, '{"kind": "square", "side": 3}'],
     [404, '{"title": "Not Found", "status": 404}'],
     [200, '{"text": 3}'],
+    [200, '{"text": "kept"}'],
+    [202, '{"id": "o 2"}'],
+    [204, ''],
+    [206, '{"text": "kept"}'],
+    [202, '{"text": "kept"}'],
 ]);
 $client = new Client($fake);
 
@@ -100,6 +105,22 @@ holds($shape instanceof ShapeSquare && $shape->side === 3.0, 'the shape read ' .
 foreach ([404, 200] as $status) {
     try {
         $client->showNote('x');
+        throw new RuntimeException("an answer of {$status} was taken");
+    } catch (ClientError $error) {
+        holds($error->status === $status, "the error of {$status} said {$error->status}");
+    }
+}
+
+$archived = $client->archiveNote('a');
+holds($fake->sent[7][0] === 'POST' && $fake->sent[7][1] === '/notes/a/archive', 'archive note sent ' . $fake->sent[7][1]);
+holds($archived['status'] === 200 && $archived['body'] instanceof Note && $archived['body']->text === 'kept', 'the note archived read ' . var_export($archived, true));
+$archived = $client->archiveNote('a');
+holds($archived['status'] === 202 && $archived['body'] instanceof Owner && $archived['body']->id === 'o 2', 'the owner read ' . var_export($archived, true));
+$archived = $client->archiveNote('a');
+holds($archived === ['status' => 204, 'body' => null], 'nothing read ' . var_export($archived, true));
+foreach ([206, 202] as $status) {
+    try {
+        $client->archiveNote('a');
         throw new RuntimeException("an answer of {$status} was taken");
     } catch (ClientError $error) {
         holds($error->status === $status, "the error of {$status} said {$error->status}");

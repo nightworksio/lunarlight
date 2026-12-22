@@ -1,5 +1,5 @@
 //! One route of the contract: its method, its template, the query it reads,
-//! the type of its body and of its answer.
+//! the type of its body and what it answers with on success.
 
 use lunarlight_codegen::words;
 use lunarlight_http::PathTemplate;
@@ -94,14 +94,39 @@ impl Query {
     }
 }
 
+/// What an operation answers with on one status of success: a body of a
+/// type, or nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Success {
+    pub(crate) status: u16,
+    pub(crate) answer: Option<String>,
+}
+
+impl Success {
+    /// Its status.
+    #[must_use]
+    pub const fn status(&self) -> u16 {
+        self.status
+    }
+
+    /// The name of the type it answers with, where it answers with a body.
+    #[must_use]
+    pub fn answer(&self) -> Option<&str> {
+        self.answer.as_deref()
+    }
+}
+
 /// One route of the contract, as a client calls it: a name, a method and
 /// a path template, the parameters of its query, the type of its body, and
-/// what it answers on success.
+/// what it answers on each status of success.
 ///
 /// It is built in one expression and checked as a whole where it is
 /// added, by [`Contract::with`](crate::Contract::with) or
 /// [`AppContract::describe`](crate::AppContract::describe). Its answer is
-/// `204` and nothing until [`answers`](Self::answers) says otherwise. Each
+/// `204` and nothing until [`answers`](Self::answers) or
+/// [`answers_nothing`](Self::answers_nothing) says otherwise, and each of
+/// them adds a status it succeeds with, so an operation that runs a job may
+/// answer `200` with what it made and `202` with the job that makes it. Each
 /// error is answered as an RFC 9457 problem, as Moth answers every one, so
 /// the contract says nothing of them.
 ///
@@ -118,10 +143,15 @@ impl Query {
 /// let operation = Operation::get("show note", "/notes/{id}")
 ///     .doc("The note of this id.")
 ///     .query("version", false)
-///     .answers::<Note>(200);
+///     .answers::<Note>(200)
+///     .answers_nothing(202);
 /// assert_eq!(operation.method(), Method::Get);
-/// assert_eq!(operation.answer(), Some("Note"));
-/// assert_eq!(operation.status(), 200);
+/// let successes: Vec<(u16, Option<&str>)> = operation
+///     .successes()
+///     .iter()
+///     .map(|success| (success.status(), success.answer()))
+///     .collect();
+/// assert_eq!(successes, [(200, Some("Note")), (202, None)]);
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Operation {
@@ -131,8 +161,12 @@ pub struct Operation {
     pub(crate) doc: Option<String>,
     pub(crate) query: Vec<Query>,
     pub(crate) body: Option<String>,
-    pub(crate) status: u16,
-    pub(crate) answer: Option<String>,
+    /// What it answers with on each status of success, in the order of
+    /// their statuses, never empty.
+    pub(crate) successes: Vec<Success>,
+    /// Whether its successes are the `204` of nothing it has until it is
+    /// told one, which the first it is told takes the place of.
+    pub(crate) untold: bool,
     pub(crate) types: Types,
     /// Its template as `lunarlight-http` reads it, which a contract reads
     /// as it takes the operation.
@@ -153,8 +187,11 @@ impl Operation {
             doc: None,
             query: Vec::new(),
             body: None,
-            status: 204,
-            answer: None,
+            successes: vec![Success {
+                status: 204,
+                answer: None,
+            }],
+            untold: true,
             types: Types::default(),
             path: None,
         }
@@ -228,30 +265,43 @@ impl Operation {
         self
     }
 
-    /// The operation, answering `status` with a JSON body of `T`.
+    /// The operation, answering `status` with a JSON body of `T`, beside
+    /// the other statuses it answers with, and in place of what it answered
+    /// with on `status`.
     #[must_use]
     pub fn answers<T: Typed + ?Sized>(self, status: u16) -> Self {
         self.answers_with(status, &Described::of::<T>())
     }
 
     /// The operation, answering `status` with a JSON body of `described`,
-    /// whose schema is made when the program runs.
+    /// whose schema is made when the program runs, as
+    /// [`answers`](Self::answers) does.
     #[must_use]
     pub fn answers_with(mut self, status: u16, described: &Described) -> Self {
         self.types.extend(&described.types);
-        self.answer = Some(described.name.clone());
-        self.status = status;
-        self
+        self.succeeds(status, Some(described.name.clone()))
     }
 
-    /// The operation, answering `status` with nothing.
+    /// The operation, answering `status` with nothing, as
+    /// [`answers`](Self::answers) does.
     #[must_use]
     pub fn answers_nothing(self, status: u16) -> Self {
-        Self {
-            answer: None,
-            status,
-            ..self
+        self.succeeds(status, None)
+    }
+
+    /// The operation, answering `status` with `answer`, beside the other
+    /// statuses it was told and in place of the one it had untold.
+    pub(crate) fn succeeds(mut self, status: u16, answer: Option<String>) -> Self {
+        if self.untold {
+            self.successes.clear();
+            self.untold = false;
         }
+        self.successes.retain(|success| success.status != status);
+        let at = self
+            .successes
+            .partition_point(|success| success.status < status);
+        self.successes.insert(at, Success { status, answer });
+        self
     }
 
     /// Its name, as it was given.
@@ -290,16 +340,19 @@ impl Operation {
         self.body.as_deref()
     }
 
-    /// The status it answers with on success.
+    /// What it answers with on each status of success, in the order of
+    /// their statuses: one at least.
     #[must_use]
-    pub const fn status(&self) -> u16 {
-        self.status
+    pub fn successes(&self) -> &[Success] {
+        &self.successes
     }
 
-    /// The name of the type it answers with, where it answers with a body.
-    #[must_use]
-    pub fn answer(&self) -> Option<&str> {
-        self.answer.as_deref()
+    /// The name of each type it answers with, in the order of their
+    /// statuses.
+    pub(crate) fn answers_named(&self) -> impl Iterator<Item = &String> {
+        self.successes
+            .iter()
+            .filter_map(|success| success.answer.as_ref())
     }
 
     /// Its route, whatever its parameters are named: its template's

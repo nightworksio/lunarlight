@@ -38,8 +38,11 @@ its model. It holds to these rules:
   always there, no two options of one member. A client names it after the
   union and its member, `AnswerSetupBody` and `indexer-protocol` making
   `AnswerSetupBodyIndexerProtocol`, as `codegen` does.
-- An operation answers with one success status, and a client takes any
-  status from 200 to 299 as one.
+- An operation answers on one status of success or on several, each with
+  a body of a type or none. A client of one takes any status from 200 to
+  299 as it; a client of several reads which status was answered, and
+  takes one it does not name as an error. `diff` holds a status of several
+  newly answered to break a client.
 - Two names whose words, each in lower case, join to one text are one
   name, as camel case and PHP's methods read them.
 - A route's parameters keep one set of names across its operations, as
@@ -48,7 +51,7 @@ its model. It holds to these rules:
   with `204` or `205`, which carry none.
 
 The contract is written as an OpenAPI 3.1 document of paths, JSON bodies,
-the one success status, an RFC 9457 problem as every other answer, and
+each status of success, an RFC 9457 problem as every other answer, and
 the types as its components. It reads back the documents it writes, so
 the contract released is kept as that file.
 

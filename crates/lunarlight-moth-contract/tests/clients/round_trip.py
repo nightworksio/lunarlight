@@ -37,6 +37,11 @@ fake = Fake(
         (200, b'{"kind": "square", "side": 3}'),
         (404, b'{"title": "Not Found", "status": 404}'),
         (200, b'{"text": 3}'),
+        (200, b'{"text": "kept"}'),
+        (202, b'{"id": "o 2"}'),
+        (204, b""),
+        (206, b'{"text": "kept"}'),
+        (202, b'{"text": "kept"}'),
     ]
 )
 client = Client(fake)
@@ -78,6 +83,20 @@ assert isinstance(shape, types.ShapeSquare) and shape.side == 3, shape
 for status in (404, 200):
     try:
         client.show_note("x")
+    except ClientError as error:
+        assert error.status == status, error
+    else:
+        raise AssertionError(f"an answer of {status} was taken")
+
+status, kept = client.archive_note("a")
+assert fake.sent[7][:2] == ("POST", "/notes/a/archive"), fake.sent[7]
+assert status == 200 and isinstance(kept, types.Note) and kept.text == "kept", kept
+status, owner = client.archive_note("a")
+assert status == 202 and isinstance(owner, types.Owner) and owner.id == "o 2", owner
+assert client.archive_note("a") == (204, None)
+for status in (206, 202):
+    try:
+        client.archive_note("a")
     except ClientError as error:
         assert error.status == status, error
     else:

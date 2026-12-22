@@ -8,13 +8,18 @@
 //! query, and reads the answers:
 //!
 //! - an operation taken out breaks it; one added does not;
-//! - an operation's name, a parameter of its path's name and its status of
-//!   success are not on the wire as a client checks them, and break none
-//!   (each client takes any status `2xx` as a success);
+//! - an operation's name and a parameter of its path's name are not on the
+//!   wire as a client checks them, and break none;
+//! - an operation of one success that answers another status on success
+//!   breaks none, as a client of one success takes any status `2xx` as it.
+//!   Where either has several, a client reads each answer by its status, so
+//!   a status of success coming to be answered breaks it, and one no longer
+//!   answered does not;
 //! - a body it does not send coming to be read breaks it, as does a body
 //!   of another type; a body no longer read does not;
 //! - an answer it reads coming to be nothing breaks it, as does an answer
-//!   of another type; an answer coming where there was none does not;
+//!   of another type, on one status of success; an answer coming where
+//!   there was none does not;
 //! - a parameter of the query coming to be required breaks it, whether new
 //!   or given before as one that may be left out; one taken out does not;
 //! - within the types, each change `lunarlight-schema` finds breaks it
@@ -30,7 +35,7 @@ use std::fmt;
 use lunarlight_schema::{Model, Rest, Shape, Struct, Type, What, compare};
 
 use crate::contract::Contract;
-use crate::operation::{Operation, folded};
+use crate::operation::{Operation, Success, folded};
 
 /// What changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -54,8 +59,14 @@ pub enum Change {
     AnswerRemoved,
     /// An operation answers with a body of another type.
     AnswerRetyped,
-    /// An operation answers another status on success.
+    /// An operation of one success answers another status on it.
     StatusChanged,
+    /// An operation of several successes, or of one where it had several,
+    /// answers on a status of success it did not answer on.
+    StatusAdded,
+    /// An operation of several successes, or of one where it had several,
+    /// no longer answers on a status of success.
+    StatusRemoved,
     /// An operation reads a parameter of its query that is new.
     QueryAdded,
     /// An operation no longer reads a parameter of its query.
@@ -84,6 +95,8 @@ impl Change {
             Self::AnswerRemoved => "answer_removed",
             Self::AnswerRetyped => "answer_retyped",
             Self::StatusChanged => "status_changed",
+            Self::StatusAdded => "status_added",
+            Self::StatusRemoved => "status_removed",
             Self::QueryAdded => "query_added",
             Self::QueryRemoved => "query_removed",
             Self::QueryRequired => "query_required",
@@ -97,8 +110,9 @@ impl Change {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Difference {
     /// Where it is: an operation as its method and template,
-    /// `GET /notes/{id}`, with ` body`, ` answer` or ` ?name` after it for
-    /// a part of it; or a place within a type, as `lunarlight-schema`
+    /// `GET /notes/{id}`, with ` body`, ` answer`, ` answer 202` (an answer
+    /// on a status where the operation has several successes, before or
+    /// after) or ` ?name` after it for a part of it; or a place within a type, as `lunarlight-schema`
     /// writes one, `Note.text`.
     pub at: String,
     /// What changed.
@@ -217,8 +231,8 @@ pub fn diff(before: &Contract, after: &Contract) -> Diff {
         (None, Some(now)) => whole(now, What::Added),
         (None, None) => Vec::new(),
     };
-    let written = reached(before, |operation| operation.body.as_deref());
-    let read = reached(before, |operation| operation.answer.as_deref());
+    let written = reached(before, |operation| operation.body.iter().collect());
+    let read = reached(before, |operation| operation.answers_named().collect());
     for (at, (what, breaks_reader, breaks_writer)) in changes {
         let ty = at
             .split(['.', '[', '{', '|', '(', ' '])
@@ -254,15 +268,28 @@ fn operation(
         (Some(one), Some(other)) if one != other => push(body, Change::BodyRetyped, true),
         _ => {}
     }
-    let answer = format!("{at} answer");
-    if was.status != now.status {
-        push(answer.clone(), Change::StatusChanged, false);
-    }
-    match (&was.answer, &now.answer) {
-        (None, Some(_)) => push(answer, Change::AnswerAdded, false),
-        (Some(_), None) => push(answer, Change::AnswerRemoved, true),
-        (Some(one), Some(other)) if one != other => push(answer, Change::AnswerRetyped, true),
-        _ => {}
+    if let ([one], [other]) = (was.successes.as_slice(), now.successes.as_slice()) {
+        let answer = format!("{at} answer");
+        if one.status != other.status {
+            push(answer.clone(), Change::StatusChanged, false);
+        }
+        answered(answer, one.answer(), other.answer(), push);
+    } else {
+        let statuses: BTreeSet<u16> = was
+            .successes
+            .iter()
+            .chain(&now.successes)
+            .map(|success| success.status)
+            .collect();
+        for status in statuses {
+            let answer = format!("{at} answer {status}");
+            match (on(was, status), on(now, status)) {
+                (Some(one), Some(other)) => answered(answer, one.answer(), other.answer(), push),
+                (Some(_), None) => push(answer, Change::StatusRemoved, false),
+                // Each status is one of either's, so it is the other's here.
+                _ => push(answer, Change::StatusAdded, true),
+            }
+        }
     }
     for query in &was.query {
         let place = format!("{at} ?{}", query.name);
@@ -285,6 +312,29 @@ fn operation(
     }
 }
 
+/// What `operation` answers with on `status`, where it succeeds on it.
+fn on(operation: &Operation, status: u16) -> Option<&Success> {
+    operation
+        .successes
+        .iter()
+        .find(|success| success.status == status)
+}
+
+/// The change at `at` of an answer on one status, from `was` to `now`.
+fn answered(
+    at: String,
+    was: Option<&str>,
+    now: Option<&str>,
+    push: &mut impl FnMut(String, Change, bool),
+) {
+    match (was, now) {
+        (None, Some(_)) => push(at, Change::AnswerAdded, false),
+        (Some(_), None) => push(at, Change::AnswerRemoved, true),
+        (Some(one), Some(other)) if one != other => push(at, Change::AnswerRetyped, true),
+        _ => {}
+    }
+}
+
 /// A change of each named type of `model`, as one that is new or gone
 /// whole breaks a reader and a writer where it is gone.
 fn whole(model: &Model, what: What) -> Vec<(String, (What, bool, bool))> {
@@ -299,12 +349,17 @@ fn whole(model: &Model, what: What) -> Vec<(String, (What, bool, bool))> {
 /// The name of every type `contract` reaches from the type each of its
 /// operations names as `named` picks it, through the types each names in
 /// turn.
-fn reached(contract: &Contract, named: impl Fn(&Operation) -> Option<&str>) -> BTreeSet<String> {
+fn reached(contract: &Contract, named: impl Fn(&Operation) -> Vec<&String>) -> BTreeSet<String> {
     let mut seen = BTreeSet::new();
     let Some(model) = contract.model() else {
         return seen;
     };
-    let mut open: Vec<&str> = contract.operations.iter().filter_map(named).collect();
+    let mut open: Vec<&str> = contract
+        .operations
+        .iter()
+        .flat_map(named)
+        .map(String::as_str)
+        .collect();
     while let Some(name) = open.pop() {
         if !seen.insert(name.to_owned()) {
             continue;

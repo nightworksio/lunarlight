@@ -9,7 +9,7 @@
 
 use lunarlight_codegen::{Casing, Language, Place, Writer};
 
-use super::{Call, HEADER, Piece, Source, literal, named};
+use super::{Answered, Call, HEADER, Piece, Source, literal, named};
 
 /// What `client.rs` holds before its operations: the request, the answer,
 /// the transport, the error and the client.
@@ -319,6 +319,24 @@ impl ::serde::ser::SerializeStructVariant for FiniteBody {
 /// What each operation's doc says of its errors.
 const ERRORS: &str = "# Errors\n\n[`Error`] where the request was not sent, the service did not answer with a success, or a body was not JSON of its type.";
 
+/// What the doc of an operation of several successes says of its errors.
+const ERRORS_OF_SEVERAL: &str = "# Errors\n\n[`Error`] where the request was not sent, the service did not answer with a success the operation names, or a body was not JSON of its type.";
+
+/// The reason RFC 9110 and the IANA registry give each status of success,
+/// as words a variant is named by.
+const REASONS: [(u16, &str); 10] = [
+    (200, "ok"),
+    (201, "created"),
+    (202, "accepted"),
+    (203, "non authoritative information"),
+    (204, "no content"),
+    (205, "reset content"),
+    (206, "partial content"),
+    (207, "multi status"),
+    (208, "already reported"),
+    (226, "im used"),
+];
+
 /// The files of the client of `calls`: `mod.rs` and `client.rs`, and
 /// `types/mod.rs` where `untyped`, the contract naming no type.
 pub(super) fn files(calls: &[Call<'_>], untyped: bool) -> Vec<Source> {
@@ -348,6 +366,10 @@ pub(super) fn files(calls: &[Call<'_>], untyped: bool) -> Vec<Source> {
             operation(&mut client, call);
         }
         client.close("}");
+    }
+    for call in calls.iter().filter(|call| call.single().is_none()) {
+        client.blank();
+        answers(&mut client, call);
     }
     if encoded {
         client.blank();
@@ -387,13 +409,65 @@ fn variable(name: &str) -> String {
     named(Language::Rust, name, Casing::Snake, Place::Variable)
 }
 
+/// The name of the enum of what `call` answers with, where it succeeds on
+/// several statuses.
+fn answers_name(call: &Call<'_>) -> String {
+    let name = format!("{} answer", call.operation.name);
+    named(Language::Rust, &name, Casing::Pascal, Place::Type)
+}
+
+/// The variant of the enum of an operation's answers that `answered` is,
+/// named by the reason of its status.
+fn variant(answered: &Answered<'_>) -> String {
+    let status = answered.status;
+    let reason = REASONS
+        .iter()
+        .find(|(code, _)| *code == status)
+        .map_or_else(
+            || format!("status {status}"),
+            |(_, reason)| (*reason).to_owned(),
+        );
+    named(Language::Rust, &reason, Casing::Pascal, Place::Type)
+}
+
+/// Writes the enum of what `call` answers with, a variant for each status.
+fn answers(writer: &mut Writer, call: &Call<'_>) {
+    let function = named(
+        Language::Rust,
+        &call.operation.name,
+        Casing::Snake,
+        Place::Member,
+    );
+    writer.doc(&format!(
+        "What `{function}` answers with: a variant for each status it succeeds on."
+    ));
+    writer.line("#[derive(Debug, Clone, PartialEq)]");
+    writer.open(&format!("pub enum {} {{", answers_name(call)));
+    for answered in &call.answers {
+        writer.doc(&format!("Answered on `{}`.", answered.status));
+        let variant = variant(answered);
+        let line = match &answered.answer {
+            Some((_, answer)) => format!("{variant}(super::types::{answer}),"),
+            None => format!("{variant},"),
+        };
+        writer.line(&line);
+    }
+    writer.close("}");
+}
+
 /// Writes the function of `call`.
 fn operation(writer: &mut Writer, call: &Call<'_>) {
     let operation = call.operation;
+    let single = call.single();
+    let errors = if single.is_some() {
+        ERRORS
+    } else {
+        ERRORS_OF_SEVERAL
+    };
     let doc = operation
         .doc
         .as_deref()
-        .map_or_else(|| ERRORS.to_owned(), |doc| format!("{doc}\n\n{ERRORS}"));
+        .map_or_else(|| errors.to_owned(), |doc| format!("{doc}\n\n{errors}"));
     writer.doc(&doc);
     let mut parameters: Vec<String> = call
         .path
@@ -409,9 +483,14 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
             .iter()
             .map(|name| format!("{}: Option<&str>", variable(name))),
     );
-    let answer = call.answer.as_ref().map_or_else(
-        || "()".to_owned(),
-        |answer| format!("super::types::{answer}"),
+    let answer = single.map_or_else(
+        || answers_name(call),
+        |single| {
+            single.answer.as_ref().map_or_else(
+                || "()".to_owned(),
+                |(_, answer)| format!("super::types::{answer}"),
+            )
+        },
     );
     let name = named(
         Language::Rust,
@@ -464,13 +543,36 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
     writer.line(&format!("body: {body},"));
     writer.close("};");
     writer.line("let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;");
-    writer.open("if !(200..300).contains(&answer_.status) {");
-    writer.line("return Err(Error::Status(answer_));");
+    returned(writer, call);
     writer.close("}");
-    if operation.answer.is_some() {
-        writer.line("::serde_json::from_slice(&answer_.body).map_err(Error::Json)");
-    } else {
-        writer.line("Ok(())");
+}
+
+/// Writes what the function of `call` returns, from `answer_`: its body as
+/// the type it answers with on any success where it has one, and the
+/// variant of the status it answered on where it has several.
+fn returned(writer: &mut Writer, call: &Call<'_>) {
+    if let Some(single) = call.single() {
+        writer.open("if !(200..300).contains(&answer_.status) {");
+        writer.line("return Err(Error::Status(answer_));");
+        writer.close("}");
+        if single.answer.is_some() {
+            writer.line("::serde_json::from_slice(&answer_.body).map_err(Error::Json)");
+        } else {
+            writer.line("Ok(())");
+        }
+        return;
     }
+    let answers = answers_name(call);
+    writer.open("match answer_.status {");
+    for answered in &call.answers {
+        let variant = format!("{answers}::{}", variant(answered));
+        let read = if answered.answer.is_some() {
+            format!("::serde_json::from_slice(&answer_.body).map({variant}).map_err(Error::Json)")
+        } else {
+            format!("Ok({variant})")
+        };
+        writer.line(&format!("{} => {read},", answered.status));
+    }
+    writer.line("_ => Err(Error::Status(answer_)),");
     writer.close("}");
 }

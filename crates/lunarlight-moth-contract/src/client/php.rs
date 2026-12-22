@@ -621,17 +621,13 @@ fn variable(name: &str) -> String {
 /// `model` has them.
 fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Option<&Model>) {
     let operation = call.operation;
-    // A body or an answer is of an object or of one of a few, each a class.
-    let class = |name: &str| {
-        let named = model.and_then(|model| objects(model, Language::Php, name));
-        let classes = named.unwrap_or_else(|| vec![name.to_owned()]).into_iter();
-        let classes = classes.map(|name| format!("\\{namespace}\\Types\\{name}"));
-        classes.collect::<Vec<String>>().join("|")
-    };
-    let doc = operation.doc.as_deref().map_or_else(
-        || "@throws ClientError".to_owned(),
-        |doc| format!("{doc}\n\n@throws ClientError"),
-    );
+    let class = |name: &str| class(name, namespace, model);
+    let single = call.single();
+    let tags = tags(call, &class);
+    let doc = operation
+        .doc
+        .as_deref()
+        .map_or_else(|| tags.clone(), |doc| format!("{doc}\n\n{tags}"));
     writer.doc(&doc);
     let mut parameters: Vec<String> = call
         .path
@@ -647,10 +643,13 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
             .iter()
             .map(|name| format!("?string ${} = null", variable(name))),
     );
-    let answer = operation
-        .answer
-        .as_ref()
-        .map_or_else(|| "void".to_owned(), |answer| class(answer));
+    let answer = match single {
+        Some(single) => single
+            .answer
+            .as_ref()
+            .map_or_else(|| "void".to_owned(), |(name, _)| class(name)),
+        None => "array".to_owned(),
+    };
     let name = named(Language::Php, &operation.name, Casing::Camel, Place::Member);
     writer.line(&format!(
         "public function {name}({}): {answer}",
@@ -695,20 +694,79 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
         "throw new ClientError($_status, $_answer, sprintf('the service answered %d', $_status));",
     );
     writer.close("}");
-    if let Some(answer) = &operation.answer {
+    returned(writer, call, &class);
+    writer.close("}");
+}
+
+/// The classes a body or an answer of the type `name` is of, among
+/// `namespace`'s `Types` as `model` has them: an object or one of a few,
+/// each a class, parted by `|`.
+fn class(name: &str, namespace: &str, model: Option<&Model>) -> String {
+    let named = model.and_then(|model| objects(model, Language::Php, name));
+    let classes = named.unwrap_or_else(|| vec![name.to_owned()]).into_iter();
+    let classes = classes.map(|name| format!("\\{namespace}\\Types\\{name}"));
+    classes.collect::<Vec<String>>().join("|")
+}
+
+/// The tags of the doc of `call`'s method: what it returns where it has
+/// several successes, as phpstan reads it, and what it throws.
+fn tags(call: &Call<'_>, class: &impl Fn(&str) -> String) -> String {
+    let throws = "@throws ClientError";
+    if call.single().is_some() {
+        return throws.to_owned();
+    }
+    let each: Vec<String> = call
+        .answers
+        .iter()
+        .map(|answered| {
+            let body = answered
+                .answer
+                .as_ref()
+                .map_or_else(|| "null".to_owned(), |(name, _)| class(name));
+            format!("array{{status: {}, body: {body}}}", answered.status)
+        })
+        .collect();
+    format!("@return {}\n{throws}", each.join("|"))
+}
+
+/// Writes what the method of `call` returns, from `$_status` and
+/// `$_answer`, each class of a body as `class` names them.
+fn returned(writer: &mut Writer, call: &Call<'_>, class: &impl Fn(&str) -> String) {
+    let read = |writer: &mut Writer, name: &str| {
+        let class = class(name);
         writer.line(&format!(
             "$_read = Json::read({}, $_answer);",
-            literal(Language::Php, &class(answer))
+            literal(Language::Php, &class)
         ));
-        let each = class(answer);
-        let each = each
+        let each = class
             .split('|')
             .map(|class| format!("$_read instanceof {class}"));
         let read = each.collect::<Vec<String>>().join(" || ");
         writer.open(&format!("if (!({read})) {{"));
         writer.line("throw new ClientError($_status, $_answer, 'the answer is not of its type');");
         writer.close("}");
-        writer.line("return $_read;");
+    };
+    if let Some(single) = call.single() {
+        if let Some((name, _)) = &single.answer {
+            read(writer, name);
+            writer.line("return $_read;");
+        }
+        return;
     }
-    writer.close("}");
+    for answered in &call.answers {
+        let status = answered.status;
+        writer.open(&format!("if ($_status === {status}) {{"));
+        let body = match &answered.answer {
+            Some((name, _)) => {
+                read(writer, name);
+                "$_read"
+            }
+            None => "null",
+        };
+        writer.line(&format!("return ['status' => {status}, 'body' => {body}];"));
+        writer.close("}");
+    }
+    writer.line(
+        "throw new ClientError($_status, $_answer, sprintf('the service answered %d', $_status));",
+    );
 }

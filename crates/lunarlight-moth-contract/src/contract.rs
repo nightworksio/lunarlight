@@ -65,7 +65,7 @@ impl Contract {
     /// [`Kind::Repeated`] where an operation of its name,
     /// or of its method and template, is in the contract already;
     /// [`Kind::Template`] where its template is none; [`Kind::Status`] where
-    /// its answer is not a success; [`Kind::Parameter`] where two of its
+    /// a status it answers with is not a success; [`Kind::Parameter`] where two of its
     /// parameters are named alike; [`Kind::Conflict`] where a type it names
     /// has another schema than one of that name in the contract;
     /// [`Kind::Reference`] where a schema names what is not a type of the
@@ -74,12 +74,12 @@ impl Contract {
     /// an object, or one of a few as [`objects`] finds them, each named or
     /// written in place as an object of one member that is always there, no
     /// two of one member; and [`Kind::Body`] where it reads a body with
-    /// `GET`, `HEAD` or `TRACE`, or answers with one to `HEAD` or with `204`
+    /// `GET`, `HEAD` or `TRACE`, or answers with one to `HEAD` or on `204`
     /// or `205`.
     pub fn with(self, operation: Operation) -> Result<Self, Error> {
         let mut contract = self.taking(&operation.types)?;
         let path = contract.check(&operation)?;
-        for name in operation.body.iter().chain(&operation.answer) {
+        for name in operation.body.iter().chain(operation.answers_named()) {
             let model = contract.model.as_ref();
             if model.is_none_or(|model| objects(model, Language::Rust, name).is_none()) {
                 return Err(Error::new(Kind::Shape, name));
@@ -88,6 +88,7 @@ impl Contract {
         contract.operations.push(Operation {
             types: Types::default(),
             path: Some(path),
+            untold: false,
             ..operation
         });
         Ok(contract)
@@ -174,12 +175,20 @@ impl Contract {
         {
             return Err(Error::new(Kind::Parameter, &operation.template));
         }
-        if !(200..=299).contains(&operation.status) {
+        let successes = &operation.successes;
+        if successes
+            .iter()
+            .any(|success| !(200..=299).contains(&success.status))
+        {
             return Err(Error::new(Kind::Status, name));
         }
         let unread = matches!(operation.method, Method::Get | Method::Head | Method::Trace);
-        let unanswered = operation.method == Method::Head || matches!(operation.status, 204 | 205);
-        if (unread && operation.body.is_some()) || (unanswered && operation.answer.is_some()) {
+        let unanswered = |status| operation.method == Method::Head || matches!(status, 204 | 205);
+        if (unread && operation.body.is_some())
+            || successes
+                .iter()
+                .any(|success| unanswered(success.status) && success.answer.is_some())
+        {
             return Err(Error::new(Kind::Body, name));
         }
         let mut seen: Vec<String> = Vec::new();
