@@ -1,0 +1,78 @@
+import { Secret } from './secret.ts';
+/** One piece of a {@link SecretText}: plain text, or a secret. */
+export type Segment = string | Secret;
+/**
+ * What a text that may carry secrets is handed over as: plain, a secret, or a text with secrets in
+ * it. A package that takes a URL, a header value or an address takes this and holds it as
+ * {@link SecretText.of} holds it, so a caller passes a credential as the secret it already is and
+ * every package names the one union the same way.
+ */
+export type SecretTextLike = string | Secret | SecretText;
+/**
+ * A text that may carry secrets, such as a URL or a header value.
+ *
+ * It is kept as its pieces rather than as one string, so showing it never has to find the secret
+ * in it again: `Bot ` stays readable and the token after it is redacted, with nothing guessed. Its
+ * string, its JSON and what Node's inspector prints are the plain pieces with each secret's
+ * redaction between them, and the text with its values leaves only through
+ * {@link SecretText.expose}.
+ */
+export declare class SecretText {
+    /** The pieces of the text, in their order. */
+    readonly segments: readonly Segment[];
+    constructor(segments?: readonly Segment[]);
+    /** The text with nothing in it, to be added to. */
+    static empty(): SecretText;
+    /** The text `value` is: plain where it is a text, a secret where it is a secret. */
+    static of(value: SecretTextLike): SecretText;
+    /**
+     * The text followed by the plain `text`.
+     *
+     * It is not named `then`: an object with a `then` method is taken for a promise, and an `await`
+     * of one waits for an answer it never gives.
+     */
+    and(text: string): SecretText;
+    /** The text followed by `secret`. */
+    andSecret(secret: Secret): SecretText;
+    /** The text with every secret's value, for the code that sends it and nothing else. */
+    expose(): string;
+    /** The text with every secret redacted. */
+    redacted(): string;
+    /**
+     * The text with what `standIn` answers for each secret written in its place, and every plain
+     * piece as it is.
+     *
+     * {@link SecretText.redacted} writes each secret as it redacts itself, by its name where it has
+     * one. A text shown where a name would mislead, or where nothing of a secret may stand, writes
+     * its own stand-in: the bare marker, or nothing at all. Whatever `standIn` answers is written,
+     * so one that hands back a secret's value writes it, and says so with the `expose` it calls.
+     */
+    redactedWith(standIn: (secret: Secret) => string): string;
+    /** The secrets of the text, in their order. */
+    secrets(): Secret[];
+    /**
+     * Whether any piece of the text is a secret, whatever its value.
+     *
+     * It is what a guard asks before a text leaves in clear, and what decides whether a text made
+     * from this one is held as a secret too. An empty secret is a secret all the same: what it is
+     * was the caller's to say.
+     */
+    holdsSecret(): boolean;
+    /** The redacted text. */
+    toString(): string;
+    /** The redacted text. */
+    toJSON(): string;
+}
+/**
+ * `text` with the value of each of `secrets` replaced by what `standIn` answers for it, wherever it
+ * stands, as the Rust crate's `without_secrets` takes them out.
+ *
+ * It is for a text that was never held in pieces, such as a client's account of a failure that
+ * quotes the URL it failed on, or a recording of what was sent: the secrets known to be in it are
+ * found again by their values. The longest is taken out first, counted in bytes of UTF-8 as Rust
+ * counts it, so a secret that holds another is taken out whole, and not left in pieces around the
+ * shorter one; of two as long, the one handed over first. A secret whose value is empty stands
+ * everywhere and in nothing, and is passed over. What `standIn` answers is written as it is, with
+ * no `$` in it read as a pattern.
+ */
+export declare function withoutSecrets(text: string, secrets: Iterable<Secret>, standIn: (secret: Secret) => string): string;

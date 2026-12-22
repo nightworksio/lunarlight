@@ -1,0 +1,131 @@
+/**
+ * How much a problem matters.
+ *
+ * Four levels, deliberately. More would not be applied consistently, and severity applied
+ * inconsistently is worse than severity that is coarse. A code is declared with one, and a problem
+ * reads it from there, so what a problem says about itself and what is published about its code
+ * cannot differ.
+ *
+ * - `advisory`: for the record, nothing has to be done.
+ * - `warning`: degraded or risky, and still working.
+ * - `error`: something is broken. What a code is unless it says otherwise.
+ * - `critical`: the consequences reach outside the machine, or data is at risk.
+ */
+export type Severity = 'advisory' | 'warning' | 'error' | 'critical';
+/**
+ * What a process that ends on a problem exits with, unless its code says otherwise: the code every
+ * shell reads as a failure and nothing more.
+ */
+export declare const FAILURE = 1;
+/**
+ * Whether a process may exit with `exit` to say it ended on a problem: from 1 to 125. Zero is
+ * success, and a shell answers 126 and 127 for a command it could not run and the numbers above for
+ * one a signal ended, so a script reading `$?` could not tell those from the problem.
+ */
+export declare function exitsWith(exit: number): boolean;
+/** One code as it is declared, with everything that is published about it. */
+export interface Declaration {
+    /** The code, as it is shown, logged and searched for. */
+    readonly code: string;
+    /** The HTTP status a surface answering requests says a problem with this code with. */
+    readonly status: number;
+    /** How much a problem with this code matters: `error` where it is left out. */
+    readonly severity?: Severity | undefined;
+    /**
+     * What a process that ends on a problem with this code exits with, for a script that reads
+     * nothing else: {@link FAILURE} where it is left out.
+     */
+    readonly exit?: number | undefined;
+    /** What kind of problem it is, in a few words that are the same every time. */
+    readonly title: string;
+    /** What it means and what to do about it, for a reader with no context. Markdown. */
+    readonly docs: string;
+    /** The URL of the page the code is explained on. */
+    readonly index: string;
+    /** When it stopped being raised, as a version or a date. Nothing while it is raised. */
+    readonly retired?: string | undefined;
+}
+/**
+ * The URI that identifies a kind of problem: its place in the error index, so following it
+ * explains the problem.
+ */
+export declare function uri({ index, code }: Declaration): string;
+/**
+ * Whether what is declared about a code explains it: the code can be written in a URL, its status
+ * is an error's, and neither its title nor its docs are blank.
+ */
+export declare function explained(code: string, status: number, title: string, docs: string): boolean;
+/**
+ * A stable identifier for a kind of problem.
+ *
+ * Stability is the whole point: a reader who searches for a code should find the same answer a year
+ * later. So a code is declared once, by {@link codes}, and carries everything that is said about
+ * it. A place that raises a problem names the code and nothing else, and cannot disagree with what
+ * is published.
+ */
+export declare class Code {
+    /** Everything published about it. */
+    readonly declaration: Declaration;
+    private constructor();
+    /**
+     * The code `declaration` declares, its severity and its exit code those it names or the
+     * defaults. A code made this way is in no registry, and so in no index: {@link codes} makes the
+     * codes of a project.
+     *
+     * @throws TypeError where the declaration explains nothing, which is also where it exits as a
+     * success or as a shell would, in the words of the Rust crate with the code quoted as it quotes
+     * it, or where it names no severity there is.
+     */
+    static declared(declaration: Declaration): Code;
+    /** How much a problem with this code matters. */
+    get severity(): Severity;
+    /** What a process that ends on a problem with this code exits with. */
+    get exit(): number;
+    /** The code alone. What is published about it is in the index. */
+    toString(): string;
+}
+/** What a project says about one of its codes. */
+export interface Declared {
+    /** The code as it is written, where that is not the name it is declared under. */
+    readonly code?: string;
+    readonly status: number;
+    readonly title: string;
+    readonly docs: string;
+    /** How much a problem with this code matters: `error` where it is left out. */
+    readonly severity?: Severity;
+    /** What a process that ends on it exits with, from 1 to 125: {@link FAILURE} where it is left out. */
+    readonly exit?: number;
+    /** When it stopped being raised. A retired code has no constant, so nothing can raise it. */
+    readonly retired?: string;
+}
+/** The codes `declared` makes: one for each that is not retired, and `CODES` for the index. */
+export type Codes<T extends Readonly<Record<string, Declared>>> = {
+    readonly [Name in keyof T as T[Name] extends {
+        readonly retired: string;
+    } ? never : Name]: Code;
+} & {
+    /** Every code declared, retired ones included, with what is published about each. */
+    readonly CODES: readonly Declaration[];
+};
+/**
+ * Declares a project's codes, each with what is published about it.
+ *
+ * ```ts
+ * const errors = codes('https://acme.example/errors', {
+ *     ACME_E0001: { status: 409, title: 'The order has already shipped', docs: 'Return it instead.' },
+ *     ACME_E0002: { status: 503, title: 'The warehouse is closed', docs: 'It opens at eight.', retired: '2.0' },
+ * });
+ * new Problem(errors.ACME_E0001, 'Order 12 has shipped.', 'It cannot be changed.', 'Return it.');
+ * ```
+ *
+ * A code is never taken out of the list and never given to another problem: a reader who searches
+ * for an old one must not land on something else. One that is no longer raised says when it was
+ * `retired`, has no constant, and stays in `CODES`.
+ *
+ * A code is an `error` and ends a process with {@link FAILURE} unless it names its `severity` and
+ * its `exit`.
+ *
+ * @throws TypeError where a code explains nothing, names no severity there is, exits as a success
+ * or as a shell would, is declared twice, or is named `CODES`.
+ */
+export declare function codes<const T extends Readonly<Record<string, Declared>>>(index: string, declared: T): Codes<T>;
