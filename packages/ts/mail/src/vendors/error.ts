@@ -3,6 +3,7 @@
 
 import {
     Credential,
+    type HttpError,
     type Unanswered,
     connected,
     refusedBeforeSending,
@@ -97,8 +98,11 @@ export interface Answered {
     readonly said?: string;
     /** How many recipients or bytes the message is, and how many it may be. */
     readonly sizes?: readonly [number, number] | undefined;
-    /** How far the request got where it went unanswered, as the caller's client said. */
-    readonly unanswered?: Unanswered;
+    /**
+     * The client's account of why nothing answered, where nothing did: how far the request got,
+     * the URL it tried and its own words, without any credential.
+     */
+    readonly unansweredBy?: HttpError;
     /**
      * Whether it is about a message sent before, whose `Message-ID` was asked for with
      * `Api.messageIdRequest` or read with `Api.readMessageId`: that message went out all the same,
@@ -129,6 +133,14 @@ export class VendorError extends Error {
     }
 
     /**
+     * How far the request got where it went unanswered, as the caller's client said: the kind of
+     * `answered.unansweredBy`.
+     */
+    get unanswered(): Unanswered | undefined {
+        return this.answered.unansweredBy?.kind;
+    }
+
+    /**
      * Whether it is about a message sent before, whose `Message-ID` was asked for: that message
      * went out all the same, and only its field is unknown.
      */
@@ -142,7 +154,7 @@ export class VendorError extends Error {
      * for a reason other than one that refuses it again.
      */
     get transient(): boolean {
-        const { unanswered } = this.answered;
+        const { unanswered } = this;
         if (unanswered !== undefined) {
             return !refusedBeforeSending(unanswered);
         }
@@ -167,7 +179,7 @@ export class VendorError extends Error {
      * after its connection was made, so sending it elsewhere may send it twice.
      */
     get perhapsTaken(): boolean {
-        const { unanswered } = this.answered;
+        const { unanswered } = this;
         return unanswered !== undefined && connected(unanswered);
     }
 }
@@ -176,13 +188,13 @@ export class VendorError extends Error {
 function sentence(
     kind: VendorKind,
     provider: Provider,
-    { status, code, retryAfter, sizes, unanswered }: Answered,
+    { status, code, retryAfter, sizes, unansweredBy }: Answered,
 ): string {
     let said = `${PROVIDERS[provider]}: ${SENTENCES[kind]}`;
     if (status !== undefined) {
         said += code === undefined ? ` (${status})` : ` (${status} ${code})`;
-    } else if (unanswered !== undefined) {
-        said += ` (${unanswered})`;
+    } else if (unansweredBy !== undefined) {
+        said += ` (${unansweredBy.kind})`;
     }
     if (retryAfter !== undefined) {
         // In seconds, as Rust's `as_secs_f64` makes them and Rust writes them.
