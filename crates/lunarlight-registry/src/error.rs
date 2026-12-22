@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{Credential, HttpError, TooLong, UnansweredKind};
+use lunarlight_http::{Answered, Credential, HttpError, TooLong, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 /// What went wrong.
@@ -131,12 +131,11 @@ impl fmt::Display for Kind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     kind: Kind,
-    status: Option<u16>,
-    said: Option<Box<Quoted>>,
+    /// What the registry answered, or why nothing did: the status, the wait,
+    /// what it said, the limit an answer too long was read within and the
+    /// client's account, as every client of a service holds them.
+    answered: Answered,
     origin: Option<String>,
-    wait: Option<Duration>,
-    long: Option<TooLong>,
-    unanswered: Option<Box<HttpError>>,
 }
 
 impl Error {
@@ -144,12 +143,8 @@ impl Error {
     pub(crate) const fn new(kind: Kind) -> Self {
         Self {
             kind,
-            status: None,
-            said: None,
+            answered: Answered::NONE,
             origin: None,
-            wait: None,
-            long: None,
-            unanswered: None,
         }
     }
 
@@ -157,15 +152,17 @@ impl Error {
     /// `said` where it said anything.
     pub(crate) fn answered(kind: Kind, status: u16, said: Option<Quoted>) -> Self {
         Self {
-            status: Some(status),
-            said: said.map(Box::new),
+            answered: Answered::of(status).saying(said),
             ..Self::new(kind)
         }
     }
 
     /// The same error, saying how long the registry asked to be left alone.
     pub(crate) fn waiting(self, wait: Option<Duration>) -> Self {
-        Self { wait, ..self }
+        Self {
+            answered: self.answered.waiting(wait),
+            ..self
+        }
     }
 
     /// An error of `kind`, at `origin`: a scheme, a host and any port.
@@ -179,9 +176,11 @@ impl Error {
     /// The client's `error`: nothing answered.
     #[must_use]
     pub fn unanswered(error: HttpError) -> Self {
-        let mut made = Self::new(Kind::Unanswered(error.unanswered()));
-        made.unanswered = Some(Box::new(error));
-        made
+        let kind = Kind::Unanswered(error.unanswered());
+        Self {
+            answered: Answered::unanswered(error),
+            ..Self::new(kind)
+        }
     }
 
     /// What went wrong.
@@ -201,7 +200,7 @@ impl Error {
     /// part of the reason.
     #[must_use]
     pub const fn status(&self) -> Option<u16> {
-        self.status
+        self.answered.status()
     }
 
     /// The origin a listing's next page led to, where that is the reason.
@@ -215,15 +214,15 @@ impl Error {
     /// it said.
     #[must_use]
     pub const fn retry_after(&self) -> Option<Duration> {
-        self.wait
+        self.answered.retry_after()
     }
 
     /// The most bytes of an answer that were read, where it was longer:
     /// the limit that held as the client read it, which may be less than
     /// the request asked for where an egress policy reads less.
     #[must_use]
-    pub const fn most(&self) -> Option<usize> {
-        TooLong::most_of(self.long)
+    pub fn most(&self) -> Option<usize> {
+        self.answered.most()
     }
 
     /// What the registry said of a refusal, with anything that reads as a
@@ -231,13 +230,13 @@ impl Error {
     /// saying who it wants a request to name.
     #[must_use]
     pub fn said(&self) -> Option<&Quoted> {
-        self.said.as_deref()
+        self.answered.said()
     }
 
     /// The client's account of why nothing answered, where nothing did.
     #[must_use]
     pub fn unanswered_by(&self) -> Option<&HttpError> {
-        self.unanswered.as_deref()
+        self.answered.unanswered_by()
     }
 }
 
@@ -253,7 +252,7 @@ impl From<HttpError> for Error {
 impl From<TooLong> for Error {
     fn from(long: TooLong) -> Self {
         Self {
-            long: Some(long),
+            answered: long.into(),
             ..Self::new(Kind::TooLong)
         }
     }
@@ -264,22 +263,22 @@ impl From<TooLong> for Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.kind)?;
-        if let Some(error) = &self.unanswered {
+        if let Some(error) = self.answered.unanswered_by() {
             return write!(f, ": {error}");
         }
-        if let Some(long) = self.long {
+        if let Some(long) = self.answered.too_long() {
             write!(f, "{}", long.clause())?;
         }
-        if let Some(status) = self.status {
+        if let Some(status) = self.answered.status() {
             write!(f, " ({status})")?;
         }
         if let Some(origin) = &self.origin {
             write!(f, " at {origin}")?;
         }
-        if let Some(wait) = self.wait {
+        if let Some(wait) = self.answered.retry_after() {
             write!(f, "; it resets in {}s", wait.as_secs())?;
         }
-        match &self.said {
+        match self.answered.said() {
             Some(said) => write!(f, ": {said}"),
             None => Ok(()),
         }
