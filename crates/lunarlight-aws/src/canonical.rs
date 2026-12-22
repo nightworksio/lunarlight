@@ -30,7 +30,15 @@ pub(crate) struct Target<'a> {
 /// taken from the text as it is, so a path that is signed as it is written,
 /// dots and doubled slashes included, can be. A `\` before the query is a
 /// `/`, as that parser reads it.
+///
+/// The two readings are of one URL only where the parser drops nothing of
+/// the text, so a text it would drop a part of is refused, as
+/// `lunarlight_http::Base` refuses one byte by byte: the path that is
+/// signed is the path that is sent.
 pub(crate) fn target(url: &str) -> Result<Target<'_>, Error> {
+    if !whole(url) {
+        return Err(Error::Url);
+    }
     let read = Url::parse(url).map_err(|_| Error::Url)?;
     let host = read
         .host_str()
@@ -40,7 +48,10 @@ pub(crate) fn target(url: &str) -> Result<Target<'_>, Error> {
         Some(port) => format!("{host}:{port}"),
         None => host.to_owned(),
     };
-    let (_, rest) = url.split_once("://").ok_or(Error::Url)?;
+    // The scheme is `http` or `https` and nothing stands before it, so the
+    // first `:` of the text ends it.
+    let (_, rest) = url.split_once(':').ok_or(Error::Url)?;
+    let rest = authority(rest).ok_or(Error::Url)?;
     let rest = rest.split_once('#').map_or(rest, |(before, _)| before);
     let rest = rest
         .find(['/', '\\', '?'])
@@ -48,6 +59,28 @@ pub(crate) fn target(url: &str) -> Result<Target<'_>, Error> {
         .unwrap_or_default();
     let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
     Ok(Target { host, path, query })
+}
+
+/// Whether the parser reads every character of `url`: it drops a space and
+/// a control at either end, and a tab and a newline anywhere, before it
+/// reads the rest. A space or another control within is kept, and sent
+/// percent-encoded, as it is signed.
+fn whole(url: &str) -> bool {
+    let dropped = |character: char| character <= ' ';
+    !url.starts_with(dropped) && !url.ends_with(dropped) && !url.contains(['\t', '\n', '\r'])
+}
+
+/// What follows the `//` that `after`, the text after a scheme's `:`,
+/// opens its authority with, where it opens one so.
+///
+/// The parser takes any run of `/` and `\` after `http:` and `https:` for
+/// that opening, none among them. The text is cut at exactly `//`, so with
+/// fewer, with more, or with a `\` among them, the host the parser reads
+/// would not be the text before the path that is signed.
+fn authority(after: &str) -> Option<&str> {
+    after
+        .strip_prefix("//")
+        .filter(|rest| !rest.starts_with(['/', '\\']))
 }
 
 /// `bytes` with every byte that is not unreserved written as `%` and two
@@ -189,6 +222,70 @@ mod tests {
         ] {
             assert_eq!(target(url), Err(Error::Url), "{url}");
         }
+    }
+
+    #[test]
+    fn a_url_the_parser_would_drop_a_part_of_is_refused() {
+        for url in [
+            "https://h.example/a\tb",
+            "https://h.example/a\nb",
+            "https://h.example/a\rb",
+            "https://h.example/a?b=\tc",
+            "https://h.exa\tmple/a",
+            "ht\ntps://h.example/a",
+            "https:/\t/h.example/a",
+            "https://h.example/a#\tb",
+            " https://h.example/a",
+            "https://h.example/a ",
+            "https://h.example/a?b ",
+            "\thttps://h.example/a",
+            "https://h.example/a\n",
+            "https://h.example/a\r\n",
+            "\u{0}https://h.example/a",
+            "https://h.example/a\u{1f}",
+            "https://h.example ",
+        ] {
+            assert_eq!(target(url), Err(Error::Url), "{url:?}");
+        }
+        // What the parser keeps, and sends percent-encoded, is signed.
+        for (url, path, query) in [
+            ("https://h.example/a b?c d", "/a b", "c d"),
+            ("https://h.example/a\u{1}b", "/a\u{1}b", ""),
+            ("https://h.example/a\u{a0}", "/a\u{a0}", ""),
+            ("https://h.example/\u{7f}?\u{7f}", "/\u{7f}", "\u{7f}"),
+        ] {
+            assert_eq!(
+                targeted(url),
+                Ok(("h.example".to_owned(), path, query)),
+                "{url:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_url_whose_host_does_not_follow_two_slashes_is_refused() {
+        for url in [
+            "https:/h.example/a",
+            "https:///h.example/a",
+            "https:////h.example/a",
+            "https:\\\\h.example/a",
+            "https:/\\h.example/a",
+            "https://\\h.example/a",
+            "https:///h.example/a?b=://c",
+            "https:/h.example/a://b/c",
+            "https:\\\\h.example/a://b/c",
+            "https:h.example/a://b/c",
+        ] {
+            assert_eq!(target(url), Err(Error::Url), "{url:?}");
+        }
+        assert_eq!(
+            targeted("HTTPS://h.example/a://b/c?d=://e"),
+            Ok(("h.example".to_owned(), "/a://b/c", "d=://e"))
+        );
+        assert_eq!(
+            targeted("http://u:p@h.example:8080/a:b"),
+            Ok(("h.example:8080".to_owned(), "/a:b", ""))
+        );
     }
 
     #[test]

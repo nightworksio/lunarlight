@@ -20,7 +20,11 @@ pub enum Error {
     /// signature's scope, where anything else would change what they say.
     Name,
     /// A URL is not the address of a host over HTTP or HTTPS, or a base URL
-    /// has a query or a fragment, after which no path can be added.
+    /// has a query or a fragment, after which no path can be added. A URL
+    /// to sign is also none where a client would drop a part of its text
+    /// as it reads it: a tab or a newline, a space or a control at an end,
+    /// or its host after anything but `//`. What is signed is the text, so
+    /// it has to be what is sent.
     Url,
     /// A presigned URL is asked to hold for no time, or for longer than the
     /// seven days AWS honours one for.

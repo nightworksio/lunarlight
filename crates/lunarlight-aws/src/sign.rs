@@ -298,7 +298,9 @@ impl Signer {
     /// # Errors
     ///
     /// [`Error::Url`] when the request's URL is not one of a host over HTTP
-    /// or HTTPS.
+    /// or HTTPS, or is one a client would not send as it is written: with a
+    /// tab or a newline, a space or a control at an end, or its host after
+    /// anything but `//`.
     pub fn sign(&self, request: Request, now: Timestamp) -> Result<Request, Error> {
         self.signed(request, now, Keys::Used)
     }
@@ -358,7 +360,9 @@ impl Signer {
     /// # Errors
     ///
     /// [`Error::Url`] when the request's URL is not one of a host over HTTP
-    /// or HTTPS, or has a fragment, after which no query can be added.
+    /// or HTTPS, is one a client would not send as it is written, as
+    /// [`sign`](Self::sign) refuses one, or has a fragment, after which no
+    /// query can be added.
     pub fn presign(
         &self,
         request: Request,
