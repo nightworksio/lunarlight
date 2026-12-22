@@ -17,6 +17,8 @@ rows are read back as a type you name:
 | `rows::<T>(sql, params)` | every row, each a `T` |
 | `one::<T>(sql, params)` | the one row, or `SqlError::NoRow` or `SqlError::Rows` |
 | `optional::<T>(sql, params)` | none or one row |
+| `scalar::<T>(sql, params)` | the one value of the one row |
+| `rows_named`, `one_named`, `optional_named` | the same, each row read into a struct by its columns' names |
 | `change(sql, params)` | how many rows it changed |
 | `together(statements)` | several statements in one transaction |
 
@@ -67,6 +69,120 @@ assert_eq!(
     })
 );
 ```
+
+## Rows into structs
+
+A tuple reads a row by the order of its columns. A struct reads one by
+their names, through `Named`, with a line for each field and no macro:
+
+<!-- from: crates/lunarlight-moth-sql/tests/database.rs -->
+
+```rust
+impl Named for NoteRow {
+    fn named(columns: &mut Columns<'_>) -> Result<Self, SqlError> {
+        Ok(Self {
+            id: columns.get("id")?,
+            owner: columns.get("owner")?,
+            pinned: columns.get("pinned")?,
+            rank: columns.get("rank")?,
+        })
+    }
+}
+```
+
+The names are those the database reports for the rows: the name a
+column is written as, the one `AS` gives it, and each column of a `*`
+by its own, compared whatever the case of their letters.
+
+Two columns of one name, as the `id` of each table of a join, are
+refused where a field asks for that name. A field that names no column
+is refused by the name:
+
+<!-- from: crates/lunarlight-moth-sql/tests/database.rs -->
+
+```rust
+let missing = database
+    .rows_named::<NoteRow>("SELECT id, owner, pinned FROM notes", ())
+    .await;
+assert_eq!(
+    missing,
+    Err(SqlError::Missing {
+        column: "rank".to_owned()
+    })
+);
+```
+
+A `NULL` read into a type that is no `Option` is `SqlError::Null`, and a
+value of another kind `SqlError::Mistyped`. Each names the column, and
+never what it holds.
+
+## Pages
+
+`Offset` pages by a page's number, and `Keyset` by a cursor that says
+where the last page ended. Neither writes SQL: each gives what your
+`LIMIT` is bound with, one row more than a page, and reads that row as
+more to follow.
+
+<!-- from: crates/lunarlight-moth-sql/src/page.rs -->
+
+```rust
+// What a statement ending `LIMIT $1 OFFSET $2` is bound with.
+let third = Offset::new(3, 20, 100);
+assert_eq!((third.limit(), third.offset()), (21, 40));
+
+// Twenty-one rows were read, so twenty are answered, and more follow.
+let page = third.page((0..21).collect::<Vec<i64>>(), Some(75));
+assert_eq!((page.items.len(), page.more, page.total), (20, true, Some(75)));
+```
+
+A cursor is the values the last row is ordered by, signed with your
+key for the one query it names:
+
+<!-- from: crates/lunarlight-moth-sql/src/page.rs -->
+
+```rust
+// Three rows were read: two are answered, with a cursor to the rest.
+let slice = notes.slice(vec![10_i64, 11, 12], |id| (*id,))?;
+assert_eq!(slice.items, [10, 11]);
+let cursor = slice.next.ok_or("more rows follow")?;
+assert_eq!(notes.after::<(i64,)>(Some(cursor.as_str())), Ok(Some((11,))));
+
+// Another query does not read it.
+let tags = Keyset::new(key, "tags by id", 2, 100);
+assert_eq!(tags.after::<(i64,)>(Some(cursor.as_str())), Err(CursorError::Forged));
+```
+
+| Refused as | A cursor that |
+|---|---|
+| `long` | is longer than 1024 characters |
+| `unreadable` | is no base64url, or shorter than its tag |
+| `forged` | was changed, or made under another key or for another query |
+| `unfit` | holds, with other values than the query is ordered by |
+
+A `Page` and a `Slice` are written as JSON by `Json`, and
+`page_schema!` and `slice_schema!` are their schemas for a
+[contract](contracts.md). [From an ORM to SQL](from-an-orm.md) pages a
+real table both ways.
+
+## Rows for a test
+
+A `Factory` holds the `INSERT` you wrote, and what makes each of its
+parameters. A test sets the values it cares about by name:
+
+<!-- from: crates/lunarlight-moth-sql/src/seed.rs -->
+
+```rust
+let notes = Factory::new("INSERT INTO notes (id, owner, pinned) VALUES ($1, $2, $3)")
+    .column("id", |draw| draw.row())
+    .fixed("owner", "ada")
+    .fixed("pinned", false);
+
+// These columns draw nothing, so a source that has nothing serves.
+let rows = notes.clone().set("owner", "bo").rows(2, &Undrawn)?;
+```
+
+`insert` keeps the rows in one transaction. A seeded `Random` makes the
+same rows in every run, and a scripted database needs no runtime.
 
 ## One text for every dialect
 

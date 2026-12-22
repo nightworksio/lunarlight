@@ -129,7 +129,7 @@ application on any host.
   [hosts](moth/hosts.md): tokio, Workers, Spin, Fastly and Lambda.
 - [Routing and handlers](moth/routing.md), [auth](moth/auth.md),
   [queues](moth/queues.md), [workflows](moth/workflows.md),
-  [SQL](moth/sql.md), [events and sockets](moth/streams.md).
+  [SQL](moth/sql.md), [from an ORM to SQL](moth/from-an-orm.md), [events and sockets](moth/streams.md).
 - [Contracts and clients](moth/contracts.md),
   [commands](moth/commands.md), [observing](moth/observing.md),
   [testing](moth/testing.md).

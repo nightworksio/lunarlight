@@ -161,6 +161,10 @@ fakes, each in memory and doing what its port says:
 | `FakeSeen` | the store a webhook is accepted once through |
 | `FakeFiles` | files below a directory |
 
+Rows for a test are made by a `Factory` of
+[`lunarlight-moth-sql`](sql.md#rows-for-a-test), from a seeded
+`FakeRandom`.
+
 The audit log in a test, over a fake store, clock and random bytes:
 
 <!-- from: crates/lunarlight-moth/src/audit.rs -->

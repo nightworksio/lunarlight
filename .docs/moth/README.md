@@ -81,7 +81,7 @@ assert_eq!(response.body(), b"Buy milk");
 | Crate | What it adds |
 |---|---|
 | [`lunarlight-moth`](../../crates/lunarlight-moth/README.md) | the router, extractors, the pipeline, guards, health, jobs, webhooks, streams and sockets, the audit log, `TestHost` |
-| [`lunarlight-moth-sql`](../../crates/lunarlight-moth-sql/README.md) | hand-written SQL with typed parameters, and migrations |
+| [`lunarlight-moth-sql`](../../crates/lunarlight-moth-sql/README.md) | hand-written SQL with typed parameters, rows read into structs, pages, factories for tests, and migrations |
 | [`lunarlight-moth-queue`](../../crates/lunarlight-moth-queue/README.md) | queues of typed messages, tried again and set aside |
 | [`lunarlight-moth-workflow`](../../crates/lunarlight-moth-workflow/README.md) | work in steps that survives a restart |
 | [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md) | sessions, CSRF, bearer tokens, OAuth and OpenID sign-in, passkeys |
@@ -102,6 +102,8 @@ assert_eq!(response.body(), b"Buy milk");
 - [The hosts](hosts.md): tokio, Workers, Spin, Fastly and Lambda.
 - [Auth](auth.md): sessions, CSRF, bearer tokens, sign-in and passkeys.
 - [Queues](queues.md), [workflows](workflows.md) and [SQL](sql.md).
+- [From an ORM to SQL](from-an-orm.md): finding, filtering, relations,
+  N+1, transactions, pages and factories, each as a statement.
 - [Events and sockets](streams.md): server-sent events and the
   WebSocket upgrade.
 - [Contracts and clients](contracts.md): OpenAPI and generated clients.
