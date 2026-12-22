@@ -1,7 +1,8 @@
 // The package's own gate: a text read in every way a secret may have been written into it, for a
 // host that has no module, or a module of another version.
 
-import { fromLenientBase64, utf8, XML_ENTITIES } from '@nightworksio/lunarlight-bytes';
+import { utf8, XML_ENTITIES } from '@nightworksio/lunarlight-bytes';
+import { fromLenientBase64 } from '@nightworksio/lunarlight-encoding';
 import { percentDecode } from '@nightworksio/lunarlight-http';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
@@ -157,11 +158,18 @@ function fromBase64(text: string, shortest: number, skip: number): string {
         .replaceAll('_', '/');
     // A run shorter than a secret says none whole, and what each run says is read as one text, as
     // the lines of a mail are.
-    return written
-        .split(/[^A-Za-z0-9+/]/)
-        .filter((run) => run.length >= shortest)
-        .map((run) => binary(fromLenientBase64(run.slice(skip))))
-        .join('');
+    return (
+        written
+            .split(/[^A-Za-z0-9+/]/)
+            .filter((run) => run.length >= shortest)
+            .map((run) => run.slice(skip))
+            // One character is not enough for a byte.
+            .map((run) => run.slice(0, run.length - Number(run.length % 4 === 1)))
+            // Read with or without its padding, and with bits set past the last byte: nobody knows who
+            // wrote it. A run of Base64's characters that ends at a byte is never refused.
+            .map((run) => binary(fromLenientBase64(run) as Uint8Array))
+            .join('')
+    );
 }
 
 /** What the runs of hexadecimal digits in `text` say, read from the digit `skip` of each. */
