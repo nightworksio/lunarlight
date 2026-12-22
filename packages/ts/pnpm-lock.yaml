@@ -602,6 +602,9 @@ importers:
       '@nightworksio/lunarlight-clock':
         specifier: workspace:^
         version: link:../clock
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
       '@nightworksio/lunarlight-ip':
         specifier: workspace:^
         version: link:../ip

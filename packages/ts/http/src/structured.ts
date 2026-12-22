@@ -5,7 +5,8 @@
 // ignored, never half-read. Reading takes time linear in the text, and a key written again takes
 // the place of the value it had, which a `Map` keeps where it first stood.
 
-import { fromLenientBase64, lossy, textOf, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lossy, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { fromLenientBase64 } from '@nightworksio/lunarlight-encoding';
 
 /**
  * One bare item: a value without its parameters. A decimal is held in thousandths, so that it is
@@ -306,7 +307,9 @@ class Reader {
         if (!this.eat(0x3a)) {
             throw this.#malformed();
         }
-        const value = lenient(lossy(written));
+        // As RFC 9651 asks a reader to take them: padded or not, and with bits after the last byte
+        // that are not zero, since writers differ on both and the bytes are the same.
+        const value = fromLenientBase64(lossy(written));
         if (value === undefined) {
             throw this.#malformed();
         }
@@ -387,21 +390,4 @@ function lowerHex(byte: number | undefined): number | undefined {
         return byte - 0x30;
     }
     return byte >= 0x61 && byte <= 0x66 ? byte - 0x57 : undefined;
-}
-
-/**
- * The bytes the base64 `written` holds, as RFC 9651 asks a reader to take them: padded or not,
- * and with bits after the last byte that are not zero, since writers differ on both and the bytes
- * are the same. Padding stands only at the end of the last group, after two symbols at least.
- */
-function lenient(written: string): Uint8Array | undefined {
-    const remainder = written.length % 4;
-    const cut = remainder === 0 ? Math.max(written.length - 4, 0) : written.length - remainder;
-    const last = trimmedEnd(written.slice(cut), '=');
-    const sound =
-        !written.slice(0, cut).includes('=') &&
-        !last.includes('=') &&
-        (written === '' || last.length >= 2);
-    // Once sound, no `=` is left and no group is one symbol: bytes' lenient reader takes the rest.
-    return sound ? fromLenientBase64(written.slice(0, cut) + last) : undefined;
 }

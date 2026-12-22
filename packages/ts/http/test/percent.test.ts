@@ -78,10 +78,20 @@ test('the lenient decoder reads an escape in either case and anything else as it
 
 test('the strict decoder reads whole text and refuses the rest where it stands', () => {
     expect(percentDecodeText('caf%C3%A9')).toBe('café');
+    expect(percentDecodeText('caf%c3%a9%2b')).toBe('café+');
+    expect(percentDecodeText('')).toBe('');
     expect(percentDecodeText('﻿a')).toBe('﻿a');
     for (const [text, kind, at] of [
         ['100%', 'escape', 3],
         ['%4g', 'escape', 0],
+        ['%g4', 'escape', 0],
+        ['%4', 'escape', 0],
+        ['%zz%', 'escape', 0],
+        ['%41%', 'escape', 3],
+        ['%41%4%', 'escape', 3],
+        // Where it stands is counted in bytes, as every language counts it.
+        ['é%zz', 'escape', 2],
+        ['\u{1f600}%', 'escape', 4],
         ['%FF', 'text', 0],
         ['a%C3%28', 'text', 1],
         ['é%ED%A0%80', 'text', 2],
