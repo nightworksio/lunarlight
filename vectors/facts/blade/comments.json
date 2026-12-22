@@ -138,6 +138,68 @@
           "name": "i"
         }
       ],
+      "comments": [
+        {
+          "at": [
+            3,
+            27,
+            1,
+            4
+          ],
+          "kind": "markup",
+          "text": " it's {{ a() }} "
+        },
+        {
+          "at": [
+            50,
+            85,
+            2,
+            19
+          ],
+          "kind": "markup",
+          "text": " the control's :id=\"c()\" > "
+        },
+        {
+          "at": [
+            108,
+            121,
+            2,
+            77
+          ],
+          "kind": "markup",
+          "text": " \"f\" "
+        },
+        {
+          "at": [
+            133,
+            149,
+            3,
+            8
+          ],
+          "kind": "markup",
+          "text": " h() }} "
+        },
+        {
+          "at": [
+            160,
+            176,
+            4,
+            8
+          ],
+          "kind": "markup",
+          "text": " it's ) "
+        },
+        {
+          "at": [
+            178,
+            189,
+            4,
+            26
+          ],
+          "kind": "markup",
+          "text": " k "
+        }
+      ],
       "strings": [
         {
           "at": [
