@@ -4,7 +4,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{Answered, Credential};
+use lunarlight_http::{Credential, ServiceAnswer};
 use lunarlight_secret::withheld::Quoted;
 
 use crate::vendor::Vendor;
@@ -240,7 +240,7 @@ pub struct Error {
     /// What the vendor answered: the status, its code, the wait it asked
     /// for and what its answer said, as every client of a service holds
     /// them.
-    answered: Answered,
+    answered: ServiceAnswer,
     words: Option<Box<Words>>,
     markdown: Option<lunarlight_markdown::Kind>,
     sizes: Option<(usize, usize)>,
@@ -252,7 +252,7 @@ impl Error {
         Self {
             kind,
             vendor: None,
-            answered: Answered::NONE,
+            answered: ServiceAnswer::NONE,
             words: None,
             markdown: None,
             sizes: None,
@@ -296,7 +296,7 @@ impl Error {
         said: Option<Quoted>,
     ) -> Self {
         Self {
-            answered: Answered::of(status)
+            answered: ServiceAnswer::of(status)
                 .coded(code)
                 .waiting(retry_after)
                 .saying(said),
