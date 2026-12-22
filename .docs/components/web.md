@@ -144,4 +144,4 @@ assert!(written.starts_with(
 Sorted is RFC 8785's form, so numbers are written as ECMAScript writes
 them. See the
 [crate README](../../crates/lunarlight-activitypub/README.md),
-[the spec](../spec/l3.md) and [`vectors/activitypub`](../../vectors/activitypub).
+[the spec](../spec/l2-web.md) and [`vectors/activitypub`](../../vectors/activitypub).

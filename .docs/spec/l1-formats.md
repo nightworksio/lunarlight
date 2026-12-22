@@ -405,14 +405,14 @@ others are in [L1 values](l1.md).
   ends nothing early: no `*/`, no PHP `?>`, no line separator, and no
   coding declaration on Python's first two lines. It uses `shown`, in the
   layer below. The TypeScript package answers `vectors/codegen/`.
-- `Generator` writes the types of a client from `schema`'s model, a sideways
-  edge SPEC 2.2 lists: a file for each type, in the order of their paths,
-  each opening with a comment that says it is generated. The document's
-  type takes the root's name (`Root` by default), and a type written in
-  place takes one made from where it is (`PetOwner`, `PetTagsItem`,
-  `ShapeCircle`). `mod.rs` and `index.ts` are no type's file, and every
-  other name the generator keeps for itself starts with `_` and a letter,
-  which no name made from words does.
+- `Generator` writes the types of a client from `schema`'s model, a rank
+  below it in its own layer (SPEC 2.2): a file for each type, in the order
+  of their paths, each opening with a comment that says it is generated.
+  The document's type takes the root's name (`Root` by default), and a
+  type written in place takes one made from where it is (`PetOwner`,
+  `PetTagsItem`, `ShapeCircle`). `mod.rs` and `index.ts` are no type's
+  file, and every other name the generator keeps for itself starts with
+  `_` and a letter, which no name made from words does.
 - A named type keeps its name where every language writes a type by it, a
   capital and then letters, digits and `_` (`PanelArray_of_Downloader`),
   and takes one made of its words otherwise (`body-setup-answer` makes

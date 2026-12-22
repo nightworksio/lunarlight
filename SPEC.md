@@ -107,11 +107,12 @@ HTTP fixtures, and `doctor` reports.
 ### 2.1 Principles (each enforced, not just written down)
 
 1. **Independence.** Each component is one crate (plus the extension's
-   classes and a TS twin, where 2.3 says so). A component may depend only on components in a lower layer (2.2),
-   with the ten exceptions 2.2 lists. An architecture test reads
-   `cargo metadata` and fails on an upward or sideways edge, and on a core
-   crate that names an adapter as more than a dev-dependency where its row
-   does not allow it. The table it
+   classes and a TS twin, where 2.3 says so). A component may depend only on components placed lower (2.2):
+   in a lower layer, or in its own layer at a lower rank, with the two
+   exceptions 2.2 lists. An architecture test reads `cargo metadata` and
+   fails on an edge that is not downward, on a rank that is not the one a
+   crate's dependencies give it, and on a core crate that names an adapter
+   as more than a dev-dependency where its row does not allow it. The table it
    reads, `crates/lunarlight-arch/src/table.rs`, places every crate, and a
    crate that is not in it fails too. The rules read the root's workspace
    and every workspace of its own the table lists as one (ADR-0006), and
@@ -228,20 +229,27 @@ Every editor of a structured text names its edits and refusals as
 ### 2.2 Layers and components
 
 ```
-L0 base      secret · clock · rand · lines · glob · port · shown · backoff
-             named · ip · cbor · units · slack · bytes · calendar · idna
-L1 values    http · socket · problem · locale · xml · json · yaml · sse
-             version · codegen · schedule · csv · ident · gitconfig · url
-             schema · trace · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
-L2 engines   redact · webhook · statement · messageformat · facts · markdown
-             aws (+ aws-lambda) · feed · signature · oauth · codeowners · hls · ci · oci
-             mail · gateway · forge · config · llm (+ llm-workers, llm-spin) · token · webpush
-             ical · webauthn · session · registry · crawl · jsonld
-L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin, egress-workers, egress-fastly)
-             native · trace-grpc · pace
-             store (+ store-js, store-<backend>, store-fastly-kv)
-             files (+ files-std, files-s3, files-r2)
-             activitypub · chat
+L0 base      .0 lines · glob · port · backoff · named · ip · cbor · bytes
+                calendar · idna
+             .1 secret · clock · rand · shown · units
+L1 values    .0 problem
+             .1 http · locale · xml · json · yaml · version · schedule · csv
+                ident · gitconfig · url · crypto
+             .2 socket · sse · schema · trace · crypto-rustcrypto
+             .3 codegen · crypto-native · crypto-webcrypto
+L2 engines   .0 slack · redact · webhook · statement · messageformat · facts
+                markdown · aws · feed · signature · oauth · codeowners · hls
+                ci · oci · mail · forge · config · llm · token · webpush
+                ical · webauthn · session · registry · crawl · jsonld
+             .1 gateway · activitypub · aws-lambda · llm-workers · llm-spin
+             .2 chat
+L3 edges     .0 egress · pace · store · files
+             .1 native · egress-fetch · egress-spin · egress-workers
+                egress-fastly · store-js · store-dynamodb · store-forge
+                store-spin · store-sqlite · store-fastly-kv · files-std
+                files-s3 · files-r2
+             .2 egress-reqwest · egress-tokio · trace-grpc · store-postgres
+                store-d1 · store-deno-kv · store-durable-object
 L4 proof     testkit · cassette · doctor
 moth core    moth
 moth features moth-sql · moth-queue · moth-workflow · moth-auth · moth-otel
@@ -249,73 +257,83 @@ moth features moth-sql · moth-queue · moth-workflow · moth-auth · moth-otel
 moth hosts   moth-tokio · moth-workers · moth-spin · moth-fastly · moth-lambda
              moth-cli
 umbrella     lunarlight
-bindings     php (ext-lunarlight) · bridge · c (lunarlight.h) · python (lunarlight-native) · wasm (@nightworksio/lunarlight-wasm)
+bindings     .0 bridge
+             .1 php (ext-lunarlight) · c (lunarlight.h) · python (lunarlight-native) · wasm (@nightworksio/lunarlight-wasm)
 harnesses    fuzz · redact-probe
 tools        check
 ```
 
-A component may use anything in a lower layer, and nothing in its own layer
-or a higher one, with eleven exceptions:
+A component may use anything placed lower: in a lower layer, or in its own
+layer at a lower rank. It uses nothing at its own rank or above it.
 
-1. An adapter (`crypto-rustcrypto`, `crypto-native`, `crypto-webcrypto`, `aws-lambda`, `egress-reqwest`, `egress-tokio`,
-   `egress-fetch`, `egress-spin`, `egress-workers`, `store-js`, `store-<backend>`, `egress-fastly` and `store-fastly-kv` each in a
-   workspace of its own, `files-std`, `files-s3`, `files-r2`, `llm-workers`, `llm-spin`) uses the component it adapts, `crypto`,
-   `aws`, `llm`, `egress`, `store` or `files`, in its own layer, and `store-d1`, `store-deno-kv` and
-   `store-durable-object` use `store-js`, the glue they share, and
-   `egress-reqwest`, `egress-tokio`, `store-postgres` and `trace-grpc`,
-   the native client `trace` sends gRPC through, use `native`, what the
-   native adapters share. `crypto-native` uses
-   `crypto-rustcrypto` for what neither of its libraries carries out, and
-   `crypto-webcrypto` uses it for what the host's WebCrypto does not.
-   `crypto` uses `crypto-rustcrypto` as a dev-dependency, to answer its
-   vectors.
-   No core crate names an adapter but as a dev-dependency, unless its row
-   in the table lists it: it takes the port, and whoever calls it hands
-   the adapter over. `testkit`'s row lists `store-spin`, whose `Bucket`,
-   `Database` and `Server` its fakes are written against, behind its
-   `store-spin` feature, and `aws-lambda`, whose `Function` and `Serve`
-   its fakes are written against, behind its `aws-lambda` feature.
-2. `http`, `socket`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`,
-   `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `schema`, `url`,
-   `trace` and `crypto` use `problem`, in their own layer, behind their
-   `problem` feature.
-3. `secret`, `clock` and `rand` may use `port`, in their own layer, to
-   write their ports, and `clock` and `rand` do: `port` names nothing, so
-   no circle can close through it.
-4. Any component uses `testkit` and `cassette` as dev-dependencies, and
+A rank is written `.0`, `.1` and so on, and it is no choice. A component
+that uses none of its own layer is at rank 0. Any other is one rank above
+the highest it uses there, whatever kind of dependency it is, a test's
+too. The architecture test fails a row whose rank is another.
+
+So a rank says how long the chain of its own layer beneath a component is,
+and what is at rank 0 brings nothing of its layer with it. An engine at
+rank 0 brings no other engine.
+
+What stands above another in its own layer, and why:
+
+- **L0.** `secret`, `clock` and `rand` write their ports with `port`.
+  `shown` ends a line where `lines` ends it. `units` finds a unit by its
+  symbol, and the symbol a misspelt one meant, through `named`.
+- **L1, over `problem`.** `problem` uses none of its layer. `http`,
+  `socket`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`, `codegen`,
+  `schedule`, `csv`, `ident`, `gitconfig`, `schema`, `url`, `trace` and
+  `crypto` use it behind their `problem` feature.
+- **L1, over `http`.** `socket` and `sse` use `http`: a connection fails
+  as a request goes unanswered, its host is held to a host name's grammar,
+  and a WebSocket opens with a request's headers; and an event stream's
+  reconnection sends its last event id in a request's header, held to
+  `http`'s rule of one.
+- **L1, over `json`.** `schema` uses `json` and `http`: it reads every
+  document and every value checked through `json`, and resolves a `$ref`
+  and reads its fragment's percent-escapes as `http` resolves a reference
+  and reads them. `trace` uses both too: an export is a request of
+  `http`'s, sent through its port, a trace is read from a request's
+  headers and carried on in them, and it quotes a string and writes a
+  double in OTLP's JSON as `json` does.
+- **L1, over `schema`.** `codegen` writes a client's types from the model
+  `schema` reads a schema into.
+- **L2.** `gateway` reads Slack's error codes from `slack`, the one list
+  `chat` reads too. `activitypub` checks a signature through `signature`.
+  `chat` writes a post through `markdown`'s chat profiles, signs a Teams
+  bot in through `oauth`, reads what a chat sends in once `webhook` has
+  vouched for it, and reads a Discord interaction from `gateway`'s
+  session.
+- **L3.** `native`, what the native adapters share, uses `egress` behind
+  its `policy` feature: it reads the TLS a policy asks for, and its system
+  resolver is the policy's `Resolver`. `egress-reqwest`, `egress-tokio`,
+  `store-postgres` and `trace-grpc`, the native client `trace` sends gRPC
+  through, use `native`. `store-d1`, `store-deno-kv` and
+  `store-durable-object` use `store-js`, the glue they share.
+- **Adapters.** An adapter (`crypto-rustcrypto`, `crypto-native`,
+  `crypto-webcrypto`, `aws-lambda`, `llm-workers`, `llm-spin`, each
+  `egress-…`, each `store-…` and each `files-…`) uses the component it
+  adapts, so it stands a rank above it. `egress-fastly` and
+  `store-fastly-kv` are each in a workspace of its own. `crypto-native`
+  uses `crypto-rustcrypto` for what neither of its libraries carries out,
+  and `crypto-webcrypto` uses it for what the host's WebCrypto does not.
+
+No core crate names an adapter but as a dev-dependency, unless its row in
+the table lists it: it takes the port, and whoever calls it hands the
+adapter over. `testkit`'s row lists `store-spin`, whose `Bucket`,
+`Database` and `Server` its fakes are written against, behind its
+`store-spin` feature, and `aws-lambda`, whose `Function` and `Serve` its
+fakes are written against, behind its `aws-lambda` feature.
+
+Two edges are not downward, and the table lists each:
+
+1. Any component uses `testkit` and `cassette` as dev-dependencies, and
    the fuzz harness uses `testkit` as a dependency of its own. `testkit` is
    never any other kind of dependency, and `cassette` as any other kind
    keeps to its layer.
-5. `shown` uses `lines`, in its own layer, for where a line ends: `lines`
-   names nothing, so no circle can close through it.
-6. `units` uses `named`, in its own layer, to find a unit by its symbol
-   and the symbol a misspelt one meant: `named` names nothing, so no
-   circle can close through it.
-7. `socket` and `sse` use `http`, in their own layer: a connection fails
-   as a request goes unanswered, its host is held to a host name's
-   grammar, and a WebSocket opens with a request's headers; and an event
-   stream's reconnection sends its last event id in a request's header,
-   held to `http`'s rule of one. `http` names no component of its layer
-   but `problem`, which names none, so no circle can close through it.
-8. `native`, what the native adapters share, uses `egress`, in its own
-   layer, behind its `policy` feature: it reads the TLS a policy asks for,
-   and its system resolver is the policy's `Resolver`. `egress` names no adapter and nothing that names
-   `native`, so no circle can close through it.
-9. `schema` uses `json` and `http`, in its own layer: it reads every
-   document and every value checked through `json`, and resolves a `$ref`
-   and reads its fragment's percent-escapes as `http` resolves a reference
-   and reads them. Neither names a component of its layer but `problem`,
-   which names none, so no circle can close through them.
-10. `codegen` uses `schema`, in its own layer: it writes a client's types
-    from the model `schema` reads a schema into. `schema` names `json`,
-    `http` and `problem`, none of which names `codegen`, so no circle can
-    close through it.
-11. `trace` uses `http` and `json`, in its own layer: an export is a
-    request of `http`'s, sent through its port, and a trace is read from a
-    request's headers and carried on in them; and it quotes a string and
-    writes a double in OTLP's JSON as `json` does. Neither names a
-    component of its layer but `problem`, which names none, so no circle
-    can close through them.
+2. `crypto` uses `crypto-rustcrypto`, a rank above it, as a
+   dev-dependency, to answer its vectors. The adapter is built on
+   `crypto`, and cargo takes that circle from a dev-dependency alone.
 
 What several components count alike is one component's, which each uses
 from below. `backoff` holds the token bucket (`Rate`, `Bucket`) that
@@ -344,9 +362,9 @@ layer's feature.
 The bindings and the harnesses, which run the components to prove them (the
 fuzz targets, and the probes that answer for Rust in TypeScript tests), stand
 above it. They may use any component and the `lunarlight` crate, and none
-uses them, but that `php`, `c`, `python` and `wasm` reach every engine
-through `bridge`, the surface of JSON and bytes that a binding to any
-language is a layer over.
+uses them. `php`, `c`, `python` and `wasm` reach every engine through
+`bridge`, the surface of JSON and bytes that a binding to any language is
+a layer over, and stand a rank above it.
 
 Above the harnesses, the tools: programs a project that builds on
 Lunarlight runs, made of components (`check`). They may name any
@@ -359,8 +377,8 @@ tests are written with, in its tests, and none uses it.
 Each layer's components are described in a file of their own:
 
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
-  `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`,
-  `bytes`, `calendar`, `idna`.
+  `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `bytes`,
+  `calendar`, `idna`.
 - [L1 values](.docs/spec/l1.md), [those that read and write a written
   form](.docs/spec/l1-formats.md), and [keys, signatures and sealed
   values](.docs/spec/l1-crypto.md): `http`, `socket`, `problem`, `locale`,
@@ -368,20 +386,19 @@ Each layer's components are described in a file of their own:
   `ident`, `gitconfig`, `schema`, `url`, `trace`, `crypto`, `crypto-rustcrypto`,
   `crypto-native` and `crypto-webcrypto`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to
-  services](.docs/spec/l2-services.md), [those that read the
+  services](.docs/spec/l2-services.md), [those that speak to
+  chats](.docs/spec/l2-chat.md), [those that read the
   web](.docs/spec/l2-web.md), [those that read what people
   write](.docs/spec/l2-text.md), and [those of
-  sign-in](.docs/spec/l2-signin.md): `redact`, `webhook`, `statement`,
-  `messageformat`, `facts`, `markdown`, `aws`, `aws-lambda`, `feed`, `signature`,
-  `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,
-  `config`, `llm`, `llm-workers`, `llm-spin`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
-  `crawl` and `jsonld`.
+  sign-in](.docs/spec/l2-signin.md): `slack`, `redact`, `webhook`,
+  `statement`, `messageformat`, `facts`, `markdown`, `aws`, `aws-lambda`,
+  `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`,
+  `gateway`, `forge`, `config`, `llm`, `llm-workers`, `llm-spin`, `token`,
+  `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`,
+  `activitypub` and `chat`.
 - [L3 edges](.docs/spec/l3.md), and [those that keep
   data](.docs/spec/l3-storage.md): `egress`, `native`, `trace-grpc`, `pace`, `store`,
-  `store-js`, `files`, `files-std`, `files-s3`, `files-r2`, `activitypub`, which stands above the
-  engines because it checks a signature through `signature`, and `chat`,
-  which writes a post through `markdown`'s chat profiles and reads what a
-  chat sends in once `webhook` has vouched for it.
+  `store-js`, `files`, `files-std`, `files-s3`, `files-r2`.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
 
 ### 2.3 Bindings

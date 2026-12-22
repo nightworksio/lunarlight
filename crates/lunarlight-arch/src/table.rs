@@ -462,7 +462,7 @@ pub const TABLE: Table<Layer> = Table {
     refused: &[],
     dev_only: &[TESTKIT],
     // A fuzz target is a test run as a program, so the fuzz workspace takes
-    // testkit's fakes as a dependency of its own (SPEC 2.2, exception 4).
+    // testkit's fakes as a dependency of its own (SPEC 2.2, exception 1).
     runs_fakes: &["lunarlight-fuzz"],
     tested_with: &[TESTKIT, CASSETTE],
     optional_only: &[PROBLEM],
@@ -510,6 +510,7 @@ pub const SPEC: Spec<Layer> = Spec {
             files: &[
                 ".docs/spec/l2.md",
                 ".docs/spec/l2-services.md",
+                ".docs/spec/l2-chat.md",
                 ".docs/spec/l2-web.md",
                 ".docs/spec/l2-text.md",
                 ".docs/spec/l2-signin.md",

@@ -163,6 +163,7 @@ links each layer's page:
 | [l2-text.md](spec/l2-text.md) | L2, the engines that read what people write |
 | [l2-web.md](spec/l2-web.md) | L2, the engines that read the web |
 | [l2-services.md](spec/l2-services.md) | L2, the engines that speak to services |
+| [l2-chat.md](spec/l2-chat.md) | L2, the engines that speak to chats |
 | [l2-signin.md](spec/l2-signin.md) | L2, the engines of sign-in |
 | [l3.md](spec/l3.md) | L3, the edges |
 | [l3-storage.md](spec/l3-storage.md) | L3, the edges that keep data |

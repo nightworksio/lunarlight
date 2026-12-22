@@ -1,4 +1,4 @@
-# ADR-0001: Independent components in layers, each naming only the layers below it
+# ADR-0001: Independent components in layers, each naming only what is placed below it
 
 **Status:** Accepted
 **Date:** 2026-12-04
@@ -32,16 +32,23 @@ not bring the others with it.
    same crate whether it is taken alone or through it
    ([ADR-0011](0011-everything-by-default-a-variant-on-request.md)).
 
-2. **Components are ordered in five layers,** and a component may depend
-   only on components in a lower layer:
+2. **Components are ordered in five layers, and by rank within a
+   layer.** A component may depend only on components placed lower: in a
+   lower layer, or in its own layer at a lower rank. SPEC 2.2 names every
+   component at its rank.
 
-   | Layer | Components |
+   | Layer | Components, lowest rank first |
    |-------|------------|
-   | L0 base | `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`, `calendar`, `idna` |
-   | L1 values | `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `schema`, `url`; `crypto`, and its adapters `crypto-rustcrypto` and `crypto-native` |
-   | L2 engines | `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown`, `aws`, and its adapter `aws-lambda`; `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`, `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `registry`, `crawl`, `jsonld` |
-   | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-tokio`, `egress-fetch`, `egress-spin`, `egress-workers`, `egress-fastly`; `native`, what the native adapters share; `pace`; `store`, and its adapters `store-js` and `store-<backend>`, `store-fastly-kv` among them; `files`, and its adapter `files-std`; `activitypub`; `chat` |
+   | L0 base | `lines`, `glob`, `port`, `backoff`, `named`, `ip`, `cbor`, `bytes`, `calendar`, `idna`; then `secret`, `clock`, `rand`, `shown`, `units` |
+   | L1 values | `problem`; then `http`, `locale`, `xml`, `json`, `yaml`, `version`, `schedule`, `csv`, `ident`, `gitconfig`, `url`, `crypto`; then `socket`, `sse`, `schema`, `trace`, and `crypto`'s adapter `crypto-rustcrypto`; then `codegen`, and the adapters `crypto-native` and `crypto-webcrypto` |
+   | L2 engines | `slack`, `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `forge`, `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`; then `gateway`, `activitypub`, and the adapters `aws-lambda`, `llm-workers` and `llm-spin`; then `chat` |
+   | L3 edges | `egress`, `pace`, `store`, `files`; then `native`, what the native adapters share, and the adapters that use neither it nor `store-js`, the glue of the JavaScript backends, `store-js` among them; then the adapters that use one of the two, and `trace-grpc` |
    | L4 proof | `testkit`, `cassette`, `doctor` |
+
+   A rank is no choice. A component that names none of its own layer is
+   at rank 0, and any other is one rank above the highest it names there.
+   So what is at rank 0 brings nothing of its layer with it, and a rank
+   says how long the chain beneath a component is.
 
    Above the five stand Moth's three layers, its core `moth`, its feature
    crates and its hosts: a framework built over the components, which no
@@ -56,47 +63,22 @@ not bring the others with it.
    - the tools, programs made of components that a project building on
      Lunarlight runs (`check`).
 
-3. **Ten edges that are not downward are allowed, and each is listed,**
+3. **Two edges that are not downward are allowed, and each is listed,**
    in the order SPEC 2.2 numbers them:
-   - An adapter names the component it adapts, in its own layer. The
-     adapter exists to keep a runtime, or a library that does not build
-     everywhere, out of that component. The backends behind a JavaScript
-     binding name `store-js`, the glue they share; `egress-reqwest`,
-     `egress-tokio` and `store-postgres` name `native`, what the native
-     adapters share; `crypto-native` names `crypto-rustcrypto` for what
-     neither of its libraries carries out; and `crypto` names
-     `crypto-rustcrypto` as a dev-dependency, to answer its vectors. No
-     core crate names an adapter but as a dev-dependency, unless its row in
-     the table lists it.
-   - `http`, `socket`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`,
-     `schedule`, `csv`, `ident`, `gitconfig`, `schema` and `crypto` name
-     `problem`, in their own layer, behind their `problem` feature.
-   - `secret`, `clock` and `rand` may name `port`, in their own layer, to
-     write their ports: `port` names nothing, so no circle can close
-     through it.
    - Any component names `testkit` and `cassette` as dev-dependencies, and
      the fuzz harness names `testkit` as a dependency of its own. A fake of
      a port is how the crate that declares the port tests itself, a
      recording is how a flow is replayed, and a dev-dependency is not part
      of the crate it tests. `testkit` is never any other kind of
      dependency, and `cassette` as any other kind keeps to its layer.
-   - `shown` names `lines`, in its own layer, for where a line ends:
-     `lines` names nothing either.
-   - `units` names `named`, in its own layer, to find a unit by its
-     symbol: `named` names nothing either.
-   - `socket` and `sse` name `http`, in their own layer, for how a request
-     goes unanswered, a host name's grammar and a request's headers:
-     `http` names no component of its layer but `problem`, which names
-     none.
-   - `native` names `egress`, in its own layer, behind its `policy`
-     feature, to read the TLS a policy asks for and to be the policy's
-     resolver: `egress` names no adapter and nothing that names `native`.
-   - `schema` names `json` and `http`, in its own layer, to read every
-     document through `json` and to resolve a `$ref` as `http` resolves a
-     reference: neither names a component of its layer but `problem`.
-   - `codegen` names `schema`, in its own layer, to write a client's types
-     from the model `schema` reads a schema into: `schema` names `json`,
-     `http` and `problem`, none of which names `codegen`.
+   - `crypto` names `crypto-rustcrypto`, a rank above it, as a
+     dev-dependency, to answer its vectors. The adapter is built on
+     `crypto`, and cargo takes that circle from a dev-dependency alone.
+
+   An adapter names the component it adapts, so it stands a rank above
+   it. The adapter exists to keep a runtime, or a library that does not
+   build everywhere, out of that component. No core crate names an adapter
+   but as a dev-dependency, unless its row in the table lists it.
 
 4. **`problem` is always optional, and `testkit` is never shipped.** A
    dependency on `problem` sits behind a feature that is off by default. A
@@ -132,7 +114,8 @@ not bring the others with it.
    their purpose, and are held to no list.
 
 7. **The rules are a test, not a convention.** `lunarlight-arch` reads
-   `cargo metadata` and fails on any edge decisions 2 to 6 refuse. One table,
+   `cargo metadata` and fails on any edge decisions 2 to 6 refuse, and on
+   a rank that is not the one a crate's dependencies give it. One table,
    `crates/lunarlight-arch/src/table.rs`, places every crate, and a crate
    that is not in it fails too.
 
@@ -155,30 +138,39 @@ promise than "you can take this alone". Without layers, `secret` could grow
 a dependency on `http` for one helper, and every user of a secret type would
 compile an HTTP model.
 
-**Sideways edges allowed within a layer.** It lost because the engines are
-the pieces most often taken alone. If `webhook` could name `redact`, a
-Worker that only verifies signatures would ship a redactor. What two
-components of a layer share belongs in a lower layer.
+**Any edge allowed within a layer, each one listed.** A layer would have
+no order of its own, and each crate that names one of its layer would be
+an exception written beside it. It lost because a list of exceptions
+hides an order: `codegen` over `schema` over `json` over `problem` is a
+chain, and a list says so nowhere. A rank says it in one number, and the
+test computes it.
 
-**No exception for adapters: put them in a layer of their own above
-`egress`.** This would keep "lower only" free of exceptions. It lost because
+**No edge within a layer at all.** What two components of a layer share
+would always move to a lower layer. It lost because a layer is a kind of
+thing and not a height: `schema` is a value as `json` is, and it reads
+its documents through `json`. A layer for each step of such a chain would
+be a rank by another name, with a name to find for each.
+
+**Adapters in a layer of their own above `egress`.** It lost because
 `cassette` and `testkit` are above `egress` and must not be able to ship an
 adapter and bring tokio into a test tool. The adapter is part of the `egress`
-component, with the runtime split off, so it is placed there. `testkit` names
+component, with the runtime split off, so it is placed in its layer, a
+rank above it. `testkit` names
 the SQLite store as a dev-dependency only, to prove its own SQL suite.
 
 ## Consequences
 
 **A project takes one component and gets only what is below it.** `webhook`
-can bring crates of the base and values layers, and never a redactor or an
-HTTP client.
+is at rank 0 of the engines: it can bring crates of the base and values
+layers, and never a redactor or an HTTP client.
 
 **A new crate is placed before it builds.** Adding one means adding a row to
 the table, in the same commit.
 
-**Shared code moves down, not sideways.** When two engines need the same
-helper, it goes to a lower layer or is written twice. That is a cost, paid
-on purpose.
+**Shared code moves down.** When two engines need the same helper, it
+goes to a lower layer, or to a component of its own at a lower rank, as
+`slack` holds what `gateway` and `chat` both read. An engine that names
+another gains a rank, and the diagram shows it.
 
 **The conversion of an L0 error into a `Problem` lives in `problem`.**
 `problem` depends on `secret`, so `secret` cannot depend on `problem`, even
