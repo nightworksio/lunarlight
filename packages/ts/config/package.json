@@ -28,6 +28,7 @@
   "dependencies": {
     "@nightworksio/lunarlight-bytes": "workspace:^",
     "@nightworksio/lunarlight-encoding": "workspace:^",
+    "@nightworksio/lunarlight-toml": "workspace:^",
     "@nightworksio/lunarlight-yaml": "workspace:^"
   }
 }

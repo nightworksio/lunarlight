@@ -3,8 +3,8 @@
 Files other programs own, edited a value at a time with every other character
 as it was, as the Rust crate `lunarlight-config` edits them: the same values,
 the same text written and the same refusals by the same names. It needs
-nothing of Node's and only the yaml and bytes packages of its version: it runs
-in a Worker as it does in Node.
+nothing of Node's and only the toml, yaml and bytes packages of its version:
+it runs in a Worker as it does in Node.
 
 ```ts
 import {
@@ -65,9 +65,12 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
   `@Point` numbers, `@Invalid()`, and `@Variant` and `@DateTime` streams
   kept as written. A key, a section and a value are written as Qt writes
   them.
-- `Toml` reads a TOML file's structure as a TOML reader does, a table or a
-  key defined twice refused among it, and keeps the text it was read from
-  as `original`. A value is a `TomlValue`: text, an integer within 64 bits
+- `Toml` is the toml package's file, `@nightworksio/lunarlight-toml`, by
+  the names it has here. It reads a TOML file's structure as a TOML reader
+  does, a table or a key defined twice refused among it, and keeps the text
+  it was read from as `original`. It is read within these `Limits`, and
+  what it refuses is a `TomlError`, which `ConfigError.fromToml` makes a
+  `ConfigError`. A value is a `TomlValue`: text, an integer within 64 bits
   as a `bigint`, a boolean, a list of them, or a table of them, its keys
   in their order; a float, a date and a time read as none. A table is
   written as a section of its own where a header can open it, `[a.b]`, a
@@ -118,14 +121,15 @@ as `php_expression`.
   a hundred thousand by default, and hold what a YAML file is read within.
 - A `ConfigError` names its reason, `kind`, by the word every language uses:
   `too_large` or `too_many_lines` with the `limit` passed, `line_break`,
-  `key`, `path`, `no_path`, `mismatch` and `key_exists`, for a TOML path
-  that names no value, steps into a value of another kind, or adds a key a
-  table has, `marks`, `body`, `nested`, for a list within a list in an
+  `key`, `path`, `no_path`, `mismatch` and `key_exists`, for a path that
+  names no value, steps into a value of another kind, or adds a key that
+  is there, `marks`, `body`, `nested`, for a list within a list in an
   INI file, or `unclosed`, where a `.env` value would close a quote an
   earlier setting leaves open or an INI line left open would take a new
-  key, the yaml package's own kind, or for a TOML reader's refusal the
-  `TomlReason` its message says, `toml` and `duplicate_key` among them for a
-  file `Toml` refuses, or the `PhpReason` of a file `Php` refuses, `php`,
+  key, the yaml package's own kind, the toml package's own name for a TOML
+  file or an edit of one it refuses, whose `reason` is `toml`, the
+  `TomlReason` of a TOML reader's refusal among them, `toml` and
+  `duplicate_key`, or the `PhpReason` of a file `Php` refuses, `php`,
   `php_too_deep` past `PHP_MOST_DEPTH` and `php_no_array`, whose `reason`
   is `php`. It says the byte of UTF-8, `at`, the
   `line` and the `column`, in characters on the lines the format reads, where
@@ -138,12 +142,12 @@ as `php_expression`.
   a program's own settings, its span of UTF-8 bytes and its words, into
   the line, the column and the key path of the setting there, through
   headers, arrays of tables, dotted and quoted keys, arrays and inline
-  tables, as the Rust crate reads one.
+  tables, as the toml package's `TomlError.refused` reads one.
 
 A file of settings holds credentials: a `Dotenv`, an `Ini`, a `Toml`, a
 value and a file found to be the caller's keep their text in private fields,
 which no inspection or `JSON.stringify` shows. The answers are those of
-`vectors/config/`.
+`vectors/config/`, and a TOML file's those of `vectors/toml/`.
 
 ## Lunarlight
 
