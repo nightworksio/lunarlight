@@ -1,9 +1,11 @@
-// Builds `@nightworksio/lunarlight-auth`, the one package a sign-in service installs: the packages
-// of sign-in bundled with every package they depend on, their declarations, and the wasm module
-// built with `auth` with its glue, so that it needs no Rust, no checkout of Lunarlight and no other
-// package. `bindings/wasm/auth.sh` builds the module and calls this.
+// Builds one of the packages an application installs whole, `@nightworksio/lunarlight-<bundle>`:
+// the packages its entries in `bindings/wasm/<bundle>/src` name, bundled with every package they
+// depend on, their declarations, and the wasm module built for it with its glue, so that it needs
+// no Rust, no checkout of Lunarlight and no other package. `auth` is the one a sign-in service
+// installs (ADR-0015), and `web` the one that reads what the web sends an application and pushes to
+// its browsers. `bindings/wasm/bundle.sh` builds the module and calls this.
 //
-// usage: node tools/auth.ts <directory wasm-bindgen wrote> <directory to write the package to> [version]
+// usage: node tools/bundle.ts <bundle> <directory wasm-bindgen wrote> <directory to write the package to> [version]
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import {
@@ -22,9 +24,14 @@ import { build } from 'esbuild';
 import { byUnits } from '../bytes/src/index.ts';
 import { repository } from './repository.ts';
 
-const [given, written, version] = process.argv.slice(2);
-if (given === undefined || written === undefined) {
-    throw new TypeError('usage: node tools/auth.ts <directory> <directory> [version]');
+const [bundle, given, written, version] = process.argv.slice(2);
+if (
+    bundle === undefined ||
+    !/^[a-z]+$/.test(bundle) ||
+    given === undefined ||
+    written === undefined
+) {
+    throw new TypeError('usage: node tools/bundle.ts <bundle> <directory> <directory> [version]');
 }
 const built = resolve(given);
 const out = resolve(written);
@@ -34,7 +41,7 @@ const within = relative(repository, out).split(sep);
 if (within[0] === undefined || within[0] === '..' || within[0] === '') {
     throw new TypeError(`${out} is not inside the repository, under a directory of its own`);
 }
-const source = join(repository, 'bindings/wasm/auth');
+const source = join(repository, 'bindings/wasm', bundle);
 const packages = join(repository, 'packages/ts');
 /** The packages, by their name after `@nightworksio/lunarlight-`, read from their source. */
 const PACKAGE = /^@nightworksio\/lunarlight-([a-z0-9-]+)$/;
@@ -44,17 +51,18 @@ mkdirSync(out, { recursive: true });
 
 // The entries beside the glue, as they are shipped, so each imports `./engines.js` as it will.
 const stage = join(out, '.stage');
-cpSync(join(source, 'src'), join(stage, 'auth'), { recursive: true });
+const staged = join(stage, bundle);
+cpSync(join(source, 'src'), staged, { recursive: true });
 for (const file of ['engines.js', 'engines.d.ts']) {
-    cpSync(join(built, file), join(stage, 'auth', file));
+    cpSync(join(built, file), join(staged, file));
 }
 // Each is an ES module, as the package that ships them is.
-writeFileSync(join(stage, 'auth/package.json'), '{ "type": "module" }\n');
+writeFileSync(join(staged, 'package.json'), '{ "type": "module" }\n');
 
 // The code: both entries, and one chunk of what they share, with the glue and the module beside
 // them. Every package is read from its source, as its tests read it.
 await build({
-    entryPoints: [join(stage, 'auth/node.ts'), join(stage, 'auth/workers.ts')],
+    entryPoints: [join(staged, 'node.ts'), join(staged, 'workers.ts')],
     outdir: out,
     bundle: true,
     splitting: true,
@@ -97,26 +105,23 @@ writeFileSync(
             paths: { '@nightworksio/lunarlight-*': [join(packages, '*/src/index.ts')] },
         },
         include: [],
-        files: ['auth/node.ts', 'auth/workers.ts', 'auth/wasm.d.ts'].map((file) =>
-            join(stage, file),
-        ),
+        files: ['node.ts', 'workers.ts', 'wasm.d.ts'].map((file) => join(staged, file)),
     }),
 );
 execFileSync(join(packages, 'node_modules/.bin/tsc'), ['-p', config], { stdio: 'inherit' });
-// The entries' declarations, at the root of `types/`, where the manifest names them.
-const entries = join(types, relative(repository, join(stage, 'auth')));
-for (const name of ['index', 'node', 'workers']) {
-    const text = readFileSync(join(entries, `${name}.d.ts`), 'utf8');
-    writeFileSync(
-        join(types, `${name}.d.ts`),
-        text.replaceAll("'./engines.js'", "'../engines.js'"),
-    );
+// The declarations of the entries and of every file they are written in, at the root of `types/`,
+// where the manifest names the entries'.
+const entries = join(types, relative(repository, staged));
+for (const file of readdirSync(entries).filter((name) => name.endsWith('.d.ts'))) {
+    const text = readFileSync(join(entries, file), 'utf8');
+    writeFileSync(join(types, file), text.replace(/(["'])\.\/engines\.js\1/g, "'../engines.js'"));
 }
 rmSync(join(types, within[0]), { recursive: true, force: true });
 rmSync(stage, { recursive: true, force: true });
 for (const file of walk(types)) {
+    // In either quote: an entry is written as its formatter leaves it.
     const text = readFileSync(file, 'utf8').replace(
-        /(from |import\()'@nightworksio\/lunarlight-([a-z0-9-]+)'/g,
+        /(from |import\()["']@nightworksio\/lunarlight-([a-z0-9-]+)["']/g,
         (_, before: string, name: string) =>
             `${before}'${local(dirname(file), join(types, 'packages/ts', name, 'src/index.ts'))}'`,
     );
