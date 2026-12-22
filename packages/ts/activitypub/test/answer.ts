@@ -301,7 +301,7 @@ async function delivered(sort: string, input: Fields): Promise<unknown> {
         });
         return {
             outcome: answered.kind,
-            after: answered.kind === 'later' ? secondsOf(answered.after) : null,
+            retry_after: answered.kind === 'later' ? secondsOf(answered.retryAfter) : null,
             status: answered.kind === 'refused' ? answered.status : null,
         };
     }
