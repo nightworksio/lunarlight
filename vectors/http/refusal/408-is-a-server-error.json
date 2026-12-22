@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "refusal/408-is-a-server-error",
+  "input": {
+    "status": 408,
+    "headers": []
+  },
+  "expect": {
+    "ok": "server_error"
+  }
+}

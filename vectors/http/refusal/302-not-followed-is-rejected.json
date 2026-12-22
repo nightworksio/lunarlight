@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "refusal/302-not-followed-is-rejected",
+  "input": {
+    "status": 302,
+    "headers": [
+      [
+        "Location",
+        "https://login.example/"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "rejected"
+  }
+}

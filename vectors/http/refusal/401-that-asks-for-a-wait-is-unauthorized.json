@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "refusal/401-that-asks-for-a-wait-is-unauthorized",
+  "input": {
+    "status": 401,
+    "headers": [
+      [
+        "Retry-After",
+        "30"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "unauthorized"
+  }
+}

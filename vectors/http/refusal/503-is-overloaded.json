@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "refusal/503-is-overloaded",
+  "input": {
+    "status": 503,
+    "headers": [
+      [
+        "Retry-After",
+        "5"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "overloaded"
+  }
+}

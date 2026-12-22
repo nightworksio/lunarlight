@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "refusal/501-is-rejected",
+  "input": {
+    "status": 501,
+    "headers": []
+  },
+  "expect": {
+    "ok": "rejected"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "refusal/403-with-none-left-is-a-rate-limit",
+  "input": {
+    "status": 403,
+    "headers": [
+      [
+        "X-RateLimit-Remaining",
+        "0"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "rate_limited"
+  }
+}

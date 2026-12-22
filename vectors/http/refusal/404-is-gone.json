@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "refusal/404-is-gone",
+  "input": {
+    "status": 404,
+    "headers": []
+  },
+  "expect": {
+    "ok": "gone"
+  }
+}
