@@ -5,7 +5,7 @@
  * Test Suite's among them, hold both to that.
  */
 
-export { Failure } from './check.ts';
+export { Every, Failure, Unmet } from './check.ts';
 export { type Change, compare, type What } from './compare.ts';
 export { Schema } from './compile.ts';
 export { KINDS, type Kind, type Place, SchemaError } from './error.ts';

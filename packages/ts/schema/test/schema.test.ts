@@ -19,25 +19,12 @@ import {
     PATTERN,
     SCHEMAS,
     Schema,
-    SchemaError,
     WORK,
 } from '../src/index.ts';
 import { held, Index, resolved, uriOf } from '../src/found.ts';
 import { holds, taken } from '../src/keyword.ts';
 import { same } from '../src/model.ts';
-
-/** What `attempt` refuses. */
-function refusal(attempt: () => unknown): SchemaError {
-    try {
-        attempt();
-    } catch (error) {
-        if (error instanceof SchemaError) {
-            return error;
-        }
-        throw error;
-    }
-    throw new Error('nothing was refused');
-}
+import { refusal } from './refusal.ts';
 
 test("the constants are the crate's", () => {
     const table = tables('schema');

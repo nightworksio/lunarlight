@@ -4,7 +4,7 @@
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 import { type Document, JsonError, type Node, Pointer, parse } from '@nightworksio/lunarlight-json';
 
-import { checked, type Failure } from './check.ts';
+import { checked, checkedEvery, type Every, type Failure } from './check.ts';
 import { type Kind, SchemaError } from './error.ts';
 import { held, Index, type Place, type Text, textOf, uriOf } from './found.ts';
 import { TYPES } from './keyword.ts';
@@ -282,6 +282,21 @@ export class Schema {
      */
     check(text: string): Failure | undefined {
         return checked(this, text);
+    }
+
+    /**
+     * `text` read as JSON and held to the schema, within the limits it was read within: every
+     * place it is off, at most `most` of them, each with the first keyword it does not meet there.
+     *
+     * Where {@link Schema.check} answers nothing, this answers no place, and where it answers a
+     * failure, this answers one place at least. The check stops at the first place past `most`,
+     * and says that it did, so a value written to be off everywhere costs no more than `most`
+     * places.
+     *
+     * @throws {SchemaError} as {@link Schema.check} says
+     */
+    checkEvery(text: string, most: number): Every {
+        return checkedEvery(this, text, most);
     }
 
     /**

@@ -1,12 +1,23 @@
-// A value held to a schema, and the first place it is off, as the Rust crate finds it.
+// A value held to a schema, and the first place it is off or every place it is, as the Rust crate
+// finds them.
 //
 // The keywords of a schema are applied in one order, the order of `KEYWORDS`, and the members and
 // items of a value in the order they are written, so the place a value is first off is the same in
 // every language. A keyword that applies schemas to parts of the value, or to the value itself,
 // answers with the place found within them; one that counts how many of its schemas a value meets,
 // `anyOf`, `oneOf`, `not` and `contains`, answers as itself.
+//
+// Every place a value is off is found by walking it from its root, each part held to the schemas
+// that apply there, in the order a check applies them. A place is off by the first keyword it does
+// not meet of those that speak of the value itself, and a member that has to be there and is not is
+// a place of its own, so each place is named once, with one reason.
+//
+// Where a part of the value is, is held on the way down as a link to the part it is in, and written
+// as a pointer only once a place is off, the bytes written spent as work. So a value that is deep or
+// wide and meets its schema costs no pointer.
 
-import { type JsonError, parse } from '@nightworksio/lunarlight-json';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { type JsonError, Pointer, parse } from '@nightworksio/lunarlight-json';
 
 import type { Keywords, Schema } from './compile.ts';
 import { SchemaError } from './error.ts';
@@ -56,6 +67,92 @@ export class Failure {
     }
 }
 
+/**
+ * A place of a value that is off its schema: where it is in the value, as a JSON Pointer, and the
+ * keyword it does not meet there.
+ *
+ * The failure names the value by its bytes alone. The pointer is made of the value's own keys,
+ * which are whoever wrote the value's to choose and may be theirs to keep, so it is read as
+ * {@link Unmet.pointer} alone: neither `toString` nor `toJSON` writes it, and it is no property an
+ * inspector lists.
+ */
+export class Unmet {
+    readonly #pointer: string;
+    /**
+     * The keyword the place does not meet, where it is in the schema, and the bytes of the value
+     * that do not meet it: those of the object that lacks it, for a member that is not there.
+     */
+    readonly failure: Failure;
+
+    /** @internal */
+    constructor(pointer: string, failure: Failure) {
+        this.#pointer = pointer;
+        this.failure = failure;
+    }
+
+    /**
+     * The JSON Pointer of the place in the value checked, as RFC 6901 writes one: empty for the
+     * value itself, `/items/0/name` for a member within it. A member that has to be there and is
+     * not is named by the pointer it would have.
+     *
+     * It holds the value's own keys. It is what whoever sent the value is answered with, and is
+     * not for a log.
+     */
+    get pointer(): string {
+        return this.#pointer;
+    }
+
+    /** The failure alone, as {@link Failure} writes itself. */
+    toString(): string {
+        return this.failure.toString();
+    }
+
+    /** How long its pointer is, in bytes of UTF-8, and its failure: never the pointer's text. */
+    toJSON(): { readonly pointerBytes: number; readonly failure: Failure } {
+        return { pointerBytes: utf8(this.#pointer).length, failure: this.failure };
+    }
+}
+
+/**
+ * Where a part of the value is: the part it is in, and its key or its index there. Nothing where it
+ * is the value itself. A step into the value makes one link and copies nothing.
+ */
+interface Place {
+    readonly within: Place | undefined;
+    readonly step: string | number;
+}
+
+/** `place` as a JSON Pointer, from the value itself down. */
+function pointerOf(place: Place | undefined): Pointer {
+    return place === undefined ? Pointer.root() : pointerOf(place.within).child(String(place.step));
+}
+
+/** Every place a value is off its schema, up to as many as were asked for. */
+export class Every {
+    /**
+     * The places, in the order the check finds them: a value before its parts, the members a
+     * schema names in the order it names them, any other member and each item in the order the
+     * value writes them.
+     */
+    readonly places: readonly Unmet[];
+    /** Whether the value is off at a place more than were asked for, which the check stopped at. */
+    readonly cut: boolean;
+
+    /** @internal */
+    constructor(places: readonly Unmet[], cut: boolean) {
+        this.places = places;
+        this.cut = cut;
+    }
+
+    /** Whether the value meets the schema: it is off at no place. */
+    get holds(): boolean {
+        return this.places.length === 0 && !this.cut;
+    }
+}
+
+/** What a walk throws to stop at a place more than were asked for. */
+class Full extends Error {}
+
 /** Where a value was found off, before its place is written out. */
 interface Found {
     readonly id: number;
@@ -63,19 +160,18 @@ interface Found {
     readonly span: readonly [number, number];
 }
 
-/** @internal `text` held to `schema`, as {@link Schema.check} says. */
-export function checked(schema: Schema, text: string): Failure | undefined {
-    let value: Held;
+/** The value `text` is, read as JSON within the limits of `schema`. */
+function read(schema: Schema, text: string): Held {
     try {
-        value = heldOf(parse(text, schema.limits().json()).root());
+        return heldOf(parse(text, schema.limits().json()).root());
     } catch (error) {
         // Reading a text throws nothing but why it is no JSON.
         throw new SchemaError('json', { offset: (error as JsonError).at });
     }
-    const found = new Run(schema).apply(schema.entry, value, 1);
-    if (found === undefined) {
-        return undefined;
-    }
+}
+
+/** `found`, with its place in `schema` written out. */
+function failed(schema: Schema, found: Found): Failure {
     const [document, at] = schema.place(found.id);
     return new Failure(
         document,
@@ -83,6 +179,30 @@ export function checked(schema: Schema, text: string): Failure | undefined {
         found.keyword,
         found.span,
     );
+}
+
+/** @internal `text` held to `schema`, as {@link Schema.check} says. */
+export function checked(schema: Schema, text: string): Failure | undefined {
+    const found = new Run(schema, 0).apply(schema.entry, read(schema, text), 1);
+    return found === undefined ? undefined : failed(schema, found);
+}
+
+/** @internal Every place `text` is off `schema`, as {@link Schema.checkEvery} says. */
+export function checkedEvery(schema: Schema, text: string, most: number): Every {
+    const run = new Run(schema, most);
+    let cut = false;
+    try {
+        run.gather(schema.entry, read(schema, text), undefined, 1);
+    } catch (error) {
+        if (!(error instanceof Full)) {
+            throw error;
+        }
+        cut = true;
+    }
+    const places = [...run.noted()].map(
+        ([pointer, found]) => new Unmet(pointer, failed(schema, found)),
+    );
+    return new Every(places, cut);
 }
 
 /** A schema, and the value or part of a value it is applied to. */
@@ -121,13 +241,268 @@ function characters(text: string): number {
     return text.length - (text.match(/[\uDC00-\uDFFF]/g)?.length ?? 0);
 }
 
-/** One check, and the work it has done. */
+/** One check, the work it has done, and the places a walk found off so far. */
 class Run {
     readonly #schema: Schema;
+    readonly #most: number;
+    readonly #noted = new Map<string, Found>();
     #work = 0;
 
-    constructor(schema: Schema) {
+    /** A check of `schema`, whose walk names `most` places at most. */
+    constructor(schema: Schema, most: number) {
         this.#schema = schema;
+        this.#most = most;
+    }
+
+    /** The places a walk found off, each by its pointer, in the order it found them. */
+    noted(): ReadonlyMap<string, Found> {
+        return this.#noted;
+    }
+
+    /**
+     * Keeps `found` as why `place` is off, unless the place has a reason already. The pointer of
+     * the place is written here and nowhere before, and its bytes are spent as work, whether or not
+     * it is kept. Throws {@link Full} where it would be a place more than were asked for.
+     */
+    #note(place: Place | undefined, found: Found): void {
+        const pointer = pointerOf(place).toString();
+        this.#spend(utf8(pointer).length);
+        if (this.#noted.has(pointer)) {
+            return;
+        }
+        if (this.#noted.size >= this.#most) {
+            throw new Full();
+        }
+        this.#noted.set(pointer, found);
+    }
+
+    /**
+     * The schema `id` applied to `value`, which is at `place`, `depth` schemas deep: what it
+     * refers to, then the value itself, then its parts, then what `allOf` and `if` hold it to.
+     */
+    gather(id: number, value: Held, place: Place | undefined, depth: number): void {
+        this.#spend(1);
+        if (depth > this.#schema.limits().mostNesting()) {
+            throw new SchemaError('too_deep');
+        }
+        const keywords = this.#schema.compiled[id];
+        if (keywords === false) {
+            this.#note(place, off(id, 'false', value));
+            return;
+        }
+        if (keywords === undefined || keywords === true) {
+            return;
+        }
+        const deeper = depth + 1;
+        if (keywords.reference !== undefined) {
+            this.gather(keywords.reference, value, place, deeper);
+        }
+        const own = this.#own(id, keywords, value, deeper);
+        if (own !== undefined) {
+            this.#note(place, own);
+        }
+        const said = value.said;
+        if (said.kind === 'array') {
+            this.#items(keywords, said.items, place, deeper);
+        }
+        if (said.kind === 'object') {
+            this.#members(id, keywords, said, value, place, deeper);
+        }
+        for (const schema of keywords.allOf) {
+            this.gather(schema, value, place, deeper);
+        }
+        const branch = this.#branch(keywords, value, deeper);
+        if (branch !== undefined) {
+            this.gather(branch, value, place, deeper);
+        }
+    }
+
+    /**
+     * The first keyword of the schema `id` that `value` itself does not meet, of those that speak
+     * of the value and not of a part of it: `type`, `const` and `enum`, those of its kind, a
+     * number's, a string's, an array's count and `contains`, an object's count, then `anyOf`,
+     * `oneOf` and `not`, and `format` where it asserts.
+     */
+    #own(id: number, keywords: Keywords, value: Held, deeper: number): Found | undefined {
+        return (
+            this.#asserted(id, keywords, value) ??
+            this.#ownOfKind(id, keywords, value, deeper) ??
+            this.#counting(id, keywords, value, deeper) ??
+            this.#formatted(id, keywords, value)
+        );
+    }
+
+    /** The keywords of the kind of value `value` is that speak of the value itself. */
+    #ownOfKind(id: number, keywords: Keywords, value: Held, deeper: number): Found | undefined {
+        const said = value.said;
+        switch (said.kind) {
+            case 'number':
+                return numbered(id, keywords, said.number, value);
+            case 'string':
+                return this.#stringed(id, keywords, said.text, value);
+            case 'array':
+                return (
+                    this.#counted(id, keywords, said.items, value) ??
+                    this.#contained(id, keywords, said.items, value, deeper)
+                );
+            case 'object':
+                return sized(id, keywords, said.members, value);
+            case 'null':
+            case 'boolean':
+                return undefined;
+        }
+    }
+
+    /**
+     * Each item of an array at `place`, held to the schema of its place in `prefixItems`, or past
+     * them to `items`.
+     */
+    #items(
+        keywords: Keywords,
+        items: readonly Held[],
+        place: Place | undefined,
+        deeper: number,
+    ): void {
+        let at = 0;
+        for (const [schema, item] of itemsApplied(keywords, items)) {
+            this.gather(schema, item, { within: place, step: at }, deeper);
+            at += 1;
+        }
+    }
+
+    /**
+     * The members of the object `value` at `place`: those it has to have and has not, each a
+     * place of its own, then each it has, held to what applies to it, `properties`,
+     * `patternProperties`, `additionalProperties` and, for its key, `propertyNames`, and then the
+     * object to each of `dependentSchemas` whose member it has.
+     */
+    #members(
+        id: number,
+        keywords: Keywords,
+        { members, byKey }: Extract<Said, { kind: 'object' }>,
+        value: Held,
+        place: Place | undefined,
+        deeper: number,
+    ): void {
+        this.#required(id, keywords, byKey, value, place);
+        this.#dependentRequired(id, keywords, byKey, value, place);
+        this.#named(keywords, members, byKey, place, deeper);
+        this.#rest(keywords, members, place, deeper);
+        for (const [name, schema] of keywords.dependentSchemas) {
+            if (this.#member(byKey, name) !== undefined) {
+                this.gather(schema, value, place, deeper);
+            }
+        }
+    }
+
+    /** The member `name` of an object whose members are `byKey`: a lookup is one work spent. */
+    #member(byKey: ReadonlyMap<string, Held>, name: string): Held | undefined {
+        this.#spend(1);
+        return byKey.get(name);
+    }
+
+    /** Each member `required` names and the object `value` at `place` has not, a place each. */
+    #required(
+        id: number,
+        keywords: Keywords,
+        byKey: ReadonlyMap<string, Held>,
+        value: Held,
+        place: Place | undefined,
+    ): void {
+        for (const name of keywords.required) {
+            if (this.#member(byKey, name) === undefined) {
+                this.#note({ within: place, step: name }, off(id, 'required', value));
+            }
+        }
+    }
+
+    /**
+     * Each member the object `value` at `place` has not and a member it has needs, by
+     * `dependentRequired`, a place of its own.
+     */
+    #dependentRequired(
+        id: number,
+        keywords: Keywords,
+        byKey: ReadonlyMap<string, Held>,
+        value: Held,
+        place: Place | undefined,
+    ): void {
+        for (const [name, needs] of keywords.dependentRequired) {
+            if (this.#member(byKey, name) === undefined) {
+                continue;
+            }
+            for (const need of needs) {
+                if (this.#member(byKey, need) === undefined) {
+                    this.#note({ within: place, step: need }, off(id, 'dependentRequired', value));
+                }
+            }
+        }
+    }
+
+    /**
+     * Each member of the object at `place` that `properties` names, held to its schema, and then
+     * each member to the schema of every pattern of `patternProperties` that finds its key.
+     */
+    #named(
+        keywords: Keywords,
+        members: readonly Member[],
+        byKey: ReadonlyMap<string, Held>,
+        place: Place | undefined,
+        deeper: number,
+    ): void {
+        for (const [name, schema] of keywords.properties) {
+            const member = this.#member(byKey, name);
+            if (member !== undefined) {
+                this.gather(schema, member, { within: place, step: name }, deeper);
+            }
+        }
+        for (const member of members) {
+            for (const [pattern, schema] of keywords.patternProperties) {
+                if (this.#search(pattern, member.key)) {
+                    this.gather(schema, member.value, { within: place, step: member.key }, deeper);
+                }
+            }
+        }
+    }
+
+    /**
+     * `additionalProperties` over each member of the object at `place` that nothing names and no
+     * pattern meets, and `propertyNames` over each member's key, which is off at its member's place.
+     */
+    #rest(
+        keywords: Keywords,
+        members: readonly Member[],
+        place: Place | undefined,
+        deeper: number,
+    ): void {
+        const additional = keywords.additionalProperties;
+        if (additional !== undefined) {
+            for (const member of members) {
+                // Looked up among the names at once, and spent as a lookup.
+                this.#spend(1);
+                const named =
+                    keywords.named.has(member.key) ||
+                    keywords.patternProperties.some(([pattern]) =>
+                        this.#search(pattern, member.key),
+                    );
+                if (!named) {
+                    this.gather(
+                        additional,
+                        member.value,
+                        { within: place, step: member.key },
+                        deeper,
+                    );
+                }
+            }
+        }
+        let at = 0;
+        for (const [schema, key] of namesApplied(keywords, members)) {
+            const found = this.apply(schema, key, deeper);
+            if (found !== undefined) {
+                this.#note({ within: place, step: held(members, at).key }, found);
+            }
+            at += 1;
+        }
     }
 
     /** `cost` more work done, refused past the limit. */
@@ -363,13 +738,6 @@ class Run {
         value: Held,
         deeper: number,
     ): Found | undefined {
-        const length = members.length;
-        if (keywords.maxProperties !== undefined && length > keywords.maxProperties) {
-            return off(id, 'maxProperties', value);
-        }
-        if (keywords.minProperties !== undefined && length < keywords.minProperties) {
-            return off(id, 'minProperties', value);
-        }
         // Each member looked up is one work spent.
         const lookUp = (name: string): Held | undefined => {
             this.#spend(1);
@@ -377,6 +745,7 @@ class Run {
         };
         const has = (name: string): boolean => lookUp(name) !== undefined;
         return (
+            sized(id, keywords, members, value) ??
             this.#present(id, keywords, has, value) ??
             this.#firstOff(
                 deeper,
@@ -470,14 +839,22 @@ class Run {
 
     /** `if`, and the value held to `then` where it meets it and to `else` where it does not. */
     #conditioned(keywords: Keywords, value: Held, deeper: number): Found | undefined {
+        const branch = this.#branch(keywords, value, deeper);
+        return branch === undefined ? undefined : this.apply(branch, value, deeper);
+    }
+
+    /**
+     * The schema `value` is held to by `if`, where the schema has one: `then` where it meets the
+     * condition and `else` where it does not, and none where the one it would be held to is not
+     * written.
+     */
+    #branch(keywords: Keywords, value: Held, deeper: number): number | undefined {
         if (keywords.when === undefined) {
             return undefined;
         }
-        const branch =
-            this.apply(keywords.when, value, deeper) === undefined
-                ? keywords.whenMet
-                : keywords.otherwise;
-        return branch === undefined ? undefined : this.apply(branch, value, deeper);
+        return this.apply(keywords.when, value, deeper) === undefined
+            ? keywords.whenMet
+            : keywords.otherwise;
     }
 }
 
@@ -548,6 +925,23 @@ function* dependentApplied(
             yield [schema, value];
         }
     }
+}
+
+/** How many members an object has. */
+function sized(
+    id: number,
+    keywords: Keywords,
+    members: readonly Member[],
+    value: Held,
+): Found | undefined {
+    const length = members.length;
+    if (keywords.maxProperties !== undefined && length > keywords.maxProperties) {
+        return off(id, 'maxProperties', value);
+    }
+    if (keywords.minProperties !== undefined && length < keywords.minProperties) {
+        return off(id, 'minProperties', value);
+    }
+    return undefined;
 }
 
 /** The keywords of a number. */

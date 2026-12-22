@@ -312,8 +312,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // A schema read, checked against and read into types: the index of every schema and the names
     // it is reached by, each keyword read, the checker with its decimals, the linear-time pattern
     // machine with its reader and classes, the model of types and its comparison. JSON, the pointer
-    // and the reference's resolution are `json`'s and `http`'s.
-    schema: 13_600,
+    // and the reference's resolution are `json`'s and `http`'s. Raised for the walk that finds every
+    // place a value is off: each place linked to the one it is in and written as a pointer once it
+    // is off, the work of each spent, and the count of places it stops past.
+    schema: 13_900,
     // The formats asserted where a caller asks: IDNA's tables, near 14,100 of it, as `idna` writes
     // them for every character a label may hold under IDNA2008 or once UTS #46 has mapped it,
     // Punycode, the grammars of dates, mailboxes, references and templates, and the pattern machine

@@ -64,6 +64,10 @@ schema.assertsFormats(); // true
   value. Numbers are decimals as they are written, so `0.3` is a multiple of
   `0.1` and `1e400` is greater than every double, and a length counts
   characters.
+- `checkEvery` answers every place it is off, up to a count the caller
+  gives: each an `Unmet`, the JSON Pointer of the place in the value and
+  its first `Failure` there. A member that has to be there and is not is
+  a place of its own.
 - `Limits` bound each document's bytes and depth, the documents, the
   schemas, a pattern's instructions, how deep a check nests and the work it
   does.

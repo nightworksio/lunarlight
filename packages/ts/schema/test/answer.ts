@@ -7,6 +7,7 @@ import { assertingFormats } from '../src/formats.ts';
 import {
     compare,
     type Constant,
+    type Failure,
     Limits,
     type Model,
     Schema,
@@ -35,14 +36,26 @@ export function answer(input: Fields): unknown {
             ]);
             const schema = formats === true ? assertingFormats(read(reading)) : read(reading);
             const failure = schema.check(text(value));
-            return failure === undefined
-                ? null
-                : {
-                      keyword: failure.keyword,
-                      document: failure.document,
-                      at: failure.at,
-                      span: [...failure.span],
-                  };
+            return failure === undefined ? null : failed(failure);
+        }
+        case 'every': {
+            const { value, formats, most, ...reading } = fields(rest, [
+                'documents',
+                'entry',
+                'limits',
+                'value',
+                'formats',
+                'most',
+            ]);
+            const schema = formats === true ? assertingFormats(read(reading)) : read(reading);
+            const every = schema.checkEvery(text(value), number(most));
+            return {
+                places: every.places.map((unmet) => ({
+                    pointer: unmet.pointer,
+                    ...failed(unmet.failure),
+                })),
+                cut: every.cut,
+            };
         }
         case 'format': {
             const read = fields(rest, ['format', 'texts']);
@@ -69,6 +82,16 @@ export function answer(input: Fields): unknown {
         default:
             throw new Error(`no kind of case ${String(kind)}`);
     }
+}
+
+/** A failure as a vector writes one. */
+function failed(failure: Failure): Readonly<Record<string, unknown>> {
+    return {
+        keyword: failure.keyword,
+        document: failure.document,
+        at: failure.at,
+        span: [...failure.span],
+    };
 }
 
 /**
