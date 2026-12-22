@@ -6,8 +6,8 @@
 //! Every client of a service keeps these beside its own reasons, and a
 //! caller reads them the same way whichever client it has: `status()`,
 //! `code()`, `retry_after()`, `said()` and `unanswered_by()`. So a client's
-//! error holds one [`Answered`] and answers each from it, and keeps for
-//! itself only what is its own: its kinds, its vendor, a place in a
+//! error holds one [`ServiceAnswer`] and answers each from it, and keeps
+//! for itself only what is its own: its kinds, its vendor, a place in a
 //! schema.
 //!
 //! How the parts are read from an answer is each client's: one service
@@ -36,7 +36,7 @@ use crate::error::HttpError;
 /// Its `Debug` shows every part, and none of them can hold a credential:
 /// each text was withheld as it was made.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Answered {
+pub struct ServiceAnswer {
     status: Option<u16>,
     retry_after: Option<Duration>,
     rest: Option<Box<Rest>>,
@@ -54,7 +54,7 @@ struct Rest {
     call: Option<CallError>,
 }
 
-impl Answered {
+impl ServiceAnswer {
     /// Nothing answered and nothing failed to: the error is the request's
     /// own, refused before it was sent or for what a success held.
     pub const NONE: Self = Self {
@@ -161,6 +161,18 @@ impl Answered {
         TooLong::most_of(self.too_long())
     }
 
+    /// What a message says of the limit after its own sentence, as
+    /// [`TooLong::clause`] words it: nothing where the answer was not too
+    /// long, or was read within no limit.
+    ///
+    /// A client's message for an answer too long ends with it, whatever the
+    /// answer holds, so no client asks first whether there is a limit to
+    /// name.
+    #[must_use]
+    pub fn clause(&self) -> impl std::fmt::Display {
+        self.too_long().unwrap_or(TooLong::new(usize::MAX)).clause()
+    }
+
     /// The client's account of why nothing answered, where nothing did.
     #[must_use]
     pub fn unanswered_by(&self) -> Option<&HttpError> {
@@ -189,11 +201,11 @@ impl Answered {
 /// the kind of its own error.
 ///
 /// The refusal itself is kept whole beside them and is the answer's
-/// [`source`](Answered::source), so the error that holds the answer names
-/// the call's refusal as its cause. It is kept behind the answer's
+/// [`source`](ServiceAnswer::source), so the error that holds the answer
+/// names the call's refusal as its cause. It is kept behind the answer's
 /// pointer: the answer is no wider for it, and an answer made from a
 /// refusal is equal only to another made from an equal one.
-impl From<CallError> for Answered {
+impl From<CallError> for ServiceAnswer {
     fn from(call: CallError) -> Self {
         let answered = Self::of(call.status()).saying(call.said().cloned());
         let answered = match call.too_long() {
@@ -204,9 +216,9 @@ impl From<CallError> for Answered {
     }
 }
 
-/// Nothing answered: the client's error, as [`Answered::unanswered`] keeps
-/// it.
-impl From<HttpError> for Answered {
+/// Nothing answered: the client's error, as [`ServiceAnswer::unanswered`]
+/// keeps it.
+impl From<HttpError> for ServiceAnswer {
     fn from(error: HttpError) -> Self {
         Self::unanswered(error)
     }
@@ -214,7 +226,7 @@ impl From<HttpError> for Answered {
 
 /// An answer longer than was read, of whatever status, named by the limit
 /// that held.
-impl From<TooLong> for Answered {
+impl From<TooLong> for ServiceAnswer {
     fn from(long: TooLong) -> Self {
         Self::NONE.cut(long)
     }
