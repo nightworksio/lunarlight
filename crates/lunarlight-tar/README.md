@@ -39,6 +39,9 @@ So an archive is read here whole, before anything is done with it:
   blocks: one cut short, in a header, in a file or between two
   entries, is refused as that and not read as the smaller archive it
   looks like.
+- `write()` writes entries as a ustar archive, the same bytes for the
+  same entries, which `read` reads as them again: for a program that
+  packs what it made, and for a test that needs an archive.
 - `Limits` bound how many entries an archive holds, how many bytes
   one holds and all hold together, and how long and how deep a path
   is, each refused by a kind of its own and before the bytes it speaks

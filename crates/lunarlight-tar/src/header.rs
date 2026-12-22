@@ -3,6 +3,7 @@
 
 use std::borrow::Cow;
 
+use crate::entry::MODE;
 use crate::{EntryKind, Kind};
 
 /// How many bytes a block is: a header is one, and what an entry holds is
@@ -13,7 +14,7 @@ pub(crate) const BLOCK: usize = 512;
 const CHECKSUM: (usize, usize) = (148, 8);
 
 /// What a header written by POSIX's `ustar` says it is, with its version.
-const USTAR: &[u8] = b"ustar\x0000";
+pub(crate) const USTAR: &[u8] = b"ustar\x0000";
 
 /// What a header written by GNU tar says it is.
 const GNU: &[u8] = b"ustar  \0";
@@ -181,7 +182,7 @@ pub(crate) fn read(block: &[u8]) -> Result<Header<'_>, Kind> {
         prefix,
         // The bits above the twelve of a mode say what the entry is, which
         // its type says already. Twelve bits are a `u32` on any machine.
-        mode: u32::try_from(mode & 0o7777).unwrap_or_default(),
+        mode: u32::try_from(mode & u64::from(MODE)).unwrap_or_default(),
         size: size(field(block, 124, 12)).ok_or(Kind::Header)?,
     })
 }

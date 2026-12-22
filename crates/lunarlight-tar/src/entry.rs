@@ -2,6 +2,12 @@
 
 use std::fmt;
 
+use crate::{Kind, Limits};
+
+/// The bits of a mode an entry keeps: its permissions, and the set-user,
+/// set-group and sticky bits.
+pub(crate) const MODE: u32 = 0o7777;
+
 /// What an entry of an archive is.
 ///
 /// A link, a device and a pipe are told as what they are and nothing more:
@@ -80,6 +86,22 @@ pub struct Entry<'a> {
 }
 
 impl<'a> Entry<'a> {
+    /// A file at `path` that holds `bytes`, for an archive that is
+    /// written. Of `mode` its lowest twelve bits are kept.
+    ///
+    /// # Errors
+    ///
+    /// Where `path` is not one an entry has, by the [`Kind`] an archive
+    /// that names it is refused by.
+    pub fn file(path: &str, mode: u32, bytes: &'a [u8]) -> Result<Self, Kind> {
+        Ok(Self {
+            bytes,
+            // A slice holds no more bytes than a `u64` counts.
+            size: u64::try_from(bytes.len()).unwrap_or(u64::MAX),
+            ..Entry::of(path, EntryKind::File, mode)?
+        })
+    }
+
     /// Its path, below the directory the archive is unpacked into.
     #[must_use]
     pub fn path(&self) -> &str {
@@ -112,6 +134,33 @@ impl<'a> Entry<'a> {
     #[must_use]
     pub const fn bytes(&self) -> &'a [u8] {
         self.bytes
+    }
+}
+
+impl Entry<'static> {
+    /// An entry of `kind` at `path` that holds nothing, for an archive
+    /// that is written: a directory, a link, a device, a pipe or an empty
+    /// file. Of `mode` its lowest twelve bits are kept.
+    ///
+    /// A link is written with no target, as none is read: this crate
+    /// tells a link and never where it points.
+    ///
+    /// # Errors
+    ///
+    /// Where `path` is not one an entry has, by the [`Kind`] an archive
+    /// that names it is refused by.
+    pub fn of(path: &str, kind: EntryKind, mode: u32) -> Result<Self, Kind> {
+        // A path that is written is as long and as deep as it is: the
+        // limits are a reader's.
+        let any = Limits::new().path_bytes(usize::MAX).depth(usize::MAX);
+        let path = crate::path::read(path.as_bytes(), any)?.ok_or(Kind::EmptyPath)?;
+        Ok(Self {
+            path,
+            kind,
+            mode: mode & MODE,
+            bytes: &[],
+            size: 0,
+        })
     }
 }
 
