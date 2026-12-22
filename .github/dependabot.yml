@@ -1,6 +1,8 @@
 # In every ecosystem a release waits seven days before it is offered, so a
 # revision pulled shortly after publication is one somebody else has already
-# run. Security updates are never held by a cooldown.
+# run. Security updates are never held by a cooldown. Dependabot holds the
+# wait for the packages a manifest names; ci.yml's package-age job holds it
+# for every version any change adds to a lockfile (package-age.py).
 #
 # Every update is made against main, the default branch, where a batch is
 # pushed and the gate runs.

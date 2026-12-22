@@ -643,6 +643,29 @@ class Program(unittest.TestCase):
         self.assertIsNone(age.git("show", "HEAD:absent"))
 
 
+class Job(unittest.TestCase):
+    def setUp(self):
+        text = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.jobs = dict(re.findall(r"(?m)^  ([\w-]+):\n((?:    .*\n|\n)*)", text.split("\njobs:\n", 1)[1]))
+
+    def test_ci_checks_a_pull_request_against_what_it_is_merged_with_and_a_push_against_its_green_base(self):
+        job = self.jobs["package-age"]
+        self.assertIn("    needs: bases\n", job)
+        self.assertIn("    if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}\n", job)
+        self.assertIn("          ref: ${{ github.sha }}\n          fetch-depth: 0\n", job)
+        self.assertIn("          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || "
+                      "needs.bases.outputs.age }}\n"
+                      '        run: .github/scripts/package-age.py "$BASE"\n', job)
+
+    def test_the_green_base_is_that_of_the_job_s_own_name(self):
+        bases = self.jobs["bases"]
+        self.assertIn("      age: ${{ steps.bases.outputs.age }}\n", bases)
+        self.assertRegex(bases, r'(?m)^          for tier in .* "age=package-age"; do$')
+
+    def test_the_script_is_a_program(self):
+        self.assertTrue(os.access(HERE / "package-age.py", os.X_OK))
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def answer(self) -> None:
         length = int(self.headers.get("Content-Length") or 0)

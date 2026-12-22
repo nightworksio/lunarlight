@@ -1,6 +1,7 @@
 # The gate: formatting, clippy, every fuzz target built, the suite with the
 # architecture tests, line coverage, the oldest supported toolchain, the
-# wasm32 builds of every core crate, the dependency audits, the shared
+# wasm32 builds of every core crate, the dependency audits, the age of each
+# release a lockfile gains, the shared
 # vectors, spelling, links, Markdown, the line cap, the sign-offs, the scripts and the workflows
 # themselves, the adapters against their real backends and runtimes, the
 # TypeScript packages, the Go module, the Fastly workspaces, the C ABI's
@@ -73,6 +74,7 @@ jobs:
       standalone: ${{ steps.bases.outputs.standalone }}
       commits: ${{ steps.bases.outputs.commits }}
       ts: ${{ steps.bases.outputs.ts }}
+      age: ${{ steps.bases.outputs.age }}
       landed: ${{ steps.landed.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,7 +93,7 @@ jobs:
           set -euo pipefail
           # Every workspace's job of mutants under standalone/ is held to
           # the last push where all of them passed.
-          for tier in "standalone=standalone-mutants .+" "commits=commits" "ts=ts"; do
+          for tier in "standalone=standalone-mutants .+" "commits=commits" "ts=ts" "age=package-age"; do
             base="$BASE"
             # Whether a commit builds cannot change, so the commits a run
             # found broken are not asked again (green-base.sh, ANSWERED).
@@ -837,6 +839,30 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/signed-off.sh
 
+  # No lockfile takes a release in the seven days it waits (package-age.py):
+  # each version the change adds to a lockfile is asked of its registry,
+  # whoever wrote the change, since Dependabot holds the wait for what a
+  # manifest names and not for what that pulls in. A pull request is held
+  # against the commit GitHub merged it with, the first parent of the commit
+  # the run checks, and a push against the last push where this job passed,
+  # so a young version is asked again until it has aged or is gone. A change
+  # to no lockfile asks nothing and passes in seconds. A nightly run and one
+  # started by hand bring no change, and skip it.
+  package-age:
+    needs: bases
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || needs.bases.outputs.age }}
+        run: .github/scripts/package-age.py "$BASE"
+
   # The scripts' tests, the reading half of pins.py among them, and the flags
   # the scripts pass to cargo-mutants and cargo-hack, asked of the pinned
   # tools without building anything (flags.py). `just scripts` and `just
@@ -878,7 +904,7 @@ jobs:
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.
   report:
-    needs: [bases, clippy, reach, commits, rust, adapters, ts, temporal, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, go, alone, unused, links, markdown, lines, signed-off, scripts, auth]
+    needs: [bases, clippy, reach, commits, rust, adapters, ts, temporal, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, go, alone, unused, links, markdown, lines, signed-off, package-age, scripts, auth]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

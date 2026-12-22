@@ -20,7 +20,7 @@ GATED = ("ci", "adapters", "php", "python")
 # The jobs of ci.yml that run whatever a change reaches: they read the whole
 # tree in a minute, or say what the others follow.
 ALWAYS = {"bases", "reach", "commits", "rust", "bench", "unused", "links", "markdown", "lines", "signed-off",
-          "scripts", "report", "adapters"}
+          "package-age", "scripts", "report", "adapters"}
 CORE = {"lunarlight-glob"}
 HOSTS = {"lunarlight-moth-tokio", "lunarlight-moth-fastly"}
 
