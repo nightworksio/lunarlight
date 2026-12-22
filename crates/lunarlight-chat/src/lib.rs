@@ -1,4 +1,4 @@
-//! Layer 3, edges: a post to a chat, written as the request each vendor
+//! Layer 2, engines: a post to a chat, written as the request each vendor
 //! takes within its limits, and the vendor's answer read.
 //!
 //! An application that tells a team something posts the same thing to
