@@ -561,7 +561,7 @@ jobs:
     needs: reach
     if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'rust') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       # What a pull request reaches, or nothing for the whole workspace.
       PACKAGES: ${{ needs.reach.outputs.packages }}
@@ -579,12 +579,16 @@ jobs:
             exit 1
           fi
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      # The registry alone. What another toolchain built is of no use to
+      # this one, so a target directory kept for it would be this job's
+      # alone: 1.4 GB of the 10 the repository's caches share, for one job,
+      # which builds the workspace from nothing in some fourteen minutes.
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          also: Cargo.toml
+          kind: mutants
+          target: ""
       - run: .github/scripts/over.sh cargo check --workspace --all-targets --locked
       - run: .github/scripts/over.sh cargo test --workspace --all-features --locked
-      - *save
 
   # Every core crate builds for wasm32-unknown-unknown and wasm32-wasip2,
   # without a warning (SPEC 2.1, principle 2). The script asks

@@ -124,6 +124,7 @@ class Kinds(unittest.TestCase):
         the job restores the registry the mutants' shards save."""
         found = {(workflow, job): inputs for workflow, job, inputs, _ in caches()}
         alone = ["bench", "standalone-mutants", "scripts"]
+        alone.append("msrv")
         for job in alone:
             with self.subTest(job=job):
                 self.assertEqual((found[("ci.yml", job)]["kind"], found[("ci.yml", job)]["target"]), ("mutants", '""'))
