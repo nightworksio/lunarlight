@@ -712,6 +712,16 @@ whose work is another service's requests and answers; the others are in
   flow's branch makes it, is the branch there where a second read finds
   it, and the refusal where it does not: GitHub may read a branch just
   made as not there. `vectors/forge/flow/`, `request/`.
+- `commit_files_from` writes a change as `commit_files` does, on the
+  commit the caller read the branch at. GitHub may answer a read of a
+  branch with the head it had before a write it has just taken, and a
+  commit of several files started from that answer is refused.
+- So where the caller names the head, GitHub's commit of several files
+  reads that commit for its tree (`GET /git/commits/{sha}`), compares
+  each file at it, and moves the branch on only where it is still at it.
+  A branch that moved on is `conflict`, a head that is not there
+  `missing`. Every other write compares in the commit itself, and is
+  written as `commit_files` writes it. `vectors/forge/flow/`, `request/`.
 - `write_files` writes a set of files onto a branch. Each path is read with
   its revision, at most `MOST_WRITTEN` of them, one request a file, as the
   GraphQL read of many files answers text alone. A branch that is empty,
