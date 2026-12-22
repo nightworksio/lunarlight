@@ -78,6 +78,7 @@ impl<K, V: PartialEq> Judge<K, V, V> for Equal {
 
 /// How two sides disagree about a key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ConflictKind {
     /// The base holds the key, and each side changed it to another value.
     BothEdited,
