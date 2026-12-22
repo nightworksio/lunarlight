@@ -23,10 +23,8 @@ problem = ["dep:lunarlight-problem"]
 # Argon2id, behind `password`, with the memory it fills zeroed when it is
 # freed.
 argon2 = { workspace = true, optional = true }
-# A digest of parts written in lower-case hexadecimal.
-base16ct.workspace = true
-# How a PEM body and a JWK's members are written, and the salt and the hash
-# of each form of a password's hash.
+# bcrypt's own base64, which is no other writer's: another alphabet,
+# without padding.
 base64.workspace = true
 # The cipher bcrypt sets up and encrypts with, behind `password`.
 blowfish = { workspace = true, optional = true }
@@ -41,6 +39,10 @@ lunarlight-bytes.workspace = true
 # A passkey's public key, which is a `COSE_Key` in CTAP2's canonical CBOR.
 lunarlight-cbor.workspace = true
 lunarlight-clock.workspace = true
+# Base64 and hexadecimal, each written in one spelling and read back as
+# strictly: how a PEM body, a JWK's members, a digest and the salt and the
+# hash of a password are written, and what it hands on.
+lunarlight-encoding.workspace = true
 # The grammar a name a certificate is made out to in DNS is held to, which
 # every component holds a host's name to.
 lunarlight-idna.workspace = true

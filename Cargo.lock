@@ -2088,7 +2088,6 @@ name = "lunarlight-crypto"
 version = "0.0.0"
 dependencies = [
  "argon2",
- "base16ct",
  "base64 0.23.1",
  "blowfish",
  "hmac",
@@ -2097,6 +2096,7 @@ dependencies = [
  "lunarlight-cbor",
  "lunarlight-clock",
  "lunarlight-crypto-rustcrypto",
+ "lunarlight-encoding",
  "lunarlight-idna",
  "lunarlight-named",
  "lunarlight-port",

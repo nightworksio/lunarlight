@@ -57,8 +57,11 @@ use std::fmt;
 
 use base64::Engine as _;
 use base64::alphabet;
-use base64::engine::general_purpose::{GeneralPurpose, NO_PAD, STANDARD};
+use base64::engine::general_purpose::{GeneralPurpose, NO_PAD};
+use lunarlight_encoding::{decode_base64_unpadded, encode_base64_unpadded};
 use lunarlight_secret::Secret;
+
+use crate::encoding::{decode_base64, encode_base64};
 
 #[cfg(feature = "password")]
 mod derive;
@@ -120,10 +123,6 @@ const ARGON2_VERSION: u32 = 19;
 
 /// What a Qt hash is written in.
 const QT_OPEN: &str = "@ByteArray(";
-
-/// The base64 of the PHC string format: the standard alphabet without
-/// padding, read in the one spelling an encoder writes.
-const PHC: GeneralPurpose = GeneralPurpose::new(&alphabet::STANDARD, NO_PAD);
 
 /// bcrypt's own base64: another alphabet, without padding.
 const BCRYPT: GeneralPurpose = GeneralPurpose::new(&alphabet::BCRYPT, NO_PAD);
@@ -557,8 +556,8 @@ impl PasswordHash {
                 lanes,
             } => format!(
                 "$argon2id$v={ARGON2_VERSION}$m={memory},t={passes},p={lanes}${}${}",
-                PHC.encode(salt),
-                PHC.encode(hash)
+                encode_base64_unpadded(salt),
+                encode_base64_unpadded(hash)
             ),
             Hashing::Bcrypt { cost } => format!(
                 "$2{}${cost:02}${}{}",
@@ -567,11 +566,7 @@ impl PasswordHash {
                 BCRYPT.encode(hash)
             ),
             Hashing::QtPbkdf2Sha512 { .. } => {
-                format!(
-                    "{QT_OPEN}{}:{})",
-                    STANDARD.encode(salt),
-                    STANDARD.encode(hash)
-                )
+                format!("{QT_OPEN}{}:{})", encode_base64(salt), encode_base64(hash))
             }
         })
     }
@@ -644,8 +639,8 @@ fn argon2_read(rest: &str) -> Result<PasswordHash, PasswordError> {
             lanes,
         },
         letter: 'b',
-        salt: PHC.decode(salt).map_err(|_| PasswordError::Malformed)?,
-        hash: Secret::new(PHC.decode(hash).map_err(|_| PasswordError::Malformed)?),
+        salt: decode_base64_unpadded(salt).ok_or(PasswordError::Malformed)?,
+        hash: Secret::new(decode_base64_unpadded(hash).ok_or(PasswordError::Malformed)?),
     })
 }
 
@@ -697,14 +692,8 @@ fn qt_read(rest: &str, iterations: u32) -> Result<PasswordHash, PasswordError> {
     Ok(PasswordHash {
         hashing: Hashing::QtPbkdf2Sha512 { iterations },
         letter: 'b',
-        salt: STANDARD
-            .decode(salt)
-            .map_err(|_| PasswordError::Malformed)?,
-        hash: Secret::new(
-            STANDARD
-                .decode(hash)
-                .map_err(|_| PasswordError::Malformed)?,
-        ),
+        salt: decode_base64(salt).ok_or(PasswordError::Malformed)?,
+        hash: Secret::new(decode_base64(hash).ok_or(PasswordError::Malformed)?),
     })
 }
 

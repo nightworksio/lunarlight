@@ -41,13 +41,12 @@
 
 use std::fmt;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
 use crate::algorithm::Algorithm;
 use crate::base64url::{decode_base64url, encode_base64url};
+use crate::encoding::decode_base64;
 use crate::error::CryptoError;
 use crate::jwk::{Jwk, JwkSet, read_json};
 use crate::port::{Signer, Verifier};
@@ -386,7 +385,7 @@ impl<'a> Compact<'a> {
         listed
             .iter()
             .map(|written| {
-                let der = written.as_str().and_then(|text| STANDARD.decode(text).ok());
+                let der = written.as_str().and_then(decode_base64);
                 der.and_then(|der| Certificate::read(&der).ok())
                     .ok_or(JwsError::Malformed)
             })

@@ -199,7 +199,7 @@ impl Digest {
     /// The digest as 64 lower-case hexadecimal digits.
     #[must_use]
     pub fn hex(&self) -> String {
-        base16ct::lower::encode_string(&self.0)
+        crate::encoding::encode_hex(&self.0)
     }
 
     /// The first 16 bytes of the digest as 32 lower-case hexadecimal
@@ -207,7 +207,7 @@ impl Digest {
     #[must_use]
     pub fn half_hex(&self) -> String {
         let (half, _) = self.0.split_at(DIGEST_LENGTH / 2);
-        base16ct::lower::encode_string(half)
+        crate::encoding::encode_hex(half)
     }
 }
 

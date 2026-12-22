@@ -19,8 +19,7 @@
 
 use std::fmt;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::{decode_base64_into, encode_base64_onto};
 use lunarlight_secret::Secret;
 use zeroize::Zeroizing;
 
@@ -233,7 +232,7 @@ pub(crate) fn armour_held(der: &[u8], label: &str) -> Zeroizing<String> {
         out.push('\n');
         if at == 0 {
             for chunk in der.chunks(LINE) {
-                STANDARD.encode_string(chunk, &mut out);
+                encode_base64_onto(chunk, &mut out);
                 out.push('\n');
             }
         }
@@ -284,9 +283,8 @@ fn decoded(inner: &str) -> Option<Zeroizing<Vec<u8>>> {
         *quad.get_mut(held)? = byte;
         held = held.saturating_add(1);
         if held == quad.len() {
-            let decoded = STANDARD
-                .decode_slice(quad.as_slice(), bytes.as_mut_slice())
-                .ok()?;
+            let group = std::str::from_utf8(quad.as_slice()).ok()?;
+            let decoded = decode_base64_into(group, bytes.as_mut_slice())?;
             der.extend_from_slice(bytes.get(..decoded)?);
             padded = decoded < bytes.len();
             held = 0;
