@@ -20,8 +20,9 @@
  * @module
  */
 
-import { upper, uuidBytes } from '@nightworksio/lunarlight-bytes';
+import { upper } from '@nightworksio/lunarlight-bytes';
 import { daysIn } from '@nightworksio/lunarlight-calendar';
+import { uuidBytes } from '@nightworksio/lunarlight-http';
 import { Limits, Pointer } from '@nightworksio/lunarlight-json';
 
 import type { Schema } from './compile.ts';
