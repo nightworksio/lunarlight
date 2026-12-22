@@ -202,4 +202,40 @@ except ClientError as error:
 else:
     raise AssertionError("an answer of 404 was taken")
 
+listing = Fake(
+    [
+        (200, b'[{"text": "a"}, {"text": "b"}]'),
+        (200, b"[]"),
+        (200, b'{"text": "a"}'),
+        (200, b'[{"text": "a"}, {"text": 3}]'),
+        (200, b'[{"text": "kept"}]'),
+        (202, b""),
+    ]
+)
+listed = Client(listing, "s3cret")
+notes = listed.list_notes()
+assert notes == [types.Note(text="a"), types.Note(text="b")], notes
+assert listing.sent[0][:2] == ("GET", "/notebook"), listing.sent[0]
+assert listing.sent[0][2]["accept"] == "application/json", listing.sent[0]
+assert listed.list_notes() == []
+for what in ("one note", "a list that holds what is no note"):
+    try:
+        listed.list_notes()
+    except ClientError as error:
+        assert str(error) == "the answer is not of its type", error
+    else:
+        raise AssertionError(f"{what} was read as a list of notes")
+status, kept = listed.replace_notes(body=[types.NewNote(text="x"), types.NewNote(text="y")])
+assert listing.sent[4][:2] == ("PUT", "/notebook"), listing.sent[4]
+assert json.loads(listing.sent[4][3]) == [{"text": "x"}, {"text": "y"}], listing.sent[4]
+assert status == 200 and kept == [types.Note(text="kept")], kept
+assert listed.replace_notes(body=[]) == (202, None)
+assert listing.sent[5][3] == b"[]", listing.sent[5]
+
+picturing = Fake([(200, b"\x89PNG", {"content-type": "image/png"})])
+picture = Client(picturing, "s3cret").show_picture("n 1")
+assert picture == Download(None, "image/png", b"\x89PNG"), picture
+assert picturing.sent[0][:2] == ("GET", "/notes/n%201/picture"), picturing.sent[0]
+assert picturing.sent[0][2] == {"accept": "image/png", "x-token": "s3cret"}, picturing.sent[0]
+
 print("it conforms")

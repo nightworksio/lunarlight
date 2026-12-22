@@ -181,4 +181,41 @@ assert.deepEqual(
 );
 await assert.rejects(client.exportNote("n"), (error) => error instanceof ClientError && error.status === 404);
 
+answers.push(
+  [200, '[{"text": "a"}, {"text": "b"}]'],
+  [200, "[]"],
+  [200, '{"text": "a"}'],
+  [200, '[{"text": "a"}, {"text": 3}]'],
+  [200, '[{"text": "kept"}]'],
+  [202, ""],
+);
+assert.deepEqual(await client.listNotes(), [{ text: "a" }, { text: "b" }]);
+assert.deepEqual(sent.at(-1).slice(0, 3), [
+  "GET",
+  "https://service.test/notebook",
+  { accept: "application/json", "x-token": "s3cret" },
+]);
+assert.deepEqual(await client.listNotes(), []);
+// One note, and a list that holds what is no note, are no list of notes.
+for (let at = 0; at < 2; at += 1) {
+  await assert.rejects(client.listNotes(), unfit);
+}
+assert.deepEqual(await client.replaceNotes([{ text: "x" }, { text: "y" }]), { status: 200, body: [{ text: "kept" }] });
+assert.deepEqual(sent.at(-1).slice(0, 2), ["PUT", "https://service.test/notebook"]);
+assert.deepEqual(JSON.parse(sent.at(-1)[3]), [{ text: "x" }, { text: "y" }]);
+assert.deepEqual(await client.replaceNotes([]), { status: 202 });
+assert.equal(sent.at(-1)[3], "[]");
+
+answers.push([200, "PNG", { "content-type": "image/png" }]);
+const picture = await client.showPicture("n 1");
+assert.deepEqual(
+  [picture.name, picture.contentType, new TextDecoder().decode(picture.bytes)],
+  [undefined, "image/png", "PNG"],
+);
+assert.deepEqual(sent.at(-1).slice(0, 3), [
+  "GET",
+  "https://service.test/notes/n%201/picture",
+  { accept: "image/png", "x-token": "s3cret" },
+]);
+
 console.log("it conforms");

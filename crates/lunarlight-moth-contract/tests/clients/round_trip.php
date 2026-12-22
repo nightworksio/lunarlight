@@ -239,4 +239,48 @@ try {
     holds($error->status === 404, "the error of 404 said {$error->status}");
 }
 
+$listing = new Fake([
+    [200, '[{"text": "a"}, {"text": "b"}]'],
+    [200, '[]'],
+    [200, '{"text": "a"}'],
+    [200, '[{"text": "a"}, {"text": 3}]'],
+    [200, '[{"text": "kept"}]'],
+    [202, ''],
+]);
+$listed = new Client($listing, 's3cret');
+holds($listed->listNotes() == [new Note('a'), new Note('b')], 'the list of notes was not read as its type');
+holds(array_slice($listing->sent[0], 0, 2) === ['GET', '/notebook'], 'the list was asked for at ' . $listing->sent[0][1]);
+holds($listing->sent[0][2]['accept'] === 'application/json', 'the list was asked for as another media type');
+holds($listed->listNotes() === [], 'a list of no notes was not read as one');
+foreach (['one note', 'a list that holds what is no note'] as $what) {
+    try {
+        $listed->listNotes();
+        throw new RuntimeException("{$what} was read as a list of notes");
+    } catch (ClientError $error) {
+        holds($error->getMessage() === 'the answer is not of its type', $error->getMessage());
+    }
+}
+$replaced = $listed->replaceNotes([new NewNote('x'), new NewNote('y')]);
+holds(array_slice($listing->sent[4], 0, 2) === ['PUT', '/notebook'], 'the list was sent to ' . $listing->sent[4][1]);
+holds($listing->sent[4][3] === '[{"text":"x"},{"text":"y"}]', 'the list was sent as ' . $listing->sent[4][3]);
+holds($replaced['status'] === 200 && $replaced['body'] == [new Note('kept')], 'the list answered on 200 was not read');
+holds($listed->replaceNotes([]) === ['status' => 202, 'body' => null], 'the answer of 202 was not read as nothing');
+holds($listing->sent[5][3] === '[]', 'a list of nothing was sent as ' . $listing->sent[5][3]);
+foreach ([[new NewNote('x'), new Note('y')], ['first' => new NewNote('x')]] as $unfit) {
+    try {
+        $listed->replaceNotes($unfit);
+        throw new RuntimeException('a body that is no list of its type was sent');
+    } catch (TypeError $error) {
+        holds($error->getMessage() === 'the body is not a list of its type', $error->getMessage());
+    }
+}
+holds(count($listing->sent) === 6, 'a body that is no list of its type was sent');
+
+$picturing = new Fake([[200, "\x89PNG", ['content-type' => 'image/png']]]);
+$picture = (new Client($picturing, 's3cret'))->showPicture('n 1');
+holds($picture == new Download(null, 'image/png', "\x89PNG"), 'the picture was not read with its content type');
+holds(array_slice($picturing->sent[0], 0, 2) === ['GET', '/notes/n%201/picture'], 'the picture was asked for at ' . $picturing->sent[0][1]);
+holds($picturing->sent[0][2]['accept'] === 'image/png', 'the picture was asked for as ' . $picturing->sent[0][2]['accept']);
+holds(($picturing->sent[0][2]['x-token'] ?? '') === 's3cret', 'the picture was asked for with no credential');
+
 echo "it conforms\n";
