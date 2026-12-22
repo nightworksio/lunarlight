@@ -1,4 +1,5 @@
 import { type Code, type Severity, uri } from './code.ts';
+import { type Member, withMember } from './member.ts';
 import { s } from './tried.ts';
 import { withheldText } from '@nightworksio/lunarlight-secret';
 
@@ -24,6 +25,8 @@ export interface Document {
     readonly retry_after?: number;
     /** The problem that led to this one, as a document of its own, where there is one. */
     readonly cause?: Document;
+    /** Each extension member, by its name: the value its JSON reads as. */
+    readonly [member: string]: unknown;
 }
 
 /** What a problem carries beside its explanation. */
@@ -48,6 +51,10 @@ export interface Beside {
  * `application/problem+json`; {@link respond} does both. The technical {@link Problem.detail} is
  * not in the document: it is for whoever runs the service, and a document is read by whoever
  * called it.
+ *
+ * An extension member is no property of it: what an inspector lists and what `toString` writes
+ * hold none. A member's value is whatever the caller wrote into it, and leaves in the document and
+ * through {@link Problem.members}, which are asked for by name.
  */
 export class Problem extends Error {
     override readonly name = 'Problem';
@@ -68,6 +75,8 @@ export class Problem extends Error {
      * errors walks the chain of problems.
      */
     declare readonly cause: Problem | undefined;
+    /** Its extension members, in the order they were given. */
+    #members: readonly Member[] = [];
 
     /** @throws TypeError where the wait is not a number of milliseconds of none or more. */
     constructor(
@@ -104,7 +113,43 @@ export class Problem extends Error {
      * each place that quotes one.
      */
     withDetail(detail: string): Problem {
-        return new Problem(this.code, this.what, this.means, this.todo, detail, this.#beside());
+        const made = new Problem(
+            this.code,
+            this.what,
+            this.means,
+            this.todo,
+            detail,
+            this.#beside(),
+        );
+        made.#members = this.#members;
+        return made;
+    }
+
+    /**
+     * The problem, its document holding the member `name` of `value` beside its own: an extension
+     * member, as RFC 9457 names one, which says of this one problem what its code does not, such as
+     * each field of a form that was refused.
+     *
+     * `value` is one JSON value, as text, and is written into the document as it is given, without
+     * the whitespace around it, after the document's own members and the extension members given
+     * before. It is the caller's to build, and nothing is withheld from it: it is for whoever is
+     * answered with the document, and is in no log line.
+     *
+     * @throws {MemberError} where the name is none every language writes, is one the document
+     * writes itself or one given before, where the problem holds `MOST_MEMBERS` already, and where
+     * the value is longer than `MOST_MEMBER_BYTES`, nests deeper than `MOST_MEMBER_DEPTH` or is not
+     * JSON
+     */
+    withMember(name: string, value: string): Problem {
+        const members = withMember(this.#members, name, value);
+        const made = this.#again(this.#beside());
+        made.#members = members;
+        return made;
+    }
+
+    /** Its extension members, each its name and the JSON text of its value, in the order given. */
+    get members(): readonly Member[] {
+        return this.#members;
     }
 
     /**
@@ -136,6 +181,7 @@ export class Problem extends Error {
     /** The problem, carrying `beside`. Its detail is withheld already, and is not again. */
     #again(beside: Beside): Problem {
         const made = new Problem(this.code, this.what, this.means, this.todo, undefined, beside);
+        made.#members = this.#members;
         return Object.assign(made, { detail: this.detail });
     }
 
@@ -159,12 +205,8 @@ export class Problem extends Error {
         return this.message;
     }
 
-    /**
-     * The problem document, without the detail. A wait and a cause are in it only where there is
-     * one: a member that is there with nothing in it reads as a wait of no time, or a cause that is
-     * empty.
-     */
-    toJSON(): Document {
+    /** The members every document has, and its wait where it has one. */
+    #own(): Document {
         const { declaration } = this.code;
         return {
             type: uri(declaration),
@@ -176,17 +218,38 @@ export class Problem extends Error {
             todo: this.todo,
             severity: this.severity,
             ...(this.retryAfter === undefined ? {} : { retry_after: this.retryAfter }),
+        };
+    }
+
+    /**
+     * The problem document, without the detail. A wait and a cause are in it only where there is
+     * one: a member that is there with nothing in it reads as a wait of no time, or a cause that is
+     * empty. An extension member is in it as the value its JSON reads as.
+     */
+    toJSON(): Document {
+        return {
+            ...this.#own(),
             ...(this.cause === undefined ? {} : { cause: this.cause.toJSON() }),
+            ...Object.fromEntries(
+                this.#members.map(([name, value]) => [name, JSON.parse(value) as unknown]),
+            ),
         };
     }
 
     /**
      * The problem document as the text a surface answers with: its members in their order, its
-     * cause a document of its own, and the detail given with `withDetail` left out, as the Rust
-     * crate's `document` writes it; `what` is the document's `detail`.
+     * cause a document of its own, each extension member after them as the text it was given as,
+     * and the detail given with `withDetail` left out, as the Rust crate's `document` writes it;
+     * `what` is the document's `detail`.
+     *
+     * An extension member's text is written as it is, and not as `JSON.stringify` writes the value
+     * it reads as, which would write its numbers anew.
      */
     document(): string {
-        return JSON.stringify(this);
+        const own = JSON.stringify(this.#own()).slice(0, -1);
+        const cause = this.cause === undefined ? '' : `,"cause":${this.cause.document()}`;
+        const members = this.#members.map(([name, value]) => `,"${name}":${value}`);
+        return `${own}${cause}${members.join('')}}`;
     }
 }
 

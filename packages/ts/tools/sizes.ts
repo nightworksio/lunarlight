@@ -293,8 +293,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // through a store; the bucket, the backoff and the breaker are `backoff`'s. Raised for a request
     // given up by its signal: a wait that ends with its reason, and a turn or a place given back.
     pace: 5_200,
-    // With `Retry`, whose waits are `backoff`'s; the withholder it re-exports is `secret`'s.
-    problem: 2_100,
+    // With `Retry`, whose waits are `backoff`'s; the withholder it re-exports is `secret`'s. Raised
+    // for a document's extension members: the names a document writes itself, a name, a count, a
+    // length and a depth each held to its bound, and the sentence of each of the seven refusals,
+    // which is most of it; the trim and UTF-8 are `bytes`'.
+    problem: 2_800,
     // With what it hands the wasm module, how it puts the module's answers back together, its own
     // code for each part, which answers where no module is, the values learned, where each marker
     // stands in the text it was given, and how much of a run of text an IBAN or a BSN is; the length

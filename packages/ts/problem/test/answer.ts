@@ -82,7 +82,7 @@ function retried(input: Fields): unknown {
 
 /** The problem a vector writes. */
 function written(value: unknown): Problem {
-    const { declared, what, means, todo, detail, retry_after_ms, cause } = fields(value, [
+    const { declared, what, means, todo, detail, retry_after_ms, cause, members } = fields(value, [
         'declared',
         'what',
         'means',
@@ -90,6 +90,7 @@ function written(value: unknown): Problem {
         'detail',
         'retry_after_ms',
         'cause',
+        'members',
     ]);
     const { code, status, title, docs, index, severity, exit } = fields(declared, [
         'code',
@@ -109,8 +110,19 @@ function written(value: unknown): Problem {
         severity: optional(severity) as Severity | undefined,
         exit: exit as number | undefined,
     });
-    return new Problem(declaredCode, text(what), text(means), text(todo), optional(detail), {
-        retryAfterMs: retry_after_ms as number | undefined,
-        cause: cause === undefined ? undefined : written(cause),
-    });
+    const problem = new Problem(
+        declaredCode,
+        text(what),
+        text(means),
+        text(todo),
+        optional(detail),
+        {
+            retryAfterMs: retry_after_ms as number | undefined,
+            cause: cause === undefined ? undefined : written(cause),
+        },
+    );
+    return list(members ?? []).reduce<Problem>((held, member) => {
+        const [name, value] = list(member);
+        return held.withMember(text(name), text(value));
+    }, problem);
 }

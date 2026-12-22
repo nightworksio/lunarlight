@@ -33,6 +33,15 @@ export {
     folded,
     respond,
 } from './problem.ts';
+export {
+    MOST_MEMBERS,
+    MOST_MEMBER_BYTES,
+    MOST_MEMBER_DEPTH,
+    MOST_MEMBER_NAME,
+    type Member,
+    MemberError,
+    type MemberRefused,
+} from './member.ts';
 export { FIRST_RETRY, Retry, s, stillFailing } from './tried.ts';
 export {
     REDACTED,

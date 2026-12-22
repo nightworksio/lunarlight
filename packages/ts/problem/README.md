@@ -70,6 +70,19 @@ White space is what Unicode and Rust call white space, which is not what
 `String.prototype.trim` takes away: a line is split and trimmed as the Rust
 crate splits and trims it.
 
+## Extension members
+
+`withMember(name, value)` adds an extension member of RFC 9457 to the
+document: a name and one JSON value, as text. `document()` writes the text
+as it was given, after the document's own members.
+
+A name is an ASCII letter and then letters, digits and `_`, and none the
+document writes itself. A `MemberError` names why a member is refused, by
+the same `kind` as the Rust crate.
+
+A member is no property of the problem: an inspector and `toString` show
+none. It leaves in the document and through `members`.
+
 ## A wait, a cause, and the same problem many times
 
 `withRetryAfter(milliseconds)` says when asking again may succeed. It is kept
