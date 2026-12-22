@@ -16,3 +16,4 @@ export * from './issue.ts';
 export * from './milestone.ts';
 export * from './orphan.ts';
 export * from './raw.ts';
+export * from './set.ts';

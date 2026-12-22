@@ -23,6 +23,7 @@ export const contents: Family = {
         '-raw-',
         '-file-at-',
         '-orphan-branch',
+        '-write-files-',
     ],
     calls: [
         'details',
@@ -42,6 +43,7 @@ export const contents: Family = {
         'file_at',
         'create_orphan_branch',
         'ensure_orphan_branch',
+        'write_files',
     ],
     done: true,
 };

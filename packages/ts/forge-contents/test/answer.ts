@@ -30,8 +30,11 @@ import {
     ImageTag,
     IssueCounts,
     type RawRead,
+    WriteError,
+    type Wanted,
     createOrphanBranch,
     ensureOrphanBranch,
+    writeFiles,
     details,
     directory,
     fileAt,
@@ -200,9 +203,61 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             return createOrphanBranch(asked, ...changing(value));
         case 'ensure_orphan_branch':
             return ensureOrphanBranch(asked, ...changing(value));
+        case 'write_files':
+            return setting(asked, value);
         default:
             throw new TypeError('the family names no such call');
     }
+}
+
+/**
+ * A set of files written, as the case's files say what the caller's function answers for each: what
+ * it found written as `{ commits }`, and what it failed with as `{ failed }` beside the requests
+ * it had asked for by then.
+ */
+function setting(asked: Repository, value: unknown): Flow<unknown> {
+    const { branch, message, files } = fields(value, ['branch', 'message', 'files']);
+    const told = new Map<string, Fields>();
+    const paths: string[] = [];
+    for (const file of list(files)) {
+        const held = fields(file, ['path', 'hold', 'remove', 'fail']);
+        paths.push(text(held['path']));
+        told.set(text(held['path']), told.get(text(held['path'])) ?? held);
+    }
+    const wanted = (path: string): Wanted => {
+        const held = told.get(path) ?? {};
+        const [hold, fail] = [nullable(held['hold']), nullable(held['fail'])];
+        if (fail !== undefined) {
+            throw new Error(fail);
+        }
+        if (hold !== undefined) {
+            return { want: 'hold', bytes: new TextEncoder().encode(hold) };
+        }
+        return { want: held['remove'] === true ? 'remove' : 'leave' };
+    };
+    const flow = writeFiles(asked, text(branch), paths, text(message), wanted);
+    const caught: Flow<unknown> = {
+        start: () => flow.start(),
+        answer: (response) => {
+            try {
+                const step = flow.answer(response);
+                return step.act === 'done' ? { act: 'done', found: { commits: step.found } } : step;
+            } catch (error) {
+                if (!(error instanceof WriteError)) {
+                    throw error;
+                }
+                const said = error.kind === 'wanted' ? (error.cause as Error).message : null;
+                const failed = {
+                    error: error.kind,
+                    path: error.path ?? null,
+                    said,
+                    commits: error.commits,
+                };
+                return { act: 'done', found: { failed } };
+            }
+        },
+    };
+    return writing(caught, (found) => found);
 }
 
 /**
