@@ -321,6 +321,19 @@
           "within": 2
         }
       ],
+      "comments": [
+        {
+          "at": [
+            290,
+            301,
+            5,
+            58
+          ],
+          "kind": "block",
+          "text": " 'not' ",
+          "within": 0
+        }
+      ],
       "declarations": [
         {
           "at": [

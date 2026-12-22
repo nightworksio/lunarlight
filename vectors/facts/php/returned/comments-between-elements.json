@@ -7,6 +7,98 @@
   },
   "expect": {
     "ok": {
+      "comments": [
+        {
+          "at": [
+            33,
+            58,
+            5,
+            1
+          ],
+          "kind": "line",
+          "text": " The words of the shop."
+        },
+        {
+          "at": [
+            72,
+            95,
+            7,
+            5
+          ],
+          "kind": "line",
+          "text": " Shown on the button."
+        },
+        {
+          "at": [
+            118,
+            134,
+            8,
+            23
+          ],
+          "kind": "line",
+          "text": " keep it short"
+        },
+        {
+          "at": [
+            139,
+            152,
+            9,
+            5
+          ],
+          "kind": "block",
+          "text": " a block "
+        },
+        {
+          "at": [
+            162,
+            184,
+            9,
+            28
+          ],
+          "kind": "block",
+          "text": " before the arrow "
+        },
+        {
+          "at": [
+            188,
+            202,
+            9,
+            54
+          ],
+          "kind": "block",
+          "text": " after it "
+        },
+        {
+          "at": [
+            212,
+            234,
+            9,
+            78
+          ],
+          "kind": "block",
+          "text": " before the comma "
+        },
+        {
+          "at": [
+            240,
+            255,
+            10,
+            5
+          ],
+          "kind": "line",
+          "text": " The last one."
+        },
+        {
+          "at": [
+            284,
+            303,
+            12,
+            5
+          ],
+          "kind": "line",
+          "text": " Nothing follows."
+        }
+      ],
       "exits": [
         {
           "at": [

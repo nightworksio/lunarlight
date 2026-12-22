@@ -37,6 +37,18 @@
           "name": "__"
         }
       ],
+      "comments": [
+        {
+          "at": [
+            32,
+            56,
+            2,
+            1
+          ],
+          "kind": "markup",
+          "text": " {{ hidden() }} "
+        }
+      ],
       "strings": [
         {
           "at": [

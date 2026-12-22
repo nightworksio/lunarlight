@@ -1,0 +1,54 @@
+{
+  "component": "facts",
+  "case": "script/typescript/comments",
+  "input": {
+    "language": "typescript",
+    "source": "/** a */\n// b\n/* c */\n/**/\n"
+  },
+  "expect": {
+    "ok": {
+      "comments": [
+        {
+          "at": [
+            0,
+            8,
+            1,
+            1
+          ],
+          "kind": "doc",
+          "text": " a "
+        },
+        {
+          "at": [
+            9,
+            13,
+            2,
+            1
+          ],
+          "kind": "line",
+          "text": " b"
+        },
+        {
+          "at": [
+            14,
+            21,
+            3,
+            1
+          ],
+          "kind": "block",
+          "text": " c "
+        },
+        {
+          "at": [
+            22,
+            26,
+            4,
+            1
+          ],
+          "kind": "block",
+          "text": ""
+        }
+      ]
+    }
+  }
+}
