@@ -18,8 +18,6 @@ problem = ["dep:lunarlight-problem"]
 vendors = []
 
 [dependencies]
-# A token request's body and an authorization URL's query.
-form_urlencoded.workspace = true
 # The instant an assertion is issued at and a held token is let go at.
 jiff.workspace = true
 # The time a held token is measured against.
@@ -28,7 +26,8 @@ lunarlight-clock.workspace = true
 # writer of its header and its claims, in the order they are given, and the
 # base64url a PKCE verifier, its challenge and a state are written in.
 lunarlight-crypto.workspace = true
-# The requests this crate writes and the responses it reads.
+# The requests this crate writes and the responses it reads, and the
+# parameters a browser comes back with, read as every form is.
 lunarlight-http.workspace = true
 # Every answer is read as JSON that refuses a member given twice.
 lunarlight-json.workspace = true

@@ -3068,7 +3068,6 @@ dependencies = [
 name = "lunarlight-oauth"
 version = "0.0.0"
 dependencies = [
- "form_urlencoded",
  "jiff",
  "lunarlight-clock",
  "lunarlight-crypto",
