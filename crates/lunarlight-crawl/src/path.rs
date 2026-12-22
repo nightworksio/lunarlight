@@ -10,33 +10,10 @@
 //! it last went back to, so a rule costs at most its length times the
 //! path's, and the caller's count of steps stops it sooner.
 
+use lunarlight_encoding::percent::{Kept, unescape, write_escape};
+
 #[cfg(test)]
 mod tests;
-
-/// Whether `byte`, written as a percent-encoding, means itself: the
-/// unreserved characters of RFC 3986, which RFC 9309 has decoded before a
-/// path and a rule are compared.
-const fn unreserved(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~')
-}
-
-/// The value of a hexadecimal digit.
-fn digit(byte: u8) -> Option<u8> {
-    char::from(byte)
-        .to_digit(16)
-        .and_then(|value| u8::try_from(value).ok())
-}
-
-/// Writes `byte` as `%` and two hexadecimal digits in capitals.
-fn percent(written: &mut String, byte: u8) {
-    written.push('%');
-    for nibble in [byte.checked_div(16), byte.checked_rem(16)] {
-        let digit = nibble
-            .and_then(|nibble| char::from_digit(u32::from(nibble), 16))
-            .unwrap_or('0');
-        written.push(digit.to_ascii_uppercase());
-    }
-}
 
 /// `text` as RFC 9309 compares it: each byte outside ASCII percent-encoded,
 /// a percent-encoding of an unreserved character decoded, and every other
@@ -62,15 +39,14 @@ pub(crate) fn encoded(text: &str, path: bool, most: usize) -> String {
         && let Some(&byte) = bytes.get(at)
     {
         let next = at.saturating_add(1);
-        if byte == b'%'
-            && let Some(high) = bytes.get(next).copied().and_then(digit)
-            && let Some(low) = bytes.get(next.saturating_add(1)).copied().and_then(digit)
-        {
-            let value = high.saturating_mul(16).saturating_add(low);
-            if unreserved(value) {
+        if let Some((value, _)) = bytes.get(at..).and_then(unescape) {
+            // The unreserved characters of RFC 3986 mean themselves written
+            // as a percent-encoding, and RFC 9309 has them decoded before a
+            // path and a rule are compared.
+            if Kept::UNRESERVED.keeps(value) {
                 written.push(char::from(value));
             } else {
-                percent(&mut written, value);
+                write_escape(&mut written, value);
             }
             at = at.saturating_add(3);
             continue;
@@ -81,7 +57,7 @@ pub(crate) fn encoded(text: &str, path: bool, most: usize) -> String {
             _ => !byte.is_ascii(),
         };
         if special {
-            percent(&mut written, byte);
+            write_escape(&mut written, byte);
         } else {
             written.push(char::from(byte));
         }

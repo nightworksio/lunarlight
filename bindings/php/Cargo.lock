@@ -1385,6 +1385,7 @@ dependencies = [
 name = "lunarlight-crawl"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-encoding",
  "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-xml",

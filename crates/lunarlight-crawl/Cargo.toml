@@ -15,6 +15,9 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# The escape a percent-encoding writes and reads, and the unreserved
+# characters, as every component writes and reads them.
+lunarlight-encoding.workspace = true
 # The line a sitemap's refusal is on, in the one shape of every reader's.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
