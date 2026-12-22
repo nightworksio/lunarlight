@@ -712,6 +712,19 @@ whose work is another service's requests and answers; the others are in
   flow's branch makes it, is the branch there where a second read finds
   it, and the refusal where it does not: GitHub may read a branch just
   made as not there. `vectors/forge/flow/`, `request/`.
+- `write_files` writes a set of files onto a branch. Each path is read with
+  its revision, at most `MOST_WRITTEN` of them, one request a file, as the
+  GraphQL read of many files answers text alone. A branch that is empty,
+  `.` or `..` is `bad_name` before anything is asked.
+- The caller's function is told each path and its bytes, or nothing where it
+  is not there, and answers what is `Wanted`: left be, these bytes, or
+  removed. What it fails with stops the set before anything is written.
+- The files that change are committed `MOST_CHANGED` a commit, each at the
+  revision it was read at or made only where none is, so one changed
+  meanwhile is a conflict and never written over. Several commits carry the
+  message with `(1/2)` after it.
+- It finds each commit's sha, none where nothing changed. A `WriteError`
+  names the commits made before it, which stay.
 - `delete_branch` removes a branch on every forge; GitHub answers one
   that is not there `422`, which is `answered`. `move_branch` moves one
   to a commit's full sha on GitHub alone, only forward unless forced, and
