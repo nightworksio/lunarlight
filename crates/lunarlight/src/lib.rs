@@ -121,6 +121,9 @@ pub use lunarlight_csv as csv;
 #[cfg(feature = "gitconfig")]
 pub use lunarlight_gitconfig as gitconfig;
 
+#[cfg(feature = "gzip")]
+pub use lunarlight_gzip as gzip;
+
 #[cfg(feature = "http")]
 pub use lunarlight_http as http;
 

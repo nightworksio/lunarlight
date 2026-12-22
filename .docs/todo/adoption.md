@@ -438,3 +438,12 @@ which is taken when; each box earns its place by P8's rule.
       reader of our own, with no I/O. `write` writes entries as the
       archive `read` reads as them. Vectors under `vectors/tar/`, fuzz
       target `tar_read`. Rust only: no caller outside Rust asks for it.
+- [ ] **P9.132 `gzip`: gzip read from bytes to bytes, within limits.**
+      (agent: `lunarlight-extractor`, M) `lunarlight-gzip`, in the values
+      layer: `read` reads the members of RFC 1952 over an inflate of its
+      own, with bounds on the bytes read out, on their ratio to the
+      input, on the members, on the blocks that hold nothing and on a
+      header's fields. Every checksum is
+      held, and a refusal says its place. The owner's choice: a bounded
+      reader with no writer and no outside crate. Vectors under
+      `vectors/gzip/`, fuzz target `gzip_read`. Rust only.

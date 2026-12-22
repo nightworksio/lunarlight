@@ -890,6 +890,54 @@ others are in [L1 values](l1.md).
   and those below `write/` read by it.
   Fuzz target `tar_read`.
 
+## L1 `lunarlight-gzip` (Rust only)
+
+- gzip read from bytes to bytes, so that what a stranger packed is
+  bounded before it is unpacked. Nothing touches a disk, and there is no
+  writer. The inflate is the crate's own.
+- `read` reads the members of RFC 1952, one after the other, and answers
+  the bytes they hold together. A member is a header, a deflate stream
+  of RFC 1951 and its CRC-32 and size. What follows the last member must
+  be a member: anything else is refused as `magic` or `truncated`.
+- Deflate's three block types are read: stored, the fixed code, and a
+  block's own code. A code is refused as `over_subscribed` where its
+  lengths give more codes than their bits hold, and as `incomplete`
+  where they leave some that are no symbol's. The code that lengths are
+  written in must be whole; the other two may have no symbol, or one of
+  one bit. A match that starts before its own member's first byte is
+  `distance`.
+- `Limits` bound the bytes read out (a gibibyte), how many are read out
+  for each that went in (512; deflate packs at most 1032 to one), the
+  members (64), the blocks that hold nothing (16 384, in all members
+  together), and a header's name, comment and extra field (4096 bytes
+  each). The lesser of the first two is held before a byte is made, and
+  is the kind said: `too_large` or `ratio`.
+- Reading costs no more than the bytes that go in and come out: the
+  fixed code is made once for a read, a block's own code in one pass
+  over its lengths, and a block that gives no byte is counted.
+- The bits are read many at once. Bytes are taken ahead into a window,
+  and a symbol is looked up in a table of the bits to come: nine bits
+  for a literal or a length, six for a distance.
+- A code longer than its table is walked from the same bits, and a match
+  is read out a run at a time.
+- `read_bit_by_bit` reads the same blocks one bit at a time. The tests
+  and `gzip_read` hold the two to the same bytes, the same kind of
+  refusal and the same place.
+- A header's own checksum is held where it has one, a flag gzip keeps
+  for later is `flags`, and a method that is not deflate is `method`. A
+  name, a comment, a time and an extra field are read past.
+- A refusal is an `Error` of a `Kind` and a place: the first byte of the
+  input not wholly read. The kinds are `too_large`, `ratio`,
+  `too_many_members`, `too_many_empty_blocks`, `name_too_long`, `comment_too_long`,
+  `extra_too_long`, `magic`, `method`, `flags`, `header_checksum`,
+  `block_type`, `stored_length`, `lengths`, `over_subscribed`,
+  `incomplete`, `symbol`, `distance`, `checksum`, `size` and `truncated`.
+  The error holds nothing of the bytes, and explains itself behind
+  `problem`.
+- Vectors under `vectors/gzip/`: those named `python-…` packed by zlib
+  and `gzip-…` by `gzip`, and every input zlib reads answered as zlib
+  answers it. Fuzz target `gzip_read`.
+
 ## L1 `lunarlight-url` (Rust + TS)
 
 - A URL read as the WHATWG URL Standard reads one, state for state, so

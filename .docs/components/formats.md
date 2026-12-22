@@ -14,6 +14,7 @@ never what.
 | [`config`](#config) | `.env`, INI, TOML and PHP arrays edited in place, regions of others' files | yes | | yes |
 | [`gitconfig`](#gitconfig) | git's config read as git reads it | yes | | |
 | [`tar`](#tar) | tar archives read within limits, no path let out, no link followed, and written | yes | | |
+| [`gzip`](#gzip) | gzip read to bytes within bounds on size and ratio | yes | | |
 | [`schema`](#schema) | JSON Schema 2020-12 checks and a model of its types | yes | | yes |
 | [`codegen`](#codegen) | names, literals and code written for each language | yes | yes | yes |
 | [`cbor`](#cbor) | CBOR in the one form CTAP2 writes | yes | yes | yes |
@@ -220,6 +221,34 @@ directory is [`files-std`](storage.md)'s.
 
 See the [crate README](../../crates/lunarlight-tar/README.md),
 [the spec](../spec/l1-formats.md) and [`vectors/tar`](../../vectors/tar).
+
+## `gzip`
+
+A stranger's gzip, read to bytes. What comes out is bounded before it
+is made, in size and in how many times the input it is:
+
+<!-- from: crates/lunarlight-gzip/src/lib.rs -->
+
+```rust
+use lunarlight_gzip::{Kind, Limits, read};
+
+// "hello", stored as it is, with its CRC-32 and its size after it.
+let packed = [
+    0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0, 1, 5, 0, 0xfa, 0xff, b'h', b'e', b'l', b'l', b'o',
+    0x86, 0xa6, 0x10, 0x36, 5, 0, 0, 0,
+];
+assert_eq!(read(&packed, Limits::new())?, b"hello");
+
+// A bound on what comes out is held before the bytes are made.
+let small = read(&packed, Limits::new().output_bytes(4)).unwrap_err();
+assert_eq!(small.reason(), Kind::TooLarge { most: 4 });
+assert_eq!((small.kind(), small.place()), ("too_large", 15));
+```
+
+Every member's CRC-32 and size are held. There is no writer.
+
+See the [crate README](../../crates/lunarlight-gzip/README.md),
+[the spec](../spec/l1-formats.md) and [`vectors/gzip`](../../vectors/gzip).
 
 ## `schema`
 

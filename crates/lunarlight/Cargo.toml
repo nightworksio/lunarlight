@@ -69,6 +69,7 @@ values = [
   "crypto",
   "csv",
   "gitconfig",
+  "gzip",
   "http",
   "ident",
   "json",
@@ -186,6 +187,7 @@ files-s3 = ["dep:lunarlight-files-s3"]
 files-r2 = ["dep:lunarlight-files-r2"]
 gateway = ["dep:lunarlight-gateway"]
 gitconfig = ["dep:lunarlight-gitconfig"]
+gzip = ["dep:lunarlight-gzip"]
 glob = ["dep:lunarlight-glob"]
 hls = ["dep:lunarlight-hls"]
 # With the conversion of a request and an answer to and from the `http`
@@ -258,6 +260,7 @@ problem = [
   "lunarlight-files?/problem",
   "lunarlight-gateway?/problem",
   "lunarlight-gitconfig?/problem",
+  "lunarlight-gzip?/problem",
   "lunarlight-hls?/problem",
   "lunarlight-http?/problem",
   "lunarlight-ident?/problem",
@@ -372,6 +375,7 @@ lunarlight-files-s3 = { workspace = true, optional = true }
 lunarlight-files-r2 = { workspace = true, optional = true }
 lunarlight-gateway = { workspace = true, optional = true }
 lunarlight-gitconfig = { workspace = true, optional = true }
+lunarlight-gzip = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-hls = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }

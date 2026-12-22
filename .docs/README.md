@@ -53,6 +53,7 @@ the areas.
   [`xml`](components/formats.md#xml), [`csv`](components/formats.md#csv),
   [`gitconfig`](components/formats.md#gitconfig),
   [`tar`](components/formats.md#tar),
+  [`gzip`](components/formats.md#gzip),
   [`schema`](components/formats.md#schema),
   [`codegen`](components/formats.md#codegen): formats read with spans and
   edited in place.

@@ -1730,6 +1730,7 @@ dependencies = [
  "lunarlight-gateway",
  "lunarlight-gitconfig",
  "lunarlight-glob",
+ "lunarlight-gzip",
  "lunarlight-hls",
  "lunarlight-http",
  "lunarlight-ical",
