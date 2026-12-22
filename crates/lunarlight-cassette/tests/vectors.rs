@@ -14,9 +14,8 @@ mod schema;
 mod runner {
     use std::str::from_utf8;
 
-    use base64::Engine;
-    use base64::engine::general_purpose::STANDARD;
     use lunarlight_cassette::{Body, Cassette, Limits, Matching, Replay, Scrub};
+    use lunarlight_encoding::encode_base64;
     use lunarlight_http::{Http, Method, PathTemplate, Request, Response, TemplateError};
     use lunarlight_redact::{Redactor, Shape};
     use lunarlight_secret::{Secret, SecretText};
@@ -47,7 +46,7 @@ mod runner {
             Body::Omitted(why) => json!({ "omitted": why.name() }),
             Body::Held { bytes, scrubbed } => {
                 let (form, held) = from_utf8(bytes).map_or_else(
-                    |_| ("base64", STANDARD.encode(bytes)),
+                    |_| ("base64", encode_base64(bytes)),
                     |text| ("text", text.to_owned()),
                 );
                 json!({ form: held, "scrubbed": scrubbed })

@@ -2,9 +2,8 @@
 
 use std::str::from_utf8;
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use lunarlight_encoding::encode_base64;
 use lunarlight_http::UnansweredKind;
 use lunarlight_json::{Indent, LineEnd, New};
 
@@ -60,7 +59,7 @@ impl<'c> From<&'c Body> for Form<'c> {
         };
         let text = from_utf8(bytes).map(pieces).ok();
         Self {
-            base64: text.is_none().then(|| STANDARD.encode(bytes)),
+            base64: text.is_none().then(|| encode_base64(bytes)),
             text,
             omitted: None,
             scrubbed,

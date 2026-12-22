@@ -1935,10 +1935,10 @@ dependencies = [
 name = "lunarlight-cassette"
 version = "0.0.0"
 dependencies = [
- "base64 0.23.1",
  "form_urlencoded",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-named",

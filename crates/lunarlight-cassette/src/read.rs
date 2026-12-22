@@ -2,9 +2,8 @@
 
 use std::fmt;
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use lunarlight_encoding::decode_base64;
 use lunarlight_http::base::has_login;
 use lunarlight_http::{Headers, UnansweredKind};
 use lunarlight_named::{Budget, nearest};
@@ -364,7 +363,7 @@ fn read_body(at: &At<'_>) -> Result<(Body, bool), ReadError> {
             (Body::Held { bytes, scrubbed }, true)
         }
         (None, Some(encoded), None) => {
-            let decode = |text: &str| STANDARD.decode(text).ok().filter(|held| !held.is_empty());
+            let decode = |text: &str| decode_base64(text).filter(|held| !held.is_empty());
             let bytes = encoded.text("bytes in base64", decode)?;
             (Body::Held { bytes, scrubbed }, false)
         }

@@ -15,12 +15,12 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# How a body that is no text is written.
-base64.workspace = true
 # The query of a URL, which clients write in different ways.
 form_urlencoded.workspace = true
 jiff.workspace = true
 lunarlight-clock.workspace = true
+# How a body that is no text is written.
+lunarlight-encoding.workspace = true
 lunarlight-http.workspace = true
 # The file is written as a value of JSON laid out over lines, its members in
 # the order they are given and its strings quoted as every language quotes
