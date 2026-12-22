@@ -29,11 +29,15 @@ order: the request's own, less those the signer writes, then `X-Amz-Date`,
 `X-Amz-Content-Sha256` where the payload is sent, `X-Amz-Security-Token` where
 there is a token, and `Authorization`.
 
-The kinds are `bad_url`, for a URL that is not one of a host over HTTP or
-HTTPS, and `bad_name`, for a service that is not written with ASCII letters,
-digits and `-` alone, or a region that is not written as AWS writes one: a
-label of a host name in lower case, from a letter, of letters, digits and
-`-`, ending in a letter or a digit, and at most 63 bytes.
+The kinds are two:
+
+- `bad_url`, for a URL that is not one of a host over HTTP or HTTPS, or that
+  a client would not send as it is written: with a tab or a newline, a space
+  or a control at an end, or its host after anything but `//`.
+- `bad_name`, for a service that is not written with ASCII letters, digits
+  and `-` alone, or a region that is not written as AWS writes one: a label
+  of a host name in lower case, from a letter, of letters, digits and `-`,
+  ending in a letter or a digit, and at most 63 bytes.
 
 `misdirected` is for credentials bound to hosts and a URL that leads to
 another, or to one of them over plain HTTP. A URL that is `bad_url` is
