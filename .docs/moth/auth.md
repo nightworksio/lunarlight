@@ -2,14 +2,15 @@
 
 [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md)
 wires the kit's sign-in components into an application: sessions in a
-cookie, a CSRF check, bearer tokens, OAuth and OpenID Connect sign-in,
-and passkeys.
+cookie, a CSRF check, bearer tokens, sign-in by a password, OAuth and
+OpenID Connect sign-in, and passkeys.
 
 | Part | What it is | Built on |
 |---|---|---|
 | `Sessions` | a session in a `__Host-session` cookie, kept in the store under the SHA-256 of its id | `session`, `store`, `http` |
 | `Csrf` | a request that changes something comes from your own pages | `session`, `http` |
 | `Bearers` | bearer tokens made for a purpose under your keys, checked without the store | `token` |
+| `Passwords` | sign-in by an address and a password, a reset and a verification by a link | `crypto`'s password hashes, `token`, `store`'s limits |
 | `Provider` | sign-in by OAuth and OpenID Connect, and a device's sign-in (RFC 8628) | `oauth`, `webhook`'s ID tokens |
 | `Passkeys` | registration and sign-in by passkey | `webauthn` |
 
@@ -104,6 +105,312 @@ async fn whoami(bearer: Bearer) -> String {
 }
 ```
 
+## Sign-in by a password
+
+`Passwords` wires an address and a password to your own accounts. It
+hashes with `crypto`'s Argon2id, counts each guess in the store, begins
+the session through `Sessions`, and keeps a link's token as its SHA-256.
+
+It reaches your accounts and your mail through two ports you implement.
+
+| Port | Method | What it does |
+|---|---|---|
+| `Accounts` | `find(address)` | the account that signs in by an address |
+| | `of(subject)` | the account of your own id |
+| | `add(address, hash)` | a new account, or none where the address is taken, in one step |
+| | `keep(subject, hash)` | a password's hash in place of the one it had |
+| | `verify(subject)` | the address kept as verified |
+| `Sender` | `send(notice)` | a `Notice` sent to its address: `Verify`, `Reset` or `Taken` |
+
+Each port has a twin that is a trait object, `DynAccounts` and
+`DynSender`, for an application that chooses one as it starts. An
+`Unkept` and an `Unsent` each explain themselves as a problem.
+
+Over a table of your own, `find` is a `SELECT` and `add` an `INSERT`
+that a unique key refuses. Over a list in memory, as a test keeps them:
+
+<!-- from: crates/lunarlight-moth-auth/src/password/tests.rs -->
+
+```rust
+fn find(&self, address: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send {
+    ready(self.read(|accounts| {
+        let found = accounts.iter().find(|account| account.address == address);
+        found.cloned()
+    }))
+}
+```
+
+<!-- from: crates/lunarlight-moth-auth/src/password/tests.rs -->
+
+```rust
+fn add(
+    &self,
+    address: &str,
+    hash: &Secret<String>,
+) -> impl Future<Output = Result<Option<String>, Unkept>> + Send {
+    ready(self.write(|accounts| {
+        if accounts.iter().any(|account| account.address == address) {
+            return None;
+        }
+        let subject = format!("u{}", accounts.len());
+        accounts.push(Account::new(subject.clone(), address).password(hash.clone()));
+        Some(subject)
+    }))
+}
+```
+
+A handler hands the ports over as `PasswordPorts`:
+
+<!-- from: crates/lunarlight-moth-auth/src/password/tests.rs -->
+
+```rust
+/// The ports of a password's work over `book` and what `held` holds.
+fn ports<'p>(
+    book: &'p Book,
+    held: &'p Ports,
+) -> PasswordPorts<'p, Book, FakeKv, FakeRandom, FakeClock> {
+    PasswordPorts {
+        accounts: book,
+        kv: &held.kv,
+        random: &held.random,
+        clock: &held.clock,
+    }
+}
+```
+
+### An account
+
+`register` makes the account, unverified, and sends the link that
+verifies its address. The address is kept trimmed and in lower case.
+
+<!-- from: crates/lunarlight-moth-auth/src/password/tests.rs -->
+
+```rust
+assert_eq!(
+    run(passwords().register(
+        &ports(&book, &held),
+        &sender,
+        "  Ada@Example.TEST ",
+        &secret(GOOD)
+    )),
+    Ok(())
+);
+```
+
+The application writes the notice's token into a link, and the route
+that link names hands it to `verify`:
+
+<!-- from: crates/lunarlight-moth-auth/src/password/tests.rs -->
+
+```rust
+assert_eq!((address.as_str(), *lasts), (ADA, VERIFY_LASTS));
+assert_eq!(
+    run(passwords().verify(&ports(&book, &held), token.expose())),
+    Ok("u0".to_owned())
+);
+assert!(book.account("u0").is_verified());
+```
+
+An address that has an account answers the same, and its holder is sent
+`Notice::Taken`. So nobody learns from the answer who has an account,
+and nobody is signed in by asking for one.
+
+<!-- from: crates/lunarlight-moth-auth/src/password/tests.rs -->
+
+```rust
+// Nothing was made, and the account's password is the one it had.
+assert_eq!(book.len(), 1);
+assert!(signed_in(&passwords(), &book, &held, ADA, GOOD).is_ok());
+assert_eq!(
+    signed_in(&passwords(), &book, &held, ADA, "another password").unwrap_err(),
+    AuthRefusal::Credentials
+);
+assert_eq!(
+    sender.sent(),
+    [Notice::Taken {
+        address: ADA.to_owned()
+    }]
+);
+```
+
+### Signing in
+
+`sign_in` answers the `Started` session, whose cookie the answer sets.
+The session the browser carried is ended.
+
+<!-- from: crates/lunarlight-moth-auth/src/password/tests.rs -->
+
+```rust
+let sessions = Sessions::new();
+let none = HeaderMap::new();
+let ports = ports(book, held);
+run(passwords.sign_in(&ports, &sessions, &none, address, &secret(password)))
+```
+
+No account, no password and a wrong password are one refusal,
+`credentials`, and each costs the hashing of a password.
+
+Each address is let five guesses at once and one more a minute, counted
+before the password is checked. Past them the answer is `429` with a
+`Retry-After`:
+
+<!-- from: crates/lunarlight-moth-auth/src/password/tests/signing.rs -->
+
+```rust
+// The sixth is refused, right as it is, and begins no session.
+let throttled = AuthRefusal::Throttled {
+    wait: Some(Duration::from_mins(1)),
+};
+let answered = signed_in(&passwords(), &book, &held, ADA, GOOD);
+assert_eq!(answered.unwrap_err(), throttled);
+assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
+```
+
+`Passwords::guesses` and `Passwords::mails` name other rates. This limit
+is by address. A limit by client, on the route, is
+[`App::rate_limits`](routing.md).
+
+A password kept under another way of hashing still checks, and is
+hashed again as its holder signs in.
+
+`verified_only` refuses an account whose address is not verified, and
+says so only to who holds the password:
+
+<!-- from: crates/lunarlight-moth-auth/src/password/tests/signing.rs -->
+
+```rust
+let strict = passwords().verified_only();
+assert_eq!(
+    signed_in(&strict, &book, &held, ADA, GOOD).unwrap_err(),
+    AuthRefusal::Unverified
+);
+// Who does not hold the password is not told the address is unverified.
+assert_eq!(
+    signed_in(&strict, &book, &held, ADA, "a wrong one").unwrap_err(),
+    AuthRefusal::Credentials
+);
+assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
+run(strict.verify(&ports(&book, &held), &token)).unwrap();
+assert!(signed_in(&strict, &book, &held, ADA, GOOD).is_ok());
+```
+
+### A password changed
+
+`change` asks for the current password, and begins the session again
+under a new id. Every other session of the account is ended:
+
+<!-- from: crates/lunarlight-moth-auth/src/password/tests/signing.rs -->
+
+```rust
+let rotated = changed(
+    &passwords(),
+    &book,
+    &held,
+    &started,
+    (GOOD, "a new password"),
+);
+let rotated = rotated.unwrap();
+assert_eq!(rotated.session().subject(), "u0");
+// A copy of the cookie taken before is of no use.
+assert_eq!(loaded(&held, &before), Err(AuthRefusal::NoSession));
+```
+
+<!-- from: crates/lunarlight-moth-auth/src/password/tests/signing.rs -->
+
+```rust
+let kept = changed(&passwords(), &book, &held, &here, (GOOD, "a new password")).unwrap();
+for ended in [&here, &there] {
+    assert_eq!(
+        loaded(&held, &carrying(ended.cookie())),
+        Err(AuthRefusal::NoSession)
+    );
+}
+let found = loaded(&held, &carrying(kept.cookie())).unwrap();
+assert_eq!(found.as_ref(), Some(kept.session()));
+```
+
+The sessions are ended once the password is kept. A refusal of their
+ending leaves the password the new one.
+
+### A password reset
+
+`forgot` answers the same whether the address has an account or not.
+Where it has, the address is sent `Notice::Reset`:
+
+<!-- from: crates/lunarlight-moth-auth/src/password/tests/links.rs -->
+
+```rust
+assert_eq!(
+    run(passwords().forgot(&ports(&book, &held), &sender, " Ada@Example.test ")),
+    Ok(())
+);
+```
+
+`reset` sets the new password and signs nobody in:
+
+<!-- from: crates/lunarlight-moth-auth/src/password/tests/links.rs -->
+
+```rust
+assert_eq!((address.as_str(), *lasts), (ADA, RESET_LASTS));
+assert_eq!(
+    reset(&book, &held, token.expose(), "a new password"),
+    Ok(())
+);
+```
+
+<!-- from: crates/lunarlight-moth-auth/src/password/tests/links.rs -->
+
+```rust
+// The link opened it once.
+assert_eq!(
+    reset(&book, &held, token.expose(), "yet another one"),
+    Err(AuthRefusal::NoToken)
+);
+```
+
+| A link's token | |
+|---|---|
+| is 256 random bits | kept in the store as its SHA-256 alone |
+| lasts | an hour for a reset, a day for a verification, unless you say |
+| is taken as it is read | of requests that carry it at once, one is answered |
+| opens one thing | a reset's verifies nothing, and a verification's resets nothing |
+| ends with the password | a reset asked for before the password changed is `no_token` |
+| is not spent on an outage | a reset's that set no password, because your accounts or the store did not answer, is put back until its time is up |
+
+A reset ends every session of the account, in whichever browser:
+
+<!-- from: crates/lunarlight-moth-auth/src/password/tests/links.rs -->
+
+```rust
+let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
+assert_eq!(reset(&book, &held, &token, "a new password"), Ok(()));
+for ended in [&laptop, &phone] {
+    assert_eq!(
+        loaded(&held, &carrying(ended.cookie())),
+        Err(AuthRefusal::NoSession)
+    );
+}
+```
+
+They are ended before the password is kept and again once it is, so a
+session begun under the old password between the two is ended too.
+
+A bearer token of the account is held to the same where the application
+admits it through `AppAuth::bearers_with`.
+
+A `Sender` that hands the notice to a queue and answers at once keeps
+the time of an answer from saying what the answer does not.
+
+| Refused as | Status | Where |
+|---|---|---|
+| `credentials` | 401 | the address and the password sign nobody in |
+| `throttled` | 429 | past an address's guesses or mails |
+| `unverified` | 403 | the password holds, and only verified accounts sign in |
+| `password_short`, `password_long` | 422 | a password chosen is not 8 characters to 1024 bytes |
+| `address` | 422 | the address is empty or longer than 254 bytes |
+| `no_token`, `token_expired` | 400 | a link's token opens nothing, or its time is up |
+| `accounts` | 503 | your accounts did not answer |
+
 ## What it promises
 
 - **A sign-in rotates the session.** It begins under a new id and ends
@@ -123,11 +430,14 @@ async fn whoami(bearer: Bearer) -> String {
   verifier and nonce, and a passkey's challenge, are kept in the store
   under a random token, and answered once: a replayed answer finds
   nothing.
-- **Nothing prints a secret.** A cookie's value, a state, a code and a
-  token are each a `Secret`.
+- **A password's answer says no more than its asker may know.** Signing
+  in, asking for an account and asking for a reset each answer alike
+  whether the address has an account or not.
+- **Nothing prints a secret.** A cookie's value, a state, a code, a
+  password, its hash and a token are each a `Secret`.
 - **Refusals are problems.** Each `AuthRefusal` has its own kind and
   status, and carries a `WWW-Authenticate` challenge where a bearer token
-  was asked for.
+  was asked for, and a `Retry-After` where a limit refused it.
 
 The components underneath are on [tokens, passkeys and push](../components/crypto.md)
 and [services](../components/services.md#oauth). The specification is
