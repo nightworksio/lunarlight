@@ -10,7 +10,8 @@
 //! and reaches no runtime and no driver; each host hands it its database
 //! through the port.
 //!
-//! Its row in the architecture table lists no outside crate.
+//! Its row in the architecture table lists one outside crate, `serde`,
+//! which a page of rows is written as an answer through.
 //!
 //! What is here:
 //!
@@ -28,6 +29,9 @@
 //!   [`rows_named`](Database::rows_named),
 //!   [`optional_named`](Database::optional_named) and
 //!   [`one_named`](Database::one_named).
+//! - [`Offset`] and [`Keyset`], a page of a statement's rows by its
+//!   number and by a signed cursor, answered as a [`Page`] and a
+//!   [`Slice`], with [`CursorError`].
 //! - [`Migration`] and [`Migrations`], the versioned migrations an
 //!   application carries, each with the [`checksum`] of its text, read
 //!   from files embedded by [`migrations!`], with [`SetError`].
@@ -98,6 +102,32 @@
 //! that is no `Option`, and a value of another kind are each refused by
 //! the column's name, and never by what it holds.
 //!
+//! # Pages
+//!
+//! A statement that pages is the application's, as every statement is,
+//! and what it is bound with and answered as is here.
+//!
+//! - **By a page's number.** [`Offset`] holds a page's number and size to
+//!   bounds, and gives what a `LIMIT $1 OFFSET $2` is bound with. Its
+//!   [`Page`] carries the rows, the number, the size, a total where one
+//!   was counted, and whether more follow.
+//! - **By a cursor.** [`Keyset`] pages a query ordered by columns that
+//!   together are unique, from where the page before ended. Its
+//!   [`Slice`] carries the rows and the cursor of the next page.
+//!
+//! Each binds the `LIMIT` to one row more than a page holds, and reads
+//! that row as more to follow, so no page needs a count of all rows.
+//!
+//! A cursor is the values the last row is ordered by and an HMAC-SHA256
+//! of them under the application's key and the name of the query, in
+//! base64url: a client can neither make nor change one, and one made for
+//! another query is refused, each as a [`CursorError`]. It is signed and
+//! not sealed: whoever holds one can read the values it orders by.
+//!
+//! A `Page` and a `Slice` are written as JSON through `serde`, as a
+//! handler's answer is, and [`page_schema!`] and [`slice_schema!`] are
+//! their JSON Schemas for a contract, by the name of the item's type.
+//!
 //! # Migrations
 //!
 //! A migration is a version, a name, and a text of statements, each ended
@@ -149,6 +179,7 @@ mod database;
 mod migration;
 mod migrator;
 mod named;
+mod page;
 #[cfg(feature = "problem")]
 mod problem;
 mod value;
@@ -159,4 +190,5 @@ pub use lunarlight_store::{Answer, Dialect, Sql, Value};
 pub use migration::{Migration, Migrations, SetError, checksum};
 pub use migrator::{Applied, Ddl, Entry, Migrated, MigrationError, Migrator, Repair, State};
 pub use named::{Columns, Named};
+pub use page::{CursorError, Keyset, MOST_CURSOR, Offset, Page, Slice};
 pub use value::{Field, Param, Params, Row};

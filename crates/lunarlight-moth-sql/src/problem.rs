@@ -13,10 +13,14 @@ use lunarlight_problem::{Code, Explain, Problem};
 use crate::database::SqlError;
 use crate::migration::SetError;
 use crate::migrator::MigrationError;
+use crate::page::CursorError;
 
 /// What it means that the application's statements and its database do
 /// not agree: nothing was done, and asking again changes nothing.
 const UNAGREED: &str = "Nothing was done: the application and its database do not agree.";
+
+/// What it means that a cursor was refused.
+const UNPAGED: &str = "No page was read.";
 
 /// What it means that the migrations did not run.
 const UNMIGRATED: &str = "The application does not start, so it serves nothing.";
@@ -66,6 +70,21 @@ impl Explain for SqlError {
             ],
         };
         Problem::of(code, said, self)
+    }
+}
+
+/// A cursor a client sent back that no page is read by: the client's to
+/// mend, by asking for the first page.
+impl Explain for CursorError {
+    fn explain(&self, code: Code) -> Problem {
+        let what = match self {
+            Self::Long | Self::Unreadable | Self::Forged => {
+                "The cursor a page was asked for by is not one the application handed out."
+            }
+            Self::Unfit => "The cursor a page was asked for by is of another order of the rows.",
+        };
+        let todo = "Ask for the first page, and page on by the cursor each answer carries.";
+        Problem::of(code, [what, UNPAGED, todo], self)
     }
 }
 
@@ -197,6 +216,20 @@ mod tests {
         ] {
             assert_eq!(assert_explained(&error).means(), UNAGREED);
         }
+    }
+
+    #[test]
+    fn each_cursor_that_is_refused_explains_itself() {
+        let handed = assert_explained(&CursorError::Forged);
+        for error in [CursorError::Long, CursorError::Unreadable] {
+            let problem = assert_explained(&error);
+            assert_eq!(problem.means(), UNPAGED);
+            assert_eq!(problem.what(), handed.what());
+        }
+        let unfit = assert_explained(&CursorError::Unfit);
+        assert_eq!(unfit.means(), UNPAGED);
+        assert_ne!(unfit.what(), handed.what());
+        assert_eq!(unfit.todo(), handed.todo());
     }
 
     #[test]

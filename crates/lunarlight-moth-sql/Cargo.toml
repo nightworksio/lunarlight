@@ -22,8 +22,9 @@ problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-stor
 # The timer a runner waits through while another holds the lease, and the
 # clock the lease is read by.
 lunarlight-clock.workspace = true
-# The SHA-256 each migration's text is known by, which the crate computes
-# itself: a hash has one answer, so no backend is chosen for it.
+# The SHA-256 each migration's text is known by, and the HMAC a cursor is
+# signed with, which the crate computes itself: each has one answer, so no
+# backend is chosen for it. And the key a cursor is signed under.
 lunarlight-crypto.workspace = true
 # The application whose start runs the migrations.
 lunarlight-moth.workspace = true
@@ -32,11 +33,16 @@ lunarlight-moth.workspace = true
 lunarlight-port.workspace = true
 # Each error explained, with the `problem` feature.
 lunarlight-problem = { workspace = true, optional = true }
+# How a page of rows is written as the body of an answer, which Moth's
+# core writes through it. With `std`, for a page's list of rows.
+serde = { workspace = true, features = ["std"] }
 # The SQL port every statement runs over, the record's own layout through
 # its migrations, and the lease the migrations run under.
 lunarlight-store = { workspace = true, features = ["lease"] }
 
 [dev-dependencies]
+# The key a cursor is signed under, in the tests and the examples.
+lunarlight-secret.workspace = true
 # SQLite in memory, the database the store's own suite is proved on, which
 # runs each transaction on one of tokio's blocking threads.
 lunarlight-store-sqlite.workspace = true
@@ -44,6 +50,8 @@ lunarlight-store-sqlite.workspace = true
 # in memory whose next answer can fail, and the check that a future may
 # move to another thread.
 lunarlight-testkit = { workspace = true, features = ["clock"] }
+# A page written as JSON, and its schema read as JSON.
+serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]

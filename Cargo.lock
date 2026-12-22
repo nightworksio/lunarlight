@@ -2901,9 +2901,12 @@ dependencies = [
  "lunarlight-moth",
  "lunarlight-port",
  "lunarlight-problem",
+ "lunarlight-secret",
  "lunarlight-store",
  "lunarlight-store-sqlite",
  "lunarlight-testkit",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 
