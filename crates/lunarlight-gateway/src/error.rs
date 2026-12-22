@@ -220,7 +220,7 @@ impl Error {
     /// How long until the rate limit lets one more through, for
     /// [`Reason::Limited`].
     #[must_use]
-    pub const fn wait(&self) -> Option<Duration> {
+    pub const fn retry_after(&self) -> Option<Duration> {
         self.wait
     }
 }
@@ -328,12 +328,12 @@ mod tests {
         assert_eq!(Error::refused(401, None).said(), None);
 
         let limited = Error::limited(Duration::from_millis(1_500));
-        assert_eq!(limited.wait(), Some(Duration::from_millis(1_500)));
+        assert_eq!(limited.retry_after(), Some(Duration::from_millis(1_500)));
         assert!(limited.to_string().ends_with(", for 1500 ms more"));
 
         let plain = Error::new(Reason::NotReady);
         assert_eq!(
-            (plain.offset(), plain.code(), plain.status(), plain.wait()),
+            (plain.offset(), plain.code(), plain.status(), plain.retry_after()),
             (None, None, None, None)
         );
         let boxed: Box<dyn std::error::Error> = Box::new(plain);
