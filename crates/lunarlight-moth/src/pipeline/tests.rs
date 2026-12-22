@@ -44,6 +44,18 @@ fn the_body_limit_is_a_mebibyte_unless_an_application_sets_its_own() {
 }
 
 #[test]
+fn a_form_in_parts_is_read_within_the_readers_limits_unless_an_application_sets_its_own() {
+    use lunarlight_http::multipart::Limits as MultipartLimits;
+
+    assert_eq!(Limits::new().most_multipart(), MultipartLimits::new());
+    let own = MultipartLimits::new().parts(2);
+    let limits = Limits::new().multipart(own);
+    assert_eq!(limits.most_multipart(), own);
+    assert_ne!(limits, Limits::new());
+    assert_eq!(limits.most_body(), Limits::new().most_body());
+}
+
+#[test]
 fn a_body_longer_than_the_limit_or_announced_so_is_refused() {
     let mut pipeline = Pipeline::new();
     pipeline.limits = Limits::new().body(4);

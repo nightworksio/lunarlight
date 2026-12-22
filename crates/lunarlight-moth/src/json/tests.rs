@@ -1,32 +1,18 @@
 use std::collections::BTreeMap;
 
 use http::StatusCode;
-use lunarlight_http::PathTemplate;
 use serde::{Deserialize, Serialize};
 
 use super::*;
 use crate::answer::Outcome;
-use crate::log::{Logger, Logs};
 use crate::pipeline::Limits;
+use crate::testing::incoming;
 
 /// A note, as the tests' handlers read and write one.
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
 struct Note {
     text: String,
     count: u32,
-}
-
-/// A request said to be of each of `types`, with `body`, read within
-/// `limits`.
-fn incoming(types: &[&str], body: &[u8], limits: Limits) -> Incoming {
-    let mut request = http::Request::post("/notes");
-    for said in types {
-        request = request.header(CONTENT_TYPE, *said);
-    }
-    let (parts, ()) = request.body(()).unwrap().into_parts();
-    let template = Arc::new(PathTemplate::new("/notes").unwrap());
-    let logger = Logger::new(Arc::new(Logs::new()), None);
-    Incoming::new(parts, body.to_vec(), template, Vec::new(), logger, limits)
 }
 
 /// What a `Json<Note>` takes from a request said to be `said`, of `body`.

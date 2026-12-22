@@ -9,6 +9,7 @@ use http::header::{CONTENT_TYPE, RETRY_AFTER};
 use http::request::Parts;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use lunarlight_http::media;
+use lunarlight_http::multipart::Limits as MultipartLimits;
 use lunarlight_json::Limits as JsonLimits;
 
 use crate::answer::{Answered, Outcome, Response, allow, empty};
@@ -64,24 +65,29 @@ impl Stage {
 ///
 /// A JSON body is read within limits of its own, its bytes and its depth,
 /// so an application that takes files with a body limit of its own still
-/// reads a document no longer and no deeper than it expects one.
+/// reads a document no longer and no deeper than it expects one. A form
+/// posted in parts is read within limits of its own as well, its parts and
+/// what each may hold, under the body's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     body: usize,
     json: JsonLimits,
+    multipart: MultipartLimits,
 }
 
 impl Limits {
     /// The bounds an application has unless it sets its own: a body of 1
-    /// MiB, and a JSON document as `lunarlight-json` reads one unless told
-    /// otherwise, of 1 MiB nested 128 deep. A form or a JSON document is a
-    /// few kilobytes; an application that takes files sets its own, for
-    /// the routes that do.
+    /// MiB, a JSON document as `lunarlight-json` reads one unless told
+    /// otherwise, of 1 MiB nested 128 deep, and a form posted in parts as
+    /// `lunarlight-http` reads one unless told otherwise. A form or a JSON
+    /// document is a few kilobytes; an application that takes files sets
+    /// its own, for the routes that do.
     #[must_use]
     pub const fn new() -> Self {
         Self {
             body: 1_048_576,
             json: JsonLimits::new(),
+            multipart: MultipartLimits::new(),
         }
     }
 
@@ -101,6 +107,16 @@ impl Limits {
         self
     }
 
+    /// The same limits, reading a form posted in parts within `multipart`:
+    /// as many parts, and of each as many bytes of headers, of content and
+    /// of its name, as it says. The body's own limit holds whatever these
+    /// say, as it is checked before a form is read.
+    #[must_use]
+    pub const fn multipart(mut self, multipart: MultipartLimits) -> Self {
+        self.multipart = multipart;
+        self
+    }
+
     /// The most bytes of a body that are read.
     #[must_use]
     pub const fn most_body(self) -> usize {
@@ -111,6 +127,13 @@ impl Limits {
     #[must_use]
     pub const fn most_json(self) -> JsonLimits {
         self.json
+    }
+
+    /// How much of a form posted in parts is read: its parts, and of each
+    /// its headers, its content and its name.
+    #[must_use]
+    pub const fn most_multipart(self) -> MultipartLimits {
+        self.multipart
     }
 }
 
