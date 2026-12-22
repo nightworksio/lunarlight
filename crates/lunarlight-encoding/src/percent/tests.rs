@@ -144,3 +144,60 @@ fn every_byte_escaped_is_read_back_as_itself() {
         );
     }
 }
+
+#[test]
+fn the_unreserved_set_keeps_its_sixty_six_characters_and_no_other_byte() {
+    for byte in 0..=u8::MAX {
+        let unreserved = byte.is_ascii_alphanumeric() || b"-._~".contains(&byte);
+        assert_eq!(Kept::UNRESERVED.keeps(byte), unreserved, "{byte:#04x}");
+    }
+    // The neighbours of each run of letters and digits, and of each sign.
+    for byte in b"/:@[`{,+*\x7f\x80\xff\x00 " {
+        assert!(!Kept::UNRESERVED.keeps(*byte), "{byte:#04x}");
+    }
+    for byte in b"09AZaz-._~" {
+        assert!(Kept::UNRESERVED.keeps(*byte), "{byte:#04x}");
+    }
+}
+
+#[test]
+fn the_form_set_keeps_its_sixty_six_characters_and_no_other_byte() {
+    for byte in 0..=u8::MAX {
+        let form = byte.is_ascii_alphanumeric() || b"*-._".contains(&byte);
+        assert_eq!(Kept::FORM.keeps(byte), form, "{byte:#04x}");
+    }
+    for byte in b"/:@[`{,+)~\x7f\x80\xff\x00 " {
+        assert!(!Kept::FORM.keeps(*byte), "{byte:#04x}");
+    }
+    for byte in b"09AZaz*-._" {
+        assert!(Kept::FORM.keeps(*byte), "{byte:#04x}");
+    }
+}
+
+#[test]
+fn a_byte_kept_twice_is_kept() {
+    let twice = Kept::UNRESERVED.with(b"a/").with(b"/a").with(b"//");
+    assert!(twice.keeps(b'a') && twice.keeps(b'/'));
+    assert_eq!(twice, Kept::UNRESERVED.with(b"/"));
+    assert_eq!(encode(b"a/b c", twice), "a/b%20c");
+}
+
+#[test]
+fn the_first_and_the_last_ascii_byte_can_be_kept_and_the_next_cannot() {
+    let ends = Kept::UNRESERVED.with(&[0x00, 0x7f, 0x80]);
+    assert!(ends.keeps(0x00) && ends.keeps(0x7f));
+    assert!(!ends.keeps(0x80) && !ends.keeps(0x01) && !ends.keeps(0x1f));
+    assert_eq!(encode(&[0x00, 0x7f, 0x80], ends), "\0\u{7f}%80");
+}
+
+#[test]
+fn an_escape_keeps_its_place_between_bytes_that_are_escaped_or_kept() {
+    // The byte after a kept escape is read on its own, and so is the one
+    // after a `%` that starts none.
+    let escaped = Kept::UNRESERVED.with(b"%");
+    assert_eq!(encode(b"%41%4", escaped), "%41%254");
+    assert_eq!(encode(b"%4%41", escaped), "%254%41");
+    assert_eq!(encode(b"%g1 %1g", escaped), "%25g1%20%251g");
+    assert_eq!(decode("%4%41%"), b"%4A%");
+    assert_eq!(decode("%%%41"), b"%%A");
+}

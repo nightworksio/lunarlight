@@ -179,6 +179,15 @@ fn the_lenient_reader_passes_over_bits_set_past_the_last_byte() {
     assert_eq!(decode_base64_lenient(b"Zh"), Some(b"f".to_vec()));
     assert_eq!(decode_base64_lenient(b"Zm9="), Some(b"fo".to_vec()));
     assert_eq!(decode_base64_lenient(b"+/9"), Some(vec![0xfb, 0xff]));
+    // In part padded and with a bit set past the last byte, both at once.
+    assert_eq!(decode_base64_lenient(b"Zh="), Some(b"f".to_vec()));
+    // Every last character of two reads as its first two bits alone.
+    for last in b"ghijklmnopqrstuv" {
+        assert_eq!(decode_base64_lenient(&[b'Z', *last]), Some(b"f".to_vec()));
+        let strict = std::str::from_utf8(&[b'Z', *last, b'=', b'=']).map(str::to_owned);
+        let read = strict.ok().and_then(|text| decode_base64(&text));
+        assert_eq!(read.is_some(), *last == b'g', "{last}");
+    }
 }
 
 #[test]
@@ -196,6 +205,11 @@ fn the_lenient_reader_refuses_everything_else_a_strict_one_does() {
         b"Z===",
         b"=",
         b"Zm9v\xff",
+        b"Zm8==",
+        b"Zm=8",
+        b"Z=g=",
+        b"Zg=\n",
+        b"Zg_-",
     ] {
         assert_eq!(decode_base64_lenient(text), None, "{text:?}");
     }
