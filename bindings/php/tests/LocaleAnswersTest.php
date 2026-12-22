@@ -10,6 +10,7 @@ use Lunarlight\Locale\Languages;
 use Lunarlight\Locale\Range;
 use Lunarlight\Locale\Spelling;
 use Lunarlight\Locale\Tag;
+use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
 use ReflectionClassConstant;
 
@@ -25,10 +26,10 @@ final class LocaleAnswersTest extends TestCase
     {
         // Read as the extension registers them, and not as the stub declares them.
         self::assertSame(
-            [128, 32],
+            Tables::of('locale'),
             [
-                new ReflectionClassConstant(Tag::class, 'MOST_BYTES')->getValue(),
-                new ReflectionClassConstant(AcceptLanguage::class, 'MOST_ENTRIES')->getValue(),
+                'MOST_BYTES' => new ReflectionClassConstant(Tag::class, 'MOST_BYTES')->getValue(),
+                'MOST_ENTRIES' => new ReflectionClassConstant(AcceptLanguage::class, 'MOST_ENTRIES')->getValue(),
             ],
         );
     }
