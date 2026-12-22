@@ -23,6 +23,10 @@ fn a_stream_of_events_is_written_as_its_media_type_of_each_event_s_type_and_read
             "text/event-stream": { "schema": { "$ref": "#/components/schemas/Note" } }
         })
     );
+    assert_eq!(
+        document["paths"]["/notes/events"]["get"]["responses"]["200"]["description"],
+        serde_json::json!("The answer.")
+    );
     let written = streaming().openapi("Notes", "1.0.0");
     let read = Contract::read(&written).unwrap();
     assert_eq!(read.operations(), streaming().operations());
@@ -130,6 +134,21 @@ fn a_file_said_otherwise_or_beside_another_success_is_unread() {
         (
             Kind::Unread,
             "/paths/~1notes~1{id}~1download/get/responses/200".to_owned()
+        )
+    );
+}
+
+#[test]
+fn an_answer_of_a_media_type_that_is_neither_json_nor_events_is_unread() {
+    let mut document = streaming_json();
+    document["paths"]["/notes/events"]["get"]["responses"]["200"]["content"] = serde_json::json!({
+        "text/plain": { "schema": { "$ref": "#/components/schemas/Note" } }
+    });
+    assert_eq!(
+        unread(&document.to_string()),
+        (
+            Kind::Unread,
+            "/paths/~1notes~1events/get/responses/200/content/text~1plain".to_owned()
         )
     );
 }
