@@ -383,7 +383,6 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "aho-corasick",
             "ed25519-compact",
             "fixed_decimal",
-            "form_urlencoded",
             "hmac",
             "icu_calendar",
             "icu_datetime",
@@ -424,7 +423,6 @@ pub const ALLOWS: &[Allows<Layer>] = &[
         layer: Layer::Proof,
         outside: &[
             "aho-corasick",
-            "form_urlencoded",
             "jiff",
             "serde",
             "serde_json",
