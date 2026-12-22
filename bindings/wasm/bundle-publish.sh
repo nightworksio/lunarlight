@@ -159,6 +159,8 @@ publish() {
   local dry="${2:-}"
   [[ -f "$tarball" ]] || fail "there is no ${tarball}"
   [[ -z "$dry" || "$dry" == --dry-run ]] || fail "publish takes --dry-run alone after the tarball"
+  # npm reads "folder/name.tgz" as a repository on GitHub: the path it is given is absolute.
+  tarball="$(cd "$(dirname "$tarball")" && pwd)/$(basename "$tarball")"
   local version
   # shellcheck disable=SC2016 # the template string is node's, not the shell's
   version="$(tar -xOzf "$tarball" package/package.json | node -e '
