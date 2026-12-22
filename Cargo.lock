@@ -2060,12 +2060,12 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-testkit",
+ "lunarlight-toml",
  "lunarlight-yaml",
  "php-ast",
  "php-rs-parser",
  "serde",
  "serde_json",
- "toml",
 ]
 
 [[package]]
