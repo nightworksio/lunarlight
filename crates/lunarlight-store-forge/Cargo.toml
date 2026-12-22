@@ -17,13 +17,12 @@ lunarlight-forge.workspace = true
 lunarlight-http.workspace = true
 lunarlight-rand.workspace = true
 lunarlight-store.workspace = true
-# The queries of GitHub's and GitLab's GraphQL APIs that read many values,
-# and their answers.
-serde_json.workspace = true
 
 [dev-dependencies]
 lunarlight-secret.workspace = true
 lunarlight-testkit = { workspace = true, features = ["lease", "limit", "rand"] }
+# The answers of the forges the tests' model writes.
+serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]

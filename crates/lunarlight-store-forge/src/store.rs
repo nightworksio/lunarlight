@@ -5,14 +5,13 @@ use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use lunarlight_forge::{
-    Change, Committing, EntryKind, Error, Forge, Kind, MOST_CHANGED, Repository, Revision,
+    Change, Committing, EntryKind, Error, FileAt, Forge, Kind, MOST_CHANGED, MOST_TEXTS,
+    Repository, Revision,
 };
 use lunarlight_http::{Http, run};
 use lunarlight_rand::Random;
-use lunarlight_store::{FailedKind, Kv, Pair, Stamped, StoreError, Versionstamp};
-use serde_json::Value;
+use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
-use crate::graphql::{self, Asked, MOST_AT_ONCE};
 use crate::key::{directory, key_of, mark, path, taken};
 use crate::remembered::Remembered;
 use crate::stored::{drawn, read, written};
@@ -483,23 +482,18 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// answer, or answers that it may later.
     async fn values(&self, listed: &[Listed]) -> Result<Vec<Option<Vec<u8>>>, StoreError> {
         let mut values = Vec::with_capacity(listed.len());
-        for some in listed.chunks(MOST_AT_ONCE) {
-            let asked: Vec<Asked<'_>> = some
+        for some in listed.chunks(MOST_TEXTS) {
+            let asked: Vec<FileAt> = some
                 .iter()
-                .map(|listed| Asked {
-                    reference: listed.at.as_deref().unwrap_or(&self.branch),
-                    path: &listed.path,
+                .map(|listed| {
+                    FileAt::new(listed.at.as_deref().unwrap_or(&self.branch), &listed.path)
                 })
                 .collect();
-            let answered = match graphql::query(&self.repository, &asked) {
-                Some((query, variables)) => self.queried(&query, &variables, &asked).await?,
-                None => vec![None; asked.len()],
-            };
-            for (answered, file) in answered.into_iter().zip(&asked) {
+            for (answered, file) in self.texts(&asked).await?.into_iter().zip(&asked) {
                 let value = match answered {
                     Some(content) => Some(read(content)?.value),
                     None => self
-                        .read_at(file.reference, file.path)
+                        .read_at(file.reference(), file.path())
                         .await?
                         .map(|(stamped, _)| stamped.value),
                 };
@@ -509,33 +503,23 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         Ok(values)
     }
 
-    /// What the forge's GraphQL API answers `query` with of each of
-    /// `asked`: nothing of any where it refuses the query, as where the
-    /// token may not use it, so each is read through the REST API.
+    /// What the forge's GraphQL API answers of each of `asked`: nothing of
+    /// any where the forge has none that reads them, or it refuses the
+    /// query, as where the token may not use it, so each is read through
+    /// the REST API.
     ///
     /// # Errors
     ///
     /// Where it does not answer, or answers that it may later.
-    async fn queried(
-        &self,
-        query: &str,
-        variables: &Value,
-        asked: &[Asked<'_>],
-    ) -> Result<Vec<Option<Vec<u8>>>, StoreError> {
-        let flow = self.repository.api().graphql(query, variables);
+    async fn texts(&self, asked: &[FileAt]) -> Result<Vec<Option<Vec<u8>>>, StoreError> {
+        let none = || vec![None; asked.len()];
+        let Ok(flow) = self.repository.texts(asked) else {
+            return Ok(none());
+        };
         match run(flow, &self.http).await {
-            // A query answered with no data is refused, so an answer holds
-            // some; were it none, each file would be read through REST.
-            Ok(answered) => Ok(answered.data().map_or(vec![None; asked.len()], |data| {
-                graphql::read(self.repository.forge(), data, asked)
-            })),
-            Err(error) => {
-                let failed = failed(error);
-                if failed.failed() == FailedKind::Unavailable {
-                    return Err(failed);
-                }
-                Ok(vec![None; asked.len()])
-            }
+            Ok(read) => Ok(read),
+            Err(error) if error.transient() => Err(failed(error)),
+            Err(_) => Ok(none()),
         }
     }
 

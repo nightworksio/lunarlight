@@ -75,7 +75,6 @@
 
 #![forbid(unsafe_code)]
 
-mod graphql;
 mod key;
 mod remembered;
 mod store;
