@@ -947,7 +947,9 @@ binding, package, vector and tool lives.
   registry to a
   package's versions, read back or not, its branches and a namespace's
   listing, each request below the API and what is found within its
-  bounds) and `ci_read` (any workflow,
+  bounds), `url_parse` (any text read as a URL, and another against it,
+  what is read written one way and read again as itself, each part where
+  its place says and a login never shown) and `ci_read` (any workflow,
   action file, `uses:`, ID token held or answered, and answer of GitHub Actions' results
   service, a token never shown by a refusal).
   The `fuzz` workflow runs each of them every night, from the inputs the
