@@ -365,6 +365,28 @@
           "name": "list"
         }
       ],
+      "comments": [
+        {
+          "at": [
+            0,
+            39,
+            1,
+            1
+          ],
+          "kind": "markup",
+          "text": " <script>no('comment')</script> "
+        },
+        {
+          "at": [
+            516,
+            559,
+            20,
+            5
+          ],
+          "kind": "markup",
+          "text": " <p>Not shown</p> {{ not('read') }} "
+        }
+      ],
       "declarations": [
         {
           "at": [

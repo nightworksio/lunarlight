@@ -1,0 +1,44 @@
+{
+  "component": "facts",
+  "case": "script/vue/comments",
+  "input": {
+    "language": "vue",
+    "source": "<!-- a -->\n<template><!--> <!-- b --></template>\n"
+  },
+  "expect": {
+    "ok": {
+      "comments": [
+        {
+          "at": [
+            0,
+            10,
+            1,
+            1
+          ],
+          "kind": "markup",
+          "text": " a "
+        },
+        {
+          "at": [
+            21,
+            26,
+            2,
+            11
+          ],
+          "kind": "markup",
+          "text": ""
+        },
+        {
+          "at": [
+            27,
+            37,
+            2,
+            17
+          ],
+          "kind": "markup",
+          "text": " b "
+        }
+      ]
+    }
+  }
+}
