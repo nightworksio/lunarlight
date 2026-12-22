@@ -74,8 +74,9 @@ schemars.workspace = true
 # workspace's own JSON Schema checker, which refuses a keyword it does not
 # take (src/schema.rs).
 lunarlight-schema.workspace = true
-# A future polled once, for the tests of checks that answer at once or never.
-lunarlight-testkit = { workspace = true, features = ["vectors"] }
+# A future polled once, for the tests of checks that answer at once or never,
+# and the tables the twins read, written.
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
 
 # Every vector holds the output of all six renderers, and the SARIF log is
 # held to its schema, so both need the renderers for a CI.
