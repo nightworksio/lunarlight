@@ -1,5 +1,7 @@
 use std::error::Error as _;
 
+use lunarlight_testkit::{ScriptedSql, answered};
+
 use super::*;
 
 const NOTE: &str = "SELECT body FROM notes WHERE owner = $1 AND id = $2";
@@ -93,6 +95,47 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
             "column 1 of a row holds no text",
         ),
         (
+            SqlError::Unnamed,
+            "unnamed",
+            "the database named no column of the rows it answered",
+        ),
+        (
+            SqlError::Twice {
+                column: "id".to_owned(),
+            },
+            "twice",
+            "a row has two columns `id`",
+        ),
+        (
+            SqlError::Missing {
+                column: "owner".to_owned(),
+            },
+            "missing",
+            "a row has no column `owner`",
+        ),
+        (
+            SqlError::Taken {
+                column: "owner".to_owned(),
+            },
+            "taken",
+            "the column `owner` of a row was read twice",
+        ),
+        (
+            SqlError::Null {
+                column: "rank".to_owned(),
+            },
+            "null",
+            "the column `rank` of a row holds NULL, and is read as a value",
+        ),
+        (
+            SqlError::Mistyped {
+                column: "rank".to_owned(),
+                wanted: "an integer",
+            },
+            "mistyped",
+            "the column `rank` of a row holds no an integer",
+        ),
+        (
             SqlError::NoRow,
             "no_row",
             "the statement answered no row, and one was asked for",
@@ -122,9 +165,227 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
 
 #[test]
 fn a_database_shows_nothing_of_itself() {
-    let database = Database::new(lunarlight_testkit::ScriptedSql::new(Dialect::Sqlite));
+    let database = Database::new(ScriptedSql::new(Dialect::Sqlite));
     assert_eq!(format!("{database:?}"), "Database { .. }");
     assert_eq!(database.dialect(), Dialect::Sqlite);
     assert_eq!(database.sql().dialect(), Dialect::Sqlite);
+    database.sql().finish().unwrap();
+}
+
+/// A note as the database names its columns.
+#[derive(Debug, PartialEq)]
+struct Note {
+    id: i64,
+    owner: String,
+}
+
+impl Named for Note {
+    fn named(columns: &mut crate::Columns<'_>) -> Result<Self, SqlError> {
+        Ok(Self {
+            id: columns.get("id")?,
+            owner: columns.get("owner")?,
+        })
+    }
+}
+
+/// The one column `owner` of a note.
+struct Owner(String);
+
+impl Named for Owner {
+    fn named(columns: &mut crate::Columns<'_>) -> Result<Self, SqlError> {
+        columns.get("owner").map(Self)
+    }
+}
+
+const NOTES: &str = "SELECT owner, id FROM notes WHERE owner = $1";
+
+/// [`NOTES`], as SQLite is handed it.
+const ASKED: &str = "SELECT owner, id FROM notes WHERE owner = ?1";
+
+/// A database that answers [`NOTES`] with `rows`, their columns named as
+/// the statement lists them.
+fn answering(rows: Vec<Vec<Value>>) -> Database<ScriptedSql> {
+    naming(&["owner", "id"], rows)
+}
+
+/// A database that answers [`NOTES`] with `rows`, their columns named
+/// `names`.
+fn naming(names: &[&str], rows: Vec<Vec<Value>>) -> Database<ScriptedSql> {
+    let sql = ScriptedSql::new(Dialect::Sqlite);
+    let answer = Answer::named(names.iter().copied(), rows);
+    Database::new(sql.answering([(ASKED, answer)]))
+}
+
+fn note(id: i64) -> Vec<Value> {
+    vec!["ada".into(), id.into()]
+}
+
+fn ada(id: i64) -> Note {
+    Note {
+        id,
+        owner: "ada".to_owned(),
+    }
+}
+
+#[test]
+fn rows_are_read_by_the_names_the_database_reports() {
+    let database = answering(vec![note(1), note(2)]);
+    let rows = answered(database.rows_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(rows.unwrap(), Ok(vec![ada(1), ada(2)]));
+    database.sql().finish().unwrap();
+    // The names are the answer's and not the text's: the same statement
+    // answered in another order, with a column more, is read by them.
+    let wide = vec![vec![7.into(), Value::Null, "ada".into()]];
+    let database = naming(&["id", "body", "owner"], wide);
+    let rows = answered(database.rows_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(rows.unwrap(), Ok(vec![ada(7)]));
+    database.sql().finish().unwrap();
+    let database = naming(
+        &["id", "body", "owner"],
+        vec![vec![7.into(), Value::Null, "ada".into()]],
+    );
+    let one = answered(database.one_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(one.unwrap(), Ok(ada(7)));
+    database.sql().finish().unwrap();
+    let database = answering(vec![]);
+    let none = answered(database.rows_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(none.unwrap(), Ok(vec![]));
+    database.sql().finish().unwrap();
+}
+
+#[test]
+fn one_named_row_is_found_or_refused() {
+    let database = answering(vec![note(1)]);
+    let one = answered(database.one_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(one.unwrap(), Ok(ada(1)));
+    database.sql().finish().unwrap();
+    let database = answering(vec![note(1)]);
+    let found = answered(database.optional_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(found.unwrap(), Ok(Some(ada(1))));
+    database.sql().finish().unwrap();
+    let database = answering(vec![]);
+    let none = answered(database.optional_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(none.unwrap(), Ok(None));
+    database.sql().finish().unwrap();
+    let database = answering(vec![]);
+    let no_row = answered(database.one_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(no_row.unwrap(), Err(SqlError::NoRow));
+    database.sql().finish().unwrap();
+    let database = answering(vec![note(1), note(2), note(3)]);
+    let many = answered(database.one_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(many.unwrap(), Err(SqlError::Rows { found: 3 }));
+    database.sql().finish().unwrap();
+}
+
+#[test]
+fn a_named_row_that_is_not_its_type_is_refused() {
+    let database = answering(vec![note(1), vec![Value::Null, 2.into()]]);
+    let null = answered(database.rows_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(
+        null.unwrap(),
+        Err(SqlError::Null {
+            column: "owner".to_owned()
+        })
+    );
+    database.sql().finish().unwrap();
+    let database = answering(vec![vec![1.into()]]);
+    let narrow = answered(database.optional_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(
+        narrow.unwrap(),
+        Err(SqlError::Width {
+            wanted: 2,
+            found: 1
+        })
+    );
+    database.sql().finish().unwrap();
+}
+
+#[test]
+fn rows_the_database_named_no_column_of_are_refused_as_unnamed() {
+    let database = naming(&[], vec![note(1)]);
+    let rows = answered(database.rows_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(rows.unwrap(), Err(SqlError::Unnamed));
+    database.sql().finish().unwrap();
+    let database = naming(&[], vec![note(1)]);
+    let optional = answered(database.optional_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(optional.unwrap(), Err(SqlError::Unnamed));
+    database.sql().finish().unwrap();
+    let database = naming(&[], vec![note(1)]);
+    let one = answered(database.one_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(one.unwrap(), Err(SqlError::Unnamed));
+    database.sql().finish().unwrap();
+    // No row is no row to name: a database that tells its names by its
+    // rows answers none of either.
+    let database = naming(&[], vec![]);
+    let none = answered(database.rows_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(none.unwrap(), Ok(vec![]));
+    database.sql().finish().unwrap();
+    let database = naming(&[], vec![]);
+    let none = answered(database.optional_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(none.unwrap(), Ok(None));
+    database.sql().finish().unwrap();
+}
+
+#[test]
+fn a_name_two_columns_share_is_refused_where_it_is_asked_for() {
+    let twice = Err(SqlError::Twice {
+        column: "id".to_owned(),
+    });
+    let joined = || {
+        naming(
+            &["owner", "id", "id"],
+            vec![vec!["ada".into(), 1.into(), 2.into()]],
+        )
+    };
+    let database = joined();
+    let rows = answered(database.rows_named::<Note>(NOTES, ("ada",)));
+    assert_eq!(rows.unwrap(), twice);
+    database.sql().finish().unwrap();
+    // A type that asks for neither of the two reads the row.
+    let database = joined();
+    let owner = answered(database.one_named::<Owner>(NOTES, ("ada",)));
+    assert_eq!(owner.unwrap().map(|owner| owner.0), Ok("ada".to_owned()));
+    database.sql().finish().unwrap();
+}
+
+#[test]
+fn a_named_statement_whose_values_do_not_fit_is_not_sent() {
+    let database = Database::new(ScriptedSql::new(Dialect::Postgres));
+    let unbound = answered(database.one_named::<Note>(NOTES, ()));
+    assert_eq!(unbound.unwrap(), Err(SqlError::Unbound { number: 1 }));
+    let unbound = answered(database.rows_named::<Note>(NOTES, ()));
+    assert_eq!(unbound.unwrap(), Err(SqlError::Unbound { number: 1 }));
+    assert_eq!(database.sql().sent(), Vec::<Vec<Statement>>::new());
+    database.sql().finish().unwrap();
+}
+
+#[test]
+fn a_scalar_is_the_one_value_of_the_one_row() {
+    let count = "SELECT count(*) AS n FROM notes";
+    let scripted = |rows| {
+        let sql = ScriptedSql::new(Dialect::Postgres);
+        Database::new(sql.answering([(count, Answer::rows(rows))]))
+    };
+    let database = scripted(vec![vec![3.into()]]);
+    let three = answered(database.scalar::<i64>(count, ()));
+    assert_eq!(three.unwrap(), Ok(3));
+    database.sql().finish().unwrap();
+    let database = scripted(vec![vec![Value::Null]]);
+    let nothing = answered(database.scalar::<Option<i64>>(count, ()));
+    assert_eq!(nothing.unwrap(), Ok(None));
+    database.sql().finish().unwrap();
+    let database = scripted(vec![]);
+    let no_row = answered(database.scalar::<i64>(count, ()));
+    assert_eq!(no_row.unwrap(), Err(SqlError::NoRow));
+    database.sql().finish().unwrap();
+    let database = scripted(vec![vec![3.into(), 4.into()]]);
+    let wide = answered(database.scalar::<i64>(count, ()));
+    assert_eq!(
+        wide.unwrap(),
+        Err(SqlError::Width {
+            wanted: 1,
+            found: 2
+        })
+    );
     database.sql().finish().unwrap();
 }

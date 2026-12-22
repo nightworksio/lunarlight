@@ -19,11 +19,17 @@ What is here:
 - `Database`, which runs a statement over a `Sql` and reads its
   rows back as types of the application's: `rows`,
   `optional`, `one`,
+  `scalar` for one value,
   `change`, and `together`
   for statements in one transaction, each a `Bound`.
 - `Param` and `Params`, the Rust types a statement's values are
   bound as, and `Field` and `Row`, those its rows are read as, with
   `SqlError`, why a statement was not run or its rows not read.
+- `Named`, a struct of the application's read from a row by the
+  names of its columns, each through `Columns`:
+  `rows_named`,
+  `optional_named` and
+  `one_named`.
 - `Migration` and `Migrations`, the versioned migrations an
   application carries, each with the `checksum` of its text, read
   from files embedded by `migrations!`, with `SetError`.
@@ -52,6 +58,47 @@ before it is sent, so a statement is refused alike on every host.
 Whatever else of the SQL differs between the dialects is the
 application's to write so that both read it, or to write twice by
 `Database::dialect`.
+
+## Rows by the names of their columns
+
+A tuple reads a row by the order of its columns. A struct reads one by
+their names, a line for each field, with no macro:
+
+```rust
+use lunarlight_moth_sql::{Columns, Named, SqlError};
+
+struct Note {
+    id: i64,
+    owner: String,
+    rank: Option<i32>,
+}
+
+impl Named for Note {
+    fn named(columns: &mut Columns<'_>) -> Result<Self, SqlError> {
+        Ok(Self {
+            id: columns.get("id")?,
+            owner: columns.get("owner")?,
+            rank: columns.get("rank")?,
+        })
+    }
+}
+```
+
+The database is asked what it calls the columns of the rows it
+answers, and a row is read by those names: the name a column is written
+as, `id` of `notes.id`, the one it is given with `AS`, and each column
+of a `*` by its own. So the order a statement lists its columns in is
+none a struct depends on.
+
+A name is compared whatever the case of its letters. An expression
+given no name is called what each database likes, so one a field reads
+is given a name with `AS`.
+
+Two columns of one name, as the `id` of each table of a join, are
+refused where a field asks for that name, and read past where none
+does. A field that names no column of the row, a `NULL` read as a type
+that is no `Option`, and a value of another kind are each refused by
+the column's name, and never by what it holds.
 
 ## Migrations
 

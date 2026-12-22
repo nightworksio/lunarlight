@@ -5,7 +5,7 @@
 
 #[cfg(test)]
 mod database {
-    use lunarlight_moth_sql::{Bound, Database, SqlError, Value};
+    use lunarlight_moth_sql::{Bound, Columns, Database, Named, SqlError, Value};
     use lunarlight_store_sqlite::Sqlite;
     use lunarlight_testkit::sendable;
 
@@ -241,5 +241,229 @@ mod database {
         assert_eq!(changed.await, Ok(1));
         let together = sendable(database.together(&[Bound::rows("SELECT 1 AS one", ())]));
         assert_eq!(together.await.map(|answers| answers.len()), Ok(1));
+    }
+
+    /// A note read by the names of its columns.
+    #[derive(Debug, PartialEq)]
+    struct NoteRow {
+        id: i64,
+        owner: String,
+        pinned: bool,
+        rank: Option<i32>,
+    }
+
+    impl Named for NoteRow {
+        fn named(columns: &mut Columns<'_>) -> Result<Self, SqlError> {
+            Ok(Self {
+                id: columns.get("id")?,
+                owner: columns.get("owner")?,
+                pinned: columns.get("pinned")?,
+                rank: columns.get("rank")?,
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn rows_are_read_into_a_struct_by_their_columns_names() {
+        let database = notes().await;
+        let ada: Vec<NoteRow> = database
+            .rows_named(
+                "SELECT rank, pinned, notes.owner, id FROM notes WHERE owner = $1 ORDER BY id",
+                ("ada",),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            ada,
+            [
+                NoteRow {
+                    id: 1,
+                    owner: "ada".to_owned(),
+                    pinned: true,
+                    rank: None
+                },
+                NoteRow {
+                    id: 2,
+                    owner: "ada".to_owned(),
+                    pinned: false,
+                    rank: None
+                },
+            ]
+        );
+        let bo: NoteRow = database
+            .one_named(
+                "SELECT id, upper(owner) AS owner, pinned, id * 10 AS rank FROM notes WHERE id = $1",
+                (3_i64,),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            bo,
+            NoteRow {
+                id: 3,
+                owner: "BO".to_owned(),
+                pinned: false,
+                rank: Some(30)
+            }
+        );
+        let none: Option<NoteRow> = database
+            .optional_named(
+                "SELECT id, owner, pinned, rank FROM notes WHERE id = $1",
+                (9_i64,),
+            )
+            .await
+            .unwrap();
+        assert_eq!(none, None);
+    }
+
+    #[tokio::test]
+    async fn a_named_row_that_is_not_its_struct_is_refused_by_the_column() {
+        let database = notes().await;
+        let missing = database
+            .rows_named::<NoteRow>("SELECT id, owner, pinned FROM notes", ())
+            .await;
+        assert_eq!(
+            missing,
+            Err(SqlError::Missing {
+                column: "rank".to_owned()
+            })
+        );
+        let null = database
+            .rows_named::<NoteRow>("SELECT id, owner, rank AS pinned, rank FROM notes", ())
+            .await;
+        assert_eq!(
+            null,
+            Err(SqlError::Null {
+                column: "pinned".to_owned()
+            })
+        );
+        let mistyped = database
+            .one_named::<NoteRow>(
+                "SELECT owner AS id, owner, pinned, rank FROM notes WHERE notes.id = 1",
+                (),
+            )
+            .await;
+        assert_eq!(
+            mistyped,
+            Err(SqlError::Mistyped {
+                column: "id".to_owned(),
+                wanted: "an integer"
+            })
+        );
+        // An expression given no name has the one SQLite gives it, which
+        // is no field's.
+        let unnamed = database
+            .rows_named::<NoteRow>("SELECT id, upper(owner), pinned, rank FROM notes", ())
+            .await;
+        assert_eq!(
+            unnamed,
+            Err(SqlError::Missing {
+                column: "owner".to_owned()
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn every_column_of_a_table_is_read_by_its_name() {
+        let database = notes().await;
+        // The table's order is not the struct's, and `body` is no field.
+        let all: Vec<NoteRow> = database
+            .rows_named("SELECT * FROM notes ORDER BY id", ())
+            .await
+            .unwrap();
+        let ids: Vec<i64> = all.iter().map(|note| note.id).collect();
+        assert_eq!(ids, [1, 2, 3]);
+        assert_eq!(
+            all.first(),
+            Some(&NoteRow {
+                id: 1,
+                owner: "ada".to_owned(),
+                pinned: true,
+                rank: None
+            })
+        );
+        let made: NoteRow = database
+            .one_named(
+                "INSERT INTO notes (owner, pinned, rank) VALUES ($1, $2, $3) RETURNING *",
+                ("cy", true, 5_i32),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            made,
+            NoteRow {
+                id: 4,
+                owner: "cy".to_owned(),
+                pinned: true,
+                rank: Some(5)
+            }
+        );
+        // A statement that answers no row is read as none, by any name.
+        let absent: Vec<NoteRow> = database
+            .rows_named("SELECT * FROM notes WHERE id > $1", (8_i64,))
+            .await
+            .unwrap();
+        assert_eq!(absent, Vec::<NoteRow>::new());
+    }
+
+    #[tokio::test]
+    async fn a_name_two_columns_share_is_refused_where_a_field_reads_it() {
+        let database = notes().await;
+        let joined = "SELECT * FROM notes JOIN notes AS other ON other.id = notes.id";
+        let twice = database.rows_named::<NoteRow>(joined, ()).await;
+        assert_eq!(
+            twice,
+            Err(SqlError::Twice {
+                column: "id".to_owned()
+            })
+        );
+        // Each of the two is read where one is given a name of its own
+        // and the struct asks for no name that is there twice.
+        let named = "SELECT notes.id, notes.id AS other, notes.owner, notes.pinned, notes.rank \
+                     FROM notes JOIN notes AS other ON other.id = notes.id ORDER BY notes.id";
+        let rows: Vec<NoteRow> = database.rows_named(named, ()).await.unwrap();
+        assert_eq!(rows.len(), 3);
+        // A name of another case is the column all the same.
+        let cased: NoteRow = database
+            .one_named(
+                "SELECT id AS ID, owner AS Owner, pinned, rank FROM notes WHERE id = 3",
+                (),
+            )
+            .await
+            .unwrap();
+        assert_eq!(cased.owner, "bo");
+    }
+
+    #[tokio::test]
+    async fn a_scalar_is_one_value() {
+        let database = notes().await;
+        let count: i64 = database
+            .scalar("SELECT count(*) AS n FROM notes WHERE owner = $1", ("ada",))
+            .await
+            .unwrap();
+        assert_eq!(count, 2);
+        let top: Option<i64> = database
+            .scalar("SELECT max(rank) AS top FROM notes", ())
+            .await
+            .unwrap();
+        assert_eq!(top, None);
+        let none = database
+            .scalar::<i64>("SELECT id FROM notes WHERE id = $1", (9_i64,))
+            .await;
+        assert_eq!(none, Err(SqlError::NoRow));
+    }
+
+    #[tokio::test]
+    async fn each_named_future_may_move_to_another_thread() {
+        let database = notes().await;
+        let sql = "SELECT id, owner, pinned, rank FROM notes WHERE id = 1";
+        let rows = sendable(database.rows_named::<NoteRow>(sql, ()));
+        assert_eq!(rows.await.map(|rows| rows.len()), Ok(1));
+        let optional = sendable(database.optional_named::<NoteRow>(sql, ()));
+        assert_eq!(optional.await.map(|row| row.is_some()), Ok(true));
+        let one = sendable(database.one_named::<NoteRow>(sql, ()));
+        assert_eq!(one.await.map(|row| row.id), Ok(1));
+        let scalar = sendable(database.scalar::<i64>("SELECT count(*) AS n FROM notes", ()));
+        assert_eq!(scalar.await, Ok(3));
     }
 }

@@ -39,10 +39,25 @@ impl Explain for SqlError {
                 UNAGREED,
                 "Give one value for each parameter the statement names, in its order.",
             ],
-            Self::Width { .. } | Self::Unfit { .. } => [
+            Self::Width { .. }
+            | Self::Unfit { .. }
+            | Self::Missing { .. }
+            | Self::Taken { .. }
+            | Self::Null { .. }
+            | Self::Mistyped { .. } => [
                 "A row is not what the application reads it as.",
                 UNAGREED,
                 "Read each row as the columns the statement selects, each as the type it holds.",
+            ],
+            Self::Unnamed => [
+                "The database named no column of the rows it answered.",
+                UNAGREED,
+                "Read the rows by the order of their columns, or have the answer name them.",
+            ],
+            Self::Twice { .. } => [
+                "A statement answers two columns of one name, and a row is read by it.",
+                UNAGREED,
+                "Give one of the two columns another name with `AS`.",
             ],
             Self::NoRow | Self::Rows { .. } => [
                 "A statement answered another number of rows than the application asked for.",
@@ -159,6 +174,23 @@ mod tests {
             SqlError::Unfit {
                 column: 1,
                 wanted: "i64",
+            },
+            SqlError::Unnamed,
+            SqlError::Twice {
+                column: "id".to_owned(),
+            },
+            SqlError::Missing {
+                column: "owner".to_owned(),
+            },
+            SqlError::Taken {
+                column: "owner".to_owned(),
+            },
+            SqlError::Null {
+                column: "rank".to_owned(),
+            },
+            SqlError::Mistyped {
+                column: "rank".to_owned(),
+                wanted: "an integer",
             },
             SqlError::NoRow,
             SqlError::Rows { found: 2 },

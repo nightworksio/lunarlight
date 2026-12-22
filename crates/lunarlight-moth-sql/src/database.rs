@@ -5,7 +5,8 @@ use std::future::Future;
 
 use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError, Value, scan};
 
-use crate::value::{Params, Row};
+use crate::named::{self, Named};
+use crate::value::{Field, Params, Row};
 
 /// Why a statement was not run, or its rows not read.
 ///
@@ -42,6 +43,39 @@ pub enum SqlError {
         /// What it was read as.
         wanted: &'static str,
     },
+    /// The database named no column of the rows it answered, so none can
+    /// be read by its name. Every database names them; an answer a test
+    /// scripted does where it is made with `Answer::named`.
+    Unnamed,
+    /// A row has two columns of the name a field is read from, so it
+    /// could be read from either: of a join, the `id` of both tables.
+    /// The statement gives one of them another name with `AS`.
+    Twice {
+        /// The name they share.
+        column: String,
+    },
+    /// A row has no column of the name a field is read from.
+    Missing {
+        /// The name the field asked for.
+        column: String,
+    },
+    /// A column was read by two fields, and a value is handed to one.
+    Taken {
+        /// The column's name.
+        column: String,
+    },
+    /// A column holds `NULL`, and is read as a type that holds a value.
+    Null {
+        /// The column's name.
+        column: String,
+    },
+    /// A column read by its name holds no value of the type it is read as.
+    Mistyped {
+        /// The column's name.
+        column: String,
+        /// What it was read as.
+        wanted: &'static str,
+    },
     /// A statement asked for one row answered none.
     NoRow,
     /// A statement asked for one row, or none, answered more.
@@ -63,6 +97,12 @@ impl SqlError {
             Self::Unused { .. } => "unused",
             Self::Width { .. } => "width",
             Self::Unfit { .. } => "unfit",
+            Self::Unnamed => "unnamed",
+            Self::Twice { .. } => "twice",
+            Self::Missing { .. } => "missing",
+            Self::Taken { .. } => "taken",
+            Self::Null { .. } => "null",
+            Self::Mistyped { .. } => "mistyped",
             Self::NoRow => "no_row",
             Self::Rows { .. } => "rows",
             Self::Store(_) => "store",
@@ -86,6 +126,21 @@ impl fmt::Display for SqlError {
             }
             Self::Unfit { column, wanted } => {
                 write!(f, "column {column} of a row holds no {wanted}")
+            }
+            Self::Unnamed => f.write_str("the database named no column of the rows it answered"),
+            Self::Twice { column } => {
+                write!(f, "a row has two columns `{column}`")
+            }
+            Self::Missing { column } => write!(f, "a row has no column `{column}`"),
+            Self::Taken { column } => {
+                write!(f, "the column `{column}` of a row was read twice")
+            }
+            Self::Null { column } => write!(
+                f,
+                "the column `{column}` of a row holds NULL, and is read as a value"
+            ),
+            Self::Mistyped { column, wanted } => {
+                write!(f, "the column `{column}` of a row holds no {wanted}")
             }
             Self::NoRow => f.write_str("the statement answered no row, and one was asked for"),
             Self::Rows { found } => write!(
@@ -217,6 +272,31 @@ impl<S: Sql> Database<S> {
         Ok(Answer::first(answers))
     }
 
+    /// Runs `bound` alone, and answers the one row it answered, or `None`
+    /// where it answered none.
+    async fn single(
+        &self,
+        bound: Result<Statement, SqlError>,
+    ) -> Result<Option<Vec<Value>>, SqlError> {
+        Ok(self.single_named(bound).await?.1)
+    }
+
+    /// Runs `bound` alone, and answers the names of its columns and the
+    /// one row it answered, or `None` where it answered none.
+    async fn single_named(
+        &self,
+        bound: Result<Statement, SqlError>,
+    ) -> Result<(Vec<String>, Option<Vec<Value>>), SqlError> {
+        let Answer { names, rows, .. } = self.alone(bound).await?;
+        let found = rows.len();
+        let mut rows = rows.into_iter();
+        match (rows.next(), rows.next()) {
+            (None, _) => Ok((names, None)),
+            (Some(row), None) => Ok((names, Some(row))),
+            (Some(_), Some(_)) => Err(SqlError::Rows { found }),
+        }
+    }
+
     /// Every row `sql` answers with `params` bound to it, each read as an
     /// `R`.
     ///
@@ -249,16 +329,7 @@ impl<S: Sql> Database<S> {
         params: impl Params,
     ) -> impl Future<Output = Result<Option<R>, SqlError>> + Send {
         let bound = Bound::rows(sql, params).statement(self.dialect());
-        async move {
-            let answer = self.alone(bound).await?;
-            let found = answer.rows.len();
-            let mut rows = answer.rows.into_iter();
-            match (rows.next(), rows.next()) {
-                (None, _) => Ok(None),
-                (Some(row), None) => R::row(row).map(Some),
-                (Some(_), Some(_)) => Err(SqlError::Rows { found }),
-            }
-        }
+        async move { self.single(bound).await?.map(R::row).transpose() }
     }
 
     /// The one row `sql` answers with `params` bound to it.
@@ -273,6 +344,80 @@ impl<S: Sql> Database<S> {
         params: impl Params,
     ) -> impl Future<Output = Result<R, SqlError>> + Send {
         let row = self.optional(sql, params);
+        async move { row.await?.ok_or(SqlError::NoRow) }
+    }
+
+    /// The one value `sql` answers with `params` bound to it: a count, a
+    /// sum, or the one column of the one row asked for.
+    ///
+    /// # Errors
+    ///
+    /// As [`one`](Self::one), read as a row of the one column.
+    pub fn scalar<F: Field>(
+        &self,
+        sql: &str,
+        params: impl Params,
+    ) -> impl Future<Output = Result<F, SqlError>> + Send {
+        let row = self.one::<(F,)>(sql, params);
+        async move { row.await.map(|(value,)| value) }
+    }
+
+    /// Every row `sql` answers with `params` bound to it, each read as an
+    /// `R` by the names of its columns, which are those the database
+    /// reports: the name a column is written as, the one `AS` gives it,
+    /// and each column of a `*` by its own.
+    ///
+    /// # Errors
+    ///
+    /// As [`rows`](Self::rows); then, of a row, [`SqlError::Unnamed`]
+    /// where the answer names no column, [`SqlError::Width`] where the
+    /// row has another number of values than the answer has names, and
+    /// what [`Columns::get`](crate::Columns::get) refuses.
+    pub fn rows_named<R: Named>(
+        &self,
+        sql: &str,
+        params: impl Params,
+    ) -> impl Future<Output = Result<Vec<R>, SqlError>> + Send {
+        let bound = Bound::rows(sql, params).statement(self.dialect());
+        async move {
+            let Answer { names, rows, .. } = self.alone(bound).await?;
+            let rows = rows.into_iter();
+            rows.map(|row| named::read(&names, row)).collect()
+        }
+    }
+
+    /// The row `sql` answers with `params` bound to it, read as an `R` by
+    /// the names of its columns, or `None` where it answers none.
+    ///
+    /// # Errors
+    ///
+    /// As [`rows_named`](Self::rows_named), and [`SqlError::Rows`] where
+    /// it answers more than one.
+    pub fn optional_named<R: Named>(
+        &self,
+        sql: &str,
+        params: impl Params,
+    ) -> impl Future<Output = Result<Option<R>, SqlError>> + Send {
+        let bound = Bound::rows(sql, params).statement(self.dialect());
+        async move {
+            let (names, row) = self.single_named(bound).await?;
+            row.map(|row| named::read(&names, row)).transpose()
+        }
+    }
+
+    /// The one row `sql` answers with `params` bound to it, read as an `R`
+    /// by the names of its columns.
+    ///
+    /// # Errors
+    ///
+    /// As [`optional_named`](Self::optional_named), and
+    /// [`SqlError::NoRow`] where it answers none.
+    pub fn one_named<R: Named>(
+        &self,
+        sql: &str,
+        params: impl Params,
+    ) -> impl Future<Output = Result<R, SqlError>> + Send {
+        let row = self.optional_named(sql, params);
         async move { row.await?.ok_or(SqlError::NoRow) }
     }
 
