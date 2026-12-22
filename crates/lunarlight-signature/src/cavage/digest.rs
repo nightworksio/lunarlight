@@ -4,8 +4,7 @@
 //! which [`crate::digest`] writes and checks; senders of the draft's
 //! signatures send this one.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::{decode_base64, encode_base64};
 
 pub use crate::digest::{Hash, Unnamed};
 
@@ -21,7 +20,7 @@ fn name(hash: Hash) -> String {
 /// `SHA-256=RK/0qy18MlBSVnWgjwz6lZEWjP/lF5HF9bvEF8FabDg=`.
 #[must_use]
 pub fn field(hash: Hash, body: &[u8]) -> String {
-    format!("{}={}", name(hash), STANDARD.encode(hash.digest(body)))
+    format!("{}={}", name(hash), encode_base64(&hash.digest(body)))
 }
 
 /// Whether the `Digest` header `field`, all its lines joined by `, `,
@@ -50,7 +49,7 @@ pub fn check(field: &str, body: &[u8], most: usize) -> Result<Hash, Unnamed> {
         else {
             continue;
         };
-        let written = STANDARD.decode(written).map_err(|_| Unnamed::Malformed)?;
+        let written = decode_base64(written).ok_or(Unnamed::Malformed)?;
         if written != hash.digest(body) {
             return Err(Unnamed::Mismatch { hash });
         }

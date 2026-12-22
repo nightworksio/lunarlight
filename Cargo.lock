@@ -3255,13 +3255,13 @@ dependencies = [
 name = "lunarlight-signature"
 version = "0.0.0"
 dependencies = [
- "base64 0.23.1",
  "ed25519-compact",
  "hmac",
  "jiff",
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-named",

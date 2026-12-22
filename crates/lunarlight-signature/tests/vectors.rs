@@ -96,9 +96,8 @@
 
 #[cfg(test)]
 mod runner {
-    use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
     use jiff::{SignedDuration, Timestamp};
+    use lunarlight_encoding::{decode_base64, encode_base64};
     use lunarlight_http::Headers;
     use lunarlight_http::structured::{Member, parse_item, parse_list};
     use std::future::Future;
@@ -270,7 +269,7 @@ mod runner {
         Ok(json!({
             "label": shown.label(),
             "keyid": shown.input().keyid(),
-            "signature": STANDARD.encode(shown.signature()),
+            "signature": encode_base64(shown.signature()),
             "base": String::from_utf8(base.expose().clone()).unwrap(),
         }))
     }
@@ -316,7 +315,7 @@ mod runner {
             "covered": shown.input().covered(),
             "created": at(shown.input().created()),
             "expires": at(shown.input().expires()),
-            "signature": STANDARD.encode(shown.signature()),
+            "signature": encode_base64(shown.signature()),
             "string": String::from_utf8(string.expose().clone()).unwrap(),
         }))
     }
@@ -338,7 +337,7 @@ mod runner {
     }
 
     fn older_header(input: &Value) -> Result<Value, &'static str> {
-        let signature = STANDARD.decode(text(&input["signature"])).unwrap();
+        let signature = decode_base64(text(&input["signature"])).unwrap();
         older_input(input)
             .header(&signature)
             .map(|header| json!(header))
@@ -422,9 +421,9 @@ mod runner {
 
     fn unproved(input: &Value) -> Result<Value, &'static str> {
         let ready = ready(input)?;
-        let signature = STANDARD.decode(text(&input["signature"])).unwrap();
+        let signature = decode_base64(text(&input["signature"])).unwrap();
         Ok(json!({
-            "message": STANDARD.encode(ready.message()),
+            "message": encode_base64(ready.message()),
             "proved": ready.proved(&signature),
         }))
     }
@@ -466,8 +465,8 @@ mod runner {
             "purpose": shown.purpose(),
             "created": shown.created(),
             "expires": shown.expires(),
-            "signature": STANDARD.encode(shown.signature()),
-            "message": STANDARD.encode(shown.message()),
+            "signature": encode_base64(shown.signature()),
+            "message": encode_base64(shown.message()),
         }))
     }
 

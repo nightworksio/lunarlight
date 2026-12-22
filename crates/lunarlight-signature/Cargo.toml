@@ -20,10 +20,10 @@ problem = ["dep:lunarlight-problem", "lunarlight-crypto/problem"]
 serde = ["dep:serde_json", "lunarlight-json/serde"]
 
 [dependencies]
+# The older `Signature` and `Digest` headers carry their bytes in base64.
+lunarlight-encoding.workspace = true
 # An algorithm's name found by the name a header writes it as.
 lunarlight-named.workspace = true
-# The older `Signature` and `Digest` headers carry their bytes in base64.
-base64.workspace = true
 # When a signature was made and until when it holds.
 jiff.workspace = true
 # The time a proof is checked at.

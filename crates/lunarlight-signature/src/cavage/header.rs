@@ -6,8 +6,7 @@
 //! quoted value ends at the next quote: no sender escapes one, and a
 //! backslash is a character of the value.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::{decode_base64, encode_base64};
 
 use super::{
     AlgorithmName, Bounds, CREATED, Covered, DATE, Input, Presented, Refused, SIGNATURE, Stamp,
@@ -33,7 +32,7 @@ pub(super) fn read(value: &str, bounds: Bounds) -> Result<Presented, Refused> {
         .filter(|key_id| !key_id.is_empty())
         .ok_or(malformed.clone())?;
     let signature = parameter("signature")
-        .and_then(|encoded| STANDARD.decode(encoded).ok())
+        .and_then(decode_base64)
         .filter(|signature| !signature.is_empty())
         .ok_or(malformed.clone())?;
     let algorithm = parameter("algorithm")
@@ -149,7 +148,7 @@ impl Input {
             );
         }
         parameters.push(format!("headers=\"{}\"", self.covered.join(" ")));
-        parameters.push(format!("signature=\"{}\"", STANDARD.encode(signature)));
+        parameters.push(format!("signature=\"{}\"", encode_base64(signature)));
         Ok(parameters.join(","))
     }
 }

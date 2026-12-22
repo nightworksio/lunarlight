@@ -2,10 +2,9 @@
 //! the bases it lists for them, and the signatures its test keys made over
 //! those bases, checked here with libraries that are no part of the crate.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use hmac::{KeyInit as _, Mac as _};
 use jiff::Timestamp;
+use lunarlight_encoding::{decode_base64, decode_base64url, encode_base64};
 
 use super::*;
 
@@ -145,14 +144,15 @@ fn the_rfc_s_hmac_signs_the_base_built_here() {
     .with_created(created())
     .with_keyid("test-shared-secret");
     let base = input.base(&Message::Request(request(&headers))).unwrap();
-    let key = STANDARD
-        .decode("uzvJfB4u3N0Jy4T7NZ75MDVcr8zSTInedJtkgcu46YW4XByzNJjxBdtjUkdJPBtbmHhIDi6pcl8jsasjlTMtDQ==")
-        .unwrap();
+    let key = decode_base64(
+        "uzvJfB4u3N0Jy4T7NZ75MDVcr8zSTInedJtkgcu46YW4XByzNJjxBdtjUkdJPBtbmHhIDi6pcl8jsasjlTMtDQ==",
+    )
+    .unwrap();
     let mut mac = hmac::Hmac::<sha2::Sha256>::new_from_slice(&key).unwrap();
     mac.update(base.expose());
     let signature = mac.finalize().into_bytes().to_vec();
     assert_eq!(
-        STANDARD.encode(&signature),
+        encode_base64(&signature),
         "pxcQw6G3AjtMBQjwo8XzkZf/bws5LelbaMk5rGIGtE8="
     );
     let [(_, input_field), (_, signature_field)] = input.fields("sig-b25", &signature).unwrap();
@@ -195,9 +195,7 @@ fn the_rfc_s_ed25519_signature_is_of_the_base_built_here() {
             "\"@signature-params\": (\"date\" \"@method\" \"@path\" \"@authority\" \"content-type\" \"content-length\");created=1618884473;keyid=\"test-key-ed25519\""
         )
     );
-    let key = URL_SAFE_NO_PAD
-        .decode("JrQLj5P_89iXES9-vFgrIy29clF9CC_oPPsw3c5D0bs")
-        .unwrap();
+    let key = decode_base64url("JrQLj5P_89iXES9-vFgrIy29clF9CC_oPPsw3c5D0bs").unwrap();
     let key = ed25519_compact::PublicKey::from_slice(&key).unwrap();
     let signature = ed25519_compact::Signature::from_slice(presented.signature()).unwrap();
     assert!(key.verify(base.expose(), &signature).is_ok());

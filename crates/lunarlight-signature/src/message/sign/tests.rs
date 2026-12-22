@@ -3,11 +3,10 @@
 
 use std::future::{Future, ready};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use hmac::{KeyInit as _, Mac as _};
 use jiff::Timestamp;
 use lunarlight_crypto::{PrivateKey, PublicKey, SharedKey};
+use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 
@@ -63,9 +62,10 @@ impl Verifier for Hmac {
 }
 
 fn key() -> SharedKey {
-    let bytes = STANDARD
-        .decode("uzvJfB4u3N0Jy4T7NZ75MDVcr8zSTInedJtkgcu46YW4XByzNJjxBdtjUkdJPBtbmHhIDi6pcl8jsasjlTMtDQ==")
-        .unwrap();
+    let bytes = decode_base64(
+        "uzvJfB4u3N0Jy4T7NZ75MDVcr8zSTInedJtkgcu46YW4XByzNJjxBdtjUkdJPBtbmHhIDi6pcl8jsasjlTMtDQ==",
+    )
+    .unwrap();
     SharedKey::new(Secret::named("test-shared-secret", bytes)).unwrap()
 }
 
@@ -115,7 +115,7 @@ fn the_port_signs_the_rfc_s_base_as_the_rfc_does() {
     ))
     .unwrap();
     assert_eq!(
-        STANDARD.encode(signature),
+        encode_base64(&signature),
         "pxcQw6G3AjtMBQjwo8XzkZf/bws5LelbaMk5rGIGtE8="
     );
 }
