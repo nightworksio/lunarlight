@@ -3,6 +3,7 @@
 
 use std::fmt;
 
+use lunarlight_lines::{Ends, split};
 use lunarlight_secret::Secret;
 
 use crate::log::unprintable;
@@ -233,9 +234,10 @@ pub fn escape_property(value: &str) -> String {
 /// A runner masks a value after it is set, and only in what is printed
 /// after that, so the masks are written before anything else. It masks a
 /// value of several lines line by line too, unevenly between runners, so
-/// each line is masked on its own as well. A value, or a line, that is
-/// white space alone is not masked: masking a space would hide every space
-/// of the log.
+/// each line is masked on its own as well. A line ends at a `\n`, a `\r\n`
+/// or a lone `\r`, as each runner ends a line of its log. A value, or a
+/// line, that is white space alone is not masked: masking a space would
+/// hide every space of the log.
 ///
 /// Each command holds the secret, so each is a [`Secret`], named as
 /// `secret` is, and written out with `expose`. Only `%` and the ends of
@@ -243,7 +245,9 @@ pub fn escape_property(value: &str) -> String {
 #[must_use]
 pub fn masks(secret: &Secret<String>) -> Vec<Secret<String>> {
     let value = secret.expose().as_str();
-    let lines = value.lines().filter(|line| *line != value);
+    let lines = split(value, Ends::All)
+        .filter_map(|line| value.get(line.content))
+        .filter(|line| *line != value);
     std::iter::once(value)
         .chain(lines)
         .filter(|part| !part.trim().is_empty())
@@ -418,7 +422,45 @@ mod tests {
             ]
         );
         assert_eq!(
+            shown(&Secret::new("one\rtwo".to_owned())),
+            [
+                "::add-mask::one%0Dtwo",
+                "::add-mask::one",
+                "::add-mask::two"
+            ]
+        );
+        assert_eq!(
+            shown(&Secret::new("one\r\ntwo".to_owned())),
+            [
+                "::add-mask::one%0D%0Atwo",
+                "::add-mask::one",
+                "::add-mask::two"
+            ]
+        );
+        assert_eq!(
+            shown(&Secret::new("one\rtwo\r\nthree\nfour\r".to_owned())),
+            [
+                "::add-mask::one%0Dtwo%0D%0Athree%0Afour%0D",
+                "::add-mask::one",
+                "::add-mask::two",
+                "::add-mask::three",
+                "::add-mask::four"
+            ]
+        );
+        assert_eq!(
+            shown(&Secret::new("one\r".to_owned())),
+            ["::add-mask::one%0D", "::add-mask::one"]
+        );
+        assert_eq!(
+            shown(&Secret::new("one\u{2028}two".to_owned())),
+            ["::add-mask::one\u{2028}two"]
+        );
+        assert_eq!(
             shown(&Secret::new(" \n\t".to_owned())),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            shown(&Secret::new(" \r\t".to_owned())),
             Vec::<String>::new()
         );
         assert_eq!(shown(&Secret::new(String::new())), Vec::<String>::new());
