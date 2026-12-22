@@ -7,20 +7,32 @@
 # step: started by hand with the tag (the tag's own commit holds the
 # package alone, so no workflow can run from it), the pack job checks the
 # tag (annotated, a commit of its own, SHA256SUMS whole and right) and
-# packs it, and the tarball gets an attestation of this run, which
-# `gh attestation verify <tarball> --repo nightworksio/lunarlight` checks.
+# packs it, and the tarball gets an attestation of this run, checked as
+# below.
 # npm's own --provenance is for the public npm registry alone, so the
 # attestation stands in for it. The publish job only publishes what the
 # pack job attested; with `publish` off it is a dry run that names what
 # would go. The registry never takes a version twice.
 #
 # Whoever may start a workflow may start this one from any branch, with a
-# workflow of their own writing, so three things hold what is published:
-# both jobs run from main alone; both wait in the `publish` environment,
-# whose reviewers and whose limit to main are set in the repository's
-# settings; and the tag and its commit are each signed by a key
+# workflow of their own writing, so what is published is held by what such
+# a workflow cannot reach. The token that may write the package is
+# PACKAGES_PUBLISH_TOKEN, a secret of the `publish` environment alone: the
+# environment's reviewers and its limit to main are set in the
+# repository's settings, a job outside it is handed no such secret, and
+# no job here is given `packages: write`, so the run's own token writes no
+# package where the package's settings give this repository's Actions
+# read access alone. Beside that, both jobs run from main alone, and the
+# tag and its commit each carry an SSH signature of a key
 # .github/allowed_signers names, as main has it, since a package's commit
 # has no parent and nothing else says who built it.
+#
+# The attestation is checked against this workflow as main has it:
+#   gh attestation verify <tarball> --repo nightworksio/lunarlight \
+#     --signer-workflow nightworksio/lunarlight/.github/workflows/web-publish.yml \
+#     --source-ref refs/heads/main
+# Without the last two, an attestation made by a run of any workflow, from
+# any branch of the repository, would pass.
 #
 # An application installs the package at that exact version, with the
 # integrity its lockfile keeps.
@@ -93,7 +105,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -110,7 +121,7 @@ jobs:
         env:
           TARBALL: ${{ needs.pack.outputs.tarball }}
           PUBLISH: ${{ inputs.publish }}
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_PUBLISH_TOKEN }}
         run: |
           file="packed/$(basename "$TARBALL")"
           ( cd packed && sha256sum -c "$(basename "$TARBALL").sha256" )
