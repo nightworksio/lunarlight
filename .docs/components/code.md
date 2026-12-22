@@ -28,7 +28,7 @@ let facts = php::read("<h1>Cart</h1>\n<?= __('cart.title') ?> <?= 'Pay' ?>");
 // Text that reaches the reader and that no call has translated.
 let shown = facts.strings.iter().filter(|text| text.position == Position::Output);
 let found: Vec<_> = shown.map(|text| (text.text.value(), text.at.position.line)).collect();
-assert_eq!(found, [(Some("<h1>Cart</h1>\n"), 1), (Some("Pay"), 2)]);
+assert_eq!(found, [(Some("Cart"), 1), (Some("Pay"), 2)]);
 ```
 
 See the [crate README](../../crates/lunarlight-facts/README.md),
