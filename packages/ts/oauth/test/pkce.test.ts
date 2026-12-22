@@ -4,7 +4,14 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
 import { kindOf, thrown } from '../../tools/thrown.ts';
-import { Authorization, State, Verifier, callback } from '../src/index.ts';
+import {
+    Authorization,
+    MOST_CALLBACK_BYTES,
+    MOST_CALLBACK_FIELDS,
+    State,
+    Verifier,
+    callback,
+} from '../src/index.ts';
 
 /** The verifier of RFC 7636, appendix B, and its challenge. */
 const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
@@ -129,6 +136,41 @@ describe('a callback', () => {
             'c',
         );
         expect(callback('?state=st&code=c', state).toString()).toBe('[REDACTED:code]');
+    });
+
+    test('is refused where a parameter is named twice, before its state is read', () => {
+        for (const url of [
+            '?code=a&state=other&code=b',
+            '?code=a&state=st&state=other',
+            '?code=a&state=st&iss=one&iss=two',
+            '?code=a&state=st&error=access_denied&error=access_denied',
+            '?code=a&state=st&other=1&other=1',
+            '?code=a&state=st&a%62=1&ab',
+            '?state=other&x&x',
+        ]) {
+            expect(kindOf(() => callback(url, state)), url).toBe('malformed');
+        }
+        expect(callback('?code=a&state=st&other=1&others=1', state).expose()).toBe('a');
+    });
+
+    test('is read within its bounds, and is malformed past them', () => {
+        const queryOf = (fields: number) =>
+            [
+                ...Array.from({ length: fields - 2 }, (_, at) => `p${at}=v`),
+                'state=st',
+                'code=a',
+            ].join('&');
+        expect(callback(`/cb?${queryOf(MOST_CALLBACK_FIELDS)}`, state).expose()).toBe('a');
+        // Nothing between two `&` is no parameter, and is not counted as one.
+        expect(callback(`/cb?&&${queryOf(MOST_CALLBACK_FIELDS)}&&`, state).expose()).toBe('a');
+        expect(kindOf(() => callback(`/cb?${queryOf(MOST_CALLBACK_FIELDS + 1)}`, state))).toBe(
+            'malformed',
+        );
+        const short = 'state=st&code=a&pad=';
+        const most = `${short}${'v'.repeat(MOST_CALLBACK_BYTES - short.length)}`;
+        // The path before the query and the fragment after it are not counted.
+        expect(callback(`https://app.example/back?${most}#frag`, state).expose()).toBe('a');
+        expect(kindOf(() => callback(`/cb?${most}v`, state))).toBe('malformed');
     });
 
     test('is refused as it says', () => {

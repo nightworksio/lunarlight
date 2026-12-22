@@ -2,7 +2,7 @@
 // section 4.1; RFC 7636).
 
 import { cut } from '@nightworksio/lunarlight-bytes';
-import { formFields } from '@nightworksio/lunarlight-http';
+import { Form as Query, FormLimits } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { secure, withQuery } from './address.ts';
@@ -137,15 +137,31 @@ export class Authorization {
 }
 
 /**
+ * The most bytes of the parameters a browser comes back with that are read, as they are written. A
+ * code and a state are a few hundred bytes, and a server reads a request's line to a few kilobytes;
+ * this leaves room for a large one and bounds what a hostile one makes this read.
+ */
+export const MOST_CALLBACK_BYTES = 65_536;
+
+/**
+ * The most parameters a browser comes back with that are read. An answer holds a handful: the code,
+ * the state, the issuer, an error and what describes it, and the few a service adds of its own.
+ */
+export const MOST_CALLBACK_FIELDS = 64;
+
+/**
  * The code a browser came back with to `url`, the redirect URI with its query, checked against the
  * `state` it was sent with and, where the service names itself in its answer, `issuer` (RFC 9207).
  *
  * `url` is the whole URL, or the path and query the request names: what follows its first `?`, up
- * to a `#`, is read as the answer's parameters.
+ * to a `#`, is read as the answer's parameters, as a form's fields are. Each value is held as a
+ * secret while it is read, the code and the state among them, and the code is handed on as one.
  *
- * It throws `wrong_state` where it holds no state or another; `wrong_issuer` where `issuer` is
- * given and the answer names no issuer or another; `refused` where it holds an `error`, named by it
- * where it is a code; and `malformed` where a parameter is named twice or there is no code.
+ * It throws `malformed` where its parameters are longer than {@link MOST_CALLBACK_BYTES}, more
+ * than {@link MOST_CALLBACK_FIELDS}, or name one twice, before any is read; `wrong_state` where it
+ * holds no state or another; `wrong_issuer` where `issuer` is given and the answer names no issuer
+ * or another; `refused` where it holds an `error`, named by it where it is a code; and `malformed`
+ * where there is no code.
  */
 export function callback(url: string, state: State, issuer?: string): Secret {
     const query = cut(url, '?');
@@ -153,27 +169,43 @@ export function callback(url: string, state: State, issuer?: string): Secret {
     if (query === undefined) {
         throw new Failure('wrong_state');
     }
-    const found = new Map<string, string>();
-    for (const [name, value] of formFields(query[1].replace(/#[^]*/, ''))) {
-        if (found.has(name)) {
-            throw new Failure('malformed');
-        }
-        found.set(name, value);
-    }
-    const returned = found.get('state');
+    const found = parameters(query[1].replace(/#[^]*/, ''));
+    // No name is given twice, so the first value of a name is its only one.
+    const get = (name: string): string | undefined => found.all(name)[0]?.expose();
+    const returned = get('state');
     if (returned === undefined || !state.is(returned)) {
         throw new Failure('wrong_state');
     }
-    if (issuer !== undefined && found.get('iss') !== issuer) {
+    if (issuer !== undefined && get('iss') !== issuer) {
         throw new Failure('wrong_issuer');
     }
-    const error = found.get('error');
+    const error = get('error');
     if (error !== undefined) {
         throw new Failure('refused', isCode(error) ? { code: error } : {});
     }
-    const code = found.get('code') ?? '';
+    const code = get('code') ?? '';
     if (code === '') {
         throw new Failure('malformed');
     }
     return Secret.named('code', code);
+}
+
+/**
+ * The parameters `query` holds, read as a form is within the callback's bounds. It throws
+ * `malformed` where they are more than are read, and where one is named twice: which of its two
+ * values is meant cannot be told, and one reader of the answer would take the first and another
+ * the last.
+ */
+function parameters(query: string): Query {
+    const limits = new FormLimits(MOST_CALLBACK_BYTES, MOST_CALLBACK_FIELDS);
+    let found: Query;
+    try {
+        found = Query.read(query, limits);
+    } catch {
+        throw new Failure('malformed');
+    }
+    if (found.repeated() !== undefined) {
+        throw new Failure('malformed');
+    }
+    return found;
 }

@@ -46,7 +46,12 @@
 
 export { MOST_ANSWER_BYTES } from './answer.ts';
 export { Assertion } from './assertion.ts';
-export { Authorization, callback } from './authorization.ts';
+export {
+    Authorization,
+    MOST_CALLBACK_BYTES,
+    MOST_CALLBACK_FIELDS,
+    callback,
+} from './authorization.ts';
 export { CLIENT_ASSERTION_TYPE, Client } from './client.ts';
 export { Device, DeviceAuthorization, INTERVAL, Polling, SHORTEST, SLOWER } from './device.ts';
 export { ENDPOINTS, LISTS, Metadata, WellKnown } from './discovery.ts';
