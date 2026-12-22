@@ -699,8 +699,9 @@ fn answer_and_hint(call: &Call<'_>) -> (String, String) {
     (each.join(" | "), format!("{{{}}}", hints.join(", ")))
 }
 
-/// Writes the method of `call`.
-fn operation(writer: &mut Writer, call: &Call<'_>) {
+/// The parameters of the method of `call`: its receiver, those of the path
+/// by place, and those of the query and the body by name.
+fn parameters(call: &Call<'_>) -> Vec<String> {
     let operation = call.operation;
     let mut parameters: Vec<String> = vec![RECEIVER.to_owned()];
     parameters.extend(
@@ -730,6 +731,13 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
             .iter()
             .map(|name| typed(name, " | None = None")),
     );
+    parameters
+}
+
+/// Writes the method of `call`.
+fn operation(writer: &mut Writer, call: &Call<'_>) {
+    let operation = call.operation;
+    let parameters = parameters(call);
     let (answer, hint) = answer_and_hint(call);
     let name = named(
         Language::Python,
