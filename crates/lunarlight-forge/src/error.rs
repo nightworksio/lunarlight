@@ -277,7 +277,7 @@ impl Error {
     /// the reset of its rate limit, where its rate limit was reached and it
     /// said.
     #[must_use]
-    pub const fn wait(&self) -> Option<Duration> {
+    pub const fn retry_after(&self) -> Option<Duration> {
         self.wait
     }
 
@@ -416,7 +416,7 @@ mod tests {
         )
         .waiting(Some(Duration::from_secs(60)));
         assert_eq!(error.status(), Some(403));
-        assert_eq!(error.wait(), Some(Duration::from_secs(60)));
+        assert_eq!(error.retry_after(), Some(Duration::from_secs(60)));
         assert_eq!(
             error.said().map(Quoted::as_str),
             Some("API rate limit exceeded")
@@ -434,7 +434,7 @@ mod tests {
             "the title, the comment, the message, the branch, the change, the app's issuer or the batch is empty"
         );
         assert_eq!(
-            (bare.status(), bare.origin(), bare.wait(), bare.said()),
+            (bare.status(), bare.origin(), bare.retry_after(), bare.said()),
             (None, None, None, None)
         );
     }

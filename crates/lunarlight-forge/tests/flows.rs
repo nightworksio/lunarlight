@@ -104,7 +104,7 @@ mod replay {
             .run(repository.commits(Some("main")).unwrap())
             .unwrap_err();
         assert_eq!(error.reason(), Kind::RateLimited);
-        assert_eq!(error.wait(), Some(Duration::from_mins(15)));
+        assert_eq!(error.retry_after(), Some(Duration::from_mins(15)));
         assert!(error.to_string().contains("API rate limit exceeded"));
         replay.finish();
     }

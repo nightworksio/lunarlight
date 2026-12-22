@@ -427,7 +427,7 @@ mod tests {
         );
         assert_eq!(limited.reason(), Kind::RateLimited);
         assert_eq!(limited.status(), Some(200));
-        assert_eq!(limited.wait(), Some(Duration::from_secs(300)));
+        assert_eq!(limited.retry_after(), Some(Duration::from_secs(300)));
         assert_eq!(
             limited.said().map(ToString::to_string).as_deref(),
             Some("API rate limit already exceeded for user ID 1.")
@@ -439,7 +439,7 @@ mod tests {
             r#"{"errors": [{"type": "RATE_LIMITED"}]}"#,
         );
         assert_eq!(
-            (bare.reason(), bare.wait(), bare.said()),
+            (bare.reason(), bare.retry_after(), bare.said()),
             (Kind::RateLimited, None, None)
         );
         // GitHub's secondary limit says so in its message, in any case.
@@ -449,7 +449,7 @@ mod tests {
             r#"{"errors": [{"message": "You have exceeded a secondary Rate Limit."}]}"#,
         );
         assert_eq!(secondary.reason(), Kind::RateLimited);
-        assert_eq!(secondary.wait(), Some(Duration::from_secs(60)));
+        assert_eq!(secondary.retry_after(), Some(Duration::from_secs(60)));
         let worded = r#"{"errors": [{"message": "secondary rate limit"}]}"#;
         assert_eq!(read(Forge::GitHub, &[], worded).reason(), Kind::RateLimited);
         assert_eq!(read(Forge::GitLab, &[], worded).reason(), Kind::Declined);
