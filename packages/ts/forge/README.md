@@ -4,7 +4,8 @@ GitHub's, GitLab's and Forgejo's REST APIs as requests and answers, each
 asked the same way of every forge and answered with the same types:
 
 - issues, pull requests, commits and releases read page by page;
-- the issues, pull requests, releases and comments a caller makes;
+- the issues, pull requests, releases and comments a caller makes, and a
+  pull request edited by a `PullEdit` or closed;
 - the files on a branch, read and written by compare-and-set;
 - what CI said of a commit;
 - a repository's tags, milestones, deployments, CI variables, runs, merge

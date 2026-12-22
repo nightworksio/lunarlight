@@ -80,7 +80,7 @@
  * what the forge said is kept with anything that reads as a credential withheld.
  */
 
-export { Api, NewIssue, NewPull, NewRelease } from './api.ts';
+export { Api, NewIssue, NewPull, NewRelease, PullEdit } from './api.ts';
 export { Repository } from './repository.ts';
 export { MOST_SAID } from './answer.ts';
 export {

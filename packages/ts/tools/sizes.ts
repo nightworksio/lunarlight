@@ -136,7 +136,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // made held to the names git gives a branch. Raised for a check's fields taken as one, a
     // branch rule read by itself and a tree's path read as its forge writes it. Raised for a branch
     // removed and moved, and a refusal that says whether it may pass later and the file it names.
-    forge: 31_200,
+    // Raised for a pull request edited and closed.
+    forge: 31_500,
     // The building blocks of the families' packages, each an entry a family imports alone for what
     // it needs. Built alone, each holds what it re-exports of the core, which the families share
     // with `forge` in a bundle, and the error the core refuses with, near 2,100 of it, is in each.

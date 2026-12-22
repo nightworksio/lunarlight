@@ -3,7 +3,7 @@
 import type { HttpRequest } from '@nightworksio/lunarlight-http';
 
 import { type Alert, type AlertTool, githubAlerts } from './alert.ts';
-import type { Api, NewIssue, NewPull, NewRelease } from './api.ts';
+import type { Api, NewIssue, NewPull, NewRelease, PullEdit } from './api.ts';
 import { type Sent, bodyOf } from './body.ts';
 import { Branch, HEADS, fullSha } from './branch.ts';
 import { Check, Checking, Requiring } from './check.ts';
@@ -217,6 +217,48 @@ export class Repository {
         }
         const pulls = gitlab ? '/merge_requests' : '/pulls';
         return new Create(forge, this.#send(pulls, sent), (on, body) => PullRequest.one(on, body));
+    }
+
+    /**
+     * The flow that changes the pull request `number` as `edit` says, and reads it as it was
+     * changed.
+     *
+     * @throws {ForgeError} `empty` where `edit` changes nothing, or names a blank title or base;
+     *   and `bad_name` where `number` is not a whole number of none or more up to `MOST_NUMBER`
+     */
+    editPull(number: number, edit: PullEdit): Create<PullRequest> {
+        const { title, body, base } = edit.asked;
+        const named = [title, base].filter((text) => text !== undefined);
+        const nothing = title === undefined && body === undefined && base === undefined;
+        if (nothing || named.some((text) => blank(text))) {
+            throw new ForgeError('empty');
+        }
+        const gitlab = this.forge() === 'gitlab';
+        const parts: readonly (readonly [string, string | undefined])[] = [
+            ['title', title],
+            [gitlab ? 'description' : 'body', body],
+            [gitlab ? 'target_branch' : 'base', base],
+        ];
+        const sent: Record<string, Sent> = {};
+        for (const [name, text] of parts) {
+            if (text !== undefined) {
+                sent[name] = text;
+            }
+        }
+        return this.#pullChanged(number, sent);
+    }
+
+    /**
+     * The flow that closes the pull request `number` without merging it, and reads it as it was
+     * closed.
+     *
+     * @throws {ForgeError} `bad_name` where `number` is not a whole number of none or more up to
+     *   `MOST_NUMBER`
+     */
+    closePull(number: number): Create<PullRequest> {
+        const sent: Record<string, Sent> =
+            this.forge() === 'gitlab' ? { state_event: 'close' } : { state: 'closed' };
+        return this.#pullChanged(number, sent);
     }
 
     /**
@@ -749,6 +791,21 @@ export class Repository {
     /** A request reading `tail` below it. */
     #get(tail: string): HttpRequest {
         return this.#api.request('GET', this.#url + tail);
+    }
+
+    /**
+     * The flow that sends `sent` to change the pull request `number`: GitLab's `PUT` of a merge
+     * request, and GitHub's and Forgejo's `PATCH` of a pull request.
+     */
+    #pullChanged(number: number, sent: Readonly<Record<string, Sent>>): Create<PullRequest> {
+        const named = numbered(number);
+        const forge = this.forge();
+        const [method, tail] =
+            forge === 'gitlab'
+                ? (['PUT', `/merge_requests/${named}`] as const)
+                : (['PATCH', `/pulls/${named}`] as const);
+        const request = this.#api.request(method, this.#url + tail, bodyOf(sent));
+        return new Create(forge, request, (on, body) => PullRequest.one(on, body));
     }
 
     /** A request posting `sent` as JSON to `tail` below it. */

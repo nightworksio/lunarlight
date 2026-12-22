@@ -446,6 +446,39 @@ export class NewPull {
     }
 }
 
+/** What a pull request is changed to: its title, its text and the branch it is into, each left as it is where the edit names none. */
+export class PullEdit {
+    /** @internal */
+    readonly asked: {
+        readonly title: string | undefined;
+        readonly body: string | undefined;
+        readonly base: string | undefined;
+    };
+
+    /** An edit to `title`, `body` and `base`, which changes each it is given. */
+    constructor(title?: string, body?: string, base?: string) {
+        this.asked = { title, body, base };
+    }
+
+    /** The same edit, which titles the pull request `text`. */
+    title(text: string): PullEdit {
+        const { body, base } = this.asked;
+        return new PullEdit(text, body, base);
+    }
+
+    /** The same edit, which gives the pull request `text`, empty for none. */
+    body(text: string): PullEdit {
+        const { title, base } = this.asked;
+        return new PullEdit(title, text, base);
+    }
+
+    /** The same edit, which has the pull request merge into the branch `name`. */
+    base(name: string): PullEdit {
+        const { title, body } = this.asked;
+        return new PullEdit(title, body, name);
+    }
+}
+
 /** A release to publish. */
 export class NewRelease {
     /** @internal */

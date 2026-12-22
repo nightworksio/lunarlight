@@ -25,6 +25,7 @@ import {
     NewIssue,
     NewPull,
     NewRelease,
+    PullEdit,
     PullRequest,
     Release,
     Token,
@@ -279,6 +280,44 @@ describe('an API', () => {
         expect(Api.codeberg().repository('a/b').commit('x').start().url.expose()).toMatch(
             /\/git\/commits\/x$/,
         );
+    });
+
+    test('a pull request is edited and closed as each forge takes it', () => {
+        const github = Api.github().repository('a/b');
+        const gitlab = Api.gitlab().repository('a/b');
+        const forgejo = Api.codeberg().repository('a/b');
+        const edit = new PullEdit().title('T').body('').base('dev');
+        const shown = (request: { method: string; url: { expose(): string }; body?: unknown }) => [
+            request.method,
+            request.url.expose(),
+            request.body,
+        ];
+        expect(shown(github.editPull(5, edit).start())).toEqual([
+            'PATCH',
+            'https://api.github.com/repos/a/b/pulls/5',
+            '{"base":"dev","body":"","title":"T"}',
+        ]);
+        expect(shown(gitlab.editPull(5, edit).start())).toEqual([
+            'PUT',
+            'https://gitlab.com/api/v4/projects/a%2Fb/merge_requests/5',
+            '{"description":"","target_branch":"dev","title":"T"}',
+        ]);
+        expect(github.editPull(5, new PullEdit().body('b')).start().body).toBe('{"body":"b"}');
+        expect(github.editPull(5, new PullEdit().base('dev')).start().body).toBe('{"base":"dev"}');
+        expect(github.editPull(5, new PullEdit('T')).start().body).toBe('{"title":"T"}');
+        expect(forgejo.closePull(5).start().body).toBe('{"state":"closed"}');
+        expect(gitlab.closePull(5).start().body).toBe('{"state_event":"close"}');
+        for (const nothing of [
+            new PullEdit(),
+            new PullEdit(' '),
+            new PullEdit().base(''),
+            edit.base('\t'),
+            edit.title('\n'),
+        ]) {
+            expect(kindOf(() => github.editPull(5, nothing))).toBe('empty');
+        }
+        expect(kindOf(() => github.editPull(MOST_NUMBER + 1, edit))).toBe('bad_name');
+        expect(kindOf(() => gitlab.closePull(-1))).toBe('bad_name');
     });
 
     test('a body is written as the Rust crate writes one', () => {

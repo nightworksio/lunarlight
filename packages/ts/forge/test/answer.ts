@@ -47,6 +47,7 @@ import {
     Narrowing,
     NewIssue,
     NewPull,
+    PullEdit,
     NewRelease,
     On,
     type Polled,
@@ -174,6 +175,8 @@ const CALLS = [
     'release',
     'open_issue',
     'open_pull',
+    'edit_pull',
+    'close_pull',
     'publish',
     'comment_on_issue',
     'comment_on_pull',
@@ -628,6 +631,20 @@ function flow(asked: Repository, call: unknown, known: Known): Flow<unknown> {
             pull = said === undefined ? pull : pull.body(said);
             return asked.openPull(draft === true ? pull.draft() : pull);
         }
+        case 'edit_pull': {
+            const {
+                number: on,
+                title,
+                body,
+                base,
+            } = fields(value, ['number', 'title', 'body', 'base']);
+            return asked.editPull(
+                number(on),
+                new PullEdit(optional(title), optional(body), optional(base)),
+            );
+        }
+        case 'close_pull':
+            return asked.closePull(number(value));
         case 'publish': {
             const {
                 tag,
