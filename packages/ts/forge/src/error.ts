@@ -83,7 +83,7 @@ export interface Context {
     /**
      * How long the forge asked to be left alone, in nanoseconds, where its rate limit was reached.
      */
-    readonly wait?: bigint | undefined;
+    readonly retryAfter?: bigint | undefined;
     /** What the forge said of a refusal. */
     readonly said?: string | undefined;
     /** The most bytes of an answer that were read, where it was longer and a limit held. */
@@ -235,7 +235,7 @@ export class ForgeError extends Error implements Explain {
      * of its rate limit as http's `rateLimitWait` reads them, where its rate limit was reached and
      * it said.
      */
-    readonly wait: bigint | undefined;
+    readonly retryAfter: bigint | undefined;
     /**
      * What the forge said of a refusal, with anything that reads as a credential withheld: a reason
      * a person can act on, such as that a pull request for the branch is open already.
@@ -264,7 +264,7 @@ export class ForgeError extends Error implements Explain {
         this.origin = context.origin;
         this.path = context.path;
         this.detail = context.detail;
-        this.wait = context.wait;
+        this.retryAfter = context.retryAfter;
         this.said = said;
         this.mostBytes = context.mostBytes;
         this.unanswered = context.unanswered;
@@ -304,7 +304,7 @@ export class ForgeError extends Error implements Explain {
  */
 function sentence(
     kind: Kind,
-    { status, origin, detail, wait, said, mostBytes, unanswered, crypto }: Context,
+    { status, origin, detail, retryAfter, said, mostBytes, unanswered, crypto }: Context,
 ): string {
     let says = SAYS[kind];
     if (unanswered !== undefined) {
@@ -323,8 +323,8 @@ function sentence(
     if (origin !== undefined) {
         says += ` at ${origin}`;
     }
-    if (wait !== undefined) {
-        says += `; it resets in ${String(wholeSeconds(wait))}s`;
+    if (retryAfter !== undefined) {
+        says += `; it resets in ${String(wholeSeconds(retryAfter))}s`;
     }
     if (said !== undefined) {
         says += `: ${said}`;
