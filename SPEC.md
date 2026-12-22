@@ -277,8 +277,8 @@ or a higher one, with eleven exceptions:
    its fakes are written against, behind its `aws-lambda` feature.
 2. `http`, `socket`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`,
    `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `schema`, `url`,
-   `trace` and `crypto` use `problem`, in their own layer, behind their
-   `problem` feature.
+   `trace`, `merge` and `crypto` use `problem`, in their own layer, behind
+   their `problem` feature.
 3. `secret`, `clock` and `rand` may use `port`, in their own layer, to
    write their ports, and `clock` and `rand` do: `port` names nothing, so
    no circle can close through it.

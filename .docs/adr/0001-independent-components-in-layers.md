@@ -69,8 +69,9 @@ not bring the others with it.
      core crate names an adapter but as a dev-dependency, unless its row in
      the table lists it.
    - `http`, `socket`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`,
-     `schedule`, `csv`, `ident`, `gitconfig`, `schema` and `crypto` name
-     `problem`, in their own layer, behind their `problem` feature.
+     `schedule`, `csv`, `ident`, `gitconfig`, `schema`, `merge` and
+     `crypto` name `problem`, in their own layer, behind their `problem`
+     feature.
    - `secret`, `clock` and `rand` may name `port`, in their own layer, to
      write their ports: `port` names nothing, so no circle can close
      through it.
