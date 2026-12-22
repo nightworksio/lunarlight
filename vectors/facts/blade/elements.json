@@ -1,0 +1,340 @@
+{
+  "component": "facts",
+  "case": "blade/elements",
+  "input": {
+    "language": "blade",
+    "source": "<!DOCTYPE html>\n<div class=\"a {{ $b }}\" :title=\"x\" @click=\"go()\" x-data {!! $more !!}>\n  <p>{{ __('Hi') }} there</p>\n  <input @checked($on) type=\"checkbox\">\n  <!-- a {{ $note }} -->\n  <script>if (a < b) { x('{{ $y }}') }</script>\n</div>\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "class",
+              "value": {
+                "at": [
+                  27,
+                  39,
+                  2,
+                  12
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      28,
+                      30,
+                      2,
+                      13
+                    ],
+                    "text": {
+                      "pieces": [
+                        "a "
+                      ],
+                      "quote": "bare"
+                    }
+                  },
+                  {
+                    "at": [
+                      33,
+                      35,
+                      2,
+                      18
+                    ],
+                    "is": "name"
+                  }
+                ]
+              }
+            },
+            {
+              "name": ":title",
+              "value": {
+                "at": [
+                  47,
+                  50,
+                  2,
+                  32
+                ],
+                "text": {
+                  "pieces": [
+                    "x"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "name": "@click",
+              "value": {
+                "at": [
+                  58,
+                  64,
+                  2,
+                  43
+                ],
+                "text": {
+                  "pieces": [
+                    "go()"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "name": "x-data",
+              "value": {
+                "at": [
+                  65,
+                  71,
+                  2,
+                  50
+                ],
+                "boolean": true
+              }
+            },
+            {
+              "spread": true,
+              "value": {
+                "at": [
+                  76,
+                  81,
+                  2,
+                  61
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            16,
+            86,
+            2,
+            1
+          ],
+          "kind": "element",
+          "name": "div"
+        },
+        {
+          "at": [
+            89,
+            92,
+            3,
+            3
+          ],
+          "kind": "element",
+          "name": "p"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  98,
+                  102,
+                  3,
+                  12
+                ],
+                "text": {
+                  "pieces": [
+                    "Hi"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            95,
+            103,
+            3,
+            9
+          ],
+          "kind": "function",
+          "name": "__"
+        },
+        {
+          "arguments": [
+            {
+              "name": "type",
+              "value": {
+                "at": [
+                  145,
+                  155,
+                  4,
+                  29
+                ],
+                "text": {
+                  "pieces": [
+                    "checkbox"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            119,
+            156,
+            4,
+            3
+          ],
+          "kind": "element",
+          "name": "input"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  135,
+                  138,
+                  4,
+                  19
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            126,
+            139,
+            4,
+            10
+          ],
+          "kind": "directive",
+          "name": "checked"
+        },
+        {
+          "at": [
+            184,
+            192,
+            6,
+            3
+          ],
+          "kind": "element",
+          "name": "script"
+        }
+      ],
+      "comments": [
+        {
+          "at": [
+            159,
+            181,
+            5,
+            3
+          ],
+          "kind": "markup",
+          "text": " a {{ $note }} "
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            28,
+            30,
+            2,
+            13
+          ],
+          "partial": true,
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "a "
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            47,
+            50,
+            2,
+            32
+          ],
+          "position": {
+            "call": 0,
+            "index": 1
+          },
+          "text": {
+            "pieces": [
+              "x"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            58,
+            64,
+            2,
+            43
+          ],
+          "position": {
+            "call": 0,
+            "index": 2
+          },
+          "text": {
+            "pieces": [
+              "go()"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            98,
+            102,
+            3,
+            12
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "Hi"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            106,
+            112,
+            3,
+            20
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              " there"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            145,
+            155,
+            4,
+            29
+          ],
+          "position": {
+            "call": 3,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "checkbox"
+            ],
+            "quote": "double"
+          }
+        }
+      ]
+    }
+  }
+}
