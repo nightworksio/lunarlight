@@ -4,7 +4,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{Credential, ServiceAnswer, UnansweredKind};
+use lunarlight_http::{Credential, HttpError, ServiceAnswer, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 use super::Provider;
@@ -169,11 +169,10 @@ pub struct Error {
     kind: Kind,
     provider: Provider,
     /// What the provider answered: the status, its code, the wait it
-    /// asked for and what its answer said, as every client of a service
-    /// holds them.
+    /// asked for and what its answer said, or the client's account of a
+    /// request nothing answered, as every client of a service holds them.
     answered: ServiceAnswer,
     sizes: Option<(usize, usize)>,
-    unanswered: Option<UnansweredKind>,
     /// Whether it is about a message sent before, whose `Message-ID` was
     /// asked for, rather than one to send: the message is sent all the
     /// same.
@@ -188,7 +187,6 @@ impl Error {
             provider,
             answered: ServiceAnswer::NONE,
             sizes: None,
-            unanswered: None,
             read_back: false,
         }
     }
@@ -200,10 +198,11 @@ impl Error {
         self
     }
 
-    /// That the request to `provider` went unanswered, as `how` says.
-    pub(crate) fn unanswered_as(provider: Provider, how: UnansweredKind) -> Self {
+    /// That the request to `provider` went unanswered, as the client's
+    /// `error` says.
+    pub(crate) fn unanswered_as(provider: Provider, error: HttpError) -> Self {
         Self {
-            unanswered: Some(how),
+            answered: ServiceAnswer::unanswered(error),
             ..Self::new(Kind::Unanswered, provider)
         }
     }
@@ -298,10 +297,19 @@ impl Error {
     }
 
     /// How far the request got where it went unanswered, as the caller's
-    /// client said.
+    /// client said: the kind of [`unanswered_by`](Self::unanswered_by).
     #[must_use]
-    pub const fn unanswered(&self) -> Option<UnansweredKind> {
-        self.unanswered
+    pub fn unanswered(&self) -> Option<UnansweredKind> {
+        self.unanswered_by().map(HttpError::unanswered)
+    }
+
+    /// The client's account of why nothing answered, where nothing did:
+    /// the URL it tried and its own words, without any credential. The
+    /// error's own message leaves both out, and says only how far the
+    /// request got.
+    #[must_use]
+    pub fn unanswered_by(&self) -> Option<&HttpError> {
+        self.answered.unanswered_by()
     }
 
     /// Whether it is about a message sent before, whose `Message-ID` was
@@ -318,8 +326,8 @@ impl Error {
     /// be asked again, or the request went unanswered for a reason other
     /// than one that refuses it again, as `lunarlight_http` tells one.
     #[must_use]
-    pub const fn transient(&self) -> bool {
-        match self.unanswered {
+    pub fn transient(&self) -> bool {
+        match self.unanswered() {
             Some(how) => !how.refused_before_sending(),
             None => matches!(
                 self.kind,
@@ -344,8 +352,8 @@ impl Error {
     /// request went unanswered after its connection was made, so it may
     /// have been taken, and sending it elsewhere may send it twice.
     #[must_use]
-    pub const fn perhaps_taken(&self) -> bool {
-        match self.unanswered {
+    pub fn perhaps_taken(&self) -> bool {
+        match self.unanswered() {
             Some(how) => how.connected(),
             None => false,
         }
@@ -361,7 +369,7 @@ impl fmt::Display for Error {
         match (
             self.answered.status(),
             self.answered.code(),
-            self.unanswered,
+            self.unanswered(),
         ) {
             (Some(status), Some(code), _) => write!(f, " ({status} {code})")?,
             (Some(status), None, _) => write!(f, " ({status})")?,
