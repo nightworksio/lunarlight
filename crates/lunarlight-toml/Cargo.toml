@@ -16,6 +16,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# The days a month has, for a date written without quotes.
+lunarlight-calendar.workspace = true
 # Where each line of a file is, and the line and the column an error is on.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
