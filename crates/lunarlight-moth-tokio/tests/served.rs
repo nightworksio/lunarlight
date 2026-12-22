@@ -554,7 +554,11 @@ mod served {
             .reported(Mail);
         let keys = Keys::new().hmac("ops-1", operator_key()).unwrap();
         let verifier = RustCrypto::new(Undrawn);
-        let app = App::new(()).bearers(Bearers::new(keys, "doctor"), verifier, SystemClock);
+        let app = App::new(()).bearers_outliving_resets(
+            Bearers::new(keys, "doctor"),
+            verifier,
+            SystemClock,
+        );
         let app = if laid_out {
             app.starting("kv", async move { laid.lay_out().await })
         } else {
@@ -650,7 +654,7 @@ mod served {
         let keys = Keys::new().hmac("ops-1", operator_key()).unwrap();
         let verifier = RustCrypto::new(Undrawn);
         let app = App::new(())
-            .bearers(Bearers::new(keys, "doctor"), verifier, SystemClock)
+            .bearers_outliving_resets(Bearers::new(keys, "doctor"), verifier, SystemClock)
             .metered(&meter, SystemClock)
             .get("/notes/{id}", || async { "a note" })
             .unwrap()
