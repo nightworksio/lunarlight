@@ -162,6 +162,21 @@ fn each_provider_s_words_tell_the_kind_before_its_status() {
 }
 
 #[test]
+fn a_status_no_word_tells_is_read_as_every_client_reads_it() {
+    // A 403 that asks for a wait is a rate limit, and one that does not a
+    // key refused.
+    assert_eq!(kind(403, &[("retry-after", "20")], ""), Kind::RateLimited);
+    assert_eq!(kind(403, &[], ""), Kind::Unauthorized);
+    assert_eq!(kind(402, &[], ""), Kind::Quota);
+    assert_eq!(kind(529, &[], ""), Kind::Overloaded);
+    assert_eq!(kind(424, &[], ""), Kind::ServerError);
+    // No try cures a 501, and a redirection that was not followed is the
+    // caller's to change.
+    assert_eq!(kind(501, &[], ""), Kind::Rejected);
+    assert_eq!(kind(302, &[], ""), Kind::Rejected);
+}
+
+#[test]
 fn a_wait_is_read_from_the_headers_or_from_gemini_s_retry_info() {
     let limits = Limits::default();
     let waited = |headers: &[(&str, &str)], body: &str| {

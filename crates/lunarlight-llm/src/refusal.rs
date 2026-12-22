@@ -12,6 +12,11 @@
 //! model that is not ready with a 429. So the words are read first, and
 //! the status where no word is known.
 //!
+//! The status and the headers are read as [`Refusal`] reads them for every
+//! client of a service, a `403` that asks for a wait a rate limit among
+//! them; Anthropic's `529` for an overload and Bedrock's `424` for a model
+//! that failed are the two statuses read here besides.
+//!
 //! A prompt longer than the model's context has no word of its own at
 //! most providers, only a sentence, so it is told by the sentences the
 //! providers' documentation and servers write. That is the one part read
@@ -20,7 +25,7 @@
 
 use std::time::Duration;
 
-use lunarlight_http::{Response, status};
+use lunarlight_http::{Refusal, Response};
 use serde_json::Value;
 
 use crate::answer::{json, quoted};
@@ -227,24 +232,23 @@ pub(crate) fn refused(response: &Response, limits: &Limits) -> Error {
     let client = (400..500).contains(&code);
     let message = told.message.as_deref().unwrap_or_default().to_lowercase();
     let wait = || response.rate_limit_wait().or(told.delay);
-    let kind = if code == PAYMENT_REQUIRED || told.names(&QUOTA) {
+    // What the status and headers alone say, which a word the provider
+    // writes of its own can still tell otherwise.
+    let by = |refusal: Refusal| response.refusal() == Some(refusal);
+    let kind = if by(Refusal::Quota) || told.names(&QUOTA) {
         Kind::Quota
-    } else if code == status::UNAUTHORIZED || code == status::FORBIDDEN || told.names(&UNAUTHORIZED)
-    {
+    } else if by(Refusal::Unauthorized) || told.names(&UNAUTHORIZED) {
         Kind::Unauthorized
-    } else if code == OVERLOADED_STATUS || code == status::UNAVAILABLE || told.names(&OVERLOADED) {
+    } else if code == OVERLOADED_STATUS || by(Refusal::Overloaded) || told.names(&OVERLOADED) {
         Kind::Overloaded
-    } else if code == status::TOO_MANY_REQUESTS || told.names(&RATE_LIMITED) {
+    } else if by(Refusal::RateLimited) || told.names(&RATE_LIMITED) {
         Kind::RateLimited
-    } else if code == status::CONTENT_TOO_LARGE
+    } else if by(Refusal::TooLarge)
         || told.names(&TOO_LONG)
         || (client && TOO_LONG_SAID.iter().any(|said| message.contains(said)))
     {
         Kind::ContextTooLong
-    } else if !client
-        || told.names(&FAILED)
-        || [status::REQUEST_TIMEOUT, FAILED_DEPENDENCY].contains(&code)
-    {
+    } else if by(Refusal::ServerError) || told.names(&FAILED) || code == FAILED_DEPENDENCY {
         Kind::ServerError
     } else {
         Kind::Rejected
@@ -258,9 +262,6 @@ pub(crate) fn refused(response: &Response, limits: &Limits) -> Error {
 
 /// Anthropic's status for an API that is overloaded, which no RFC names.
 const OVERLOADED_STATUS: u16 = 529;
-
-/// The status Gemini answers a spent prepaid balance with.
-const PAYMENT_REQUIRED: u16 = 402;
 
 /// The status Bedrock answers a model that failed with.
 const FAILED_DEPENDENCY: u16 = 424;
