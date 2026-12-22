@@ -65,8 +65,9 @@ lunarlight-secret.workspace = true
 lunarlight-units = { workspace = true, optional = true }
 serde.workspace = true
 # A problem's document, written as text by its own serialisation, so that
-# the two never say it differently.
-serde_json.workspace = true
+# the two never say it differently, and an extension member's JSON written
+# into it as it was given.
+serde_json = { workspace = true, features = ["raw_value"] }
 
 [dev-dependencies]
 # The published schema of the index is generated from the types that read and

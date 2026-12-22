@@ -3,10 +3,11 @@
 use std::fmt;
 use std::time::Duration;
 
-use serde::ser::SerializeStruct;
+use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
 use crate::code::{Code, Severity};
+use crate::member::{MemberError, Members};
 use crate::withheld::Quoted;
 
 /// Something that went wrong, in the form its reader can act on.
@@ -31,10 +32,15 @@ use crate::withheld::Quoted;
 /// | `severity` | the code's severity |
 /// | `retry_after` | whole seconds until asking again may succeed, where it is known |
 /// | `cause` | the problem that led to this one, as a document of its own, where there is one |
+/// | each extension member | the JSON it was given with, after the others, in the order they were given |
 ///
 /// The technical [`detail`](Self::detail) is not in the document. It is for
 /// whoever runs the service, in a log or on a terminal, and a document is
 /// read by whoever called it.
+///
+/// Its [`Debug`] shows an extension member by its name alone. A member's
+/// value is whatever the caller wrote into it, and leaves in the document
+/// and through [`members`](Self::members), which are asked for by name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
     code: Code,
@@ -47,6 +53,8 @@ pub struct Problem {
     detail: Option<Quoted>,
     retry_after: Option<Duration>,
     cause: Option<Box<Problem>>,
+    // Few problems have one, so those that have none pay a pointer.
+    members: Option<Box<Members>>,
 }
 
 impl Problem {
@@ -68,6 +76,7 @@ impl Problem {
             detail: None,
             retry_after: None,
             cause: None,
+            members: None,
         }
     }
 
@@ -123,6 +132,39 @@ impl Problem {
     pub fn caused_by(mut self, cause: Self) -> Self {
         self.cause = Some(Box::new(cause));
         self
+    }
+
+    /// The problem, its document holding the member `name` of `value`
+    /// beside its own: an extension member, as RFC 9457 names one, which
+    /// says of this one problem what its code does not, such as each
+    /// field of a form that was refused.
+    ///
+    /// `value` is one JSON value, as text, and is written into the
+    /// document as it is given, without the whitespace around it, after
+    /// the document's own members and the extension members given before.
+    /// It is the caller's to build, and nothing is withheld from it: it is
+    /// for whoever is answered with the document, and is in no log line,
+    /// as [`Display`](fmt::Display) writes none and [`Debug`] the name
+    /// alone.
+    ///
+    /// # Errors
+    ///
+    /// [`MemberError`] where the name is none every language writes, is
+    /// one the document writes itself or one given before, where the
+    /// problem holds [`MOST_MEMBERS`](crate::MOST_MEMBERS) already, and
+    /// where the value is longer than
+    /// [`MOST_MEMBER_BYTES`](crate::MOST_MEMBER_BYTES), nests deeper than
+    /// [`MOST_MEMBER_DEPTH`](crate::MOST_MEMBER_DEPTH) or is not JSON.
+    pub fn with_member(mut self, name: &str, value: &str) -> Result<Self, MemberError> {
+        let held = self.members.take().map(|held| *held).unwrap_or_default();
+        self.members = Some(Box::new(held.with(name, value)?));
+        Ok(self)
+    }
+
+    /// Its extension members, each its name and the JSON text of its
+    /// value, in the order they were given.
+    pub fn members(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.members.iter().flat_map(|held| held.each())
     }
 
     /// The kind of problem it is.
@@ -247,24 +289,27 @@ impl std::error::Error for Problem {
 impl Serialize for Problem {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let declared = self.code.declaration();
-        let mut document = serializer.serialize_struct("Problem", 10)?;
-        document.serialize_field("type", declared.uri().as_str())?;
-        document.serialize_field("title", declared.title)?;
-        document.serialize_field("status", &declared.status)?;
-        document.serialize_field("detail", self.what())?;
-        document.serialize_field("code", declared.code)?;
-        document.serialize_field("means", self.means())?;
-        document.serialize_field("todo", self.todo())?;
-        document.serialize_field("severity", declared.severity.as_str())?;
+        // A map, as the names of its extension members are the caller's.
+        let mut document = serializer.serialize_map(None)?;
+        document.serialize_entry("type", declared.uri().as_str())?;
+        document.serialize_entry("title", declared.title)?;
+        document.serialize_entry("status", &declared.status)?;
+        document.serialize_entry("detail", self.what())?;
+        document.serialize_entry("code", declared.code)?;
+        document.serialize_entry("means", self.means())?;
+        document.serialize_entry("todo", self.todo())?;
+        document.serialize_entry("severity", declared.severity.as_str())?;
         // Only where there is something to say: a member that is there with
         // nothing in it reads as a wait of no time, or a cause that is empty.
-        match self.retry_after {
-            Some(wait) => document.serialize_field("retry_after", &wait.as_secs())?,
-            None => document.skip_field("retry_after")?,
+        if let Some(wait) = self.retry_after {
+            document.serialize_entry("retry_after", &wait.as_secs())?;
         }
-        match self.cause() {
-            Some(cause) => document.serialize_field("cause", cause)?,
-            None => document.skip_field("cause")?,
+        if let Some(cause) = self.cause() {
+            document.serialize_entry("cause", cause)?;
+        }
+        // Each is written as the JSON it was read as when it was given.
+        for (name, value) in self.members.iter().flat_map(|held| held.written()) {
+            document.serialize_entry(name, value)?;
         }
         document.end()
     }

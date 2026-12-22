@@ -208,3 +208,68 @@ fn a_problem_says_what_caused_it_and_its_cause_is_its_source() {
         })
     );
 }
+
+#[test]
+fn an_extension_member_is_written_after_the_document_s_own_as_it_was_given() {
+    let cause = closed().with_member("opens", "\"08:00\"").unwrap();
+    let problem = a_problem()
+        .with_member("errors", " [{\"pointer\" : \"/name\"}]\n")
+        .unwrap()
+        .with_retry_after(Duration::from_secs(2))
+        .caused_by(cause)
+        .with_member("cut", "false")
+        .unwrap();
+    let members: Vec<(&str, &str)> = problem.members().collect();
+    assert_eq!(
+        members,
+        [("errors", "[{\"pointer\" : \"/name\"}]"), ("cut", "false")]
+    );
+    let document = problem.document();
+    assert!(document.ends_with(
+        r#""severity":"critical","opens":"08:00"},"errors":[{"pointer" : "/name"}],"cut":false}"#
+    ));
+    assert_eq!(
+        serde_json::to_value(&problem).unwrap()["errors"],
+        json!([{ "pointer": "/name" }])
+    );
+    assert_eq!(a_problem().members().count(), 0);
+    assert_ne!(problem, a_problem());
+}
+
+#[test]
+fn two_problems_are_the_same_where_each_member_s_name_and_value_are() {
+    let with = |name: &str, value: &str| a_problem().with_member(name, value).unwrap();
+    assert_eq!(with("at", "1"), with("at", " 1 "));
+    assert_ne!(with("at", "1"), with("at", "2"));
+    assert_ne!(with("at", "1"), with("on", "1"));
+    assert_ne!(
+        with("at", "1"),
+        with("at", "1").with_member("on", "1").unwrap()
+    );
+}
+
+#[test]
+fn a_member_a_problem_does_not_take_is_refused_by_its_reason() {
+    let refused = |name: &str, value: &str| {
+        let refused = a_problem().with_member(name, value).unwrap_err();
+        refused.kind()
+    };
+    assert_eq!(refused("detail", "1"), "reserved");
+    assert_eq!(refused("1st", "1"), "name");
+    assert_eq!(refused("errors", "{"), "json");
+    let twice = a_problem().with_member("errors", "1").unwrap();
+    assert_eq!(
+        twice.with_member("errors", "2").unwrap_err(),
+        crate::MemberError::Repeated
+    );
+}
+
+#[test]
+fn a_problem_shows_a_member_s_name_and_prints_none_of_it() {
+    let problem = a_problem().with_member("token", "\"hunter2\"").unwrap();
+    let shown = format!("{problem:?}");
+    assert!(shown.contains(r#"members: Some(["token"])"#), "{shown}");
+    assert!(!shown.contains("hunter2"));
+    assert!(!problem.to_string().contains("token"));
+    assert!(problem.document().ends_with(r#","token":"hunter2"}"#));
+}

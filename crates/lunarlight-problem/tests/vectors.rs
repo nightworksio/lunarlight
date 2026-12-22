@@ -3,18 +3,23 @@
 //! # The shape of a vector
 //!
 //! A problem is written as `{ "declared", "what", "means", "todo" }`, with
-//! `detail`, `retry_after_ms` and `cause` where it has them. `declared` is
+//! `detail`, `retry_after_ms`, `cause` and `members` where it has them. `declared` is
 //! its code as a registry declares it: `{ "code", "status", "title",
 //! "docs", "index" }`, with `severity` (`"advisory"`, `"warning"`,
 //! `"error"` or `"critical"`) and `exit` where they are not the code's
 //! defaults, `"error"` and `1`. `retry_after_ms` is the wait before asking
-//! again, in milliseconds. `cause` is a problem.
+//! again, in milliseconds. `cause` is a problem. `members` is a list of
+//! its extension members in the order they are given, each `[name,
+//! value]`, the value the JSON text it is given as.
 //!
 //! - `document/…`: `input` is `{ "problem" }`. `expect` is
 //!   `{ "ok": { "document", "text", "exit" } }`: the problem document it
 //!   writes, read back as JSON, the same document as the exact text it is
 //!   written as, its escapes and the order of its members compared, and
-//!   what a process that ends on it exits with.
+//!   what a process that ends on it exits with. A problem that does not
+//!   take a member of its `members`, or whose cause does not, is refused
+//!   as `{ "error" }`, the kind of the member's refusal: `name`,
+//!   `reserved`, `repeated`, `too_many`, `too_long`, `too_deep` or `json`.
 //! - `folded/…`: `input` is `{ "problems" }`, a list. `expect` is
 //!   `{ "ok": [{ "code", "what", "times", "said" }] }`: one for each problem
 //!   that is not the same as one before it, in the order they first came,
@@ -42,7 +47,8 @@ mod runner {
 
     use lunarlight_backoff::Backoff;
     use lunarlight_problem::{
-        Code, Declaration, FAILURE, Problem, Retry, Severity, exits_with, explained, folded,
+        Code, Declaration, FAILURE, MemberError, Problem, Retry, Severity, exits_with, explained,
+        folded,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
@@ -88,6 +94,7 @@ mod runner {
         detail: Option<String>,
         retry_after_ms: Option<u64>,
         cause: Option<Box<Written>>,
+        members: Option<Vec<(String, String)>>,
     }
 
     /// A string that lives as long as the test, as a declared code's do.
@@ -113,7 +120,8 @@ mod runner {
     }
 
     impl Written {
-        fn problem(self) -> Problem {
+        /// The problem, or why it did not take a member.
+        fn problem(self) -> Result<Problem, MemberError> {
             let mut problem = Problem::new(self.declared.code(), self.what, self.means, self.todo);
             if let Some(detail) = self.detail {
                 problem = problem.with_detail(&detail);
@@ -122,9 +130,12 @@ mod runner {
                 problem = problem.with_retry_after(Duration::from_millis(wait));
             }
             if let Some(cause) = self.cause {
-                problem = problem.caused_by(cause.problem());
+                problem = problem.caused_by(cause.problem()?);
             }
-            problem
+            for (name, value) in self.members.unwrap_or_default() {
+                problem = problem.with_member(&name, &value)?;
+            }
+            Ok(problem)
         }
     }
 
@@ -184,13 +195,17 @@ mod runner {
     /// The answer to a vector of `case`, as a vector holds it.
     fn answer(case: &str, mut input: Json) -> Json {
         let answered = if case.starts_with("document/") {
-            let problem = read::<Written>(input["problem"].take()).problem();
+            let problem = match read::<Written>(input["problem"].take()).problem() {
+                Ok(problem) => problem,
+                Err(refused) => return json!({ "error": refused.kind() }),
+            };
             let text = problem.document();
             let document: Json = serde_json::from_str(&text).unwrap();
             json!({ "document": document, "text": text, "exit": problem.exit() })
         } else if case.starts_with("folded/") {
             let written: Vec<Written> = read(input["problems"].take());
-            let folded = folded(written.into_iter().map(Written::problem));
+            let problems = written.into_iter().map(|one| one.problem().unwrap());
+            let folded = folded(problems);
             let said = folded.iter().map(|one| {
                 json!({
                     "code": one.problem().code().as_str(),

@@ -17,6 +17,10 @@
 //!   It carries the [`Severity`] and the exit code its code is declared
 //!   with, a wait before asking again where one is known, and the problem
 //!   that caused it.
+//! - [`Problem::with_member`], an extension member of RFC 9457: a name
+//!   and a JSON value, written into the document after its own members.
+//!   Names and values are bounded, and a [`MemberError`] says why one is
+//!   refused. A problem shows a member by its name alone.
 //! - [`codes!`], which declares a project's codes, each a [`Code`] with
 //!   everything that is published about it.
 //! - [`folded`], which says the same problem once, with how many times it
@@ -68,6 +72,7 @@ pub mod index;
 #[cfg(feature = "ip")]
 mod ip;
 mod lines;
+mod member;
 pub mod plural;
 mod problem;
 #[cfg(feature = "rand")]
@@ -84,5 +89,8 @@ mod tried;
 pub use code::{Code, Declaration, FAILURE, Severity, exits_with, explained};
 pub use folded::{Repeated, folded};
 pub use lunarlight_secret::withheld;
+pub use member::{
+    MOST_MEMBER_BYTES, MOST_MEMBER_DEPTH, MOST_MEMBER_NAME, MOST_MEMBERS, MemberError,
+};
 pub use problem::{Explain, Problem};
 pub use tried::{Retry, still_failing};

@@ -19,6 +19,10 @@ What is here:
   It carries the `Severity` and the exit code its code is declared
   with, a wait before asking again where one is known, and the problem
   that caused it.
+- `Problem::with_member`, an extension member of RFC 9457: a name
+  and a JSON value, written into the document after its own members.
+  Names and values are bounded, and a `MemberError` says why one is
+  refused. A problem shows a member by its name alone.
 - `codes!`, which declares a project's codes, each a `Code` with
   everything that is published about it.
 - `folded`, which says the same problem once, with how many times it
