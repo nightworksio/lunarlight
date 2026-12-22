@@ -50,8 +50,9 @@ A description of a route the application does not have is refused as
 
 ## An operation
 
-An operation names its parameters of the query, the type of its body,
-and what it answers on each status of success, one or several:
+An operation names its parameters of the query, each a text or texts
+repeated, the type of its body, and what it answers on each status of
+success, one or several:
 
 <!-- from: crates/lunarlight-moth-contract/src/operation.rs -->
 
@@ -59,8 +60,10 @@ and what it answers on each status of success, one or several:
 let operation = Operation::get("show note", "/notes/{id}")
     .doc("The note of this id.")
     .query("version", false)
+    .query_repeated("tag", false)
     .answers::<Note>(200)
     .answers_nothing(202);
+assert!(operation.queries()[1].repeated());
 assert_eq!(operation.method(), Method::Get);
 let successes: Vec<(u16, Option<&str>)> = operation
     .successes()
