@@ -13,6 +13,14 @@
 # pack job attested; with `publish` off it is a dry run that names what
 # would go. The registry never takes a version twice.
 #
+# Whoever may start a workflow may start this one from any branch, with a
+# workflow of their own writing, so three things hold what is published:
+# both jobs run from main alone; both wait in the `publish` environment,
+# whose reviewers and whose limit to main are set in the repository's
+# settings; and the tag and its commit are each signed by a key
+# .github/allowed_signers names, as main has it, since a package's commit
+# has no parent and nothing else says who built it.
+#
 # The euclid platform installs the package at that exact version, with the
 # integrity its lockfile keeps.
 name: auth-publish
@@ -37,6 +45,8 @@ concurrency:
 
 jobs:
   pack:
+    if: github.ref == 'refs/heads/main'
+    environment: publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -76,6 +86,8 @@ jobs:
 
   publish:
     needs: pack
+    if: github.ref == 'refs/heads/main'
+    environment: publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

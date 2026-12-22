@@ -1,0 +1,5 @@
+# Whose signature a tag of a built package must carry, and its commit's,
+# before bindings/wasm/bundle-publish.sh packs it: git's allowed signers
+# (ssh-keygen(1), ALLOWED SIGNERS), read by the publish workflows from main
+# alone. A key is added or taken out by a commit to main, as any change is.
+info@nightworks.io namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHX1Mw/XVRn/vASOEZdKcp4QWpmTCJCe4pBFB1hSh2ow
