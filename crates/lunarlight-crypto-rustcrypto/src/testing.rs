@@ -1,9 +1,7 @@
 //! The published keys and signatures the tests are held to, read from
 //! `lunarlight-crypto`'s fixtures, and the helpers that read them.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use lunarlight_crypto::Jwk;
+use lunarlight_crypto::{Jwk, decode_base64url, encode_base64url};
 use lunarlight_testkit::FakeRandom;
 #[cfg(feature = "ecdsa")]
 use lunarlight_testkit::vectors::unhex;
@@ -94,7 +92,7 @@ pub fn rfc6979(wide: bool) -> Jwk {
             "7903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299",
         )
     };
-    let member = |hex: &str| URL_SAFE_NO_PAD.encode(unhex(hex).unwrap());
+    let member = |hex: &str| encode_base64url(&unhex(hex).unwrap());
     let jwk = serde_json::json!({
         "kty": "EC", "crv": curve, "d": member(private), "x": member(x), "y": member(y),
     });
@@ -107,7 +105,7 @@ pub fn rfc6979(wide: bool) -> Jwk {
 
 /// The bytes of base64url.
 pub fn base64url(text: &str) -> Vec<u8> {
-    URL_SAFE_NO_PAD.decode(text).unwrap()
+    decode_base64url(text).unwrap()
 }
 
 /// The bytes of base64 written across lines.

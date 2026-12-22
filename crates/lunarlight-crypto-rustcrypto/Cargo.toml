@@ -105,8 +105,6 @@ subtle = { workspace = true, optional = true }
 zeroize = { workspace = true, optional = true }
 
 [dev-dependencies]
-# Reading the published examples the tests are held to.
-base64.workspace = true
 lunarlight-secret.workspace = true
 # A source of random bytes a test chose, futures polled with no runtime, the
 # suites every implementation of the ports passes, and the tables the twin
