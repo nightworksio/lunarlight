@@ -151,7 +151,9 @@ impl<'d> Reader<'d> {
     }
 
     /// The operation `found` writes, named `name`, in a document guarded
-    /// by `scheme`, required of each operation where its flag says so.
+    /// by `scheme`, required of each operation where its flag says so, and
+    /// the name of each type it wrote in place, which is a type of the
+    /// contract while the contract holds the operation.
     ///
     /// # Errors
     ///
@@ -165,17 +167,20 @@ impl<'d> Reader<'d> {
         found: &Found<'d>,
         name: &str,
         scheme: Option<(&str, bool)>,
-    ) -> Result<Operation, Error> {
+    ) -> Result<(Operation, Vec<String>), Error> {
         let read = self.read(found, name, scheme);
         // A type written in place of an operation left out is no type of
         // the contract.
         let written = std::mem::take(&mut self.pending);
-        if read.is_ok() {
-            for candidate in written {
-                self.keep(candidate);
-            }
+        let operation = read?;
+        let placed = written
+            .iter()
+            .map(|candidate| candidate.name.clone())
+            .collect();
+        for candidate in written {
+            self.keep(candidate);
         }
-        read
+        Ok((operation, placed))
     }
 
     /// The operation `found` writes, as [`operation`](Self::operation)

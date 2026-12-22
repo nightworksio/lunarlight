@@ -45,7 +45,7 @@
 //! skipped. Each reference is looked up by its name, and each schema is
 //! written once, so a document costs in proportion to its length.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use lunarlight_http::PathTemplate;
 use lunarlight_json::{Node, Options, parse_unique};
@@ -151,7 +151,7 @@ impl Contract {
         let mut read = Vec::new();
         for (found, name) in found.iter().zip(&names) {
             match reader.operation(found, name, scheme) {
-                Ok(operation) => read.push((found.item, operation)),
+                Ok((operation, placed)) => read.push((found.item, operation, placed)),
                 Err(error) => reader.skips.refused(Reason::Operation, found.item, error),
             }
         }
@@ -159,7 +159,8 @@ impl Contract {
         // The credential is one a contract is guarded by already: its header
         // was held to that as its scheme was read.
         contract.carrier = guard.map(|guard| guard.carrier);
-        for (item, operation) in read {
+        let mut orphaned = BTreeSet::new();
+        for (item, operation, placed) in read {
             let gone = operation
                 .body
                 .iter()
@@ -173,8 +174,19 @@ impl Contract {
             };
             if let Err(error) = held {
                 reader.skips.refused(Reason::Operation, item, error);
+                orphaned.extend(placed);
             }
         }
+        // A type written in place of an operation left out is no type of
+        // the contract, but where a type that stays names it.
+        let referred: BTreeSet<&String> = reader
+            .candidates
+            .iter()
+            .filter(|candidate| !orphaned.contains(&candidate.name))
+            .flat_map(|candidate| &candidate.names)
+            .collect();
+        orphaned.retain(|name| !referred.contains(name));
+        let contract = contract.without(&orphaned);
         reader.skips.listed().map(|skipped| (contract, skipped))
     }
 }

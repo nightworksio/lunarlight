@@ -113,3 +113,79 @@ fn as_many_schemas_that_do_not_read_as_are_left_out_one_by_one_are_listed_and_on
     assert_eq!(error.reason(), Kind::Schema);
     assert!(error.at().starts_with("Bad"));
 }
+
+/// A body of an object written in place, which each request sends, of an
+/// operation that answers nothing: one the contract refuses of a `GET`,
+/// which reads no body.
+fn sending(schema: &str) -> String {
+    format!(
+        r#""requestBody": {{"required": true, "content": {{"application/json": {{"schema": {schema}}}}}}}, {GONE}"#
+    )
+}
+
+#[test]
+fn a_type_written_in_place_of_an_operation_the_contract_refuses_is_no_type_of_it() {
+    let (contract, skipped) = read("get", &sending(r#"{"type": "object"}"#), "{}");
+    assert_eq!(contract, Contract::new());
+    assert_eq!(places(&skipped), [("/paths/~1notes/get", "operation")]);
+    assert_eq!(refused(&skipped), (Kind::Body, "get notes"));
+
+    // The types that stay are read as the document without the operation
+    // writes them.
+    let components = r#"{"schemas": {"Kept": {"type": "object"}}}"#;
+    let (contract, _) = read("get", &sending(r#"{"type": "object"}"#), components);
+    assert_eq!(types(&contract), ["Kept"]);
+    let (alone, _) = Contract::read_any(&document("3.1.0", "{}", components)).unwrap();
+    assert_eq!(contract, alone);
+    assert_eq!(
+        contract.model().map(|model| model.definitions().len()),
+        Some(1)
+    );
+
+    // An operation that names a type left out is refused as well.
+    let lost = r#"{"schemas": {"Lost": {"type": "nope"}}}"#;
+    let answering = r##""requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object"}}}},
+        "responses": {"200": {"description": "It.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Lost"}}}}}"##;
+    let (contract, skipped) = read("post", answering, lost);
+    assert_eq!(contract, Contract::new());
+    assert_eq!(
+        places(&skipped),
+        [
+            ("/paths/~1notes/post", "operation"),
+            ("/components/schemas/Lost", "schema"),
+        ]
+    );
+}
+
+#[test]
+fn a_type_written_in_place_of_an_operation_the_contract_holds_stays() {
+    let (contract, skipped) = read(
+        "post",
+        &sending(r#"{"type": "object", "properties": {"text": {"type": "string"}}}"#),
+        "{}",
+    );
+    assert_eq!(types(&contract), ["PostNotesBody"]);
+    assert_eq!(contract.operations().len(), 1);
+    assert_eq!(places(&skipped), Vec::<(&str, &str)>::new());
+}
+
+#[test]
+fn a_type_written_in_place_that_another_type_names_stays_where_its_operation_does_not() {
+    let components = r##"{"schemas": {"Holder": {
+        "type": "object",
+        "properties": {"body": {"$ref": "#/components/schemas/GetNotesBody"}}
+    }}}"##;
+    let (contract, skipped) = read("get", &sending(r#"{"type": "object"}"#), components);
+    assert_eq!(named(&contract), Vec::<&str>::new());
+    assert_eq!(types(&contract), ["GetNotesBody", "Holder"]);
+    assert_eq!(
+        contract.model().map(|model| model.definitions().len()),
+        Some(2)
+    );
+    assert_eq!(places(&skipped), [("/paths/~1notes/get", "operation")]);
+
+    // One that names itself alone is named by no type that stays.
+    let itself = r##"{"type": "object", "properties": {"next": {"$ref": "#/components/schemas/GetNotesBody"}}}"##;
+    let (contract, _) = read("get", &sending(itself), "{}");
+    assert_eq!(contract, Contract::new());
+}
