@@ -784,6 +784,25 @@ fn answers(writer: &mut Writer, call: &Call<'_>) {
 /// Writes the function of `call`, of a client that holds a credential
 /// where `credential` is how its request takes it.
 fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
+    declaration(writer, call);
+    target(writer, call);
+    request(writer, call, credential);
+    let transport = if credential.is_some() {
+        "transport"
+    } else {
+        "0"
+    };
+    if call.streamed() {
+        opened(writer, call, transport);
+    } else {
+        sent(writer, call, transport);
+    }
+    writer.close("}");
+}
+
+/// Opens the function of `call`: its doc, its name, a parameter for each
+/// thing the request takes, and what it answers with.
+fn declaration(writer: &mut Writer, call: &Call<'_>) {
     let operation = call.operation;
     let single = call.single();
     let errors = if call.events().is_some() || call.file().is_some() {
@@ -834,6 +853,11 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
         "pub async fn {name}({}) -> Result<{answer}, Error<T::Error>> {{",
         signature.join(", ")
     ));
+}
+
+/// Writes `target_`, the target of the request of `call`: its path, with
+/// each parameter encoded, and its query where it has one.
+fn target(writer: &mut Writer, call: &Call<'_>) {
     writer.line("let mut target_ = String::new();");
     for piece in &call.pieces {
         let pushed = match piece {
@@ -859,6 +883,13 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
             .collect();
         writer.line(&format!("query_(&mut target_, &[{}]);", pairs.join(", ")));
     }
+}
+
+/// Writes `request_`, the request of `call` to `target_`: its body as
+/// JSON where it has one, and its credential as `credential` says where
+/// the client holds one.
+fn request(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
+    let operation = call.operation;
     let body = if operation.body.is_some() {
         writer.line("::serde::Serialize::serialize(body, FiniteBody).map_err(Error::Json)?;");
         writer.line("let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;");
@@ -881,41 +912,44 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
         writer.line(credential);
     }
     writer.close("};");
-    let transport = if credential.is_some() {
-        "transport"
+}
+
+/// Writes how `request_` of `call` is opened through the client's field
+/// `transport` and what the function returns: the stream unread, as events
+/// where the operation answers those.
+fn opened(writer: &mut Writer, call: &Call<'_>, transport: &str) {
+    writer.line(&format!(
+        "let opened_ = self.{transport}.open(request_).await.map_err(Error::Transport)?;"
+    ));
+    writer.open("match opened_ {");
+    writer.line(if call.events().is_some() {
+        "Ok(opened) => Ok(Events { opened, event: ::std::marker::PhantomData }),"
     } else {
-        "0"
-    };
-    if call.streamed() {
-        writer.line(&format!(
-            "let opened_ = self.{transport}.open(request_).await.map_err(Error::Transport)?;"
-        ));
-        writer.open("match opened_ {");
-        writer.line(if call.events().is_some() {
-            "Ok(opened) => Ok(Events { opened, event: ::std::marker::PhantomData }),"
-        } else {
-            "Ok(opened) => Ok(opened),"
-        });
-        writer.line(&format!("Err(answer_) => Err({}),", failed(call)));
-        writer.close("}");
-    } else {
-        writer.line(&format!(
-            "let answer_ = self.{transport}.send(request_).await.map_err(Error::Transport)?;"
-        ));
-        if call.file().is_some() {
-            writer.open("if !(200..300).contains(&answer_.status) {");
-            writer.line(&format!("return Err({});", failed(call)));
-            writer.close("}");
-            writer.open("Ok(Download {");
-            writer.line("name: file_name_(&answer_.headers),");
-            writer.line("content_type: header_(&answer_.headers, \"content-type\"),");
-            writer.line("bytes: answer_.body,");
-            writer.close("})");
-        } else {
-            returned(writer, call);
-        }
-    }
+        "Ok(opened) => Ok(opened),"
+    });
+    writer.line(&format!("Err(answer_) => Err({}),", failed(call)));
     writer.close("}");
+}
+
+/// Writes how `request_` of `call` is sent through the client's field
+/// `transport` and what the function returns: a file held in memory where
+/// the operation answers one, and what `returned` writes otherwise.
+fn sent(writer: &mut Writer, call: &Call<'_>, transport: &str) {
+    writer.line(&format!(
+        "let answer_ = self.{transport}.send(request_).await.map_err(Error::Transport)?;"
+    ));
+    if call.file().is_some() {
+        writer.open("if !(200..300).contains(&answer_.status) {");
+        writer.line(&format!("return Err({});", failed(call)));
+        writer.close("}");
+        writer.open("Ok(Download {");
+        writer.line("name: file_name_(&answer_.headers),");
+        writer.line("content_type: header_(&answer_.headers, \"content-type\"),");
+        writer.line("bytes: answer_.body,");
+        writer.close("})");
+    } else {
+        returned(writer, call);
+    }
 }
 
 /// The error of `answer_`, an answer of `call` that is not a success it
