@@ -259,8 +259,11 @@ mod tests {
     #[test]
     fn each_kind_of_a_provider_says_what_it_means_and_what_to_do() {
         use crate::vendors::{Error as Refusal, Kind as Vendor, Provider};
-        use lunarlight_http::UnansweredKind;
+        use lunarlight_http::{HttpError, UnansweredKind};
+        use lunarlight_secret::SecretText;
 
+        let url = SecretText::plain("https://gmail.googleapis.com/send");
+        let silent = |how| HttpError::new(how, &url, "nothing answered");
         let unsent = |kind| Refusal::new(kind, Provider::Postmark);
         let answered = |kind| unsent(kind).answered(422, Some("300"), None, None);
         for (error, what) in [
@@ -283,11 +286,11 @@ mod tests {
                 "The provider refused the request",
             ),
             (
-                Refusal::unanswered_as(Provider::Gmail, UnansweredKind::TimedOut),
+                Refusal::unanswered_as(Provider::Gmail, silent(UnansweredKind::TimedOut)),
                 "The provider took the request and gave no answer",
             ),
             (
-                Refusal::unanswered_as(Provider::Gmail, UnansweredKind::Unconnected),
+                Refusal::unanswered_as(Provider::Gmail, silent(UnansweredKind::Unconnected)),
                 "The provider could not be reached",
             ),
         ] {

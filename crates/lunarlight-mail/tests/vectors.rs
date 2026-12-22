@@ -121,7 +121,9 @@
 //!   `vendors/request/` case has, and `at_most_once`. `answers` is what
 //!   came of each request handed out, in order: an answer as a
 //!   `vendors/answer/` case's input without `provider`, or `{ "unanswered"
-//!   }`, how far it got as `http`'s `unanswered/` vectors name it. `expect`
+//!   }`, how far it got as `http`'s `unanswered/` vectors name it, which
+//!   the turn is told as a client's error of that kind for the request's
+//!   URL. `expect`
 //!   is `{ "ok": { "asked", "sent", "refusals", "perhaps_sent" } }`: the URL
 //!   of each request, in order; `{ "provider", "id" }` where one took the
 //!   message, `null` where none did; each refusal in turn as a refusal of

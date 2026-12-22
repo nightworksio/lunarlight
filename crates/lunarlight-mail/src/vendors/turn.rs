@@ -15,7 +15,7 @@
 //! # fn turned(
 //! #     apis: &[Api],
 //! #     message: &lunarlight_mail::Message,
-//! #     send: impl Fn(lunarlight_http::Request) -> Result<lunarlight_http::Response, lunarlight_http::UnansweredKind>,
+//! #     send: impl Fn(lunarlight_http::Request) -> Result<lunarlight_http::Response, lunarlight_http::HttpError>,
 //! # ) {
 //! let extras = Extras::new();
 //! let mut next = InTurn::new(apis, message, &extras).first();
@@ -23,7 +23,7 @@
 //!     next = match next {
 //!         Next::Send(request, waiting) => match send(request) {
 //!             Ok(response) => waiting.answered(&response),
-//!             Err(how) => waiting.unanswered(how),
+//!             Err(error) => waiting.unanswered(error),
 //!         },
 //!         Next::Done(outcome) => break outcome,
 //!     };
@@ -32,7 +32,7 @@
 //! # }
 //! ```
 
-use lunarlight_http::{Request, Response, UnansweredKind};
+use lunarlight_http::{HttpError, Request, Response};
 
 use super::{Api, Error, Extras, Provider, Sent};
 use crate::message::Message;
@@ -191,13 +191,15 @@ impl<'a> Waiting<'a> {
         }
     }
 
-    /// The next step, the request having gone unanswered as `how` says: the
-    /// request for the next provider that can carry the message, unless the
-    /// request may have been taken and the turn sends it
-    /// [`at_most_once`](InTurn::at_most_once).
+    /// The next step, the request having gone unanswered as the client's
+    /// `error` says, which is what an HTTP client hands back where nothing
+    /// answered: the request for the next provider that can carry the
+    /// message, unless the request may have been taken and the turn sends
+    /// it [`at_most_once`](InTurn::at_most_once). The refusal keeps the
+    /// error, for [`unanswered_by`](Error::unanswered_by).
     #[must_use]
-    pub fn unanswered(self, how: UnansweredKind) -> Next<'a> {
-        let refused = Error::unanswered_as(self.api.provider(), how);
+    pub fn unanswered(self, error: HttpError) -> Next<'a> {
+        let refused = Error::unanswered_as(self.api.provider(), error);
         if refused.perhaps_taken() && self.progress.turn.once {
             return self.progress.unsent(refused);
         }
