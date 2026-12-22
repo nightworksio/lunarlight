@@ -92,7 +92,9 @@ the areas.
   [`gateway`](components/services.md#gateway),
   [`forge`](components/services.md#forge),
   [`registry`](components/services.md#registry),
-  [`oci`](components/services.md#oci): services as requests and answers.
+  [`oci`](components/services.md#oci),
+  [`translate`](components/services.md#translate): services as requests
+  and answers.
 - [`facts`](components/code.md#facts),
   [`codeowners`](components/code.md#codeowners),
   [`ci`](components/code.md#ci): source code, owners and CI.
