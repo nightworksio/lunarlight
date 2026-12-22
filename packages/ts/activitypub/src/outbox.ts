@@ -109,7 +109,7 @@ export type Outcome =
      * It could not take the activity now: deliver it again later, after the wait it names where it
      * names one, in nanoseconds, as http's `retryAfterOf` reads it.
      */
-    | { readonly kind: 'later'; readonly after: bigint | undefined }
+    | { readonly kind: 'later'; readonly retryAfter: bigint | undefined }
     /** It refused the activity, and delivering it again changes nothing. */
     | { readonly kind: 'refused'; readonly status: number };
 
@@ -126,7 +126,7 @@ export function outcome(response: HttpResponse): Outcome {
         return { kind: 'gone' };
     }
     if ([408, 425, 429].includes(status) || (status >= 500 && status <= 599)) {
-        return { kind: 'later', after: retryAfterOf(response) };
+        return { kind: 'later', retryAfter: retryAfterOf(response) };
     }
     return { kind: 'refused', status };
 }
