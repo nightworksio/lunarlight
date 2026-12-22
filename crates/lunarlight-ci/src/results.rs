@@ -33,6 +33,7 @@ use lunarlight_crypto::jws::Compact;
 use lunarlight_http::{
     Base, CallError, Credential, HttpError, MediaReading, Method, Plain, Request, Response, base,
 };
+use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
@@ -727,7 +728,7 @@ impl ResultsError {
 
     /// What the service said of a refusal, with every credential withheld.
     #[must_use]
-    pub fn said(&self) -> Option<&str> {
+    pub fn said(&self) -> Option<&Quoted> {
         self.answered.said()
     }
 
@@ -775,7 +776,7 @@ impl fmt::Display for ResultsError {
                 if let Some(status) = self.status() {
                     write!(f, " with {status}")?;
                 }
-                if let Some(said) = self.said().filter(|said| !said.is_empty()) {
+                if let Some(said) = self.said().filter(|said| !said.as_str().is_empty()) {
                     write!(f, ": {said}")?;
                 }
                 Ok(())
