@@ -606,6 +606,23 @@ others are in [L1 values](l1.md).
   divides exactly and `1e400` is past every double; a length counts
   characters. A schema that reaches itself without reading into the value
   is refused as a `cycle` when it is read.
+- `check_every` holds a value to the schema and answers every place it
+  is off, each by its JSON Pointer in the value, with the first keyword
+  the place does not meet. It walks a value before its parts, a
+  reference before the schema's own keywords, and `allOf` and the branch
+  of `if` after them, so the order is the same in every language.
+- A place has one reason. A member `required` or `dependentRequired`
+  asks for and the value lacks is a place of its own, at the pointer it
+  would have. `anyOf`, `oneOf`, `not` and `contains` are reasons of the
+  value they are asked of, and are not walked into.
+- The walk stops at the first place past the count asked for and says it
+  was cut, so a value that is off everywhere costs no more than that
+  count. It is held to the same work and nesting as `check`.
+- A pointer is written only for a place that is off, and its bytes are
+  work spent, so a deep or wide value that meets its schema costs none.
+- A pointer holds the value's own keys, which may be the sender's to
+  keep. It is read by its accessor alone: an `Unmet` shows and prints its
+  failure and the pointer's length, never its text.
 - Everything is bounded by `Limits`: each document's bytes (1 MiB) and
   depth (128), the documents (256) and schemas (10,000), each pattern's
   instructions (2,000), how deep a check applies schemas within each other
