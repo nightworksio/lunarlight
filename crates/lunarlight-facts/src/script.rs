@@ -144,10 +144,9 @@ pub fn read_with(
     reader.facts
 }
 
-/// The code of a source that nests too deep.
 /// What the comment `whole` of the parser's `kind` is, and the marks
 /// around its text. A comment of HTML is one to the end of its line in a
-/// script. One that documents opens with two stars and no more, as JSDoc
+/// script. One that documents opens with two stars and no more, as `JSDoc`
 /// reads it.
 pub(crate) fn kept(kind: CommentKind, whole: &str) -> (Kept, (&'static str, &'static str)) {
     match kind {
@@ -161,6 +160,7 @@ pub(crate) fn kept(kind: CommentKind, whole: &str) -> (Kept, (&'static str, &'st
     }
 }
 
+/// The code of a source that nests too deep.
 const DEPTH: &str = "nesting-too-deep";
 /// The code of any other error.
 const SYNTAX: &str = "syntax";
