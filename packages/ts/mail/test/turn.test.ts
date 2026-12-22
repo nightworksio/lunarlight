@@ -2,6 +2,7 @@ import { inspect } from 'node:util';
 
 import {
     HeaderError,
+    HttpError,
     type HttpResponse,
     UNANSWERED,
     type Unanswered,
@@ -54,7 +55,14 @@ function response(status: number, body = '{}'): HttpResponse {
 
 const taken = (id: string): HttpResponse => response(200, JSON.stringify({ id, MessageID: id }));
 
-/** The turn carried out with `answers` in order: the provider each request was for, and the outcome. */
+/** The account a client gives of a request to `url` that went unanswered as `how` says. */
+const silent = (how: Unanswered, url: string): HttpError =>
+    new HttpError(how, url, 'nothing answered');
+
+/**
+ * The turn carried out with `answers` in order, a request that goes unanswered failing on its own
+ * URL: the provider each request was for, and the outcome.
+ */
 function turned(
     from: readonly Api[],
     sent: Message,
@@ -71,7 +79,10 @@ function turned(
         if (came === undefined) {
             throw new Error('no answer for a request');
         }
-        next = typeof came === 'string' ? next.unanswered(came) : next.answered(came);
+        next =
+            typeof came === 'string'
+                ? next.unanswered(silent(came, next.request.url.expose()))
+                : next.answered(came);
     }
     expect(left).toEqual([]);
     return [asked, next];
@@ -147,7 +158,12 @@ test('a request that never left asks the next', () => {
         const [asked, outcome] = turned(apis(), message(), [how, taken('r-1')]);
         expect(asked).toEqual(['postmark', 'resend']);
         expect(outcome.sent?.provider).toBe('resend');
-        expect(outcome.refusals[0]?.answered.unanswered).toBe(how);
+        expect(outcome.refusals[0]?.unanswered).toBe(how);
+        // The refusal keeps the client's account, of the request it was for.
+        const by = outcome.refusals[0]?.answered.unansweredBy;
+        const told = silent(how, 'https://api.postmarkapp.com/email');
+        expect(by).toBeInstanceOf(HttpError);
+        expect([by?.kind, by?.url, by?.reason]).toEqual([how, told.url, told.reason]);
         expect(kinds(outcome)).toEqual([['postmark', 'unanswered']]);
     }
 });
@@ -157,7 +173,7 @@ test('a request that may have been taken asks the next, and is named', () => {
         const [asked, outcome] = turned(apis(), message(), [how, taken('r-1')]);
         expect(asked).toEqual(['postmark', 'resend']);
         expect(outcome.sent?.provider).toBe('resend');
-        expect(outcome.refusals[0]?.answered.unanswered).toBe(how);
+        expect(outcome.refusals[0]?.unanswered).toBe(how);
         expect(outcome.perhapsSent).toEqual(['postmark']);
         const [all, none] = turned(apis(), message(), [how, response(503), how]);
         expect(all).toHaveLength(3);
@@ -171,7 +187,7 @@ test('at most once, a request that may have been taken ends the turn', () => {
         const [asked, outcome] = turned(apis(), message(), [how], {}, atMostOnce);
         expect(asked).toEqual(['postmark']);
         expect(outcome.sent).toBeUndefined();
-        expect(outcome.refusals[0]?.answered.unanswered).toBe(how);
+        expect(outcome.refusals[0]?.unanswered).toBe(how);
         expect(outcome.perhapsSent).toEqual(['postmark']);
     }
     for (const how of ['refused', 'unconnected'] as const) {
@@ -222,8 +238,12 @@ test('a header no client sends is thrown where its request is made, as the API t
 
 test('a request that went unanswered says how far it got', () => {
     for (const how of UNANSWERED) {
-        const error = new VendorError('unanswered', 'gmail', { unanswered: how });
+        const by = silent(how, 'https://gmail.googleapis.com/send');
+        const error = new VendorError('unanswered', 'gmail', { unansweredBy: by });
         expect(error.message).toBe(`Gmail: the request got no answer (${how})`);
+        expect(error.unanswered).toBe(how);
+        expect(error.answered.unansweredBy).toBe(by);
+        expect(error.cause).toBeUndefined();
         expect(error.transient, how).toBe(!['unsendable', 'refused'].includes(how));
         expect(error.perhapsTaken, how).toBe(['broken', 'timed_out'].includes(how));
         expect(error.elsewhere).toBe(true);
@@ -234,6 +254,7 @@ test('a request that went unanswered says how far it got', () => {
             kind !== 'rejected_recipient' && kind !== 'inline_without_html',
         );
         expect(error.perhapsTaken, kind).toBe(false);
+        expect(error.unanswered, kind).toBeUndefined();
     }
     expect(new VendorError('provider_down', 'gmail', { status: 503 }).perhapsTaken).toBe(false);
 });
