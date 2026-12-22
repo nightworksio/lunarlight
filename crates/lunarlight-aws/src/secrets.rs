@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use lunarlight_encoding::{decode_base64_into, decoded_base64_room};
-use lunarlight_http::{Answered, Method, Request, Response, TooLong};
+use lunarlight_http::{Method, Request, Response, ServiceAnswer, TooLong};
 use lunarlight_json::{Document, New, Node, Options, Value, parse_object};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
@@ -362,7 +362,7 @@ fn refusal(status: u16, body: Option<&[u8]>) -> SecretsError {
         answered,
         ..SecretsError::new(SecretsKind::Refused)
     };
-    let answered = Answered::of(status);
+    let answered = ServiceAnswer::of(status);
     let Some(body) = body.filter(|body| !body.is_empty()) else {
         return refused(answered);
     };
@@ -457,7 +457,7 @@ pub struct SecretsError {
     /// What Secrets Manager answered: the status, the error's type and
     /// what it said, and the limit an answer too long was read within, as
     /// every client of a service holds them.
-    answered: Answered,
+    answered: ServiceAnswer,
     name: Option<String>,
 }
 
@@ -465,7 +465,7 @@ impl SecretsError {
     const fn new(kind: SecretsKind) -> Self {
         Self {
             kind,
-            answered: Answered::NONE,
+            answered: ServiceAnswer::NONE,
             name: None,
         }
     }
@@ -554,12 +554,11 @@ impl fmt::Display for SecretsError {
                 }
                 Ok(())
             }
-            SecretsKind::TooLong => {
-                f.write_str("Secrets Manager's answer is longer than is read")?;
-                self.answered
-                    .too_long()
-                    .map_or(Ok(()), |long| write!(f, "{}", long.clause()))
-            }
+            SecretsKind::TooLong => write!(
+                f,
+                "Secrets Manager's answer is longer than is read{}",
+                self.answered.clause()
+            ),
             SecretsKind::Malformed => {
                 f.write_str("Secrets Manager's answer is not a secret's value as it writes one")
             }

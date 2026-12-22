@@ -24,7 +24,7 @@
 use std::fmt;
 
 use jiff::Timestamp;
-use lunarlight_http::{Answered, Method, Request, Response, TooLong, http_date, status};
+use lunarlight_http::{Method, Request, Response, ServiceAnswer, TooLong, http_date, status};
 use lunarlight_secret::SecretText;
 use lunarlight_secret::withheld::Quoted;
 
@@ -348,7 +348,7 @@ fn refusal(response: &Response) -> S3Error {
         answered,
         ..S3Error::new(S3Kind::Refused)
     };
-    let answered = Answered::of(response.status);
+    let answered = ServiceAnswer::of(response.status);
     let text = response.body.as_deref().map(said).unwrap_or_default();
     let Some(document) = document(&text) else {
         return refused(answered);
@@ -432,14 +432,14 @@ pub struct S3Error {
     /// What S3 answered: the status, the code and what it said, and the
     /// limit an object too large was read within, as every client of a
     /// service holds them.
-    answered: Answered,
+    answered: ServiceAnswer,
 }
 
 impl S3Error {
     const fn new(kind: S3Kind) -> Self {
         Self {
             kind,
-            answered: Answered::NONE,
+            answered: ServiceAnswer::NONE,
         }
     }
 
@@ -516,13 +516,11 @@ impl fmt::Display for S3Error {
                 }
                 Ok(())
             }
-            S3Kind::TooLarge => {
-                f.write_str("the object holds more than the read takes")?;
-                match self.answered.too_long() {
-                    Some(long) => write!(f, "{}", long.clause()),
-                    None => Ok(()),
-                }
-            }
+            S3Kind::TooLarge => write!(
+                f,
+                "the object holds more than the read takes{}",
+                self.answered.clause()
+            ),
             S3Kind::Undated => {
                 f.write_str("S3 answered an object and not when it was last put")
             }
