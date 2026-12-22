@@ -1,3 +1,4 @@
+lunarlight-slack
 lunarlight-redact
 lunarlight-webhook
 lunarlight-statement
@@ -31,3 +32,5 @@ lunarlight-jsonld
 lunarlight-translate
 lunarlight-mcp
 lunarlight-browser
+lunarlight-activitypub
+lunarlight-chat
