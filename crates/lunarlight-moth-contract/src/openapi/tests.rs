@@ -807,3 +807,79 @@ fn a_credential_of_a_header_no_client_sends_it_in_is_refused_as_it_is_read() {
     let error = Contract::read(&document.to_string()).unwrap_err();
     assert_eq!(error.reason(), Kind::Header);
 }
+
+/// The contract of one operation that writes a note, its body checked or
+/// not.
+fn writing(checked: bool) -> Contract {
+    let operation = Operation::post("write note", "/notes")
+        .body::<NewNote>()
+        .answers::<crate::testing::Note>(201);
+    let operation = if checked {
+        operation.checked()
+    } else {
+        operation
+    };
+    Contract::new().with(operation).unwrap()
+}
+
+#[test]
+fn a_checked_body_s_answer_names_each_place_and_is_read_back() {
+    let contract = writing(true);
+    assert!(contract.operations()[0].is_checked());
+    let document = contract.openapi("Notes", "1.0.0");
+    let tree = parse(&document, &Options::new()).unwrap();
+    let responses = ["paths", "/notes", "post", "responses"]
+        .into_iter()
+        .try_fold(tree.root(), |node, key| node.get(key.into()))
+        .unwrap();
+    let statuses: Vec<&str> = object(responses).unwrap().iter().map(Node::name).collect();
+    assert_eq!(statuses, ["201", "422", "default"]);
+    let schema = ["422", "content", "application/problem+json", "schema"]
+        .into_iter()
+        .try_fold(responses, |node, key| node.get(key.into()))
+        .unwrap();
+    let written: String = schema.raw().split_whitespace().collect();
+    assert_eq!(
+        written,
+        concat!(
+            r#"{"type":"object","properties":{"type":{"type":"string"},"title":{"type":"string"},"#,
+            r#""status":{"type":"integer"},"detail":{"type":"string"},"instance":{"type":"string"},"#,
+            r#""errors":{"type":"array","items":{"type":"object","properties":{"#,
+            r#""pointer":{"type":"string"},"reason":{"type":"string"}},"required":["pointer","reason"]}},"#,
+            r#""errors_cut":{"type":"boolean"}},"required":["errors","errors_cut"]}"#,
+        )
+    );
+    // What is read back is checked too, and is written and read as itself:
+    // its operation is named as a document names one, and its types are
+    // held as they were read.
+    let read = Contract::read(&document).unwrap();
+    assert!(read.operations()[0].is_checked());
+    let again = read.openapi("Notes", "1.0.0");
+    assert_eq!(Contract::read(&again).unwrap(), read);
+}
+
+#[test]
+fn a_body_that_is_not_checked_has_no_answer_of_its_places() {
+    let contract = writing(false);
+    assert!(!contract.operations()[0].is_checked());
+    let document = contract.openapi("Notes", "1.0.0");
+    assert!(!document.contains("\"422\""));
+    assert!(!document.contains("errors_cut"));
+    let read = Contract::read(&document).unwrap();
+    assert!(!read.operations()[0].is_checked());
+    let unread = Contract::new()
+        .with(Operation::get("show note", "/notes/{id}").checked())
+        .unwrap();
+    assert!(!unread.operations()[0].is_checked(), "it reads no body");
+    assert!(!unread.openapi("Notes", "1.0.0").contains("\"422\""));
+}
+
+#[test]
+fn an_answer_of_422_that_names_no_places_is_no_part_of_a_contract() {
+    let document = writing(true).openapi("Notes", "1.0.0");
+    let other = document.replacen("\"errors\": {", "\"faults\": {", 1);
+    assert_ne!(other, document);
+    let error = Contract::read(&other).unwrap_err();
+    assert_eq!(error.reason(), Kind::Unread);
+    assert_eq!(error.at(), "/paths/~1notes/post/responses/422");
+}

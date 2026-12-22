@@ -435,6 +435,8 @@ fn each_change_is_named() {
         (Change::CredentialChanged, "credential_changed"),
         (Change::Guarded, "guarded"),
         (Change::Public, "public"),
+        (Change::Checked, "checked"),
+        (Change::Unchecked, "unchecked"),
         (Change::Type(What::NowNullable), "now_nullable"),
     ];
     for (change, name) in named {
@@ -550,4 +552,23 @@ fn an_operation_breaks_a_client_where_it_comes_to_be_sent_with_the_credential() 
         changes(&contract([forget().public()]), &contract([forget()])),
         [(at, "guarded", false)]
     );
+}
+
+#[test]
+fn a_body_no_longer_checked_breaks_a_client_and_one_newly_checked_does_not() {
+    let plain = contract([Operation::post("write", "/notes").body::<NewNote>()]);
+    let checked = contract([Operation::post("write", "/notes")
+        .body::<NewNote>()
+        .checked()]);
+    assert_eq!(
+        changes(&plain, &checked),
+        [change("POST /notes body", "checked", false)]
+    );
+    assert_eq!(
+        changes(&checked, &plain),
+        [change("POST /notes body", "unchecked", true)]
+    );
+    assert_eq!(changes(&checked, &checked), []);
+    assert!(diff(&plain, &checked).holds().is_ok());
+    assert!(diff(&checked, &plain).holds().is_err());
 }

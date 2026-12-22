@@ -124,6 +124,9 @@ impl Contract {
             types: Types::default(),
             path: Some(path),
             untold: false,
+            // Only a body is checked, so an operation that reads none is
+            // kept as one that checks none, and is read back as it is.
+            checked: operation.checked && operation.body.is_some(),
             ..operation
         });
         Ok(contract)

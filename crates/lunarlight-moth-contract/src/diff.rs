@@ -103,6 +103,12 @@ pub enum Change {
     /// An operation is public where it was sent with the contract's
     /// credential.
     Public,
+    /// An operation answers a body that is off its type with each place
+    /// it is off, where it did not.
+    Checked,
+    /// An operation does not answer a body that is off its type with each
+    /// place it is off, where it did: a client that shows them shows none.
+    Unchecked,
     /// A type changed, as `lunarlight-schema` compares two types.
     Type(What),
 }
@@ -136,6 +142,8 @@ impl Change {
             Self::CredentialChanged => "credential_changed",
             Self::Guarded => "guarded",
             Self::Public => "public",
+            Self::Checked => "checked",
+            Self::Unchecked => "unchecked",
             Self::Type(what) => what.name(),
         }
     }
@@ -322,6 +330,14 @@ fn operation(
         (Some(_), None) => push(body, Change::BodyRemoved, false),
         (Some(one), Some(other)) if one != other => push(body, Change::BodyRetyped, true),
         _ => {}
+    }
+    if was.checked != now.checked {
+        let (change, breaks) = if now.checked {
+            (Change::Checked, false)
+        } else {
+            (Change::Unchecked, true)
+        };
+        push(format!("{at} body"), change, breaks);
     }
     if let ([one], [other]) = (was.successes.as_slice(), now.successes.as_slice()) {
         let answer = format!("{at} answer");

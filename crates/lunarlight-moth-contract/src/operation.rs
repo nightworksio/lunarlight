@@ -180,6 +180,9 @@ pub struct Operation {
     pub(crate) untold: bool,
     /// Whether it is sent without the contract's credential.
     pub(crate) public: bool,
+    /// Whether a body that is off its type is answered with each place
+    /// it is off.
+    pub(crate) checked: bool,
     pub(crate) types: Types,
     /// Its template as `lunarlight-http` reads it, which a contract reads
     /// as it takes the operation.
@@ -206,6 +209,7 @@ impl Operation {
             }],
             untold: true,
             public: false,
+            checked: false,
             types: Types::default(),
             path: None,
         }
@@ -249,6 +253,26 @@ impl Operation {
             doc: Some(text.to_owned()),
             ..self
         }
+    }
+
+    /// The operation, its body held to its type before the handler reads
+    /// it, as a route does that reads it through [`Valid`](crate::Valid):
+    /// a body that is off its type is answered `422` with a problem that
+    /// names each place it is off, which the contract describes and each
+    /// client reads. It says nothing of an operation that reads no body.
+    #[must_use]
+    pub fn checked(self) -> Self {
+        Self {
+            checked: true,
+            ..self
+        }
+    }
+
+    /// Whether a body that is off its type is answered `422` with each
+    /// place it is off, as [`Operation::checked`] says.
+    #[must_use]
+    pub const fn is_checked(&self) -> bool {
+        self.checked
     }
 
     /// The operation, sent without the credential of the contract's

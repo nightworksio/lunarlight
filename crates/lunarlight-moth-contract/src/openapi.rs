@@ -13,8 +13,10 @@
 //!   its `parameters`, those of its path and of its query, each a string,
 //!   its `requestBody` of `application/json`, and its `responses`: each
 //!   status it answers on success, with a body of `application/json` or
-//!   none, and `default`, an RFC 9457 problem of
-//!   `application/problem+json`, which Moth answers every error with;
+//!   none, `422` where its body is checked, a problem that names each
+//!   place the body is off its type in `errors`, and `default`, an RFC
+//!   9457 problem of `application/problem+json`, which Moth answers every
+//!   error with;
 //! - `components.schemas`: each type under its name, its schema as it was
 //!   written, but each `$ref` to `#/$defs/Name` made one to
 //!   `#/components/schemas/Name`; and `components.securitySchemes`, the
@@ -41,6 +43,7 @@ use crate::error::{Error, Kind};
 use crate::moved::{moved, tree};
 use crate::operation::{Method, Operation, Query};
 use crate::typed::Types;
+use crate::valid::{ERRORS, ERRORS_CUT, POINTER, REASON};
 
 /// The version of `OpenAPI` the document is written in.
 const OPENAPI: &str = "3.1.1";
@@ -63,6 +66,10 @@ const SCHEME: &str = "credential";
 
 /// The media type of every error's answer.
 const PROBLEM: &str = "application/problem+json";
+
+/// The status a body that is off its type is answered with, as the key of
+/// its response.
+const INVALID: &str = "422";
 
 impl Contract {
     /// The contract as an `OpenAPI` 3.1 document, titled `title` at
@@ -172,7 +179,8 @@ impl Contract {
     /// holds more than its operations, or an operation in other parts than
     /// the ones written: a body or an answer
     /// of another media type, a parameter of a header or a cookie, a
-    /// response of a status that is not a success, or none that is; or a
+    /// response of a status that is neither a success nor the `422` of a
+    /// body that is checked, or none that is a success; or a
     /// requirement of security of another scheme than the one the document
     /// requires, of scopes, or of several schemes, or a scheme that is not a
     /// key in a header or a bearer token. The credential, the operations and
@@ -314,6 +322,9 @@ fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs) -> New<'a>
             (status.as_str(), answer)
         })
         .collect();
+    if operation.checked {
+        responses.push((INVALID, invalid()));
+    }
     responses.push(("default", problem()));
     members.push(("responses", New::Object(responses)));
     New::Object(members)
@@ -370,35 +381,79 @@ fn schema(place: &str) -> New<'_> {
     New::Object(vec![("$ref", New::String(place))])
 }
 
+/// A schema of the type `name` alone.
+fn of_type(name: &'static str) -> New<'static> {
+    New::Object(vec![("type", New::String(name))])
+}
+
+/// The members of a problem, as RFC 9457 writes them.
+fn problem_members() -> Vec<(&'static str, New<'static>)> {
+    vec![
+        ("type", of_type("string")),
+        ("title", of_type("string")),
+        ("status", of_type("integer")),
+        ("detail", of_type("string")),
+        ("instance", of_type("string")),
+    ]
+}
+
+/// A response of `description`, a problem of the members `members`, of
+/// which `required` are always there.
+fn problem_of(
+    description: &'static str,
+    members: Vec<(&'static str, New<'static>)>,
+    required: &[&'static str],
+) -> New<'static> {
+    let mut schema = vec![
+        ("type", New::String("object")),
+        ("properties", New::Object(members)),
+    ];
+    if !required.is_empty() {
+        let required = required.iter().copied().map(New::String);
+        schema.push(("required", New::Array(required.collect())));
+    }
+    New::Object(vec![
+        ("description", New::String(description)),
+        ("content", content(PROBLEM, New::Object(schema))),
+    ])
+}
+
 /// The answer to every error: a problem, as RFC 9457 writes its members.
 fn problem() -> New<'static> {
-    let string = || New::Object(vec![("type", New::String("string"))]);
-    let members = New::Object(vec![
-        ("type", string()),
-        ("title", string()),
+    problem_of("A problem, as RFC 9457 writes one.", problem_members(), &[])
+}
+
+/// The answer to a body that is off its type: a problem that names each
+/// place it is off, as [`Valid`](crate::Valid) answers one. `errors` holds
+/// each place, the JSON Pointer of it in the body and the keyword of the
+/// type's schema it does not meet, and `errors_cut` whether there are more
+/// places than it holds.
+fn invalid() -> New<'static> {
+    let place = New::Object(vec![
+        ("type", New::String("object")),
         (
-            "status",
-            New::Object(vec![("type", New::String("integer"))]),
+            "properties",
+            New::Object(vec![
+                (POINTER, of_type("string")),
+                (REASON, of_type("string")),
+            ]),
         ),
-        ("detail", string()),
-        ("instance", string()),
+        (
+            "required",
+            New::Array(vec![New::String(POINTER), New::String(REASON)]),
+        ),
     ]);
-    New::Object(vec![
-        (
-            "description",
-            New::String("A problem, as RFC 9457 writes one."),
-        ),
-        (
-            "content",
-            content(
-                PROBLEM,
-                New::Object(vec![
-                    ("type", New::String("object")),
-                    ("properties", members),
-                ]),
-            ),
-        ),
-    ])
+    let mut members = problem_members();
+    members.push((
+        ERRORS,
+        New::Object(vec![("type", New::String("array")), ("items", place)]),
+    ));
+    members.push((ERRORS_CUT, of_type("boolean")));
+    problem_of(
+        "The body is off its type: a problem that names each place it is.",
+        members,
+        &[ERRORS, ERRORS_CUT],
+    )
 }
 
 /// Each `$ref` of the schema `node` that starts with `from`, by where it
@@ -458,10 +513,17 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
         )?);
     }
     let responses = item.get("responses".into()).ok_or_else(|| unread(item))?;
-    let successes: Vec<Node<'_>> = object(responses)?
-        .into_iter()
-        .filter(|response| response.name() != "default")
-        .collect();
+    let mut successes = Vec::new();
+    for response in object(responses)? {
+        match response.name() {
+            "default" => {}
+            // The places a body is off are read back by the member that
+            // holds them, and a `422` of anything else is no part of a
+            // contract.
+            INVALID if checks(response) => operation.checked = true,
+            _ => successes.push(response),
+        }
+    }
     if successes.is_empty() {
         return Err(unread(responses));
     }
@@ -486,6 +548,18 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
         operation = operation.succeeds(status, answer);
     }
     Ok(operation)
+}
+
+/// Whether `response` is the answer to a body that is off its type, as
+/// this crate writes it: a problem with the member that holds each place.
+fn checks(response: Node<'_>) -> bool {
+    let schema = response
+        .get("content".into())
+        .and_then(|content| content.get(PROBLEM.into()))
+        .and_then(|media| media.get("schema".into()));
+    schema
+        .and_then(|schema| schema.get("properties".into()))
+        .is_some_and(|members| members.get(ERRORS.into()).is_some())
 }
 
 /// The scheme of security the document `root` requires of each operation,
