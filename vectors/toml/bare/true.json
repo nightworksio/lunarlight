@@ -1,0 +1,12 @@
+{
+  "component": "toml",
+  "case": "bare/true",
+  "input": {
+    "text": "true"
+  },
+  "expect": {
+    "ok": {
+      "bool": true
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "put/a-value-written-over-keeps-its-comment",
+  "input": {
+    "text": "port = 80 # the web\n",
+    "path": [
+      "port"
+    ],
+    "typed": {
+      "integer": 8080
+    }
+  },
+  "expect": {
+    "ok": "port = 8080 # the web\n"
+  }
+}

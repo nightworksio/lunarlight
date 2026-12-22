@@ -1,0 +1,22 @@
+{
+  "component": "toml",
+  "case": "where/rename/a-key-its-table-has",
+  "input": {
+    "text": "a = 1\n[b]\n",
+    "path": [
+      "a"
+    ],
+    "key": "b"
+  },
+  "expect": {
+    "ok": {
+      "at": 7,
+      "column": 2,
+      "error": "key_exists",
+      "line": 2,
+      "path": [
+        "b"
+      ]
+    }
+  }
+}

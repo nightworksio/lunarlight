@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "remove/a-dotted-table-in-an-inline-table",
+  "input": {
+    "text": "t = { a.b = 1, a.c = 2, d = 3 }\n",
+    "path": [
+      "t",
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": "t = { d = 3 }\n"
+  }
+}

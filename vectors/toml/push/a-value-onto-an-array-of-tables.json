@@ -1,0 +1,20 @@
+{
+  "component": "toml",
+  "case": "push/a-value-onto-an-array-of-tables",
+  "input": {
+    "text": "[[p]]\n",
+    "path": [
+      "p"
+    ],
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 2,
+      "line": 1
+    }
+  }
+}

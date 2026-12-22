@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "span/a-literal-string-in-a-table",
+  "input": {
+    "text": "[hero]\nname = 'Kelp' # hers\n",
+    "path": [
+      "hero",
+      "name"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "start": 14,
+      "end": 20
+    }
+  }
+}

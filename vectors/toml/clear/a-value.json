@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "clear/a-value",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 0,
+      "line": 1
+    }
+  }
+}

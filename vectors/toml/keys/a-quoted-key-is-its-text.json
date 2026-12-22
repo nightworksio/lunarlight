@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "keys/a-quoted-key-is-its-text",
+  "input": {
+    "text": "\"a b\" = 1\n'c.d' = 2\n",
+    "path": []
+  },
+  "expect": {
+    "ok": [
+      "a b",
+      "c.d"
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "toml",
+  "case": "where/refused/dotted-key-through-a-value",
+  "input": {
+    "text": "name = \"a\"\nserver.port = 1\nserver.host = \"h\"\nserver.port.x = 2\n",
+    "span": {
+      "start": 52,
+      "end": 56
+    },
+    "message": "cannot extend value of type integer with a dotted key"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 52,
+      "line": 4,
+      "column": 8,
+      "path": [
+        "server",
+        "port"
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "toml",
+  "case": "where/read/no-value",
+  "input": {
+    "text": "a = \n"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 4,
+      "line": 1,
+      "column": 5,
+      "path": [
+        "a"
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

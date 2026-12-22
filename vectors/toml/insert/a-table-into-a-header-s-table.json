@@ -1,0 +1,24 @@
+{
+  "component": "toml",
+  "case": "insert/a-table-into-a-header-s-table",
+  "input": {
+    "text": "[package] # ours\nname = \"a\"\n\n[deps]\nx = 1\n",
+    "path": [
+      "package"
+    ],
+    "key": "meta",
+    "typed": {
+      "table": [
+        {
+          "key": "k",
+          "value": {
+            "integer": 1
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "[package] # ours\nname = \"a\"\n\n[package.meta]\nk = 1\n\n[deps]\nx = 1\n"
+  }
+}

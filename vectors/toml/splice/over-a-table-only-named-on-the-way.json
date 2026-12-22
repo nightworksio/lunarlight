@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "splice/over-a-table-only-named-on-the-way",
+  "input": {
+    "text": "[x.y]\nk = 1\n[z]\n",
+    "path": [
+      "x"
+    ],
+    "from": "[t]\nj = 2\n",
+    "from_path": [
+      "t"
+    ]
+  },
+  "expect": {
+    "ok": "[x]\nj = 2\n[z]\n"
+  }
+}

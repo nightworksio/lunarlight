@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "quoted/a-control-character-by-its-code",
+  "input": {
+    "text": "\u0000\u0001\u001b\u001f\u007f"
+  },
+  "expect": {
+    "ok": "\"\\u0000\\u0001\\u001B\\u001F\\u007F\""
+  }
+}

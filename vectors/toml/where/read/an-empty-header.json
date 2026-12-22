@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "where/read/an-empty-header",
+  "input": {
+    "text": "[]\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 1,
+      "line": 1,
+      "column": 2,
+      "path": null,
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

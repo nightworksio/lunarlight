@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "comment/the-file-s-own-table",
+  "input": {
+    "text": "k = 1\n",
+    "path": [],
+    "comment": "c"
+  },
+  "expect": {
+    "ok": {
+      "error": "no_path",
+      "at": 0,
+      "line": 1
+    }
+  }
+}

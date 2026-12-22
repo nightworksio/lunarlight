@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "set/a-text-in-single-quotes-stays-in-them",
+  "input": {
+    "text": "path = 'C:\\old'\n",
+    "path": [
+      "path"
+    ],
+    "typed": {
+      "text": "D:\\new"
+    }
+  },
+  "expect": {
+    "ok": "path = 'D:\\new'\n"
+  }
+}

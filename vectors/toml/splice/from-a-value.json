@@ -1,0 +1,21 @@
+{
+  "component": "toml",
+  "case": "splice/from-a-value",
+  "input": {
+    "text": "",
+    "path": [
+      "t"
+    ],
+    "from": "x = 1\n",
+    "from_path": [
+      "x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 0,
+      "line": 1
+    }
+  }
+}

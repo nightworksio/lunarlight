@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "remove/an-item-of-an-array-over-several-lines",
+  "input": {
+    "text": "a = [\n  1, # one\n  2,\n]\n",
+    "path": [
+      "a",
+      "0"
+    ]
+  },
+  "expect": {
+    "ok": "a = [\n  2,\n]\n"
+  }
+}

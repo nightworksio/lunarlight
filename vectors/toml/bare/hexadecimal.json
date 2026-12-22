@@ -1,0 +1,12 @@
+{
+  "component": "toml",
+  "case": "bare/hexadecimal",
+  "input": {
+    "text": "0x1F"
+  },
+  "expect": {
+    "ok": {
+      "integer": 31
+    }
+  }
+}

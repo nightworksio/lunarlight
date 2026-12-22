@@ -1,0 +1,25 @@
+{
+  "component": "toml",
+  "case": "push/within-an-item-of-another-array-of-tables",
+  "input": {
+    "text": "[[a]]\n[[a.b]]\nk = 1\n[[a]]\n",
+    "path": [
+      "a",
+      "0",
+      "b"
+    ],
+    "typed": {
+      "table": [
+        {
+          "key": "k",
+          "value": {
+            "integer": 2
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "[[a]]\n[[a.b]]\nk = 1\n\n[[a.b]]\nk = 2\n[[a]]\n"
+  }
+}

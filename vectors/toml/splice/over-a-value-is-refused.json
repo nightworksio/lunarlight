@@ -1,0 +1,21 @@
+{
+  "component": "toml",
+  "case": "splice/over-a-value-is-refused",
+  "input": {
+    "text": "theme = 1\n",
+    "path": [
+      "theme"
+    ],
+    "from": "[t]\nk = 1\n",
+    "from_path": [
+      "t"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 0,
+      "line": 1
+    }
+  }
+}

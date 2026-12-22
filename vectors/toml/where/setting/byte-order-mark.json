@@ -1,0 +1,22 @@
+{
+  "component": "toml",
+  "case": "where/setting/byte-order-mark",
+  "input": {
+    "text": "﻿a = 1\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 3,
+      "line": 1,
+      "column": 2,
+      "path": [
+        "a"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

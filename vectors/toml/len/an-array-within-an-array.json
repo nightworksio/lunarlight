@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "len/an-array-within-an-array",
+  "input": {
+    "text": "a = [[1, 2, 3], []]\n",
+    "path": [
+      "a",
+      "0"
+    ]
+  },
+  "expect": {
+    "ok": 3
+  }
+}

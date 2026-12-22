@@ -1,0 +1,13 @@
+{
+  "component": "toml",
+  "case": "keys/a-value-is-no-table",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

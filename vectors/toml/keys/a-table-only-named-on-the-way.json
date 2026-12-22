@@ -1,0 +1,15 @@
+{
+  "component": "toml",
+  "case": "keys/a-table-only-named-on-the-way",
+  "input": {
+    "text": "[a.b]\nc = 1\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "b"
+    ]
+  }
+}

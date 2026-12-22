@@ -1,0 +1,30 @@
+{
+  "component": "toml",
+  "case": "read/a-byte-order-mark-and-crlf",
+  "input": {
+    "text": "﻿a = 1\r\n[t]\r\nb = 'x'\r\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "path": [
+            "a"
+          ],
+          "value": {
+            "integer": 1
+          }
+        },
+        {
+          "path": [
+            "t",
+            "b"
+          ],
+          "value": {
+            "text": "x"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "push/onto-an-empty-array",
+  "input": {
+    "text": "a = [ ] # c\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "integer": 3
+    }
+  },
+  "expect": {
+    "ok": "a = [3] # c\n"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "put/an-integer-a-double-cannot-hold",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "integer": "-9223372036854775808"
+    }
+  },
+  "expect": {
+    "ok": "a = -9223372036854775808\n"
+  }
+}

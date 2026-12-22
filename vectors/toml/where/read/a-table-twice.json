@@ -1,0 +1,19 @@
+{
+  "component": "toml",
+  "case": "where/read/a-table-twice",
+  "input": {
+    "text": "[a]\nx = 1\n[a]\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "duplicate_key",
+      "at": 11,
+      "line": 3,
+      "column": 2,
+      "path": [
+        "a"
+      ],
+      "fix": "Keep one of the two, or move one into the table it belongs in."
+    }
+  }
+}

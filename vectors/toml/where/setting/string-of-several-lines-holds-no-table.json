@@ -1,0 +1,24 @@
+{
+  "component": "toml",
+  "case": "where/setting/string-of-several-lines-holds-no-table",
+  "input": {
+    "text": "s = \"\"\"\n[x]\ny = 1\n\"\"\"\n[x]\ny = 2\n",
+    "path": [
+      "x",
+      "y"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 26,
+      "line": 6,
+      "column": 1,
+      "path": [
+        "x",
+        "y"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

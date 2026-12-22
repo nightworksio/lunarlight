@@ -1,0 +1,23 @@
+{
+  "component": "toml",
+  "case": "set/an-inline-table-to-a-table-in-braces",
+  "input": {
+    "text": "t = { a = 1 } # c\n",
+    "path": [
+      "t"
+    ],
+    "typed": {
+      "table": [
+        {
+          "key": "b",
+          "value": {
+            "integer": 2
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "t = { b = 2 } # c\n"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "component": "toml",
+  "case": "put/a-list",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "list": [
+        {
+          "integer": 1
+        },
+        {
+          "text": "x"
+        },
+        {
+          "list": [
+            {
+              "bool": false
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "a = [1, \"x\", [false]]\n"
+  }
+}

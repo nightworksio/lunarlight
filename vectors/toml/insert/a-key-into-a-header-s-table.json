@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "insert/a-key-into-a-header-s-table",
+  "input": {
+    "text": "[t]\nx = 1\n\n[u]\n",
+    "path": [
+      "t"
+    ],
+    "key": "y",
+    "typed": {
+      "bool": true
+    }
+  },
+  "expect": {
+    "ok": "[t]\nx = 1\ny = true\n\n[u]\n"
+  }
+}

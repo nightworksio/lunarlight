@@ -1,0 +1,11 @@
+{
+  "component": "toml",
+  "case": "keys/an-empty-file",
+  "input": {
+    "text": "",
+    "path": []
+  },
+  "expect": {
+    "ok": []
+  }
+}

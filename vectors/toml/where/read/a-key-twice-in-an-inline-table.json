@@ -1,0 +1,20 @@
+{
+  "component": "toml",
+  "case": "where/read/a-key-twice-in-an-inline-table",
+  "input": {
+    "text": "a = { b = 1, b = 2 }\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "duplicate_key",
+      "at": 13,
+      "line": 1,
+      "column": 14,
+      "path": [
+        "a",
+        "b"
+      ],
+      "fix": "Keep one of the two, or move one into the table it belongs in."
+    }
+  }
+}

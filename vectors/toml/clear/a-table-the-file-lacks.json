@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "clear/a-table-the-file-lacks",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "no_path",
+      "at": 0,
+      "line": 1
+    }
+  }
+}

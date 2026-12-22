@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "put/a-key-added-to-the-file-s-table-before-the-first-header",
+  "input": {
+    "text": "# head\na = 1\n\n[t]\nb = 2\n",
+    "path": [
+      "c"
+    ],
+    "typed": {
+      "integer": 3
+    }
+  },
+  "expect": {
+    "ok": "# head\na = 1\nc = 3\n\n[t]\nb = 2\n"
+  }
+}

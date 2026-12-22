@@ -1,0 +1,15 @@
+{
+  "component": "toml",
+  "case": "comment/above-a-dotted-key",
+  "input": {
+    "text": "x = 1\na.b = 1\n",
+    "path": [
+      "a",
+      "b"
+    ],
+    "comment": "c"
+  },
+  "expect": {
+    "ok": "x = 1\n# c\na.b = 1\n"
+  }
+}

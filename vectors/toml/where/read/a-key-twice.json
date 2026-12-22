@@ -1,0 +1,19 @@
+{
+  "component": "toml",
+  "case": "where/read/a-key-twice",
+  "input": {
+    "text": "a = 1\na = 2\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "duplicate_key",
+      "at": 6,
+      "line": 2,
+      "column": 1,
+      "path": [
+        "a"
+      ],
+      "fix": "Keep one of the two, or move one into the table it belongs in."
+    }
+  }
+}

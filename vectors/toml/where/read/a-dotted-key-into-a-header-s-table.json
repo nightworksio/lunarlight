@@ -1,0 +1,20 @@
+{
+  "component": "toml",
+  "case": "where/read/a-dotted-key-into-a-header-s-table",
+  "input": {
+    "text": "[a.b]\n[a]\nb.c = 1\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "duplicate_key",
+      "at": 10,
+      "line": 3,
+      "column": 1,
+      "path": [
+        "a",
+        "b"
+      ],
+      "fix": "Keep one of the two, or move one into the table it belongs in."
+    }
+  }
+}

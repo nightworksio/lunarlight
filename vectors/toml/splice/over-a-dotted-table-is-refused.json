@@ -1,0 +1,22 @@
+{
+  "component": "toml",
+  "case": "splice/over-a-dotted-table-is-refused",
+  "input": {
+    "text": "[s]\nt.k = 1\n",
+    "path": [
+      "s",
+      "t"
+    ],
+    "from": "[t]\n",
+    "from_path": [
+      "t"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 4,
+      "line": 2
+    }
+  }
+}

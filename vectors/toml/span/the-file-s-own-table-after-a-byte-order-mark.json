@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "span/the-file-s-own-table-after-a-byte-order-mark",
+  "input": {
+    "text": "\ufeffa = 1\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "start": 3,
+      "end": 3
+    }
+  }
+}

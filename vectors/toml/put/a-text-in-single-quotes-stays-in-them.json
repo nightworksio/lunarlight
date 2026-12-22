@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "put/a-text-in-single-quotes-stays-in-them",
+  "input": {
+    "text": "name = 'old'\n",
+    "path": [
+      "name"
+    ],
+    "typed": {
+      "text": "new"
+    }
+  },
+  "expect": {
+    "ok": "name = 'new'\n"
+  }
+}

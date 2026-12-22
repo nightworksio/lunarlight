@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "set/a-table-is-taken-out-and-its-key-added",
+  "input": {
+    "text": "a = 0\n\n[t]\nx = 1\n[t.u]\n[v]\n",
+    "path": [
+      "t"
+    ],
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": "a = 0\nt = 1\n\n[v]\n"
+  }
+}

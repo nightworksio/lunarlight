@@ -1,0 +1,26 @@
+{
+  "component": "toml",
+  "case": "where/set/a-key-of-an-inline-table-it-has-not",
+  "input": {
+    "text": "t = {}\n",
+    "path": [
+      "t",
+      "x"
+    ],
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 0,
+      "column": 1,
+      "error": "no_path",
+      "line": 1,
+      "path": [
+        "t",
+        "x"
+      ]
+    }
+  }
+}

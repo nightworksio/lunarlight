@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "push/onto-an-array-of-one-line",
+  "input": {
+    "text": "a = [1, 2]\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "integer": 3
+    }
+  },
+  "expect": {
+    "ok": "a = [1, 2, 3]\n"
+  }
+}

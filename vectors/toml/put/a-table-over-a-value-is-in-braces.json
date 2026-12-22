@@ -1,0 +1,23 @@
+{
+  "component": "toml",
+  "case": "put/a-table-over-a-value-is-in-braces",
+  "input": {
+    "text": "x = 1 # c\n",
+    "path": [
+      "x"
+    ],
+    "typed": {
+      "table": [
+        {
+          "key": "q r",
+          "value": {
+            "integer": 1
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "x = { \"q r\" = 1 } # c\n"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "toml",
+  "case": "len/an-array-of-tables",
+  "input": {
+    "text": "[[hooks]]\nid = \"a\"\n[[hooks]]\nid = \"b\"\n[[hooks]]\n",
+    "path": [
+      "hooks"
+    ]
+  },
+  "expect": {
+    "ok": 3
+  }
+}

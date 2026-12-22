@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "span/an-item-of-an-array",
+  "input": {
+    "text": "ports = [80, 443]\n",
+    "path": [
+      "ports",
+      "1"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "start": 13,
+      "end": 16
+    }
+  }
+}

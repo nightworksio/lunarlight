@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "put/replacing-a-table-a-header-writes",
+  "input": {
+    "text": "[t]\nk = 1\n",
+    "path": [
+      "t"
+    ],
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": "t = 1\n"
+  }
+}
