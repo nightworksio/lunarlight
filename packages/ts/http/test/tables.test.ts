@@ -1,0 +1,106 @@
+// The bounds a reader keeps to, the media types it names and the ways a request goes unanswered are
+// the Rust crate's, as the crate's own test writes them into its tables, so the two cannot drift.
+import { expect, test } from 'vitest';
+
+import { tables } from '../../tools/files.ts';
+import {
+    Authorization,
+    FORM_TYPE,
+    HANDED,
+    HTML_TYPE,
+    IDEMPOTENCY_HEADER,
+    JAR_PER_KEY,
+    JAR_TOTAL,
+    JSON_TYPE,
+    LED,
+    Link,
+    MOST_BYTES,
+    MOST_COOKIE_BYTES,
+    MOST_COOKIE_HEADER_BYTES,
+    MOST_KEY_BYTES,
+    MOST_LABEL_BYTES,
+    MOST_MAX_AGE,
+    MOST_RANGES,
+    MOST_RESPONSE,
+    MOST_SAID,
+    MediaType,
+    OCTET_STREAM_TYPE,
+    PROBLEM_TYPE,
+    SIGNED_OUT,
+    TEXT_TYPE,
+    Target,
+    UNANSWERED,
+    XML_TYPE,
+} from '../src/index.ts';
+
+const crate = tables('http');
+
+/** What the crate's table `name` holds that is no list: its bounds and its names, not its kinds. */
+function bounds(name: string): Record<string, unknown> {
+    return Object.fromEntries(
+        Object.entries(crate[name] as Record<string, unknown>).filter(
+            ([, held]) => !Array.isArray(held),
+        ),
+    );
+}
+
+test('the bounds of each reader are the crate’s', () => {
+    expect({
+        AUTHORIZATION: {
+            MOST_BYTES: Authorization.MOST_BYTES,
+            MOST_PARAMETERS: Authorization.MOST_PARAMETERS,
+        },
+        CALL: { MOST_SAID },
+        COOKIE: {
+            MOST_BYTES: MOST_COOKIE_BYTES,
+            MOST_HEADER_BYTES: MOST_COOKIE_HEADER_BYTES,
+            MOST_MAX_AGE,
+        },
+        HOST: { MOST_BYTES, MOST_LABEL_BYTES },
+        IDEMPOTENCY: { HEADER: IDEMPOTENCY_HEADER, MOST_BYTES: MOST_KEY_BYTES },
+        JAR: { PER_KEY: JAR_PER_KEY, TOTAL: JAR_TOTAL },
+        LINK: {
+            MOST_BYTES: Link.MOST_BYTES,
+            MOST_LINKS: Link.MOST_LINKS,
+            MOST_PARAMETERS: Link.MOST_PARAMETERS,
+        },
+        MEDIA: {
+            FORM: FORM_TYPE,
+            HTML: HTML_TYPE,
+            JSON: JSON_TYPE,
+            MOST_BYTES: MediaType.MOST_BYTES,
+            MOST_NAME_BYTES: MediaType.MOST_NAME_BYTES,
+            MOST_PARAMETERS: MediaType.MOST_PARAMETERS,
+            OCTET_STREAM: OCTET_STREAM_TYPE,
+            PROBLEM: PROBLEM_TYPE,
+            TEXT: TEXT_TYPE,
+            XML: XML_TYPE,
+        },
+        RANGE: { MOST_RANGES },
+        REQUEST: { MOST: MOST_RESPONSE },
+        SESSION: { HANDED, SIGNED_OUT },
+        TARGET: { MOST_BYTES: Target.MOST_BYTES },
+    }).toEqual(
+        Object.fromEntries(
+            [
+                'AUTHORIZATION',
+                'CALL',
+                'COOKIE',
+                'HOST',
+                'IDEMPOTENCY',
+                'JAR',
+                'LINK',
+                'MEDIA',
+                'RANGE',
+                'REQUEST',
+                'SESSION',
+                'TARGET',
+            ].map((name) => [name, bounds(name)]),
+        ),
+    );
+});
+
+test('the URL a service led to and the ways a request goes unanswered are the crate’s', () => {
+    expect(bounds('BASE')).toEqual({ LED });
+    expect(crate['UNANSWERED_KINDS']).toEqual(UNANSWERED);
+});
