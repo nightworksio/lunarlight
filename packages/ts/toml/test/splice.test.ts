@@ -2,7 +2,7 @@
 // as the Rust crate's `Toml` splices one. Each case here is one of the crate's own tests.
 import { describe, expect, test } from 'vitest';
 
-import { ConfigError, Limits, Toml, type TomlValue } from '../src/index.ts';
+import { Limits, Toml, TomlError, type Value as TomlValue } from '../src/index.ts';
 
 const PRESETS =
     '# presets\n[preset.dark] # the dark one\n# colours\n' +
@@ -57,7 +57,7 @@ function refused(
         file.splice(path, Toml.read(from), fromPath);
     } catch (error) {
         expect(file.text).toBe(text);
-        if (error instanceof ConfigError) {
+        if (error instanceof TomlError) {
             return [error.kind, error.at, error.path ?? []];
         }
         throw error;
@@ -205,7 +205,7 @@ describe('a TOML section spliced in', () => {
         const file = Toml.read('a = 1\n', new Limits().lines(3));
         expect(() => {
             file.splice(['t'], Toml.read(PRESETS), ['preset', 'dark']);
-        }).toThrow(ConfigError);
+        }).toThrow(TomlError);
         expect(file.text).toBe('a = 1\n');
     });
 });

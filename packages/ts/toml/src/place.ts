@@ -658,7 +658,7 @@ class Scan {
 }
 
 /**
- * The key path of the setting at byte `at` of the UTF-8 of the TOML `text`, as `ConfigError.toml`
+ * The key path of the setting at byte `at` of the UTF-8 of the TOML `text`, as `TomlError.refused`
  * names one: empty for a byte of the file's own table.
  */
 export function tomlPath(text: string, at: number): string[] {
@@ -669,7 +669,7 @@ export function tomlPath(text: string, at: number): string[] {
 
 /**
  * The byte of the UTF-8 of the TOML `text` the key path `sought` is first written at, or that of
- * the deepest of its leading steps the text writes, as `ConfigError.tomlSetting` places one: the
+ * the deepest of its leading steps the text writes, as `TomlError.setting` places one: the
  * start of the text where it writes none of them. No byte is asked about, so the file is read to
  * its end, which costs no more than reading it once: a place found whole keeps its first byte.
  */
