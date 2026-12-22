@@ -238,9 +238,10 @@
 //!
 //! An error is `{ "error" }`, its kind, as `Kind::name` writes it; for
 //! an answer longer than is read where the limit is named, `most_bytes`
-//! too: the most bytes of it that were read; and where the forge said why
-//! it refused, `said`, what it said as a refusal keeps it, anything that
-//! reads as a credential withheld.
+//! too: the most bytes of it that were read; for a conflict that names the
+//! file a write found other than it expected, `path`, the file's; and
+//! where the forge said why it refused, `said`, what it said as a refusal
+//! keeps it, anything that reads as a credential withheld.
 
 #[cfg(test)]
 #[path = "vectors/admin.rs"]
@@ -563,6 +564,9 @@ mod runner {
                         let mut written = json!({ "error": error.kind() });
                         if let Some(most) = error.most() {
                             written["most_bytes"] = json!(most);
+                        }
+                        if let Some(path) = error.path() {
+                            written["path"] = json!(path);
                         }
                         if let Some(said) = error.said() {
                             written["said"] = json!(said.as_str());

@@ -702,7 +702,8 @@ impl Flow for Committing {
             }
             Stage::Compared(at) => {
                 if !self.holds(at, &response)? {
-                    return Err(Error::new(Kind::Conflict));
+                    let path = self.change.files.get(at).map_or("", Changed::path);
+                    return Err(Error::new(Kind::Conflict).of_file(path));
                 }
                 let next = at.saturating_add(1);
                 let stage = if next < self.change.files.len() {

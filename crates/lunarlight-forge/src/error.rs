@@ -184,6 +184,7 @@ pub struct Error {
     kind: Kind,
     status: Option<u16>,
     origin: Option<String>,
+    path: Option<String>,
     wait: Option<Duration>,
     said: Option<Box<Quoted>>,
     long: Option<TooLong>,
@@ -198,6 +199,7 @@ impl Error {
             kind,
             status: None,
             origin: None,
+            path: None,
             wait: None,
             said: None,
             long: None,
@@ -219,6 +221,15 @@ impl Error {
     /// The same error, saying how long the forge asked to be left alone.
     pub(crate) fn waiting(self, wait: Option<Duration>) -> Self {
         Self { wait, ..self }
+    }
+
+    /// The same error, of the file at `path`: the one a write found other
+    /// than it expected.
+    pub(crate) fn of_file(self, path: &str) -> Self {
+        Self {
+            path: Some(path.to_owned()),
+            ..self
+        }
     }
 
     /// An error of `kind`, at `origin`: a scheme, a host and any port.
@@ -271,6 +282,28 @@ impl Error {
     #[must_use]
     pub fn origin(&self) -> Option<&str> {
         self.origin.as_deref()
+    }
+
+    /// The file a write found other than it expected, where the forge
+    /// answered which: a [`Kind::Conflict`] of a change of several files on
+    /// GitHub, whose files are compared one by one.
+    #[must_use]
+    pub fn path(&self) -> Option<&str> {
+        self.path.as_deref()
+    }
+
+    /// Whether asking again later may be answered otherwise: where nothing
+    /// answered a request that was sent, the forge's rate limit was
+    /// reached, or the forge failed itself, answering a status of 500 or
+    /// more. Anything else would be refused again as it is, until what was
+    /// asked, or what is there, changes.
+    #[must_use]
+    pub const fn transient(&self) -> bool {
+        match self.kind {
+            Kind::Unanswered(kind) => !kind.refused_before_sending(),
+            Kind::RateLimited => true,
+            _ => matches!(self.status, Some(500..)),
+        }
     }
 
     /// How long the forge asked to be left alone, by its `Retry-After` or
@@ -331,7 +364,8 @@ impl From<HttpError> for Error {
 }
 
 /// The reason, then the most bytes that were read, the status, the origin,
-/// the wait and what the forge said, where there are any.
+/// the wait and what the forge said, where there are any. A file's path is
+/// not shown: it may hold anything its writer put there.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(error) = &self.unanswered {
@@ -404,6 +438,35 @@ mod tests {
                 sentences.insert(kind.to_string()),
                 "{name} says what another says"
             );
+        }
+    }
+
+    #[test]
+    fn a_conflict_names_its_file_and_shows_it_nowhere() {
+        let error = Error::new(Kind::Conflict).of_file("notes/a.txt");
+        assert_eq!(error.path(), Some("notes/a.txt"));
+        assert_eq!(error.to_string(), Error::new(Kind::Conflict).to_string());
+        assert_eq!(Error::new(Kind::Conflict).path(), None);
+    }
+
+    #[test]
+    fn what_may_be_answered_otherwise_later_is_transient() {
+        let answered = |status| Error::answered(Kind::Answered, status, None);
+        assert!(answered(500).transient());
+        assert!(answered(503).transient());
+        assert!(!answered(499).transient());
+        assert!(!Error::answered(Kind::Conflict, 409, None).transient());
+        assert!(!Error::new(Kind::Malformed).transient());
+        assert!(Error::new(Kind::RateLimited).transient());
+        for (kind, transient) in [
+            (UnansweredKind::TimedOut, true),
+            (UnansweredKind::Broken, true),
+            (UnansweredKind::Unconnected, true),
+            (UnansweredKind::Refused, false),
+            (UnansweredKind::Unsendable, false),
+        ] {
+            let error = Error::new(Kind::Unanswered(kind));
+            assert_eq!(error.transient(), transient, "{kind:?}");
         }
     }
 
