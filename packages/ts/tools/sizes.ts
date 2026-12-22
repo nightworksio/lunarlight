@@ -185,8 +185,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     'forge-events': 4_200,
     // A caller's own GraphQL queries, mutations and connections, and the batch of several
     // repositories' releases and tags in one query; the GraphQL request and its readers are
-    // `forge`'s.
-    'forge-graphql': 3_700,
+    // `forge`'s. Raised for many files read in one query, each blob's size read as Rust's `u64`
+    // reads one.
+    'forge-graphql': 4_500,
     // Raised for the pull requests from one head, each read in detail to pass over a fork's, and
     // the pull request of a branch kept up to date.
     'forge-pulls': 7_900,

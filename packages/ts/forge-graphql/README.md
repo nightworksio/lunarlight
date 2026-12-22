@@ -7,11 +7,13 @@ A caller's own queries of GitHub's and GitLab's GraphQL APIs, past what
   lists and GitHub's rate limit read where it asks;
 - a connection of such a query listed page by page by the cursor each page
   ends at;
-- several repositories' newest releases and tags asked in one query.
+- several repositories' newest releases and tags asked in one query;
+- many files read in one query, each blob the answer holds whole as text.
 
-Each is a free function of the `Api` of `@nightworksio/lunarlight-forge`,
-asked at the GraphQL endpoint it names with its token, and a flow of that
-package's kind: nothing here sends a request, so any HTTP client sends them.
+Each is a free function of the `Api` or `Repository` of
+`@nightworksio/lunarlight-forge`, asked at the GraphQL endpoint it names with
+its token, and a flow of that package's kind: nothing here sends a request,
+so any HTTP client sends them.
 
 It reads every answer as the Rust crate `lunarlight-forge` does, and the
 shared vectors in `vectors/forge` whose calls are these hold both to that. It

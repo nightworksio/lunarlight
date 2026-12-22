@@ -365,8 +365,12 @@ export class RateLimit {
 /** The arrays and objects open at once that the Rust crate's reader takes: it refuses the 128th. */
 const DEPTH = 127;
 
-/** What `forge` answered a query in `response`, as {@link Querying} reads it. */
-function answered(forge: Forge, response: HttpResponse): Answered {
+/**
+ * What `forge` answered a query in `response`, as {@link Querying} reads it.
+ *
+ * @internal
+ */
+export function answered(forge: Forge, response: HttpResponse): Answered {
     const document = unique(checked(forge, response));
     const envelope = members(document.root());
     const given = envelope.get('data');

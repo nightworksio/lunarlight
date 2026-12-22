@@ -2,6 +2,7 @@
 // the core's runner: the shapes are written at the head of `crates/lunarlight-forge/tests/vectors.rs`,
 // and each call's in `crates/lunarlight-forge/tests/vectors/core.rs`.
 
+import { base64 } from '@nightworksio/lunarlight-encoding';
 import { type Json, JsonNumber, JsonObject } from '@nightworksio/lunarlight-json';
 import type { Flow, Listed, Release, Repository } from '@nightworksio/lunarlight-forge';
 
@@ -18,10 +19,12 @@ import {
     type Unresolved,
     type Variables,
     type Watched,
+    FileAt,
     batch,
     connection,
     graphql,
     graphqlMutation,
+    texts,
 } from '../src/index.ts';
 import { graphql as family } from './family.ts';
 
@@ -146,6 +149,15 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             return connect(asked, value);
         case 'batch':
             return batched(asked, value);
+        case 'texts': {
+            const files = list(value).map((asking) => {
+                const file = fields(asking, ['reference', 'path']);
+                return new FileAt(text(file['reference']), text(file['path']));
+            });
+            return writing(texts(asked, files), (found) =>
+                found.map((bytes) => (bytes === undefined ? null : base64(bytes))),
+            );
+        }
         default:
             throw new TypeError(`no call of this family is named ${name}`);
     }

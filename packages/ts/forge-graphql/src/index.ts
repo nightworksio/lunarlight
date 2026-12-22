@@ -10,12 +10,16 @@
  *   no data is refused by its errors, and the rate limit's refuses a query whatever came with it.
  * - {@link connection} lists a connection of such a query page by page, by the cursor each page
  *   ends at, `$first` held by {@link graphqlFirst} to {@link GRAPHQL_MOST_FIRST}.
+ * - {@link texts} reads many files, each a {@link FileAt} a reference, in one query of
+ *   {@link MOST_TEXTS} at most, as a {@link ReadingTexts} flow, which finds the bytes of each the
+ *   answer holds whole as text, and none of any other, for the caller to read through REST.
  * - {@link batch} asks several repositories, each a {@link Member}, for their newest releases and,
  *   on GitHub, tags in one query, in {@link Fields} light or full, and finds each {@link Watched}
  *   or none, a query held to the {@link GRAPHQL_MOST_NODES} GitHub answers.
  *
- * Each is a free function of the core's `Api`, asked at the GraphQL endpoint it names with its
- * token, and a flow of the core's kind, which any HTTP client drives. Forgejo has no GraphQL API.
+ * Each is a free function of the core's `Api` or `Repository`, asked at the GraphQL endpoint it
+ * names with its token, and a flow of the core's kind, which any HTTP client drives. Forgejo has no
+ * GraphQL API.
  */
 
 export { type Fields, type Member, Batch, Watched, batch } from './batch.ts';
@@ -34,3 +38,4 @@ export {
     graphqlFirst,
     graphqlMutation,
 } from './query.ts';
+export { FileAt, MOST_TEXTS, ReadingTexts, texts } from './texts.ts';

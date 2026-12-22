@@ -10,6 +10,6 @@ import type { Family } from '../../forge/test/families.ts';
 export const graphql: Family = {
     name: 'graphql',
     words: ['-graphql-', '-connection-', '-batch-'],
-    calls: ['graphql', 'connection', 'batch'],
+    calls: ['graphql', 'connection', 'batch', 'texts'],
     done: true,
 };
