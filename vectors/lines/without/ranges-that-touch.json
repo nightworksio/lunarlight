@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/ranges-that-touch",
+  "input": {
+    "text": "abcdef",
+    "ends": "all",
+    "ranges": [[1, 3], [3, 5]]
+  },
+  "expect": {
+    "ok": "af"
+  }
+}

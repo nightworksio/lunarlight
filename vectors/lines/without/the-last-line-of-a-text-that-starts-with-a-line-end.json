@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/the-last-line-of-a-text-that-starts-with-a-line-end",
+  "input": {
+    "text": "\na\nb",
+    "ends": "all",
+    "ranges": [[3, 4]]
+  },
+  "expect": {
+    "ok": "\na"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/ranges-that-overlap",
+  "input": {
+    "text": "abcdef",
+    "ends": "all",
+    "ranges": [[0, 4], [1, 2]]
+  },
+  "expect": {
+    "ok": "ef"
+  }
+}

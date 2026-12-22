@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/the-last-line-after-a-newline-and-a-carriage-return-where-only-newlines-count",
+  "input": {
+    "text": "a\n\rb",
+    "ends": "newline",
+    "ranges": [[3, 4]]
+  },
+  "expect": {
+    "ok": "a\n\r"
+  }
+}

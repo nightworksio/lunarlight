@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/a-wide-character-taken-out",
+  "input": {
+    "text": "aé€😀b",
+    "ends": "all",
+    "ranges": [[1, 3], [6, 10]]
+  },
+  "expect": {
+    "ok": "a€b"
+  }
+}
