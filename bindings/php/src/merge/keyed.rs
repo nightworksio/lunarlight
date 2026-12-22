@@ -394,8 +394,12 @@ pub struct Conflict {
 #[php_impl]
 impl Conflict {
     /// How the sides disagree.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: a kind of the crate's that PHP has no case for.
     #[php(getter)]
-    pub fn get_kind(&self) -> Kind {
+    pub fn get_kind(&self) -> Result<Kind, PhpException> {
         Kind::of(self.kind)
     }
 

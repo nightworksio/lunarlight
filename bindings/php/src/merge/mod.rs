@@ -16,6 +16,8 @@ use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::prelude::*;
 use lunarlight_merge::ConflictKind;
 
+use crate::failure;
+
 pub(crate) use error::{MergeError, Reason};
 pub(crate) use keyed::{Conflict, Keyed, Merged};
 pub(crate) use text::{Hunk, Limits, TextMerge};
@@ -92,13 +94,13 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// The case the crate's kind is.
-    pub(crate) const fn of(kind: ConflictKind) -> Self {
-        match kind {
-            ConflictKind::BothEdited => Self::BothEdited,
-            ConflictKind::EditedAndDeleted { .. } => Self::EditedAndDeleted,
-            ConflictKind::BothAdded => Self::BothAdded,
-        }
+    /// The case the crate's kind is, by the name both have. A kind PHP has
+    /// no case for yet is an `Error` that names it, which no build of the
+    /// extension's own crate makes: it is made before it is known to be
+    /// needed, as a closure for it would be code no conflict runs.
+    pub(crate) fn of(kind: ConflictKind) -> Result<Self, PhpException> {
+        let unknown = failure::uncased(kind.name());
+        Self::try_from(kind.name()).ok().ok_or(unknown)
     }
 }
 
