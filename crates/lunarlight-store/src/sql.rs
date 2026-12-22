@@ -135,8 +135,14 @@ impl Statement {
     /// end of its own. A `COMMIT` among them would keep what came before it
     /// however the rest went, and leave what follows it in no transaction,
     /// so a store holds to all or none only where no statement ends its
-    /// transaction for it.
-    pub(crate) fn uncontrolled(&self, place: usize, dialect: Dialect) -> Result<(), StoreError> {
+    /// transaction for it. Every backend holds each statement to it before
+    /// any is run.
+    ///
+    /// # Errors
+    ///
+    /// Where it does; the reason says which statement it is, counted from
+    /// 1.
+    pub fn uncontrolled(&self, place: usize, dialect: Dialect) -> Result<(), StoreError> {
         if scan::controls(&self.sql, dialect) {
             let why = concat!(
                 "the statement begins or ends a transaction, ",

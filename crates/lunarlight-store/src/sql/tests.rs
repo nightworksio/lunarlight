@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use lunarlight_testkit::sendable;
 
 use super::*;
+use crate::FailedKind;
 use crate::testing::{a_credential, now};
 
 /// A database that keeps what it was sent and answers one row for each.
@@ -154,4 +155,26 @@ fn an_answer_of_rows_names_its_columns_where_the_database_reports_them() {
     assert_eq!(changed.changed, 3);
     assert_eq!(Answer::default(), Answer::changed(0));
     assert_eq!(Answer::first(vec![named.clone(), bare]), named);
+}
+
+#[test]
+fn a_statement_that_begins_or_ends_a_transaction_is_refused_by_its_place() {
+    for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+        for control in ["COMMIT", "begin", "-- done\nEND", "SAVEPOINT a"] {
+            let refused = Statement::change(control, vec![]).uncontrolled(2, dialect);
+            assert_eq!(
+                refused.map_err(|error| (error.failed(), error.reason().to_owned())),
+                Err((
+                    FailedKind::Refused,
+                    "statement 2: the statement begins or ends a transaction, \
+                     which the store begins and ends itself"
+                        .to_owned()
+                )),
+                "{control}",
+            );
+        }
+        // A word that is a name, or in a string, begins nothing.
+        let named = Statement::change("UPDATE notes SET \"end\" = 'COMMIT'", vec![]);
+        assert_eq!(named.uncontrolled(1, dialect), Ok(()));
+    }
 }
