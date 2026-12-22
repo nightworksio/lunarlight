@@ -1,0 +1,37 @@
+{
+  "name": "@nightworksio/lunarlight-auth",
+  "version": "0.1.0-pre.4",
+  "description": "Sign-in, whole: passkeys, signed tokens, one-time codes and TOTP codes, sessions, the cross-site check and request signing, answered by Lunarlight's wasm module.",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "bindings/wasm/auth"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./types/node.d.ts",
+      "workerd": {
+        "types": "./types/workers.d.ts",
+        "default": "./workers.js"
+      },
+      "worker": {
+        "types": "./types/workers.d.ts",
+        "default": "./workers.js"
+      },
+      "node": "./node.js",
+      "default": "./node.js"
+    },
+    "./engines_bg.wasm": "./engines_bg.wasm",
+    "./package.json": "./package.json"
+  },
+  "types": "./types/node.d.ts",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}
