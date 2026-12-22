@@ -87,6 +87,23 @@ pub trait AppAuth: Sized {
         T: Clock + Send + 'static,
         K: Kv + Send + 'static;
 
+    /// The application, checking the bearer token of each request it
+    /// routes as `bearers` says, through `verifier` at the time `clock`
+    /// reads, without the store: a token is taken until it expires,
+    /// whatever became of its subject's sessions since it was issued.
+    ///
+    /// What it gives up is in its name. A token issued before its
+    /// subject's password was reset opens what it opened, for whoever
+    /// holds it, until its own time is up. It is for tokens of no
+    /// account with a password, an operator's or another service's,
+    /// which no reset is meant to end, and for an application that
+    /// keeps no store.
+    #[must_use]
+    fn bearers_outliving_resets<V, T>(self, bearers: Bearers, verifier: V, clock: T) -> Self
+    where
+        V: Verifier + Send + 'static,
+        T: Clock + Send + 'static;
+
     /// The application, finding the session of each request it routes as
     /// `sessions` says, in `kv`, at the time `clock` reads.
     #[must_use]
@@ -128,6 +145,19 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
             verifier: Box::new(verifier),
             clock: Box::new(clock),
             held: Some((sessions, Box::new(kv))),
+        })
+    }
+
+    fn bearers_outliving_resets<V, T>(self, bearers: Bearers, verifier: V, clock: T) -> Self
+    where
+        V: Verifier + Send + 'static,
+        T: Clock + Send + 'static,
+    {
+        self.admitting(BearerAdmission {
+            bearers,
+            verifier: Box::new(verifier),
+            clock: Box::new(clock),
+            held: None,
         })
     }
 

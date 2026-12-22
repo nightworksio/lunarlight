@@ -126,6 +126,14 @@ fn bearer_tokens_held_to_sessions_are_ended_with_their_subject_s() {
         get(&plain, "/api", bearing(&token)).status(),
         StatusCode::OK
     );
+    let outliving = App::new(())
+        .bearers_outliving_resets(bearers("api"), crypto(), ports.clock.clone())
+        .get("/api", route)
+        .unwrap();
+    assert_eq!(
+        get(&outliving, "/api", bearing(&token)).status(),
+        StatusCode::OK
+    );
     // One issued after the ending is taken.
     ports.later(1);
     let fresh = minted(&ports);
