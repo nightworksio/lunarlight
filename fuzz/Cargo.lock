@@ -929,6 +929,7 @@ dependencies = [
  "lunarlight-gateway",
  "lunarlight-gitconfig",
  "lunarlight-glob",
+ "lunarlight-gzip",
  "lunarlight-hls",
  "lunarlight-http",
  "lunarlight-ical",
@@ -996,6 +997,10 @@ dependencies = [
 
 [[package]]
 name = "lunarlight-glob"
+version = "0.0.0"
+
+[[package]]
+name = "lunarlight-gzip"
 version = "0.0.0"
 
 [[package]]

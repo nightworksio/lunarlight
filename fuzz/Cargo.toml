@@ -42,6 +42,8 @@ lunarlight-forge = { path = "../crates/lunarlight-forge" }
 lunarlight-gateway = { path = "../crates/lunarlight-gateway" }
 lunarlight-gitconfig = { path = "../crates/lunarlight-gitconfig" }
 lunarlight-glob = { path = "../crates/lunarlight-glob" }
+# gzip read from any bytes, and from a member packed from any.
+lunarlight-gzip = { path = "../crates/lunarlight-gzip" }
 lunarlight-hls = { path = "../crates/lunarlight-hls" }
 lunarlight-ical = { path = "../crates/lunarlight-ical" }
 lunarlight-ident = { path = "../crates/lunarlight-ident" }
@@ -738,6 +740,16 @@ bench = false
 [[bin]]
 name = "tar_read"
 path = "fuzz_targets/tar_read.rs"
+test = false
+doc = false
+bench = false
+
+# `gzip`'s reading of any bytes within the default limits and small ones,
+# no more read out than a bound gives, and of a member packed from any
+# bytes, read as them and, changed, as any bytes.
+[[bin]]
+name = "gzip_read"
+path = "fuzz_targets/gzip_read.rs"
 test = false
 doc = false
 bench = false
