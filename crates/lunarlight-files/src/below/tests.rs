@@ -118,6 +118,178 @@ fn a_name_another_file_system_refuses_is_not_portable() {
 }
 
 #[test]
+fn a_name_every_platform_takes_is_taken_in_any_script() {
+    for kept in [
+        "kept.json",
+        "a b",
+        ".hidden",
+        "COM10",
+        "x.CON",
+        "ünïcödé.txt",
+        "naïve café.md",
+        "日本語",
+        "Ελληνικά.pdf",
+        "שלום",
+        // A letter written whole, and as a letter and its accent: two
+        // names, and each is taken.
+        "\u{e9}",
+        "e\u{301}",
+        // A family of three is three people and the marks that join them.
+        "\u{1f469}\u{200d}\u{1f469}\u{200d}\u{1f467}.png",
+        "می\u{200c}خواهم",
+        // The marks that say a direction and turn none.
+        "\u{200e}a\u{200f}b\u{61c}",
+        // What looks like a name Windows refuses and is none to it.
+        "a\u{ff1a}b",
+        "\u{ff23}\u{ff2f}\u{ff2e}",
+        "a\u{2215}b",
+        "trailing\u{a0}",
+        "trailing\u{3000}",
+        // The characters on either side of each one refused.
+        "\u{7e}",
+        "\u{a0}",
+        "\u{2027}",
+        "\u{202f}",
+        "\u{2065}",
+        "\u{206a}",
+        "\u{feff}",
+        &"a".repeat(MOST_SEGMENT_BYTES),
+        // 85 letters of three bytes each are 255 bytes.
+        &"日".repeat(85),
+    ] {
+        let below = Below::with(&format!("ok/{kept}"), Names::Everywhere);
+        assert_eq!(below.as_ref().map(Below::name), Ok(kept), "{kept:?}");
+    }
+}
+
+#[test]
+fn a_name_some_platform_misreads_or_none_shows_is_refused_on_every_one() {
+    for refused in [
+        // What Windows refuses in a name, a drive and a stream among it.
+        "a<b",
+        "a>b",
+        "a:b",
+        "C:",
+        "file.txt:stream",
+        "a\"b",
+        "a|b",
+        "a?b",
+        "a*b",
+        // What it drops from the end of one.
+        "trailing.",
+        "space ",
+        "...",
+        // Its devices, in any case and with any ending.
+        "CON",
+        "con.txt",
+        "NUL.tar.gz",
+        "Aux",
+        "COM1",
+        "lpt9.log",
+        "LPT\u{b9}",
+        "CONIN$",
+        "CON .txt",
+        // The controls, ASCII's and those above them.
+        "tab\there",
+        "line\nend",
+        "\u{1}",
+        "\u{1f}",
+        "\u{7f}",
+        "a\u{80}b",
+        "a\u{85}b",
+        "a\u{9f}b",
+        // What ends a line.
+        "a\u{2028}b",
+        "a\u{2029}b",
+        // What turns the direction of what follows it.
+        "photo\u{202e}gpj.exe",
+        "a\u{202a}b",
+        "a\u{202b}b",
+        "a\u{202c}b",
+        "a\u{202d}b",
+        "a\u{2066}b",
+        "a\u{2067}b",
+        "a\u{2068}b",
+        "a\u{2069}",
+        // One byte more than the longest name, in either script.
+        &"a".repeat(MOST_SEGMENT_BYTES.saturating_add(1)),
+        &"日".repeat(86),
+        &format!("{}a", "日".repeat(85)),
+    ] {
+        assert_eq!(
+            Below::with(&format!("ok/{refused}"), Names::Everywhere),
+            Err(Error::Unportable { at: 1 }),
+            "{refused:?}"
+        );
+    }
+    // A separator is none of a name's: it parts the path or leaves it.
+    for (outside, left) in [
+        ("a\\b", Left::Backslash),
+        ("C:/x", Left::Absolute),
+        ("/a", Left::Absolute),
+        ("a/../../b", Left::Parent),
+    ] {
+        assert_eq!(
+            Below::with(outside, Names::Everywhere),
+            Err(Error::Leaves(left)),
+            "{outside}"
+        );
+    }
+    assert_eq!(
+        Below::with("a/\0/CON", Names::Everywhere),
+        Err(Error::Nul { at: 1 })
+    );
+    assert_eq!(
+        Below::with("a/CON/\0", Names::Everywhere),
+        Err(Error::Unportable { at: 1 })
+    );
+}
+
+#[test]
+fn each_rule_of_names_takes_what_the_stricter_one_does() {
+    for name in [
+        "kept.json",
+        "GET +payments+{id}",
+        ".hidden",
+        "a b",
+        "CONSOLE",
+        "ünïcode",
+        "CON",
+        "ab:c",
+        "a\u{202e}b",
+        "a\u{85}b",
+        "trailing.",
+        &"日".repeat(86),
+    ] {
+        let taken = |names: Names| Below::with(name, names).is_ok();
+        assert!(taken(Names::Any), "{name:?}");
+        assert!(
+            !taken(Names::Portable) || taken(Names::Everywhere),
+            "{name:?}"
+        );
+    }
+    // The three are three: a name of another script is not portable, and
+    // a device's is a name to Unix alone.
+    let taken = |name: &str, names: Names| Below::with(name, names).is_ok();
+    assert!(taken("café", Names::Everywhere) && !taken("café", Names::Portable));
+    assert!(taken("CON", Names::Any) && !taken("CON", Names::Everywhere));
+    // Read as Windows parts a path, a name is still held to the rule
+    // asked for.
+    let both = Reading::new()
+        .names(Names::Everywhere)
+        .separators(Separators::Both);
+    assert_eq!(
+        Below::with("a\\caf\u{e9}", both).map(|below| below.as_str().to_owned()),
+        Ok("a/caf\u{e9}".to_owned())
+    );
+    assert_eq!(
+        Below::with("a\\b\u{202e}", both),
+        Err(Error::Unportable { at: 1 })
+    );
+    assert!(Below::with("a\\b\u{202e}", Separators::Both).is_ok());
+}
+
+#[test]
 fn a_name_windows_gives_a_device_is_not_portable_in_any_case_or_with_any_ending() {
     for device in [
         "CON",

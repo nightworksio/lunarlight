@@ -314,6 +314,16 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   with empty and `.` segments passed over, at least one segment, and no
   NUL. `Names::Portable` also holds each segment to a name every file
   system takes, Windows' device names refused among them.
+- `Names::Everywhere` stands between the two: a name Windows takes, held
+  so on every platform, in any script. It refuses `<>:"|?*`, a control
+  character, a name ending in `.` or a space, a device's name and one
+  over 255 bytes.
+- It also refuses what a name is not seen by: U+007F to U+009F, the line
+  ends U+2028 and U+2029, and the nine characters that turn direction,
+  U+202A to U+202E and U+2066 to U+2069.
+- Nothing is folded. A look-alike such as U+FF1A is a letter to Windows
+  too. Names that differ by case or by how an accent is written are two
+  names, and the disk says whether they are one file.
   `Separators::Both` reads a `\` as a separator too, as Windows does,
   where the caller asks (`Separators::PLATFORM` asks it on Windows alone),
   and holds each segment to a name Windows takes, so a drive, a UNC or

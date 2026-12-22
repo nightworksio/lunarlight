@@ -37,6 +37,26 @@ pub enum Names {
     /// on.
     #[default]
     Any,
+    /// A name every platform takes as a file's, in any script: for a
+    /// name a stranger chose, such as one in an archive or an upload,
+    /// that is made on whatever platform the program runs on.
+    ///
+    /// It is a name Windows takes, held so on every platform: none of
+    /// `<>:"|?*`, so no drive and no stream, no control character, not
+    /// ending in `.` or a space, and not a name Windows gives a device
+    /// (`CON`, `NUL.txt`, `com1`). It is at most [`MOST_SEGMENT_BYTES`].
+    /// And it holds none of the characters a name is not seen by: the
+    /// controls from U+007F to U+009F, the two that end a line, U+2028
+    /// and U+2029, and the nine that turn the direction of what follows
+    /// them, U+202A to U+202E and U+2066 to U+2069, by which `gpj.exe`
+    /// is shown as `exe.jpg`.
+    ///
+    /// Every other character is taken as it is, and nothing is folded: a
+    /// letter that looks like `:` or like the letters of `CON`, such as
+    /// U+FF1A, is no `:` and no device to Windows either, and two names
+    /// that differ by case, or by how an accent is written, are two
+    /// names here. Whether they are one file is the disk's to say.
+    Everywhere,
     /// A name every file system takes, so the file can be copied, checked
     /// in and unpacked on another platform as it is: printable ASCII, none
     /// of `<>:"|?*`, not ending in `.` or a space, at most
@@ -189,6 +209,7 @@ impl Below {
             }
             let taken = match reading.names {
                 Names::Portable => portable(segment),
+                Names::Everywhere => everywhere(segment),
                 Names::Any => !windows || named_by_windows(segment),
             };
             if !taken {
@@ -271,6 +292,31 @@ fn portable(segment: &str) -> bool {
     segment.len() <= MOST_SEGMENT_BYTES
         && segment.bytes().all(|byte| (0x20..0x7f).contains(&byte))
         && named_by_windows(segment)
+}
+
+/// [`Names::Everywhere`] says: one Windows takes, no longer than the
+/// longest name, and all of it seen where it is shown.
+fn everywhere(segment: &str) -> bool {
+    segment.len() <= MOST_SEGMENT_BYTES && named_by_windows(segment) && !segment.chars().any(unseen)
+}
+
+/// Whether a name is not seen by `character` where it is shown: a
+/// control above ASCII's own, which [`named_by_windows`] refuses, one
+/// that ends a line, or one that turns the direction of what follows it.
+///
+/// The marks that join or part letters, U+200C and U+200D, and those
+/// that say a direction without turning one, U+200E, U+200F and U+061C,
+/// are part of how some languages and some emoji are written, and are
+/// taken.
+const fn unseen(character: char) -> bool {
+    matches!(
+        character,
+        '\u{7f}'..='\u{9f}'
+            | '\u{2028}'
+            | '\u{2029}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2066}'..='\u{2069}'
+    )
 }
 
 /// Whether Windows takes `segment` as the name of a file: it holds no

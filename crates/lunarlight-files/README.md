@@ -20,7 +20,8 @@ What is here:
   relative, parted by `/`, climbing through no `..`, as
   `lunarlight_glob::stays_below` says, and with no segment the platform
   cannot hold. `Names` says how strictly a segment is read: as any name
-  a Unix file system takes, or as one every file system takes; and
+  a Unix file system takes, as one every platform takes in any script,
+  or as one every file system takes, of printable ASCII; and
   `Separators` whether a `\` parts it as well, as Windows reads a path,
   each segment then a name Windows takes, and never a drive, a UNC or a
   device path. A `Reading` is the two together, and

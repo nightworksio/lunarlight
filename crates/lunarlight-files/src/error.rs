@@ -25,7 +25,8 @@ pub enum Error {
         at: usize,
     },
     /// A segment is not a name every file system takes, and the path was
-    /// read with [`Names::Portable`](crate::Names::Portable); or not one
+    /// read with [`Names::Portable`](crate::Names::Portable) or
+    /// [`Names::Everywhere`](crate::Names::Everywhere); or not one
     /// Windows takes, and it was read with
     /// [`Separators::Both`](crate::Separators::Both).
     Unportable {

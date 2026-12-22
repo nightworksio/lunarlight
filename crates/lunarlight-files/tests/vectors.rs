@@ -3,7 +3,8 @@
 //! # The shape of a vector
 //!
 //! - `below/…`: `input` is `{ "path", "names", "separators", "root" }`.
-//!   `names` is `any` or `portable`, `any` where it is left out;
+//!   `names` is `any`, `everywhere` or `portable`, `any` where it is left
+//!   out;
 //!   `separators` is `slash` or `both`, `slash` where it is left out, `both`
 //!   reading a `\` as a separator as Windows does; and `root`, where it is
 //!   `true`, reads the path as one that may name the directory itself.
@@ -39,6 +40,7 @@ mod runner {
         );
         let names = match input.names.as_deref() {
             None | Some("any") => Names::Any,
+            Some("everywhere") => Names::Everywhere,
             Some("portable") => Names::Portable,
             Some(other) => panic!("{case} names no rule of names this runner knows: {other}"),
         };
