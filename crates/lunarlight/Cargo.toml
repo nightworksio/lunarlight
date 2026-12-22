@@ -271,6 +271,7 @@ problem = [
   "lunarlight-locale?/problem",
   "lunarlight-mail?/problem",
   "lunarlight-markdown?/problem",
+  "lunarlight-merge?/problem",
   "lunarlight-messageformat?/problem",
   "lunarlight-oauth?/problem",
   "lunarlight-oci?/problem",
