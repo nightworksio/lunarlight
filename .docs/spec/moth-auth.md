@@ -37,6 +37,22 @@ it, names for the log.
   the application says, and the browser keeps its cookie for what is left
   of that lifetime. Its use is written at most once a minute, or at half
   its idle time where that is shorter.
+- **Sessions ended at once.** The store keeps an epoch for each subject
+  under the subject's SHA-256: a number, 0 where none is kept, and the
+  second its sessions were last all ended. A session is begun under the
+  number read before it is written, keeps it when it is rotated, and is
+  found only where it equals the subject's, so every request that
+  carries a session reads the epoch beside it. `end_all` moves the
+  number on by one, written only over what it read and read again up to
+  eight times where another request wrote first, so a session begun
+  while it runs is ended with the rest; `end_others` moves it on only
+  from the caller's own number, refuses `no_session` otherwise, and
+  begins the caller's session again under the new one. An epoch kept as
+  nothing that is one, or at the last number, is a `setting`, and admits
+  nobody. The second never moves back. A bearer token is held to it only
+  by `bearers_with`: one issued in that second or before is
+  `bearer_ended` (401, challenged as an invalid token), and one that
+  names no subject is asked nothing.
 - **Requests from another site.** A request of any method but `GET`,
   `HEAD`, `OPTIONS` and `TRACE` passes where its `Sec-Fetch-Site` is
   `same-origin` or `none`, and else where its `Origin` is one of the
