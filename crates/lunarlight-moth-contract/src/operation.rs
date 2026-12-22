@@ -296,11 +296,18 @@ impl Operation {
             self.successes.clear();
             self.untold = false;
         }
-        self.successes.retain(|success| success.status != status);
-        let at = self
+        let success = Success { status, answer };
+        match self
             .successes
-            .partition_point(|success| success.status < status);
-        self.successes.insert(at, Success { status, answer });
+            .binary_search_by_key(&status, |success| success.status)
+        {
+            Ok(at) => {
+                if let Some(told) = self.successes.get_mut(at) {
+                    *told = success;
+                }
+            }
+            Err(at) => self.successes.insert(at, success),
+        }
         self
     }
 
