@@ -123,6 +123,9 @@ fn a_body_is_read_across_any_whitespace_and_ends_at_its_padding() {
     assert_eq!(read("AAECAw"), None, "a quad left unfinished");
     assert_eq!(read("AAE"), None);
     assert_eq!(read("AAF="), None, "bits after the last byte");
+    assert_eq!(read("AA\u{e9}"), None, "a letter that is no base64");
+    assert_eq!(read("AAA\u{e9}AAA"), None, "a letter cut in two by a quad");
+    assert_eq!(read("AA-_"), None, "the alphabet of a URL");
 }
 
 #[test]
