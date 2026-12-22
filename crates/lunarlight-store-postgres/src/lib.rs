@@ -240,8 +240,12 @@ async fn answered(
             let rows = rows.await?;
             let rows =
                 rows.map_err(|error| unrun(place, closing.heard_from(error), closing.quoting))?;
+            // As the statement's description says, so one that returned
+            // no row names its columns too.
+            let names = prepared.columns().iter().map(tokio_postgres::Column::name);
             let rows = rows.iter().map(|row| values(row, place, columns));
-            rows.collect::<Result<_, _>>().map(Answer::rows)
+            let rows = rows.collect::<Result<_, _>>()?;
+            Ok(Answer::named(names, rows))
         }
     }
 }

@@ -147,7 +147,7 @@ async fn a_row_is_read_by_the_types_of_its_columns() {
         Value::Null,
     ];
     let answers = sql.transaction(query("SELECT")).await;
-    assert_eq!(answers.unwrap(), [Answer::rows(vec![row])]);
+    assert_eq!(Answer::first(answers.unwrap()).rows, [row]);
     let error = sql.transaction(query("BOOL")).await.unwrap_err();
     let typed = "a column is of the type bool; cast it to text in the statement";
     assert_eq!(
@@ -745,7 +745,7 @@ async fn a_store_held_to_integers_and_text_reads_those_alone() {
     let query = |sql: &str| vec![Statement::query(sql, vec![])];
     let row = vec![2.into(), 3.into(), "a".into(), Value::Null];
     let answers = sql.transaction(query("READ")).await;
-    assert_eq!(answers.unwrap(), [Answer::rows(vec![row])]);
+    assert_eq!(Answer::first(answers.unwrap()).rows, [row]);
     for (statement, kind) in [
         ("INT2", "int2"),
         ("BPCHAR", "bpchar"),
@@ -798,7 +798,11 @@ async fn a_column_a_narrow_store_refuses_keeps_nothing_its_transaction_wrote() {
     // The same answer is read by a store that reads every column.
     let (every, _) = driven(vec![("INT2", one(21, &[0, 1]))]).await;
     let read = every.transaction(vec![Statement::query("INT2", vec![])]);
-    assert_eq!(read.await.unwrap(), [Answer::rows(vec![vec![1.into()]])]);
+    // The server of these tests calls every column `c`.
+    assert_eq!(
+        read.await.unwrap(),
+        [Answer::named(["c"], vec![vec![1.into()]])]
+    );
 }
 
 #[tokio::test]

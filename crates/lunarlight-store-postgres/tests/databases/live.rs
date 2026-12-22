@@ -123,7 +123,13 @@ async fn a_value_is_bound_to_a_column_of_any_type_and_read_from_some() {
             "types".into(),
         ],
     ];
-    assert_eq!(answers[3], Answer::rows(rows.to_vec()));
+    assert_eq!(answers[3].rows, rows);
+    // Each is named as the server describes it: a column by its name, a
+    // cast by the column it casts, and a function by its own.
+    assert_eq!(
+        answers[3].names,
+        ["a", "b", "c", "e", "f", "current_schema"]
+    );
     let error = sql.transaction(vec![query("SELECT a, g FROM notes")]).await;
     let error = error.unwrap_err();
     assert_eq!(
@@ -173,7 +179,7 @@ async fn an_error_says_which_statement_and_what_is_wrong_with_it() {
     let count = sql.transaction(vec![query("SELECT count(*) FROM notes")]);
     assert_eq!(
         count.await.unwrap(),
-        [Answer::rows(vec![vec![0.into()]])],
+        [Answer::named(["count"], vec![vec![0.into()]])],
         "a connection that closed was not made again, or kept something"
     );
 }
@@ -283,7 +289,7 @@ async fn the_longest_statement_timeout_is_one_the_server_holds() {
     };
     let sql = connected("public", &options).await;
     let shown = sql.transaction(vec![query("SHOW statement_timeout")]);
-    let held = Answer::rows(vec![vec!["2147483647ms".into()]]);
+    let held = Answer::named(["statement_timeout"], vec![vec!["2147483647ms".into()]]);
     assert_eq!(shown.await.unwrap(), [held]);
 }
 
@@ -301,7 +307,10 @@ async fn an_answer_is_waited_for_no_longer_than_the_bound_the_caller_set() {
     assert_eq!(error.reason(), "the database did not answer within 1000 ms");
     // The connection given up on is made again for the next transaction.
     let again = sql.transaction(vec![query("SELECT 1::int8")]);
-    assert_eq!(again.await.unwrap(), [Answer::rows(vec![vec![1.into()]])]);
+    assert_eq!(
+        again.await.unwrap(),
+        [Answer::named(["int8"], vec![vec![1.into()]])]
+    );
 }
 
 #[tokio::test]
@@ -322,7 +331,8 @@ async fn a_store_held_to_integers_and_text_refuses_the_rest_and_keeps_nothing() 
     let read = query("SELECT a, b, c, d FROM notes");
     let answers = narrow.transaction(vec![insert(), read]).await.unwrap();
     let row = vec![1.into(), 2.into(), "c".into(), "d".into()];
-    assert_eq!(answers, [Answer::changed(1), Answer::rows(vec![row])]);
+    let read = Answer::named(["a", "b", "c", "d"], vec![row]);
+    assert_eq!(answers, [Answer::changed(1), read]);
     for (column, kind) in [
         ("e", "int2"),
         ("f", "bpchar"),
@@ -342,7 +352,10 @@ async fn a_store_held_to_integers_and_text_refuses_the_rest_and_keeps_nothing() 
     // Each refusal came before its transaction was committed, so of the
     // five inserts only the first is kept.
     let count = narrow.transaction(vec![query("SELECT count(*) FROM notes")]);
-    assert_eq!(count.await.unwrap(), [Answer::rows(vec![vec![1.into()]])]);
+    assert_eq!(
+        count.await.unwrap(),
+        [Answer::named(["count"], vec![vec![1.into()]])]
+    );
 }
 
 /// A role that may log in once and is then refused, so that a connection it
