@@ -13,7 +13,8 @@ use super::{Failure, ensure, together};
 crate::suite! {
     /// What every [`Sql`] does: it binds each kind of value and reads it back,
     /// names the column it would not read, answers each statement as it was
-    /// asked, keeps all of a transaction or none of it, lets one of several
+    /// asked, names the columns of the rows it answers with, keeps all of a
+    /// transaction or none of it, lets one of several
     /// writers win, lets no statement end its transaction early, quotes no
     /// value in an error, and is migrated once by programs that start
     /// together.
@@ -29,6 +30,9 @@ crate::suite! {
         a_column_no_value_holds_is_refused_and_named,
         a_parameter_is_the_one_its_number_names,
         a_statement_answers_what_it_was_asked,
+        an_answer_names_its_columns_in_their_order,
+        two_columns_of_one_name_are_named_as_the_database_gives_them,
+        an_expression_is_named_by_as_or_by_the_database,
         a_row_a_foreign_key_deleted_is_not_counted,
         a_transaction_that_is_refused_keeps_nothing,
         a_transaction_that_is_refused_as_it_ends_keeps_nothing,
@@ -268,6 +272,105 @@ async fn a_statement_answers_what_it_was_asked<S: Sql>(sql: &S) -> Result<(), Fa
     ensure(
         answered.len() == answers.len(),
         "a statement was not answered",
+    )
+}
+
+/// Whether `answer` is the one `row` under `names`: a value under the name of
+/// the one beside it is as wrong as another name.
+fn one_row(answer: &Answer, names: &[&str], row: Vec<Value>) -> bool {
+    answer.names == names && answer.rows == [row]
+}
+
+/// The rows come under the names the statement gives their columns, which a
+/// caller reads them by: in the order it lists them, in the table's for a
+/// `*`, and under the name `AS` gave.
+async fn an_answer_names_its_columns_in_their_order<S: Sql>(sql: &S) -> Result<(), Failure> {
+    made(sql, "id BIGINT PRIMARY KEY, t TEXT").await?;
+    let answers = sql
+        .transaction(vec![
+            change("INSERT INTO lunarlight_conformance (id, t) VALUES (1, 'a') RETURNING t"),
+            query("SELECT t, id FROM lunarlight_conformance"),
+            query("SELECT * FROM lunarlight_conformance"),
+            query("UPDATE lunarlight_conformance SET t = 'b' RETURNING t AS said"),
+            query("SELECT t, id FROM lunarlight_conformance WHERE id > 8"),
+        ])
+        .await?;
+    let [counted, listed, every, returned, none] = answers.as_slice() else {
+        return Err(Failure::new("a statement was not answered"));
+    };
+    ensure(
+        counted.names.is_empty(),
+        "a statement asked what it changed named a column",
+    )?;
+    ensure(
+        one_row(listed, &["t", "id"], vec!["a".into(), 1.into()]),
+        "columns are not named in the order the statement lists them",
+    )?;
+    ensure(
+        one_row(every, &["id", "t"], vec![1.into(), "a".into()]),
+        "the columns of a * are not named in the order of the table",
+    )?;
+    ensure(
+        one_row(returned, &["said"], vec!["b".into()]),
+        "a column is not named as AS named it",
+    )?;
+    // A database that hands a row over by its names has none to tell where
+    // no row was returned.
+    ensure(
+        none.rows.is_empty() && (none.names.is_empty() || none.names == ["t", "id"]),
+        "a statement that returned no row named other columns than its own",
+    )
+}
+
+/// Each value of a row has a name, so a caller that reads by name never
+/// reads the value beside the one it asked for. A database that hands a row
+/// over by its names hands over one column of each, with one name.
+async fn two_columns_of_one_name_are_named_as_the_database_gives_them<S: Sql>(
+    sql: &S,
+) -> Result<(), Failure> {
+    made(sql, "id BIGINT PRIMARY KEY").await?;
+    let answers = sql
+        .transaction(vec![
+            change("INSERT INTO lunarlight_conformance (id) VALUES (1)"),
+            query("SELECT id, id FROM lunarlight_conformance"),
+        ])
+        .await?;
+    let answer = answers.get(1).cloned().unwrap_or_default();
+    let (names, rows) = (answer.names, answer.rows);
+    ensure(
+        matches!(names.len(), 1 | 2) && names.iter().all(|name| name == "id"),
+        "two columns of one name are not each named by it",
+    )?;
+    let row: Vec<Value> = names.iter().map(|_| 1.into()).collect();
+    ensure(
+        rows == [row],
+        "a row has another count of values than its answer has names",
+    )
+}
+
+/// What `AS` calls an expression is its name everywhere. Without one a
+/// database calls it what it likes, which differs between them: a name, and
+/// not that of the column beside it.
+async fn an_expression_is_named_by_as_or_by_the_database<S: Sql>(sql: &S) -> Result<(), Failure> {
+    made(sql, "id BIGINT PRIMARY KEY").await?;
+    let answers = sql
+        .transaction(vec![
+            change("INSERT INTO lunarlight_conformance (id) VALUES (1)"),
+            query("SELECT id + 1 AS next, id + 2 FROM lunarlight_conformance"),
+        ])
+        .await?;
+    let answer = answers.get(1).cloned().unwrap_or_default();
+    ensure(
+        answer.rows == [vec![Value::from(2), 3.into()]],
+        "an expression has another value than it works out to",
+    )?;
+    let [next, other] = answer.names.as_slice() else {
+        return Err(Failure::new("an expression was given no name"));
+    };
+    ensure(next == "next", "an expression is not named as AS named it")?;
+    ensure(
+        !other.is_empty() && other != next,
+        "an expression without a name of its own took another's or none",
     )
 }
 

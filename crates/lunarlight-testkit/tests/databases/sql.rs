@@ -51,6 +51,33 @@ enum Flaw {
     LosesWrites,
     /// It keeps nothing of what was said of a refusal.
     SaysNothing,
+    /// It names no column.
+    NamesNothing,
+    /// It names its columns in the order of the alphabet.
+    SortsNames,
+    /// It names two columns of one name once, and keeps both values.
+    NamesOnce,
+    /// It names a column of a statement asked what it changed.
+    NamesACount,
+    /// It names its columns the shortest name first, so those of a `*` come
+    /// in another order than the table's.
+    NamesShortestFirst,
+    /// It names a column `t` that `AS` called `said`.
+    ForgetsAs,
+    /// It hands the values of a row over the last first, under names in
+    /// their order.
+    TurnsRows,
+    /// It names the columns of a statement that returned no row the last
+    /// first.
+    TurnsTheNamesOfNoRow,
+    /// It reads every row where a statement asked for those past the eighth.
+    ReadsPastWhere,
+    /// It tells two columns of one name apart by a name of its own.
+    TellsTwinsApart,
+    /// It gives no name to an expression that `AS` named nothing.
+    NamesNoExpression,
+    /// It names an expression that `AS` named nothing as the first column.
+    BorrowsAName,
 }
 
 /// SQLite with one flaw.
@@ -96,6 +123,7 @@ impl Flawed {
             Flaw::LosesWrites if sql.contains("n + 1") => {
                 statement.sql = sql.replace("n + 1", "max(n, 1)");
             }
+            Flaw::ReadsPastWhere => statement.sql = sql.replace(" WHERE id > 8", ""),
             _ => {}
         }
         vec![statement]
@@ -113,6 +141,30 @@ impl Flawed {
             Flaw::CountsRows => answer.changed += u64::try_from(answer.rows.len()).unwrap(),
             Flaw::CountsCascades => answer.changed *= 3,
             Flaw::LooksFirst if asked == Answers::Changes => answer.changed = 1,
+            Flaw::NamesNothing => answer.names.clear(),
+            Flaw::SortsNames => answer.names.sort(),
+            Flaw::NamesOnce => answer.names.dedup(),
+            Flaw::NamesACount if asked == Answers::Changes => answer.names = vec!["t".to_owned()],
+            Flaw::NamesShortestFirst => answer.names.sort_by_key(String::len),
+            Flaw::ForgetsAs if answer.names == ["said"] => answer.names = vec!["t".to_owned()],
+            Flaw::TurnsRows => {
+                for row in &mut answer.rows {
+                    row.reverse();
+                }
+            }
+            Flaw::TurnsTheNamesOfNoRow if answer.rows.is_empty() => answer.names.reverse(),
+            Flaw::TellsTwinsApart if answer.names == ["id", "id"] => {
+                answer.names = vec!["id".to_owned(), "id:1".to_owned()];
+            }
+            Flaw::NamesNoExpression => {
+                let unnamed = answer.names.iter_mut().filter(|name| name.contains('+'));
+                unnamed.for_each(String::clear);
+            }
+            Flaw::BorrowsAName => {
+                let first = answer.names.first().cloned().unwrap_or_default();
+                let unnamed = answer.names.iter_mut().filter(|name| name.contains('+'));
+                unnamed.for_each(|name| name.clone_from(&first));
+            }
             _ => {}
         }
         answer
@@ -206,6 +258,19 @@ async fn a_database_passes_again_and_again_and_keeps_what_else_it_holds() {
     );
 }
 
+/// Holds the suite to failing each of `cases` over a database that has
+/// `flaw`.
+async fn failing(flaw: Flaw, cases: &[&str]) {
+    let flawed = Flawed(Sqlite::in_memory().unwrap(), flaw);
+    let failures = sql_conformance().run(&flawed).await.unwrap_err();
+    for case in cases {
+        assert!(
+            failures.cases().any(|failed| failed == *case),
+            "{flaw:?} did not fail \"{case}\": {failures}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn each_flaw_fails_the_case_that_is_about_it() {
     for (flaw, fails) in [
@@ -286,14 +351,79 @@ async fn each_flaw_fails_the_case_that_is_about_it() {
             &["a column no value holds is refused and named"],
         ),
     ] {
-        let flawed = Flawed(Sqlite::in_memory().unwrap(), flaw);
-        let failures = sql_conformance().run(&flawed).await.unwrap_err();
-        for case in fails {
-            assert!(
-                failures.cases().any(|failed| failed == *case),
-                "{flaw:?} did not fail \"{case}\": {failures}"
-            );
-        }
+        failing(flaw, fails).await;
+    }
+}
+
+/// Holds the suite to failing `case` over a database that has `flaw`, and for
+/// the reason `why`: a case is several claims, and a flaw is about one.
+async fn failing_as(flaw: Flaw, case: &str, why: &str) {
+    let flawed = Flawed(Sqlite::in_memory().unwrap(), flaw);
+    let failures = sql_conformance()
+        .run(&flawed)
+        .await
+        .unwrap_err()
+        .to_string();
+    let line = format!("- {case}: {why}");
+    assert!(
+        failures.lines().any(|failed| failed == line),
+        "{flaw:?} did not fail \"{case}\" as \"{why}\": {failures}"
+    );
+}
+
+#[tokio::test]
+async fn each_flaw_of_an_answer_s_names_fails_what_its_case_says_of_it() {
+    const ORDER: &str = "an answer names its columns in their order";
+    const TWINS: &str = "two columns of one name are named as the database gives them";
+    const EXPRESSION: &str = "an expression is named by as or by the database";
+    const LISTED: &str = "columns are not named in the order the statement lists them";
+    const NO_ROW: &str = "a statement that returned no row named other columns than its own";
+    const UNNAMED: &str = "an expression without a name of its own took another's or none";
+    for (flaw, case, why) in [
+        (Flaw::NamesNothing, ORDER, LISTED),
+        (
+            Flaw::NamesNothing,
+            TWINS,
+            "two columns of one name are not each named by it",
+        ),
+        (
+            Flaw::NamesNothing,
+            EXPRESSION,
+            "an expression was given no name",
+        ),
+        (Flaw::SortsNames, ORDER, LISTED),
+        (
+            Flaw::NamesOnce,
+            TWINS,
+            "a row has another count of values than its answer has names",
+        ),
+        (
+            Flaw::NamesACount,
+            ORDER,
+            "a statement asked what it changed named a column",
+        ),
+        (
+            Flaw::NamesShortestFirst,
+            ORDER,
+            "the columns of a * are not named in the order of the table",
+        ),
+        (
+            Flaw::ForgetsAs,
+            ORDER,
+            "a column is not named as AS named it",
+        ),
+        (Flaw::TurnsRows, ORDER, LISTED),
+        (Flaw::TurnsTheNamesOfNoRow, ORDER, NO_ROW),
+        (Flaw::ReadsPastWhere, ORDER, NO_ROW),
+        (
+            Flaw::TellsTwinsApart,
+            TWINS,
+            "two columns of one name are not each named by it",
+        ),
+        (Flaw::NamesNoExpression, EXPRESSION, UNNAMED),
+        (Flaw::BorrowsAName, EXPRESSION, UNNAMED),
+    ] {
+        failing_as(flaw, case, why).await;
     }
 }
 
