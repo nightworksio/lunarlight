@@ -327,3 +327,133 @@ fn its_debug_shows_each_file_s_content_by_its_length_alone() {
     assert!(!shown.contains("the secret"), "{shown}");
     assert!(shown.contains("10 bytes"), "{shown}");
 }
+
+/// A branch named `state` at the commit `c9`, as GitHub answers one.
+const THERE: &str = r#"{"name":"state","commit":{"sha":"c9"},"protected":false}"#;
+
+/// The same branch, as GitLab and Forgejo answer it.
+const LAB_THERE: &str = r#"{"name":"state","commit":{"id":"c9"}}"#;
+
+#[test]
+fn a_branch_there_is_ensured_by_its_read_alone() {
+    let flow = github().ensure_orphan_branch("state", &two()).unwrap();
+    let (sent, found) = asked(flow, &[(200, THERE)]);
+    assert_eq!(
+        sent,
+        ["GET https://api.github.com/repos/a/b/branches/state"]
+    );
+    let found = found.unwrap();
+    assert_eq!(found.name(), "there");
+    let Ensured::There(branch) = found else {
+        panic!("the branch is there");
+    };
+    assert_eq!(branch.sha(), "c9");
+}
+
+#[test]
+fn a_branch_not_there_is_made_with_no_history() {
+    let flow = gitlab().ensure_orphan_branch("state", &two()).unwrap();
+    let answers = [
+        (404, ""),
+        (200, r#"{"empty_repo":true}"#),
+        (201, r#"{"id":"c1"}"#),
+    ];
+    let (sent, found) = asked(flow, &answers);
+    assert_eq!(
+        sent,
+        [
+            "GET https://gitlab.com/api/v4/projects/a%2Fb/repository/branches/state",
+            "GET https://gitlab.com/api/v4/projects/a%2Fb",
+            "POST https://gitlab.com/api/v4/projects/a%2Fb/repository/commits",
+        ]
+    );
+    let found = found.unwrap();
+    assert_eq!(found.name(), "made");
+    assert_eq!(
+        found,
+        Ensured::Made(Committed {
+            commit: "c1".to_owned()
+        })
+    );
+}
+
+/// Another flow's branch, made between this one's read and its make, is
+/// taken where the second read finds it, and is refused as the make was
+/// where it does not.
+#[test]
+fn a_make_refused_as_another_s_is_the_branch_there_where_it_is_read() {
+    let ladder = [
+        (404, ""),
+        (201, r#"{"sha":"b1"}"#),
+        (201, r#"{"sha":"b2"}"#),
+        (201, r#"{"sha":"t1"}"#),
+        (201, r#"{"sha":"c1"}"#),
+        (422, r#"{"message":"Reference already exists"}"#),
+    ];
+    let raced = |last: (u16, &'static str)| {
+        let flow = github().ensure_orphan_branch("state", &two()).unwrap();
+        let answers: Vec<(u16, &str)> = ladder.iter().copied().chain([last]).collect();
+        asked(flow, &answers)
+    };
+    let (sent, found) = raced((200, THERE));
+    assert_eq!(sent.len(), 7);
+    assert_eq!(
+        sent[6],
+        "GET https://api.github.com/repos/a/b/branches/state"
+    );
+    assert_eq!(found.unwrap().name(), "there");
+    let refused = raced((404, "")).1.unwrap_err();
+    assert_eq!(refused.reason(), Kind::Conflict);
+    let said = refused
+        .said()
+        .map(lunarlight_secret::withheld::Quoted::as_str);
+    assert_eq!(said, Some("Reference already exists"));
+    let flow = forgejo().ensure_orphan_branch("state", &two()).unwrap();
+    let held = r#"{"empty":false}"#;
+    let (sent, found) = asked(flow, &[(404, ""), (200, held), (200, LAB_THERE)]);
+    assert_eq!(sent.len(), 3);
+    assert_eq!(found.unwrap().name(), "there");
+    let flow = forgejo().ensure_orphan_branch("state", &two()).unwrap();
+    let refused = asked(flow, &[(404, ""), (200, held), (404, "")])
+        .1
+        .unwrap_err();
+    assert_eq!(refused.reason(), Kind::Unsupported);
+}
+
+/// A refusal that says nothing of another's branch is the flow's own, and
+/// the branch is not read again.
+#[test]
+fn any_other_refusal_ends_the_flow() {
+    let flow = gitlab().ensure_orphan_branch("state", &two()).unwrap();
+    let (sent, found) = asked(flow, &[(404, ""), (403, "")]);
+    assert_eq!(sent.len(), 2);
+    assert_eq!(found.unwrap_err().reason(), Kind::Forbidden);
+    let flow = gitlab().ensure_orphan_branch("state", &two()).unwrap();
+    let (_, found) = asked(flow, &[(403, "")]);
+    assert_eq!(found.unwrap_err().reason(), Kind::Forbidden);
+    let flow = gitlab().ensure_orphan_branch("state", &two()).unwrap();
+    let held = r#"{"empty_repo":false}"#;
+    let (_, found) = asked(flow, &[(404, ""), (200, held), (500, "")]);
+    assert_eq!(found.unwrap_err().reason(), Kind::Answered);
+    for name in ["..", "a..b"] {
+        let refused = github().ensure_orphan_branch(name, &two()).unwrap_err();
+        assert_eq!(refused.reason(), Kind::BadName, "{name:?}");
+    }
+    let replacing = Change::new("m").update("a", "1", Revision::new("r"));
+    let refused = github()
+        .ensure_orphan_branch("state", &replacing)
+        .unwrap_err();
+    assert_eq!(refused.reason(), Kind::Conflict);
+}
+
+#[test]
+fn an_ensuring_started_again_reads_the_branch_first() {
+    let mut flow = forgejo().ensure_orphan_branch("state", &two()).unwrap();
+    let read = shown(&flow.start());
+    let _ = flow.answer(response(404, &[], "")).unwrap();
+    assert_eq!(shown(&flow.start()), read);
+    let Step::Done(found) = flow.answer(response(200, &[], LAB_THERE)).unwrap() else {
+        panic!("the branch is read");
+    };
+    assert_eq!(found.name(), "there");
+}

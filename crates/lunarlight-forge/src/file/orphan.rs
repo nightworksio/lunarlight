@@ -18,6 +18,10 @@
 //! is: GitLab's project by `empty_repo`
 //! (<https://docs.gitlab.com/api/projects/>) and Forgejo's repository by
 //! `empty`.
+//!
+//! A caller that makes its branch on its first write ensures it: the branch
+//! is read, and made where it is not, a make refused as another's taken
+//! for the branch there where a second read finds it.
 
 use lunarlight_http::{Flow, Request, Response, Step, status};
 use serde::Deserialize;
@@ -25,9 +29,10 @@ use serde::Deserialize;
 use super::{Change, Changed, Committed, Ladder, checked_change, committed};
 use crate::answer::{checked, json, written};
 use crate::api::Forge;
-use crate::branch::branch_name;
+use crate::branch::{Branch, branch_name};
 use crate::error::{Error, Kind};
 use crate::repository::Repository;
+use crate::single::Get;
 
 /// A repository, as Forgejo describes one: whether it holds no commit.
 #[derive(Deserialize)]
@@ -152,6 +157,104 @@ impl Flow for Orphaning {
     }
 }
 
+/// What [`Ensuring`] came to: the branch, where it was there, or the first
+/// commit of the branch the flow made.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Ensured {
+    /// The branch was there: before the flow asked, or made by another
+    /// between the flow's read of it and its own make.
+    There(Branch),
+    /// The flow made the branch, with this first commit.
+    Made(Committed),
+}
+
+impl Ensured {
+    /// What was done, as each language writes it: `there` or `made`.
+    #[must_use]
+    pub const fn name(&self) -> &'static str {
+        match self {
+            Self::There(_) => "there",
+            Self::Made(_) => "made",
+        }
+    }
+}
+
+/// Where a branch ensured stands.
+#[derive(Debug)]
+enum Ensure {
+    /// The branch is read, to know it is there.
+    Read,
+    /// It was not, and it is made.
+    Make,
+    /// Its make was refused as one another may have made first, which is
+    /// what the flow refuses with where the branch is not read there
+    /// either.
+    Again(Error),
+}
+
+/// The flow that makes sure a branch with no history is there: it reads
+/// the branch, and makes it as [`Orphaning`] does where it is not, for a
+/// caller that keeps what it writes on a branch of its own and makes the
+/// branch on its first write.
+///
+/// Of two flows that make one branch, one alone makes it, and the other is
+/// refused: GitHub refuses its reference as a [`Kind::Conflict`], and GitLab
+/// and Forgejo, which make a branch with no history only in a repository
+/// that holds no commit, refuse it as [`Kind::Unsupported`] once the
+/// other's first commit is there, or as a conflict where it writes a file
+/// the other made. Either is taken for the branch there where a second read
+/// of it finds it.
+#[derive(Debug)]
+pub struct Ensuring {
+    read: Get<Branch>,
+    make: Orphaning,
+    stage: Ensure,
+}
+
+impl Flow for Ensuring {
+    type Output = Ensured;
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        self.stage = Ensure::Read;
+        self.read.start()
+    }
+
+    /// # Errors
+    ///
+    /// As [`Orphaning`] is refused, but for a [`Kind::Conflict`] or a
+    /// [`Kind::Unsupported`] where a second read finds the branch there.
+    /// GitHub may answer a read of a branch just made as though it were not
+    /// there, so a conflict refused there may pass once the branch is read.
+    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+        match std::mem::replace(&mut self.stage, Ensure::Read) {
+            Ensure::Read => {
+                if let Some(branch) = self.read.found(&response)? {
+                    return Ok(Step::Done(Ensured::There(branch)));
+                }
+                self.stage = Ensure::Make;
+                Ok(Step::Send(self.make.start()))
+            }
+            Ensure::Make => match self.make.answer(response) {
+                Ok(Step::Send(request)) => {
+                    self.stage = Ensure::Make;
+                    Ok(Step::Send(request))
+                }
+                Ok(Step::Done(committed)) => Ok(Step::Done(Ensured::Made(committed))),
+                Err(error) if matches!(error.reason(), Kind::Conflict | Kind::Unsupported) => {
+                    self.stage = Ensure::Again(error);
+                    Ok(Step::Send(self.read.start()))
+                }
+                Err(error) => Err(error),
+            },
+            Ensure::Again(refused) => match self.read.found(&response)? {
+                Some(branch) => Ok(Step::Done(Ensured::There(branch))),
+                None => Err(refused),
+            },
+        }
+    }
+}
+
 impl Repository {
     /// The flow that makes the branch `name` with no history, its first
     /// commit `change`, each of whose files is made where none is: for a
@@ -191,6 +294,22 @@ impl Repository {
             branch: name.to_owned(),
             change: change.clone(),
             stage: Stage::Read,
+        })
+    }
+
+    /// The flow that makes sure the branch `name` is there: it reads it,
+    /// and where it is not, makes it with no history, its first commit
+    /// `change`, as [`create_orphan_branch`](Self::create_orphan_branch)
+    /// makes one.
+    ///
+    /// # Errors
+    ///
+    /// As [`create_orphan_branch`](Self::create_orphan_branch) is refused.
+    pub fn ensure_orphan_branch(&self, name: &str, change: &Change) -> Result<Ensuring, Error> {
+        Ok(Ensuring {
+            make: self.create_orphan_branch(name, change)?,
+            read: self.branch(name)?,
+            stage: Ensure::Read,
         })
     }
 }

@@ -106,7 +106,8 @@
 //! - `commit_files` `{ "branch", "message", "files" }`, each file `{
 //!   "create" }`, `{ "update", "revision" }` or `{ "delete", "revision" }`
 //!   with its path, and what it holds as `content`, a text, or `base64`;
-//!   `create_orphan_branch` the same, its `branch` the one it makes.
+//!   `create_orphan_branch` and `ensure_orphan_branch` the same, its
+//!   `branch` the one it makes.
 //! - `checks`: a commit's sha; `required_checks`: a branch's name;
 //!   `keep_comment` `{ "issue" }` or `{ "pull" }` with its number, and `{
 //!   "by", "marker", "body" }`, `by` the login of its author.
@@ -152,7 +153,8 @@
 //! - a comment: `{ "id", "body", "author", "url", "created" }`;
 //! - a file: `{ "path", "sha", "revision", "base64" }`, its bytes as
 //!   base64; a commit a change made: `{ "commit" }`; a branch: `{ "name",
-//!   "sha", "protected" }`; an entry of a tree, among the `found` of
+//!   "sha", "protected" }`; a branch ensured: `{ "there" }`, the branch,
+//!   or `{ "made" }`, the commit it was made with; an entry of a tree, among the `found` of
 //!   `pages/…`: `{ "path", "sha", "kind" }`; a check, there too: `{
 //!   "name", "kind", "state", "said", "url", "description",
 //!   "allowed_to_fail" }`; what a branch requires: `{ "checks", "pipeline"

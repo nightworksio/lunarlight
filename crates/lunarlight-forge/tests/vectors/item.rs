@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use lunarlight_encoding::encode_base64;
 use lunarlight_forge::{
-    Account, Branch, Check, Comment, Commit, Committed, Entry, File, Issue, Kept, Person,
+    Account, Branch, Check, Comment, Commit, Committed, Ensured, Entry, File, Issue, Kept, Person,
     PullRequest, Release, Required,
 };
 use serde_json::{Value as Json, json};
@@ -21,6 +21,13 @@ pub(crate) fn committed(committed: &Committed) -> Json {
 
 pub(crate) fn branch(branch: &Branch) -> Json {
     json!({ "name": branch.name(), "sha": branch.sha(), "protected": branch.protected() })
+}
+
+pub(crate) fn ensured(ensured: &Ensured) -> Json {
+    match ensured {
+        Ensured::There(there) => json!({ "there": branch(there) }),
+        Ensured::Made(made) => json!({ "made": committed(made) }),
+    }
 }
 
 pub(crate) fn check(check: &Check) -> Json {

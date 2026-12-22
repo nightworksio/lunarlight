@@ -33,7 +33,7 @@ mod orphan;
 pub(crate) use ladder::moved;
 use ladder::{Head, Ladder};
 
-pub use orphan::Orphaning;
+pub use orphan::{Ensured, Ensuring, Orphaning};
 
 /// The most bytes of a file's path read: as long a path as git and the
 /// file systems it checks out to take.

@@ -22,7 +22,8 @@ use serde_json::{Value as Json, json};
 
 use crate::app::{Installing, Minting, app_flow};
 use crate::item::{
-    branch, check, comment, commit, committed, entry, file, issue, kept, pull, release, required,
+    branch, check, comment, commit, committed, ensured, entry, file, issue, kept, pull, release,
+    required,
 };
 use crate::rest::{Alerted, Deployed, Holding, Owned, Queued, Valued, rest_flow};
 
@@ -197,6 +198,7 @@ pub(crate) enum Call {
     File(Placed),
     CommitFiles(Changing),
     CreateOrphanBranch(Changing),
+    EnsureOrphanBranch(Changing),
     Branch(String),
     CreateBranch(Branching),
     DeleteBranch(String),
@@ -524,6 +526,10 @@ pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Made, Error> {
         Call::CreateOrphanBranch(changing) => made(
             repository.create_orphan_branch(&changing.branch, &changing.change())?,
             committed,
+        ),
+        Call::EnsureOrphanBranch(changing) => made(
+            repository.ensure_orphan_branch(&changing.branch, &changing.change())?,
+            ensured,
         ),
         Call::Branch(name) => got(repository.branch(&name)?, branch),
         Call::CreateBranch(branching) => made(
