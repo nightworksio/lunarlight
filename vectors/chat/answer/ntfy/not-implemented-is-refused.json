@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "answer/ntfy/not-implemented-is-refused",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42"
+    },
+    "status": 501,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "error": "refused",
+    "status": 501
+  }
+}
