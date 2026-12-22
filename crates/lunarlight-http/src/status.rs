@@ -20,6 +20,9 @@ pub const NOT_MODIFIED: u16 = 304;
 pub const BAD_REQUEST: u16 = 400;
 /// The request carries no credential the server takes.
 pub const UNAUTHORIZED: u16 = 401;
+/// The account has spent what it may: RFC 9110 keeps the status for later,
+/// and services answer a spent budget with it, as its name says.
+pub const PAYMENT_REQUIRED: u16 = 402;
 /// The credential may not do what the request asks.
 pub const FORBIDDEN: u16 = 403;
 /// What the request names does not exist.

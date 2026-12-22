@@ -167,6 +167,16 @@
       "other_part"
     ]
   },
+  "REFUSALS": [
+    "unauthorized",
+    "quota",
+    "rate_limited",
+    "overloaded",
+    "too_large",
+    "gone",
+    "server_error",
+    "rejected"
+  ],
   "REQUEST": {
     "MOST": 33554432
   },

@@ -48,6 +48,9 @@
 //!   take back to the caller to refuse in its own words.
 //!   [`http_date`] reads the dates, and [`mail_date`] a date as RFC 5322
 //!   writes it, as mail and RSS do, for every component that reads one.
+//! - The [`Refusal`] a response that is no success is, by its status and
+//!   headers alone: what a client of a service falls back on where the
+//!   service's own words name no kind it knows.
 //! - The [`Challenge`]s a response asks for a credential with, in its
 //!   `WWW-Authenticate`.
 //! - The [`Authorization`] a request carries, read as a service reads it:
@@ -196,6 +199,7 @@ pub mod proxy;
 pub mod range;
 mod ratelimit;
 pub mod reference;
+mod refusal;
 mod request;
 mod response;
 pub mod session;
@@ -236,6 +240,7 @@ pub use percent::{Kept, PercentError, PercentKind};
 pub use poll::{After, Cursor, Polled, ReadBack, Stamped, Validators};
 pub use port::{Boxed, DynHttp, Http};
 pub use range::{ByteRange, ByteRangeError, ByteRanges, ContentRange, PartError};
+pub use refusal::Refusal;
 pub use request::{Request, WithBody};
 pub use response::Response;
 pub use session::{Session, SessionError, SessionKind, Signed};
