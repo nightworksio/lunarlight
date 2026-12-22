@@ -176,7 +176,8 @@ one that speaks to GitHub, GitLab and Forgejo in
   `vectors/mail/vendors/message-id/`.
 - `vendors::InTurn` sends a message through a list of providers in turn,
   sans-IO: each step hands out the request for the next provider that can
-  carry the message and takes its answer, or how far it got unanswered.
+  carry the message and takes its answer, or the client's `HttpError`
+  where nothing answered, which the refusal keeps (`unanswered_by`).
   A provider is passed over where it refuses for a reason another may not
   share (`Error::elsewhere`): its bounds, its rules, its key, its rate or
   its state, and where it leaves the request unanswered, a broken or
