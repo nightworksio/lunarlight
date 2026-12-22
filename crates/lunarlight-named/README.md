@@ -48,6 +48,10 @@ A name nobody knows is refused best with the name that was meant:
 `nearest` finds it among any known names, within a `Budget` of
 edits, and `Set::nearest` among a set's.
 
+`within` is the count under them: the edits between two texts
+already split into characters, where they are at most a bound, in work
+that grows with the bound and not with the square of the length.
+
 A budget and a distance are counted in characters, Unicode scalar
 values, never in bytes; only ASCII's letters are compared without their
 case; and of two names equally near, one the misspelt name is the start

@@ -230,3 +230,49 @@ fn a_long_name_far_from_every_known_one_is_answered_without_counting_it() {
     let long = "a".repeat(1 << 20);
     assert_eq!(near(&long, &["a", "b"]), None);
 }
+
+#[test]
+fn a_count_within_a_small_bound_takes_no_more_than_its_band() {
+    // The whole table of two texts this long is ten billion cells; the
+    // cells near its diagonal are a few hundred thousand.
+    let long: Vec<char> = "ab".repeat(50_000).chars().collect();
+    let mut changed = long.clone();
+    if let Some(letter) = changed.get_mut(70_000) {
+        *letter = 'c';
+    }
+    changed.push('d');
+    assert_eq!(within(&long, &changed, 2), Some(2));
+    assert_eq!(within(&long, &changed, 1), None);
+}
+
+// Each of these would count some billions of cells, which no test waits for.
+#[test]
+fn two_texts_whose_lengths_alone_are_too_far_apart_are_answered_uncounted() {
+    let one = vec!['a'; 1 << 20];
+    let other = vec!['a'; (1 << 20) + 2001];
+    assert_eq!(within(&one, &other, 2000), None);
+}
+
+/// `length` letters of `a` and `b`, each as a generator of random numbers
+/// from `seed` picks it, so that two such are as far apart compared as
+/// they are with each letter taken for the other.
+fn coin_tosses(seed: u64, length: usize) -> Vec<char> {
+    std::iter::successors(Some(seed), |state| {
+        Some(
+            state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407),
+        )
+    })
+    .skip(1)
+    .take(length)
+    .map(|state| if state >> 63 == 0 { 'a' } else { 'b' })
+    .collect()
+}
+
+#[test]
+fn a_count_stops_at_the_first_row_whose_every_cell_is_past_the_bound() {
+    let one = coin_tosses(1, 1 << 20);
+    let other = coin_tosses(2, 1 << 20);
+    assert_eq!(within(&one, &other, 1 << 11), None);
+}

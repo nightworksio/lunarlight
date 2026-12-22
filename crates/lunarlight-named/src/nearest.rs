@@ -113,22 +113,17 @@ pub fn nearest<'k>(
     known: impl IntoIterator<Item = &'k str>,
     budget: Budget,
 ) -> Option<&'k str> {
-    let length = name.chars().count();
-    let mut most = budget.allowed(length);
-    let mut asked: Option<Vec<char>> = None;
+    let asked = folded(name);
+    let mut most = budget.allowed(asked.len());
     // The name found, how many edits it is from `name`, and whether `name`
     // is the start of it.
     let mut found: Option<(&'k str, usize, bool)> = None;
     for candidate in known {
-        if length.abs_diff(candidate.chars().count()) > most {
-            continue;
-        }
-        let asked = asked.get_or_insert_with(|| folded(name));
         let letters = folded(candidate);
-        let Some(edits) = within(asked, &letters, most) else {
+        let Some(edits) = within(&asked, &letters, most) else {
             continue;
         };
-        let begun = letters.starts_with(asked);
+        let begun = letters.starts_with(&asked);
         // Of names equally near, one `name` begins wins over one it does
         // not, as `KiB` over `kB` for `Ki`.
         if found.is_some_and(|(_, before, began)| edits == before && (began || !begun)) {
@@ -154,27 +149,48 @@ fn folded(name: &str) -> Vec<char> {
         .collect()
 }
 
-/// The Levenshtein distance between `one` and `other`, where it is at most
-/// `most`.
-fn within(one: &[char], other: &[char], most: usize) -> Option<usize> {
+/// How many characters must be inserted, removed or replaced to make `one`
+/// into `other`, where that is at most `most`, or none where it is more:
+/// [`edits`] within a bound, over characters already split, so that a name
+/// compared with many is split once. Case counts.
+///
+/// Only the cells of the table that are `most` or fewer from its diagonal
+/// are counted, since no way through another stays within the bound, and a
+/// count stops once every way on is over it. The work is in proportion to
+/// the shorter's length times `most`, and two whose lengths alone differ by
+/// more are answered at once.
+#[must_use]
+pub fn within(one: &[char], other: &[char], most: usize) -> Option<usize> {
+    if one.len().abs_diff(other.len()) > most {
+        return None;
+    }
     // One row of the table, overwritten in place: before a cell is written
-    // it holds the value above it. A cell is at most the longer's length,
-    // so no sum of one passes `usize::MAX`.
+    // it holds the value above it. A cell further from the diagonal than
+    // `most` is never counted, and one that is read holds more than `most`,
+    // which is all that is asked of it: the first column's `here` is more
+    // where the band is past it, and a cell right of the band holds its
+    // column. A cell is at most the longer's length, so no sum of one
+    // passes `usize::MAX`.
     let mut row: Vec<usize> = (0..=other.len()).collect();
-    for (at, left) in one.iter().enumerate() {
-        let mut diagonal = at;
-        let mut before = at.saturating_add(1);
-        let mut least = before;
-        if let Some(first) = row.first_mut() {
-            *first = before;
+    for (above, left) in one.iter().enumerate() {
+        let here = above.saturating_add(1);
+        let start = here.saturating_sub(most);
+        let end = here.saturating_add(most).min(other.len());
+        let first = start.max(1);
+        let mut diagonal = row.get(first.saturating_sub(1)).copied().unwrap_or(here);
+        let mut before = here;
+        if let Some(cell) = row.first_mut() {
+            *cell = here;
         }
-        for (right, cell) in other.iter().zip(row.iter_mut().skip(1)) {
-            let above = *cell;
+        let mut least = before;
+        let rights = other.get(first.saturating_sub(1)..end).unwrap_or_default();
+        let cells = row.get_mut(first..).unwrap_or_default();
+        for (right, cell) in rights.iter().zip(cells) {
             let value = diagonal
                 .saturating_add(usize::from(left != right))
                 .min(before.saturating_add(1))
-                .min(above.saturating_add(1));
-            diagonal = above;
+                .min(cell.saturating_add(1));
+            diagonal = *cell;
             before = value;
             *cell = value;
             least = least.min(value);
