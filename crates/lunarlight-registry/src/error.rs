@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{Answered, Credential, HttpError, TooLong, UnansweredKind};
+use lunarlight_http::{Credential, HttpError, ServiceAnswer, TooLong, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 /// What went wrong.
@@ -134,7 +134,7 @@ pub struct Error {
     /// What the registry answered, or why nothing did: the status, the wait,
     /// what it said, the limit an answer too long was read within and the
     /// client's account, as every client of a service holds them.
-    answered: Answered,
+    answered: ServiceAnswer,
     origin: Option<String>,
 }
 
@@ -143,7 +143,7 @@ impl Error {
     pub(crate) const fn new(kind: Kind) -> Self {
         Self {
             kind,
-            answered: Answered::NONE,
+            answered: ServiceAnswer::NONE,
             origin: None,
         }
     }
@@ -152,7 +152,7 @@ impl Error {
     /// `said` where it said anything.
     pub(crate) fn answered(kind: Kind, status: u16, said: Option<Quoted>) -> Self {
         Self {
-            answered: Answered::of(status).saying(said),
+            answered: ServiceAnswer::of(status).saying(said),
             ..Self::new(kind)
         }
     }
@@ -178,7 +178,7 @@ impl Error {
     pub fn unanswered(error: HttpError) -> Self {
         let kind = Kind::Unanswered(error.unanswered());
         Self {
-            answered: Answered::unanswered(error),
+            answered: ServiceAnswer::unanswered(error),
             ..Self::new(kind)
         }
     }
