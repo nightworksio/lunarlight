@@ -22,7 +22,9 @@
 //!   [`Peer`] its host names, and holds no other route.
 //! - `GET /staff`, `desk`, and `GET /staff/{name}`, the `name` the path
 //!   names: the routes of a group, behind its guard, which hides them,
-//!   `404`, from a request that carries no `x-staff`.
+//!   `404`, from a request that carries no `x-staff`. The group's
+//!   middleware answers one that carries `x-leave` with `409` and `on
+//!   leave`, once the guard let it past.
 //!
 //! Its middleware answers a request that carries `x-closed` with `410`
 //! and `closed`, in its handler's place.
@@ -43,7 +45,7 @@ use lunarlight_store::{Kv, Limit, Limiter, Rate};
 
 use crate::{
     Answer, Answered, App, Before, Body, Cors, Fails, Group, Limits, Path, Peer, RateLimits,
-    Refusal, RouteError,
+    Refusal, RouteError, before_fn,
 };
 
 /// The most bytes of a body it reads.
@@ -89,9 +91,22 @@ where
         .post("/echo", echo)?
         .get("/peer", peer)?
         .get("/limited", counted)?
-        .group(Group::new("/staff").guard(staff), |staff| {
-            staff.get("", desk)?.get("/{name}", member)
-        })
+        .group(
+            Group::new("/staff")
+                .guard(staff)
+                .before(before_fn(on_leave)),
+            |staff| staff.get("", desk)?.get("/{name}", member),
+        )
+}
+
+/// The middleware of the group `/staff`: a request that carries `x-leave`
+/// is answered `409` in its handler's place.
+fn on_leave(request: &mut Parts) -> Result<(), Answered> {
+    if request.headers.contains_key("x-leave") {
+        Err((StatusCode::CONFLICT, "on leave").answer())
+    } else {
+        Ok(())
+    }
 }
 
 /// The application's middleware: a request that carries `x-closed` is
