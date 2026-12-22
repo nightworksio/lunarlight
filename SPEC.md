@@ -866,9 +866,12 @@ binding, package, vector and tool lives.
   syntax, each placeholder read back alone from its own bytes, and
   compared), `locale_read` over
   every reader of `locale` and a name in any spelling read by the system
-  told, two of `http` (`http_challenge` over
-  `WWW-Authenticate`, and `http_host`, any text held to the host-name
-  grammar and to the special-use names it ends in), two of `yaml` (`yaml_read` within its bounds however its
+  told, three of `http` (`http_challenge` over
+  `WWW-Authenticate`, `http_host`, any text held to the host-name
+  grammar and to the special-use names it ends in, and `http_fields`, a
+  cookie and a jar, a `Link`, a structured field, a range, a media type,
+  a path template, a form, an escape and a reference, each within its
+  bounds and what its writer writes read back as itself), two of `yaml` (`yaml_read` within its bounds however its
   aliases multiply, and `yaml_edit`, every `set` and `put` read again
   holding what it wrote with every other value as it was),
   `glob_match` against a matcher worked out from the definition, and what

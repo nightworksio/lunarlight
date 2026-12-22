@@ -727,3 +727,14 @@ path = "fuzz_targets/jsonld_read.rs"
 test = false
 doc = false
 bench = false
+
+# The readers of `http` that take a field or a part of a URL a stranger
+# wrote: a cookie and a jar, a `Link`, a structured field, a range, a media
+# type, a path template, a form, an escape and a reference, each within its
+# bounds and what its writer writes read back as itself.
+[[bin]]
+name = "http_fields"
+path = "fuzz_targets/http_fields.rs"
+test = false
+doc = false
+bench = false
