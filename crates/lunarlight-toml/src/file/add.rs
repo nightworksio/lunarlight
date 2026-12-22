@@ -4,7 +4,6 @@
 
 use super::Toml;
 use crate::document::How;
-use crate::lined::line_end;
 use crate::value::{Value, dotted};
 
 impl Toml {
@@ -60,7 +59,7 @@ impl Toml {
                     .saturating_sub(from.trim_start_matches([' ', '\t']).len());
                 self.slice(line.start..line.start.saturating_add(width))
             });
-        let end = line_end(&self.text);
+        let end = self.line_end();
         let ended = self.ended(at);
         Some(self.spliced(at..at, &format!("{ended}{indent}{key} = {written}{end}")))
     }
@@ -76,7 +75,7 @@ impl Toml {
         let (key, within) = rest.split_last()?;
         let mut keys = self.document.header_path(table);
         keys.extend(within.iter().map(|step| (*step).to_owned()));
-        let end = line_end(&self.text);
+        let end = self.line_end();
         let header = dotted(&keys);
         let key = dotted(&[*key]);
         Some(self.headed(
@@ -106,7 +105,7 @@ impl Toml {
         value: &Value,
     ) -> String {
         let mut written = String::new();
-        value.sections(keys, line_end(&self.text), &mut written);
+        value.sections(keys, self.line_end(), &mut written);
         self.headed(at, &written)
     }
 
@@ -114,7 +113,7 @@ impl Toml {
     /// after a blank line, and after a line end where the line before has
     /// none.
     pub(super) fn headed(&self, at: usize, sections: &str) -> String {
-        let end = line_end(&self.text);
+        let end = self.line_end();
         let ended = self.ended(at);
         let before = self.slice(..at);
         let blank =
@@ -141,7 +140,7 @@ impl Toml {
         if before.is_empty() || before.ends_with('\n') {
             ""
         } else {
-            line_end(&self.text)
+            self.line_end()
         }
     }
 }

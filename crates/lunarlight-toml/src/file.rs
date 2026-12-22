@@ -3,10 +3,12 @@
 use std::fmt;
 use std::ops::Range;
 
+use lunarlight_lines::{Ends, first_end, without};
+
 use super::Reason;
 use super::document::{self, Document, How, Node, Refusal, Scalar, Shape, Walk};
 use super::value::{Value, dotted};
-use crate::lined::{bounded, line_end, taken};
+use crate::lined::bounded;
 use crate::{Error, Kind, Limits};
 
 mod add;
@@ -132,6 +134,14 @@ impl Toml {
     #[must_use]
     pub fn original(&self) -> &str {
         &self.original
+    }
+
+    /// The line end a line added to the file is written with: that of its
+    /// first line, and `\n` for a file of one line.
+    fn line_end(&self) -> &'static str {
+        first_end(&self.text, Ends::Newline)
+            .unwrap_or_default()
+            .text()
     }
 
     /// The value at `path`, where the file holds one this crate reads
@@ -334,7 +344,7 @@ impl Toml {
                 }
             }
             How::Implicit => {
-                let end = line_end(&self.text);
+                let end = self.line_end();
                 let opened = dotted(&self.document.header_path(table));
                 let line = dotted(&[key]);
                 self.line_before(at, &format!("[{opened}]{end}{line} = {written}{end}"))
@@ -358,7 +368,7 @@ impl Toml {
             .len()
             .saturating_sub(from.trim_start_matches([' ', '\t']).len());
         let indent = self.slice(start..start.saturating_add(width));
-        let end = line_end(&self.text);
+        let end = self.line_end();
         self.spliced(start..start, &format!("{indent}{line}{end}"))
     }
 
@@ -462,7 +472,7 @@ impl Toml {
             return Ok(());
         }
         let members = self.document.members(table);
-        let text = taken(&self.text, self.document.removal(&members));
+        let text = without(&self.text, Ends::Newline, self.document.removal(&members));
         // What is left is shorter and has fewer lines, so it reads within
         // the limits the file was read within.
         self.made(&text)
@@ -556,7 +566,7 @@ impl Toml {
         if self.braced(node) {
             return Err(self.refusal(Kind::Mismatch, node, &steps));
         }
-        let end = line_end(&self.text);
+        let end = self.line_end();
         let lines: Vec<String> = comment
             .split('\n')
             .map(|line| {
@@ -663,7 +673,7 @@ impl Toml {
             .len()
             .saturating_sub(from.trim_start_matches([' ', '\t']).len());
         let indent = self.slice(start..start.saturating_add(width));
-        let end = line_end(&self.text);
+        let end = self.line_end();
         // Where the last item's line holds nothing after it but a `,` and a
         // comment, the new item is a line of its own after that line, and
         // the comment stays with the item it is about. A `,` after the last
@@ -807,7 +817,7 @@ impl Toml {
 
     /// Takes out the node `node`, as [`remove`](Self::remove) says.
     fn cut(&mut self, node: usize) -> Result<(), Error> {
-        let text = taken(&self.text, self.document.removal(&[node]));
+        let text = without(&self.text, Ends::Newline, self.document.removal(&[node]));
         // What is left is shorter and has fewer lines, so it reads within
         // the limits the file was read within.
         self.made(&text)
