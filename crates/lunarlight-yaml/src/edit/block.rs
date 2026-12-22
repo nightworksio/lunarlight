@@ -3,8 +3,8 @@
 //!
 //! An author who wrote a value as a block, a `|` or a `>` and its lines
 //! below it, chose to read it as lines, so a new text is written the same
-//! way: at the column the block's lines stood at, with its line ends, and
-//! with the comment after its mark where it has one.
+//! way: at the column the block's lines stood at, with the line end that
+//! follows it, and with the comment after its mark where it has one.
 //!
 //! The chomping indicator is the one that says how the new text ends: `-`
 //! for no line end, none for one, `+` for more. The indentation indicator
@@ -117,7 +117,7 @@ pub(super) fn written(
             "+"
         }
     };
-    let ending = line_end(text);
+    let ending = ending_at(text, end);
     let mut written = String::from(mark.character());
     if let Some(indent) = indent {
         written.push_str(&indent.to_string());
@@ -149,6 +149,23 @@ pub(super) fn written(
         written.push_str(ending);
     }
     Some((end, written))
+}
+
+/// The line end at `end`, which follows the block's last line, or the
+/// text's own where none follows. The block's line ends are of its kind,
+/// so the last of them meets it as two: a `\r` written before a `\n`
+/// would read as one line end with it, and lose a line the text keeps.
+fn ending_at(text: &str, end: usize) -> &'static str {
+    let rest = text.get(end..).unwrap_or_default();
+    if rest.starts_with("\r\n") {
+        "\r\n"
+    } else if rest.starts_with('\r') {
+        "\r"
+    } else if rest.starts_with('\n') {
+        "\n"
+    } else {
+        line_end(text)
+    }
 }
 
 /// The lines a folded block reads `body` from, which ends in no line end:

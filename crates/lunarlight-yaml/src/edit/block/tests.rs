@@ -259,3 +259,26 @@ fn a_text_of_any_lines_reads_back_from_its_block() {
 fn a_tab_after_the_margin_is_part_of_a_line() {
     assert_eq!(written("a: |\n  x\n", "a", "\ty\n"), "a: |2\n  \ty\n");
 }
+
+#[test]
+fn the_line_ends_are_those_that_follow_the_block() {
+    // The text's first line ends in a lone `\r`, and the block's in `\n`:
+    // a `\r` written last would read as one line end with that `\n`.
+    assert_eq!(written("\r  <: |\n", "<", "x\n\n"), "\r  <: |+\n    x\n\n");
+    assert_eq!(
+        written("\r  <: |\n", "<", "\n x\ty\n\nz\nw\n\n"),
+        "\r  <: |2+\n\n     x\ty\n\n    z\n    w\n\n"
+    );
+    assert_eq!(
+        written("a: |\r  x\r\nb: 1\n", "a", "y\n\n"),
+        "a: |+\r\n  y\r\n\r\nb: 1\n"
+    );
+    assert_eq!(
+        written("a: |\n  x\rb: 1\n", "a", "y\n\n"),
+        "a: |+\r  y\r\rb: 1\n"
+    );
+    assert_eq!(
+        written("a: 1\r\nb: |\n  x", "b", "y\n\n"),
+        "a: 1\r\nb: |+\r\n  y\r\n\r\n"
+    );
+}
