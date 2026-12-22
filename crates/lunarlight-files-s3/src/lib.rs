@@ -43,7 +43,8 @@
 //! - A removal is a `HEAD` and a `DELETE`.
 //! - A file made only where none is is a write's `HEAD`s and a `PUT` with
 //!   `If-None-Match: *`, which S3 answers `412` where an object is there:
-//!   S3 decides in the one request.
+//!   S3 decides in the one request. A directory made is its marker, put
+//!   the same way.
 //! - Whether something stands at a path, and when it was last changed, is
 //!   a `HEAD` of the object and of its marker, the time its
 //!   `Last-Modified`.
