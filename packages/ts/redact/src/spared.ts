@@ -68,7 +68,7 @@ export function withScheme(text: Uint8Array, [start]: Range): number {
     }
     // A scheme is a word of its own: `9Bearer`, as `XBearer`, is none.
     const isAlone = !isDigit(text[word - 1]);
-    const scheme = lower(String.fromCharCode(...text.subarray(word, spaced)));
+    const scheme = lower(String.fromCodePoint(...text.subarray(word, spaced)));
     return isAlone && ONE_WORD.includes(scheme) ? word : start;
 }
 
