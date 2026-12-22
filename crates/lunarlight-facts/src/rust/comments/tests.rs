@@ -107,6 +107,9 @@ fn what_is_never_closed_runs_to_the_end() {
         // A word with the byte 0x80 in a character of it is read whole, so
         // the `r` it ends with opens no raw string.
         "\u{100}r\"\\\" // c",
+        // A number is read whole with the suffix it ends with, so its `r`
+        // opens none either.
+        "1r\"\\\" // c",
     ] {
         assert_eq!(found(source), [], "{source:?}");
     }

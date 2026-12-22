@@ -38,8 +38,9 @@ pub(super) fn comments(source: &str) -> Vec<Found> {
             }
             (b'"', _) => string_end(bytes, at.saturating_add(1)),
             (b'\'', _) => character_end(bytes, at),
-            (byte, _) if byte == b'_' || byte.is_ascii_alphabetic() => word_end(bytes, at),
-            _ => at.saturating_add(1),
+            // Any other byte is of a word, or of none: the word at it then
+            // ends where it starts.
+            _ => word_end(bytes, at),
         };
         // The walk steps past `at` whatever an arm answers, so it ends.
         at = end.max(at.saturating_add(1));
@@ -173,16 +174,25 @@ fn character_end(bytes: &[u8], at: usize) -> usize {
     }
 }
 
+/// Whether `byte` is of a word: a letter, a digit, `_`, or a byte of a
+/// character past ASCII, which a name may hold. A word opens at any of
+/// them, as the suffix of a number is of its word too, and so does not
+/// open a raw string: `1r"…"` is a number and a string.
+const fn in_word(byte: u8) -> bool {
+    byte == b'_' || byte.is_ascii_alphanumeric() || byte >= 0x80
+}
+
 /// The byte after the word at `at`, and after the raw string it opens where
-/// it is a raw string's prefix: `r#"…"#`, `br"…"`. A word whole, so that an
-/// `r` at its end opens nothing. The quote after any other word, as after
+/// it is a raw string's prefix: `r#"…"#`, `br"…"`. It is `at` where the byte
+/// there is of no word. A word whole, so that an `r` at its end opens
+/// nothing. The quote after any other word, as after
 /// the `b` of `b"…"` and `b'…'`, is the walk's to read.
 fn word_end(bytes: &[u8], at: usize) -> usize {
     let length = bytes
         .get(at..)
         .unwrap_or_default()
         .iter()
-        .take_while(|&&byte| byte == b'_' || byte.is_ascii_alphanumeric() || byte >= 0x80)
+        .take_while(|&&byte| in_word(byte))
         .count();
     let end = at.saturating_add(length);
     let word = bytes.get(at..end).unwrap_or_default();
