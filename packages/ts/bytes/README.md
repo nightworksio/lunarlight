@@ -102,6 +102,14 @@ the Rust crates do:
   from bytes, which `lines` answers too.
 - `firstLineEnd`: the line end a text's first line ends in, which every
   editor writes the lines it adds with, as `lines` answers it too.
+- `placed`, `columnOf`, `bytesBefore`, `lineEnd`, `indentAt` and `taken`:
+  what an editor of a file of lines asks of its text. The place of a byte
+  as an editor counts it, its line and its column in characters from 1;
+  the bytes before a place in a string; the line end of the first line,
+  which a line added to the file takes; the spaces and tabs a line starts
+  with; and the text with some of it taken out, and no empty line left at
+  its end. `pairs` copies the keyed elements a value holds, so that what a
+  caller is handed is its own.
 - `debugQuoted`: a text quoted as Rust's `{:?}` writes a string, which is how
   a message of every language quotes what it refuses, such as a name there is
   not. A value written for a log or a terminal is `shown` of

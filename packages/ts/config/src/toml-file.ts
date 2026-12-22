@@ -1,11 +1,18 @@
 // A TOML file, edited a value at a time with every other character as it was, as the Rust crate's
 // `Toml` edits one.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    bytesBefore,
+    indentAt,
+    lineEnd,
+    placed,
+    taken,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 
-import { ConfigError, placed } from './error.ts';
+import { ConfigError } from './error.ts';
 import { Limits } from './limits.ts';
-import { bytesBefore, indentAt, lineEnd, linesOf, taken } from './lines.ts';
+import { linesOf } from './lines.ts';
 import { read, Refusal, type Walk } from './toml-document.ts';
 import { dottedKey, TomlValue } from './toml-value.ts';
 import type { Document } from './toml-walk.ts';

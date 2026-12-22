@@ -1,9 +1,7 @@
 // A value of a TOML file, read from what the file writes and written so that a TOML reader reads
 // back exactly it, as the Rust crate's `toml::Value` is.
 
-import { LEAST_I64, MOST_I64, upperHex } from '@nightworksio/lunarlight-bytes';
-
-import { pairs } from './pairs.ts';
+import { LEAST_I64, MOST_I64, pairs, upperHex } from '@nightworksio/lunarlight-bytes';
 
 /** The kinds of a {@link TomlValue}, by the names every language gives them. */
 export type TomlKind = 'text' | 'integer' | 'bool' | 'list' | 'table' | 'inline';

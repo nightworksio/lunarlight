@@ -17,7 +17,7 @@ import {
     Toml,
     TomlValue,
 } from '../src/index.ts';
-import { lineEnd, linesOf, lineStart, taken } from '../src/lines.ts';
+import { linesOf, lineStart } from '../src/lines.ts';
 import { escapedKey, unescapedKey } from '../src/qt.ts';
 import { integer } from '../src/toml-value.ts';
 import { type Node, nodeAt, tableAt } from '../src/toml-document.ts';
@@ -49,33 +49,10 @@ describe('lines', () => {
         expect(said(() => linesOf('abcdefgh', new Limits().bytes(3)))).toEqual(['too_large', 1, 4]);
     });
 
-    test('the first line end is the one a text keeps', () => {
-        expect([lineEnd('\r\nx'), lineEnd('\nx'), lineEnd('x\r\n'), lineEnd('x')]).toEqual([
-            '\r\n',
-            '\n',
-            '\r\n',
-            '\n',
-        ]);
-        // A text of two line ends keeps its first, and a lone `\r` ends no line.
-        expect([lineEnd('a\nb\r\n'), lineEnd('a\rb\n')]).toEqual(['\n', '\n']);
-        expect([lineEnd('a\rb\r\n'), lineEnd('a\r')]).toEqual(['\r\n', '\n']);
-    });
-
     test('a line starts past a `\\r` as past a `\\n`', () => {
         expect([lineStart('ab\rcd', 4), lineStart('ab\ncd', 4), lineStart('abcd', 3)]).toEqual([
             3, 3, 0,
         ]);
-    });
-
-    test('what is taken out keeps the line end before what is left', () => {
-        expect(taken('a\nb\nc', [[2, 4]])).toBe('a\nc');
-        expect(taken('a\nb\nc', [[4, 5]])).toBe('a\nb');
-        expect(
-            taken('abcdef', [
-                [0, 4],
-                [1, 2],
-            ]),
-        ).toBe('ef');
     });
 });
 

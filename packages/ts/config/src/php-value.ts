@@ -1,6 +1,6 @@
 // A value of a PHP file's array, as the Rust crate's `php::Value` is.
 
-import { pairs } from './pairs.ts';
+import { pairs } from '@nightworksio/lunarlight-bytes';
 
 /** The kinds of a {@link PhpValue}, by the names every language gives them. */
 export type PhpKind = 'text' | 'array' | 'expression';

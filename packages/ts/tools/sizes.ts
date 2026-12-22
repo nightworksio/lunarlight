@@ -34,7 +34,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // word of 32 or 64 bits turned and a number halved, XML's named entities, and a line counted
     // from bytes under either choice of line ends. Raised for the one grammar of a host's name,
     // which http, crypto, webauthn and mail share, and for the line end a text is written with.
-    bytes: 7_100,
+    // Raised near 500 for what the editors of a file of lines share: a byte's line and column, the
+    // line end a file keeps, a line's indentation and a text with some of it taken out.
+    bytes: 7_600,
     // A date as the days from 1970 and back, by Howard Hinnant's algorithms, whether a year is a
     // leap year, and the days of a month.
     calendar: 500,

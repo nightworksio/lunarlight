@@ -43,6 +43,7 @@ export {
 } from './host.ts';
 export { isList, JSON_DEPTH, jsonMembers, jsonObject, jsonTree } from './json.ts';
 export { Limits } from './limits.ts';
+export { bytesBefore, columnOf, indentAt, lineEnd, type Placed, placed, taken } from './lined.ts';
 export {
     asSecond,
     dateAt,
@@ -55,6 +56,7 @@ export {
     secondInDate,
 } from './instant.ts';
 export { Numbers } from './numbers.ts';
+export { pairs } from './pairs.ts';
 export { HOST_RANDOM, type Random, draw } from './random.ts';
 export { ByteReader } from './reader.ts';
 export { firstLineEnd, lineAt, RefusedAt, RefusedOnLine } from './refused.ts';

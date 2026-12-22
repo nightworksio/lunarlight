@@ -1,7 +1,8 @@
 // Where a PHP file's lines and elements are, and how it writes what it holds, as the Rust crate
 // reads them before an edit writes: so that what is written looks as if the file's author had.
 
-import { lineEnd } from './lines.ts';
+import { lineEnd } from '@nightworksio/lunarlight-bytes';
+
 import type { Quote } from './php-literal.ts';
 import { closeOf, type Item, type PhpArray } from './php-read.ts';
 import { Scan } from './php-scan.ts';

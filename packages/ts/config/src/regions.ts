@@ -1,11 +1,11 @@
 // Regions of a file somebody else owns, which the caller writes and owns, as the Rust crate's
 // `Regions` reads and writes them.
 
-import { trimmedWhite } from '@nightworksio/lunarlight-bytes';
+import { lineEnd, trimmedWhite } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError } from './error.ts';
 import { Limits } from './limits.ts';
-import { breaks, lineEnd, linesOf } from './lines.ts';
+import { breaks, linesOf } from './lines.ts';
 
 /** One region found intact: its owner, where its lines start and end, and its body. */
 type Found = readonly [owner: string, start: number, end: number, body: string];
