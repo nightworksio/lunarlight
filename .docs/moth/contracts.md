@@ -191,6 +191,23 @@ answer comes as `Events` of the event's type, whose `read` reads one
 event's data in TypeScript, PHP and Python. Heartbeats and resuming are
 read by the caller's own code.
 
+## A file
+
+An operation may answer with a file, held in memory or streamed, as the
+contract chooses:
+
+<!-- from: crates/lunarlight-moth-contract/src/operation.rs -->
+
+```rust
+let export = Operation::get("export note", "/notes/{id}/export").answers_file(200, Held::Memory);
+assert_eq!(export.successes()[0].form(), Form::File(Held::Memory));
+```
+
+A client answers a file in memory as a `Download`: its bytes, its name
+as `content-disposition` gives it, and its content type. A streamed file
+comes as the `Opened` answer a stream of events comes in, with its name
+and content type beside the body.
+
 ## Hold a release to its contract
 
 Keep the OpenAPI document you released. In CI, read it back with
