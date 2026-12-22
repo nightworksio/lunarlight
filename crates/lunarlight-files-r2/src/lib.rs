@@ -11,6 +11,12 @@
 //! A read asks R2 for the object and reads its size before its body, so an
 //! object larger than the read's bound is refused unread. A write is one
 //! `put`, which R2 keeps whole or not at all.
+//!
+//! A file made only where none is is one `put` whose `onlyIf` states
+//! `If-None-Match: *`, which R2 decides in the one call and answers with
+//! nothing where an object is there. When a file was last changed is when
+//! R2 says its object was uploaded. A move and a listing are refused as
+//! unsupported, as `ObjectFiles` says why.
 
 #![forbid(unsafe_code)]
 
