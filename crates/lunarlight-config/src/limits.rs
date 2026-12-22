@@ -1,6 +1,6 @@
 //! How much of a file is read.
 
-/// How much of a `.env`, an INI or a TOML file is read.
+/// How much of a `.env`, an INI, a TOML or a PHP file is read.
 ///
 /// A file another program owns is a stranger's text, and a reader keeps a
 /// record for each of its lines, so both its bytes and its lines are
@@ -79,6 +79,15 @@ impl Default for Limits {
     }
 }
 
+/// The bytes and the lines a TOML file is read within, as `lunarlight-toml`
+/// holds them: so [`Toml::read`](crate::Toml::read) takes these limits as
+/// every other reader here does.
+impl From<Limits> for lunarlight_toml::Limits {
+    fn from(limits: Limits) -> Self {
+        Self::new().bytes(limits.bytes).lines(limits.lines)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -97,6 +106,12 @@ mod tests {
         assert_eq!(
             (set.most_bytes(), set.most_lines(), set.yaml_options()),
             (3, 2, &yaml)
+        );
+        let toml = lunarlight_toml::Limits::from(set);
+        assert_eq!((toml.most_bytes(), toml.most_lines()), (3, 2));
+        assert_eq!(
+            lunarlight_toml::Limits::from(limits),
+            lunarlight_toml::Limits::new()
         );
     }
 }
