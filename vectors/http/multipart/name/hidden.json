@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/name/hidden",
+  "input": {
+    "text": ".profile"
+  },
+  "expect": {
+    "ok": true
+  }
+}

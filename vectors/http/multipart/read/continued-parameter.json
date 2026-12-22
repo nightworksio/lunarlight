@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "multipart/read/continued-parameter",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\"; filename*0=\"x\"; filename*1=\".txt\"\r\n\r\nv\r\n--b--\r\n"
+  },
+  "expect": {
+    "error": "disposition",
+    "at": 5,
+    "part": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "multipart/read/no-boundary",
+  "input": {
+    "boundary": "b",
+    "body": "a=1&b=2"
+  },
+  "expect": {
+    "error": "unopened",
+    "at": 7
+  }
+}

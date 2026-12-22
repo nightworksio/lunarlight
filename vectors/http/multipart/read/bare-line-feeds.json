@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "multipart/read/bare-line-feeds",
+  "input": {
+    "boundary": "b",
+    "body": "--b\nContent-Disposition: form-data; name=\"a\"\n\none\n--b--\n"
+  },
+  "expect": {
+    "error": "delimiter",
+    "at": 0
+  }
+}

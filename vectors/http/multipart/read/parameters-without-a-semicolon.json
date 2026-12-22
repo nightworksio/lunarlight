@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "multipart/read/parameters-without-a-semicolon",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\" filename=\"x.txt\"\r\n\r\nv\r\n--b--\r\n"
+  },
+  "expect": {
+    "error": "disposition",
+    "at": 5,
+    "part": 0
+  }
+}

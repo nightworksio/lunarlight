@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/name/climbs",
+  "input": {
+    "text": "../../etc/passwd"
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/name/line-feed",
+  "input": {
+    "text": "a\nb"
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "multipart/read/too-long",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\none\r\n--b--",
+    "most_bytes": 58
+  },
+  "expect": {
+    "error": "too_long",
+    "at": 58
+  }
+}

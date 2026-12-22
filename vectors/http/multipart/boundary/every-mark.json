@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/boundary/every-mark",
+  "input": {
+    "content_type": "multipart/form-data; boundary=\"'()+_,-./:=?\""
+  },
+  "expect": {
+    "ok": "'()+_,-./:=?"
+  }
+}

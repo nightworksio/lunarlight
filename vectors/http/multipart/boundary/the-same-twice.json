@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/boundary/the-same-twice",
+  "input": {
+    "content_type": "multipart/form-data; boundary=a; boundary=a"
+  },
+  "expect": {
+    "ok": null
+  }
+}

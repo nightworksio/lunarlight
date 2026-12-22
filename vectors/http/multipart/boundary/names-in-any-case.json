@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/boundary/names-in-any-case",
+  "input": {
+    "content_type": "Multipart/Form-Data; charset=utf-8; BOUNDARY=b"
+  },
+  "expect": {
+    "ok": "b"
+  }
+}

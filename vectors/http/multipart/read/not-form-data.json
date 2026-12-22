@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "multipart/read/not-form-data",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: attachment; name=\"a\"\r\n\r\nv\r\n--b--\r\n"
+  },
+  "expect": {
+    "error": "disposition",
+    "at": 5,
+    "part": 0
+  }
+}

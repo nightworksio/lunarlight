@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "multipart/read/headers-that-never-end-too-long",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nX-B: cccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "most_header_bytes": 54
+  },
+  "expect": {
+    "error": "header_too_long",
+    "at": 5,
+    "part": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "multipart/read/headers-that-never-end-within-the-bound",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nX-B: cccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "most_header_bytes": 55
+  },
+  "expect": {
+    "error": "unclosed",
+    "at": 60,
+    "part": 0
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "multipart/read/ends-at-its-first-boundary",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\n"
+  },
+  "expect": {
+    "error": "unclosed",
+    "at": 5,
+    "part": 0
+  }
+}

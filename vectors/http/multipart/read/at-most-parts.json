@@ -1,0 +1,44 @@
+{
+  "component": "http",
+  "case": "multipart/read/at-most-parts",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n--b\r\nContent-Disposition: form-data; name=\"b\"\r\n\r\n2\r\n--b--",
+    "most_parts": 2
+  },
+  "expect": {
+    "ok": {
+      "parts": [
+        {
+          "name": "a",
+          "file_name": null,
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"a\""
+            ]
+          ],
+          "content": "1",
+          "at": 5
+        },
+        {
+          "name": "b",
+          "file_name": null,
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"b\""
+            ]
+          ],
+          "content": "2",
+          "at": 57
+        }
+      ],
+      "repeated": null
+    }
+  }
+}

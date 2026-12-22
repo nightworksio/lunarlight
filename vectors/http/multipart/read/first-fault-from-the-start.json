@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "multipart/read/first-fault-from-the-start",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\none\r\n--b\r\nX-B\r\n\r\nv\r\n--b",
+    "most_part_bytes": 2
+  },
+  "expect": {
+    "error": "part_too_long",
+    "at": 49,
+    "part": 0
+  }
+}

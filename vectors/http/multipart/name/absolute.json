@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/name/absolute",
+  "input": {
+    "text": "/etc/passwd"
+  },
+  "expect": {
+    "ok": false
+  }
+}

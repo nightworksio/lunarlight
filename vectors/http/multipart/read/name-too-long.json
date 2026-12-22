@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "multipart/read/name-too-long",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"é\"\r\n\r\nv\r\n--b--\r\n",
+    "most_name_bytes": 1
+  },
+  "expect": {
+    "error": "name_too_long",
+    "at": 5,
+    "part": 0
+  }
+}

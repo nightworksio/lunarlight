@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "multipart/read/no-parts-among-text",
+  "input": {
+    "boundary": "b",
+    "body": "before\r\n--b--\r\nafter"
+  },
+  "expect": {
+    "ok": {
+      "parts": [],
+      "repeated": null
+    }
+  }
+}

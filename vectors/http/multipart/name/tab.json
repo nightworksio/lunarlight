@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/name/tab",
+  "input": {
+    "text": "a\tb"
+  },
+  "expect": {
+    "ok": false
+  }
+}

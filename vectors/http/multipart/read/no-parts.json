@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "multipart/read/no-parts",
+  "input": {
+    "boundary": "b",
+    "body": "--b--"
+  },
+  "expect": {
+    "ok": {
+      "parts": [],
+      "repeated": null
+    }
+  }
+}

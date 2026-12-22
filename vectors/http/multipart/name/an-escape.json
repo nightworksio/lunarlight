@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/name/an-escape",
+  "input": {
+    "text": "%2F..%2F"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "multipart/read/header-carried-on",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n name=\"b\"\r\n\r\nv\r\n--b--\r\n"
+  },
+  "expect": {
+    "error": "header",
+    "at": 47,
+    "part": 0
+  }
+}

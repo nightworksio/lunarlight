@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "multipart/get/repeated",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\none\r\n--b\r\nContent-Disposition: form-data; name=\"b\"\r\n\r\ntwo\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nthree\r\n--b--",
+    "name": "a"
+  },
+  "expect": {
+    "error": "repeated",
+    "at": 113,
+    "part": 2
+  }
+}

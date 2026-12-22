@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/boundary/ends-in-a-space",
+  "input": {
+    "content_type": "multipart/form-data; boundary=\"a \""
+  },
+  "expect": {
+    "ok": null
+  }
+}

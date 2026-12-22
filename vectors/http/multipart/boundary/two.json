@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/boundary/two",
+  "input": {
+    "content_type": "multipart/form-data; boundary=a; boundary=b"
+  },
+  "expect": {
+    "ok": null
+  }
+}

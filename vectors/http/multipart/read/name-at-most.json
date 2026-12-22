@@ -1,0 +1,30 @@
+{
+  "component": "http",
+  "case": "multipart/read/name-at-most",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"é\"\r\n\r\nv\r\n--b--\r\n",
+    "most_name_bytes": 2
+  },
+  "expect": {
+    "ok": {
+      "parts": [
+        {
+          "name": "é",
+          "file_name": null,
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"é\""
+            ]
+          ],
+          "content": "v",
+          "at": 5
+        }
+      ],
+      "repeated": null
+    }
+  }
+}

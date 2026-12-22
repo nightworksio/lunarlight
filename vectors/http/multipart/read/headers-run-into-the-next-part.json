@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "multipart/read/headers-run-into-the-next-part",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n--b\r\nContent-Disposition: form-data; name=\"b\"\r\n\r\nv\r\n--b--\r\n"
+  },
+  "expect": {
+    "error": "header",
+    "at": 47,
+    "part": 0
+  }
+}

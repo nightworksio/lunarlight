@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/name/a-colon",
+  "input": {
+    "text": "C:x"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "multipart/read/missing-final-boundary",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\none\r\n--b\r\nContent-Disposition: form-data; name=\"b\"\r\n\r\ntwo\r\n"
+  },
+  "expect": {
+    "error": "unclosed",
+    "at": 108,
+    "part": 1
+  }
+}

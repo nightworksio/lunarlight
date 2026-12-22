@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "multipart/read/another-boundary",
+  "input": {
+    "boundary": "b",
+    "body": "--c\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--c--\r\n"
+  },
+  "expect": {
+    "error": "unopened",
+    "at": 59
+  }
+}

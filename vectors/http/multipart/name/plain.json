@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/name/plain",
+  "input": {
+    "text": "report.pdf"
+  },
+  "expect": {
+    "ok": true
+  }
+}

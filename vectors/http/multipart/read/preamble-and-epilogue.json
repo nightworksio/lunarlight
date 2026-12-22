@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "multipart/read/preamble-and-epilogue",
+  "input": {
+    "boundary": "b",
+    "body": "This is a form, with --b in a line.\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\none\r\n--b--\r\nand --b after it\r\n"
+  },
+  "expect": {
+    "ok": {
+      "parts": [
+        {
+          "name": "a",
+          "file_name": null,
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"a\""
+            ]
+          ],
+          "content": "one",
+          "at": 42
+        }
+      ],
+      "repeated": null
+    }
+  }
+}

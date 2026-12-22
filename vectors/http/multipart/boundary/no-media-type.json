@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/boundary/no-media-type",
+  "input": {
+    "content_type": "boundary=b"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "multipart/read/no-disposition",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Type: text/plain\r\n\r\nv\r\n--b--\r\n"
+  },
+  "expect": {
+    "error": "disposition",
+    "at": 5,
+    "part": 0
+  }
+}

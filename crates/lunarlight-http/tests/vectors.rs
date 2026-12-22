@@ -144,6 +144,34 @@
 //!   the value of the field of that name, `null` where there is none, or
 //!   `repeated` where more than one field has it.
 //!
+//! A case of `multipart/` is a form posted as `multipart/form-data`.
+//!
+//! - `multipart/read/…`: `input` has `boundary` and `body`, the body's
+//!   text, and may have `most_bytes`, `most_parts`, `most_header_bytes`,
+//!   `most_part_bytes` and `most_name_bytes`, the limits it is read
+//!   within, the reader's own where one is absent. `expect` is `{ "ok":
+//!   { "parts", "repeated" } }`: each part in order as `{ "name",
+//!   "file_name", "safe_name", "content_type", "headers", "content", "at"
+//!   }`, its file's name as sent and where it is safe as one, each `null`
+//!   where there is none, its one `Content-Type` or `null`, each header as
+//!   its name in lower case and its value, its content as text and the
+//!   byte of the body it starts at; and the first name given more than
+//!   once, or `null`. Where it is refused, `expect` is `{ "error", "at",
+//!   "part" }`: `too_long`, `unopened`, `delimiter`, `after_close`,
+//!   `too_many`, `header_too_long`, `header`, `disposition`,
+//!   `name_too_long`, `part_too_long` or `unclosed`, the byte of the body
+//!   the fault is at, and the part it is in, counted from 0 and left out
+//!   where it is in none.
+//! - `multipart/get/…`: `input` adds `name`, and `expect` is `{ "ok":
+//!   <content> }`, the content of the part of that name, `null` where
+//!   there is none, or `repeated` at the second part that has it.
+//! - `multipart/boundary/…`: `input` has `content_type`, and `expect` is
+//!   `{ "ok": <boundary> }`, the boundary it names as the type of a form
+//!   in parts, or `null` where it names none.
+//! - `multipart/name/…`: `input` has `text`, and `expect` is `{ "ok":
+//!   <bool> }`, whether the text is safe as a file's name: one segment of
+//!   a path.
+//!
 //! A case of `token/check/` has `text` in its `input`, and `expect` is
 //! `{ "ok": <bool> }`, whether the text is a token of RFC 9110, whole.
 //!
@@ -395,6 +423,10 @@ mod local;
 mod proxy;
 
 #[cfg(test)]
+#[path = "vectors/multipart.rs"]
+mod multipart;
+
+#[cfg(test)]
 #[path = "vectors/range.rs"]
 mod range;
 
@@ -500,6 +532,12 @@ mod runner {
         pub(crate) version: Option<String>,
         pub(crate) most_bytes: Option<usize>,
         pub(crate) most_fields: Option<usize>,
+        pub(crate) boundary: Option<String>,
+        pub(crate) content_type: Option<String>,
+        pub(crate) most_parts: Option<usize>,
+        pub(crate) most_header_bytes: Option<usize>,
+        pub(crate) most_part_bytes: Option<usize>,
+        pub(crate) most_name_bytes: Option<usize>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -671,6 +709,7 @@ mod runner {
             "media" => media(input),
             "percent" => percent(case, input),
             "form" => form(case, input),
+            "multipart" => crate::multipart::answer(case, input),
             "poll" => crate::poll::answer(input),
             "local" => crate::local::answer(input),
             "proxy" => crate::proxy::answer(case, input),

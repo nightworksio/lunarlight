@@ -1,0 +1,71 @@
+{
+  "component": "http",
+  "case": "multipart/read/duplicate-names",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n--b\r\nContent-Disposition: form-data; name=\"b\"\r\n\r\n2\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n3\r\n--b\r\nContent-Disposition: form-data; name=\"b\"\r\n\r\n4\r\n--b--\r\n"
+  },
+  "expect": {
+    "ok": {
+      "parts": [
+        {
+          "name": "a",
+          "file_name": null,
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"a\""
+            ]
+          ],
+          "content": "1",
+          "at": 5
+        },
+        {
+          "name": "b",
+          "file_name": null,
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"b\""
+            ]
+          ],
+          "content": "2",
+          "at": 57
+        },
+        {
+          "name": "a",
+          "file_name": null,
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"a\""
+            ]
+          ],
+          "content": "3",
+          "at": 109
+        },
+        {
+          "name": "b",
+          "file_name": null,
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"b\""
+            ]
+          ],
+          "content": "4",
+          "at": 161
+        }
+      ],
+      "repeated": "a"
+    }
+  }
+}

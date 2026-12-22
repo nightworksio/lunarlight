@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "multipart/read/ends-in-its-headers",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n"
+  },
+  "expect": {
+    "error": "unclosed",
+    "at": 47,
+    "part": 0
+  }
+}

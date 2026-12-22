@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/name/climbs-with-backslashes",
+  "input": {
+    "text": "..\\..\\boot.ini"
+  },
+  "expect": {
+    "ok": false
+  }
+}

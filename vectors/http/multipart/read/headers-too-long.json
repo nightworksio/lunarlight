@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "multipart/read/headers-too-long",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nv\r\n--b--\r\n",
+    "most_header_bytes": 39
+  },
+  "expect": {
+    "error": "header_too_long",
+    "at": 5,
+    "part": 0
+  }
+}

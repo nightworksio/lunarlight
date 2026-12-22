@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/name/nul-byte",
+  "input": {
+    "text": "a\u0000.txt"
+  },
+  "expect": {
+    "ok": false
+  }
+}

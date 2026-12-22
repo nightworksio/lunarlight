@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "multipart/read/space-around-parameters",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data ;  name=\"a\" ;\tfilename=\"x.txt\" \r\n\r\nv\r\n--b--\r\n"
+  },
+  "expect": {
+    "ok": {
+      "parts": [
+        {
+          "name": "a",
+          "file_name": "x.txt",
+          "safe_name": "x.txt",
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data ;  name=\"a\" ;\tfilename=\"x.txt\""
+            ]
+          ],
+          "content": "v",
+          "at": 5
+        }
+      ],
+      "repeated": null
+    }
+  }
+}

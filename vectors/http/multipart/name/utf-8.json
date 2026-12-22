@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/name/utf-8",
+  "input": {
+    "text": "résumé (1).pdf"
+  },
+  "expect": {
+    "ok": true
+  }
+}

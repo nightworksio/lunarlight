@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/boundary/a-form-of-fields",
+  "input": {
+    "content_type": "application/x-www-form-urlencoded; boundary=b"
+  },
+  "expect": {
+    "ok": null
+  }
+}

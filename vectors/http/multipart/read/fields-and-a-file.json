@@ -1,0 +1,47 @@
+{
+  "component": "http",
+  "case": "multipart/read/fields-and-a-file",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\none\r\n--b\r\nContent-Disposition: form-data; name=\"f\"; filename=\"x.txt\"\r\nContent-Type: text/plain\r\n\r\ntwo\r\n--b--\r\n"
+  },
+  "expect": {
+    "ok": {
+      "parts": [
+        {
+          "name": "a",
+          "file_name": null,
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"a\""
+            ]
+          ],
+          "content": "one",
+          "at": 5
+        },
+        {
+          "name": "f",
+          "file_name": "x.txt",
+          "safe_name": "x.txt",
+          "content_type": "text/plain",
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"f\"; filename=\"x.txt\""
+            ],
+            [
+              "content-type",
+              "text/plain"
+            ]
+          ],
+          "content": "two",
+          "at": 59
+        }
+      ],
+      "repeated": null
+    }
+  }
+}

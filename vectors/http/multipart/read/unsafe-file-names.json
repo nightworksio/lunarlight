@@ -1,0 +1,141 @@
+{
+  "component": "http",
+  "case": "multipart/read/unsafe-file-names",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"f\"; filename=\"../../etc/passwd\"\r\n\r\nv\r\n--b\r\nContent-Disposition: form-data; name=\"f\"; filename=\"..\\boot.ini\"\r\n\r\nv\r\n--b\r\nContent-Disposition: form-data; name=\"f\"; filename=\"..\"\r\n\r\nv\r\n--b\r\nContent-Disposition: form-data; name=\"f\"; filename=\".\"\r\n\r\nv\r\n--b\r\nContent-Disposition: form-data; name=\"f\"; filename=\"a%0Ab\"\r\n\r\nv\r\n--b\r\nContent-Disposition: form-data; name=\"f\"; filename=\"dir/\"\r\n\r\nv\r\n--b\r\nContent-Disposition: form-data; name=\"f\"; filename=\"ok.txt\"\r\n\r\nv\r\n--b\r\nContent-Disposition: form-data; name=\"f\"; filename=\".profile\"\r\n\r\nv\r\n--b\r\nContent-Disposition: form-data; name=\"f\"; filename=\"a\tb\"\r\n\r\nv\r\n--b--\r\n"
+  },
+  "expect": {
+    "ok": {
+      "parts": [
+        {
+          "name": "f",
+          "file_name": "../../etc/passwd",
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"f\"; filename=\"../../etc/passwd\""
+            ]
+          ],
+          "content": "v",
+          "at": 5
+        },
+        {
+          "name": "f",
+          "file_name": "..\\boot.ini",
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"f\"; filename=\"..\\boot.ini\""
+            ]
+          ],
+          "content": "v",
+          "at": 86
+        },
+        {
+          "name": "f",
+          "file_name": "..",
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"f\"; filename=\"..\""
+            ]
+          ],
+          "content": "v",
+          "at": 162
+        },
+        {
+          "name": "f",
+          "file_name": ".",
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"f\"; filename=\".\""
+            ]
+          ],
+          "content": "v",
+          "at": 229
+        },
+        {
+          "name": "f",
+          "file_name": "a\nb",
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"f\"; filename=\"a%0Ab\""
+            ]
+          ],
+          "content": "v",
+          "at": 295
+        },
+        {
+          "name": "f",
+          "file_name": "dir/",
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"f\"; filename=\"dir/\""
+            ]
+          ],
+          "content": "v",
+          "at": 365
+        },
+        {
+          "name": "f",
+          "file_name": "ok.txt",
+          "safe_name": "ok.txt",
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"f\"; filename=\"ok.txt\""
+            ]
+          ],
+          "content": "v",
+          "at": 434
+        },
+        {
+          "name": "f",
+          "file_name": ".profile",
+          "safe_name": ".profile",
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"f\"; filename=\".profile\""
+            ]
+          ],
+          "content": "v",
+          "at": 505
+        },
+        {
+          "name": "f",
+          "file_name": "a\tb",
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"f\"; filename=\"a\tb\""
+            ]
+          ],
+          "content": "v",
+          "at": 578
+        }
+      ],
+      "repeated": "f"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "multipart/get/once",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\none\r\n--b\r\nContent-Disposition: form-data; name=\"b\"\r\n\r\ntwo\r\n--b--",
+    "name": "b"
+  },
+  "expect": {
+    "ok": "two"
+  }
+}

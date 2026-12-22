@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "multipart/read/boundary-inside-a-line-is-content",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx--b\r\ny --b--\r\n--b--\r\n"
+  },
+  "expect": {
+    "ok": {
+      "parts": [
+        {
+          "name": "a",
+          "file_name": null,
+          "safe_name": null,
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"a\""
+            ]
+          ],
+          "content": "x--b\r\ny --b--",
+          "at": 5
+        }
+      ],
+      "repeated": null
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "multipart/read/no-headers",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\n\r\nv\r\n--b--\r\n"
+  },
+  "expect": {
+    "error": "disposition",
+    "at": 5,
+    "part": 0
+  }
+}

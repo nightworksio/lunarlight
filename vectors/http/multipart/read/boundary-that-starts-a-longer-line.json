@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "multipart/read/boundary-that-starts-a-longer-line",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--bc\r\ny\r\n--b--\r\n"
+  },
+  "expect": {
+    "error": "delimiter",
+    "at": 52
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/boundary/empty",
+  "input": {
+    "content_type": "multipart/form-data; boundary=\"\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

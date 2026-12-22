@@ -1,0 +1,33 @@
+{
+  "component": "http",
+  "case": "multipart/read/header-names-in-any-case",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nCONTENT-disposition: Form-Data; NAME=\"a\"\r\ncontent-TYPE: Text/Plain\r\n\r\nv\r\n--b--\r\n"
+  },
+  "expect": {
+    "ok": {
+      "parts": [
+        {
+          "name": "a",
+          "file_name": null,
+          "safe_name": null,
+          "content_type": "Text/Plain",
+          "headers": [
+            [
+              "content-disposition",
+              "Form-Data; NAME=\"a\""
+            ],
+            [
+              "content-type",
+              "Text/Plain"
+            ]
+          ],
+          "content": "v",
+          "at": 5
+        }
+      ],
+      "repeated": null
+    }
+  }
+}

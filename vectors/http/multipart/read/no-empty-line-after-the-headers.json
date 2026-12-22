@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "multipart/read/no-empty-line-after-the-headers",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n--b--\r\n"
+  },
+  "expect": {
+    "error": "unclosed",
+    "at": 54,
+    "part": 0
+  }
+}

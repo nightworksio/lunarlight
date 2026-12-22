@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "multipart/name/dot-at-its-end",
+  "input": {
+    "text": "a."
+  },
+  "expect": {
+    "ok": true
+  }
+}

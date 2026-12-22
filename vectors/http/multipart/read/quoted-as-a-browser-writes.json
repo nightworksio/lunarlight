@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "multipart/read/quoted-as-a-browser-writes",
+  "input": {
+    "boundary": "b",
+    "body": "--b\r\nContent-Disposition: form-data; name=\"a%22b%0D%0Ac\"; filename=\"say %22hi%22.txt\"\r\n\r\nv\r\n--b--\r\n"
+  },
+  "expect": {
+    "ok": {
+      "parts": [
+        {
+          "name": "a\"b\r\nc",
+          "file_name": "say \"hi\".txt",
+          "safe_name": "say \"hi\".txt",
+          "content_type": null,
+          "headers": [
+            [
+              "content-disposition",
+              "form-data; name=\"a%22b%0D%0Ac\"; filename=\"say %22hi%22.txt\""
+            ]
+          ],
+          "content": "v",
+          "at": 5
+        }
+      ],
+      "repeated": null
+    }
+  }
+}
