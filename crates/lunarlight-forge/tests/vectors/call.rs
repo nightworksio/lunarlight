@@ -11,9 +11,9 @@
 use jiff::Timestamp;
 use lunarlight_encoding::decode_base64;
 use lunarlight_forge::{
-    Change, Commit, Cursor, Error, Flow, Issue, Judged, Keeping, List, Listed, NewIssue, NewPull,
-    NewRelease, On, Pollable, Polled, PullEdit, PullRequest, Release, Repository, Revision, Step,
-    Which,
+    Change, Comment, Commit, Cursor, Error, Flow, Issue, Judged, Keeping, List, Listed, NewIssue,
+    NewPull, NewRelease, On, Pollable, Polled, PullEdit, PullRequest, Release, Repository,
+    Revision, Step, Which,
 };
 use lunarlight_http::{Request, Response};
 use lunarlight_testkit::exchange;
@@ -549,7 +549,7 @@ pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Made, Error> {
         rest => rest_flow(repository, rest)?,
     })
 }
-pub(crate) fn keeping(repository: &Repository, keep: &Keep) -> Result<Keeping, Error> {
+pub(crate) fn keeping(repository: &Repository, keep: &Keep) -> Result<Keeping<Comment>, Error> {
     let on = match (keep.issue, keep.pull) {
         (Some(number), None) => On::Issue(number),
         (None, Some(number)) => On::Pull(number),

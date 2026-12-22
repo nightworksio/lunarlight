@@ -62,8 +62,9 @@
 //!   alert and a package are found written whole, as in `pages/…`.
 //! - `flow/…`: `input` adds `call`, and `answers`, each `{ "status",
 //!   "headers", "body" }`, `headers` as in `answer/…`, handed to the call's
-//!   requests in turn. `expect` is `{ "ok": { "found", "asked" } }`: what
-//!   it found, written as in `answer/…`, and every request it asked for,
+//!   requests in turn, and may have the limits `pages/…` has. `expect` is
+//!   `{ "ok": { "found", "asked" } }`: what it found, written as in
+//!   `answer/…`, and every request it asked for,
 //!   each `{ "method", "url", "body" }` as in `request/…`. A request may
 //!   add `headers`, every header it was asked with, in order, each `[name,
 //!   value]`, the token in full; a runner writes them where the case does,

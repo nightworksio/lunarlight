@@ -4,9 +4,9 @@
 //! the call: one issue, pull request, commit, release, file or branch, a
 //! listing of any of the first four or a tree, a comment, a pull request or
 //! a branch made, a change of one file or several written, a commit's
-//! checks, a branch's required checks, a comment kept, a GitHub App's
-//! installation looked up, its token asked for or revoked, a tag or a
-//! milestone or a listing of them, deployments and a deployment's
+//! checks, a branch's required checks, a comment or a pull request kept, a
+//! GitHub App's installation looked up, its token asked for or revoked, a
+//! tag or a milestone or a listing of them, deployments and a deployment's
 //! statuses, variables, one read or one made, a job started again, a pull
 //! request queued or taken out of its queue, security alerts, and an
 //! organization's packages, a package's versions or its activity. The second
@@ -105,7 +105,8 @@ single!(
     lunarlight_forge::Branch,
     lunarlight_forge::Committed,
     lunarlight_forge::Required,
-    lunarlight_forge::Kept,
+    lunarlight_forge::Kept<lunarlight_forge::Comment>,
+    lunarlight_forge::Kept<lunarlight_forge::PullRequest>,
     lunarlight_forge::Installation,
     lunarlight_forge::InstallationToken,
     lunarlight_forge::Tag,
@@ -172,7 +173,7 @@ fuzz_target!(|data: &[u8]| {
     // one, and a GitHub merge queue's of GitHub's, below its base.
     let graphql = base.strip_suffix("/v4").unwrap_or(&base).to_owned();
     let owner = repository.api().organization("acme").unwrap();
-    match (first >> 2) % 39 {
+    match (first >> 2) % 40 {
         0 => answered(repository.issue(7).unwrap(), response, &base, None),
         1 => answered(repository.pull(7).unwrap(), response, &base, None),
         2 => answered(repository.commit("abc").unwrap(), response, &base, None),
@@ -334,6 +335,12 @@ fuzz_target!(|data: &[u8]| {
         37 => {
             if let Ok(flow) = owner.activity() {
                 answered(flow, response, &base, Some(MOST));
+            }
+        }
+        38 => {
+            let pull = lunarlight_forge::NewPull::new("Bump", "deps", "main").body("Why");
+            if let Ok(flow) = repository.keep_pull(&pull, "bot", "deps") {
+                answered(flow, response, &base, None);
             }
         }
         _ => {

@@ -156,10 +156,10 @@ impl PullRequest {
 /// What a new pull request is opened with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewPull {
-    title: String,
-    head: String,
-    base: String,
-    body: Option<String>,
+    pub(crate) title: String,
+    pub(crate) head: String,
+    pub(crate) base: String,
+    pub(crate) body: Option<String>,
     draft: bool,
 }
 
@@ -530,9 +530,14 @@ fn from_head(forge: Forge, head: &str, body: &[u8]) -> Result<Vec<Weighed<PullRe
 
 /// The pull request `forge` answered with.
 pub(crate) fn one(forge: Forge, body: &[u8]) -> Result<Option<PullRequest>, Error> {
+    written(forge, body).map(Some)
+}
+
+/// The pull request `forge` answered it wrote, or read.
+pub(crate) fn written(forge: Forge, body: &[u8]) -> Result<PullRequest, Error> {
     match forge {
-        Forge::GitLab => json::<LabPull>(body)?.read().map(Some),
-        Forge::GitHub | Forge::Forgejo => json::<HubPull>(body)?.read(forge).map(Some),
+        Forge::GitLab => json::<LabPull>(body)?.read(),
+        Forge::GitHub | Forge::Forgejo => json::<HubPull>(body)?.read(forge),
     }
 }
 

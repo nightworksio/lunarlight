@@ -35,8 +35,8 @@ pub(crate) fn required(required: &Required) -> Json {
     json!({ "checks": required.checks(), "pipeline": required.pipeline() })
 }
 
-pub(crate) fn kept(kept: &Kept) -> Json {
-    json!({ "kept": kept.name(), "comment": comment(kept.comment()) })
+pub(crate) fn kept(kept: &Kept<Comment>) -> Json {
+    json!({ "kept": kept.name(), "comment": comment(kept.item()) })
 }
 
 pub(crate) fn entry(entry: &Entry) -> Json {

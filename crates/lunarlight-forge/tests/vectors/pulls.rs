@@ -24,6 +24,10 @@
 //!   name or `null`.
 //! - `pulls_into` `{ "which", "base" }` and `pulls_from` `{ "which",
 //!   "head" }`, `which` as `pulls` takes it.
+//! - `keep_pull` `{ "title", "head", "base", "body", "draft", "by",
+//!   "marker" }`, as `open_pull` and `keep_comment` take them; what it
+//!   finds is written `{ "kept", "pull" }`, `kept` as a kept comment's is
+//!   and `pull` as the core's `pull` writes one.
 //! - `reviews`: a pull request's number. A review is written `{ "id",
 //!   "author", "state", "said", "commit", "association", "official",
 //!   "dismissed", "submitted" }`.
@@ -58,8 +62,9 @@
 //!   asks of is not there.
 
 use lunarlight_forge::{
-    Account, Approval, Comment, Error, Flow, LabelEvent, Located, Merge, MergeMethod, Merged, On,
-    Owner, PullRequest, PushRecord, QueueEntry, Repository, Review, Step, Update, Visibility,
+    Account, Approval, Comment, Error, Flow, Kept, LabelEvent, Located, Merge, MergeMethod, Merged,
+    NewPull, On, Owner, PullRequest, PushRecord, QueueEntry, Repository, Review, Step, Update,
+    Visibility,
 };
 use lunarlight_testkit::exchange;
 use serde::Deserialize;
@@ -70,6 +75,24 @@ use crate::call::{Made, acted, got, listed, made, polled};
 use crate::forge_core::counted;
 use crate::item::{pull, time};
 use crate::rest::{owner_named, queue_entry, which_named};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct KeepPull {
+    title: String,
+    head: String,
+    base: String,
+    body: Option<String>,
+    #[serde(default)]
+    draft: bool,
+    by: String,
+    marker: String,
+}
+
+/// A pull request kept, written `{ "kept", "pull" }`.
+fn kept_pull(kept: &Kept<PullRequest>) -> Json {
+    json!({ "kept": kept.name(), "pull": pull(kept.item()) })
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -184,6 +207,19 @@ pub(crate) fn flow(
                 .pulls_from(which_named(asked.which.as_deref()), &asked.head)
                 .map(|list| polled(list, |p: &PullRequest| json!(p.number())))
         }
+        "keep_pull" => {
+            let asked: KeepPull = read(value);
+            let mut pull = NewPull::new(&asked.title, &asked.head, &asked.base);
+            if let Some(body) = &asked.body {
+                pull = pull.body(body);
+            }
+            if asked.draft {
+                pull = pull.draft();
+            }
+            repository
+                .keep_pull(&pull, &asked.by, &asked.marker)
+                .map(|flow| got(flow, kept_pull))
+        }
         "reviews" => repository
             .reviews(read(value))
             .map(|list| listed(list, review)),
@@ -225,6 +261,14 @@ pub(crate) fn flow(
                 })
             })
         }
+        _ => return queued(repository, name, value),
+    })
+}
+
+/// The flow the call `name` makes of `value` on `repository` where it is of
+/// a merge queue or asks what the forge's GraphQL API takes, or `None`.
+fn queued(repository: &Repository, name: &str, value: &Json) -> Option<Result<Made, Error>> {
+    Some(match name {
         "enqueue_with_node" => {
             let asked: Noded = read(value);
             let head = asked.head.as_deref().unwrap_or_default();

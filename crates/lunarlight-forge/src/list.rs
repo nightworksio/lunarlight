@@ -616,6 +616,13 @@ impl<T> List<T> {
         self.page(self.url.clone(), None)
     }
 
+    /// The items the pages read so far list, for a flow that looks at each
+    /// page as it comes and stops at what it looks for, without reading the
+    /// rest.
+    pub(crate) fn so_far(&self) -> &[T] {
+        &self.found
+    }
+
     /// What was found, `whole` where it is every item the forge lists.
     fn done(&mut self, whole: bool) -> Step<Option<Listed<T>>> {
         let most = self.api.read_within().most_items();

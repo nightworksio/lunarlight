@@ -68,8 +68,9 @@
 //!   runs and every forge's statuses, each read into one [`CheckState`];
 //!   [`Requiring`] reads what a branch [`Required`] of them, GitHub's
 //!   branch protection and rulesets together; and [`Keeping`] keeps a
-//!   comment up to date, found by a marker it carries and the account that
-//!   wrote it, and edited in place, or made where there is none.
+//!   comment or a pull request up to date, found by a marker it carries
+//!   and the account that wrote it, and edited in place, or made where
+//!   there is none.
 //! - The rest of a repository: [`Tag`]s, listed, or read one at a time by
 //!   [`Tagging`], which follows an annotated tag to its commit;
 //!   [`Milestone`]s; GitHub's and GitLab's [`Deployment`]s, and a GitHub
