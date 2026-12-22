@@ -2,31 +2,15 @@ use std::io;
 use std::net::{IpAddr, Ipv6Addr};
 use std::sync::{Arc, Mutex};
 
-use http::Request;
 use lunarlight_port::Boxed;
 use lunarlight_testkit::answered;
 
 use super::*;
 use crate::{After, Body, Limits};
 
-/// A request to `path` of `body`, sent to where every application with no
-/// guard of its own answers.
-fn request(path: &str, body: &[u8]) -> Request<Vec<u8>> {
-    Request::post(path)
-        .header("host", "localhost")
-        .body(body.to_vec())
-        .unwrap()
-}
-
 /// `app`, started by a test host.
 fn hosted<C: Send + Sync + 'static>(app: App<C>) -> TestHost<C> {
     answered(TestHost::start(app)).unwrap().unwrap()
-}
-
-/// The text `host` answers `request` with.
-fn said<C: Send + Sync + 'static>(host: &TestHost<C>, request: Request<Vec<u8>>) -> String {
-    let answer = answered(host.answer(request)).unwrap();
-    String::from_utf8(answer.into_body()).unwrap()
 }
 
 /// The client each request was put beside, as a handler reads it.
@@ -37,12 +21,14 @@ async fn client(peer: Option<Peer>) -> String {
 #[test]
 fn each_request_comes_from_loopback_unless_the_test_names_another_client() {
     let host = hosted(App::new(()).post("/client", client).unwrap());
-    assert_eq!(said(&host, request("/client", b"")), "127.0.0.1");
+    let asked = host.post("/client").answer().unwrap();
+    asked.status(200).unwrap().text("127.0.0.1").unwrap();
     let elsewhere = Peer::new(IpAddr::V6(Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 7)));
     let host = host.peer(Some(elsewhere));
-    assert_eq!(said(&host, request("/client", b"")), "2001:db8::7");
+    let asked = host.post("/client").answer().unwrap();
+    asked.text("2001:db8::7").unwrap();
     let host = host.peer(None);
-    assert_eq!(said(&host, request("/client", b"")), "none");
+    host.post("/client").answer().unwrap().text("none").unwrap();
 }
 
 #[test]
@@ -50,15 +36,11 @@ fn a_body_is_read_as_far_as_the_application_reads_one() {
     let echo = |Body(body): Body| async move { body };
     let app = App::new(()).post("/echo", echo).unwrap();
     let host = hosted(app.limits(Limits::new().body(4)));
-    assert_eq!(said(&host, request("/echo", b"four")), "four");
-    let over = answered(host.answer(request("/echo", b"fives"))).unwrap();
-    assert_eq!(over.status(), 413);
-    let announced = Request::post("/echo")
-        .header("host", "localhost")
-        .header("content-length", "5")
-        .body(b"fives".to_vec())
-        .unwrap();
-    assert_eq!(answered(host.answer(announced)).unwrap().status(), 413);
+    let echo = |body: &str| host.post("/echo").body("text/plain", body);
+    echo("four").answer().unwrap().text("four").unwrap();
+    echo("fives").answer().unwrap().status(413).unwrap();
+    let announced = echo("fives").header("content-length", "5");
+    announced.answer().unwrap().status(413).unwrap();
 }
 
 #[test]
@@ -95,10 +77,14 @@ fn the_work_after_an_answer_is_done_before_the_answer_is_handed_back() {
         .post("/client", client)
         .unwrap();
     let host = hosted(app);
-    said(&host, request("/client", b""));
+    host.post("/client").answer().unwrap().status(200).unwrap();
     assert_eq!(*done.lock().unwrap(), [Then::Stops]);
     let none = hosted(App::new(()).post("/client", client).unwrap());
-    assert_eq!(said(&none, request("/client", b"")), "127.0.0.1");
+    none.post("/client")
+        .answer()
+        .unwrap()
+        .text("127.0.0.1")
+        .unwrap();
 }
 
 #[test]
