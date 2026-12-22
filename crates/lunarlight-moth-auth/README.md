@@ -1,9 +1,10 @@
 # lunarlight-moth-auth
 
-Moth's auth: bearer tokens checked by `token`, sign-in by OAuth and
-`OpenID` Connect through `oauth` and `webhook`'s ID tokens, passkeys
-through `webauthn`, and sessions in a cookie of `http`'s, with a CSRF
-check on every request that changes something.
+Moth's auth: bearer tokens checked by `token`, sign-in by a password
+hashed by `crypto`, by OAuth and `OpenID` Connect through `oauth` and
+`webhook`'s ID tokens, and by passkeys through `webauthn`, and sessions
+in a cookie of `http`'s, with a CSRF check on every request that
+changes something.
 
 Each is a component's work, wired into an application here. A feature
 crate is a part an application may leave out, so it names `moth` and the
@@ -35,6 +36,15 @@ answers it writes.
   `AppAuth::bearers_with` holds each to its subject's sessions as
   well, at the cost of a read: one issued no later than they were last
   all ended is refused.
+- `Passwords`: sign-in by an address and a password. An account is
+  asked for, signed in to, and its password changed, each through the
+  application's own `Accounts`; a password is reset, and an address
+  verified, by a link whose token is kept as its SHA-256, lasts for a
+  time and is taken once; and what a person is sent goes through the
+  application's `Sender`. A guess is held to a limit for each
+  address, and no answer says whether an address has an account. A
+  reset ends every session of the account, and a change every one but
+  the session it was made in.
 - `Provider`: sign-in by OAuth and `OpenID` Connect, its state, its
   PKCE verifier and its nonce kept in the store and answered once, its
   ID token checked by `lunarlight-webhook`'s rules; a device's sign-in
@@ -86,6 +96,10 @@ A sign-in by a provider, a device's sign-in and a passkey ceremony each
 keep what the browser is not given, in the store and never in a cookie,
 under a random token a cookie of its own names: `__Host-sign-in`,
 `__Host-device` and `__Host-passkey`.
+
+A link that resets a password or verifies an address keeps what it
+opens under the token the link carries, and no cookie names it: the
+link is followed in whichever browser its mail is read in.
 
 So what comes back is taken from the browser that began it alone, and
 once: a replayed answer finds nothing. Every record is kept below

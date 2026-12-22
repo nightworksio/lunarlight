@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-moth-auth"
-description = "Bearer tokens, OAuth and OpenID Connect sign-in, passkeys and cookie sessions with a CSRF check, for a Moth application"
+description = "Bearer tokens, passwords, OAuth and OpenID Connect sign-in, passkeys and cookie sessions with a CSRF check, for a Moth application"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -29,8 +29,9 @@ http.workspace = true
 # The second a session and a sign-in are begun, used and ended at.
 lunarlight-clock.workspace = true
 # The port a token's, an ID token's and a passkey's signature is checked
-# through, and the keys a provider publishes.
-lunarlight-crypto.workspace = true
+# through, the keys a provider publishes, and a password's hash made and
+# checked.
+lunarlight-crypto = { workspace = true, features = ["password"] }
 # The cookies set and read back, a bearer token's `Authorization`, an
 # origin as a browser names it, a form's field decoded, and the port a
 # provider is reached through.
@@ -43,6 +44,9 @@ lunarlight-moth.workspace = true
 # Sign-in by OAuth: the state, the PKCE verifier, the code's exchange, a
 # device's sign-in and a token's revocation.
 lunarlight-oauth.workspace = true
+# What declares the ports an application's accounts and its notices are
+# reached through, each with its twin that is a trait object.
+lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # The source of random bytes every id, state, nonce and challenge is drawn
 # from.
@@ -52,8 +56,9 @@ lunarlight-secret.workspace = true
 # A session's id drawn, how long it is kept unused and at all, and the
 # check that a request came from the application's own pages.
 lunarlight-session.workspace = true
-# The key-value store sessions and sign-ins are kept in.
-lunarlight-store.workspace = true
+# The key-value store sessions and sign-ins are kept in, and the limit a
+# password's guesses are held to.
+lunarlight-store = { workspace = true, features = ["limit"] }
 # Bearer tokens, read under the application's keys, and the random tokens
 # and hashes sessions and sign-ins are kept by.
 lunarlight-token.workspace = true

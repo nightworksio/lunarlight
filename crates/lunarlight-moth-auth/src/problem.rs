@@ -1,8 +1,10 @@
-//! A refusal, explained.
+//! A refusal, accounts that did not answer and a notice that was not
+//! sent, explained.
 
 use lunarlight_moth::FeatureRefusal;
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::password::{Unkept, Unsent};
 use crate::refused::AuthRefusal;
 
 /// Each refusal says what was refused and what to do, in words a person
@@ -12,6 +14,32 @@ use crate::refused::AuthRefusal;
 impl Explain for AuthRefusal {
     fn explain(&self, code: Code) -> Problem {
         FeatureRefusal::from(self.clone()).explain(code)
+    }
+}
+
+/// Accounts that did not answer are the application's to mend where it
+/// keeps them: a password's work did nothing it could not do whole.
+impl Explain for Unkept {
+    fn explain(&self, code: Code) -> Problem {
+        let said = [
+            "The application's accounts did not answer.",
+            "Nobody was signed in, and no account was made or changed.",
+            "Mend what the accounts are kept in, and send the request again.",
+        ];
+        Problem::of(code, said, self)
+    }
+}
+
+/// A notice that was not sent is the application's to mend where it
+/// sends: no answer of a password's work says it happened.
+impl Explain for Unsent {
+    fn explain(&self, code: Code) -> Problem {
+        let said = [
+            "A notice was not sent to its address.",
+            "Whoever it was for has no link to follow, and the answer was the same as if it were sent.",
+            "Mend what the application sends with, and have the person ask again.",
+        ];
+        Problem::of(code, said, self)
     }
 }
 
@@ -91,5 +119,31 @@ mod tests {
             AuthRefusal::Unrandom.explain(REFUSED).todo(),
             "Try again later."
         );
+    }
+
+    #[test]
+    fn accounts_that_did_not_answer_and_a_notice_not_sent_explain_themselves() {
+        let unkept = Unkept.explain(REFUSED);
+        assert_eq!(unkept.what(), "The application's accounts did not answer.");
+        assert_eq!(
+            unkept.means(),
+            "Nobody was signed in, and no account was made or changed."
+        );
+        assert_eq!(
+            unkept.todo(),
+            "Mend what the accounts are kept in, and send the request again."
+        );
+        assert_eq!(unkept.detail(), Some("the accounts did not answer"));
+        let unsent = Unsent.explain(REFUSED);
+        assert_eq!(unsent.what(), "A notice was not sent to its address.");
+        assert_eq!(
+            unsent.means(),
+            "Whoever it was for has no link to follow, and the answer was the same as if it were sent."
+        );
+        assert_eq!(
+            unsent.todo(),
+            "Mend what the application sends with, and have the person ask again."
+        );
+        assert_eq!(unsent.detail(), Some("the notice was not sent"));
     }
 }

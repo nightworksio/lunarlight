@@ -1,8 +1,9 @@
 //! Why a request is not let in, or a sign-in is not taken.
 
 use std::fmt;
+use std::time::Duration;
 
-use http::header::WWW_AUTHENTICATE;
+use http::header::{RETRY_AFTER, WWW_AUTHENTICATE};
 use http::{HeaderValue, StatusCode};
 use lunarlight_moth::{Answer, Answered, FeatureRefusal, Refusal};
 
@@ -107,6 +108,36 @@ pub enum AuthRefusal {
         /// Why `lunarlight-webauthn` refused it.
         reason: lunarlight_webauthn::Kind,
     },
+    /// The address and the password sign nobody in: no account is kept by
+    /// the address, the account has no password, or the password is
+    /// another. Which of them is never said. `401`.
+    Credentials,
+    /// More was asked of one address or one account than its limit lets
+    /// through: passwords tried, or mails asked for. `429`, with a
+    /// `Retry-After` where waiting helps.
+    Throttled {
+        /// How long until one more is let through, where one ever is.
+        wait: Option<Duration>,
+    },
+    /// The password holds, and the account's address is not verified,
+    /// in an application that signs in verified accounts alone. It is
+    /// said to whoever holds the password and to nobody else. `403`.
+    Unverified,
+    /// The password chosen is shorter than a password is here. `422`.
+    PasswordShort,
+    /// The password chosen is longer than a password is here, or than
+    /// its way of hashing reads. `422`.
+    PasswordLong,
+    /// The address is empty, or longer than an address is. `422`.
+    Address,
+    /// The token of a link names nothing kept: it was never made, was
+    /// used already, was made for something else, or was made before
+    /// what it opens changed. `400`.
+    NoToken,
+    /// The token of a link was made longer ago than it lasts. `400`.
+    TokenExpired,
+    /// The application's accounts did not answer. `503`.
+    Accounts,
     /// The store the application keeps sign-ins in did not answer: its
     /// sessions, its sign-ins' flows, its devices' and its passkeys'
     /// ceremonies. `503`.
@@ -151,6 +182,15 @@ impl AuthRefusal {
             Self::NoIdToken => "no_id_token",
             Self::IdToken { .. } => "id_token",
             Self::Passkey { .. } => "passkey",
+            Self::Credentials => "credentials",
+            Self::Throttled { .. } => "throttled",
+            Self::Unverified => "unverified",
+            Self::PasswordShort => "password_short",
+            Self::PasswordLong => "password_long",
+            Self::Address => "address",
+            Self::NoToken => "no_token",
+            Self::TokenExpired => "token_expired",
+            Self::Accounts => "accounts",
             Self::Store { .. } => "store",
             Self::Unrandom => "unrandom",
             Self::Setting { .. } => "setting",
@@ -168,13 +208,23 @@ impl AuthRefusal {
             | Self::SessionIdle
             | Self::SessionExpired
             | Self::IdToken { .. }
-            | Self::Passkey { .. } => StatusCode::UNAUTHORIZED,
-            Self::CrossOrigin | Self::CsrfToken | Self::Denied { .. } => StatusCode::FORBIDDEN,
-            Self::NoFlow | Self::FlowExpired | Self::State | Self::Callback { .. } => {
-                StatusCode::BAD_REQUEST
+            | Self::Passkey { .. }
+            | Self::Credentials => StatusCode::UNAUTHORIZED,
+            Self::CrossOrigin | Self::CsrfToken | Self::Denied { .. } | Self::Unverified => {
+                StatusCode::FORBIDDEN
             }
+            Self::NoFlow
+            | Self::FlowExpired
+            | Self::State
+            | Self::Callback { .. }
+            | Self::NoToken
+            | Self::TokenExpired => StatusCode::BAD_REQUEST,
+            Self::PasswordShort | Self::PasswordLong | Self::Address => {
+                StatusCode::UNPROCESSABLE_ENTITY
+            }
+            Self::Throttled { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::Exchange { .. } | Self::Unreachable | Self::NoIdToken => StatusCode::BAD_GATEWAY,
-            Self::Store { .. } | Self::Unrandom => StatusCode::SERVICE_UNAVAILABLE,
+            Self::Store { .. } | Self::Unrandom | Self::Accounts => StatusCode::SERVICE_UNAVAILABLE,
             Self::Setting { .. } => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -193,97 +243,133 @@ impl AuthRefusal {
         }
     }
 
+    /// The whole seconds its answer's `Retry-After` names: the wait of an
+    /// [`AuthRefusal::Throttled`] that will go, rounded up, so that who
+    /// waits as long finds it let through. None for any other.
+    #[must_use]
+    pub fn retry_after(&self) -> Option<u64> {
+        if let Self::Throttled { wait: Some(wait) } = self {
+            let part = u64::from(wait.subsec_nanos() > 0);
+            return Some(wait.as_secs().saturating_add(part));
+        }
+        None
+    }
+
     /// What happened, what it means and what to do, in words a person can
     /// act on, as it explains itself as a problem: it names no reason of
     /// the component that refused it.
     #[must_use]
     pub const fn explanation(&self) -> [&'static str; 3] {
+        [self.happened(), self.means(), self.remedy()]
+    }
+
+    /// What happened, as its explanation says it.
+    const fn happened(&self) -> &'static str {
         match self {
-            Self::NoBearer => [
-                "The request carries no bearer token.",
-                UNDONE,
-                "Send the request with a bearer token in its Authorization.",
-            ],
-            Self::Bearer { .. } | Self::BearerEnded => [
-                "The request's bearer token was refused.",
-                UNDONE,
-                "Send the request with an unexpired token the application issued for it.",
-            ],
-            Self::NoSession => [
-                "The request carries no session.",
-                SIGNED_OUT,
-                "Sign in, and send the request again.",
-            ],
-            Self::SessionIdle => [
-                "The session was left unused for too long.",
-                SIGNED_OUT,
-                "Sign in again, and send the request again.",
-            ],
-            Self::SessionExpired => [
-                "The session is older than it is kept.",
-                SIGNED_OUT,
-                "Sign in again, and send the request again.",
-            ],
-            Self::CrossOrigin => [
-                "The request was sent from another site.",
-                UNDONE,
-                "Send the request from the application's own pages.",
-            ],
-            Self::CsrfToken => [
-                "The request lacks its form's token.",
-                UNDONE,
-                "Load the form again, and send it from there.",
-            ],
-            Self::NoFlow => [
-                "No sign-in was begun in this browser that this answers.",
-                SIGNED_OUT,
-                "Begin the sign-in again, in the browser that finishes it.",
-            ],
-            Self::FlowExpired => [
-                "The sign-in was begun too long ago.",
-                SIGNED_OUT,
-                "Begin the sign-in again, and finish it sooner.",
-            ],
-            Self::State | Self::Callback { .. } => [
-                "The answer the browser came back with cannot be taken.",
-                SIGNED_OUT,
-                "Begin the sign-in again.",
-            ],
-            Self::Denied { .. } => [
-                "The provider did not sign the person in.",
-                SIGNED_OUT,
-                "Begin the sign-in again, and allow it at the provider.",
-            ],
-            Self::Exchange { .. } | Self::Unreachable | Self::NoIdToken => [
-                "The provider gave no answer that signs the person in.",
-                SIGNED_OUT,
-                "Try again later; if it goes on, tell whoever runs the application.",
-            ],
-            Self::IdToken { .. } => [
-                "The provider's answer was refused.",
-                SIGNED_OUT,
-                "Begin the sign-in again; if it goes on, tell whoever runs the application.",
-            ],
-            Self::Passkey { .. } => [
-                "The passkey's answer was refused.",
-                SIGNED_OUT,
-                "Try again with a passkey registered for this application.",
-            ],
-            Self::Store { .. } => [
-                "The application could not reach the store it keeps sign-ins in.",
-                UNDONE,
-                "Try again later.",
-            ],
-            Self::Unrandom => [
-                "The application could not draw a random value.",
-                UNDONE,
-                "Try again later.",
-            ],
-            Self::Setting { .. } => [
-                "The application is not set up to answer this.",
-                FAULTED,
-                "Report it to whoever runs the application.",
-            ],
+            Self::NoBearer => "The request carries no bearer token.",
+            Self::Bearer { .. } | Self::BearerEnded => "The request's bearer token was refused.",
+            Self::NoSession => "The request carries no session.",
+            Self::SessionIdle => "The session was left unused for too long.",
+            Self::SessionExpired => "The session is older than it is kept.",
+            Self::CrossOrigin => "The request was sent from another site.",
+            Self::CsrfToken => "The request lacks its form's token.",
+            Self::NoFlow => "No sign-in was begun in this browser that this answers.",
+            Self::FlowExpired => "The sign-in was begun too long ago.",
+            Self::State | Self::Callback { .. } => {
+                "The answer the browser came back with cannot be taken."
+            }
+            Self::Denied { .. } => "The provider did not sign the person in.",
+            Self::Exchange { .. } | Self::Unreachable | Self::NoIdToken => {
+                "The provider gave no answer that signs the person in."
+            }
+            Self::IdToken { .. } => "The provider's answer was refused.",
+            Self::Passkey { .. } => "The passkey's answer was refused.",
+            Self::Credentials => "The address and the password sign nobody in.",
+            Self::Throttled { .. } => "Too much was asked for one address or account.",
+            Self::Unverified => "The account's address is not verified.",
+            Self::PasswordShort => "The password chosen is too short.",
+            Self::PasswordLong => "The password chosen is too long.",
+            Self::Address => "The address is empty or too long.",
+            Self::NoToken => "The link's token opens nothing.",
+            Self::TokenExpired => "The link was made too long ago.",
+            Self::Accounts => "The application could not reach its accounts.",
+            Self::Store { .. } => "The application could not reach the store it keeps sign-ins in.",
+            Self::Unrandom => "The application could not draw a random value.",
+            Self::Setting { .. } => "The application is not set up to answer this.",
+        }
+    }
+
+    /// What it means for whoever sent the request, as its explanation says
+    /// it.
+    const fn means(&self) -> &'static str {
+        match self {
+            Self::NoBearer
+            | Self::Bearer { .. }
+            | Self::BearerEnded
+            | Self::CrossOrigin
+            | Self::CsrfToken
+            | Self::Throttled { .. }
+            | Self::PasswordShort
+            | Self::PasswordLong
+            | Self::Address
+            | Self::NoToken
+            | Self::TokenExpired
+            | Self::Accounts
+            | Self::Store { .. }
+            | Self::Unrandom => UNDONE,
+            Self::NoSession
+            | Self::SessionIdle
+            | Self::SessionExpired
+            | Self::NoFlow
+            | Self::FlowExpired
+            | Self::State
+            | Self::Callback { .. }
+            | Self::Denied { .. }
+            | Self::Exchange { .. }
+            | Self::Unreachable
+            | Self::NoIdToken
+            | Self::IdToken { .. }
+            | Self::Passkey { .. }
+            | Self::Credentials
+            | Self::Unverified => SIGNED_OUT,
+            Self::Setting { .. } => FAULTED,
+        }
+    }
+
+    /// What to do about it, as its explanation says it.
+    const fn remedy(&self) -> &'static str {
+        match self {
+            Self::NoBearer => "Send the request with a bearer token in its Authorization.",
+            Self::Bearer { .. } | Self::BearerEnded => {
+                "Send the request with an unexpired token the application issued for it."
+            }
+            Self::NoSession => "Sign in, and send the request again.",
+            Self::SessionIdle | Self::SessionExpired => {
+                "Sign in again, and send the request again."
+            }
+            Self::CrossOrigin => "Send the request from the application's own pages.",
+            Self::CsrfToken => "Load the form again, and send it from there.",
+            Self::NoFlow => "Begin the sign-in again, in the browser that finishes it.",
+            Self::FlowExpired => "Begin the sign-in again, and finish it sooner.",
+            Self::State | Self::Callback { .. } => "Begin the sign-in again.",
+            Self::Denied { .. } => "Begin the sign-in again, and allow it at the provider.",
+            Self::Exchange { .. } | Self::Unreachable | Self::NoIdToken => {
+                "Try again later; if it goes on, tell whoever runs the application."
+            }
+            Self::IdToken { .. } => {
+                "Begin the sign-in again; if it goes on, tell whoever runs the application."
+            }
+            Self::Passkey { .. } => "Try again with a passkey registered for this application.",
+            Self::Credentials => "Check the address and the password, and sign in again.",
+            Self::Throttled { .. } => "Wait, and try again.",
+            Self::Unverified => "Follow the link that was sent to the address, and sign in again.",
+            Self::PasswordShort => "Choose a longer password.",
+            Self::PasswordLong => "Choose a shorter password.",
+            Self::Address => "Send the request with an address.",
+            Self::NoToken => "Ask for a new link, and follow that one.",
+            Self::TokenExpired => "Ask for a new link, and follow it sooner.",
+            Self::Accounts | Self::Store { .. } | Self::Unrandom => "Try again later.",
+            Self::Setting { .. } => "Report it to whoever runs the application.",
         }
     }
 
@@ -329,6 +415,17 @@ impl fmt::Display for AuthRefusal {
             Self::NoIdToken => "the provider answered with no ID token",
             Self::IdToken { .. } => "the provider's ID token is not one the application takes",
             Self::Passkey { .. } => "the passkey's answer does not hold",
+            Self::Credentials => "the address and the password sign nobody in",
+            Self::Throttled { .. } => {
+                "more was asked of one address or account than its limit holds"
+            }
+            Self::Unverified => "the account's address is not verified",
+            Self::PasswordShort => "the password chosen is shorter than a password is here",
+            Self::PasswordLong => "the password chosen is longer than a password is here",
+            Self::Address => "the address is empty, or longer than an address is",
+            Self::NoToken => "the link's token names nothing that is kept",
+            Self::TokenExpired => "the link's token was made longer ago than it lasts",
+            Self::Accounts => "the application's accounts did not answer",
             Self::Store { .. } => "the store the application keeps sign-ins in did not answer",
             Self::Unrandom => "the host gave no random bytes",
             Self::Setting { what } => {
@@ -353,21 +450,25 @@ impl fmt::Debug for AuthRefusal {
 impl std::error::Error for AuthRefusal {}
 
 /// The refusal as the core answers it: its kind, its status, its sentence,
-/// its component's reason for the log, its challenge where it has one, and
-/// its explanation, the refusal itself kept for an application that names
+/// its component's reason for the log, its challenge or its `Retry-After`
+/// where it has one, and its explanation, the refusal itself kept for an application that names
 /// a code for it.
 impl From<AuthRefusal> for FeatureRefusal {
     fn from(refusal: AuthRefusal) -> Self {
         let [what, means, todo] = refusal.explanation();
         let (kind, status, cause) = (refusal.kind(), refusal.status(), refusal.cause());
-        let challenge = refusal.challenge();
+        let (challenge, retry_after) = (refusal.challenge(), refusal.retry_after());
         let refused = Self::new(refusal, kind, status)
             .because(cause)
             .explained(what, means, todo);
-        match challenge {
+        let refused = match challenge {
             Some(challenge) => {
                 refused.header(WWW_AUTHENTICATE, HeaderValue::from_static(challenge))
             }
+            None => refused,
+        };
+        match retry_after {
+            Some(seconds) => refused.header(RETRY_AFTER, HeaderValue::from(seconds)),
             None => refused,
         }
     }

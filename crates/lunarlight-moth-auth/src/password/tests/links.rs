@@ -1,0 +1,657 @@
+//! A password reset, and an address verified, by a link.
+
+use super::*;
+use crate::testing::{NOW, carrying};
+
+/// A reset asked for by `address`, and the token of the link it was sent,
+/// where it was sent one.
+fn forgotten(passwords: &Passwords, book: &Book, held: &Ports, address: &str) -> Option<String> {
+    let sender = Recorded::new();
+    run(passwords.forgot(&ports(book, held), &sender, address)).unwrap();
+    let sent = sender.last()?;
+    assert_eq!(sent.kind(), "reset");
+    Some(sent.token().unwrap().expose().to_owned())
+}
+
+/// What setting the password a reset's `token` opens to `new` answers.
+fn reset(book: &Book, held: &Ports, token: &str, new: &str) -> Result<(), AuthRefusal> {
+    let sessions = Sessions::new();
+    run(passwords().reset(&ports(book, held), &sessions, token, &secret(new)))
+}
+
+/// What setting the password a reset's `token` opens answers, over the
+/// store `kv` in place of the one `held` holds.
+fn reset_over<K: Kv>(book: &Book, held: &Ports, kv: &K, token: &str) -> Result<(), AuthRefusal> {
+    let ports = PasswordPorts {
+        accounts: book,
+        kv,
+        random: &held.random,
+        clock: &held.clock,
+    };
+    let (sessions, new) = (Sessions::new(), secret("a new password"));
+    run(passwords().reset(&ports, &sessions, token, &new))
+}
+
+/// `value` kept as a link of `kind` under the token `token`.
+fn planted(held: &Ports, kind: &str, token: &str, value: &[u8]) {
+    let key = vec!["auth".to_owned(), kind.to_owned(), Hash::of(token).hex()];
+    run(held.kv.set_if(&key, value.to_vec(), None)).unwrap();
+}
+
+#[test]
+fn a_reset_s_link_sets_one_password_and_signs_nobody_in() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let sender = Recorded::new();
+    assert_eq!(
+        run(passwords().forgot(&ports(&book, &held), &sender, " Ada@Example.test ")),
+        Ok(())
+    );
+    let sent = sender.sent();
+    let [
+        Notice::Reset {
+            address,
+            token,
+            lasts,
+        },
+    ] = sent.as_slice()
+    else {
+        panic!("{sent:?}");
+    };
+    assert_eq!((address.as_str(), *lasts), (ADA, RESET_LASTS));
+    assert_eq!(
+        reset(&book, &held, token.expose(), "a new password"),
+        Ok(())
+    );
+    assert!(signed_in(&passwords(), &book, &held, ADA, "a new password").is_ok());
+    assert_eq!(
+        signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap_err(),
+        AuthRefusal::Credentials
+    );
+    // The link opened it once.
+    assert_eq!(
+        reset(&book, &held, token.expose(), "yet another one"),
+        Err(AuthRefusal::NoToken)
+    );
+    // It verified nothing, and the reset itself began no session: the two
+    // sign-ins above began the one that is kept.
+    assert!(!book.account("u0").is_verified());
+    assert_eq!(keys(&held, &["auth", "session"]).len(), 1);
+}
+
+#[test]
+fn an_address_with_no_account_answers_the_same_and_keeps_and_sends_nothing() {
+    let (book, held) = fresh();
+    assert_eq!(forgotten(&passwords(), &book, &held, ADA), None);
+    assert_eq!(
+        keys(&held, &["auth", "password-reset"]),
+        Vec::<Vec<String>>::new()
+    );
+    // With no token to draw, an address that has an account says so, and
+    // one that has none is answered as ever.
+    registered(&book, &held, ADA, GOOD);
+    let dry = Ports {
+        random: FakeRandom::of(Vec::new()),
+        ..Ports::seeded(1)
+    };
+    let sender = Recorded::new();
+    assert_eq!(
+        run(passwords().forgot(&ports(&book, &dry), &sender, ADA)),
+        Err(AuthRefusal::Unrandom)
+    );
+    assert_eq!(
+        run(passwords().forgot(&ports(&book, &dry), &sender, "bo@example.test")),
+        Ok(())
+    );
+    assert_eq!(sender.sent(), Vec::<Notice>::new());
+}
+
+#[test]
+fn the_store_keeps_the_token_s_hash_with_whose_it_is_and_never_the_token() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    let prefix = vec!["auth".to_owned(), "password-reset".to_owned()];
+    let pairs = run(held.kv.list(&prefix)).unwrap();
+    assert_eq!(pairs.len(), 1);
+    let mut key = prefix;
+    key.push(Hash::of(&token).hex());
+    assert_eq!(pairs[0].key, key);
+    let account = book.account("u0");
+    let mark = Hash::of(account.hash.as_ref().unwrap().expose()).hex();
+    let record = String::from_utf8(pairs[0].value.clone()).unwrap();
+    assert_eq!(
+        record,
+        format!(r#"{{"subject":"u0","mark":"{mark}","expires":1800003600}}"#)
+    );
+    // Nothing the store holds, under any key, is the token.
+    for pair in run(held.kv.list(&[])).unwrap() {
+        assert!(!pair.key.iter().any(|part| part.contains(&token)));
+        assert!(!String::from_utf8_lossy(&pair.value).contains(&token));
+    }
+}
+
+#[test]
+fn a_reset_s_link_lasts_an_hour_unless_the_application_says() {
+    assert_eq!(RESET_LASTS, Duration::from_hours(1));
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    // A second short of the hour it opens the account.
+    let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    held.later(3599);
+    assert_eq!(reset(&book, &held, &token, "a new password"), Ok(()));
+    // At the hour it opens nothing, and is taken all the same.
+    let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    held.later(3600);
+    assert_eq!(
+        reset(&book, &held, &token, "yet another one"),
+        Err(AuthRefusal::TokenExpired)
+    );
+    assert_eq!(
+        reset(&book, &held, &token, "yet another one"),
+        Err(AuthRefusal::NoToken)
+    );
+    assert_eq!(
+        keys(&held, &["auth", "password-reset"]),
+        Vec::<Vec<String>>::new()
+    );
+    // The application names another time.
+    let brief = passwords().reset_lasts(Duration::from_mins(1));
+    let sender = Recorded::new();
+    held.later(600);
+    run(brief.forgot(&ports(&book, &held), &sender, ADA)).unwrap();
+    let sent = sender.last().unwrap();
+    let Notice::Reset { token, lasts, .. } = &sent else {
+        panic!("{sent:?}");
+    };
+    assert_eq!(*lasts, Duration::from_mins(1));
+    held.later(60);
+    assert_eq!(
+        reset(&book, &held, token.expose(), "yet another one"),
+        Err(AuthRefusal::TokenExpired)
+    );
+}
+
+#[test]
+fn a_link_made_for_one_thing_opens_no_other() {
+    let (book, held) = fresh();
+    let verifies = registered(&book, &held, ADA, GOOD);
+    let resets = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    assert_eq!(
+        reset(&book, &held, &verifies, "a new password"),
+        Err(AuthRefusal::NoToken)
+    );
+    assert_eq!(
+        run(passwords().verify(&ports(&book, &held), &resets)),
+        Err(AuthRefusal::NoToken)
+    );
+    assert!(!book.account("u0").is_verified());
+    // Each is still kept for what it was made for.
+    assert_eq!(
+        run(passwords().verify(&ports(&book, &held), &verifies)),
+        Ok("u0".to_owned())
+    );
+    assert_eq!(reset(&book, &held, &resets, "a new password"), Ok(()));
+}
+
+#[test]
+fn a_reset_asked_for_before_the_password_changed_opens_nothing() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    // Of two links asked for, the one used ends the other.
+    let first = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    let second = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    assert_eq!(reset(&book, &held, &second, "a new password"), Ok(()));
+    assert_eq!(
+        reset(&book, &held, &first, "an attacker's own"),
+        Err(AuthRefusal::NoToken)
+    );
+    // A password changed by who knows it ends the links asked for before.
+    held.later(600);
+    let third = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    let started = signed_in(&passwords(), &book, &held, ADA, "a new password").unwrap();
+    let sessions = Sessions::new();
+    run(passwords().change(
+        &ports(&book, &held),
+        &sessions,
+        started.session(),
+        &secret("a new password"),
+        &secret("changed by hand"),
+    ))
+    .unwrap();
+    assert_eq!(
+        reset(&book, &held, &third, "an attacker's own"),
+        Err(AuthRefusal::NoToken)
+    );
+    assert!(signed_in(&passwords(), &book, &held, ADA, "changed by hand").is_ok());
+}
+
+#[test]
+fn an_account_with_no_password_is_given_one_by_a_reset() {
+    let book = Book::holding(Account::new("p1", "pat@example.test"));
+    let held = Ports::seeded(1);
+    let token = forgotten(&passwords(), &book, &held, "pat@example.test").unwrap();
+    assert_eq!(reset(&book, &held, &token, "a first password"), Ok(()));
+    assert!(
+        signed_in(
+            &passwords(),
+            &book,
+            &held,
+            "pat@example.test",
+            "a first password"
+        )
+        .is_ok()
+    );
+}
+
+#[test]
+fn a_new_password_that_is_none_leaves_the_link_as_it_was() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    assert_eq!(
+        reset(&book, &held, &token, "short"),
+        Err(AuthRefusal::PasswordShort)
+    );
+    assert_eq!(
+        reset(&book, &held, &token, &"p".repeat(1025)),
+        Err(AuthRefusal::PasswordLong)
+    );
+    assert_eq!(reset(&book, &held, &token, "a new password"), Ok(()));
+}
+
+#[test]
+fn a_link_is_not_spent_on_accounts_that_do_not_answer() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    book.unread.store(true, SeqCst);
+    assert_eq!(
+        reset(&book, &held, &token, "a new password"),
+        Err(AuthRefusal::Accounts)
+    );
+    book.unread.store(false, SeqCst);
+    book.unwritten.store(true, SeqCst);
+    assert_eq!(
+        reset(&book, &held, &token, "a new password"),
+        Err(AuthRefusal::Accounts)
+    );
+    book.unwritten.store(false, SeqCst);
+    // Neither set a password, and the link is kept as it was.
+    assert!(signed_in(&passwords(), &book, &held, ADA, GOOD).is_ok());
+    assert_eq!(keys(&held, &["auth", "password-reset"]).len(), 1);
+    assert_eq!(reset(&book, &held, &token, "a new password"), Ok(()));
+    assert!(signed_in(&passwords(), &book, &held, ADA, "a new password").is_ok());
+    // It set one password, and sets no other.
+    assert_eq!(
+        reset(&book, &held, &token, "yet another one"),
+        Err(AuthRefusal::NoToken)
+    );
+    assert_eq!(
+        keys(&held, &["auth", "password-reset"]),
+        Vec::<Vec<String>>::new()
+    );
+}
+
+#[test]
+fn a_link_put_back_ends_when_it_would_have() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    held.later(3599);
+    book.unread.store(true, SeqCst);
+    assert_eq!(
+        reset(&book, &held, &token, "a new password"),
+        Err(AuthRefusal::Accounts)
+    );
+    book.unread.store(false, SeqCst);
+    held.later(1);
+    assert_eq!(
+        reset(&book, &held, &token, "a new password"),
+        Err(AuthRefusal::TokenExpired)
+    );
+}
+
+#[test]
+fn a_link_whose_account_is_gone_is_spent() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    book.remove("u0");
+    assert_eq!(
+        reset(&book, &held, &token, "a new password"),
+        Err(AuthRefusal::NoToken)
+    );
+    assert_eq!(
+        keys(&held, &["auth", "password-reset"]),
+        Vec::<Vec<String>>::new()
+    );
+}
+
+#[test]
+fn a_link_that_could_not_be_put_back_is_spent_and_the_outage_is_what_is_answered() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    book.unread.store(true, SeqCst);
+    let losing = Losing(&held.kv);
+    assert_eq!(
+        reset_over(&book, &held, &losing, &token),
+        Err(AuthRefusal::Accounts)
+    );
+    book.unread.store(false, SeqCst);
+    assert_eq!(
+        reset(&book, &held, &token, "a new password"),
+        Err(AuthRefusal::NoToken)
+    );
+}
+
+#[test]
+fn a_reset_ends_every_session_of_the_account() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    registered(&book, &held, "bo@example.test", GOOD);
+    let laptop = signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap();
+    let phone = signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap();
+    let other = signed_in(&passwords(), &book, &held, "bo@example.test", GOOD).unwrap();
+    let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    assert_eq!(reset(&book, &held, &token, "a new password"), Ok(()));
+    for ended in [&laptop, &phone] {
+        assert_eq!(
+            loaded(&held, &carrying(ended.cookie())),
+            Err(AuthRefusal::NoSession)
+        );
+    }
+    let found = loaded(&held, &carrying(other.cookie())).unwrap();
+    assert_eq!(found.as_ref(), Some(other.session()));
+    // Ended before the password was kept, and once it was.
+    assert_eq!(
+        epoch(&held, "u0"),
+        Some(format!(r#"{{"epoch":2,"ended":{NOW}}}"#))
+    );
+    assert_eq!(epoch(&held, "u1"), None);
+    // Whoever signs in with the new password is signed in.
+    let after = signed_in(&passwords(), &book, &held, ADA, "a new password").unwrap();
+    let found = loaded(&held, &carrying(after.cookie())).unwrap();
+    assert_eq!(found.as_ref(), Some(after.session()));
+}
+
+#[test]
+fn a_reset_that_set_no_password_ended_the_sessions_all_the_same() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let begun = signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap();
+    let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    book.unwritten.store(true, SeqCst);
+    assert_eq!(
+        reset(&book, &held, &token, "a new password"),
+        Err(AuthRefusal::Accounts)
+    );
+    assert_eq!(
+        loaded(&held, &carrying(begun.cookie())),
+        Err(AuthRefusal::NoSession)
+    );
+    assert_eq!(
+        epoch(&held, "u0"),
+        Some(format!(r#"{{"epoch":1,"ended":{NOW}}}"#))
+    );
+}
+
+#[test]
+fn a_reset_whose_sessions_could_not_be_ended_says_so() {
+    let unavailable = Err(AuthRefusal::Store {
+        failed: FailedKind::Unavailable,
+    });
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    // Before the password is kept: none is set, and the link goes back.
+    let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    let before = Failing::after(&held.kv, "session-epoch", 0);
+    assert_eq!(reset_over(&book, &held, &before, &token), unavailable);
+    assert!(signed_in(&passwords(), &book, &held, ADA, GOOD).is_ok());
+    assert_eq!(keys(&held, &["auth", "password-reset"]).len(), 1);
+    // Once it is kept: the password is the new one, and the link is spent.
+    let after = Failing::after(&held.kv, "session-epoch", 1);
+    assert_eq!(reset_over(&book, &held, &after, &token), unavailable);
+    assert!(signed_in(&passwords(), &book, &held, ADA, "a new password").is_ok());
+    assert_eq!(
+        keys(&held, &["auth", "password-reset"]),
+        Vec::<Vec<String>>::new()
+    );
+}
+
+#[test]
+fn a_link_the_store_could_not_keep_is_not_sent() {
+    let unavailable = Err(AuthRefusal::Store {
+        failed: FailedKind::Unavailable,
+    });
+    let (book, held) = fresh();
+    let verifies = registered(&book, &held, ADA, GOOD);
+    let sender = Recorded::new();
+    for kind in ["password-reset", "address-verify"] {
+        let failing = Failing::after(&held.kv, kind, 0);
+        let ports = PasswordPorts {
+            accounts: &book,
+            kv: &failing,
+            random: &held.random,
+            clock: &held.clock,
+        };
+        let asked = match kind {
+            "password-reset" => run(passwords().forgot(&ports, &sender, ADA)),
+            _ => run(passwords().verification(&ports, &sender, "u0")),
+        };
+        assert_eq!(asked, unavailable, "{kind}");
+    }
+    assert_eq!(sender.sent(), Vec::<Notice>::new());
+    assert_eq!(
+        keys(&held, &["auth", "password-reset"]),
+        Vec::<Vec<String>>::new()
+    );
+    // The one link kept is the one the account was sent as it was made.
+    assert_eq!(keys(&held, &["auth", "address-verify"]).len(), 1);
+    assert_eq!(
+        run(passwords().verify(&ports(&book, &held), &verifies)),
+        Ok("u0".to_owned())
+    );
+}
+
+#[test]
+fn a_record_that_is_no_link_s_opens_nothing() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let mark = Hash::of(book.account("u0").hash.as_ref().unwrap().expose()).hex();
+    let whole = format!(r#"{{"subject":"u0","mark":"{mark}","expires":1800000001}}"#);
+    let records = [
+        // No UTF-8, no JSON, and an object with no second it ends at.
+        b"\xff".to_vec(),
+        b"[]".to_vec(),
+        format!(r#"{{"subject":"u0","mark":"{mark}"}}"#).into_bytes(),
+        format!(r#"{{"subject":"u0","mark":"{mark}","expires":"soon"}}"#).into_bytes(),
+        // No subject, no mark, and the mark of another password.
+        format!(r#"{{"mark":"{mark}","expires":1800000001}}"#).into_bytes(),
+        br#"{"subject":"u0","expires":1800000001}"#.to_vec(),
+        br#"{"subject":"u0","mark":"","expires":1800000001}"#.to_vec(),
+    ];
+    for record in records {
+        planted(&held, "password-reset", "planted", &record);
+        assert_eq!(
+            reset(&book, &held, "planted", "a new password"),
+            Err(AuthRefusal::NoToken),
+            "{}",
+            String::from_utf8_lossy(&record)
+        );
+    }
+    // The same record whole, a second before it ends, opens the account.
+    planted(&held, "password-reset", "planted", whole.as_bytes());
+    assert_eq!(reset(&book, &held, "planted", "a new password"), Ok(()));
+    assert_eq!(NOW, 1_800_000_000);
+}
+
+#[test]
+fn a_store_that_does_not_answer_opens_nothing() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    held.kv.fail_next(StoreError::unavailable("down"));
+    assert_eq!(
+        reset(&book, &held, &token, "a new password"),
+        Err(AuthRefusal::Store {
+            failed: FailedKind::Unavailable
+        })
+    );
+    held.kv.fail_next(StoreError::unavailable("down"));
+    assert_eq!(
+        run(passwords().verify(&ports(&book, &held), &token)),
+        Err(AuthRefusal::Store {
+            failed: FailedKind::Unavailable
+        })
+    );
+    // The link is kept, and opens the account once the store answers.
+    assert_eq!(reset(&book, &held, &token, "a new password"), Ok(()));
+}
+
+#[test]
+fn a_verification_s_link_lasts_a_day_and_is_taken_once() {
+    assert_eq!(VERIFY_LASTS, Duration::from_hours(24));
+    let (book, held) = fresh();
+    let token = registered(&book, &held, ADA, GOOD);
+    let record = run(held
+        .kv
+        .list(&["auth".to_owned(), "address-verify".to_owned()]))
+    .unwrap();
+    assert_eq!(
+        String::from_utf8(record[0].value.clone()).unwrap(),
+        r#"{"subject":"u0","address":"ada@example.test","expires":1800086400}"#
+    );
+    assert_eq!(record[0].key[2], Hash::of(&token).hex());
+    held.later(86_399);
+    assert_eq!(
+        run(passwords().verify(&ports(&book, &held), &token)),
+        Ok("u0".to_owned())
+    );
+    assert_eq!(
+        run(passwords().verify(&ports(&book, &held), &token)),
+        Err(AuthRefusal::NoToken)
+    );
+    // At the day it opens nothing.
+    let (book, held) = fresh();
+    let token = registered(&book, &held, ADA, GOOD);
+    held.later(86_400);
+    assert_eq!(
+        run(passwords().verify(&ports(&book, &held), &token)),
+        Err(AuthRefusal::TokenExpired)
+    );
+    assert!(!book.account("u0").is_verified());
+    // The application names another time.
+    let brief = passwords().verify_lasts(Duration::from_mins(1));
+    let sender = Recorded::new();
+    run(brief.verification(&ports(&book, &held), &sender, "u0")).unwrap();
+    let sent = sender.last().unwrap();
+    let Notice::Verify { token, lasts, .. } = &sent else {
+        panic!("{sent:?}");
+    };
+    assert_eq!(*lasts, Duration::from_mins(1));
+    held.later(60);
+    assert_eq!(
+        run(brief.verify(&ports(&book, &held), token.expose())),
+        Err(AuthRefusal::TokenExpired)
+    );
+}
+
+#[test]
+fn the_link_is_sent_again_to_an_account_that_is_not_verified_and_to_no_other() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let sender = Recorded::new();
+    assert_eq!(
+        run(passwords().verification(&ports(&book, &held), &sender, "u0")),
+        Ok(())
+    );
+    let sent = sender.last().unwrap();
+    assert_eq!((sent.kind(), sent.address()), ("verify", ADA));
+    let token = sent.token().unwrap().expose().to_owned();
+    assert_eq!(
+        run(passwords().verify(&ports(&book, &held), &token)),
+        Ok("u0".to_owned())
+    );
+    // Verified, it is sent nothing, and nor is an account that is none;
+    // neither costs the address a mail.
+    let before = keys(&held, &["auth"]);
+    for subject in ["u0", "nobody"] {
+        assert_eq!(
+            run(passwords().verification(&ports(&book, &held), &sender, subject)),
+            Ok(())
+        );
+    }
+    assert_eq!(sender.sent(), Vec::<Notice>::new());
+    assert_eq!(keys(&held, &["auth"]), before);
+}
+
+#[test]
+fn a_verification_of_an_address_the_account_left_opens_nothing() {
+    let (book, held) = fresh();
+    let token = registered(&book, &held, ADA, GOOD);
+    book.change("u0", |account| {
+        "ada@elsewhere.test".clone_into(&mut account.address);
+    });
+    assert_eq!(
+        run(passwords().verify(&ports(&book, &held), &token)),
+        Err(AuthRefusal::NoToken)
+    );
+    assert!(!book.account("u0").is_verified());
+    // Nor does one whose account is gone, does not answer or cannot be
+    // written.
+    let (book, held) = fresh();
+    let token = registered(&book, &held, ADA, GOOD);
+    book.unread.store(true, SeqCst);
+    assert_eq!(
+        run(passwords().verify(&ports(&book, &held), &token)),
+        Err(AuthRefusal::Accounts)
+    );
+    book.unread.store(false, SeqCst);
+    let sender = Recorded::new();
+    run(passwords().verification(&ports(&book, &held), &sender, "u0")).unwrap();
+    let token = sender.last().unwrap().token().unwrap().expose().to_owned();
+    book.unwritten.store(true, SeqCst);
+    assert_eq!(
+        run(passwords().verify(&ports(&book, &held), &token)),
+        Err(AuthRefusal::Accounts)
+    );
+    book.unwritten.store(false, SeqCst);
+    run(passwords().verification(&ports(&book, &held), &sender, "u0")).unwrap();
+    let token = sender.last().unwrap().token().unwrap().expose().to_owned();
+    book.remove("u0");
+    assert_eq!(
+        run(passwords().verify(&ports(&book, &held), &token)),
+        Err(AuthRefusal::NoToken)
+    );
+}
+
+#[test]
+fn a_record_that_is_no_verification_s_opens_nothing() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let records: [&[u8]; 3] = [
+        br#"{"address":"ada@example.test","expires":1800000001}"#,
+        br#"{"subject":"u0","expires":1800000001}"#,
+        br#"{"subject":"u0","address":"ada@example.test"}"#,
+    ];
+    for record in records {
+        planted(&held, "address-verify", "planted", record);
+        assert_eq!(
+            run(passwords().verify(&ports(&book, &held), "planted")),
+            Err(AuthRefusal::NoToken)
+        );
+    }
+    assert!(!book.account("u0").is_verified());
+    // A subject and an address that JSON escapes are read back as they
+    // were written.
+    let odd = Book::holding(Account::new("u\"0\\", "a\"da@example.test"));
+    let sender = Recorded::new();
+    run(passwords().verification(&ports(&odd, &held), &sender, "u\"0\\")).unwrap();
+    let token = sender.last().unwrap().token().unwrap().expose().to_owned();
+    assert_eq!(
+        run(passwords().verify(&ports(&odd, &held), &token)),
+        Ok("u\"0\\".to_owned())
+    );
+}
