@@ -234,7 +234,7 @@ export class Decoding {
      */
     startingWith(first: string): Decoding {
         const made = this.utf16();
-        const code = first.length === 1 ? first.charCodeAt(0) : 0;
+        const code = first.length === 1 ? Number(first.codePointAt(0)) : 0;
         made.#first = code > 0 && code < 0x80 ? code : undefined;
         return made;
     }
