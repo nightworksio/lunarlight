@@ -8,7 +8,11 @@
 #                         the job's environment for rust-cache-save
 #   rust-cache.sh prune   the workspace's own crates out of RUST_CACHE_TARGET:
 #                         what a change builds again anyway, and what would
-#                         otherwise pile up with every commit saved
+#                         otherwise pile up with every commit saved. With
+#                         them go what cargo lays beside a profile's
+#                         dependencies from those crates, their libraries,
+#                         programs, modules and examples, and what a script
+#                         wrote from them at the top of the directory
 set -euo pipefail
 
 case "${1:-}" in
@@ -47,9 +51,10 @@ ${HOME}/.cargo/git/db"
     [[ -n "$target" && -d "$target" ]] || exit 0
     # A profile is target/<profile>, or target/<triple>/<profile>.
     for profile in "$target"/*/ "$target"/*/*/; do
-      rm -rf "${profile}incremental" "${profile}"deps/*lunarlight* \
-        "${profile}".fingerprint/*lunarlight* "${profile}"build/*lunarlight*
+      rm -rf "${profile}incremental" "${profile}examples" "${profile}"*lunarlight* \
+        "${profile}"deps/*lunarlight* "${profile}".fingerprint/*lunarlight* "${profile}"build/*lunarlight*
     done
+    rm -rf "$target"/*lunarlight*
     du -sh "$target"
     ;;
   *)

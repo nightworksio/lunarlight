@@ -48,14 +48,27 @@ class Script(unittest.TestCase):
         made = ["target/debug/deps/liblunarlight_redact-1.rlib", "target/debug/deps/libserde-2.rlib",
                 "target/debug/.fingerprint/lunarlight-redact-1/x", "target/debug/build/lunarlight-arch-3/x",
                 "target/debug/incremental/a", "target/wasm32-wasip2/debug/deps/liblunarlight_clock-4.rlib",
-                "target/wasm32-wasip2/debug/deps/libjs_sys-5.rlib"]
+                "target/wasm32-wasip2/debug/deps/libjs_sys-5.rlib",
+                # What cargo lays beside the dependencies from the workspace's crates.
+                "target/debug/liblunarlight_redact.rlib", "target/debug/lunarlight-arch",
+                "target/debug/examples/tour-6", "target/wasm32-wasip2/debug/lunarlight_c.wasm",
+                "target/release/liblunarlight_c.a", "target/llvm-cov-target/debug/lunarlight-check",
+                # What a script wrote from them at the top.
+                "target/lunarlight-auth/index.js",
+                # What is neither: a dependency's output, and a file of another name.
+                "target/debug/build/ring-7/out/libring.a", "target/debug/serde.d",
+                "target/release/deps/libserde-8.rlib"]
         for name in made:
             (self.directory / name).parent.mkdir(parents=True, exist_ok=True)
             (self.directory / name).write_text("x")
         run("prune", self.directory, RUST_CACHE_TARGET="target")
         kept = sorted(str(path.relative_to(self.directory)) for path in self.directory.rglob("*") if path.is_file()
                       and "target" in path.parts)
-        self.assertEqual(kept, ["target/debug/deps/libserde-2.rlib", "target/wasm32-wasip2/debug/deps/libjs_sys-5.rlib"])
+        self.assertEqual(kept, ["target/debug/build/ring-7/out/libring.a", "target/debug/deps/libserde-2.rlib",
+                                "target/debug/serde.d", "target/release/deps/libserde-8.rlib",
+                                "target/wasm32-wasip2/debug/deps/libjs_sys-5.rlib"])
+        self.assertFalse((self.directory / "target/debug/examples").exists())
+        self.assertFalse((self.directory / "target/lunarlight-auth").exists())
 
 
 def caches() -> list[tuple[str, str, dict[str, str], bool]]:
@@ -91,6 +104,9 @@ class Kinds(unittest.TestCase):
                 self.assertEqual(len([user for user in users if user[3]]), 1, users)
                 shapes = {(i["target"], i["lock"], i["also"], i["bin"]) for _, _, i, _ in users}
                 self.assertEqual(len(shapes), 1, users)
+
+    def kinds(self) -> dict[tuple[str, str], str]:
+        return {(workflow, job): inputs["kind"] for workflow, job, inputs, _ in caches()}
 
     def test_a_cache_is_saved_from_main_alone(self):
         text = (ROOT / ".github/actions/rust-cache-save/action.yml").read_text()
