@@ -7,6 +7,7 @@ project's quality gate.
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`facts`](#facts) | facts about source code, read by a real parser per language | yes | | |
+| [`directive`](#directive) | a tool's ignore and disable directives in comments, and the lines each covers | yes | | |
 | [`codeowners`](#codeowners) | a CODEOWNERS file read as each forge reads it | yes | | |
 | [`ci`](#ci) | the CI a job runs in, its log commands, its ID token | yes | | yes |
 | [`version`](#version) | versions of four systems read, ordered and stepped | yes | | yes |
@@ -34,6 +35,31 @@ assert_eq!(found, [(Some("Cart"), 1), (Some("Pay"), 2)]);
 See the [crate README](../../crates/lunarlight-facts/README.md),
 [the spec](../spec/l2-text.md) and
 [ADR-0005](../adr/0005-parsers-for-source-code-facts.md).
+
+## `directive`
+
+A linter's `// lint-ignore-next-line a -- why`, a region from a disable
+to its enable, a file let be: what each covers, and which cover nothing.
+
+<!-- from: crates/lunarlight-directive/src/lib.rs -->
+
+```rust
+use lunarlight_directive::{Comment, Covers, Nothing, resolve};
+
+// `a(); // lint-ignore` on line 1, and a region that is never closed.
+let comments = [
+    Comment { text: " lint-ignore", first: 1, last: 1, trailing: true },
+    Comment { text: " lint-disable b -- generated", first: 3, last: 3, trailing: false },
+    Comment { text: " lint-enable c", first: 4, last: 4, trailing: false },
+];
+let reaches = resolve("lint", comments, 6);
+assert_eq!(reaches[0].covers, Covers::Lines { first: 1, last: 1 });
+assert_eq!(reaches[1].covers, Covers::Unclosed { first: 3 });
+assert_eq!(reaches[2].covers, Covers::Nothing(Nothing::Unmatched));
+```
+
+See the [crate README](../../crates/lunarlight-directive/README.md) and
+[the spec](../spec/l1.md).
 
 ## `codeowners`
 

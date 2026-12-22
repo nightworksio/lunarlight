@@ -57,6 +57,7 @@ lunarlight-csv = { path = "crates/lunarlight-csv" }
 # Without its default features: a crate that writes the renderers for a CI
 # names `ci`, and one that runs checks alone, as Moth's readiness does,
 # builds none of them.
+lunarlight-directive = { path = "crates/lunarlight-directive" }
 lunarlight-doctor = { path = "crates/lunarlight-doctor", default-features = false }
 lunarlight-egress = { path = "crates/lunarlight-egress" }
 lunarlight-egress-fetch = { path = "crates/lunarlight-egress-fetch" }

@@ -23,7 +23,7 @@ in it.
 | [Reading the web](web.md) | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` · `browser` |
 | [Talking to services](services.md) | `oauth` · `aws` · `aws-lambda` · `llm` · `mail` · `chat` · `slack` · `gateway` · `mcp` · `forge` · `registry` · `oci` · `translate` |
 | [Keeping state](storage.md) | `store` and its backends · `files` and its backends |
-| [Code and repositories](code.md) | `facts` · `codeowners` · `ci` · `version` · `check` |
+| [Code and repositories](code.md) | `facts` · `directive` · `codeowners` · `ci` · `version` · `check` |
 | [Errors, health and traces](observing.md) | `problem` · `doctor` · `trace` · `trace-grpc` |
 | [Testing](testing.md) | `testkit` · `cassette` · the vectors |
 
