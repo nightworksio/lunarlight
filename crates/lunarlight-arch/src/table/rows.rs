@@ -368,6 +368,10 @@ pub(super) const ROWS: &[Component] = &[
     // browser finds it, each block read by `json`'s reader and each
     // duration's parts by `units`' decimal lengths of time.
     core("lunarlight-jsonld", Layer::Engines),
+    // A machine translation service's request written and its answer read,
+    // over `http`'s request and response, each language named by `locale`'s
+    // tags and each answer read by `json`'s bounded reader.
+    core("lunarlight-translate", Layer::Engines),
     core("lunarlight-egress", Layer::Edges),
     // Its TLS and its resolver are `native`'s, which every native adapter
     // shares.

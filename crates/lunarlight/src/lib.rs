@@ -244,6 +244,9 @@ pub use lunarlight_statement as statement;
 #[cfg(feature = "token")]
 pub use lunarlight_token as token;
 
+#[cfg(feature = "translate")]
+pub use lunarlight_translate as translate;
+
 #[cfg(feature = "webauthn")]
 pub use lunarlight_webauthn as webauthn;
 

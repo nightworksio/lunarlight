@@ -1781,6 +1781,7 @@ dependencies = [
  "lunarlight-tar",
  "lunarlight-token",
  "lunarlight-trace",
+ "lunarlight-translate",
  "lunarlight-units",
  "lunarlight-url",
  "lunarlight-version",
@@ -3568,6 +3569,21 @@ dependencies = [
  "rustls",
  "tokio",
  "tokio-rustls",
+]
+
+[[package]]
+name = "lunarlight-translate"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-locale",
+ "lunarlight-named",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

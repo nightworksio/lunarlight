@@ -933,3 +933,57 @@ whose work is another service's requests and answers; the others are in
   is read through `json`'s strict reader. A credential is a secret, and a
   refusal keeps what the registry said with anything that reads as a
   credential withheld. Vectors under `vectors/registry/`.
+
+## L2 `lunarlight-translate` (Rust only)
+
+- Requests to machine translation services, and their answers read:
+  DeepL's `v2/translate`, Google's Cloud Translation Advanced (`v3`) and
+  Basic (`v2`), Azure's Translator (`v3.0`) and a LibreTranslate server.
+  A `Translate` is the texts, the language to translate them to and the
+  one they are in, each a `locale` `Tag`, a `Formality`, a glossary's id
+  and a context. `Api::call` writes the service's request and
+  `Call::read` reads its answer. A `Call` is a `Flow`, so it runs over
+  any `Http` (`run`) and against a recording.
+- An `Api` is a service at its base with its credential, a `Secret`
+  carried each service's own way: DeepL's key in `Authorization`, a key
+  of its free plan sent to `DEEPL_FREE_API`; an OAuth token for Google's
+  Advanced API and a key in `x-goog-api-key` for its Basic one; Azure's
+  key and region in its two headers, or an Entra token; and a
+  LibreTranslate server's key in a sealed body. A base is `https`, or
+  plain `http` to this machine for a LibreTranslate server, and plain
+  `http` to any host only where the caller asks for it by name
+  (`Api::libretranslate_allowing_http`, `Api::at_allowing_http`).
+- A language is written as each service names it (`Service::target_code`,
+  `Service::source_code`): English and Portuguese by region at DeepL,
+  Chinese by script, a region read by CLDR's parent locales. Which
+  languages a service translates is the service's to say.
+- A `Text` is `Piece`s to translate and to keep. A kept part is sent in
+  an element the service does not translate, numbered, and read back as
+  the caller wrote it, whatever the service put in its place. A
+  translation that drops one, repeats one or holds other markup is
+  `Lost`, alone, and the others of its request are read. A translation
+  is read in time linear in its length: a tag within `MOST_TAG` bytes,
+  each end tag looked for once.
+- One request is held to the service's `Bounds`, its texts, their code
+  points and its body's bytes, refused as `too_many` or `too_large` with
+  the text that passes them, and `Api::batches` splits texts into as few
+  requests as hold them. A LibreTranslate server's bounds are its
+  caller's to set.
+- DeepL's glossaries of `v3` are created, listed and deleted, each a
+  `Manage`, a `Flow` of one request: a `Glossary` of `Dictionary`s, its
+  terms sent as TSV and refused first where DeepL would refuse them
+  (`MOST_TERM`, `MOST_GLOSSARY`).
+- A refusal's `Kind` tells apart a refused key, a rate limit, a spent
+  quota, a service that cannot answer now, a language it does not
+  translate, more or longer texts than it takes, what is not there, a
+  rejected request and a failure on its side. A service's own words tell
+  the kind first: DeepL's `456`, Google's gRPC status and reasons, Azure's
+  six-digit code and the sentences DeepL and LibreTranslate write of a
+  language; then its status and headers, as `lunarlight-http`'s `Refusal`
+  reads them. `Error::retry_after` is the wait it asked for and
+  `Error::said` what it said, withheld and bounded.
+- An answer is read within `Limits`: its bytes (`Error::most` names the
+  limit that held), the depth of its JSON, and a key written twice is
+  refused. Errors explain themselves through `problem` behind a feature.
+  Retries, caching, which parts to keep and Google's OAuth token stay
+  the caller's. Vectors under `vectors/translate/`.
