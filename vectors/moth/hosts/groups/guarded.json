@@ -1,0 +1,74 @@
+{
+  "component": "moth",
+  "case": "hosts/groups/guarded",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/staff",
+        "headers": [
+          [
+            "x-staff",
+            "yes"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/staff/ada",
+        "headers": [
+          [
+            "x-staff",
+            "yes"
+          ]
+        ]
+      },
+      {
+        "method": "HEAD",
+        "path": "/staff/ada",
+        "headers": [
+          [
+            "x-staff",
+            "yes"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/staff/ada"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "desk"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "ada"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": ""
+      },
+      {
+        "status": 404,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "not_found"
+      }
+    ]
+  }
+}

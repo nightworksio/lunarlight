@@ -1,0 +1,58 @@
+{
+  "component": "moth",
+  "case": "hosts/groups/unrouted",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/staff/ada/more",
+        "headers": [
+          [
+            "x-staff",
+            "yes"
+          ]
+        ]
+      },
+      {
+        "method": "DELETE",
+        "path": "/staff/ada"
+      },
+      {
+        "method": "GET",
+        "path": "/ada",
+        "headers": [
+          [
+            "x-staff",
+            "yes"
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 404,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "not_found"
+      },
+      {
+        "status": 405,
+        "headers": {
+          "allow": "GET, HEAD",
+          "content-type": "application/problem+json"
+        },
+        "kind": "method_not_allowed"
+      },
+      {
+        "status": 404,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "not_found"
+      }
+    ]
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "component": "moth",
+  "case": "hosts/middleware/answered",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/hello",
+        "headers": [
+          [
+            "x-closed",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "HEAD",
+        "path": "/hello",
+        "headers": [
+          [
+            "x-closed",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/staff/ada",
+        "headers": [
+          [
+            "x-closed",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/hello"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 410,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "closed"
+      },
+      {
+        "status": 410,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": ""
+      },
+      {
+        "status": 410,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "closed"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "hello"
+      }
+    ]
+  }
+}

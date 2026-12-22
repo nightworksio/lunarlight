@@ -1,0 +1,86 @@
+{
+  "component": "moth",
+  "case": "hosts/middleware/after-the-guards",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/nowhere",
+        "headers": [
+          [
+            "x-closed",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "DELETE",
+        "path": "/hello",
+        "headers": [
+          [
+            "x-closed",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/echo",
+        "headers": [
+          [
+            "x-closed",
+            "1"
+          ]
+        ],
+        "body": "seventeen bytes!!"
+      },
+      {
+        "method": "GET",
+        "path": "/hello",
+        "headers": [
+          [
+            "host",
+            "attacker.example"
+          ],
+          [
+            "x-closed",
+            "1"
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 404,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "not_found"
+      },
+      {
+        "status": 405,
+        "headers": {
+          "allow": "GET, HEAD",
+          "content-type": "application/problem+json"
+        },
+        "kind": "method_not_allowed"
+      },
+      {
+        "status": 413,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "too_large"
+      },
+      {
+        "status": 421,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "misdirected"
+      }
+    ]
+  }
+}
