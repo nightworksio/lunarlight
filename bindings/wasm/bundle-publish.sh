@@ -21,7 +21,8 @@
 #     dist-tag `latest` for a release, `next` for a pre-release, so a
 #     pre-release never becomes what a range picks. The token comes from
 #     NODE_AUTH_TOKEN, read by npm from a config file of its own that
-#     names the variable, never the value. --dry-run publishes nothing and
+#     names the variable, never the value; the workflows hand it the
+#     secret of their `publish` environment. --dry-run publishes nothing and
 #     needs no token.
 #
 # auth-publish.yml and web-publish.yml run the two with an attestation of
@@ -60,6 +61,16 @@ npmrc() {
   fi
 }
 
+# Whether the object `$2`, a `$1`, carries one signature and it is an SSH
+# one: one line that opens a signature of any kind (a tag's stand at the
+# start of a line, a commit's after `gpgsig ` or `gpgsig-sha256 `), which
+# opens an SSH signature.
+ssh_signed() {
+  local opened
+  opened="$(git cat-file "$1" "$2" | sed -E 's/^gpgsig(-sha256)? //' | grep -E '^-----BEGIN [A-Z0-9 ]*(SIGNATURE|MESSAGE)-----' || true)"
+  [[ "$opened" == "-----BEGIN SSH SIGNATURE-----" ]]
+}
+
 pack() {
   local tag="${1:?$usage}"
   [[ "$tag" =~ ^${bundle}-v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$ ]] || fail "\"$tag\" is no ${bundle}-v<version> tag"
@@ -73,11 +84,20 @@ pack() {
   # the commit has no parent, so nothing else says who made it. The list is
   # the checkout's own, which the workflows take from main, and never the
   # tag's.
+  #
+  # git verifies a signature with the program of the kind the signature
+  # itself is, whatever gpg.format says, so an OpenPGP or X.509 one would
+  # be held to whatever keyring the machine has and never to the list.
+  # Each object therefore carries one signature, an SSH one, before git is
+  # asked, and git is given no program that verifies another kind.
   local signers="${PWD}/.github/allowed_signers"
   [[ -f "$signers" ]] || fail "there is no .github/allowed_signers here to hold ${tag}'s signature to"
-  local verify=(git -c gpg.format=ssh -c "gpg.ssh.allowedSignersFile=${signers}")
-  "${verify[@]}" verify-tag "refs/tags/${tag}" >&2 || fail "${tag} is not signed by a key .github/allowed_signers names: tag it where tags are signed (tag.gpgsign)"
-  "${verify[@]}" verify-commit "$commit" >&2 || fail "${tag}'s commit ${commit} is not signed by a key .github/allowed_signers names: build it where commits are signed (commit.gpgsign)"
+  ssh_signed tag "refs/tags/${tag}" || fail "${tag} does not carry one signature, an SSH one: tag it where tags are signed with an SSH key (tag.gpgsign, gpg.format ssh)"
+  ssh_signed commit "$commit" || fail "${tag}'s commit ${commit} does not carry one signature, an SSH one: build it where commits are signed with an SSH key (commit.gpgsign, gpg.format ssh)"
+  local verify=(git -c gpg.format=ssh -c "gpg.ssh.allowedSignersFile=${signers}"
+    -c gpg.ssh.program=ssh-keygen -c gpg.program=false -c gpg.openpgp.program=false -c gpg.x509.program=false)
+  "${verify[@]}" verify-tag "refs/tags/${tag}" >&2 || fail "${tag} is not signed by a key .github/allowed_signers names"
+  "${verify[@]}" verify-commit "$commit" >&2 || fail "${tag}'s commit ${commit} is not signed by a key .github/allowed_signers names"
   # The package alone, on a commit of its own, as bundle.sh --commit makes it.
   [[ "$(git rev-list --parents -n 1 "$commit")" == "$commit" ]] || fail "${tag} is at ${commit}, which has a parent: it is no package bundle.sh committed"
 
