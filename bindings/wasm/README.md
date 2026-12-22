@@ -39,11 +39,29 @@ Every engine and both parts of `webhook` are on by default.
 cross-site check, and the signing of a request beside the check of its
 signature.
 
+## The packages built whole
+
+`bundle.sh` builds a package an application installs with nothing else: the
+module of one build with its glue, the TypeScript packages that answer
+through it bundled with everything they depend on, their declarations, and
+`SHA256SUMS`. `packages/ts/tools/bundled.ts` checks what it built, by the
+package's name, in Node and inside workerd.
+
+| Package | Script | Build | Holds |
+|---------|--------|-------|-------|
+| [`@nightworksio/lunarlight-auth`](auth/README.md) | `auth.sh` | `auth` | `session`, `token`, `webauthn`, `webhook` |
+| [`@nightworksio/lunarlight-web`](web/README.md) | `web.sh` | `webhook-id-token` + `webhook-sign` | `webhook`, and `webpush`, `ip` and `url`, which are pure TypeScript |
+
+With `--commit <tag>` a script commits the package alone and tags it,
+`auth-v<version>` or `web-v<version>`, and `auth-publish.sh` or
+`web-publish.sh` publishes such a tag to GitHub Packages, its bytes as the
+tag holds them.
+
 ## Size
 
-`vectors.sh` builds each feature on its own, and `redact` and `webhook`
-together, small rather than fast, and holds each gzipped module to its
-budget:
+`vectors.sh` builds each feature on its own, webhook whole, and `redact`
+and `webhook` together, small rather than fast, and holds each gzipped
+module to its budget:
 
 - the build is `opt-level = "z"`, LTO and one codegen unit, with the names
   left out by wasm-bindgen rather than stripped, since stripping takes the
@@ -68,6 +86,7 @@ nor whoever built it.
 | `token` | 180 800 bytes |
 | `webauthn` | 242 100 bytes |
 | `auth` | 413 300 bytes |
+| `webhook-id-token` + `webhook-sign` | 315 500 bytes |
 | `redact` + `webhook` | 445 000 bytes (SPEC 2.3) |
 
 A budget is raised on purpose, in the change that needs it. Each is the size
