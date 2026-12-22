@@ -17,9 +17,9 @@ use serde_json::json;
 
 use crate::der::MOST_TAG_NUMBER;
 use crate::password::{
-    FEWEST_HASH_BYTES, FEWEST_SALT_BYTES, FLOOR_ARGON2_WORK, FLOOR_BCRYPT_COST,
-    FLOOR_QT_ITERATIONS, Hashing, MOST_BCRYPT_BYTES, MOST_HASH_BYTES, MOST_SALT_BYTES,
-    MOST_WRITTEN_BYTES,
+    FEWEST_HASH_BYTES, FEWEST_PASSWORD_CHARS, FEWEST_SALT_BYTES, FLOOR_ARGON2_WORK,
+    FLOOR_BCRYPT_COST, FLOOR_QT_ITERATIONS, Hashing, MOST_BCRYPT_BYTES, MOST_HASH_BYTES,
+    MOST_PASSWORD_BYTES, MOST_SALT_BYTES, MOST_WRITTEN_BYTES,
 };
 use crate::vapid::{LIFETIME, MOST_AUDIENCE_BYTES, MOST_LIFETIME, MOST_SUBJECT_BYTES};
 use crate::x509::{FIRST_SECOND, LAST_SECOND, MOST_COMMON_NAME};
@@ -50,6 +50,7 @@ fn password() -> serde_json::Value {
         "argon2id": parameters(Hashing::ARGON2ID),
         "bcrypt_cost": parameters(Hashing::BCRYPT),
         "fewest_hash_bytes": FEWEST_HASH_BYTES,
+        "fewest_password_chars": FEWEST_PASSWORD_CHARS,
         "fewest_salt_bytes": FEWEST_SALT_BYTES,
         "floor": {
             "argon2id_work": FLOOR_ARGON2_WORK,
@@ -64,6 +65,7 @@ fn password() -> serde_json::Value {
         },
         "most_bcrypt_bytes": MOST_BCRYPT_BYTES,
         "most_hash_bytes": MOST_HASH_BYTES,
+        "most_password_bytes": MOST_PASSWORD_BYTES,
         "most_salt_bytes": MOST_SALT_BYTES,
         "most_written_bytes": MOST_WRITTEN_BYTES,
         "qt_iterations": parameters(Hashing::QT_PBKDF2_SHA512),

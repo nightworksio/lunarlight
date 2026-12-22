@@ -20,6 +20,7 @@
     },
     "bcrypt_cost": 10,
     "fewest_hash_bytes": 16,
+    "fewest_password_chars": 8,
     "fewest_salt_bytes": 8,
     "floor": {
       "argon2id_work": 35840,
@@ -34,6 +35,7 @@
     },
     "most_bcrypt_bytes": 72,
     "most_hash_bytes": 64,
+    "most_password_bytes": 1024,
     "most_salt_bytes": 64,
     "most_written_bytes": 256,
     "qt_iterations": 100000,
