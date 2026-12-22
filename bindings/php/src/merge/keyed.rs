@@ -12,6 +12,7 @@ use lunarlight_merge::{Judge, merge};
 
 use super::{Kind, Side};
 use crate::failure;
+use crate::keys::key_bytes;
 
 /// The arrays a value may be nested within. A value is read, compared and
 /// written back by a function that calls itself for each array within it,
@@ -135,16 +136,6 @@ fn sorted(entries: &[(Key, Seen)]) -> Vec<&(Key, Seen)> {
     let mut sorted: Vec<_> = entries.iter().collect();
     sorted.sort_by(|one, other| one.0.cmp(&other.0));
     sorted
-}
-
-/// The bytes of an array's key, as PHP's `(string)` writes it. A key of
-/// PHP's own holds bytes, which may be no text; any other is written as
-/// it reads.
-fn key_bytes(key: &ArrayKey<'_>) -> Key {
-    match key {
-        ArrayKey::ZendString(text) => text.as_bytes().to_vec(),
-        other => other.to_string().into_bytes(),
-    }
 }
 
 /// The array of `entries`, each under its key as PHP keeps one: a key

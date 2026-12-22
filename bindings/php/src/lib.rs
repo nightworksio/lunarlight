@@ -213,6 +213,8 @@ mod ip;
 mod json;
 #[cfg(feature = "jsonld")]
 mod jsonld;
+#[cfg(any(feature = "merge", feature = "redact"))]
+mod keys;
 #[cfg(feature = "locale")]
 mod locale;
 #[cfg(feature = "merge")]
