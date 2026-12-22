@@ -106,6 +106,14 @@ P9.96 and P9.100. Before P10.18: P9.97.
       an ORM's habits to SQL. The owner's choice (2026-12-22): hand
       SQL stays, with no query builder and no models. The derive is a
       crate of its own, later.
+- [ ] **P10.31 Sign-in by a password.** (M) `moth-auth`: `Passwords`
+      over the application's own accounts: an account asked for, signed
+      in to with each guess counted against its address, a password
+      changed, a reset and a verification by a link whose token is kept
+      as its hash, lasts for a time and is taken once, the account's
+      sessions ended by a reset and a change, and a port the
+      application sends through, with one that records for a test. A
+      mailer is a part of its own, later.
 - [ ] **P10.19 Workflows.** (L) `moth-workflow`: steps that survive a
       restart, over the store's lease (P9.97) and over Cloudflare's
       Workflows.

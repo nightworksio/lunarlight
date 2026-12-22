@@ -62,6 +62,58 @@ it, names for the log.
   one that carries a session carries its form's token, in `x-csrf-token`
   or in a form's `_csrf` field unless the application names others, or
   is `csrf_token`, `403`.
+- **Passwords.** An account is the application's, read and written
+  through a port it implements: found by its address or its subject,
+  added where no account has the address, in one step, and its
+  password's hash and its address's verification kept. An address is
+  named trimmed and in lower case, and is 1 to 254 bytes. A password
+  chosen is held to the bounds `crypto`'s `password` names, 8
+  characters to 1024 bytes, unless the application says, and is hashed
+  by it, as Argon2id at the cost it names unless the application names
+  another way.
+- **Signing in by a password.** A password tried is counted against its
+  address in `store`'s limiter before it is checked, right or wrong:
+  five at once and one more a minute unless the application says, and
+  past them `throttled`, `429` with a `Retry-After`. A count the store
+  cannot keep lets nothing through. No account by the address, an
+  account with no password and a wrong password are each `credentials`,
+  `401`, and the first two hash the password all the same; a password
+  longer than one is here is `credentials` and is not hashed. A
+  password that holds begins a session as every sign-in does. One kept
+  under another way of hashing is hashed again and kept, and a hash
+  that could not be kept does not undo the sign-in. Where the
+  application signs in verified accounts alone, another whose password
+  holds is `unverified`, `403`. A password is changed by its holder's
+  session and the current password, counted against the account alike.
+  Once the new one is kept, every other session of the account is ended
+  and this one begun again under a new id.
+- **Links.** A reset and a verification are each opened by a token of
+  256 random bits, kept in the store under its SHA-256 and the kind of
+  link it is, with the account's subject and the second it ends at: an
+  hour after a reset is asked for and a day after a verification is,
+  unless the application says. Reading a token takes its record, so it
+  is answered once; none kept is `no_token` and one past its time
+  `token_expired`, each `400`. A reset keeps the SHA-256 of the kept
+  hash it was asked for, and opens the account while it has that hash:
+  a password changed or reset since ends it. A verification keeps the
+  address, and opens nothing for an account that signs in by another.
+  Neither signs anybody in.
+- **A reset.** The token is taken before the account is read, so of
+  requests that carry it one sets a password. Every session of the
+  account is ended before the new password is kept and again once it
+  is, so a session begun under the old one between the two is ended
+  with the rest. A token that set no password for a reason that is not
+  its own, accounts or a store that did not answer among them, is kept
+  again as it was taken, with the second it ends at; one whose account
+  is gone or whose password changed is not.
+- **What an answer says.** An account asked for by an address that has
+  one makes nothing, tells the address so, and answers as a new address
+  is answered; a reset asked for answers alike whether the address has
+  an account or not. What a person is sent, a link's token or that the
+  address is taken, is handed to a port the application implements, and
+  whether it went changes no answer. An address is held to three such
+  mails at once and one more every ten minutes unless the application
+  says.
 - **Sign-in at a provider.** A sign-in draws a state, a PKCE verifier,
   whose `S256` challenge is sent, and, for `OpenID` Connect, a nonce, and
   keeps them in the store, never in the browser, under a random token
