@@ -28,9 +28,9 @@ pub enum Layer {
     /// `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`,
     /// `calendar`, `idna`.
     Base,
-    /// L1: `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
-    /// `sse`, `version`, `schedule`, `codegen`, `csv`, `ident`, `gitconfig`, `url`,
-    /// `schema`, `trace`, and the adapters of `crypto`, `crypto-rustcrypto`,
+    /// L1: `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `toml`,
+    /// `crypto`, `sse`, `version`, `schedule`, `codegen`, `csv`, `ident`,
+    /// `gitconfig`, `url`, `schema`, `trace`, and the adapters of `crypto`, `crypto-rustcrypto`,
     /// `crypto-native` and `crypto-webcrypto`.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
@@ -406,7 +406,6 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "sha1",
             "sha2",
             "syn",
-            "toml",
             "unicode-segmentation",
             "zeroize",
         ],

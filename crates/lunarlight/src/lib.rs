@@ -148,6 +148,9 @@ pub use lunarlight_socket as socket;
 #[cfg(feature = "sse")]
 pub use lunarlight_sse as sse;
 
+#[cfg(feature = "toml")]
+pub use lunarlight_toml as toml;
+
 #[cfg(feature = "trace")]
 pub use lunarlight_trace as trace;
 

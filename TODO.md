@@ -375,6 +375,12 @@ Not now, each with what would change that:
       `lunarlight-architect`, M) A per-layer allow-list of outside crates and
       a list of the runtime crates no core crate may reach, checked over every
       workspace (Q1.1).
+- [ ] **P7.7 `toml`.** (agent: `lunarlight-extractor`, then
+      `lunarlight-bindings`, L) A TOML file read and edited in place at L1,
+      with the one writer of a TOML string, the spelling of a value
+      written without quotes, vectors and a TS package. `config` hands its
+      `Toml` on under its own name, and `markdown` reads and writes TOML
+      front matter through it. Left: the checks of its batch.
 
 ---
 

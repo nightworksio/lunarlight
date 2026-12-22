@@ -124,8 +124,11 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   reads as no text, such as `12` or one written as nothing, is no field.
   `Options::yaml_quoting` says which readers a text set in YAML is quoted
   for, those of YAML 1.1 where a site's generator reads it.
-  TOML is written in the field's own style, and a value that cannot be
-  written so that it reads back as itself is refused.
+  TOML is read by `lunarlight-toml`, so front matter whose structure it
+  refuses is refused, as is a number, a date or a time that is not spelt
+  as TOML spells one, where it is written, and a new value is written in the field's own style,
+  between double quotes as that crate writes a string. A value that
+  cannot be written so that it reads back as itself is refused.
 - `chat` writes Markdown in the markup a chat target reads, which its
   caller describes as a `Profile`: how it escapes text, how it writes a
   link, a heading, emphasis and code, which characters start a mention,

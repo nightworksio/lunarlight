@@ -230,7 +230,7 @@ Every editor of a structured text names its edits and refusals as
 ```
 L0 base      secret · clock · rand · lines · glob · port · shown · backoff
              named · ip · cbor · units · slack · bytes · calendar · idna
-L1 values    http · socket · problem · locale · xml · json · yaml · sse
+L1 values    http · socket · problem · locale · xml · json · yaml · toml · sse
              version · codegen · schedule · csv · ident · gitconfig · url
              schema · trace · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
@@ -275,9 +275,9 @@ or a higher one, with eleven exceptions:
    `Database` and `Server` its fakes are written against, behind its
    `store-spin` feature, and `aws-lambda`, whose `Function` and `Serve`
    its fakes are written against, behind its `aws-lambda` feature.
-2. `http`, `socket`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`,
-   `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `schema`, `url`,
-   `trace` and `crypto` use `problem`, in their own layer, behind their
+2. `http`, `socket`, `locale`, `xml`, `json`, `yaml`, `toml`, `sse`,
+   `version`, `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `schema`,
+   `url`, `trace` and `crypto` use `problem`, in their own layer, behind their
    `problem` feature.
 3. `secret`, `clock` and `rand` may use `port`, in their own layer, to
    write their ports, and `clock` and `rand` do: `port` names nothing, so
@@ -364,8 +364,8 @@ Each layer's components are described in a file of their own:
 - [L1 values](.docs/spec/l1.md), [those that read and write a written
   form](.docs/spec/l1-formats.md), and [keys, signatures and sealed
   values](.docs/spec/l1-crypto.md): `http`, `socket`, `problem`, `locale`,
-  `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
-  `ident`, `gitconfig`, `schema`, `url`, `trace`, `crypto`, `crypto-rustcrypto`,
+  `xml`, `json`, `yaml`, `toml`, `sse`, `version`, `codegen`, `schedule`,
+  `csv`, `ident`, `gitconfig`, `schema`, `url`, `trace`, `crypto`, `crypto-rustcrypto`,
   `crypto-native` and `crypto-webcrypto`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to
   services](.docs/spec/l2-services.md), [those that read the
@@ -434,6 +434,7 @@ there, so no credential is written into the JSON either way.
 | `codegen` | package | yes | no | no | no | no | Names, literals and lines written a few at a time by a generator that runs once for each build, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has, and a generator reads a schema's documents through `schema` inside it, which PHP is given no classes of. |
 | `schedule` | package | yes | no | no | no | no | A schedule or a window is read once from a configuration and asked a few times for each job or each message held back, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has, and the zones are read from the time zone database it carries, so every machine reads the same rules. |
 | `yaml` | package | yes | no | no | no | no | Text a person wrote, read once or edited a value at a time, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `toml` | package | no | no | no | no | no | Text read where the application is: a manifest or a settings file a person wrote, read once or edited a value at a time, and a string written into one. The package answers the vectors with its own code, and no binding carries it. |
 | `sse` | package | yes | no | no | no | no | An event stream is read a chunk at a time as it arrives, and an event written once for each message a server sends, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `socket` | package | yes | no | no | no | no | A frame is read a chunk at a time as it arrives, and written once for each message sent, which crossing into a binding costs more than; a Worker's `WebSocket` is the host's, and the package is the values a server that frames its own bytes takes. In PHP the extension is the one implementation, as it is of every component PHP has, and it carries what its socket receives besides (ADR-0013). The ports are Rust's alone. |
 | `ip` | package | yes | no | no | no | no | Addresses and ranges, a few bytes read for each request or each entry of a list, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
@@ -908,11 +909,13 @@ binding, package, vector and tool lives.
   (any answer to any of a forge's calls), `forge_event` (any headers and
   body read as a forge's delivery within its limits, a push listing no
   more commits than are read), `config_edit` (a `.env`, an
-  INI and a TOML file read back as themselves, a value set read back with
-  every other setting as it was, a TOML value renamed and taken out, a
-  region put and taken out, a marked file the caller's until a byte of it
-  changes, and any byte of any text read as where a TOML reader refused
-  it), two of `llm` (`llm_read`, any
+  INI and a PHP file read back as themselves, a value set read back with
+  every other setting as it was, a region put and taken out, and a marked
+  file the caller's until a byte of it changes), `toml_edit` (a TOML file
+  read back as itself, a value put read back with every other setting as
+  it was, a value renamed and taken out, every value where the file says
+  it is written, any text written as a string that reads back, and any
+  byte of any text read as where a TOML reader refused it), two of `llm` (`llm_read`, any
   answer of each provider with any status, anything a host's binding
   hands back or throws, and any decision of TypeSafe's, an answer that
   meets its schema or its questions or a refusal of what came back, and

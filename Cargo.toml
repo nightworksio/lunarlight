@@ -279,8 +279,9 @@ unicode-segmentation = "1.13"
 # `lunarlight-yaml`. Pure Rust with no `unsafe`, and it builds for both
 # wasm32 targets.
 saphyr-parser = "0.4.1"
-# Front matter in TOML, as a table with where each key and value is written,
-# for `lunarlight-markdown`. The reader alone: no serde and no writer.
+# A TOML reader whose refusals and tables `lunarlight-toml`'s tests hold its
+# own against. The reader alone: no writer, and serde only where a test
+# asks for it.
 toml = { version = "1.2.3", default-features = false, features = ["parse", "std"] }
 # Finding every secret a process holds in one pass over a text, however they
 # overlap. Without default features it has no vector search, which

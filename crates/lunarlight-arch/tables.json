@@ -88,6 +88,7 @@
     "store": "Edges",
     "testkit": "Proof",
     "token": "Engines",
+    "toml": "Values",
     "trace": "Values",
     "units": "Base",
     "url": "Values",
@@ -163,6 +164,9 @@
     "sse": [
       "problem",
       "http"
+    ],
+    "toml": [
+      "problem"
     ],
     "trace": [
       "problem",
