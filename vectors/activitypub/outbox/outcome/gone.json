@@ -7,8 +7,8 @@
   },
   "expect": {
     "ok": {
-      "after": null,
       "outcome": "gone",
+      "retry_after": null,
       "status": null
     }
   }
