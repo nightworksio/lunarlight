@@ -45,10 +45,20 @@ export class Get<T> implements Flow<T | undefined> {
     }
 
     answer(response: HttpResponse): Step<T | undefined> {
+        return { act: 'done', found: this.found(response) };
+    }
+
+    /**
+     * The item `response` holds, or nothing where the forge has none, or shows none to the token:
+     * one answer is all a read takes, which a flow that reads an item among its steps takes alone.
+     *
+     * @internal
+     */
+    found(response: HttpResponse): T | undefined {
         if (response.status === 404) {
-            return { act: 'done', found: undefined };
+            return undefined;
         }
-        return { act: 'done', found: this.#read(this.#forge, checked(this.#forge, response)) };
+        return this.#read(this.#forge, checked(this.#forge, response));
     }
 
     /** What the flow finds, each request sent by `send`, as `run` of the http package finds it. */
