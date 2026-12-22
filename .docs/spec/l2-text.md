@@ -113,6 +113,10 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   a tool can say which fact a comment sits on. PHP's come from its tokens,
   a script's and a Vue expression's from the parser, and Rust's, which the
   parser lets go of, from a walk over the source.
+- The directives of a tool in the comments, `<tool>-ignore-next-line` and
+  a region from `<tool>-disable` to its enable among them, through
+  `lunarlight-directive`: what each covers and the outermost fact on its
+  first line. One that covers nothing is answered as such.
 - Lookups over the facts of one source, each put in order once so that a
   lookup takes the logarithm of their number: the call a value is, the
   literals inside a value, the declarations around a fact from the
