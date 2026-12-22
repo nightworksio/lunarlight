@@ -5,7 +5,6 @@ use std::ops::Range;
 
 use super::{Toml, steps};
 use crate::document::{How, Shape, Walk};
-use crate::lined::line_end;
 use crate::value::dotted;
 use crate::{Error, Kind};
 
@@ -111,7 +110,7 @@ impl Toml {
                 _ => return Err(self.refusal(Kind::Mismatch, node, &path)),
             }
         };
-        let end = line_end(&self.text);
+        let end = self.line_end();
         let spliced = from.taken_out(source, &keys, item, end);
         let text = match into {
             Into::After { at } => self.headed(at, &spliced),
