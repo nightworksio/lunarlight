@@ -3,141 +3,33 @@
 //! answers as the round trip in `tests/clients/` says, so the reader and
 //! the writer of the types' JSON are run and not only written. Each needs
 //! its language's program and node, which drives it, so each is ignored
-//! unless it is asked for, as `just contract-clients` asks.
+//! unless it is asked for, as `just contract-clients` asks. The client in
+//! Rust is compiled into this test and run here.
 
 use std::convert::Infallible;
 use std::sync::{Mutex, PoisonError};
 
 use lunarlight_json::New;
 use lunarlight_moth_contract::{
-    Carrier, Client, Contract, Described, Error, Held, Language, Operation, Typed, Types,
+    Client, Contract, Described, Error, Language, Operation, Typed, Types,
 };
 use lunarlight_testkit::answered;
 
 use self::contract::client::{self as rust, Answer, Request, Transport};
 use self::contract::types;
+use self::described::{Shape, notes};
 
 /// The client in Rust of [`notes`], as it is written, which the test
 /// crate compiles. It is written as its generator writes it, and not as
-/// rustfmt would.
+/// rustfmt would, and `tests/clients_written.rs` holds it to what the
+/// generator writes.
 #[rustfmt::skip]
 #[path = "clients/rust/mod.rs"]
 mod contract;
 
-/// A note, with a member whose JSON name is no identifier and a map.
-struct Note;
-
-impl Typed for Note {
-    const NAME: &str = "Note";
-    const SCHEMA: &str = r##"{
-        "type": "object",
-        "properties": {
-            "text": {"type": "string"},
-            "created-at": {"type": "string"},
-            "owner": {"$ref": "#/$defs/Owner"},
-            "tags": {"type": "array", "items": {"type": "string"}},
-            "meta": {"type": "object", "additionalProperties": {"type": "integer"}}
-        },
-        "required": ["text"]
-    }"##;
-
-    fn uses(types: &mut Types) {
-        types.add::<Owner>();
-    }
-}
-
-/// A note's owner, which names a note it pinned: two types that name each
-/// other.
-struct Owner;
-
-impl Typed for Owner {
-    const NAME: &str = "Owner";
-    const SCHEMA: &str = r##"{
-        "type": "object",
-        "properties": {"id": {"type": "string"}, "pinned": {"$ref": "#/$defs/Note"}},
-        "required": ["id"]
-    }"##;
-
-    fn uses(types: &mut Types) {
-        types.add::<Note>();
-    }
-}
-
-/// What a note is written from.
-struct NewNote;
-
-impl Typed for NewNote {
-    const NAME: &str = "NewNote";
-    const SCHEMA: &str = r#"{
-        "type": "object",
-        "properties": {"text": {"type": "string"}},
-        "required": ["text"],
-        "additionalProperties": false
-    }"#;
-}
-
-/// A shape, a tagged union, which is sent and answered.
-struct Shape;
-
-impl Typed for Shape {
-    const NAME: &str = "Shape";
-    const SCHEMA: &str = r#"{
-        "oneOf": [
-            {"type": "object", "properties": {"kind": {"const": "circle"}, "radius": {"type": "number"}}, "required": ["kind", "radius"]},
-            {"type": "object", "properties": {"kind": {"const": "square"}, "side": {"type": "number"}}, "required": ["kind", "side"]}
-        ]
-    }"#;
-}
-
-/// The contract the round trips call: one operation of each kind, each
-/// but a public one sent with a credential in a header of its own, two
-/// that name the problems they refuse with, one that streams events,
-/// two that answer a file, in memory and streamed, one that answers a
-/// list, one that reads a list and answers one or nothing, and one that
-/// answers a file of one content type.
-fn notes() -> Result<Contract, Error> {
-    [
-        Operation::get("show note", "/notes/{id}")
-            .query("version", false)
-            .answers::<Note>(200),
-        Operation::post("write note", "/notes")
-            .body::<NewNote>()
-            .query("draft", true)
-            .answers::<Note>(201)
-            .refuses("NOTE_TAKEN", 409),
-        Operation::delete("forget note", "/notes/{id}").public(),
-        Operation::put("draw", "/shapes/{name}:draw").body::<Shape>(),
-        Operation::get("show shape", "/shapes/{name}").answers::<Shape>(200),
-        Operation::post("archive note", "/notes/{id}/archive")
-            .answers::<Note>(200)
-            .answers::<Owner>(202)
-            .answers_nothing(204)
-            .refuses("NOTE_SHIPPED", 409)
-            .refuses("NOTE_GONE", 410),
-        Operation::get("find notes", "/notes")
-            .query_repeated("tag", true)
-            .query_repeated("not", false)
-            .answers::<Note>(200),
-        Operation::get("follow note", "/notes/{id}/events")
-            .streams::<Note>(200)
-            .refuses("NOTE_GONE", 410),
-        Operation::get("export note", "/notes/{id}/export").answers_file(200, Held::Memory),
-        Operation::get("download note", "/notes/{id}/download").answers_file(200, Held::Stream),
-        Operation::get("list notes", "/notebook").answers_list::<Note>(200),
-        Operation::put("replace notes", "/notebook")
-            .body_list::<NewNote>()
-            .answers_list::<Note>(200)
-            .answers_nothing(202),
-        Operation::get("show picture", "/notes/{id}/picture").answers_file_of(
-            200,
-            Held::Memory,
-            "image/png",
-        ),
-    ]
-    .into_iter()
-    .try_fold(Contract::new(), Contract::with)?
-    .guarded_by(Carrier::header("X-Token"))
-}
+/// The contract the round trips call, and its types.
+#[path = "clients/notes.rs"]
+mod described;
 
 /// A canvas: a closed set of strings, a tagged union and a union whose
 /// options each have a key of their own, which an open client takes more of.
@@ -311,47 +203,6 @@ fn the_typescript_client_with_open_types_takes_what_its_contract_does_not_name()
         files(&Client::new(Language::TypeScript).open(), canvases()).unwrap()
     )
     .unwrap();
-}
-
-/// Each file of the client in Rust that the test crate compiles, by its
-/// path.
-const RUST: [(&str, &str); 9] = [
-    ("client.rs", include_str!("clients/rust/client.rs")),
-    ("mod.rs", include_str!("clients/rust/mod.rs")),
-    ("types/mod.rs", include_str!("clients/rust/types/mod.rs")),
-    (
-        "types/new_note.rs",
-        include_str!("clients/rust/types/new_note.rs"),
-    ),
-    ("types/note.rs", include_str!("clients/rust/types/note.rs")),
-    (
-        "types/owner.rs",
-        include_str!("clients/rust/types/owner.rs"),
-    ),
-    (
-        "types/shape.rs",
-        include_str!("clients/rust/types/shape.rs"),
-    ),
-    (
-        "types/shape_circle.rs",
-        include_str!("clients/rust/types/shape_circle.rs"),
-    ),
-    (
-        "types/shape_square.rs",
-        include_str!("clients/rust/types/shape_square.rs"),
-    ),
-];
-
-#[test]
-fn the_rust_client_compiled_here_is_the_one_written() {
-    let files = Client::new(Language::Rust)
-        .files(&notes().unwrap())
-        .unwrap();
-    let written: Vec<(&str, &str)> = files
-        .iter()
-        .map(|file| (file.path.as_str(), file.text.as_str()))
-        .collect();
-    assert_eq!(written, RUST);
 }
 
 /// A transport that keeps what it is sent and answers in turn, at once.
