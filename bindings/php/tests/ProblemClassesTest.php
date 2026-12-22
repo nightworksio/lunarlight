@@ -19,6 +19,7 @@ use Lunarlight\Sse\Limits;
 use Lunarlight\Sse\Parser;
 use Lunarlight\Sse\Reconnect;
 use Lunarlight\Sse\SseError;
+use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -341,9 +342,15 @@ final class ProblemClassesTest extends TestCase
         $own = new Retry(5, new Backoff(100, 1000, true));
 
         self::assertSame(
-            [3, 200, 9_007_199_254_740_991, false],
-            [$default->attempts, $default->backoff->first, $default->backoff->longest, $default->backoff->jitter],
+            Tables::of('problem')['RETRY'] ?? null,
+            [
+                'attempts' => $default->attempts,
+                'first_ms' => $default->backoff->first,
+                'jitter' => $default->backoff->jitter,
+                'longest_ms' => $default->backoff->longest,
+            ],
         );
+        self::assertSame(Tables::of('problem')['FAILURE'] ?? null, Code::FAILURE);
         self::assertSame(
             [5, 100, 1000, true],
             [$own->attempts, $own->backoff->first, $own->backoff->longest, $own->backoff->jitter],
