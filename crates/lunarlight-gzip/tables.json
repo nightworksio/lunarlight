@@ -1,0 +1,11 @@
+{
+  "LIMITS": {
+    "comment_bytes": 4096,
+    "empty_blocks": 16384,
+    "extra_bytes": 4096,
+    "members": 64,
+    "name_bytes": 4096,
+    "output_bytes": 1073741824,
+    "ratio": 512
+  }
+}

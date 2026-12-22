@@ -232,7 +232,7 @@ L0 base      secret · clock · rand · lines · glob · port · shown · backof
              named · ip · cbor · units · slack · bytes · calendar · idna
 L1 values    http · socket · problem · locale · xml · json · yaml · sse
              version · codegen · schedule · csv · ident · gitconfig · url
-             schema · trace · tar · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
+             schema · trace · tar · gzip · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws (+ aws-lambda) · feed · signature · oauth · codeowners · hls · ci · oci
              mail · gateway · forge · config · llm (+ llm-workers, llm-spin) · token · webpush
@@ -277,7 +277,7 @@ or a higher one, with eleven exceptions:
    its fakes are written against, behind its `aws-lambda` feature.
 2. `http`, `socket`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`,
    `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `schema`, `url`,
-   `trace`, `tar` and `crypto` use `problem`, in their own layer, behind their
+   `trace`, `tar`, `gzip` and `crypto` use `problem`, in their own layer, behind their
    `problem` feature.
 3. `secret`, `clock` and `rand` may use `port`, in their own layer, to
    write their ports, and `clock` and `rand` do: `port` names nothing, so
@@ -365,7 +365,7 @@ Each layer's components are described in a file of their own:
   form](.docs/spec/l1-formats.md), and [keys, signatures and sealed
   values](.docs/spec/l1-crypto.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
-  `ident`, `gitconfig`, `schema`, `url`, `trace`, `tar`, `crypto`, `crypto-rustcrypto`,
+  `ident`, `gitconfig`, `schema`, `url`, `trace`, `tar`, `gzip`, `crypto`, `crypto-rustcrypto`,
   `crypto-native` and `crypto-webcrypto`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to
   services](.docs/spec/l2-services.md), [those that read the

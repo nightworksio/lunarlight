@@ -52,6 +52,7 @@
     "gateway": "Engines",
     "gitconfig": "Values",
     "glob": "Base",
+    "gzip": "Values",
     "hls": "Engines",
     "http": "Values",
     "ical": "Engines",
@@ -126,6 +127,9 @@
       "problem"
     ],
     "gitconfig": [
+      "problem"
+    ],
+    "gzip": [
       "problem"
     ],
     "http": [

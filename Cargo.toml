@@ -72,6 +72,7 @@ lunarlight-files-std = { path = "crates/lunarlight-files-std" }
 lunarlight-forge = { path = "crates/lunarlight-forge" }
 lunarlight-gateway = { path = "crates/lunarlight-gateway" }
 lunarlight-gitconfig = { path = "crates/lunarlight-gitconfig" }
+lunarlight-gzip = { path = "crates/lunarlight-gzip" }
 lunarlight-glob = { path = "crates/lunarlight-glob" }
 lunarlight-hls = { path = "crates/lunarlight-hls" }
 lunarlight-http = { path = "crates/lunarlight-http" }
