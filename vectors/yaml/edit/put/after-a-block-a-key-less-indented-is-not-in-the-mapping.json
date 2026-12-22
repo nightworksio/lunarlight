@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-a-block-a-key-less-indented-is-not-in-the-mapping",
+  "input": {
+    "text": "- a:\n    k: |\n  b: 1\n",
+    "path": [
+      "0",
+      "a",
+      "new"
+    ],
+    "value": -12
+  },
+  "expect": {
+    "ok": "- a:\n    k: |\n    new: -12\n  b: 1\n"
+  }
+}

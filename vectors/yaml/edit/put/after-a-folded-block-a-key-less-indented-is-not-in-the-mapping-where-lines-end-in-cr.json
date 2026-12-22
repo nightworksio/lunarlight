@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-a-folded-block-a-key-less-indented-is-not-in-the-mapping-where-lines-end-in-cr",
+  "input": {
+    "text": "- a:\r    k: >\r      x\r  b: 1\r",
+    "path": [
+      "0",
+      "a",
+      "new"
+    ],
+    "value": -12
+  },
+  "expect": {
+    "ok": "- a:\r    k: >\r      x\r    new: -12\r  b: 1\r"
+  }
+}
