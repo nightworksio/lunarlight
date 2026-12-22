@@ -55,6 +55,10 @@ on:
         description: Whether the Cargo registry and the target directory are kept between runs, a cache for each tier saved from main
         type: boolean
         default: true
+      coverage-target:
+        description: Whether the coverage tier keeps its target directory between runs, where `cache` is on. Without it the tier restores the registry the mutants keep and builds every dependency anew, for a project whose instrumented build is larger than the minutes it saves are worth of the 10 GB a repository's caches share
+        type: boolean
+        default: true
       everything:
         description: Whether mutants and vectors take everything rather than the change since their green base
         type: boolean
@@ -451,8 +455,14 @@ jobs:
     steps:
       - *project
       - *kit
-      - if: ${{ inputs.cache }}
+      - if: ${{ inputs.cache && inputs.coverage-target }}
         uses: ./.lunarlight-kit/.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      # The registry alone, which the mutants' shards save.
+      - if: ${{ inputs.cache && !inputs.coverage-target }}
+        uses: ./.lunarlight-kit/.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: mutants
+          target: ""
       - uses: ./.lunarlight-kit/.github/actions/kit-setup # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           setup: ${{ inputs.coverage-setup }}
@@ -477,7 +487,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - *verdict
-      - *save
+      - if: ${{ inputs.cache && inputs.coverage-target }}
+        uses: ./.lunarlight-kit/.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
 
   supply-chain:
     needs: kit

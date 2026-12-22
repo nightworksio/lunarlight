@@ -131,6 +131,20 @@ class Kinds(unittest.TestCase):
         self.assertEqual([(workflow, job) for workflow, job, inputs, saves in caches()
                           if inputs["kind"] == "mutants" and saves], [("kit-rust.yml", "mutants-shard")])
 
+    def test_the_kit_s_coverage_tier_keeps_its_target_directory_or_the_registry_alone(self):
+        kit = (ROOT / ".github/workflows/kit-rust.yml").read_text()
+        job = kit[kit.index("\n  coverage:\n"):kit.index("\n  supply-chain:\n")]
+        cache = "        uses: ./.lunarlight-kit/.github/actions/rust-cache #"
+        self.assertIn("      - if: ${{ inputs.cache && inputs.coverage-target }}\n" + cache, job)
+        self.assertRegex(job, r"      - if: \$\{\{ inputs\.cache && !inputs\.coverage-target \}\}\n" + re.escape(cache)
+                         + r'.*\n        with:\n          kind: mutants\n          target: ""\n')
+        self.assertIn("      - if: ${{ inputs.cache && inputs.coverage-target }}\n"
+                      "        uses: ./.lunarlight-kit/.github/actions/rust-cache-save #", job)
+        self.assertEqual(job.count("rust-cache-save"), 1)
+        self.assertNotIn("*save", job)
+        self.assertRegex(kit, r"(?m)^      coverage-target:\n        description: .*\n        type: boolean\n"
+                              r"        default: true$")
+
     def test_a_cache_is_saved_from_main_alone(self):
         text = (ROOT / ".github/actions/rust-cache-save/action.yml").read_text()
         conditions = re.findall(r"(?m)^    - if: (.*)$", text)
