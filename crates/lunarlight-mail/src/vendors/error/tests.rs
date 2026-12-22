@@ -114,14 +114,24 @@ fn a_size_says_whether_it_counts_bytes_or_recipients() {
 
 #[test]
 fn a_request_that_went_unanswered_says_how_far_it_got() {
-    use lunarlight_http::UnansweredKind;
+    use lunarlight_secret::SecretText;
 
+    let url = SecretText::plain("https://gmail.googleapis.com/send");
     for how in UnansweredKind::ALL {
-        let error = Error::unanswered_as(Provider::Gmail, how);
+        let http = HttpError::new(how, &url, "nothing answered");
+        let error = Error::unanswered_as(Provider::Gmail, http.clone());
         assert_eq!(
             (error.reason(), error.unanswered(), error.status()),
             (Kind::Unanswered, Some(how), None)
         );
+        // The client's account is kept whole, and is no part of the
+        // message, nor beneath it.
+        assert_eq!(error.unanswered_by(), Some(&http));
+        assert_eq!(
+            (error.code(), error.retry_after(), error.said()),
+            (None, None, None)
+        );
+        assert!(std::error::Error::source(&error).is_none());
         assert_eq!(
             error.to_string(),
             format!("Gmail: the request got no answer ({})", how.name())
@@ -130,10 +140,18 @@ fn a_request_that_went_unanswered_says_how_far_it_got() {
         assert_eq!(error.perhaps_taken(), how.connected(), "{how:?}");
         assert!(error.elsewhere());
     }
+    let refused = Error::new(Kind::Refused, Provider::Gmail);
     assert_eq!(
-        Error::new(Kind::Refused, Provider::Gmail).unanswered(),
-        None
+        (refused.unanswered(), refused.unanswered_by()),
+        (None, None)
     );
+    // A provider that answered is not one nothing answered.
+    let answered = refused.answered(503, None, None, None);
+    assert_eq!(
+        (answered.unanswered(), answered.unanswered_by()),
+        (None, None)
+    );
+    assert!(!answered.perhaps_taken());
     assert!(!Error::new(Kind::ProviderDown, Provider::Gmail).perhaps_taken());
 }
 

@@ -1,6 +1,6 @@
 use jiff::Timestamp;
-use lunarlight_http::{Response, UnansweredKind};
-use lunarlight_secret::Secret;
+use lunarlight_http::{HttpError, Response, UnansweredKind};
+use lunarlight_secret::{Secret, SecretText};
 
 use super::*;
 use crate::vendors::tests::json;
@@ -45,8 +45,15 @@ fn taken(id: &str) -> Response {
     json(200, &format!(r#"{{"id":"{id}","MessageID":"{id}"}}"#))
 }
 
+/// The account a client gives of a request to `url` that went unanswered
+/// as `how` says.
+fn silent(how: UnansweredKind, url: &SecretText) -> HttpError {
+    HttpError::new(how, url, "nothing answered")
+}
+
 /// The turn carried out with `answers`, one for each request it hands out
-/// in order: the provider each request was for, and the outcome.
+/// in order, a request that goes unanswered failing on its own URL: the
+/// provider each request was for, and the outcome.
 fn turned(
     turn: InTurn<'_>,
     answers: Vec<Result<Response, UnansweredKind>>,
@@ -64,7 +71,7 @@ fn turned(
                 asked.push(waiting.api().provider());
                 match answers.next().expect("an answer for each request") {
                     Ok(response) => waiting.answered(&response),
-                    Err(how) => waiting.unanswered(how),
+                    Err(how) => waiting.unanswered(silent(how, &request.url)),
                 }
             }
             Next::Done(outcome) => {
@@ -218,6 +225,12 @@ fn a_request_that_never_left_asks_the_next() {
         assert_eq!(asked, [Provider::Postmark, Provider::Resend]);
         assert_eq!(outcome.sent().map(Sent::provider), Some(Provider::Resend));
         assert_eq!(outcome.refusals()[0].unanswered(), Some(how));
+        // The refusal keeps the client's account, of the request it was for.
+        let url = SecretText::plain("https://api.postmarkapp.com/email");
+        assert_eq!(
+            outcome.refusals()[0].unanswered_by(),
+            Some(&silent(how, &url))
+        );
         assert_eq!(kinds(&outcome), [(Provider::Postmark, Kind::Unanswered)]);
     }
 }
