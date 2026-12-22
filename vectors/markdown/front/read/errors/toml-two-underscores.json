@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "front/read/errors/toml-two-underscores",
+  "input": {
+    "text": "+++\nn = 1__0\n+++\n"
+  },
+  "expect": {
+    "error": "front_matter"
+  }
+}
