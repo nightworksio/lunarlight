@@ -3,7 +3,7 @@
 // in two at each of its first 256 bytes, every way giving the one answer; and each frame of a text, a binary message
 // or a ping written, then read back as the other side reads it.
 
-import { hex } from '@nightworksio/lunarlight-bytes';
+import { hex } from '@nightworksio/lunarlight-encoding';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, hexBytes, list, number, sorted, text } from '../../tools/vectors.ts';

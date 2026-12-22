@@ -2,7 +2,8 @@
 // writes, and a socket read on after it is over.
 import { inspect } from 'node:util';
 
-import { hex, textOf } from '@nightworksio/lunarlight-bytes';
+import { textOf } from '@nightworksio/lunarlight-bytes';
+import { hex } from '@nightworksio/lunarlight-encoding';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
