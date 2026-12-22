@@ -127,10 +127,20 @@ fn a_call_s_refusal_hands_over_its_status_its_words_and_its_limit() {
         .unwrap_err();
     let said = refused.said().cloned();
     assert!(said.is_some());
-    let answered = Answered::from(refused);
+    let answered = Answered::from(refused.clone());
     assert_eq!(answered.status(), Some(403));
     assert_eq!(answered.said(), said.as_ref());
     assert_eq!((answered.too_long(), answered.retry_after()), (None, None));
+    assert_eq!(answered.unanswered_by(), None);
+    // The refusal is the answer's source, whole, and nothing is beneath it.
+    let source = answered.source().unwrap();
+    assert_eq!(source.downcast_ref::<CallError>(), Some(&refused));
+    assert!(source.source().is_none());
+    // The same parts put together by hand have no refusal beneath them.
+    let by_hand = Answered::of(403).saying(said);
+    assert!(by_hand.source().is_none());
+    assert_ne!(answered, by_hand);
+    assert_eq!(answered, Answered::from(refused));
 
     let long = Response::new(200, Headers::new(), "{}")
         .within(1)
@@ -138,9 +148,19 @@ fn a_call_s_refusal_hands_over_its_status_its_words_and_its_limit() {
         .unwrap_err();
     let limit = long.too_long();
     assert!(limit.is_some());
-    let answered = Answered::from(long);
+    let answered = Answered::from(long.clone());
     assert_eq!(
         (answered.status(), answered.too_long(), answered.said()),
         (Some(200), limit, None)
+    );
+    assert_eq!(
+        answered.source().unwrap().downcast_ref::<CallError>(),
+        Some(&long)
+    );
+    // A part set afterwards leaves the refusal beneath as it was.
+    let waiting = answered.waiting(Some(Duration::from_secs(1))).coded(None);
+    assert_eq!(
+        waiting.source().unwrap().downcast_ref::<CallError>(),
+        Some(&long)
     );
 }

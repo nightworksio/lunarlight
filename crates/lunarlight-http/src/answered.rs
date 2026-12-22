@@ -49,6 +49,9 @@ struct Rest {
     said: Option<Quoted>,
     long: Option<TooLong>,
     unanswered: Option<HttpError>,
+    /// The refusal of the JSON call the answer was read from, whole, for
+    /// the `source` of the error that holds the answer.
+    call: Option<CallError>,
 }
 
 impl Answered {
@@ -165,10 +168,17 @@ impl Answered {
     }
 
     /// The error beneath, for the `source` of the error that holds the
-    /// answer: why nothing answered, where nothing did.
+    /// answer: the refusal of the JSON call it was made from, or why
+    /// nothing answered, where nothing did. An answer put together part by
+    /// part has none, each part being the error's own.
     #[must_use]
     pub fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.unanswered_by()
+        let rest = self.rest.as_deref()?;
+        if let Some(call) = &rest.call {
+            return Some(call as &(dyn std::error::Error + 'static));
+        }
+        rest.unanswered
+            .as_ref()
             .map(|error| error as &(dyn std::error::Error + 'static))
     }
 }
@@ -177,13 +187,20 @@ impl Answered {
 /// refusal what the service said, and for an answer too long the limit it
 /// was read within. Why the call was refused is the caller's to keep, as
 /// the kind of its own error.
+///
+/// The refusal itself is kept whole beside them and is the answer's
+/// [`source`](Answered::source), so the error that holds the answer names
+/// the call's refusal as its cause. It is kept behind the answer's
+/// pointer: the answer is no wider for it, and an answer made from a
+/// refusal is equal only to another made from an equal one.
 impl From<CallError> for Answered {
     fn from(call: CallError) -> Self {
         let answered = Self::of(call.status()).saying(call.said().cloned());
-        match call.too_long() {
+        let answered = match call.too_long() {
             Some(long) => answered.cut(long),
             None => answered,
-        }
+        };
+        answered.with(|rest| rest.call = Some(call))
     }
 }
 
