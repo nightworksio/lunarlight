@@ -2,7 +2,7 @@
 // for, each held to what the Rust crate's `Toml` answers.
 import { expect } from 'vitest';
 
-import { ConfigError, Toml, type TomlValue } from '../src/index.ts';
+import { Toml, TomlError, type Value as TomlValue } from '../src/index.ts';
 
 /** `text` with `value` put at `path`, which reads back as `value`; set there, the same or refused. */
 export function put(text: string, path: readonly string[], value: TomlValue): string {
@@ -14,7 +14,7 @@ export function put(text: string, path: readonly string[], value: TomlValue): st
         set.set(path, value);
         expect(set.text).toBe(file.text);
     } catch (error) {
-        expect(error instanceof ConfigError && error.kind).toBe('no_path');
+        expect(error instanceof TomlError && error.kind).toBe('no_path');
     }
     return file.text;
 }
@@ -29,10 +29,23 @@ export function refusal(
         edit(file);
     } catch (error) {
         expect(file.text).toBe(text);
-        if (error instanceof ConfigError) {
+        if (error instanceof TomlError) {
             return [error.kind, error.at, error.path ?? []];
         }
         throw error;
     }
     throw new Error('the edit was made');
+}
+
+/** What `run` throws, as the `TomlError` it is. */
+export function thrown(run: () => unknown): TomlError {
+    try {
+        run();
+    } catch (error) {
+        if (error instanceof TomlError) {
+            return error;
+        }
+        throw error;
+    }
+    throw new Error('nothing was thrown');
 }

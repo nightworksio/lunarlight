@@ -1,7 +1,7 @@
 // Where a path leads in a TOML file's structure, what a node holds and is called, and which
 // characters go with it when it is taken out, as the Rust crate's document walks it.
 
-import { unescaped } from './toml.ts';
+import { unescaped } from './place.ts';
 import {
     MOST_DEPTH,
     type Node,
@@ -10,8 +10,8 @@ import {
     type Walk,
     nodeAt,
     tableAt,
-} from './toml-document.ts';
-import { integer, TomlValue } from './toml-value.ts';
+} from './document.ts';
+import { integer, TomlValue } from './value.ts';
 
 /** A TOML file's structure, read. */
 export class Document {

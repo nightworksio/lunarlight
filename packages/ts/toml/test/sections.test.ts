@@ -3,7 +3,7 @@
 // the crate's own tests.
 import { describe, expect, test } from 'vitest';
 
-import { Toml, TOML_MOST_DEPTH, TomlValue } from '../src/index.ts';
+import { MOST_DEPTH, Toml, Value as TomlValue } from '../src/index.ts';
 
 import { put, refusal } from './edits.ts';
 
@@ -49,7 +49,7 @@ describe('a TOML table', () => {
     });
 
     test('nested past the bound is read as none', () => {
-        const deep = Array.from({ length: TOML_MOST_DEPTH }, () => 'a');
+        const deep = Array.from({ length: MOST_DEPTH }, () => 'a');
         const file = Toml.read(`[${deep.join('.')}]\nk = 1\n`);
         expect(file.get(deep)?.equals(table(['k', int(1)]))).toBe(true);
         expect(file.get(deep.slice(0, 1))).toBeDefined();
@@ -59,8 +59,8 @@ describe('a TOML table', () => {
             Array.from({ length: count }, (_, at) => `[[${deep.slice(0, at + 1).join('.')}]]`).join(
                 '\n',
             );
-        expect(Toml.read(items(TOML_MOST_DEPTH / 2 - 1)).get([])).toBeDefined();
-        expect(Toml.read(items(TOML_MOST_DEPTH / 2)).get([])).toBeUndefined();
+        expect(Toml.read(items(MOST_DEPTH / 2 - 1)).get([])).toBeDefined();
+        expect(Toml.read(items(MOST_DEPTH / 2)).get([])).toBeUndefined();
     });
 
     test('added where a header can open it is a section of its own', () => {
