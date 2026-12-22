@@ -737,6 +737,7 @@ fn a_variant_of_a_status_of_no_reason_is_named_by_its_number() {
 #[test]
 fn a_client_of_operations_of_several_successes_and_no_body_writes_no_table() {
     let operation = Operation::post("keep", "/keep")
+        .body::<Note>()
         .answers_nothing(200)
         .answers_nothing(202);
     let contract = Contract::new().with(operation).unwrap();
