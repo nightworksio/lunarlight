@@ -13,32 +13,12 @@ use oxc_span::SourceType;
 
 use super::element::quoted;
 use super::{Dialect, Reader, SYNTAX};
+use crate::markup::{Attribute, Tag, opening};
 use crate::place::Place;
 use crate::{Argument, CallKind, CommentKind, Error, Kind, Position, Value};
 
 /// The code of a block in a language that is not read.
 const LANGUAGE: &str = "unknown-language";
-
-/// An opening tag.
-pub(super) struct Tag<'source> {
-    pub(super) name: &'source str,
-    pub(super) attributes: Vec<Attribute<'source>>,
-    /// The byte after it.
-    pub(super) end: usize,
-    /// Whether nothing is in it: `<br />`.
-    pub(super) empty: bool,
-    /// Whether it ends before the source does.
-    pub(super) closed: bool,
-}
-
-/// An attribute as it is written.
-pub(super) struct Attribute<'source> {
-    pub(super) name: &'source str,
-    /// Where its name starts and ends.
-    pub(super) named: Range<usize>,
-    /// Its value with its quotes, where it has one.
-    pub(super) value: Option<Range<usize>>,
-}
 
 impl<'source> Reader<'source, '_> {
     /// Reads a component.
@@ -64,7 +44,9 @@ impl<'source> Reader<'source, '_> {
         if tag.empty {
             return start;
         }
-        let language = tag.attributes.iter().find(|held| held.name == "lang");
+        let source = self.source;
+        let mut attributes = tag.attributes.iter();
+        let language = attributes.find(|held| held.name(source) == "lang");
         let language = language.and_then(|language| self.inside(language.value.as_ref()?));
         match (tag.name, language) {
             ("template", None | Some("html")) => return self.template_block(start),
@@ -164,8 +146,8 @@ impl<'source> Reader<'source, '_> {
     }
 
     /// Reads an attribute, which may be an expression.
-    fn bound(&mut self, attribute: &Attribute<'source>, place: Place) -> Argument {
-        let (name, kind) = directive(attribute.name);
+    fn bound(&mut self, attribute: &Attribute, place: Place) -> Argument {
+        let (name, kind) = directive(attribute.name(self.source));
         let Some(value) = attribute.value.clone() else {
             let kind = match kind {
                 // `:id` is short for `:id="id"`.
@@ -393,76 +375,4 @@ fn directive(written: &str) -> (String, Directive) {
     } else {
         (written.to_owned(), Directive::Text)
     }
-}
-
-/// Whether `byte` is blank space between attributes.
-fn blank(byte: u8) -> bool {
-    byte.is_ascii_whitespace()
-}
-
-/// The first byte from `at` for which `stop` answers yes, or the end.
-fn until(source: &str, at: usize, stop: impl Fn(u8) -> bool) -> usize {
-    let rest = source.as_bytes().get(at..).unwrap_or_default();
-    at.saturating_add(
-        rest.iter()
-            .position(|byte| stop(*byte))
-            .unwrap_or(rest.len()),
-    )
-}
-
-/// The opening tag at `open` of `source`, if one is there.
-pub(super) fn opening(source: &str, open: usize) -> Option<Tag<'_>> {
-    let start = open.saturating_add(1);
-    let first = source.as_bytes().get(start)?;
-    if !first.is_ascii_alphabetic() {
-        return None;
-    }
-    let mut at = until(source, start, |byte| {
-        blank(byte) || matches!(byte, b'/' | b'>')
-    });
-    let name = source.get(start..at)?;
-    let mut attributes = Vec::new();
-    let mut closed = true;
-    loop {
-        at = until(source, at, |byte| !blank(byte) && byte != b'/');
-        match source.as_bytes().get(at) {
-            None => {
-                closed = false;
-                break;
-            }
-            Some(b'>') => {
-                at = at.saturating_add(1);
-                break;
-            }
-            Some(_) => {}
-        }
-        let ends = |byte| blank(byte) || matches!(byte, b'/' | b'>' | b'=');
-        let named = at..until(source, at.saturating_add(1), ends);
-        let equals = until(source, named.end, |byte| !blank(byte));
-        at = named.end;
-        let mut value = None;
-        if source.as_bytes().get(equals) == Some(&b'=') {
-            let start = until(source, equals.saturating_add(1), |byte| !blank(byte));
-            at = match source.as_bytes().get(start) {
-                Some(quote @ (b'"' | b'\'')) => {
-                    let end = until(source, start.saturating_add(1), |byte| byte == *quote);
-                    source.len().min(end.saturating_add(1))
-                }
-                _ => until(source, start, |byte| blank(byte) || byte == b'>'),
-            };
-            value = Some(start..at);
-        }
-        attributes.push(Attribute {
-            name: source.get(named.clone()).unwrap_or_default(),
-            named,
-            value,
-        });
-    }
-    Some(Tag {
-        name,
-        attributes,
-        end: at,
-        empty: source.get(..at)?.ends_with("/>"),
-        closed,
-    })
 }
