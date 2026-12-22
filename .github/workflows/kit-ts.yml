@@ -82,11 +82,11 @@ on:
         type: string
         default: pnpm exec vitest run --coverage.enabled --coverage.thresholds.lines=100
       mutants:
-        description: The mutants tier's commands, which read EVENT and BASE, and SHARD and SHARDS, the shard's index from 0 and the count of shards, so each shard takes its own share
+        description: The mutants tier's commands, which read EVENT and BASE, and SHARD and SHARDS, the shard's index from 0 and the count of shards, so each shard takes its own share. The default runs a mutant whose tests time out again, alone (kit-stryker.sh), where the project's Stryker configuration lists the json reporter
         type: string
         default: >-
           mutate="$("${KIT}/.github/scripts/kit-diff.sh" ranges '^src/.*[.]ts$')";
-          if [ "$mutate" = none ]; then echo "No line Stryker mutates changed."; else pnpm exec stryker run ${mutate:+--mutate "$mutate"}; fi
+          if [ "$mutate" = none ]; then echo "No line Stryker mutates changed."; else "${KIT}/.github/scripts/kit-stryker.sh" ${mutate:+--mutate "$mutate"}; fi
       mutants-minutes:
         description: How long the mutants tier's commands may take in a shard, within the job's 120 minutes
         type: number
