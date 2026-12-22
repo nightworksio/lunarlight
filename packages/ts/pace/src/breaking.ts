@@ -33,7 +33,7 @@ import { answerOf, handedBack } from './sent.ts';
  * that keeps losing is to a breaker that many change at once, and the store is taken as unable to
  * keep it.
  */
-const TRIES = 8;
+export const TRIES = 8;
 
 /** The nanoseconds in a millisecond, as the http package counts a wait. */
 const NANOS = 1_000_000n;
