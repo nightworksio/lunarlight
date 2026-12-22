@@ -2344,6 +2344,7 @@ name = "lunarlight-facts"
 version = "0.0.0"
 dependencies = [
  "lunarlight-clock",
+ "lunarlight-directive",
  "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-testkit",
