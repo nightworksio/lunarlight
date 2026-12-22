@@ -30,6 +30,7 @@ has a file for each of its parts, `<component>-<part>.stub.php`:
   `http-cookies`, `http-messages`, `http-polls` and `http-sessions`;
 - `ident`'s are `ident-error`, `ident-codes`, `ident-vat`, `ident-phone`
   and `ident-sums`;
+- `json`'s are `json`, `json-edits` and `json-rpc`;
 - `redact`'s values learned are `redact-learned`;
 - `webhook`'s signing is `webhook-sign`, whose classes it registers where
   its build carries `webhook-sign`.
