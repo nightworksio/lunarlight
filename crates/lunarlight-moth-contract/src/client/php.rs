@@ -793,54 +793,7 @@ fn variable(name: &str) -> String {
 fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Option<&Model>) {
     let operation = call.operation;
     let class = |name: &str| class(name, namespace, model);
-    let single = call.single();
-    let mut tags = String::new();
-    for name in &call.repeated {
-        tags.push_str("@param list<string> $");
-        tags.push_str(&variable(name));
-        tags.push('\n');
-    }
-    tags.push_str(&self::tags(call, &class));
-    let doc = operation
-        .doc
-        .as_deref()
-        .map_or_else(|| tags.clone(), |doc| format!("{doc}\n\n{tags}"));
-    writer.doc(&doc);
-    let typed = |name: &str, required: bool| {
-        let variable = variable(name);
-        match (call.repeated(name), required) {
-            (true, true) => format!("array ${variable}"),
-            (true, false) => format!("array ${variable} = []"),
-            (false, true) => format!("string ${variable}"),
-            (false, false) => format!("?string ${variable} = null"),
-        }
-    };
-    let mut parameters: Vec<String> = call
-        .path
-        .iter()
-        .chain(&call.required)
-        .map(|name| typed(name, true))
-        .collect();
-    if let Some(body) = &operation.body {
-        parameters.push(format!("{} $body", class(body)));
-    }
-    parameters.extend(call.optional.iter().map(|name| typed(name, false)));
-    let answer = match single {
-        _ if call.events().is_some() => "Events".to_owned(),
-        _ if call.file() == Some(Held::Stream) => "Opened".to_owned(),
-        _ if call.file() == Some(Held::Memory) => "Download".to_owned(),
-        Some(single) => single
-            .answer
-            .as_ref()
-            .map_or_else(|| "void".to_owned(), |(name, _)| class(name)),
-        None => "array".to_owned(),
-    };
-    let name = named(Language::Php, &operation.name, Casing::Camel, Place::Member);
-    writer.line(&format!(
-        "public function {name}({}): {answer}",
-        parameters.join(", ")
-    ));
-    writer.open("{");
+    declaration(writer, call, &class);
     let mut target: Vec<String> = call
         .pieces
         .iter()
@@ -893,6 +846,62 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
     writer.close("}");
     returned(writer, call, &class);
     writer.close("}");
+}
+
+/// Opens the method of `call`: its doc, with a tag for each list it takes
+/// and for what it answers and throws, its name, a parameter for each thing
+/// the request takes, and what it answers with, each type as `class` names
+/// it.
+fn declaration(writer: &mut Writer, call: &Call<'_>, class: &impl Fn(&str) -> String) {
+    let operation = call.operation;
+    let single = call.single();
+    let mut tags = String::new();
+    for name in &call.repeated {
+        tags.push_str("@param list<string> $");
+        tags.push_str(&variable(name));
+        tags.push('\n');
+    }
+    tags.push_str(&self::tags(call, class));
+    let doc = operation
+        .doc
+        .as_deref()
+        .map_or_else(|| tags.clone(), |doc| format!("{doc}\n\n{tags}"));
+    writer.doc(&doc);
+    let typed = |name: &str, required: bool| {
+        let variable = variable(name);
+        match (call.repeated(name), required) {
+            (true, true) => format!("array ${variable}"),
+            (true, false) => format!("array ${variable} = []"),
+            (false, true) => format!("string ${variable}"),
+            (false, false) => format!("?string ${variable} = null"),
+        }
+    };
+    let mut parameters: Vec<String> = call
+        .path
+        .iter()
+        .chain(&call.required)
+        .map(|name| typed(name, true))
+        .collect();
+    if let Some(body) = &operation.body {
+        parameters.push(format!("{} $body", class(body)));
+    }
+    parameters.extend(call.optional.iter().map(|name| typed(name, false)));
+    let answer = match single {
+        _ if call.events().is_some() => "Events".to_owned(),
+        _ if call.file() == Some(Held::Stream) => "Opened".to_owned(),
+        _ if call.file() == Some(Held::Memory) => "Download".to_owned(),
+        Some(single) => single
+            .answer
+            .as_ref()
+            .map_or_else(|| "void".to_owned(), |(name, _)| class(name)),
+        None => "array".to_owned(),
+    };
+    let name = named(Language::Php, &operation.name, Casing::Camel, Place::Member);
+    writer.line(&format!(
+        "public function {name}({}): {answer}",
+        parameters.join(", ")
+    ));
+    writer.open("{");
 }
 
 /// The classes a body or an answer of the type `name` is of, among
