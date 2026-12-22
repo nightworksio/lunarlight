@@ -8,12 +8,12 @@
 
 import {
     byBytes,
-    hex,
     jsonMembers,
     LATEST_TIMESTAMP_MILLIS,
     sha256,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
+import { hex } from '@nightworksio/lunarlight-encoding';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import {
     type Algorithm,

@@ -4,7 +4,7 @@
 // whose vectors hold public keys alone, it is signed with the key of the first example of RFC
 // 8032, and verified with its public half.
 
-import { base64, fromHex } from '@nightworksio/lunarlight-bytes';
+import { base64, fromHex } from '@nightworksio/lunarlight-encoding';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import {

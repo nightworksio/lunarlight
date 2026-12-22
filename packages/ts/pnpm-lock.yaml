@@ -1040,6 +1040,9 @@ importers:
       '@nightworksio/lunarlight-crypto-rustcrypto':
         specifier: workspace:^
         version: link:../crypto-rustcrypto
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
       '@nightworksio/lunarlight-handoff':
         specifier: workspace:^
         version: link:../handoff
