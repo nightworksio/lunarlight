@@ -86,6 +86,7 @@
     "sse": "Values",
     "statement": "Engines",
     "store": "Edges",
+    "tar": "Values",
     "testkit": "Proof",
     "token": "Engines",
     "trace": "Values",
@@ -163,6 +164,9 @@
     "sse": [
       "problem",
       "http"
+    ],
+    "tar": [
+      "problem"
     ],
     "trace": [
       "problem",

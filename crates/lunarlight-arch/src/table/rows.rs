@@ -129,6 +129,12 @@ pub(super) const ROWS: &[Component] = &[
         ..core("lunarlight-gitconfig", Layer::Values)
     },
     Component {
+        // `tar` converts its error in the same way, behind the same
+        // feature, and holds a path to the rule of `glob`, below it.
+        siblings: &[PROBLEM],
+        ..core("lunarlight-tar", Layer::Values)
+    },
+    Component {
         // `csv` converts its error in the same way, behind the same feature,
         // and reads its bytes through `lines`, below it.
         siblings: &[PROBLEM],

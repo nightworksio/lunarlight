@@ -1,0 +1,116 @@
+//! Layer 1, values: tar archives read from bytes, within limits, with
+//! every path held below the directory it is unpacked into.
+//!
+//! A release, a plugin and a backup each arrive as a tar archive, and each
+//! is a stranger's bytes:
+//!
+//! - An archive names its own paths, so one names `../../etc/cron.d/job`
+//!   or `/root/.ssh/authorized_keys`.
+//! - It holds links, so one links `logs` to `/etc` and then writes
+//!   `logs/passwd`.
+//! - It says of itself how much it holds, so a kilobyte says it holds a
+//!   terabyte.
+//!
+//! A reader that trusts any of that writes where it was never meant to, or
+//! runs out of memory.
+//!
+//! So an archive is read here whole, before anything is done with it:
+//!
+//! - [`read`] reads the bytes of an archive into its entries, in order.
+//!   Each [`Entry`] has its path, its [`EntryKind`], its mode, and what it
+//!   holds, borrowed from the archive. ustar, GNU tar's format and the
+//!   first tar's are read, with pax records for a path and a size and
+//!   GNU's long names for a path longer than a header holds.
+//! - A path is relative, parted by `/`, with no `..`, no `\` and no NUL,
+//!   and is told with its empty and `.` segments passed over: the rule
+//!   `lunarlight_glob::stays_below` holds every path below a directory
+//!   to. An archive with one path that breaks it is refused whole. The
+//!   directory itself, as `./` names it, is passed over.
+//! - The path that is told is held to that rule as well as the one that
+//!   was written: `./C:x` is `C:x` without its `.`, a place on a drive, and
+//!   is refused. So a path told here is told as itself when read again.
+//! - A link, a device and a pipe are told as what they are, and nothing
+//!   is read through one: no link is followed and none is made here, and
+//!   a link's target is not read at all. What to do with one is the
+//!   caller's.
+//! - A header's checksum is held, and an archive ends at its two empty
+//!   blocks: one cut short, in a header, in a file or between two
+//!   entries, is refused as that and not read as the smaller archive it
+//!   looks like.
+//! - [`Limits`] bound how many entries an archive holds, how many bytes
+//!   one holds and all hold together, and how long and how deep a path
+//!   is, each refused by a kind of its own and before the bytes it speaks
+//!   of are looked for.
+//!
+//! Nothing here touches a disk: bytes go in and entries come out. Putting
+//! them below a directory is `lunarlight-files-std`'s, which writes each
+//! through the files port's confined calls.
+//!
+//! # What is not read
+//!
+//! A sparse file, a multi-volume archive and any type of entry this
+//! reader does not know the layout of are refused as
+//! [`Kind::Unsupported`]: a reader that guesses how many blocks such an
+//! entry takes reads the next header from the middle of a file.
+//!
+//! A checksum is the sum of the header's bytes as unsigned numbers, which
+//! is what POSIX says and every current writer writes. Times, owners and
+//! a link's target are read past.
+//!
+//! A path is held to the rule of paths, not to what a platform takes as a
+//! name. A `:` in a segment, a segment such as `C:` after the first, a
+//! device's name such as `CON` and a name that ends in `.` are each a
+//! name on Unix and something else on Windows. Which of them are made is
+//! for whatever unpacks the entries to say, as `lunarlight-files-std`
+//! does.
+//!
+//! # Nothing printed
+//!
+//! An [`Error`] holds a kind and the number of a header, and nothing of
+//! the archive. An [`Entry`]'s `Debug` shows its kind, its mode and its
+//! size, and neither its path nor what it holds.
+//!
+//! With the `problem` feature, which is off by default, [`Error`]
+//! explains itself as a `lunarlight_problem::Problem`.
+//!
+//! ```
+//! use lunarlight_tar::{EntryKind, Kind, Limits, read};
+//!
+//! // An archive of no entries is the two empty blocks that end one.
+//! let empty = [0_u8; 1024];
+//! assert!(read(&empty, Limits::new())?.is_empty());
+//!
+//! // One cut short is refused, and says so by its kind.
+//! let cut = read(&empty[..512], Limits::new()).unwrap_err();
+//! assert_eq!(cut.reason(), Kind::Truncated);
+//! assert_eq!(cut.kind(), "truncated");
+//! assert_eq!(EntryKind::SymbolicLink.name(), "symbolic_link");
+//! # Ok::<(), lunarlight_tar::Error>(())
+//! ```
+
+#![forbid(unsafe_code)]
+// An archive is a stranger's bytes, and an overflow in a count of them
+// panics in a debug build and wraps in a release one. A number a header or
+// a record says is checked, and one too large for its type is refused; a
+// place within the bytes held saturates, as none passes their length, and
+// so does the total of the sizes read, which no archive in memory reaches.
+#![deny(clippy::arithmetic_side_effects)]
+
+mod entry;
+mod error;
+mod header;
+mod limits;
+mod path;
+mod pax;
+#[cfg(feature = "problem")]
+mod problem;
+mod read;
+#[cfg(test)]
+mod tables;
+#[cfg(test)]
+mod testing;
+
+pub use entry::{Entry, EntryKind};
+pub use error::{Error, Kind};
+pub use limits::Limits;
+pub use read::read;

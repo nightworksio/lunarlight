@@ -1,0 +1,19 @@
+{
+  "BLOCK": 512,
+  "KINDS": [
+    "file",
+    "directory",
+    "hard_link",
+    "symbolic_link",
+    "character_device",
+    "block_device",
+    "fifo"
+  ],
+  "LIMITS": {
+    "depth": 64,
+    "entries": 65536,
+    "entry_bytes": 1073741824,
+    "path_bytes": 4096,
+    "total_bytes": 1073741824
+  }
+}

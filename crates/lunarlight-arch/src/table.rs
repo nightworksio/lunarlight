@@ -30,7 +30,7 @@ pub enum Layer {
     Base,
     /// L1: `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
     /// `sse`, `version`, `schedule`, `codegen`, `csv`, `ident`, `gitconfig`, `url`,
-    /// `schema`, `trace`, and the adapters of `crypto`, `crypto-rustcrypto`,
+    /// `schema`, `trace`, `tar`, and the adapters of `crypto`, `crypto-rustcrypto`,
     /// `crypto-native` and `crypto-webcrypto`.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
