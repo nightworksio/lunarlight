@@ -20,6 +20,7 @@ never what.
 | [`cbor`](#cbor) | CBOR in the one form CTAP2 writes | yes | yes | yes |
 | [`units`](#units) | sizes and lengths of time, read and written | yes | yes | yes |
 | [`bytes`](#bytes) | a bounded reader of binary fields | yes | | yes |
+| [`encoding`](#encoding) | base64, hexadecimal and percent-encoding, each in one place | yes | | |
 
 ## `json`
 
@@ -404,3 +405,25 @@ assert_eq!(reader.u32(), Err(Error::Short));
 
 See the [crate README](../../crates/lunarlight-bytes/README.md) and
 [the spec](../spec/l0.md).
+
+## `encoding`
+
+Bytes written as text and read back. Each spelling has a function of its
+own name, and a strict reader refuses what its encoder would not write.
+
+<!-- from: crates/lunarlight-encoding/src/lib.rs -->
+
+```rust
+use lunarlight_encoding::{decode_base64, decode_hex, encode_base64url, encode_hex};
+
+assert_eq!(encode_hex(b"foo"), "666f6f");
+assert_eq!(decode_hex("666F6f").as_deref(), Some(&b"foo"[..]));
+assert_eq!(encode_base64url(&[0xfb, 0xff]), "-_8");
+assert_eq!(decode_base64("Zm9v").as_deref(), Some(&b"foo"[..]));
+// One spelling: a missing pad is another text, and is refused.
+assert_eq!(decode_base64("Zg"), None);
+```
+
+`crypto` and `http` write and read through it. See the
+[crate README](../../crates/lunarlight-encoding/README.md),
+[the spec](../spec/l0.md) and [`vectors/encoding`](../../vectors/encoding).

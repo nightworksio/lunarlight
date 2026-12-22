@@ -40,6 +40,8 @@ the areas.
   in a text.
 - [`cbor`](components/formats.md#cbor), [`units`](components/formats.md#units),
   [`bytes`](components/formats.md#bytes): CBOR, sizes, binary fields.
+- [`encoding`](components/formats.md#encoding): base64, hexadecimal and
+  percent-encoding.
 - [`slack`](components/services.md#chat): Slack's address and error codes.
 
 **Values**, layer 1:

@@ -52,6 +52,7 @@ base = [
   "calendar",
   "cbor",
   "clock",
+  "encoding",
   "glob",
   "idna",
   "ip",
@@ -178,6 +179,7 @@ egress-reqwest = ["dep:lunarlight-egress-reqwest"]
 egress-spin = ["dep:lunarlight-egress-spin"]
 egress-tokio = ["dep:lunarlight-egress-tokio"]
 egress-workers = ["dep:lunarlight-egress-workers"]
+encoding = ["dep:lunarlight-encoding"]
 facts = ["dep:lunarlight-facts"]
 feed = ["dep:lunarlight-feed"]
 forge = ["dep:lunarlight-forge"]
@@ -366,6 +368,7 @@ lunarlight-egress = { workspace = true, optional = true }
 lunarlight-egress-fetch = { workspace = true, optional = true }
 lunarlight-egress-spin = { workspace = true, optional = true }
 lunarlight-egress-workers = { workspace = true, optional = true }
+lunarlight-encoding = { workspace = true, optional = true }
 lunarlight-facts = { workspace = true, optional = true }
 lunarlight-feed = { workspace = true, optional = true }
 lunarlight-forge = { workspace = true, optional = true }

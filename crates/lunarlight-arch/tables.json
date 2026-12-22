@@ -45,6 +45,7 @@
     "csv": "Values",
     "doctor": "Proof",
     "egress": "Edges",
+    "encoding": "Base",
     "facts": "Engines",
     "feed": "Engines",
     "files": "Edges",

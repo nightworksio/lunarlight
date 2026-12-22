@@ -37,7 +37,7 @@ not bring the others with it.
 
    | Layer | Components |
    |-------|------------|
-   | L0 base | `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`, `calendar`, `idna` |
+   | L0 base | `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`, `calendar`, `idna`, `encoding` |
    | L1 values | `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `tar`, `gzip`, `schema`, `url`; `crypto`, and its adapters `crypto-rustcrypto` and `crypto-native` |
    | L2 engines | `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown`, `aws`, and its adapter `aws-lambda`; `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`, `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `registry`, `crawl`, `jsonld` |
    | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-tokio`, `egress-fetch`, `egress-spin`, `egress-workers`, `egress-fastly`; `native`, what the native adapters share; `pace`; `store`, and its adapters `store-js` and `store-<backend>`, `store-fastly-kv` among them; `files`, and its adapter `files-std`; `activitypub`; `chat` |
@@ -119,11 +119,11 @@ not bring the others with it.
 
    | Layer | Outside crates |
    |-------|----------------|
-   | L0 | `getrandom`, `jiff`, `js-sys`, `serde`, `unicode-segmentation`, `zeroize` |
-   | L1 | `argon2`, `base16ct`, `base64`, `blowfish`, `http`, `jiff`, `pbkdf2`, `quick-xml`, `saphyr-parser`, `serde`, `serde_json`, `sha1`, `sha2`, `zeroize` |
-   | L2 | `aho-corasick`, `base16ct`, `base64`, `ed25519-compact`, `fixed_decimal`, `form_urlencoded`, `hmac`, `icu_calendar`, `icu_datetime`, `icu_decimal`, `icu_list`, `icu_locale_core`, `icu_normalizer`, `jiff`, `markdown`, `oxc_allocator`, `oxc_ast`, `oxc_ast_visit`, `oxc_parser`, `oxc_span`, `oxc_str`, `php-ast`, `php-lexer`, `php-rs-parser`, `proc-macro2`, `regex`, `serde`, `serde_json`, `sha1`, `sha2`, `syn`, `toml`, `unicode-segmentation`, `url`, `zeroize` |
-   | L3 | `base16ct`, `jiff`, `serde_json`, `unicode-segmentation`, `url` |
-   | L4 | `aho-corasick`, `base64`, `form_urlencoded`, `jiff`, `serde`, `serde_json` |
+   | L0 | `base16ct`, `base64`, `getrandom`, `jiff`, `js-sys`, `serde`, `unicode-segmentation`, `zeroize` |
+   | L1 | `argon2`, `base64`, `blowfish`, `http`, `jiff`, `pbkdf2`, `quick-xml`, `saphyr-parser`, `serde`, `serde_json`, `sha1`, `sha2`, `zeroize` |
+   | L2 | `aho-corasick`, `ed25519-compact`, `fixed_decimal`, `form_urlencoded`, `hmac`, `icu_calendar`, `icu_datetime`, `icu_decimal`, `icu_list`, `icu_locale_core`, `icu_normalizer`, `jiff`, `markdown`, `oxc_allocator`, `oxc_ast`, `oxc_ast_visit`, `oxc_parser`, `oxc_span`, `oxc_str`, `php-ast`, `php-lexer`, `php-rs-parser`, `proc-macro2`, `regex`, `serde`, `serde_json`, `sha1`, `sha2`, `syn`, `toml`, `unicode-segmentation`, `url`, `zeroize` |
+   | L3 | `jiff`, `serde_json`, `unicode-segmentation`, `url` |
+   | L4 | `aho-corasick`, `form_urlencoded`, `jiff`, `serde`, `serde_json` |
 
    A row may keep a list of its own, which holds its crate whatever its
    role and stands in place of its layer's: every crate of Moth keeps one,

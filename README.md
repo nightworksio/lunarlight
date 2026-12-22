@@ -48,7 +48,7 @@ WebAssembly, C, Python and Go, held to one answer by shared test vectors.
 | HTTP | `http` · `url` · `ip` · `idna` · `sse` · `socket` | [http](.docs/components/http.md) |
 | Outbound | `egress` · `pace` | [egress](.docs/components/egress.md) |
 | Time | `clock` · `rand` · `backoff` · `calendar` · `schedule` · `ical` | [time](.docs/components/time.md) |
-| Formats | `json` · `yaml` · `xml` · `csv` · `config` · `schema` · `codegen` · `cbor` · `units` | [formats](.docs/components/formats.md) |
+| Formats | `json` · `yaml` · `xml` · `csv` · `config` · `schema` · `codegen` · `cbor` · `units` · `encoding` | [formats](.docs/components/formats.md) |
 | Text | `locale` · `messageformat` · `markdown` · `lines` · `glob` · `named` | [text](.docs/components/text.md) |
 | Money | `statement` · `ident` | [money](.docs/components/money.md) |
 | The web | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` | [web](.docs/components/web.md) |

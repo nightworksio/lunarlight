@@ -76,6 +76,9 @@ pub use lunarlight_cbor as cbor;
 #[cfg(feature = "clock")]
 pub use lunarlight_clock as clock;
 
+#[cfg(feature = "encoding")]
+pub use lunarlight_encoding as encoding;
+
 #[cfg(feature = "glob")]
 pub use lunarlight_glob as glob;
 

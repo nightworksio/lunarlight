@@ -1720,6 +1720,7 @@ dependencies = [
  "lunarlight-egress-spin",
  "lunarlight-egress-tokio",
  "lunarlight-egress-workers",
+ "lunarlight-encoding",
  "lunarlight-facts",
  "lunarlight-feed",
  "lunarlight-files",

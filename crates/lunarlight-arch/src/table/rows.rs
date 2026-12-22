@@ -89,6 +89,10 @@ pub(super) const ROWS: &[Component] = &[
     // Punycode and Normalization Form C, which `schema` and `url` both read
     // names by. It names nothing.
     core("lunarlight-idna", Layer::Base),
+    // Bytes written as text and read back, in base64, in hexadecimal and in
+    // percent-encoding, which every component that writes or reads a key,
+    // a digest, a body or a part of a URL does through. It names nothing.
+    core("lunarlight-encoding", Layer::Base),
     Component {
         // `http` converts its error into a `Problem` behind its `problem`
         // feature, a sideways edge SPEC 2.2 lists.

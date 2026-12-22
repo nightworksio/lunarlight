@@ -26,7 +26,7 @@ mod rows;
 pub enum Layer {
     /// L0: `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`,
     /// `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`,
-    /// `calendar`, `idna`.
+    /// `calendar`, `idna`, `encoding`.
     Base,
     /// L1: `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
     /// `sse`, `version`, `schedule`, `codegen`, `csv`, `ident`, `gitconfig`, `url`,
@@ -328,6 +328,11 @@ pub const ALLOWS: &[Allows<Layer>] = &[
         // dropped, a value that serialises, and where a grapheme ends, for
         // `lines` to count a text's length as a reader sees characters.
         outside: &[
+            // Hexadecimal read and written a digit in the same time whatever
+            // it is, and base64 in each alphabet, which `encoding` writes
+            // and reads for every component above it.
+            "base16ct",
+            "base64",
             "getrandom",
             "jiff",
             "js-sys",
@@ -343,8 +348,8 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             // `password` feature, as it computes a hash: Argon2id, bcrypt's
             // Blowfish and PBKDF2.
             "argon2",
-            // The digest of framed parts `crypto` takes, in hexadecimal.
-            "base16ct",
+            // bcrypt's own alphabet of base64, which `crypto` reads and
+            // writes a bcrypt hash in.
             "base64",
             "blowfish",
             // HMAC over SHA-1 and SHA-2, which `crypto` computes in place
@@ -376,8 +381,6 @@ pub const ALLOWS: &[Allows<Layer>] = &[
         // reads with it.
         outside: &[
             "aho-corasick",
-            "base16ct",
-            "base64",
             "ed25519-compact",
             "fixed_decimal",
             "form_urlencoded",
@@ -415,13 +418,12 @@ pub const ALLOWS: &[Allows<Layer>] = &[
         layer: Layer::Edges,
         // `serde_json` reads and writes the requests and answers of
         // DynamoDB's API, for `store-dynamodb`.
-        outside: &["base16ct", "jiff", "serde_json"],
+        outside: &["jiff", "serde_json"],
     },
     Allows {
         layer: Layer::Proof,
         outside: &[
             "aho-corasick",
-            "base64",
             "form_urlencoded",
             "jiff",
             "serde",

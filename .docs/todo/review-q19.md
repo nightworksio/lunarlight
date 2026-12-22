@@ -345,3 +345,10 @@ reader it matches does (P9.52).
       and answer "it conforms" or the failures, written three times.
       Change (the owner, 2026-12-14): one helper in testkit, and every
       example and host test takes it.
+- [ ] **Q23.22 One home for the byte codecs.** (M) Base64 and
+      hexadecimal are read and written through outside crates in more
+      than twenty crates, hexadecimal by hand in five places, and
+      percent-encoding by `http`, `url` and `crawl` each. Change (the
+      owner): `lunarlight-encoding`, in the base layer, holds each
+      spelling as a function of its own name; `crypto` and `http` export
+      from it, and every other caller takes it.

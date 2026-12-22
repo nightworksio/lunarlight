@@ -17,7 +17,7 @@ in it.
 | [HTTP, URLs and addresses](http.md) | `http` · `url` · `ip` · `idna` · `sse` · `socket` |
 | [Outbound requests](egress.md) | `egress` and its adapters · `pace` · `native` |
 | [Time, chance and waiting](time.md) | `clock` · `rand` · `port` · `backoff` · `calendar` · `schedule` · `ical` |
-| [Formats](formats.md) | `json` · `yaml` · `xml` · `csv` · `config` · `gitconfig` · `tar` · `gzip` · `schema` · `codegen` · `cbor` · `units` · `bytes` |
+| [Formats](formats.md) | `json` · `yaml` · `xml` · `csv` · `config` · `gitconfig` · `tar` · `gzip` · `schema` · `codegen` · `cbor` · `units` · `bytes` · `encoding` |
 | [Languages, messages and text](text.md) | `locale` · `messageformat` · `markdown` · `lines` · `glob` · `named` |
 | [Bank statements and identifiers](money.md) | `statement` · `ident` |
 | [Reading the web](web.md) | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` |
