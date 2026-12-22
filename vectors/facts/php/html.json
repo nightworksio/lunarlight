@@ -1,0 +1,400 @@
+{
+  "component": "facts",
+  "case": "php/html",
+  "input": {
+    "language": "php",
+    "source": "<!DOCTYPE html>\n<p class=\"note\" hidden>Hi <b>there</b></p>\n<!-- a note -->\n<a href=\"<?= $url ?>\" title=\"Go <?= __('to') ?> now\" <?= $more ?>>Go</a>\n<option <?php if ($on): ?>selected<?php endif; ?>>One</option>\n<script>if (a < b) {}</script>\n<?php function f() { ?><span>In f</span><?php }\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  114,
+                  118,
+                  4,
+                  40
+                ],
+                "text": {
+                  "pieces": [
+                    "to"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            111,
+            119,
+            4,
+            37
+          ],
+          "kind": "function",
+          "name": "__"
+        },
+        {
+          "arguments": [
+            {
+              "name": "class",
+              "value": {
+                "at": [
+                  25,
+                  31,
+                  2,
+                  10
+                ],
+                "text": {
+                  "pieces": [
+                    "note"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "name": "hidden",
+              "value": {
+                "at": [
+                  32,
+                  38,
+                  2,
+                  17
+                ],
+                "boolean": true
+              }
+            }
+          ],
+          "at": [
+            16,
+            39,
+            2,
+            1
+          ],
+          "kind": "element",
+          "name": "p"
+        },
+        {
+          "at": [
+            42,
+            45,
+            2,
+            27
+          ],
+          "kind": "element",
+          "name": "b"
+        },
+        {
+          "arguments": [
+            {
+              "name": "href",
+              "value": {
+                "at": [
+                  88,
+                  92,
+                  4,
+                  14
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "name": "title",
+              "value": {
+                "at": [
+                  103,
+                  127,
+                  4,
+                  29
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      104,
+                      107,
+                      4,
+                      30
+                    ],
+                    "text": {
+                      "pieces": [
+                        "Go "
+                      ],
+                      "quote": "bare"
+                    }
+                  },
+                  {
+                    "at": [
+                      111,
+                      119,
+                      4,
+                      37
+                    ],
+                    "is": "call"
+                  },
+                  {
+                    "at": [
+                      122,
+                      126,
+                      4,
+                      48
+                    ],
+                    "text": {
+                      "pieces": [
+                        " now"
+                      ],
+                      "quote": "bare"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "spread": true,
+              "value": {
+                "at": [
+                  132,
+                  137,
+                  4,
+                  58
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            75,
+            141,
+            4,
+            1
+          ],
+          "kind": "element",
+          "name": "a"
+        },
+        {
+          "arguments": [
+            {
+              "name": "selected",
+              "value": {
+                "at": [
+                  156,
+                  197,
+                  5,
+                  9
+                ],
+                "boolean": true
+              }
+            }
+          ],
+          "at": [
+            148,
+            198,
+            5,
+            1
+          ],
+          "kind": "element",
+          "name": "option"
+        },
+        {
+          "at": [
+            211,
+            219,
+            6,
+            1
+          ],
+          "kind": "element",
+          "name": "script"
+        },
+        {
+          "at": [
+            265,
+            271,
+            7,
+            24
+          ],
+          "kind": "element",
+          "name": "span",
+          "within": 0
+        }
+      ],
+      "comments": [
+        {
+          "at": [
+            59,
+            74,
+            3,
+            1
+          ],
+          "kind": "markup",
+          "text": " a note "
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            248,
+            289,
+            7,
+            7
+          ],
+          "kind": "function",
+          "name": "f"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            25,
+            31,
+            2,
+            10
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "note"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            39,
+            42,
+            2,
+            24
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "Hi "
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            45,
+            50,
+            2,
+            30
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "there"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            104,
+            107,
+            4,
+            30
+          ],
+          "partial": true,
+          "position": {
+            "call": 3,
+            "index": 1
+          },
+          "text": {
+            "pieces": [
+              "Go "
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            114,
+            118,
+            4,
+            40
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "to"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            122,
+            126,
+            4,
+            48
+          ],
+          "partial": true,
+          "position": {
+            "call": 3,
+            "index": 1
+          },
+          "text": {
+            "pieces": [
+              " now"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            141,
+            143,
+            4,
+            67
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "Go"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            198,
+            201,
+            5,
+            51
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "One"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            271,
+            275,
+            7,
+            30
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "In f"
+            ],
+            "quote": "bare"
+          },
+          "within": 0
+        }
+      ]
+    }
+  }
+}
