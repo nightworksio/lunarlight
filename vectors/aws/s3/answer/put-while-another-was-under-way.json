@@ -1,0 +1,17 @@
+{
+  "component": "aws",
+  "case": "s3/answer/put-while-another-was-under-way",
+  "input": {
+    "s3_answer": {
+      "operation": "put_absent",
+      "status": 409,
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>ConditionalRequestConflict</Code><Message>The conditional request cannot succeed due to a conflicting operation against this resource.</Message></Error>"
+    }
+  },
+  "expect": {
+    "error": "refused",
+    "status": 409,
+    "code": "ConditionalRequestConflict",
+    "said": "The conditional request cannot succeed due to a conflicting operation against this resource."
+  }
+}

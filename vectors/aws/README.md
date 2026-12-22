@@ -206,24 +206,27 @@ The kind is `bad_status`, for a status below 100 or past 599.
 
 | Key | What it holds |
 |-----|---------------|
-| `operation` | `get`, `head`, `put` or `delete`. |
+| `operation` | `get`, `head`, `put`, `put_absent` or `delete`. |
 | `bucket`, `key` | The bucket's name, and the object's key. |
 | `region`, `given` | The region, and the base URL S3 is reached at where one is given, read as `endpoint` reads them, its prefix `s3`. |
 | `most` | For `get`, the most bytes of the object that are read. |
-| `body` | For `put`, what the object is to hold, as text. |
+| `body` | For `put` and `put_absent`, what the object is to hold, as text. |
 
 The request is not signed: it is signed as any other, under S3's rules.
 
 `expect.ok` holds `method`; `url`, the endpoint, `/`, the bucket, `/`, and
 the key with each byte that is not unreserved written as `%` and two capital
 hexadecimal digits, each `/` kept; `headers`,
-`Content-Type: application/octet-stream` for `put` and none otherwise; and
-`body`, the body as text, empty but for `put`.
+`Content-Type: application/octet-stream` for `put`, that and
+`If-None-Match: *` for `put_absent`, and none otherwise; and `body`, the
+body as text, empty but for the two.
 
 Beside them are `sealed`, whether the body is shown by its length alone, as
 `put`'s is; `most`, the most bytes of the answer read, 8192 or `get`'s
 `most` where that is more; and `repeatable`, whether it is said to be sent
-again where it went unanswered, as `put` and `delete` are.
+again where it went unanswered, as `put` and `delete` are. `put_absent` is
+not: sent again, it is answered that an object is there, which may be its
+own.
 
 The kinds are those of `endpoint`, which is read first; then
 `bad_bucket`, for a bucket's name that is not 3 to 63 bytes of lower-case
@@ -233,11 +236,28 @@ has a segment that is `.` or `..`.
 
 ## `s3_answer`: S3's answer read
 
-`operation`, as in `s3_request`; `status`; `body`, the body as text, or
-`null` where it was longer than the request read; and `most`, for `get`.
-`expect.ok` holds, for `get`, `object`, the object as text, or `null`
-where the key holds none; for `head`, `found`; and for `put` and `delete`,
-`done`, `true`.
+The input holds:
+
+- `operation`, as in `s3_request`, or `modified`, an answer to `head` read
+  for when the object was last put;
+- `status`;
+- `body`, the body as text, or `null` where it was longer than the request
+  read;
+- `most`, for `get`;
+- `last_modified`, the answer's `Last-Modified` header where it has one.
+
+`expect.ok` holds, by operation:
+
+- `get`: `object`, the object as text, or `null` where the key holds none;
+- `head`: `found`;
+- `put` and `delete`: `done`, `true`;
+- `put_absent`: `put`, which is `false` where the status is `412`, an
+  object being there;
+- `modified`: `modified`, the instant in RFC 3339, or `null` where the key
+  holds no object.
+
+An answer to `modified` that is an object with no `Last-Modified`, or one
+that is no HTTP date, is the error `undated`.
 
 A body names a code and says something only where it is S3's error
 document: what is between its first `<Error>` and the `</Error>` after

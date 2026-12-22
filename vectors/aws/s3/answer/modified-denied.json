@@ -1,0 +1,16 @@
+{
+  "component": "aws",
+  "case": "s3/answer/modified-denied",
+  "input": {
+    "s3_answer": {
+      "operation": "modified",
+      "status": 403,
+      "body": "",
+      "last_modified": "Mon, 14 Dec 2026 12:00:00 GMT"
+    }
+  },
+  "expect": {
+    "error": "refused",
+    "status": 403
+  }
+}

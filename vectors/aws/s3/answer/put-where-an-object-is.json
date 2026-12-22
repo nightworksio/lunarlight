@@ -1,0 +1,16 @@
+{
+  "component": "aws",
+  "case": "s3/answer/put-where-an-object-is",
+  "input": {
+    "s3_answer": {
+      "operation": "put_absent",
+      "status": 412,
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>PreconditionFailed</Code><Message>At least one of the pre-conditions you specified did not hold</Message><Condition>If-None-Match</Condition></Error>"
+    }
+  },
+  "expect": {
+    "ok": {
+      "put": false
+    }
+  }
+}

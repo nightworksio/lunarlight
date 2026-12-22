@@ -1,0 +1,16 @@
+{
+  "component": "aws",
+  "case": "s3/answer/put-where-nothing-was",
+  "input": {
+    "s3_answer": {
+      "operation": "put_absent",
+      "status": 200,
+      "body": ""
+    }
+  },
+  "expect": {
+    "ok": {
+      "put": true
+    }
+  }
+}

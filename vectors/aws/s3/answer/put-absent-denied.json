@@ -1,0 +1,17 @@
+{
+  "component": "aws",
+  "case": "s3/answer/put-absent-denied",
+  "input": {
+    "s3_answer": {
+      "operation": "put_absent",
+      "status": 403,
+      "body": "<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>"
+    }
+  },
+  "expect": {
+    "error": "refused",
+    "status": 403,
+    "code": "AccessDenied",
+    "said": "Access Denied"
+  }
+}

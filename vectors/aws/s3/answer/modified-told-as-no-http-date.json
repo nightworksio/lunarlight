@@ -1,0 +1,15 @@
+{
+  "component": "aws",
+  "case": "s3/answer/modified-told-as-no-http-date",
+  "input": {
+    "s3_answer": {
+      "operation": "modified",
+      "status": 200,
+      "body": "",
+      "last_modified": "2026-12-14T12:00:00Z"
+    }
+  },
+  "expect": {
+    "error": "undated"
+  }
+}

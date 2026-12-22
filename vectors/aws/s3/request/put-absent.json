@@ -1,0 +1,33 @@
+{
+  "component": "aws",
+  "case": "s3/request/put-absent",
+  "input": {
+    "s3_request": {
+      "operation": "put_absent",
+      "bucket": "notes",
+      "key": "state/claim",
+      "region": "eu-west-1",
+      "body": "held"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes/state/claim",
+      "headers": [
+        [
+          "Content-Type",
+          "application/octet-stream"
+        ],
+        [
+          "If-None-Match",
+          "*"
+        ]
+      ],
+      "body": "held",
+      "sealed": true,
+      "most": 8192,
+      "repeatable": false
+    }
+  }
+}

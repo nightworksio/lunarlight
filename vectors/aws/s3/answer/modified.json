@@ -1,0 +1,17 @@
+{
+  "component": "aws",
+  "case": "s3/answer/modified",
+  "input": {
+    "s3_answer": {
+      "operation": "modified",
+      "status": 200,
+      "body": "",
+      "last_modified": "Mon, 14 Dec 2026 12:00:00 GMT"
+    }
+  },
+  "expect": {
+    "ok": {
+      "modified": "2026-12-14T12:00:00Z"
+    }
+  }
+}

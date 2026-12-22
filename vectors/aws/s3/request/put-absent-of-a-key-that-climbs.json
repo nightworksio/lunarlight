@@ -1,0 +1,16 @@
+{
+  "component": "aws",
+  "case": "s3/request/put-absent-of-a-key-that-climbs",
+  "input": {
+    "s3_request": {
+      "operation": "put_absent",
+      "bucket": "notes",
+      "key": "state/../claim",
+      "region": "eu-west-1",
+      "body": "held"
+    }
+  },
+  "expect": {
+    "error": "bad_key"
+  }
+}

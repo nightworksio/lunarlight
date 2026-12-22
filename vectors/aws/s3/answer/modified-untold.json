@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "s3/answer/modified-untold",
+  "input": {
+    "s3_answer": {
+      "operation": "modified",
+      "status": 200,
+      "body": ""
+    }
+  },
+  "expect": {
+    "error": "undated"
+  }
+}
