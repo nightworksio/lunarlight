@@ -1,0 +1,20 @@
+{
+  "component": "toml",
+  "case": "where/spelling/two-underscores-under-a-header",
+  "input": {
+    "text": "[t]\nu = 1__0\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 8,
+      "line": 2,
+      "column": 5,
+      "path": [
+        "t",
+        "u"
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

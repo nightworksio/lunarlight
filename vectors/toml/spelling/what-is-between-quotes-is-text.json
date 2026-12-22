@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelling/what-is-between-quotes-is-text",
+  "input": {
+    "text": "a = \"012\"\nb = '1979-13-01'\nc = \"\"\"\n1__0\"\"\"\n"
+  },
+  "expect": {
+    "ok": true
+  }
+}

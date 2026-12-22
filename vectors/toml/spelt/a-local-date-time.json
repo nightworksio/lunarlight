@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-local-date-time",
+  "input": {
+    "text": "1979-05-27T07:32:00"
+  },
+  "expect": {
+    "ok": "local_date_time"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-exponent-of-a-sign",
+  "input": {
+    "text": "1e+"
+  },
+  "expect": {
+    "ok": null
+  }
+}

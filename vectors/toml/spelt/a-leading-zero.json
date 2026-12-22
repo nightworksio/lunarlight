@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-leading-zero",
+  "input": {
+    "text": "012"
+  },
+  "expect": {
+    "ok": null
+  }
+}

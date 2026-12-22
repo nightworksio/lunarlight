@@ -1,0 +1,15 @@
+{
+  "component": "toml",
+  "case": "spelling/a-time-with-an-offset",
+  "input": {
+    "text": "at = 07:32:00Z\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 5,
+      "line": 1,
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

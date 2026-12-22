@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-capital-prefix",
+  "input": {
+    "text": "0X1F"
+  },
+  "expect": {
+    "ok": null
+  }
+}

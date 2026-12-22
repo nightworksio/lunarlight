@@ -1,0 +1,19 @@
+{
+  "component": "toml",
+  "case": "where/spelling/an-hour-of-one-digit-after-wide-characters",
+  "input": {
+    "text": "\"é\" = \"ü\"\nb = 7:32:00\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 16,
+      "line": 2,
+      "column": 5,
+      "path": [
+        "b"
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

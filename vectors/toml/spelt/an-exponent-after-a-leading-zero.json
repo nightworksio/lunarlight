@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-exponent-after-a-leading-zero",
+  "input": {
+    "text": "01e5"
+  },
+  "expect": {
+    "ok": null
+  }
+}

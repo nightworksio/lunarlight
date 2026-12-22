@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-exponent-alone",
+  "input": {
+    "text": "1e"
+  },
+  "expect": {
+    "ok": null
+  }
+}
