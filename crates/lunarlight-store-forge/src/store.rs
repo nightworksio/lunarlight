@@ -231,63 +231,42 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         if self.found.load(Ordering::Acquire) {
             return Ok(());
         }
-        if !self.branched().await? {
-            let Some(change) = &self.making else {
+        if let Some(change) = &self.making {
+            self.made(change).await?;
+        } else {
+            let flow = self.repository.branch(&self.branch).map_err(failed)?;
+            if run(flow, &self.http).await.map_err(failed)?.is_none() {
                 return Err(StoreError::refused(
                     "the store's branch is not there, or the token is not shown it",
                 ));
-            };
-            self.made(change).await?;
+            }
         }
         self.found.store(true, Ordering::Release);
         Ok(())
     }
 
-    /// Whether the branch is there, as the forge shows it to the token.
-    async fn branched(&self) -> Result<bool, StoreError> {
-        let flow = self.repository.branch(&self.branch).map_err(failed)?;
-        Ok(run(flow, &self.http).await.map_err(failed)?.is_some())
-    }
-
-    /// Makes the branch with no history, its first commit `change`, where
-    /// another store did not make it first: one refused as a conflict, as
-    /// GitHub refuses a branch that is there and GitLab and Forgejo a file
-    /// made where one is, is taken as made where the branch is read there.
-    /// So is one GitLab or Forgejo cannot make, as the repository holds a
-    /// commit: another store's first commit, made between this one's read
-    /// of the branch and of the repository, makes the repository hold one,
-    /// and the branch with it.
+    /// Makes sure the branch is there, made with no history, its first
+    /// commit `change`, where it is not: another store's make between this
+    /// one's read and its own is taken where the branch is read there
+    /// after.
     ///
     /// # Errors
     ///
-    /// Where the forge refuses it otherwise, or does not answer; where it
-    /// is refused as a conflict and the branch is not read there, which is
-    /// unavailable, as GitHub may answer a read of a branch just made as
-    /// though it were not there; and where the forge cannot make it and the
-    /// branch is not read there either, which is refused, as GitLab and
-    /// Forgejo answer a read of a branch just made with it.
+    /// Where the forge refuses it otherwise, or does not answer; and where
+    /// it is refused as a conflict and the branch is not read there, which
+    /// is unavailable, as GitHub may answer a read of a branch just made as
+    /// though it were not there.
     async fn made(&self, change: &Change) -> Result<(), StoreError> {
         let flow = self
             .repository
-            .create_orphan_branch(&self.branch, change)
+            .ensure_orphan_branch(&self.branch, change)
             .map_err(failed)?;
         match run(flow, &self.http).await {
             Ok(_) => Ok(()),
             Err(error) if matches!(error.reason(), Kind::Conflict) => {
-                if self.branched().await? {
-                    Ok(())
-                } else {
-                    Err(StoreError::unavailable(format_args!(
-                        "another made the store's branch, which is not read there yet: {error}"
-                    )))
-                }
-            }
-            Err(error) if matches!(error.reason(), Kind::Unsupported) => {
-                if self.branched().await? {
-                    Ok(())
-                } else {
-                    Err(failed(error))
-                }
+                Err(StoreError::unavailable(format_args!(
+                    "another made the store's branch, which is not read there yet: {error}"
+                )))
             }
             Err(error) => Err(failed(error)),
         }
@@ -752,12 +731,7 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
 /// reached or it failed itself, and refused where it would refuse again, as
 /// where a request was refused or no client sends it.
 fn failed(error: Error) -> StoreError {
-    let later = match error.reason() {
-        Kind::Unanswered(kind) => !kind.refused_before_sending(),
-        Kind::RateLimited => true,
-        _ => error.status().is_some_and(|status| status >= 500),
-    };
-    if later {
+    if error.transient() {
         StoreError::unavailable(error)
     } else {
         StoreError::refused(error)
