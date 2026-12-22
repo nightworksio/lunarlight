@@ -4,11 +4,12 @@
 use lunarlight_codegen::words;
 use lunarlight_http::PathTemplate;
 
+use crate::media::{EVERY, FILE};
 use crate::typed::{Described, Typed, Types};
 
 /// The content types of a file of any: the bytes of anything, and the
 /// range of every type.
-const ANY: [&str; 2] = ["application/octet-stream", "*/*"];
+const ANY: [&str; 2] = [FILE, EVERY];
 
 /// A method an operation is called with: each one `OpenAPI` names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]

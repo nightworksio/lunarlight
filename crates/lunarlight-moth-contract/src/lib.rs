@@ -167,6 +167,7 @@ mod contract;
 mod diff;
 mod error;
 mod keyword;
+mod media;
 mod moved;
 mod openapi;
 mod operation;

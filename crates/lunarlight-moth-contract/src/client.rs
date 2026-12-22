@@ -7,6 +7,7 @@ use lunarlight_codegen::{Casing, Generator, Language, Opened, Place, Quote, Styl
 
 use crate::contract::Contract;
 use crate::error::{Error, Kind};
+use crate::media::{EVENTS, EVERY, JSON};
 use crate::operation::{Form, Held, Operation, Piece, Refusal, pieces};
 
 mod php;
@@ -408,11 +409,11 @@ impl<'c> Call<'c> {
     /// file, or any where its file is of any.
     fn accept(&self) -> &'c str {
         if self.events().is_some() {
-            "text/event-stream"
+            EVENTS
         } else if self.file().is_some() {
-            self.media().unwrap_or("*/*")
+            self.media().unwrap_or(EVERY)
         } else {
-            "application/json"
+            JSON
         }
     }
 
