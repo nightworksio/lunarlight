@@ -6,6 +6,7 @@ import {
     type Placed as Place,
     placed,
     utf8,
+    withSetting,
 } from '@nightworksio/lunarlight-bytes';
 import type { YamlError } from '@nightworksio/lunarlight-yaml';
 
@@ -233,17 +234,7 @@ export class ConfigError extends Error {
      * within a step behind a `\`. An error about no one setting says what its own message says.
      */
     withPath(): string {
-        if (this.path === undefined) {
-            return this.message;
-        }
-        const dotted = this.path.map((step) => step.replace(/[.\\]/gu, String.raw`\$&`)).join('.');
-        const setting = `setting ${dotted}`;
-        if (this.line === undefined) {
-            return `${setting}: ${this.message}`;
-        }
-        // A placed message is its place, then `: ` and what is wrong.
-        const cut = this.message.indexOf(': ');
-        return `${this.message.slice(0, cut)}, ${setting}${this.message.slice(cut)}`;
+        return withSetting(this);
     }
 
     /**

@@ -90,3 +90,35 @@ export function taken(text: string, ranges: readonly (readonly [number, number])
     }
     return left + text.slice(kept);
 }
+
+/**
+ * What a refusal of a file says of itself: its message, the line it is at where a place in the
+ * file is the reason, and the key path of the setting it is about where it is about one.
+ */
+export interface Worded {
+    readonly message: string;
+    readonly line: number | undefined;
+    readonly path: readonly string[] | undefined;
+}
+
+/**
+ * The message of `refusal` with the key path of the setting it is about, for a caller that shows
+ * it to the file's author: `line 3, column 5, setting server.port: …` for a refusal at a line,
+ * whose message starts with its place as `placed` says it, and `setting server.port: …` for one
+ * at none. The path is written as a dotted path is read back, a `.` or a `\` within a step behind
+ * a `\`. A message about no one setting is said as it is.
+ */
+export function withSetting(refusal: Worded): string {
+    const { message, path } = refusal;
+    if (path === undefined) {
+        return message;
+    }
+    const dotted = path.map((step) => step.replace(/[.\\]/gu, String.raw`\$&`)).join('.');
+    const setting = `setting ${dotted}`;
+    if (refusal.line === undefined) {
+        return `${setting}: ${message}`;
+    }
+    // A placed message is its place, then `: ` and what is wrong.
+    const cut = message.indexOf(': ');
+    return `${message.slice(0, cut)}, ${setting}${message.slice(cut)}`;
+}
