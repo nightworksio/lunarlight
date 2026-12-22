@@ -572,3 +572,12 @@ fn a_component_named_as_no_language_writes_a_type_keeps_its_name() {
         )
     );
 }
+
+#[test]
+fn an_operation_told_no_answer_reads_back_as_the_one_it_was() {
+    let contract = Contract::new()
+        .with(Operation::delete("forgetNote", "/notes/{id}"))
+        .unwrap();
+    let read = Contract::read(&contract.openapi("Notes", "1.0.0")).unwrap();
+    assert_eq!(read, contract);
+}
