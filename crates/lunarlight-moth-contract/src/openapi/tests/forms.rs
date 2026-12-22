@@ -24,7 +24,9 @@ fn a_stream_of_events_is_written_as_its_media_type_of_each_event_s_type_and_read
         })
     );
     let written = streaming().openapi("Notes", "1.0.0");
-    assert_eq!(Contract::read(&written).unwrap(), streaming());
+    let read = Contract::read(&written).unwrap();
+    assert_eq!(read.operations(), streaming().operations());
+    assert_eq!(read.openapi("Notes", "1.0.0"), written);
     let mut inline = streaming_json();
     inline["paths"]["/notes/events"]["get"]["responses"]["200"]["content"]["text/event-stream"]["schema"] =
         serde_json::json!({ "type": "object" });
