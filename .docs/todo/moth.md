@@ -98,6 +98,14 @@ P9.96 and P9.100. Before P10.18: P9.97.
 - [ ] **P10.18 SQL and migrations.** (L) `moth-sql`: hand-written SQL with
       typed parameters over postgres, sqlite, D1 and Spin's SQLite, and
       versioned migrations run by a command or at start.
+- [ ] **P10.30 Rows, pages and factories.** (M) `moth-sql`: a row read
+      into a struct by the names of its columns, with no macro and a
+      trait a derive can write; pages by number and by a signed cursor,
+      each answered as JSON a contract describes; factories that make
+      and insert a test's rows from a seeded source; and a guide from
+      an ORM's habits to SQL. The owner's choice (2026-12-22): hand
+      SQL stays, with no query builder and no models. The derive is a
+      crate of its own, later.
 - [ ] **P10.19 Workflows.** (L) `moth-workflow`: steps that survive a
       restart, over the store's lease (P9.97) and over Cloudflare's
       Workflows.
