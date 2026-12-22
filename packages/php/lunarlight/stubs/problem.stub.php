@@ -198,14 +198,36 @@ namespace Lunarlight\Problem {
         {
         }
 
+        /**
+         * The same problem, its document holding the member `name` of `value` beside its own: an
+         * extension member (RFC 9457). `value` is one JSON value, as text, written into the document
+         * as it is given, without the whitespace around it, after the members given before.
+         *
+         * @throws ValueError where the name is none every language writes, is one the document
+         *                    writes itself or one given before, the problem holds as many as it
+         *                    may, or the value is too long, nests too deep or is not JSON
+         */
+        public function withMember(string $name, #[SensitiveParameter] string $value): self
+        {
+        }
+
+        /**
+         * Its extension members, the JSON text of each by its name, in the order they were given.
+         *
+         * @return array<string, string>
+         */
+        public function members(): array
+        {
+        }
+
         /** The technical detail, any credential in it withheld, where it was given one. */
         public function detail(): ?string
         {
         }
 
         /**
-         * Its problem document (RFC 9457), as the text a surface answers a request with, the
-         * technical detail left out.
+         * Its problem document (RFC 9457), as the text a surface answers a request with, its
+         * extension members after its own, the technical detail left out.
          */
         public function document(): string
         {

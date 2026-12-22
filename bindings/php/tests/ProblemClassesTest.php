@@ -267,6 +267,50 @@ final class ProblemClassesTest extends TestCase
         self::assertStringNotContainsString('REDACTED', $problem->document());
     }
 
+    public function testAnExtensionMemberIsWrittenAfterTheDocumentsOwnAsItWasGiven(): void
+    {
+        $code = Code::declare('ACME_E0005', 422, 'Unread', 'Send each field.', self::INDEX);
+        $problem = new Problem($code, 'w', 'm', 't')
+            ->withMember('errors', " [{\"pointer\" : \"/name\"}]\n")
+            ->withRetryAfter(2000)
+            ->withMember('cut', 'false');
+
+        self::assertSame(['errors' => '[{"pointer" : "/name"}]', 'cut' => 'false'], $problem->members());
+        self::assertStringEndsWith(
+            '"severity":"error","retry_after":2,"errors":[{"pointer" : "/name"}],"cut":false}',
+            $problem->document(),
+        );
+        self::assertSame([], new Problem($code, 'w', 'm', 't')->members());
+        self::assertSame('ACME_E0005: w', (string) $problem);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function membersRefused(): iterable
+    {
+        yield 'name' => [
+            '1st',
+            '1',
+            'the name of an extension member is not a letter and then letters, digits and `_`',
+        ];
+        yield 'reserved' => ['detail', '1', 'the name of an extension member is one the document writes itself'];
+        yield 'repeated' => ['held', '1', 'the problem has an extension member of the name already'];
+        yield 'too long' => ['a', str_repeat('[', 65_537), 'the value of an extension member is longer than one holds'];
+        yield 'too deep' => ['a', str_repeat('[', 33), 'the value of an extension member nests deeper than one holds'];
+        yield 'json' => ['a', '{', 'the value of an extension member is not one JSON value'];
+        yield 'not UTF-8' => ['a', "\"\xff\"", 'the value of an extension member is not one JSON value'];
+    }
+
+    #[DataProvider('membersRefused')]
+    public function testAMemberAProblemDoesNotTakeIsAValueError(string $name, string $value, string $said): void
+    {
+        $code = Code::declare('ACME_E0005', 422, 'Unread', 'Send each field.', self::INDEX);
+        $problem = new Problem($code, 'w', 'm', 't')->withMember('held', '1');
+
+        $this->expectException(ValueError::class);
+        $this->expectExceptionMessage($said);
+        $problem->withMember($name, $value);
+    }
+
     public function testAProblemWithNothingBesideHasNothingBeside(): void
     {
         $problem = new Problem(Code::declare('ACME_E0004', 400, 't', 'd', self::INDEX), 'w', 'm', 't');

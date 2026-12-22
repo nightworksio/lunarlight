@@ -2,6 +2,7 @@
 //! times it happened.
 
 use ext_php_rs::binary_slice::BinarySlice;
+use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
@@ -16,7 +17,8 @@ use crate::thrown::made_by_factories;
 /// by `document()`, answered with its status as
 /// `application/problem+json`. Its technical detail, any credential in it
 /// withheld, is for whoever runs the service, behind `detail()`, and never
-/// in the document.
+/// in the document. An extension member is no property of it: its value
+/// leaves in the document and through `members()`, which are asked for.
 #[php_class]
 #[php(name = "Lunarlight\\Problem\\Problem")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -73,6 +75,43 @@ impl Problem {
     /// The same problem, led to by `cause`.
     pub fn caused_by(&self, cause: &Problem) -> Self {
         Self(self.0.clone().caused_by(cause.0.clone()))
+    }
+
+    /// The same problem, its document holding the member `name` of `value`
+    /// beside its own: an extension member, as RFC 9457 names one. `value`
+    /// is one JSON value, as text, written into the document as it is
+    /// given, without the whitespace around it, after the document's own
+    /// members and the extension members given before.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` that says why, in the crate's words: the name is
+    /// none every language writes, is one the document writes itself or
+    /// one given before, the problem holds as many as it may, or the value
+    /// is too long, nests too deep or is not JSON, as one that is not
+    /// UTF-8 is not.
+    #[php(sensitive(value))]
+    pub fn with_member(&self, name: &str, value: BinarySlice<u8>) -> Result<Self, PhpException> {
+        let value = std::str::from_utf8(value.into())
+            .map_err(|_| failure::value_error(lunarlight_problem::MemberError::Json.to_string()))?;
+        let taken = self.0.clone().with_member(name, value);
+        taken
+            .map(Self)
+            .map_err(|refused| failure::value_error(refused.to_string()))
+    }
+
+    /// Its extension members, the JSON text of each by its name, in the
+    /// order they were given.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: memory for the array.
+    pub fn members(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
+        let mut members = ZendHashTable::new();
+        for (name, value) in self.0.members() {
+            members.insert(name, value)?;
+        }
+        Ok(members)
     }
 
     /// The kind of problem it is.
@@ -138,8 +177,8 @@ impl Problem {
 
     /// Its problem document, as the text a surface answers a request with:
     /// `type`, `title`, `status`, `detail` (what happened), `code`, `means`,
-    /// `todo`, `severity`, `retry_after` in whole seconds and `cause`, in
-    /// that order, the technical detail left out.
+    /// `todo`, `severity`, `retry_after` in whole seconds, `cause` and each
+    /// extension member, in that order, the technical detail left out.
     pub fn document(&self) -> String {
         self.0.document()
     }

@@ -30,12 +30,43 @@ final class ProblemVectorsTest extends VectorsTestCase
         $case = (string) $this->dataName();
 
         return match (true) {
-            str_starts_with($case, 'document/') => ['ok' => self::document(self::problem($input->object('problem')))],
+            str_starts_with($case, 'document/') => self::documented($input),
             str_starts_with($case, 'folded/') => ['ok' => self::folded($input)],
             str_starts_with($case, 'declared/') => ['ok' => self::declared($input)],
             str_starts_with($case, 'retry/') => self::retried($input),
             default => throw new RuntimeException("no kind of case {$case}"),
         };
+    }
+
+    /**
+     * What an extension member is refused with, in the crate's words, and the kind a vector names
+     * the refusal by.
+     */
+    private const array REFUSED = [
+        'the name of an extension member is not a letter and then letters, digits and `_`' => 'name',
+        'the name of an extension member is one the document writes itself' => 'reserved',
+        'the problem has an extension member of the name already' => 'repeated',
+        'the problem has as many extension members as it holds' => 'too_many',
+        'the value of an extension member is longer than one holds' => 'too_long',
+        'the value of an extension member nests deeper than one holds' => 'too_deep',
+        'the value of an extension member is not one JSON value' => 'json',
+    ];
+
+    /**
+     * The document of the problem a vector writes, or the kind of the refusal of a member it does
+     * not take.
+     *
+     * @return array<string, mixed>
+     */
+    private static function documented(Input $input): array
+    {
+        try {
+            return ['ok' => self::document(self::problem($input->object('problem')))];
+        } catch (ValueError $refused) {
+            $kind = self::REFUSED[$refused->getMessage()] ?? throw $refused;
+
+            return ['error' => $kind];
+        }
     }
 
     /**
@@ -128,6 +159,16 @@ final class ProblemVectorsTest extends VectorsTestCase
         $wait = $written->any('retry_after_ms');
         $problem = \is_int($wait) ? $problem->withRetryAfter($wait) : $problem;
 
-        return $written->has('cause') ? $problem->causedBy(self::problem($written->object('cause'))) : $problem;
+        if ($written->has('cause')) {
+            $problem = $problem->causedBy(self::problem($written->object('cause')));
+        }
+        foreach ($written->list('members') as $member) {
+            if (!\is_array($member) || !\is_string($member[0] ?? null) || !\is_string($member[1] ?? null)) {
+                throw new RuntimeException('a member is its name and its value, each a text');
+            }
+            $problem = $problem->withMember($member[0], $member[1]);
+        }
+
+        return $problem;
     }
 }
