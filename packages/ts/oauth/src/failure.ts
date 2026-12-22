@@ -29,8 +29,8 @@ const SAYS = {
  * - `busy`: the service asked to be asked again later: `429` or `503`.
  * - `too_large`: the answer is longer than is read, or was dropped for being so.
  * - `malformed`: the answer is not a JSON object read once, member by member, of the types its
- *   specification gives them; or the parameters a browser was sent back with repeat one, or hold
- *   no code.
+ *   specification gives them; or the parameters a browser was sent back with are more than are
+ *   read, repeat one, or hold no code.
  * - `tokenless`: the answer succeeded and holds no token, or no device code, that can be sent.
  * - `wrong_issuer`: the answer names another issuer than the one asked.
  * - `wrong_state`: the browser came back with another state than it was sent with, or with none.
