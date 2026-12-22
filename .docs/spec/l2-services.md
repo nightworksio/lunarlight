@@ -703,6 +703,11 @@ whose work is another service's requests and answers; the others are in
   GitLab's commits API and Forgejo's contents API; in any other it is
   `unsupported`. A change that replaces or removes a file is `conflict`
   before anything is sent. `vectors/forge/flow/`, `request/`.
+- `ensure_orphan_branch` reads the branch and makes it so only where it
+  is not there. A make refused as `conflict` or `unsupported`, as another
+  flow's branch makes it, is the branch there where a second read finds
+  it, and the refusal where it does not: GitHub may read a branch just
+  made as not there. `vectors/forge/flow/`, `request/`.
 - `delete_branch` removes a branch on every forge; GitHub answers one
   that is not there `422`, which is `answered`. `move_branch` moves one
   to a commit's full sha on GitHub alone, only forward unless forced, and
