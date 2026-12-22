@@ -1,5 +1,6 @@
+use lunarlight_http::Method;
 use lunarlight_testkit::exchange::{self, response};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::*;
 use crate::api::Api;

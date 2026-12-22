@@ -19,14 +19,13 @@
 //! (<https://docs.gitlab.com/api/projects/>) and Forgejo's repository by
 //! `empty`.
 
-use lunarlight_http::{Flow, Method, Request, Response, Step, status};
+use lunarlight_http::{Flow, Request, Response, Step, status};
 use serde::Deserialize;
-use serde_json::{Value, json};
 
-use super::{Change, Changed, Committed, HubSha, PLAIN, checked_change, committed, encoded};
+use super::{Change, Changed, Committed, Ladder, checked_change, committed};
 use crate::answer::{checked, json, written};
 use crate::api::Forge;
-use crate::branch::{HEADS, branch_name};
+use crate::branch::branch_name;
 use crate::error::{Error, Kind};
 use crate::repository::Repository;
 
@@ -43,8 +42,8 @@ struct LabProject {
     empty_repo: bool,
 }
 
-/// Where a branch made with no history stands: on GitHub each blob made,
-/// the tree, the commit with no parent, and the branch made at it; on
+/// Where a branch made with no history stands: on GitHub its commit with no
+/// parent made through the Git data API, and the branch made at it; on
 /// GitLab and Forgejo the repository read, and the one request that makes
 /// the branch with its first commit.
 #[derive(Debug)]
@@ -54,14 +53,8 @@ enum Stage {
     Read,
     /// GitLab's or Forgejo's one request of the first commit.
     Whole,
-    /// The blob of the file of this index is made.
-    Blob(usize),
-    /// The tree is made, of the blobs alone.
-    Tree,
-    /// The commit is made, with no parent.
-    Commit,
-    /// The branch is made at the commit.
-    Made(String),
+    /// GitHub's commit with no parent is made, and the branch at it.
+    Climbing(Ladder),
 }
 
 /// The flow that makes a branch with no history, its first commit a
@@ -84,62 +77,9 @@ pub struct Orphaning {
     change: Change,
     whole: Request,
     stage: Stage,
-    tree: String,
-    blobs: Vec<String>,
 }
 
 impl Orphaning {
-    /// The request of `stage`, which is where the flow stands after it.
-    fn go(&mut self, stage: Stage) -> Request {
-        let request = self.request_of(&stage);
-        self.stage = stage;
-        request
-    }
-
-    /// The request `stage` sends.
-    fn request_of(&self, stage: &Stage) -> Request {
-        let repository = &self.repository;
-        match stage {
-            Stage::Read => repository.get(""),
-            Stage::Whole => self.whole.clone(),
-            Stage::Blob(at) => {
-                let content = self
-                    .change
-                    .files
-                    .get(*at)
-                    .and_then(Changed::content)
-                    .unwrap_or_default();
-                let body = json!({ "content": encoded(content), "encoding": "base64" });
-                repository.sealed(Method::Post, "/git/blobs", &body)
-            }
-            Stage::Tree => {
-                let entries: Vec<Value> = self
-                    .change
-                    .files
-                    .iter()
-                    .zip(&self.blobs)
-                    .map(|(file, blob)| {
-                        json!({ "path": file.path(), "mode": PLAIN, "type": "blob", "sha": blob })
-                    })
-                    .collect();
-                repository.send(Method::Post, "/git/trees", &json!({ "tree": entries }))
-            }
-            Stage::Commit => {
-                let body = json!({
-                    "message": self.change.message,
-                    "tree": self.tree,
-                    "parents": [],
-                });
-                repository.send(Method::Post, "/git/commits", &body)
-            }
-            Stage::Made(commit) => repository.send(
-                Method::Post,
-                "/git/refs",
-                &json!({ "ref": format!("{HEADS}{}", self.branch), "sha": commit }),
-            ),
-        }
-    }
-
     /// Whether `response` says GitLab's or Forgejo's repository holds no
     /// commit.
     ///
@@ -165,12 +105,18 @@ impl Flow for Orphaning {
     type Error = Error;
 
     fn start(&mut self) -> Request {
-        self.stage = match self.repository.forge() {
-            Forge::GitHub => Stage::Blob(0),
-            Forge::GitLab | Forge::Forgejo => Stage::Read,
-        };
-        self.blobs = Vec::with_capacity(self.change.files.len());
-        self.request_of(&self.stage)
+        match self.repository.forge() {
+            Forge::GitHub => {
+                let (ladder, request) =
+                    Ladder::climbed(&self.repository, &self.branch, &self.change, None);
+                self.stage = Stage::Climbing(ladder);
+                request
+            }
+            Forge::GitLab | Forge::Forgejo => {
+                self.stage = Stage::Read;
+                self.repository.get("")
+            }
+        }
     }
 
     /// # Errors
@@ -192,32 +138,15 @@ impl Flow for Orphaning {
                 if !self.empty(&response)? {
                     return Err(Error::new(Kind::Unsupported));
                 }
-                Ok(Step::Send(self.go(Stage::Whole)))
+                self.stage = Stage::Whole;
+                Ok(Step::Send(self.whole.clone()))
             }
             Stage::Whole => Ok(Step::Done(committed(forge, written(forge, &response)?)?)),
-            Stage::Blob(at) => {
-                let blob: HubSha = json(checked(forge, &response)?)?;
-                self.blobs.push(blob.sha);
-                let next = at.saturating_add(1);
-                let stage = if next < self.change.files.len() {
-                    Stage::Blob(next)
-                } else {
-                    Stage::Tree
-                };
-                Ok(Step::Send(self.go(stage)))
-            }
-            Stage::Tree => {
-                let tree: HubSha = json(checked(forge, &response)?)?;
-                self.tree = tree.sha;
-                Ok(Step::Send(self.go(Stage::Commit)))
-            }
-            Stage::Commit => {
-                let commit: HubSha = json(checked(forge, &response)?)?;
-                Ok(Step::Send(self.go(Stage::Made(commit.sha))))
-            }
-            Stage::Made(commit) => {
-                written(forge, &response)?;
-                Ok(Step::Done(Committed { commit }))
+            Stage::Climbing(mut ladder) => {
+                let step =
+                    ladder.answer(&self.repository, &self.branch, &self.change, &response)?;
+                self.stage = Stage::Climbing(ladder);
+                Ok(step)
             }
         }
     }
@@ -262,8 +191,6 @@ impl Repository {
             branch: name.to_owned(),
             change: change.clone(),
             stage: Stage::Read,
-            tree: String::new(),
-            blobs: Vec::new(),
         })
     }
 }

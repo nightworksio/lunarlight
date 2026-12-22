@@ -27,7 +27,10 @@ use crate::error::{Error, Kind};
 use crate::issue::blank;
 use crate::repository::{MOST_NAME, Repository, queried, segment};
 
+mod ladder;
 mod orphan;
+
+use ladder::{Head, Ladder};
 
 pub use orphan::Orphaning;
 
@@ -538,25 +541,19 @@ struct HubTree {
 }
 
 /// Where a change written through GitHub's Git data API stands: each step
-/// is one request, the branch's head read, each file compared at it, each
-/// blob made, then the tree, the commit, and the branch moved on to it
-/// only where it is still at that head.
+/// is one request, the branch's head read, each file compared at it, and
+/// then the commit made on the head through the Git data API, which moves
+/// the branch on to it only where it is still at that head.
 #[derive(Debug)]
 enum Stage {
     /// The one request of a change the forge takes whole.
     Whole,
     /// The branch's head is read.
     Branch,
-    /// The file of this index is compared with what it expects.
-    Compared(usize),
-    /// The blob of the file of this index is made.
-    Blob(usize),
-    /// The tree is made.
-    Tree,
-    /// The commit is made.
-    Commit,
-    /// The branch is moved on to the commit.
-    Moved(String),
+    /// The file of this index is compared with what it expects at the head.
+    Compared(usize, Head),
+    /// The commit is made on the head.
+    Climbing(Ladder),
 }
 
 /// The flow that writes a [`Change`] on a branch as one commit: the forge's
@@ -574,82 +571,20 @@ pub struct Committing {
     change: Change,
     first: Request,
     stage: Stage,
-    head: String,
-    tree: String,
-    blobs: Vec<Option<String>>,
 }
 
 impl Committing {
-    /// The request of `stage`, which is where the flow stands after it.
-    fn go(&mut self, stage: Stage) -> Request {
-        let request = self.request_of(&stage);
-        self.stage = stage;
+    /// The request that compares the file of index `at` at `head`, which is
+    /// where the flow stands after it.
+    fn compare(&mut self, at: usize, head: Head) -> Request {
+        let path = self.change.files.get(at).map_or("", Changed::path);
+        let request = self.repository.get(&format!(
+            "/contents/{}?ref={}",
+            path_segments(path),
+            encode_segment(&head.commit)
+        ));
+        self.stage = Stage::Compared(at, head);
         request
-    }
-
-    /// The stage of the first file from `at` on that writes a blob, or the
-    /// tree where none is left.
-    fn blob_from(&self, at: usize) -> Stage {
-        self.change
-            .files
-            .iter()
-            .enumerate()
-            .skip(at)
-            .find(|(_, file)| file.content().is_some())
-            .map_or(Stage::Tree, |(at, _)| Stage::Blob(at))
-    }
-
-    /// The request `stage` sends.
-    fn request_of(&self, stage: &Stage) -> Request {
-        let repository = &self.repository;
-        match stage {
-            Stage::Whole => self.first.clone(),
-            Stage::Branch => repository.get(&format!("/branches/{}", encode_segment(&self.branch))),
-            Stage::Compared(at) => {
-                let path = self.change.files.get(*at).map_or("", Changed::path);
-                repository.get(&format!(
-                    "/contents/{}?ref={}",
-                    path_segments(path),
-                    encode_segment(&self.head)
-                ))
-            }
-            Stage::Blob(at) => {
-                let content = self
-                    .change
-                    .files
-                    .get(*at)
-                    .and_then(Changed::content)
-                    .unwrap_or_default();
-                let body = json!({ "content": encoded(content), "encoding": "base64" });
-                repository.sealed(Method::Post, "/git/blobs", &body)
-            }
-            Stage::Tree => {
-                let entries: Vec<Value> = self
-                    .change
-                    .files
-                    .iter()
-                    .zip(&self.blobs)
-                    .map(|(file, blob)| {
-                        json!({ "path": file.path(), "mode": PLAIN, "type": "blob", "sha": blob })
-                    })
-                    .collect();
-                let body = json!({ "base_tree": self.tree, "tree": entries });
-                repository.send(Method::Post, "/git/trees", &body)
-            }
-            Stage::Commit => {
-                let body = json!({
-                    "message": self.change.message,
-                    "tree": self.tree,
-                    "parents": [self.head],
-                });
-                repository.send(Method::Post, "/git/commits", &body)
-            }
-            Stage::Moved(commit) => repository.send(
-                Method::Patch,
-                &format!("/git/refs/heads/{}", path_segments(&self.branch)),
-                &json!({ "sha": commit, "force": false }),
-            ),
-        }
     }
 
     /// Whether `response` shows the file of index `at` as the change
@@ -675,20 +610,26 @@ impl Flow for Committing {
     type Error = Error;
 
     fn start(&mut self) -> Request {
-        self.stage = match (self.repository.forge(), self.change.files.len()) {
-            (Forge::GitHub, 2..) => Stage::Branch,
-            _ => Stage::Whole,
-        };
-        self.blobs = vec![None; self.change.files.len()];
-        self.request_of(&self.stage)
+        match (self.repository.forge(), self.change.files.len()) {
+            (Forge::GitHub, 2..) => {
+                self.stage = Stage::Branch;
+                let branch = encode_segment(&self.branch);
+                self.repository.get(&format!("/branches/{branch}"))
+            }
+            _ => {
+                self.stage = Stage::Whole;
+                self.first.clone()
+            }
+        }
     }
 
     /// # Errors
     ///
     /// [`Kind::Conflict`] where the branch holds other than the change
-    /// expects, or moved on while it was written; [`Kind::Missing`] where
-    /// the repository or the branch is not there; and as the forge refuses,
-    /// or answers what is not what it made.
+    /// expects, naming the file that differs where the files are compared
+    /// one by one, or moved on while it was written; [`Kind::Missing`]
+    /// where the repository or the branch is not there; and as the forge
+    /// refuses, or answers what is not what it made.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         let forge = self.repository.forge();
         let stage = std::mem::replace(&mut self.stage, Stage::Whole);
@@ -696,43 +637,31 @@ impl Flow for Committing {
             Stage::Whole => Ok(Step::Done(committed(forge, written(forge, &response)?)?)),
             Stage::Branch => {
                 let branch: HubBranch = json(written(forge, &response)?)?;
-                self.head = branch.commit.sha;
-                self.tree = branch.commit.commit.tree.sha;
-                Ok(Step::Send(self.go(Stage::Compared(0))))
+                let head = Head {
+                    commit: branch.commit.sha,
+                    tree: branch.commit.commit.tree.sha,
+                };
+                Ok(Step::Send(self.compare(0, head)))
             }
-            Stage::Compared(at) => {
+            Stage::Compared(at, head) => {
                 if !self.holds(at, &response)? {
                     let path = self.change.files.get(at).map_or("", Changed::path);
                     return Err(Error::new(Kind::Conflict).of_file(path));
                 }
                 let next = at.saturating_add(1);
-                let stage = if next < self.change.files.len() {
-                    Stage::Compared(next)
-                } else {
-                    self.blob_from(0)
-                };
-                Ok(Step::Send(self.go(stage)))
-            }
-            Stage::Blob(at) => {
-                let blob: HubSha = json(checked(forge, &response)?)?;
-                if let Some(slot) = self.blobs.get_mut(at) {
-                    *slot = Some(blob.sha);
+                if next < self.change.files.len() {
+                    return Ok(Step::Send(self.compare(next, head)));
                 }
-                let stage = self.blob_from(at.saturating_add(1));
-                Ok(Step::Send(self.go(stage)))
+                let (ladder, request) =
+                    Ladder::climbed(&self.repository, &self.branch, &self.change, Some(head));
+                self.stage = Stage::Climbing(ladder);
+                Ok(Step::Send(request))
             }
-            Stage::Tree => {
-                let tree: HubSha = json(checked(forge, &response)?)?;
-                self.tree = tree.sha;
-                Ok(Step::Send(self.go(Stage::Commit)))
-            }
-            Stage::Commit => {
-                let commit: HubSha = json(checked(forge, &response)?)?;
-                Ok(Step::Send(self.go(Stage::Moved(commit.sha))))
-            }
-            Stage::Moved(commit) => {
-                written(forge, &response)?;
-                Ok(Step::Done(Committed { commit }))
+            Stage::Climbing(mut ladder) => {
+                let step =
+                    ladder.answer(&self.repository, &self.branch, &self.change, &response)?;
+                self.stage = Stage::Climbing(ladder);
+                Ok(step)
             }
         }
     }
@@ -805,9 +734,6 @@ impl Repository {
             branch: branch.to_owned(),
             change: change.clone(),
             stage: Stage::Whole,
-            head: String::new(),
-            tree: String::new(),
-            blobs: Vec::new(),
         })
     }
 
