@@ -1,6 +1,6 @@
 // Text from bytes: UTF-8, UTF-16 in either byte order, or Windows-1252.
 
-import { type Bytes, textOf, utf8, validUpTo } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, textOf, utf8, validUpTo, wholeWithin } from '@nightworksio/lunarlight-bytes';
 
 import { Place } from './place.ts';
 import { weight } from './position.ts';
@@ -24,9 +24,15 @@ const WINDOWS_1252 = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008DŽ\u008F' + '\
  * as in ISO-8859-1, and between them the table of Windows-1252, whose five gaps are the control
  * characters of their number. It is also what HTML's `&#150;` means, which is why a reader of HTML
  * asks it too.
+ *
+ * @throws {DecodeError} `not_a_byte` where `byte` is no whole number from 0 to 255, which the Rust
+ *   crate's `u8` cannot be
  */
 export function windows1252(byte: number): string {
-    return WINDOWS_1252[byte - 0x80] ?? String.fromCharCode(byte);
+    if (!wholeWithin(byte, 0, 0xff)) {
+        throw DecodeError.notAByte(byte);
+    }
+    return WINDOWS_1252[byte - 0x80] ?? String.fromCodePoint(byte);
 }
 
 /**
@@ -50,12 +56,16 @@ function sourceWeight(encoding: Encoding, byte: number): number {
     }
 }
 
-/** Each way bytes are not read as text, by the name it has in every language. */
-export type DecodeKind = 'too_large' | 'not_utf8' | 'lone_surrogate' | 'odd_length';
+/**
+ * Each way bytes are not read as text, by the name it has in every language, and `not_a_byte`, a
+ * number handed over as a byte that is none, which a `number` can be and the Rust crate's `u8` not.
+ */
+export type DecodeKind = 'too_large' | 'not_utf8' | 'lone_surrogate' | 'odd_length' | 'not_a_byte';
 
 /**
- * Why bytes are not read as text: its kind, and where, but for bytes too many to read at all. It
- * holds numbers and nothing of the bytes, so it may be printed: `line 2: byte 3 is not UTF-8`.
+ * Why bytes are not read as text: its kind, and where, but for bytes too many to read at all and
+ * for a number that is no byte. It holds numbers and nothing of the bytes, so it may be printed:
+ * `line 2: byte 3 is not UTF-8`.
  */
 export class DecodeError extends Error {
     override readonly name = 'DecodeError';
@@ -81,8 +91,14 @@ export class DecodeError extends Error {
         );
     }
 
+    /** `value` was handed over as a byte, and is no whole number from 0 to 255. */
+    static notAByte(value: number): DecodeError {
+        const says = `${value} is no byte, a whole number from 0 to 255`;
+        return new DecodeError('not_a_byte', undefined, says);
+    }
+
     /** The fault of `kind` at `place`. */
-    static at(kind: Exclude<DecodeKind, 'too_large'>, place: Place): DecodeError {
+    static at(kind: Exclude<DecodeKind, 'too_large' | 'not_a_byte'>, place: Place): DecodeError {
         const at = place.offset;
         const says = {
             not_utf8: `byte ${at} is not UTF-8`,
@@ -92,12 +108,12 @@ export class DecodeError extends Error {
         return new DecodeError(kind, place, says);
     }
 
-    /** The byte the fault is at, a mark counted: nothing for bytes too many to read. */
+    /** The byte the fault is at, a mark counted: nothing for a refusal that has no place. */
     get at(): number | undefined {
         return this.place?.offset;
     }
 
-    /** The line the text read before the fault ends on: nothing for bytes too many to read. */
+    /** The line the text read before the fault ends on: nothing for a refusal that has no place. */
     get line(): number | undefined {
         return this.place?.line;
     }

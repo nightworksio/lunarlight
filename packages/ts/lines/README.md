@@ -50,6 +50,9 @@ const sent = decoded.sourceLength(start, end);
   they are decoded.
 - Nothing is replaced: a byte that is not UTF-8, a lone surrogate and half
   a code unit are each a `DecodeError` that names the byte and its `Place`.
+- `windows1252(byte)` is the character one byte is in Windows-1252. A
+  number that is no whole number from 0 to 255 is a `DecodeError` of the
+  kind `not_a_byte`.
 - `Decoded` says the bytes each part of the text was read from, and its
   `toString()` names the encoding and the length, never the text.
 

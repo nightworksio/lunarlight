@@ -261,7 +261,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // four measures of a length, and bytes read as UTF-8, UTF-16 or Windows-1252 with the bytes each
     // part was read from; the refusal and the limits are `bytes`', as is reading UTF-8. Raised for
     // a text shortened to a limit between graphemes, with an ellipsis.
-    lines: 3_100,
+    lines: 3_200,
     // The five files every implementation reads, whole: IANA's subtag registry, and CLDR's likely
     // subtags, aliases, and names of languages with the table a name is folded by. They are near
     // 40,000 of it; the code that reads a tag is the rest.
