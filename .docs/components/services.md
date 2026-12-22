@@ -233,7 +233,7 @@ assert_eq!(Refusal::of("ratelimited"), Some(Refusal::RateLimited));
 
 See the [crate README](../../crates/lunarlight-chat/README.md),
 [`slack`](../../crates/lunarlight-slack/README.md) and
-[the spec](../spec/l3.md).
+[the spec](../spec/l2-chat.md).
 
 ## `gateway`
 

@@ -281,7 +281,7 @@ the architecture table lands with the crate.
       once, for `mail`, `oauth`, `oci` and `registry` alike.
 - [x] **P9.16 `chat`: chat-post payloads.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, M) A new
-      component with a PHP twin, at L3, as `activitypub` is, because it
+      component with a PHP twin, an engine two ranks up, because it
       builds on `markdown`'s chat profiles: the payload of a post to
       Slack (blocks), Discord and Teams within each vendor's limits, such
       as Slack's 150 characters for a title, 3000 for a section and 50

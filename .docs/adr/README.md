@@ -19,7 +19,7 @@ shaped that way.
 
 | # | Decision | Status |
 |---|----------|--------|
-| [0001](0001-independent-components-in-layers.md) | Independent components in layers, each naming only the layers below it | Accepted |
+| [0001](0001-independent-components-in-layers.md) | Independent components in layers, each naming only what is placed below it | Accepted |
 | [0002](0002-ports-return-send-futures.md) | Ports return `Send` futures, with no `async-trait` and a `Dyn` wrapper per port | Accepted |
 | [0003](0003-one-answer-in-three-languages.md) | One answer in three languages, held by shared vectors, with Rust the engine wherever a binding loads | Accepted |
 | [0004](0004-the-hippocratic-license.md) | Lunarlight is source-available under the Hippocratic License 3.0 | Accepted |
