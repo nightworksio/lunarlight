@@ -15,6 +15,9 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# The escape a percent-encoding writes, and the decoder that reads one, as
+# every component writes and reads them.
+lunarlight-encoding.workspace = true
 # A host's name mapped and checked as UTS 46 reads it, as a browser does.
 lunarlight-idna.workspace = true
 lunarlight-problem = { workspace = true, optional = true }

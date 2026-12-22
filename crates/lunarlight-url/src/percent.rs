@@ -4,8 +4,17 @@
 //! Each set holds every byte past ASCII and every C0 control, so a
 //! character outside ASCII is always written as the percent-escapes of its
 //! UTF-8 bytes, and an ASCII one as itself unless its set holds it.
+//!
+//! An escape is written, and a text decoded, by `lunarlight-encoding`, as
+//! every component writes and reads one: the sets are this crate's, since
+//! the URL Standard's are its own, and leave a `%` as it is.
 
-use std::fmt::Write as _;
+use lunarlight_encoding::percent::write_escape;
+
+/// The bytes `text` writes, each `%` and two hex digits read as the byte
+/// they name and anything else as its own bytes, as the URL Standard's
+/// percent-decode reads a string (section 1.3).
+pub(crate) use lunarlight_encoding::percent::decode;
 
 /// A percent-encode set, as which ASCII bytes it holds besides the C0
 /// controls and DELETE.
@@ -61,33 +70,8 @@ pub(crate) fn encode(output: &mut String, character: char, set: Set) {
     }
     let mut bytes = [0; 4];
     for byte in character.encode_utf8(&mut bytes).bytes() {
-        // Writing into a `String` cannot fail.
-        let _ = write!(output, "%{byte:02X}");
+        write_escape(output, byte);
     }
-}
-
-/// The bytes `text` writes, each `%` and two hex digits read as the byte
-/// they name and anything else as its own bytes, as the URL Standard's
-/// percent-decode reads a string (section 1.3).
-pub(crate) fn decode(text: &str) -> Vec<u8> {
-    let bytes = text.as_bytes();
-    let mut output = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while let Some(byte) = bytes.get(at) {
-        let digits = bytes
-            .get(at.saturating_add(1)..at.saturating_add(3))
-            .and_then(|pair| std::str::from_utf8(pair).ok())
-            .filter(|pair| pair.bytes().all(|digit| digit.is_ascii_hexdigit()))
-            .and_then(|pair| u8::from_str_radix(pair, 16).ok());
-        if let (b'%', Some(decoded)) = (*byte, digits) {
-            output.push(decoded);
-            at = at.saturating_add(3);
-        } else {
-            output.push(*byte);
-            at = at.saturating_add(1);
-        }
-    }
-    output
 }
 
 #[cfg(test)]

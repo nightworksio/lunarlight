@@ -1788,6 +1788,7 @@ dependencies = [
 name = "lunarlight-url"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-encoding",
  "lunarlight-idna",
  "lunarlight-secret",
 ]
