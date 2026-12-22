@@ -251,6 +251,13 @@ namespace Lunarlight\Http {
         public function rateLimited(): bool {}
 
         /**
+         * The kind of refusal it is, by its status and headers alone, or `null` where it succeeded:
+         * what a client of a service falls back on where the service's own words name no kind it
+         * knows.
+         */
+        public function refusal(): ?Refusal {}
+
+        /**
          * How long to wait before asking again for a rate limit, in milliseconds: its
          * `Retry-After`, or else until the limit resets, or `null` where it says neither.
          */
@@ -486,6 +493,40 @@ namespace Lunarlight\Http {
         public function kind(): string {}
 
         public function explain(Problem\Code $code): Problem\Problem {}
+    }
+
+    /** The kind of refusal a service's answer is, by its status and headers alone. */
+    enum Refusal: string
+    {
+        /** `401`, or a `403` that asks for no wait and leaves requests. */
+        case Unauthorized = 'unauthorized';
+
+        /** `402`: the account has spent what it may. */
+        case Quota = 'quota';
+
+        /** `429`, or a `403` that asks for a wait or says no request is left. */
+        case RateLimited = 'rate_limited';
+
+        /** `503`: the service cannot answer now. */
+        case Overloaded = 'overloaded';
+
+        /** `413`: the request is larger than the service takes. */
+        case TooLarge = 'too_large';
+
+        /** `404` or `410`: what the request names is not there. */
+        case Gone = 'gone';
+
+        /** `408`, or a status from `500` on but `501` and `503`. */
+        case ServerError = 'server_error';
+
+        /** Any other status that is no success. */
+        case Rejected = 'rejected';
+
+        /**
+         * Whether a wait may cure it: a rate limit, a service that cannot answer now, or one that
+         * failed on its side.
+         */
+        public function passes(): bool {}
     }
 
     /** How far a request got before it went unanswered. */
