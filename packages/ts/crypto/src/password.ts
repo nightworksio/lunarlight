@@ -66,6 +66,19 @@ export const SALT_LENGTH = 16;
 export const MOST_BCRYPT_BYTES = 72;
 
 /**
+ * The fewest characters of a password a person chooses, for a program that sets no other: the
+ * eight NIST's SP 800-63B asks of one. No hash is held to it; it is the bound whoever takes a new
+ * password holds it to before one is made.
+ */
+export const FEWEST_PASSWORD_CHARS = 8;
+
+/**
+ * The most bytes of a password that is chosen or checked, for a program that sets no other: far
+ * past any passphrase, and short enough that hashing one is no work a stranger can make large.
+ */
+export const MOST_PASSWORD_BYTES = 1024;
+
+/**
  * The iterations a Qt hash is made and read at where the caller names no other count: the count a
  * Qt program checks with.
  */

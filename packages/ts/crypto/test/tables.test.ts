@@ -38,6 +38,7 @@ test('a password’s hash is made and read within the bounds the Rust crate hold
         argon2id: { lanes: ARGON2ID.lanes, memory: ARGON2ID.memory, passes: ARGON2ID.passes },
         bcrypt_cost: BCRYPT.cost,
         fewest_hash_bytes: password.FEWEST_HASH_BYTES,
+        fewest_password_chars: password.FEWEST_PASSWORD_CHARS,
         fewest_salt_bytes: password.FEWEST_SALT_BYTES,
         floor: {
             argon2id_work: password.FLOOR_ARGON2_WORK,
@@ -52,6 +53,7 @@ test('a password’s hash is made and read within the bounds the Rust crate hold
         },
         most_bcrypt_bytes: password.MOST_BCRYPT_BYTES,
         most_hash_bytes: password.MOST_HASH_BYTES,
+        most_password_bytes: password.MOST_PASSWORD_BYTES,
         most_salt_bytes: password.MOST_SALT_BYTES,
         most_written_bytes: password.MOST_WRITTEN_BYTES,
         qt_iterations: password.QT_ITERATIONS,
