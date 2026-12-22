@@ -1,7 +1,7 @@
 //! The text values of TOML front matter, by the keys of the tables that
 //! lead to them, as `lunarlight-toml` reads them.
 
-use lunarlight_toml::{Limits, Toml, Value};
+use lunarlight_toml::{Error, Limits, Toml, Value};
 
 use super::{Found, Layout, Style};
 use crate::Kind;
@@ -11,13 +11,16 @@ use crate::Kind;
 /// document's own table counting as one.
 ///
 /// What the reader refuses of TOML's structure is front matter not in its
-/// language, where the reader stops. The front matter is already within
-/// the bytes its caller allows, so the reader is given no bound of its
-/// own.
+/// language, where the reader stops, and so is a value written without
+/// quotes that is spelt as no number, date or time of TOML's, where it is
+/// written: front matter is TOML whole, as the site's generator reads it.
+/// The front matter is already within the bytes its caller allows, so the
+/// reader is given no bound of its own.
 pub(super) fn fields(written: &str, depth: usize) -> Result<Vec<Found>, (Kind, usize)> {
+    let refused = |error: Error| (Kind::FrontMatter, error.at().unwrap_or_default());
     let limits = Limits::new().bytes(usize::MAX).lines(usize::MAX);
-    let file = Toml::read(written, limits)
-        .map_err(|error| (Kind::FrontMatter, error.at().unwrap_or_default()))?;
+    let file = Toml::read(written, limits).map_err(refused)?;
+    file.spelling().map_err(refused)?;
     if depth == 0 {
         return Err((Kind::TooDeep { limit: depth }, 0));
     }
