@@ -247,63 +247,94 @@ function woven(
     theirsChanges: readonly Change[],
 ): Hunk[] {
     const hunks: Hunk[] = [];
-    const clean = (text: string): void => {
-        const last = hunks.at(-1);
-        if (text === '') {
-            return;
-        }
-        if (last?.kind === 'clean') {
-            hunks[hunks.length - 1] = { kind: 'clean', text: last.text + text };
-        } else {
-            hunks.push({ kind: 'clean', text });
-        }
-    };
-    // How many changes and lines of each side are behind the walk. Between two runs of changes
-    // the three texts have the same lines.
-    let [oursNext, theirsNext, at, oursAt, theirsAt] = [0, 0, 0, 0, 0];
+    const behind: Behind = { ours: 0, theirs: 0 };
+    // How many lines of the base and of each side are behind the walk. Between two runs of
+    // changes the three texts have the same lines.
+    let [at, oursAt, theirsAt] = [0, 0, 0];
     for (;;) {
-        const starts = [oursChanges[oursNext], theirsChanges[theirsNext]].flatMap((change) =>
+        const starts = [oursChanges[behind.ours], theirsChanges[behind.theirs]].flatMap((change) =>
             change === undefined ? [] : [change.base[0]],
         );
         if (starts.length === 0) {
             break;
         }
         const start = Math.min(...starts);
-        clean(linesOf(ours, oursAt, oursAt + start - at));
+        settle(hunks, linesOf(ours, oursAt, oursAt + start - at));
         [oursAt, theirsAt] = [oursAt + start - at, theirsAt + start - at];
-        // The run grows while a change of either side starts within it or right where it ends.
-        let end = start;
-        let oursLast: Change | undefined;
-        let theirsLast: Change | undefined;
-        for (;;) {
-            const [one, other] = [oursChanges[oursNext], theirsChanges[theirsNext]];
-            if (one !== undefined && one.base[0] <= end) {
-                end = Math.max(end, one.base[1]);
-                oursLast = one;
-                oursNext++;
-            } else if (other !== undefined && other.base[0] <= end) {
-                end = Math.max(end, other.base[1]);
-                theirsLast = other;
-                theirsNext++;
-            } else {
-                break;
-            }
-        }
-        const run: Run = [start, end];
+        const { run, oursLast, theirsLast } = grown(start, oursChanges, theirsChanges, behind);
         const oursEnd = sideEnd(oursAt, run, oursLast);
         const theirsEnd = sideEnd(theirsAt, run, theirsLast);
         const mine = linesOf(ours, oursAt, oursEnd);
         const yours = linesOf(theirs, theirsAt, theirsEnd);
         if (theirsLast === undefined || oursLast === undefined || mine === yours) {
-            clean(theirsLast === undefined ? mine : yours);
+            settle(hunks, theirsLast === undefined ? mine : yours);
         } else {
-            const was = linesOf(base, start, end);
+            const was = linesOf(base, run[0], run[1]);
             hunks.push({ kind: 'conflict', base: was, ours: mine, theirs: yours });
         }
-        [at, oursAt, theirsAt] = [end, oursEnd, theirsEnd];
+        [at, oursAt, theirsAt] = [run[1], oursEnd, theirsEnd];
     }
-    clean(linesOf(ours, oursAt, ours.lines.length));
+    settle(hunks, linesOf(ours, oursAt, ours.lines.length));
     return hunks;
+}
+
+/** Adds `text` to `hunks` as settled, to the settled part before it where there is one. */
+function settle(hunks: Hunk[], text: string): void {
+    const last = hunks.at(-1);
+    if (text === '') {
+        return;
+    }
+    if (last?.kind === 'clean') {
+        hunks[hunks.length - 1] = { kind: 'clean', text: last.text + text };
+    } else {
+        hunks.push({ kind: 'clean', text });
+    }
+}
+
+/** How many changes of each side are behind the walk of a merge. */
+interface Behind {
+    ours: number;
+    theirs: number;
+}
+
+/**
+ * Lines of the base that a side changed, or that both did with no line both kept between their
+ * changes, and the last change each side has among them, where it has one.
+ */
+interface Grown {
+    readonly run: Run;
+    readonly oursLast: Change | undefined;
+    readonly theirsLast: Change | undefined;
+}
+
+/**
+ * The run that starts at the line `start` of the base, with every change it takes in put
+ * `behind`: it grows while a change of either side starts within it or right where it ends.
+ */
+function grown(
+    start: number,
+    oursChanges: readonly Change[],
+    theirsChanges: readonly Change[],
+    behind: Behind,
+): Grown {
+    let end = start;
+    let oursLast: Change | undefined;
+    let theirsLast: Change | undefined;
+    for (;;) {
+        const [one, other] = [oursChanges[behind.ours], theirsChanges[behind.theirs]];
+        if (one !== undefined && one.base[0] <= end) {
+            end = Math.max(end, one.base[1]);
+            oursLast = one;
+            behind.ours++;
+        } else if (other !== undefined && other.base[0] <= end) {
+            end = Math.max(end, other.base[1]);
+            theirsLast = other;
+            behind.theirs++;
+        } else {
+            break;
+        }
+    }
+    return { run: [start, end], oursLast, theirsLast };
 }
 
 /**
