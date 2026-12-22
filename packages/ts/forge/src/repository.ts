@@ -442,6 +442,28 @@ export class Repository {
     }
 
     /**
+     * The flow that writes `change` on `branch` as one commit made on `head`, the commit the caller
+     * read the branch at, as {@link commitFiles} writes one.
+     *
+     * GitHub may answer a read of a branch with the head it had before a write it has just taken. A
+     * commit of several files that started from that answer would compare its files at a commit
+     * the caller did not read, and be refused. So the caller that knows the head names it: the
+     * commit's tree is read from the commit itself, which never changes, each file is compared at
+     * it, and the branch is moved on only where it is still at it. A branch that moved on from
+     * `head` is a `conflict`.
+     *
+     * Only GitHub's commit of several files starts from a head: every other write compares its
+     * files in the commit itself, and is written as {@link commitFiles} writes it.
+     *
+     * @throws {ForgeError} as {@link commitFiles}, and `bad_name` where `head` is empty, `.` or
+     *   `..`, or longer than is read
+     */
+    commitFilesFrom(branch: string, change: Change, head: string): Committing {
+        segment(head);
+        return new Committing(this, branch, checkedChange(branch, change), head);
+    }
+
+    /**
      * The flow that reads the branch `name`: it, or nothing where there is none.
      *
      * @throws {ForgeError} `bad_name` where `name` is empty, `.` or `..`, or longer than is read

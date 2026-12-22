@@ -348,3 +348,81 @@ describe('files on a branch', () => {
         );
     });
 });
+
+describe('a change committed from the head a caller names', () => {
+    const several = Change.new('m').create('a', 'x').create('b', 'y');
+    const api = 'https://api.github.com/repos/a/b';
+
+    test("reads the commit named for its tree, never the branch, on GitHub's several files", () => {
+        const flow = Api.github().repository('a/b').commitFilesFrom('main', several, 'h 1');
+        expect(flow.start().url.expose()).toBe(`${api}/git/commits/h%201`);
+        // Started again, it reads the commit named again.
+        expect(flow.start().url.expose()).toBe(`${api}/git/commits/h%201`);
+        const compared = sent(flow.answer(response(200, '{"sha":"h 1","tree":{"sha":"t1"}}')));
+        expect(compared.url.expose()).toBe(`${api}/contents/a?ref=h%201`);
+        sent(flow.answer(response(404, null)));
+        sent(flow.answer(response(404, null)));
+        sent(flow.answer(response(201, '{"sha":"b1"}')));
+        const tree = sent(flow.answer(response(201, '{"sha":"b2"}')));
+        expect(JSON.parse(exposedBody(tree) as string)).toMatchObject({ base_tree: 't1' });
+        const commit = sent(flow.answer(response(201, '{"sha":"t2"}')));
+        expect(JSON.parse(exposedBody(commit) as string)).toMatchObject({ parents: ['h 1'] });
+        const moved = sent(flow.answer(response(201, '{"sha":"c2"}')));
+        expect(JSON.parse(exposedBody(moved) as string)).toEqual({ sha: 'c2', force: false });
+        const done = flow.answer(response(200, '{"ref":"refs/heads/main","object":{"sha":"c2"}}'));
+        expect(done.act === 'done' && done.found.commit()).toBe('c2');
+    });
+
+    test('is refused where the head is not there, holds no tree, or the branch moved on', () => {
+        const named = () => {
+            const flow = Api.github().repository('a/b').commitFilesFrom('main', several, 'h1');
+            flow.start();
+            return flow;
+        };
+        expect(kindOf(() => named().answer(response(404, '{"message":"Not Found"}')))).toBe(
+            'missing',
+        );
+        expect(kindOf(() => named().answer(response(200, '{"sha":"h1"}')))).toBe('malformed');
+        const flow = named();
+        for (const body of ['{"sha":"h1","tree":{"sha":"t1"}}', null, null]) {
+            flow.answer(response(body === null ? 404 : 200, body));
+        }
+        for (const sha of ['b1', 'b2', 't2', 'c2']) {
+            flow.answer(response(201, `{"sha":"${sha}"}`));
+        }
+        const refusal = '{"message":"Update is not a fast forward"}';
+        expect(kindOf(() => flow.answer(response(422, refusal)))).toBe('conflict');
+    });
+
+    test('is written as any change where the forge compares in the commit itself', () => {
+        const one = Change.new('m').create('a', 'x');
+        const first = (flow: { start(): HttpRequest }) => {
+            const request = flow.start();
+            return [request.method, request.url.expose(), exposedBody(request)];
+        };
+        const github = Api.github().repository('a/b');
+        expect(first(github.commitFilesFrom('main', one, 'h1'))).toEqual(
+            first(github.commitFiles('main', one)),
+        );
+        for (const other of [Api.gitlab(), Api.codeberg()]) {
+            const repository = other.repository('a/b');
+            for (const change of [one, several]) {
+                expect(first(repository.commitFilesFrom('main', change, 'h1'))).toEqual(
+                    first(repository.commitFiles('main', change)),
+                );
+            }
+        }
+        expect(first(github.commitFilesFrom('main', several, 'h1'))).not.toEqual(
+            first(github.commitFiles('main', several)),
+        );
+    });
+
+    test('names a head a forge is asked for, and a change that writes a file', () => {
+        const github = Api.github().repository('a/b');
+        for (const head of ['', '.', '..']) {
+            expect(kindOf(() => github.commitFilesFrom('main', several, head))).toBe('bad_name');
+        }
+        expect(kindOf(() => github.commitFilesFrom('main', Change.new('m'), 'h1'))).toBe('empty');
+        expect(kindOf(() => github.commitFilesFrom('main', Change.new('m'), ''))).toBe('bad_name');
+    });
+});

@@ -116,7 +116,11 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   moves the branch on from that head alone. A blob sha is the hash of what
   a file holds, so a file written back as it was has the sha it had: a
   caller that must tell each write from every other writes something new
-  into each. `branch` reads a `Branch`, `createBranch` makes one from a
+  into each. `commitFilesFrom` writes a change on the commit a caller
+  read the branch at: GitHub may answer a branch read with the head it had
+  before a write it has just taken, so its commit of several files reads
+  the commit named for its tree in place of the branch. `branch` reads a
+  `Branch`, `createBranch` makes one from a
   commit's full sha, `deleteBranch` removes one, `moveBranch` moves one
   on GitHub to a commit, forced or only forward, and `tree` lists a
   tree's `Entry`s however deep. `lastCommit` reads the last commit of a

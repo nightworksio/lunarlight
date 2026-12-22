@@ -493,11 +493,11 @@ export class ReadFile implements Flow<File | undefined> {
 
 /**
  * Where a change written through GitHub's Git data API stands: each stage is one request, the
- * branch's head read, each file compared at it, and then the commit made on the head through the
- * Git data API, which moves the branch on to it only where it is still at that head; `whole` is the
- * one request of a change the forge takes whole.
+ * head read, each file compared at it, and then the commit made on the head through the Git data
+ * API, which moves the branch on to it only where it is still at that head; `whole` is the one
+ * request of a change the forge takes whole.
  */
-type Stage = 'whole' | 'branch' | 'compared' | 'climbing';
+type Stage = 'whole' | 'head' | 'compared' | 'climbing';
 
 /**
  * The flow that writes a {@link Change} on a branch as one commit: the forge's contents API for one
@@ -512,6 +512,8 @@ export class Committing implements Flow<Committed> {
     readonly #repository: Repository;
     readonly #branch: string;
     readonly #change: Change;
+    // The commit the caller read the branch at, where it names one.
+    readonly #pinned: string | undefined;
     #stage: Stage = 'whole';
     #at = 0;
     // The branch's head, read before its files are compared at it, and the commit made on it.
@@ -519,16 +521,24 @@ export class Committing implements Flow<Committed> {
     #ladder!: Ladder;
 
     /** @internal */
-    constructor(repository: Repository, branch: string, change: Change) {
+    constructor(repository: Repository, branch: string, change: Change, pinned?: string) {
         this.#repository = repository;
         this.#branch = branch;
         this.#change = change;
+        this.#pinned = pinned;
     }
 
     start(): HttpRequest {
         if (this.#repository.forge() === 'github' && this.#change.len() >= 2) {
-            this.#stage = 'branch';
-            return getOf(this.#repository, `/branches/${percentEncode(this.#branch)}`);
+            const pinned = this.#pinned;
+            this.#stage = 'head';
+            // A commit never changes, so the tree of the one the caller names is read as it is
+            // whatever GitHub answers of the branch meanwhile.
+            const tail =
+                pinned === undefined
+                    ? `/branches/${percentEncode(this.#branch)}`
+                    : `/git/commits/${percentEncode(pinned)}`;
+            return getOf(this.#repository, tail);
         }
         this.#stage = 'whole';
         return whole(this.#repository, this.#branch, this.#change);
@@ -545,14 +555,24 @@ export class Committing implements Flow<Committed> {
         switch (this.#stage) {
             case 'whole':
                 return { act: 'done', found: committed(forge, written(forge, response)) };
-            case 'branch': {
-                const branch = members(root(written(forge, response)));
-                const commit = members(needed(branch, 'commit'));
-                const tree = members(needed(commit, 'commit'));
-                this.#head = {
-                    commit: text(commit, 'sha'),
-                    tree: text(members(needed(tree, 'tree')), 'sha'),
-                };
+            case 'head': {
+                const read = members(root(written(forge, response)));
+                const pinned = this.#pinned;
+                if (pinned === undefined) {
+                    // The branch holds its head, and the head the tree.
+                    const commit = members(needed(read, 'commit'));
+                    const tree = members(needed(commit, 'commit'));
+                    this.#head = {
+                        commit: text(commit, 'sha'),
+                        tree: text(members(needed(tree, 'tree')), 'sha'),
+                    };
+                } else {
+                    // The commit the caller names is the head, and holds the tree.
+                    this.#head = {
+                        commit: pinned,
+                        tree: text(members(needed(read, 'tree')), 'sha'),
+                    };
+                }
                 return this.#compare(0);
             }
             case 'compared': {

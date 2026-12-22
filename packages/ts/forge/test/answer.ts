@@ -183,6 +183,7 @@ const CALLS = [
     'comment_on_pull',
     'file',
     'commit_files',
+    'commit_files_from',
     'branch',
     'create_branch',
     'delete_branch',
@@ -683,6 +684,10 @@ function flow(asked: Repository, call: unknown, known: Known): Flow<unknown> {
         }
         case 'commit_files':
             return asked.commitFiles(...changing(value));
+        case 'commit_files_from': {
+            const { head, change } = fields(value, ['head', 'change']);
+            return asked.commitFilesFrom(...changing(change), text(head));
+        }
         case 'branch':
             return asked.branch(text(value));
         case 'create_branch': {
