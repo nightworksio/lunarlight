@@ -2,7 +2,7 @@
 // reads it: bytes in base64url, an AAGUID as the text of a UUID in lower case, an integer, a COSE
 // algorithm and a passkey's key.
 
-import { LEAST_I64, MOST_I64, MOST_U64, uuidBytes, uuidText } from '@nightworksio/lunarlight-bytes';
+import { LEAST_I64, MOST_I64, MOST_U64 } from '@nightworksio/lunarlight-bytes';
 import {
     type Algorithm,
     type CoseKey,
@@ -11,11 +11,12 @@ import {
     fromBase64url,
     fromCose,
 } from '@nightworksio/lunarlight-crypto';
+import { uuidBytes, uuidText } from '@nightworksio/lunarlight-http';
 
 import { type Kind, WebAuthnError, refuse } from './error.ts';
 
 /**
- * The AAGUID the text of a UUID in lower case writes: the one spelling `bytes`' `uuidText` writes
+ * The AAGUID the text of a UUID in lower case writes: the one spelling `http`'s `uuidText` writes
  * it in, so that no AAGUID is kept as two texts.
  */
 export function fromUuid(text: string): Uint8Array<ArrayBuffer> | undefined {

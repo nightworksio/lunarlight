@@ -1029,6 +1029,9 @@ importers:
       '@nightworksio/lunarlight-handoff':
         specifier: workspace:^
         version: link:../handoff
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
       '@nightworksio/lunarlight-problem':
         specifier: workspace:^
         version: link:../problem

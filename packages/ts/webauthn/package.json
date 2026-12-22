@@ -32,6 +32,7 @@
     "@nightworksio/lunarlight-crypto-rustcrypto": "workspace:^",
     "@nightworksio/lunarlight-encoding": "workspace:^",
     "@nightworksio/lunarlight-handoff": "workspace:^",
+    "@nightworksio/lunarlight-http": "workspace:^",
     "@nightworksio/lunarlight-problem": "workspace:^"
   }
 }

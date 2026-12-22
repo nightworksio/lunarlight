@@ -1,7 +1,8 @@
 // What a relying party keeps of a passkey once it is registered.
 
-import { utf8, uuidText } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { type CoseKey, base64url, fromCose } from '@nightworksio/lunarlight-crypto';
+import { uuidText } from '@nightworksio/lunarlight-http';
 
 import {
     MOST_ID_BYTES,
