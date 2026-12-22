@@ -125,7 +125,7 @@ mod service {
         let key = SharedKey::from_text(&Secret::named("TOKEN_KEY", TOKEN_KEY.to_owned()))?;
         let bearers = Bearers::new(Keys::new().hmac("ops-1", key)?, "operator");
         let app = App::new(Service { notes, started })
-            .bearers(bearers, RustCrypto::new(Undrawn), SystemClock)
+            .bearers_outliving_resets(bearers, RustCrypto::new(Undrawn), SystemClock)
             .limits(Limits::new().body(16))
             .starting("mark", mark)
             .get("/started", has_started)?
