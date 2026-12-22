@@ -185,9 +185,11 @@ export class Toml {
                     shape === 'bare' && spelt(this.#text.slice(...value)) === undefined,
             )
             .map(({ value: [start] }) => start);
-        if (misspelt.length > 0) {
-            const first = bytesBefore(this.#text, Math.min(...misspelt));
-            throw TomlError.read(this.#text, first, 'toml');
+        const [first, ...others] = misspelt;
+        if (first !== undefined) {
+            // One at a time: a file may hold more of them than a call takes arguments.
+            const at = others.reduce((least, start) => Math.min(least, start), first);
+            throw TomlError.read(this.#text, bytesBefore(this.#text, at), 'toml');
         }
     }
 
