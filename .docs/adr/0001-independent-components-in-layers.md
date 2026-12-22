@@ -121,9 +121,9 @@ not bring the others with it.
    |-------|----------------|
    | L0 | `base16ct`, `base64`, `getrandom`, `jiff`, `js-sys`, `serde`, `unicode-segmentation`, `zeroize` |
    | L1 | `argon2`, `base64`, `blowfish`, `http`, `jiff`, `pbkdf2`, `quick-xml`, `saphyr-parser`, `serde`, `serde_json`, `sha1`, `sha2`, `zeroize` |
-   | L2 | `aho-corasick`, `ed25519-compact`, `fixed_decimal`, `form_urlencoded`, `hmac`, `icu_calendar`, `icu_datetime`, `icu_decimal`, `icu_list`, `icu_locale_core`, `icu_normalizer`, `jiff`, `markdown`, `oxc_allocator`, `oxc_ast`, `oxc_ast_visit`, `oxc_parser`, `oxc_span`, `oxc_str`, `php-ast`, `php-lexer`, `php-rs-parser`, `proc-macro2`, `regex`, `serde`, `serde_json`, `sha1`, `sha2`, `syn`, `toml`, `unicode-segmentation`, `url`, `zeroize` |
+   | L2 | `aho-corasick`, `ed25519-compact`, `fixed_decimal`, `hmac`, `icu_calendar`, `icu_datetime`, `icu_decimal`, `icu_list`, `icu_locale_core`, `icu_normalizer`, `jiff`, `markdown`, `oxc_allocator`, `oxc_ast`, `oxc_ast_visit`, `oxc_parser`, `oxc_span`, `oxc_str`, `php-ast`, `php-lexer`, `php-rs-parser`, `proc-macro2`, `regex`, `serde`, `serde_json`, `sha1`, `sha2`, `syn`, `toml`, `unicode-segmentation`, `url`, `zeroize` |
    | L3 | `jiff`, `serde_json`, `unicode-segmentation`, `url` |
-   | L4 | `aho-corasick`, `form_urlencoded`, `jiff`, `serde`, `serde_json` |
+   | L4 | `aho-corasick`, `jiff`, `serde`, `serde_json` |
 
    A row may keep a list of its own, which holds its crate whatever its
    role and stands in place of its layer's: every crate of Moth keeps one,
