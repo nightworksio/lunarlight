@@ -30,6 +30,11 @@ describe('a TOML value reached by a dotted path', () => {
         for (const nothing of [['server', 'ratio'], ['server', 'list'], ['server'], ['missing']]) {
             expect(get('toml', text, nothing)).toBeUndefined();
         }
+        // A table every value of which is read, in braces or not, is none as one that is not.
+        const tables = '[t]\nport = 80\n\n[u]\nv = { on = true }\nw = []\n';
+        for (const nothing of [['t'], ['u'], ['u', 'v'], ['u', 'w'], []]) {
+            expect(get('toml', tables, nothing), nothing.join('.')).toBeUndefined();
+        }
         // TOML's empty key is a step like any other.
         expect(get('toml', '"" = 1\n[t]\n"" = \'a\'\n', ['t', ''])).toBe('a');
         expect(set('toml', '"" = 1\n', [''], '2')).toBe('"" = 2\n');
