@@ -3,6 +3,7 @@ use crate::testing::{everything, notes};
 use crate::{Carrier, Form, Held, Operation};
 
 mod checked;
+mod files;
 mod guarded;
 mod lists;
 mod operations;

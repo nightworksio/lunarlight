@@ -468,13 +468,14 @@ impl<'d> Reader<'d> {
     /// What `response` answers with on `status`, and in which form: JSON
     /// of a type or of a list of it where it has any, else a stream of
     /// events of a type, else a file, or nothing where it has no content.
-    /// Each other media type is listed, and content of none of the three
-    /// is not read, nor a stream whose events are each a list.
+    /// A file is of the content type its media type names: the bytes of
+    /// anything where the content has them, and the first it has where it
+    /// does not. Each other media type is listed, and a stream whose
+    /// events are each a list is not read.
     fn answer(&mut self, status: u16, response: Node<'d>, base: &str) -> Result<Success, Error> {
-        let content = response
-            .get("content".into())
-            .filter(|content| content.children().next().is_some());
-        let Some(content) = content else {
+        let content = response.get("content".into());
+        let first = content.and_then(|content| Some((content, content.children().next()?)));
+        let Some((content, first)) = first else {
             return Ok(Success::new(status, None, Form::Json));
         };
         if let Some(json) = of(content, JSON) {
@@ -494,7 +495,7 @@ impl<'d> Reader<'d> {
             }
             return Ok(Success::new(status, Some(answer), Form::Events));
         }
-        let file = of(content, FILE).ok_or_else(|| unread(content))?;
+        let file = of(content, FILE).unwrap_or(first);
         self.others(content, file);
         self.skips.rest(file, &["schema", STREAMED]);
         let bytes = |schema: Node<'d>| {
@@ -511,7 +512,7 @@ impl<'d> Reader<'d> {
         } else {
             Held::Memory
         };
-        Ok(Success::new(status, None, Form::File(held)))
+        Ok(Success::file(status, held, &essence(file.name())))
     }
 }
 

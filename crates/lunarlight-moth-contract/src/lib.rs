@@ -60,7 +60,9 @@
 //! An operation may answer with a file, with [`Operation::answers_file`],
 //! held in memory or streamed as the contract chooses. A client answers a
 //! file in memory as a `Download`, its bytes with its name and its content
-//! type, and hands a streamed one over unread, as a stream of events.
+//! type, and hands a streamed one over unread, as a stream of events. A
+//! file of one content type, a picture of `image/png`, is told with
+//! [`Operation::answers_file_of`], and each client asks for that type.
 //!
 //! # What is here
 //!

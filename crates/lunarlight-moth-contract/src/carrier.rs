@@ -63,11 +63,15 @@ impl Carrier {
     /// Whether its header is one a credential can be sent in: a name as
     /// RFC 9110 writes a field's, and none a client or HTTP writes itself.
     pub(crate) fn sendable(&self) -> bool {
-        let token = |byte: u8| byte.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&byte);
-        !self.name.is_empty()
-            && self.name.bytes().all(token)
-            && !WRITTEN.contains(&self.name.as_str())
+        token(&self.name) && !WRITTEN.contains(&self.name.as_str())
     }
+}
+
+/// Whether `text` is a token as RFC 9110 writes one: the name of a field,
+/// or each half of a media type.
+pub(crate) fn token(text: &str) -> bool {
+    let held = |byte: u8| byte.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&byte);
+    !text.is_empty() && text.bytes().all(held)
 }
 
 /// The header a bearer token is sent in.

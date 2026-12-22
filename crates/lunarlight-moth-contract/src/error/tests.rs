@@ -27,6 +27,7 @@ fn each_kind_has_its_name_and_its_sentence() {
             "header",
             "version",
             "too_large",
+            "media",
         ]
     );
     let said: Vec<String> = Kind::ALL.iter().map(ToString::to_string).collect();
@@ -50,6 +51,7 @@ fn each_kind_has_its_name_and_its_sentence() {
             "the header is not one a credential can be sent in",
             "the document is of no version of OpenAPI that is read",
             "the document holds more than is read",
+            "the content type is not one a file is answered with",
         ]
     );
 }

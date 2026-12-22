@@ -358,3 +358,49 @@ fn a_body_is_one_value_of_its_type_or_a_list_of_it() {
         (Some("NewNote"), true)
     );
 }
+
+#[test]
+fn a_file_is_of_one_content_type_in_lower_case_or_of_any() {
+    fn filed(operation: &Operation) -> (u16, Form, Option<&str>) {
+        let [success] = operation.successes() else {
+            panic!("one success");
+        };
+        (success.status(), success.form(), success.content_type())
+    }
+    let picture = || Operation::get("show picture", "/notes/{id}/picture");
+    assert_eq!(
+        filed(&picture().answers_file_of(200, Held::Memory, "Image/PNG")),
+        (200, Form::File(Held::Memory), Some("image/png"))
+    );
+    assert_eq!(
+        filed(&picture().answers_file_of(201, Held::Stream, "application/pdf")),
+        (201, Form::File(Held::Stream), Some("application/pdf"))
+    );
+    // The bytes of anything, and every type, are a file of any.
+    for any in [
+        "application/octet-stream",
+        "Application/Octet-Stream",
+        "*/*",
+    ] {
+        let of_any = picture().answers_file_of(200, Held::Memory, any);
+        assert_eq!(
+            filed(&of_any),
+            (200, Form::File(Held::Memory), None),
+            "{any}"
+        );
+        assert_eq!(of_any, picture().answers_file(200, Held::Memory), "{any}");
+    }
+    // It is its operation's one success, and what is told after it is of
+    // no content type.
+    let after = picture()
+        .answers::<Note>(200)
+        .answers_file_of(202, Held::Memory, "image/png");
+    assert_eq!(
+        filed(&after),
+        (202, Form::File(Held::Memory), Some("image/png"))
+    );
+    let again = after.clone().answers_file(202, Held::Memory);
+    assert_eq!(filed(&again), (202, Form::File(Held::Memory), None));
+    let typed = after.answers::<Note>(202);
+    assert_eq!(filed(&typed), (202, Form::Json, None));
+}

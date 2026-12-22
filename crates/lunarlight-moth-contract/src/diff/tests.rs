@@ -437,6 +437,7 @@ fn each_change_is_named() {
         (Change::RefusalRemoved, "refusal_removed"),
         (Change::RefusalStatus, "refusal_status"),
         (Change::FormChanged, "form_changed"),
+        (Change::ContentTypeChanged, "content_type_changed"),
         (Change::CredentialAdded, "credential_added"),
         (Change::CredentialRemoved, "credential_removed"),
         (Change::CredentialChanged, "credential_changed"),
@@ -774,4 +775,37 @@ fn the_type_of_each_item_of_a_list_changes_as_the_type_of_one_value_does() {
         changes(&read, &read_more),
         [change("Page.at", "added", false)]
     );
+}
+
+#[test]
+fn a_file_of_another_content_type_breaks_a_client_that_was_answered_one() {
+    let picture = || Operation::get("show picture", "/notes/{id}/picture");
+    let any = contract([picture().answers_file(200, Held::Memory)]);
+    let png = contract([picture().answers_file_of(200, Held::Memory, "image/png")]);
+    let jpeg = contract([picture().answers_file_of(200, Held::Memory, "image/jpeg")]);
+    let at = "GET /notes/{id}/picture answer";
+    let changed = |breaks| [change(at, "content_type_changed", breaks)];
+    assert_eq!(changes(&png, &jpeg), changed(true));
+    assert_eq!(changes(&png, &any), changed(true));
+    assert_eq!(changes(&any, &png), changed(false));
+    assert_eq!(changes(&png, &png.clone()), []);
+    assert_eq!(changes(&any, &any.clone()), []);
+
+    // A file held otherwise is in another form, of its content type or
+    // of another.
+    let streamed = contract([picture().answers_file_of(200, Held::Stream, "image/png")]);
+    assert_eq!(changes(&png, &streamed), [change(at, "form_changed", true)]);
+    let other = contract([picture().answers_file_of(200, Held::Stream, "image/jpeg")]);
+    assert_eq!(
+        changes(&png, &other),
+        [
+            change(at, "form_changed", true),
+            change(at, "content_type_changed", true)
+        ]
+    );
+    // What is a file on one side alone changes its form, and no content
+    // type.
+    let nothing = contract([picture().answers_nothing(200)]);
+    assert_eq!(changes(&png, &nothing), [change(at, "form_changed", true)]);
+    assert_eq!(changes(&nothing, &png), [change(at, "form_changed", true)]);
 }
