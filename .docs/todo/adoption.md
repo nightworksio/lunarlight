@@ -269,7 +269,7 @@ which is taken when; each box earns its place by P8's rule.
       owner on 2026-12-15.
 - [ ] **P9.110 `schema`: `format` asserted where a caller opts in.**
       (agent: `lunarlight-extractor`, M) Built: `Schema::asserting_formats`
-      over 19 formats and TS `./formats`, IDNA's tables at Unicode 16.0.0
+      over 19 formats and TS `./formats`, IDNA's tables at one Unicode
       throughout, and JSON-Schema-Test-Suite's format-assertion cases run
       in Rust and TS. Decided with the owner on 2026-12-15: `idn-hostname`
       and `idn-email` check a name as written (RFC 5890/5891), with no

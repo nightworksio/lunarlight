@@ -134,6 +134,25 @@ impl Nearest {
             &text(other.into()),
         ))
     }
+
+    /// The edits between `one` and `other` as `edits` counts them, where
+    /// they are at most `most`, or `null` where they are more, in work that
+    /// grows with `most` and not with the square of the length.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where `most` is below zero.
+    #[php(sensitive(one, other))]
+    pub fn within(
+        one: BinarySlice<u8>,
+        other: BinarySlice<u8>,
+        most: i64,
+    ) -> Result<Option<i64>, PhpException> {
+        let most = count(most, "a bound on edits")?;
+        let one: Vec<char> = text(one.into()).chars().collect();
+        let other: Vec<char> = text(other.into()).chars().collect();
+        Ok(lunarlight_named::within(&one, &other, most).map(whole))
+    }
 }
 
 /// `bytes` as the crate reads a text.

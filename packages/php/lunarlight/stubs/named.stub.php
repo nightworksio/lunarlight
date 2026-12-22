@@ -87,5 +87,20 @@ namespace Lunarlight\Named {
          * their Levenshtein distance, in characters. Case counts: `a` and `A` are one edit apart.
          */
         public static function edits(#[SensitiveParameter] string $one, #[SensitiveParameter] string $other): int {}
+
+        /**
+         * The edits between `one` and `other` as {@see Nearest::edits()} counts them, where they are
+         * at most `most`, or null where they are more. Only the cells of the table near its diagonal
+         * are counted, so the work grows with `most` and not with the square of the length.
+         *
+         * @throws ValueError where `most` is below zero
+         */
+        public static function within(
+            #[SensitiveParameter]
+            string $one,
+            #[SensitiveParameter]
+            string $other,
+            int $most,
+        ): ?int {}
     }
 }

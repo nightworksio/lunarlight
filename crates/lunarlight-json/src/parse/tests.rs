@@ -164,7 +164,7 @@ fn arrays_and_objects_are_only_so_deep() {
 fn the_space_before_each_member_begins_after_its_comma() {
     let text = "\u{feff} [ 1 ,\n 2 ]";
     let document = parse(text, &Options::new()).expect("it is JSON");
-    let gaps: Vec<usize> = document.nodes().map(|node| node.slot().gap).collect();
+    let gaps: Vec<usize> = document.nodes.iter().map(|slot| slot.gap).collect();
     assert_eq!(gaps, [3, 5, 9]);
 }
 

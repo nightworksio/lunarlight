@@ -1,0 +1,33 @@
+{
+  "component": "json",
+  "case": "edit/insert_at/pretty-first-written-at-the-indent-of-the-one-it-goes-before",
+  "input": {
+    "text": "{\n  \"a\": 1,\n    \"b\": 2\n}",
+    "op": "insert_at",
+    "path": [],
+    "key": "x",
+    "index": 0,
+    "value": {
+      "object": [
+        [
+          "y",
+          {
+            "number": "1"
+          }
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          4,
+          4,
+          "\"x\": {\n    \"y\": 1\n  },\n    "
+        ]
+      ],
+      "text": "{\n  \"x\": {\n    \"y\": 1\n  },\n    \"a\": 1,\n    \"b\": 2\n}"
+    }
+  }
+}

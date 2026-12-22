@@ -62,8 +62,10 @@ const SAYS: Readonly<Record<Reason, (limit: number) => string>> = {
 export class JsonError extends RefusedOnLine<Reason> {
     override readonly name = 'JsonError';
 
-    /** @internal */
-    constructor(kind: Reason, bytes: Uint8Array, at: number, limit = 0) {
-        super(kind, SAYS[kind](limit), bytes, at, 'all');
+    /**
+     * @internal at the byte `at` of `text`, or on the line `text` where that is known.
+     */
+    constructor(kind: Reason, text: Uint8Array | number, at: number, limit = 0) {
+        super(kind, SAYS[kind](limit), text, at, 'all');
     }
 }

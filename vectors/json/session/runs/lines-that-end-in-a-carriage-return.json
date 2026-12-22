@@ -1,0 +1,257 @@
+{
+  "component": "json",
+  "case": "session/runs/lines-that-end-in-a-carriage-return",
+  "input": {
+    "text": " \r{ \"a\" : {},  \"z<\": null,  \"\"\r\n:[ \r{\n\"b\" : \"\",\n\n\t\"e\\\"\":\r[\n{},\n\"\\n<\"\r\n  ],\n\n\t\"a\"\r\n:\"\\n<\",\n\n\t\"d\":\"\"\n\n\t,\n\n\t\"é\":\r\"\\u003c\" },\n-0,\r[ \"\\u00E9\",\r{\r}, -0, -0, \"é\\/\", \"é\\/\"\r\n  ],  {}\n  ],  \"z<\"\r\n:\"é\\/\",\n\n\t\"a\":\r{\n\"a\":\r{ \r}},  \"\\u00e9\"\r\n:{}\n}\r",
+    "limits": {
+      "bytes": 276,
+      "depth": 6
+    },
+    "indent": 1,
+    "line_end": "lf",
+    "edits": [
+      {
+        "op": "set",
+        "path": [
+          "",
+          0,
+          "e\""
+        ],
+        "value": {
+          "number": "1.50"
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          "",
+          0,
+          "d"
+        ]
+      },
+      {
+        "op": "put",
+        "path": [
+          "",
+          2,
+          2
+        ],
+        "value": "a/b"
+      },
+      {
+        "key": "a",
+        "op": "rename",
+        "path": [
+          ""
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "",
+          0,
+          "e\"",
+          "b"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "",
+          0,
+          "é"
+        ]
+      },
+      {
+        "op": "put",
+        "path": [
+          "",
+          0,
+          "a"
+        ],
+        "value": [
+          {
+            "object": []
+          },
+          {
+            "number": "2"
+          }
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "z<"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "a"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "",
+          0,
+          "a"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "",
+          0
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "",
+          1,
+          1
+        ]
+      },
+      {
+        "key": "",
+        "op": "insert",
+        "path": [
+          "",
+          1,
+          2
+        ],
+        "value": {
+          "raw": " 1"
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          "",
+          1,
+          1
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          ""
+        ]
+      },
+      {
+        "op": "remove",
+        "path": []
+      },
+      {
+        "key": "é",
+        "op": "insert",
+        "path": [],
+        "value": {
+          "number": "1"
+        }
+      },
+      {
+        "key": "é",
+        "op": "insert",
+        "path": [
+          "é"
+        ],
+        "value": [
+          {
+            "object": []
+          },
+          {
+            "number": "2"
+          }
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          "é",
+          "é"
+        ]
+      },
+      {
+        "key": "d",
+        "op": "insert",
+        "path": [],
+        "value": "a/b"
+      },
+      {
+        "op": "remove",
+        "path": [
+          "d"
+        ]
+      },
+      {
+        "key": "",
+        "op": "insert",
+        "path": [],
+        "value": [
+          {
+            "object": []
+          },
+          {
+            "number": "2"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          4,
+          220,
+          ""
+        ],
+        [
+          232,
+          232,
+          " "
+        ],
+        [
+          233,
+          233,
+          ", \"\"\r\n:[ {}, 2 ]"
+        ]
+      ],
+      "refused": [
+        {
+          "at": 4,
+          "edit": 3,
+          "error": "key_exists",
+          "line": 2
+        },
+        {
+          "at": 57,
+          "edit": 4,
+          "error": "mismatch",
+          "line": 8
+        },
+        {
+          "at": 36,
+          "edit": 12,
+          "error": "mismatch",
+          "line": 5
+        },
+        {
+          "at": 2,
+          "edit": 15,
+          "error": "no_path",
+          "line": 2
+        },
+        {
+          "at": 4,
+          "edit": 16,
+          "error": "key_exists",
+          "line": 2
+        }
+      ],
+      "text": " \r{ \"\\u00e9\"\r\n:{ }, \"\"\r\n:[ {}, 2 ]\n}\r"
+    }
+  }
+}

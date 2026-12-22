@@ -84,9 +84,6 @@ export function nearest(
     let found: { name: string; edits: number; begun: boolean } | undefined;
     for (const candidate of known) {
         const letters = characters(lower(candidate));
-        if (Math.abs(asked.length - letters.length) > most) {
-            continue;
-        }
         const counted = within(asked, letters, most);
         if (counted === undefined) {
             continue;
@@ -125,26 +122,48 @@ function characters(text: string): string[] {
     return Array.from(wellFormed(text));
 }
 
-/** The Levenshtein distance between `one` and `other`, where it is at most `most`. */
-function within(
+/**
+ * How many characters must be inserted, removed or replaced to make `one` into `other`, where that is
+ * at most `most`, or `undefined` where it is more: {@link edits} within a bound, over characters
+ * already split, each a code point, so that a name compared with many is split once. Case counts.
+ *
+ * Only the cells of the table that are `most` or fewer from its diagonal are counted, since no way
+ * through another stays within the bound, and a count stops once every way on is over it. The work
+ * is in proportion to the shorter's length times `most`, and two whose lengths alone differ by more
+ * are answered at once.
+ */
+export function within(
     one: readonly string[],
     other: readonly string[],
     most: number,
 ): number | undefined {
+    if (Math.abs(one.length - other.length) > most) {
+        return undefined;
+    }
     // One row of the table, overwritten in place: before a cell is written it holds the value above
-    // it.
+    // it. A cell further from the diagonal than `most` is never counted, and one that is read holds
+    // more than `most`, which is all that is asked of it: the first column's `here` is more where the
+    // band is past it, and a cell right of the band holds its column.
     const row = Array.from({ length: other.length + 1 }, (_, at) => at);
-    for (const [at, left] of one.entries()) {
-        let diagonal = at;
-        let before = at + 1;
+    for (const [above, left] of one.entries()) {
+        const here = above + 1;
+        const start = Math.max(here - most, 0);
+        const end = Math.min(here + most, other.length);
+        const first = Math.max(start, 1);
+        let diagonal = Number(row[first - 1]);
+        let before = here;
+        row[0] = here;
         let least = before;
-        row[0] = before;
-        for (const [column, right] of other.entries()) {
-            const above = Number(row[column + 1]);
-            const value = Math.min(diagonal + (left === right ? 0 : 1), before + 1, above + 1);
-            diagonal = above;
+        for (let column = first; column <= end; column += 1) {
+            const cell = Number(row[column]);
+            const value = Math.min(
+                diagonal + (left === other[column - 1] ? 0 : 1),
+                before + 1,
+                cell + 1,
+            );
+            diagonal = cell;
             before = value;
-            row[column + 1] = value;
+            row[column] = value;
             least = Math.min(least, value);
         }
         // No cell of a row is less than the least of the row before, so once every cell of one is

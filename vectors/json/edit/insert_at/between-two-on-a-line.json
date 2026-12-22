@@ -1,0 +1,26 @@
+{
+  "component": "json",
+  "case": "edit/insert_at/between-two-on-a-line",
+  "input": {
+    "text": "{\"a\": 1, \"b\": 2}",
+    "op": "insert_at",
+    "path": [],
+    "key": "x",
+    "index": 1,
+    "value": {
+      "number": "0"
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          8,
+          8,
+          " \"x\": 0,"
+        ]
+      ],
+      "text": "{\"a\": 1, \"x\": 0, \"b\": 2}"
+    }
+  }
+}

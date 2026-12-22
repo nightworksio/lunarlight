@@ -1,0 +1,14 @@
+{
+  "component": "named",
+  "case": "within/an-empty-text-is-as-many-edits-as-the-other-is-long",
+  "input": {
+    "one": "",
+    "other": "abc",
+    "most": 3
+  },
+  "expect": {
+    "ok": {
+      "edits": 3
+    }
+  }
+}

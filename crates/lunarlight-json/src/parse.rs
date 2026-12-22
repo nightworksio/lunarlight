@@ -10,8 +10,8 @@ use std::collections::BTreeMap;
 
 use crate::document::{Document, KeySlot, Slot, Value, What};
 use crate::scan::{self, Said, Wrong};
-use crate::style::{Marks, Style};
-use crate::{Error, Kind, Options};
+use crate::style::{Marks, Shown, Style};
+use crate::{Error, Kind, LineEnd, Options};
 
 /// Reads `text` as one JSON value, as RFC 8259 defines it, into a tree that
 /// knows where each value and key is written, or says why not.
@@ -51,13 +51,8 @@ pub fn parse<'t>(text: &'t str, options: &Options) -> Result<Document<'t>, Error
         .read()
         .map_err(|(kind, at)| Error::new(kind, text, at))?;
     reader.duplicates.sort_unstable_by_key(|(_, later)| *later);
-    let style = Style::of(
-        text,
-        &reader.nodes,
-        &reader.children,
-        &reader.marks,
-        options,
-    );
+    let shown = shown(text, &reader.nodes, &reader.children);
+    let style = Style::of(shown, &reader.marks, options);
     Ok(Document {
         text,
         nodes: reader.nodes,
@@ -67,6 +62,34 @@ pub fn parse<'t>(text: &'t str, options: &Options) -> Result<Document<'t>, Error
         style,
         limits,
     })
+}
+
+/// What `text`, read into `nodes`, shows of the space between its values.
+fn shown<'t>(text: &'t str, nodes: &[Slot], children: &[usize]) -> Shown<'t> {
+    let end = if text.contains("\r\n") {
+        Some(LineEnd::CrLf)
+    } else {
+        text.contains('\n').then_some(LineEnd::Lf)
+    };
+    let first = nodes
+        .first()
+        .and_then(|root| match &root.what {
+            What::Object(range) | What::Array(range) => children.get(range.start),
+            _ => None,
+        })
+        .and_then(|first| nodes.get(*first));
+    Shown {
+        end,
+        space: first.and_then(|first| text.get(first.gap..first.start())),
+        colon: nodes.iter().find_map(|node| {
+            let key = node.key.as_ref()?;
+            text.get(key.span.end..node.span.start)
+        }),
+        comma: nodes.iter().find_map(|node| {
+            let space = text.get(node.gap..node.start())?;
+            (node.index > 0 && !space.contains('\n')).then_some(space)
+        }),
+    }
 }
 
 /// Reads `text` as [`parse`] reads it, and refuses it where an object has

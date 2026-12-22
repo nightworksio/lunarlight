@@ -37,11 +37,17 @@ export class RefusedOnLine<K extends string> extends Error {
     readonly line: number;
 
     /**
-     * The refusal of the kind `kind`, said by `says`, at the byte `at` of `bytes`, on the line
-     * `ends` counts it on.
+     * The refusal of the kind `kind`, said by `says`, at the byte `at` of `text`, on the line
+     * `ends` counts it on, or, where a reader knows that line already, on the line `text`.
      */
-    constructor(kind: K, says: string, bytes: Uint8Array, at: number, ends: 'all' | 'newline') {
-        const line = lineAt(bytes, at, ends === 'all');
+    constructor(
+        kind: K,
+        says: string,
+        text: Uint8Array | number,
+        at: number,
+        ends: 'all' | 'newline',
+    ) {
+        const line = typeof text === 'number' ? text : lineAt(text, at, ends === 'all');
         super(`line ${line}: ${says}`);
         this.kind = kind;
         this.at = at;

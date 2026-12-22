@@ -3,7 +3,7 @@
 // `cases.ts` hands over as `kind`.
 
 import { type Fields, fields, list, number, text } from '../../tools/vectors.ts';
-import { Budget, edits, nearest } from '../src/index.ts';
+import { Budget, edits, nearest, within } from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
@@ -12,6 +12,11 @@ export function answer(input: Fields): unknown {
         case 'edits': {
             const { one, other } = fields(rest, ['one', 'other']);
             return { edits: edits(text(one), text(other)) };
+        }
+        case 'within': {
+            const { one, other, most } = fields(rest, ['one', 'other', 'most']);
+            const counted = within(Array.from(text(one)), Array.from(text(other)), number(most));
+            return { edits: counted ?? null };
         }
         case 'budget': {
             const { name, budget } = fields(rest, ['name', 'budget']);

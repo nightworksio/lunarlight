@@ -9,10 +9,10 @@ in LICENSE.txt.
       curl -sfo somewhere/$file \\
         https://raw.githubusercontent.com/web-platform-tests/wpt/db49fbe837e09ba20962e232f6cd5c5085e5cde3/url/resources/$file
     done
-    python3.14 -I vectors/url/wpt/convert.py somewhere
+    python3.15 -I vectors/url/wpt/convert.py somewhere
 
 It refuses a file whose SHA-256 is not the one SOURCES names, so the vectors are of that commit
-alone, and a Python whose `unicodedata` is not of Unicode 16.0.0, the version the crate's tables
+alone, and a Python whose `unicodedata` is not of Unicode 17.0.0, the version the crate's tables
 are read at.
 
 - `parse/`: every case of `urltestdata.json`, as `url-constructor.any.js` and `url-origin.any.js`
@@ -43,7 +43,7 @@ SOURCES = {
     "toascii.json": "644eba9d5b593df8095cfa307222f3014542ff9cc02d555f8e5660059d80470f",
     "IdnaTestV2.json": "84de621e5239676e59e5a3e68ef3e2b1acde9da5480a633d2ef446ef03238b76",
 }
-UNICODE = "16.0.0"
+UNICODE = "17.0.0"
 
 # The parts a `URL` shows, in the order a vector writes them.
 PARTS = ["href", "protocol", "username", "password", "host", "hostname", "port", "pathname", "search", "hash"]
@@ -53,7 +53,7 @@ HOST_FILE = 200
 
 # Why a case of `IdnaTestV2.json` is left out: the file is made from Unicode's IdnaTestV2.txt of a
 # version past the one the crate's tables are read at, and a case that writes a character that
-# version assigns and Unicode 16.0.0 does not asks what the crate cannot know.
+# version assigns and Unicode 17.0.0 does not asks what the crate cannot know.
 NEWER = f"it writes a character Unicode {UNICODE} does not assign, which the file's newer Unicode does"
 
 
@@ -63,7 +63,7 @@ def usv(text):
 
 
 def unassigned(text):
-    """Whether `text` writes a character Unicode 16.0.0 does not assign, a noncharacter aside."""
+    """Whether `text` writes a character Unicode 17.0.0 does not assign, a noncharacter aside."""
     return any(
         unicodedata.category(character) == "Cn" and not noncharacter(ord(character)) for character in text
     )

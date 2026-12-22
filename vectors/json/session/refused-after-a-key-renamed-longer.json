@@ -1,0 +1,42 @@
+{
+  "component": "json",
+  "case": "session/refused-after-a-key-renamed-longer",
+  "input": {
+    "text": "{\"a\": 1, \"b\": 2}",
+    "edits": [
+      {
+        "op": "rename",
+        "path": [
+          "a"
+        ],
+        "key": "abcd"
+      },
+      {
+        "op": "insert",
+        "path": [],
+        "key": "b",
+        "value": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          2,
+          3,
+          "abcd"
+        ]
+      ],
+      "refused": [
+        {
+          "at": 12,
+          "edit": 1,
+          "error": "key_exists",
+          "line": 1
+        }
+      ],
+      "text": "{\"abcd\": 1, \"b\": 2}"
+    }
+  }
+}

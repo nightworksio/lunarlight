@@ -1,5 +1,5 @@
 //! A domain name as UTS #46 (Unicode IDNA Compatibility Processing,
-//! revision 33, at Unicode 16.0.0) reads it: mapped, normalised, each label
+//! revision 35, at Unicode 17.0.0) reads it: mapped, normalised, each label
 //! checked, and written in ASCII or in Unicode.
 //!
 //! The mapping folds case and width and drops what is invisible, so that a

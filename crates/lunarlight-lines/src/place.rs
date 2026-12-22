@@ -32,8 +32,10 @@ impl Place {
 
     /// The place `offset` bytes in, on the line `line`: where the line was
     /// counted in text other than the bytes the offset is into, as in the
-    /// text read from bytes before a fault in them.
-    pub(crate) const fn at(offset: usize, line: usize) -> Self {
+    /// text read from bytes before a fault in them, or is known from what
+    /// counted it while the text was edited.
+    #[must_use]
+    pub const fn at(offset: usize, line: usize) -> Self {
         Self { offset, line }
     }
 

@@ -1,0 +1,217 @@
+{
+  "component": "json",
+  "case": "session/runs/within-few-bytes",
+  "input": {
+    "text": "﻿\n[\n\n\t\"\",{\n\n\t\"d\":\r\"\", \r\"\": \"\\u00E9\" },\n\n\t1.50\r,\n\n\t1.50,\n\n\t{}\r]\n",
+    "limits": {
+      "bytes": 105,
+      "depth": 6
+    },
+    "indent": "tab",
+    "line_end": "lf",
+    "edits": [
+      {
+        "op": "put",
+        "path": [
+          1,
+          "d"
+        ],
+        "value": {
+          "raw": "{\"a\" :[1 ,\r\n2 ]}"
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          1,
+          0
+        ]
+      },
+      {
+        "op": "put",
+        "path": [
+          0
+        ],
+        "value": {
+          "object": [
+            [
+              "b",
+              [
+                null
+              ]
+            ],
+            [
+              "a",
+              "/"
+            ]
+          ]
+        }
+      },
+      {
+        "index": 1,
+        "key": "b",
+        "op": "insert_at",
+        "path": [
+          1
+        ],
+        "value": "<\n\""
+      },
+      {
+        "op": "remove",
+        "path": [
+          3
+        ]
+      },
+      {
+        "op": "remove",
+        "path": []
+      },
+      {
+        "op": "set",
+        "path": [
+          1,
+          "d",
+          "a"
+        ],
+        "value": {
+          "raw": "{\"a\" :[1 ,\r\n2 ]}"
+        }
+      },
+      {
+        "op": "remove",
+        "path": [
+          1,
+          ""
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          1,
+          "d",
+          "a",
+          "a",
+          0
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          1,
+          "b"
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          3
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          1
+        ]
+      },
+      {
+        "op": "set",
+        "path": [
+          0
+        ],
+        "value": [
+          {
+            "object": []
+          },
+          {
+            "number": "2"
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "key": "z<",
+        "op": "insert_at",
+        "path": [
+          0,
+          0
+        ],
+        "value": {
+          "object": [
+            [
+              "b",
+              [
+                null
+              ]
+            ],
+            [
+              "a",
+              "/"
+            ]
+          ]
+        }
+      },
+      {
+        "op": "set",
+        "path": [
+          0
+        ],
+        "value": null
+      },
+      {
+        "op": "remove",
+        "path": [
+          0
+        ]
+      },
+      {
+        "op": "remove",
+        "path": [
+          0
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          5,
+          47,
+          ""
+        ],
+        [
+          48,
+          62,
+          ""
+        ]
+      ],
+      "refused": [
+        {
+          "at": 11,
+          "edit": 1,
+          "error": "mismatch",
+          "line": 4
+        },
+        {
+          "at": 8,
+          "edit": 2,
+          "error": "too_large",
+          "line": 4
+        },
+        {
+          "at": 4,
+          "edit": 5,
+          "error": "no_path",
+          "line": 2
+        },
+        {
+          "at": 12,
+          "edit": 13,
+          "error": "no_path",
+          "line": 5
+        }
+      ],
+      "text": "﻿\n[\r\r]\n"
+    }
+  }
+}

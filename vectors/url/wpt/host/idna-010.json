@@ -3,6 +3,18 @@
   "case": "wpt/host/idna-010",
   "input": {
     "hosts": [
+      "xn--b6s0078f.xn--0ic557h",
+      ".xn--q823a",
+      "xn--0ug.xn--q823a",
+      "xn--ukju77frl47r.xn--yl0d",
+      "xn--bnd074zr557n.xn--yl0d",
+      "-｡︒",
+      "-。。",
+      "-..",
+      "-.xn--y86c",
+      "‍.F",
+      "‍.f",
+      ".f",
       "xn--1ug.f",
       "f",
       "‍㨲｡ß",
@@ -190,23 +202,23 @@
       "xn---3,-3eu051c.xn--9h2d",
       "xn----pck1820x.xn--9h2d",
       "xn----pck312bx563c.xn--9h2d",
-      "឴.쮇-",
-      "឴.쮇-",
-      ".xn----938f",
-      "xn--z3e.xn----938f",
-      "‌𑓂。⒈-􀪛",
-      "‌𑓂。1.-􀪛",
-      "xn--wz1d.1.xn----rg03o",
-      "xn--0ugy057g.1.xn----rg03o",
-      "xn--wz1d.xn----dcp29674o",
-      "xn--0ugy057g.xn----dcp29674o",
-      ".xn--hcb32bni",
-      "xn--hcb32bni",
-      "ڽ٣֖"
+      "឴.쮇-"
     ]
   },
   "expect": {
     "ok": [
+      "https://xn--b6s0078f.xn--0ic557h/x",
+      "https://.xn--q823a/x",
+      "https://xn--0ug.xn--q823a/x",
+      "https://xn--ukju77frl47r.xn--yl0d/x",
+      "https://xn--bnd074zr557n.xn--yl0d/x",
+      null,
+      "https://-../x",
+      "https://-../x",
+      "https://-.xn--y86c/x",
+      null,
+      null,
+      "https://.f/x",
       "https://xn--1ug.f/x",
       "https://f/x",
       null,
@@ -394,19 +406,7 @@
       "https://xn---3,-3eu051c.xn--9h2d/x",
       "https://xn----pck1820x.xn--9h2d/x",
       "https://xn----pck312bx563c.xn--9h2d/x",
-      "https://.xn----938f/x",
-      "https://.xn----938f/x",
-      "https://.xn----938f/x",
-      "https://xn--z3e.xn----938f/x",
-      null,
-      null,
-      "https://xn--wz1d.1.xn----rg03o/x",
-      "https://xn--0ugy057g.1.xn----rg03o/x",
-      "https://xn--wz1d.xn----dcp29674o/x",
-      "https://xn--0ugy057g.xn----dcp29674o/x",
-      "https://.xn--hcb32bni/x",
-      "https://xn--hcb32bni/x",
-      "https://xn--hcb32bni/x"
+      "https://.xn----938f/x"
     ]
   }
 }

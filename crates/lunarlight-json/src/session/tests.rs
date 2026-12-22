@@ -133,6 +133,35 @@ fn a_value_set_to_what_it_says_changes_nothing() {
     assert!(edited.edits().is_empty());
 }
 
+/// A value set to what it says is no part of the change beside it.
+#[test]
+fn a_value_set_to_what_it_says_is_kept_beside_a_change() {
+    for (text, value) in [
+        ("null", New::Null),
+        ("true", New::Bool(true)),
+        ("false", New::Bool(false)),
+        ("1.50", New::Number("1.50")),
+        ("\"\\u0061\"", New::from("a")),
+    ] {
+        let mut edited = session(&format!("[{text},2]"));
+        edited.set(&[Step::Index(0)], &value).expect("it is set");
+        edited.remove(&[Step::Index(1)]).expect("it is taken out");
+        assert_eq!(edited.text(), format!("[{text}]"));
+        let end = text.len().saturating_add(1);
+        let taken = end..end.saturating_add(2);
+        assert_eq!(changes(&edited), [(taken, String::new())], "{text}");
+    }
+    // Another value of its kind is a change.
+    let mut edited = session("[null,true,1]");
+    for (index, value) in [New::Bool(false), New::Null, New::Number("2")]
+        .iter()
+        .enumerate()
+    {
+        edited.set(&[Step::Index(index)], value).expect("it is set");
+    }
+    assert_eq!(edited.text(), "[false,null,2]");
+}
+
 /// A refused edit leaves the text as it was, and says where in the text as
 /// the edits before it left it.
 #[test]
@@ -208,20 +237,74 @@ fn a_session_shows_its_length_and_not_its_text() {
     assert_eq!(shown, "Session { bytes: 22, changed: true, .. }");
 }
 
+mod runs;
+
+/// A session after an edit, and one begun on the text that edit made: the
+/// next edit of each writes the same text.
+fn alike(text: &str, first: impl Fn(&mut Session), then: impl Fn(&mut Session)) -> String {
+    let mut edited = session(text);
+    first(&mut edited);
+    let mut fresh = session(edited.text());
+    then(&mut edited);
+    then(&mut fresh);
+    assert_eq!(edited.text(), fresh.text());
+    edited.text().to_owned()
+}
+
 #[test]
-fn pieces_are_joined_where_they_meet() {
-    let mut pieces = vec![Piece::Kept(0..2)];
-    push(&mut pieces, Piece::Kept(2..4));
-    push(&mut pieces, Piece::Kept(5..6));
-    push(&mut pieces, Piece::Added(Zeroizing::new("a".to_owned())));
-    push(&mut pieces, Piece::Added(Zeroizing::new("b".to_owned())));
-    push(&mut pieces, Piece::Kept(6..7));
-    let shown: Vec<String> = pieces
-        .iter()
-        .map(|piece| match piece {
-            Piece::Kept(range) => format!("{range:?}"),
-            Piece::Added(text) => format!("{:?}", text.as_str()),
-        })
-        .collect();
-    assert_eq!(shown, ["0..4", "5..6", "\"ab\"", "6..7"]);
+fn how_strings_are_written_goes_with_a_key_renamed_or_a_value_taken_out() {
+    let slash = |edited: &mut Session| {
+        edited
+            .insert(&[], "x/y", &New::Number("2"))
+            .expect("it is added");
+    };
+    let renamed = alike(
+        "{\"a\\/b\": 1}",
+        |edited| edited.rename(&keys(&["a/b"]), "c").expect("it is renamed"),
+        slash,
+    );
+    assert_eq!(renamed, "{\"c\": 1,\"x/y\": 2}");
+    let taken = alike(
+        "{\"a\": \"\\/\", \"b\": 1}",
+        |edited| edited.remove(&keys(&["a"])).expect("it is taken out"),
+        slash,
+    );
+    assert_eq!(taken, "{\"b\": 1,\"x/y\": 2}");
+}
+
+#[test]
+fn a_key_renamed_to_fill_the_limits_fits() {
+    let options = Options::new().limits(Limits::default().bytes(9));
+    let mut edited = Session::new("{\"a\": 1}", &options).expect("it is JSON");
+    edited.rename(&keys(&["a"]), "ab").expect("it fits");
+    assert_eq!(edited.text(), "{\"ab\": 1}");
+    let error = edited
+        .rename(&keys(&["ab"]), "abc")
+        .expect_err("it would not fit");
+    assert_eq!(
+        (error.reason(), error.at()),
+        (Kind::TooLarge { limit: 9 }, 2)
+    );
+}
+
+#[test]
+fn a_member_put_first_takes_the_space_before_the_one_it_goes_before() {
+    let mut edited = session("{\n  \"a\": 1\n}");
+    edited
+        .insert_at(&[], 0, "b", &New::Number("2"))
+        .expect("it is added");
+    assert_eq!(edited.text(), "{\n  \"b\": 2,\n  \"a\": 1\n}");
+}
+
+#[test]
+fn a_member_put_first_or_between_takes_the_space_of_its_place() {
+    let mut edited = session("{\"a\": 1, \"b\": 2}");
+    edited
+        .insert_at(&[], 0, "x", &New::Number("0"))
+        .expect("it is added");
+    assert_eq!(edited.text(), "{\"x\": 0, \"a\": 1, \"b\": 2}");
+    edited
+        .insert_at(&[], 2, "y", &New::Number("3"))
+        .expect("it is added");
+    assert_eq!(edited.text(), "{\"x\": 0, \"a\": 1, \"y\": 3, \"b\": 2}");
 }

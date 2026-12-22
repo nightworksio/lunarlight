@@ -98,7 +98,7 @@ pub struct Document<'t> {
     /// Each member whose key an earlier member of its object has, with the
     /// nearest such earlier member.
     pub(crate) duplicates: Vec<(usize, usize)>,
-    pub(crate) style: Style,
+    pub(crate) style: Style<'t>,
     pub(crate) limits: Limits,
 }
 
@@ -196,7 +196,7 @@ impl fmt::Debug for Document<'_> {
 
 /// The root of a document whose list is empty, which no document read is:
 /// a `null` in no bytes.
-static EMPTY: Slot = Slot {
+pub(crate) static EMPTY: Slot = Slot {
     span: 0..0,
     parent: None,
     index: 0,
@@ -395,11 +395,6 @@ impl<'a> Node<'a> {
     /// The document it is a value of.
     pub(crate) const fn document(&self) -> &'a Document<'a> {
         self.document
-    }
-
-    /// The slot it is held in.
-    pub(crate) const fn slot(&self) -> &'a Slot {
-        self.slot
     }
 }
 

@@ -3,6 +3,18 @@
   "case": "wpt/host/idna-009",
   "input": {
     "hosts": [
+      "ࢻ.ⴃ𞀒",
+      "ࢻ.Ⴃ𞀒",
+      "xn--hzb.xn--bnd2938u",
+      ".xn--2-me5ay1273i",
+      "xn--0ugb.xn--2-me5ay1273i",
+      "xn----rq4re4997d.xn--l707b",
+      "󳛂︒‌㟀．ؤ⒈",
+      "󳛂︒‌㟀．ؤ⒈",
+      "xn--z272f.xn--etl.xn--1-smc.",
+      "xn--etlt457ccrq7h.xn--jgb476m",
+      "xn--0ug754gxl4ldlt0k.xn--jgb476m",
+      "xn--0tb8725k.xn--tu8d.xn--7kj73887a",
       "xn--0tb8725k.xn--7kj9008dt18a7py9c",
       "xn--0tb8725k.xn--tu8d.xn--ond97931d",
       "xn--0tb8725k.xn--ond3562jt18a7py9c",
@@ -190,23 +202,23 @@
       "xn--j890g.xn--w7e",
       "嬃𝍌．‍ୄ",
       "嬃𝍌.‍ୄ",
-      "xn--b6s0078f.xn--0ic",
-      "xn--b6s0078f.xn--0ic557h",
-      ".xn--q823a",
-      "xn--0ug.xn--q823a",
-      "xn--ukju77frl47r.xn--yl0d",
-      "xn--bnd074zr557n.xn--yl0d",
-      "-｡︒",
-      "-。。",
-      "-..",
-      "-.xn--y86c",
-      "‍.F",
-      "‍.f",
-      ".f"
+      "xn--b6s0078f.xn--0ic"
     ]
   },
   "expect": {
     "ok": [
+      "https://xn--hzb.xn--ukj4430l/x",
+      "https://xn--hzb.xn--ukj4430l/x",
+      "https://xn--hzb.xn--bnd2938u/x",
+      "https://.xn--2-me5ay1273i/x",
+      "https://xn--0ugb.xn--2-me5ay1273i/x",
+      "https://xn----rq4re4997d.xn--l707b/x",
+      null,
+      null,
+      "https://xn--z272f.xn--etl.xn--1-smc./x",
+      "https://xn--etlt457ccrq7h.xn--jgb476m/x",
+      "https://xn--0ug754gxl4ldlt0k.xn--jgb476m/x",
+      "https://xn--0tb8725k.xn--tu8d.xn--7kj73887a/x",
       "https://xn--0tb8725k.xn--7kj9008dt18a7py9c/x",
       "https://xn--0tb8725k.xn--tu8d.xn--ond97931d/x",
       "https://xn--0tb8725k.xn--ond3562jt18a7py9c/x",
@@ -394,19 +406,7 @@
       "https://xn--j890g.xn--w7e/x",
       null,
       null,
-      "https://xn--b6s0078f.xn--0ic/x",
-      "https://xn--b6s0078f.xn--0ic557h/x",
-      "https://.xn--q823a/x",
-      "https://xn--0ug.xn--q823a/x",
-      "https://xn--ukju77frl47r.xn--yl0d/x",
-      "https://xn--bnd074zr557n.xn--yl0d/x",
-      null,
-      "https://-../x",
-      "https://-../x",
-      "https://-.xn--y86c/x",
-      null,
-      null,
-      "https://.f/x"
+      "https://xn--b6s0078f.xn--0ic/x"
     ]
   }
 }

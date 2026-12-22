@@ -1,0 +1,14 @@
+{
+  "component": "named",
+  "case": "within/as-many-edits-as-the-bound-is-answered",
+  "input": {
+    "one": "kitten",
+    "other": "sitting",
+    "most": 3
+  },
+  "expect": {
+    "ok": {
+      "edits": 3
+    }
+  }
+}

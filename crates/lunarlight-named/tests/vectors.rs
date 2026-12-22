@@ -15,6 +15,9 @@
 //! - `edits/…`: `input` is `{ "one", "other" }`. `expect` is
 //!   `{ "ok": { "edits": <n> } }`, how many characters must be inserted,
 //!   removed or replaced to make `one` into `other`, case counting.
+//! - `within/…`: `input` is `{ "one", "other", "most" }`. `expect` is
+//!   `{ "ok": { "edits": <n> } }`, the edits as `edits/…` counts them,
+//!   where they are at most `most`, and `null` where they are more.
 //! - `budget/…`: `input` is `{ "name", "budget" }`, the budget left out
 //!   where it is the standard one. `expect` is `{ "ok": { "edits": <n> } }`,
 //!   how many edits the budget allows `name`.
@@ -29,7 +32,7 @@
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_named::{Budget, edits, nearest};
+    use lunarlight_named::{Budget, edits, nearest, within};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -46,6 +49,14 @@ mod runner {
     struct Pair {
         one: String,
         other: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Bounded {
+        one: String,
+        other: String,
+        most: usize,
     }
 
     #[derive(Deserialize)]
@@ -74,6 +85,13 @@ mod runner {
         json!({ "ok": { "edits": edits(&input.one, &input.other) } })
     }
 
+    fn bounded(input: Json) -> Json {
+        let input: Bounded = serde_json::from_value(input).unwrap();
+        let one: Vec<char> = input.one.chars().collect();
+        let other: Vec<char> = input.other.chars().collect();
+        json!({ "ok": { "edits": within(&one, &other, input.most) } })
+    }
+
     fn allowed(input: Json) -> Json {
         let input: Allowed = serde_json::from_value(input).unwrap();
         json!({ "ok": { "edits": budget(input.budget).allows(&input.name) } })
@@ -88,6 +106,7 @@ mod runner {
     fn answer_case(case: &str, input: Json) -> Json {
         match case.split('/').next() {
             Some("edits") => apart(input),
+            Some("within") => bounded(input),
             Some("budget") => allowed(input),
             Some("nearest") => meant(input),
             _ => panic!("{case}: no such kind of case"),

@@ -1,0 +1,14 @@
+{
+  "component": "named",
+  "case": "within/characters-and-not-bytes",
+  "input": {
+    "one": "één",
+    "other": "een",
+    "most": 2
+  },
+  "expect": {
+    "ok": {
+      "edits": 2
+    }
+  }
+}

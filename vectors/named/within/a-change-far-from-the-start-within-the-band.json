@@ -1,0 +1,14 @@
+{
+  "component": "named",
+  "case": "within/a-change-far-from-the-start-within-the-band",
+  "input": {
+    "one": "abababababab",
+    "other": "ababababcbab",
+    "most": 1
+  },
+  "expect": {
+    "ok": {
+      "edits": 1
+    }
+  }
+}

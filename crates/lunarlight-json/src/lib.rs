@@ -121,9 +121,11 @@ mod edits;
 mod error;
 #[cfg(feature = "serde")]
 mod held;
+mod live;
 mod new;
 mod options;
 mod parse;
+mod plan;
 mod pointer;
 #[cfg(feature = "problem")]
 mod problem;

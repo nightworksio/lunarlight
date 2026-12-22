@@ -4,17 +4,17 @@
 may hold: whether RFC 5892 derives it as PVALID, and the properties of
 Unicode's that the rules of RFC 5891, 5892 and 5893 read, for every
 character IDNA2008 takes or UTS #46's mapping leaves in a label, every one
-of them at Unicode 16.0.0, which its first line names. `uts46.txt` holds
+of them at Unicode 17.0.0, which its first line names. `uts46.txt` holds
 what UTS #46's mapping does to each character, at the same version.
 
 Never edit them. [`regenerate.py`](regenerate.py) writes both from:
 
-- the tables of Python's `unicodedata` (Python 3.14 holds Unicode 16.0.0);
-- two files of the Unicode Character Database 16.0.0,
-  <https://www.unicode.org/Public/16.0.0/ucd/>: `ArabicShaping.txt` for
+- the tables of Python's `unicodedata` (Python 3.15 holds Unicode 17.0.0);
+- two files of the Unicode Character Database 17.0.0,
+  <https://www.unicode.org/Public/17.0.0/ucd/>: `ArabicShaping.txt` for
   the joining types and `Scripts.txt` for the scripts;
 - UTS #46's `IdnaMappingTable.txt`,
-  <https://www.unicode.org/Public/idna/16.0.0/>.
+  <https://www.unicode.org/Public/17.0.0/idna/>.
 
 Download the three into a directory and name it: `python3 -I
 regenerate.py <directory>`. It refuses a Python or a file of another

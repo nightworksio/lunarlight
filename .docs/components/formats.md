@@ -40,7 +40,8 @@ assert_eq!(
 ```
 
 A `Session` makes several edits on one text, each planned on what the
-one before left:
+one before left. It reads the text once, so a long run of edits takes
+time in proportion to the text and the edits:
 
 <!-- from: bindings/php/tests/JsonClassesTest.php -->
 

@@ -5,7 +5,7 @@ edits. It answers as the Rust crate `lunarlight-named` does, and the
 shared vectors in `vectors/named` hold both to that.
 
 ```ts
-import { Budget, edits, nearest } from '@nightworksio/lunarlight-named';
+import { Budget, edits, nearest, within } from '@nightworksio/lunarlight-named';
 
 const known = ['newCode', 'trees', 'uncovered'];
 nearest('newcode', known); // 'newCode'
@@ -13,6 +13,7 @@ nearest('tress', known); // 'trees'
 nearest('workers', known); // undefined
 nearest('abc', ['xyz'], Budget.of(3, 0)); // 'xyz'
 edits('kitten', 'sitting'); // 3
+within([...'kitten'], [...'sitting'], 2); // undefined
 ```
 
 A tool that refuses a name it does not know helps most by saying which
@@ -33,6 +34,10 @@ suggestion, since a far guess misleads more than none.
   `allows` says how many edits it allows a name.
 - `edits` is the Levenshtein distance of two texts, in characters, case
   counting.
+- `within` is that distance between two texts already split into
+  characters, where it is at most a bound, or `undefined`. It counts only
+  the cells of the table near its diagonal, so its work grows with the
+  bound and not with the square of the length.
 
 Half a character, which no UTF-8 can hold, is read as U+FFFD, as the
 Rust crate holds every text. A name whose length alone is too far from a

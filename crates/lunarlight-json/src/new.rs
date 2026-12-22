@@ -146,7 +146,7 @@ impl New<'_> {
     pub fn indented(&self, indent: Indent, line_end: LineEnd) -> String {
         let style = Style::indented(indent, line_end);
         let mut out = String::new();
-        style.spell(self, &style.lead, &mut out);
+        style.spell(self, style.lead(), &mut out);
         out
     }
 }
