@@ -1,9 +1,10 @@
 //! The one table that places every crate of Lunarlight's workspace.
 //!
 //! The rules read their facts about this workspace from [`TABLE`]: which
-//! layer a crate is in, whether it is a core crate or a runtime adapter,
-//! which crates of its own layer it may name, which adapters a core crate
-//! may name for more than its tests, whether it may hold `unsafe`,
+//! layer a crate is in and its rank within it, whether it is a core crate
+//! or a runtime adapter, which crates of its own layer it may name whatever
+//! their rank, which adapters a core crate may name for more than its
+//! tests, whether it may hold `unsafe`,
 //! which of the workspace's bans on ambient I/O it is under, what no core
 //! crate may reach, and what the core crates of a layer may name from
 //! outside. A package that adds or moves a crate changes a row
@@ -19,32 +20,42 @@ mod rows;
 /// The layers of SPEC 2.2, lowest first.
 ///
 /// The order of the variants is the order of the layers: a crate may name a
-/// crate whose layer compares as less than its own. Which components exist
+/// crate whose layer compares as less than its own, and a crate of its own
+/// layer whose rank is lower than its own. Which components exist
 /// in another language is SPEC 2.3's table, which the `spec` rules hold to
 /// the packages and the bindings, and is said there alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Layer {
-    /// L0: `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`,
-    /// `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`,
-    /// `calendar`, `idna`, `encoding`, `unicode`, `lock`.
+    /// L0: `lines`, `glob`, `port`, `backoff`, `named`, `ip`, `cbor`,
+    /// `bytes`, `calendar`, `unicode`, `encoding` and `lock`, which name
+    /// nothing; a rank above them `clock`, `rand`, `shown`, `units` and
+    /// `idna`; and above those `secret`.
     Base,
-    /// L1: `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
-    /// `sse`, `version`, `schedule`, `codegen`, `csv`, `ident`, `gitconfig`, `url`,
-    /// `schema`, `trace`, `tar`, `gzip`, and the adapters of `crypto`, `crypto-rustcrypto`,
-    /// `crypto-native` and `crypto-webcrypto`.
+    /// L1: `problem`, which names none of the layer; a rank above it
+    /// `http`, `locale`, `xml`, `json`, `yaml`, `crypto`, `version`,
+    /// `schedule`, `csv`, `ident`, `gitconfig`, `tar`, `gzip` and `url`;
+    /// above them `socket`, `sse`, `schema`, `trace` and
+    /// `crypto-rustcrypto`, the adapter of `crypto`; and above those
+    /// `codegen` and the adapters `crypto-native` and `crypto-webcrypto`.
     Values,
-    /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
-    /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
-    /// `ci`, `oci`, `mail`, `gateway`, `forge`, `config`, `llm`, `token`,
-    /// `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`,
-    /// `translate`, `mcp`, `browser`, `aws-lambda`, the adapter of `aws`, and
-    /// `llm-workers` and `llm-spin`, the adapters of `llm`. These are the
-    /// engines, and they answer the shared vectors.
+    /// L2: `slack`, `redact`, `webhook`, `statement`, `messageformat`,
+    /// `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`,
+    /// `codeowners`, `hls`, `ci`, `oci`, `mail`, `forge`, `config`, `llm`,
+    /// `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
+    /// `crawl`, `jsonld`, `translate`, `mcp` and `browser`, which name no
+    /// engine; a rank above them `gateway`, `activitypub`, `aws-lambda`, the
+    /// adapter of `aws`, and `llm-workers` and `llm-spin`, the adapters of
+    /// `llm`; and above those `chat`. These are the engines, and they answer
+    /// the shared vectors.
     Engines,
-    /// L3: `egress`, `pace`, `store`, `files`, `activitypub` and `chat`,
-    /// the runtime adapters of `egress`, `store` and `files`, `trace-grpc`,
-    /// the native client `trace` sends gRPC through, and `native`, what the
-    /// native adapters share.
+    /// L3: `egress`, `pace`, `store` and `files`; a rank above them the
+    /// runtime adapters of `egress`, `store` and `files`, the two crates
+    /// of what the backends over one database share, and `native`, what
+    /// the native adapters share; above those the adapters that name
+    /// `native` or a database's crate, `store-js`, the glue of the
+    /// backends behind a JavaScript binding, and `trace-grpc`, the native
+    /// client `trace` sends gRPC through; and above those the three
+    /// backends written with `store-js`.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,
@@ -59,8 +70,8 @@ pub enum Layer {
     /// Moth's feature crates, each a part an application may leave out:
     /// `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`,
     /// `moth-contract`, `moth-mail`. Each names `moth` and the components,
-    /// and none names another but `moth-mail`, whose row lists `moth-auth`:
-    /// it implements the port auth's notices are sent through.
+    /// and none names another but `moth-mail`, a rank above the others: it
+    /// implements the port `moth-auth`'s notices are sent through.
     MothFeatures,
     /// Moth's host crates, the only crates of Moth that name a runtime:
     /// `moth-tokio`, `moth-workers`, `moth-spin`, `moth-fastly`,
@@ -89,8 +100,8 @@ pub enum Layer {
     /// that calls a C function and `wasm` for JavaScript hosts, and
     /// `bridge`, the surface of JSON and bytes that a binding to any other
     /// language is a layer over. They may name any component and the
-    /// umbrella, and no component names them; a binding names `bridge`
-    /// where its row says so.
+    /// umbrella, and no component names them; `bridge` names no binding,
+    /// and each other binding stands a rank above it and names it.
     Bindings,
     /// Above the bindings: the programs that run the components to prove
     /// them, which are the fuzz targets and the probes that answer for Rust
@@ -130,6 +141,12 @@ const fn adapter(name: &'static str, layer: Layer, of: &'static str) -> Componen
         bans: Bans::Own,
         ..Row::new(name, layer, Role::Adapter { of })
     }
+}
+
+/// `row` at `rank` within its layer: the rank its crate's dependencies give
+/// it, where that is not the lowest.
+const fn at(rank: u8, row: Component) -> Component {
+    Component { rank, ..row }
 }
 
 /// A program that runs the components to prove them.

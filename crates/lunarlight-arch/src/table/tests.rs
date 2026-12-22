@@ -36,6 +36,7 @@ fn the_engines_are_the_crates_of_layer_two() {
     assert_eq!(
         engines,
         [
+            "lunarlight-slack",
             "lunarlight-redact",
             "lunarlight-webhook",
             "lunarlight-statement",
@@ -68,7 +69,9 @@ fn the_engines_are_the_crates_of_layer_two() {
             "lunarlight-jsonld",
             "lunarlight-translate",
             "lunarlight-mcp",
-            "lunarlight-browser"
+            "lunarlight-browser",
+            "lunarlight-activitypub",
+            "lunarlight-chat"
         ]
     );
 }
@@ -160,6 +163,15 @@ fn each_maker_fills_a_row_with_its_role_and_its_defaults() {
 
     let row = std::hint::black_box(harness)("e");
     assert_eq!(row, Row::new("e", Layer::Harnesses, Role::Host));
+
+    let row = std::hint::black_box(at)(3, adapter("f", Layer::Edges, "d"));
+    assert_eq!(row.rank, 3);
+    assert_eq!(
+        Component { rank: 0, ..row },
+        adapter("f", Layer::Edges, "d"),
+        "a rank changes nothing else of a row"
+    );
+    assert_eq!(core("a", Layer::Values).rank, 0);
 }
 
 /// The rules know the tooling by its role, and SPEC 2.2 by its place
@@ -283,7 +295,7 @@ fn the_table_names_the_fakes_problem_and_the_runtimes() {
     assert_eq!(TABLE.refused, []);
     assert_eq!(
         component("lunarlight-http").map(|row| row.siblings),
-        Some(&[PROBLEM][..])
+        Some(&[][..])
     );
     assert_eq!(
         component(UMBRELLA).map(|row| row.layer),
@@ -371,6 +383,154 @@ fn every_sibling_and_adapted_component_is_a_row_of_the_same_layer() {
             assert_eq!(other.layer, component.layer, "{name} is not a sibling");
         }
     }
+}
+
+/// SPEC 2.2, exception 2: the one crate of its own layer a row lists is
+/// the adapter `crypto` answers its vectors through, which stands a rank
+/// above it and which only its tests name.
+#[test]
+fn the_one_sibling_a_row_lists_is_the_adapter_crypto_is_tested_with() {
+    let listing: Vec<(&str, &[&str])> = COMPONENTS
+        .iter()
+        .filter(|component| !component.siblings.is_empty())
+        .map(|component| (component.name, component.siblings))
+        .collect();
+    assert_eq!(
+        listing,
+        [("lunarlight-crypto", &["lunarlight-crypto-rustcrypto"][..])]
+    );
+}
+
+/// The crates of `layer` that name one of it, each with its rank, in the
+/// table's order.
+fn ranked(layer: Layer) -> Vec<(&'static str, u8)> {
+    COMPONENTS
+        .iter()
+        .filter(|component| component.layer == layer && component.rank > 0)
+        .map(|component| {
+            (
+                component
+                    .name
+                    .strip_prefix(PREFIX)
+                    .unwrap_or(component.name),
+                component.rank,
+            )
+        })
+        .collect()
+}
+
+/// The rank of every crate that names one of its own layer, layer by
+/// layer in the table's order. `graph::ranks` holds each to the workspace's
+/// manifests; this is the table as SPEC 2.2's diagram writes it, up to the
+/// engines.
+#[test]
+fn every_rank_above_the_lowest_is_the_one_spec_2_2_writes() {
+    assert_eq!(
+        ranked(Layer::Base),
+        [
+            ("secret", 2),
+            ("clock", 1),
+            ("rand", 1),
+            ("shown", 1),
+            ("units", 1),
+            ("idna", 1),
+        ]
+    );
+    assert_eq!(
+        ranked(Layer::Values),
+        [
+            ("http", 1),
+            ("socket", 2),
+            ("locale", 1),
+            ("xml", 1),
+            ("ident", 1),
+            ("gitconfig", 1),
+            ("tar", 1),
+            ("gzip", 1),
+            ("csv", 1),
+            ("url", 1),
+            ("json", 1),
+            ("yaml", 1),
+            ("crypto", 1),
+            ("sse", 2),
+            ("version", 1),
+            ("schedule", 1),
+            ("codegen", 3),
+            ("schema", 2),
+            ("trace", 2),
+            ("crypto-rustcrypto", 2),
+            ("crypto-native", 3),
+            ("crypto-webcrypto", 3),
+        ]
+    );
+    assert_eq!(
+        ranked(Layer::Engines),
+        [
+            ("aws-lambda", 1),
+            ("gateway", 1),
+            ("llm-workers", 1),
+            ("llm-spin", 1),
+            ("activitypub", 1),
+            ("chat", 2),
+        ]
+    );
+}
+
+/// The same from the edges up: the adapters, Moth's mail, the bindings, and
+/// no rank in any layer the two tests do not name.
+#[test]
+fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
+    assert_eq!(
+        ranked(Layer::Edges),
+        [
+            ("egress-reqwest", 2),
+            ("egress-tokio", 2),
+            ("egress-fetch", 1),
+            ("egress-spin", 1),
+            ("egress-workers", 1),
+            ("egress-fastly", 1),
+            ("trace-grpc", 2),
+            ("native", 1),
+            ("store-js", 2),
+            ("store-postgres-dialect", 1),
+            ("store-sqlite-dialect", 1),
+            ("store-d1", 3),
+            ("store-deno-kv", 3),
+            ("store-durable-object", 3),
+            ("store-dynamodb", 1),
+            ("store-forge", 1),
+            ("store-postgres", 2),
+            ("store-spin", 2),
+            ("store-sqlite", 2),
+            ("store-fastly-kv", 1),
+            ("files-std", 1),
+            ("files-s3", 1),
+            ("files-r2", 1),
+            ("files-forge", 1),
+        ]
+    );
+    assert_eq!(ranked(Layer::MothFeatures), [("moth-mail", 1)]);
+    assert_eq!(
+        ranked(Layer::Bindings),
+        [("php", 1), ("c", 1), ("python", 1), ("wasm", 1)]
+    );
+    let elsewhere: Vec<&str> = COMPONENTS
+        .iter()
+        .filter(|component| {
+            component.rank > 0
+                && ![
+                    Layer::Base,
+                    Layer::Values,
+                    Layer::Engines,
+                    Layer::Edges,
+                    Layer::MothFeatures,
+                    Layer::Bindings,
+                ]
+                .contains(&component.layer)
+        })
+        .map(|component| component.name)
+        .collect();
+    assert_eq!(elsewhere, Vec::<&str>::new(), "no other layer has a rank");
 }
 
 #[test]

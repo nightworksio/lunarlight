@@ -3,27 +3,25 @@
 
 use super::{
     BRIDGE, CASSETTE, Component, Layer, PORT, PROBLEM, STORE_JS, STORE_POSTGRES_DIALECT,
-    STORE_SQLITE_DIALECT, TESTKIT, UMBRELLA, adapter, ambient, core, harness,
+    STORE_SQLITE_DIALECT, TESTKIT, UMBRELLA, adapter, ambient, at, core, harness,
 };
 use crate::layout::{Bans, Readme, Role, Row};
 
 /// Every crate of the root workspace and of each of [`super::WORKSPACES`].
 /// A crate that is not listed here fails the placement rule, and so does a
 /// row whose crate no longer exists.
+///
+/// A row's rank is the one its crate's dependencies give it: 0 where it
+/// names no crate of its own layer, which is what a row that writes no
+/// rank says, and else one above the highest rank it names there.
 pub(super) const ROWS: &[Component] = &[
     // The environment-backed `Secrets` reads the environment and the files
     // it names. Its port is written by `port`, the hosts a secret is bound
     // to are read by `idna`'s grammar of a host's name and `ip`'s reading
-    // of an address, and a word is read by `unicode`'s classes: sideways
-    // edges SPEC 2.2 lists. None of the four names anything of `secret`'s,
-    // so no circle can close through them.
+    // of an address, and a word is read by `unicode`'s classes. `idna` is
+    // a rank above `unicode`, so `secret` stands a rank above `idna`.
     Component {
-        siblings: &[
-            PORT,
-            "lunarlight-idna",
-            "lunarlight-ip",
-            "lunarlight-unicode",
-        ],
+        rank: 2,
         ..ambient(
             "lunarlight-secret",
             Layer::Base,
@@ -33,7 +31,7 @@ pub(super) const ROWS: &[Component] = &[
     // The system clock reads the host's time. Its ports are written by
     // `port` in the same way.
     Component {
-        siblings: &[PORT],
+        rank: 1,
         ..ambient(
             "lunarlight-clock",
             Layer::Base,
@@ -43,19 +41,12 @@ pub(super) const ROWS: &[Component] = &[
     // The system source of random bytes asks the host through getrandom,
     // which the workspace's file does not ban. Its port is written by
     // `port` in the same way.
-    Component {
-        siblings: &[PORT],
-        ..core("lunarlight-rand", Layer::Base)
-    },
+    at(1, core("lunarlight-rand", Layer::Base)),
     core("lunarlight-lines", Layer::Base),
     core("lunarlight-glob", Layer::Base),
     // Text from elsewhere, written so that a terminal or a log shows what it
-    // is. Its lines end where `lines` ends them, a sideways edge SPEC 2.2
-    // lists: `lines` names nothing, so no circle can close through it.
-    Component {
-        siblings: &["lunarlight-lines"],
-        ..core("lunarlight-shown", Layer::Base)
-    },
+    // is. Its lines end where `lines` ends them, a rank below it.
+    at(1, core("lunarlight-shown", Layer::Base)),
     // How long to wait before trying again, and the share of a wait a draw
     // moves it by. It names nothing: the caller brings the draw.
     core("lunarlight-backoff", Layer::Base),
@@ -70,19 +61,12 @@ pub(super) const ROWS: &[Component] = &[
     core("lunarlight-cbor", Layer::Base),
     // Sizes in bytes, read and written in decimal and binary units, each
     // by its own symbol. Its units are found by their symbols through
-    // `named`, a sideways edge SPEC 2.2 lists: `named` names nothing, so no
-    // circle can close through it.
-    Component {
-        siblings: &["lunarlight-named"],
-        ..core("lunarlight-units", Layer::Base)
-    },
+    // `named`, a rank below it.
+    at(1, core("lunarlight-units", Layer::Base)),
     // The plumbing every port has: the boxed future, the twin and the
     // forwards, written by one declarative macro. It names nothing, so the
     // ports of its own layer are written with it.
     core(PORT, Layer::Base),
-    // What Slack's Web API means by the error codes it answers with, which
-    // `gateway` and `chat` both read. It names nothing.
-    core("lunarlight-slack", Layer::Base),
     // The bytes of a binary structure read from the front, big-endian,
     // which `webauthn`, `crypto-rustcrypto` and `socket` read with. It names
     // nothing.
@@ -93,13 +77,9 @@ pub(super) const ROWS: &[Component] = &[
     core("lunarlight-calendar", Layer::Base),
     // A domain name in any script, as IDNA2008 and UTS #46 read it, with
     // Punycode and Normalization Form C, which `schema` and `url` both read
-    // names by. It reads each character by `unicode`'s tables, a sideways
-    // edge SPEC 2.2 lists: `unicode` names nothing, so no circle can close
-    // through it.
-    Component {
-        siblings: &["lunarlight-unicode"],
-        ..core("lunarlight-idna", Layer::Base)
-    },
+    // names by. It reads each character by `unicode`'s tables, a rank
+    // below it.
+    at(1, core("lunarlight-idna", Layer::Base)),
     // What Unicode says of a character, from one set of tables at one
     // version: the combining marks, the properties IDNA reads and UTS #46's
     // mapping, which `idna`, `secret` and `codegen` read characters by. It
@@ -114,192 +94,139 @@ pub(super) const ROWS: &[Component] = &[
     // with one thread and no runtime holds its work apart by. It names
     // nothing.
     core("lunarlight-lock", Layer::Base),
-    Component {
-        // `http` converts its error into a `Problem` behind its `problem`
-        // feature, a sideways edge SPEC 2.2 lists.
-        siblings: &[PROBLEM],
-        ..core("lunarlight-http", Layer::Values)
-    },
-    Component {
-        // The ports a connection is made through. A connection fails as a
-        // request goes unanswered, to a host as a request's is named, and a
-        // WebSocket opens with a request's headers, so it names `http`, a
-        // sideways edge SPEC 2.2 lists: `http` names no crate of its layer
-        // but `problem`, which names none, so no circle can close through
-        // it. It converts its error behind the same feature.
-        siblings: &[PROBLEM, "lunarlight-http"],
-        ..core("lunarlight-socket", Layer::Values)
-    },
+    // `http` converts its error into a `Problem` behind its `problem`
+    // feature: `problem` names no crate of the layer, and every crate that
+    // converts an error stands a rank above it.
+    at(1, core("lunarlight-http", Layer::Values)),
+    // The ports a connection is made through. A connection fails as a
+    // request goes unanswered, to a host as a request's is named, and a
+    // WebSocket opens with a request's headers, so it names `http`, a rank
+    // below it. It converts its error behind the same feature.
+    at(2, core("lunarlight-socket", Layer::Values)),
     core(PROBLEM, Layer::Values),
-    Component {
-        // `locale` converts its error in the same way, behind the same
-        // feature.
-        siblings: &[PROBLEM],
-        ..core("lunarlight-locale", Layer::Values)
-    },
-    Component {
-        // `xml` converts its error in the same way, behind the same feature.
-        siblings: &[PROBLEM],
-        ..core("lunarlight-xml", Layer::Values)
-    },
-    Component {
-        // `ident` converts its error in the same way, behind the same
-        // feature, and names `calendar`, in the layer below, whose month
-        // lengths a date it reads is held to.
-        siblings: &[PROBLEM],
-        ..core("lunarlight-ident", Layer::Values)
-    },
-    Component {
-        // `gitconfig` converts its error in the same way, behind the same
-        // feature, and names nothing else.
-        siblings: &[PROBLEM],
-        ..core("lunarlight-gitconfig", Layer::Values)
-    },
-    Component {
-        // `tar` converts its error in the same way, behind the same
-        // feature, and holds a path to the rule of `glob`, below it.
-        siblings: &[PROBLEM],
-        ..core("lunarlight-tar", Layer::Values)
-    },
-    Component {
-        // `gzip` converts its error in the same way, behind the same
-        // feature, and names nothing else.
-        siblings: &[PROBLEM],
-        ..core("lunarlight-gzip", Layer::Values)
-    },
-    Component {
-        // `csv` converts its error in the same way, behind the same feature,
-        // and reads its bytes through `lines`, below it.
-        siblings: &[PROBLEM],
-        ..core("lunarlight-csv", Layer::Values)
-    },
+    // `locale` converts its error in the same way, behind the same
+    // feature.
+    at(1, core("lunarlight-locale", Layer::Values)),
+    // `xml` converts its error in the same way, behind the same feature.
+    at(1, core("lunarlight-xml", Layer::Values)),
+    // `ident` converts its error in the same way, behind the same
+    // feature, and names `calendar`, in the layer below, whose month
+    // lengths a date it reads is held to.
+    at(1, core("lunarlight-ident", Layer::Values)),
+    // `gitconfig` converts its error in the same way, behind the same
+    // feature, and names nothing else.
+    at(1, core("lunarlight-gitconfig", Layer::Values)),
+    // `tar` converts its error in the same way, behind the same feature,
+    // and holds a path to the rule of `glob`, below it.
+    at(1, core("lunarlight-tar", Layer::Values)),
+    // `gzip` converts its error in the same way, behind the same feature,
+    // and names nothing else.
+    at(1, core("lunarlight-gzip", Layer::Values)),
+    // `csv` converts its error in the same way, behind the same feature,
+    // and reads its bytes through `lines`, below it.
+    at(1, core("lunarlight-csv", Layer::Values)),
     // A URL read as the WHATWG URL Standard reads one, its host through
     // `idna`, in the layer below, and its login held as `secret` holds a
     // credential. It converts its error behind the same feature, and names
     // nothing else.
-    Component {
-        siblings: &[PROBLEM],
-        ..core("lunarlight-url", Layer::Values)
-    },
-    Component {
-        // `json` converts its error in the same way, behind the same feature.
-        siblings: &[PROBLEM],
-        ..core("lunarlight-json", Layer::Values)
-    },
-    Component {
-        // `yaml` converts its error in the same way, behind the same feature.
-        siblings: &[PROBLEM],
-        ..core("lunarlight-yaml", Layer::Values)
-    },
+    at(1, core("lunarlight-url", Layer::Values)),
+    // `json` converts its error in the same way, behind the same feature.
+    at(1, core("lunarlight-json", Layer::Values)),
+    // `yaml` converts its error in the same way, behind the same feature.
+    at(1, core("lunarlight-yaml", Layer::Values)),
     Component {
         // `crypto` converts its errors in the same way, behind the same
         // feature. Its vectors are answered through its pure-Rust adapter,
-        // which only its tests can name: the adapter is built on `crypto`,
-        // and cargo takes that circle from a dev-dependency alone.
-        siblings: &[PROBLEM, "lunarlight-crypto-rustcrypto"],
+        // a rank above it, which only its tests can name: the adapter is
+        // built on `crypto`, and cargo takes that circle from a
+        // dev-dependency alone. It is the one sibling a row lists.
+        rank: 1,
+        siblings: &["lunarlight-crypto-rustcrypto"],
         ..core("lunarlight-crypto", Layer::Values)
     },
     // Server-Sent Events, read, written and resumed. It converts its error
     // behind the same feature, and a reconnection sends its last event id
-    // in a request's header, held to `http`'s rule of one, a sideways edge
-    // SPEC 2.2 lists: `http` names no crate of its layer but `problem`,
-    // which names none, so no circle can close through it.
-    Component {
-        siblings: &[PROBLEM, "lunarlight-http"],
-        ..core("lunarlight-sse", Layer::Values)
-    },
+    // in a request's header, held to `http`'s rule of one, a rank below
+    // it.
+    at(2, core("lunarlight-sse", Layer::Values)),
     // Versions of four schemes, read and ordered. It names `problem`,
     // behind the same feature, and `glob`, in the layer below, which a
     // bump pattern is matched by.
-    Component {
-        siblings: &[PROBLEM],
-        ..core("lunarlight-version", Layer::Values)
-    },
+    at(1, core("lunarlight-version", Layer::Values)),
     // Cron expressions and quiet hours on a zone's wall clock, over `jiff`
     // and `clock`'s port. It names nothing else but `problem`, behind the
     // same feature.
-    Component {
-        siblings: &[PROBLEM],
-        ..core("lunarlight-schedule", Layer::Values)
-    },
+    at(1, core("lunarlight-schedule", Layer::Values)),
     // What a code generator writes for each language: names, string
     // literals, lines with doc comments, and a client's types from a
     // schema's model. It names `named` and `shown`, in the layer below, for
     // a language found by its name and the characters it escapes, converts
     // its error behind the same feature, and reads the model of `schema`, a
-    // sideways edge SPEC 2.2 lists: `schema` names `json`, `http` and
-    // `problem`, none of which names `codegen`, so no circle can close
-    // through it.
-    Component {
-        siblings: &[PROBLEM, "lunarlight-schema"],
-        ..core("lunarlight-codegen", Layer::Values)
-    },
+    // rank below it.
+    at(3, core("lunarlight-codegen", Layer::Values)),
     // JSON Schema: a document checked against a schema, the schema read
     // into a model of types, and two models compared. It converts its error
     // behind the same feature, reads every document through `json`, and
     // resolves a `$ref` and reads its fragment as `http` resolves a
-    // reference and reads a percent-escape, sideways edges SPEC 2.2 lists:
-    // neither `json` nor `http` names a crate of its layer but `problem`,
-    // which names none, so no circle can close through them.
-    Component {
-        siblings: &[PROBLEM, "lunarlight-json", "lunarlight-http"],
-        ..core("lunarlight-schema", Layer::Values)
-    },
+    // reference and reads a percent-escape, each a rank below it.
+    at(2, core("lunarlight-schema", Layer::Values)),
     // Traces, metrics and logs as OpenTelemetry carries them, each
     // attribute through a redactor it names by a trait of its own, so that
     // `redact`, above it, is one. It converts its errors behind the same
     // feature; an export is a request of `http`'s, sent through its port,
     // and a trace is read from a request's headers and carried on in them;
-    // and it quotes a string and writes a double as `json` does. Those are
-    // sideways edges SPEC 2.2 lists: neither `http` nor `json` names a crate
-    // of its layer but `problem`, which names none, so no circle can close
-    // through them.
-    Component {
-        siblings: &[PROBLEM, "lunarlight-http", "lunarlight-json"],
-        ..core("lunarlight-trace", Layer::Values)
-    },
+    // and it quotes a string and writes a double as `json` does. Both are
+    // a rank below it.
+    at(2, core("lunarlight-trace", Layer::Values)),
     // Signing, verifying and sealing in pure Rust. The libraries it does
     // them with stay out of `crypto`, and out of the list of what a core
     // crate of the layer may name. It needs no runtime and no C compiler,
     // so it builds for both wasm32 targets, beneath every core crate that
-    // names it.
-    Row::new(
-        "lunarlight-crypto-rustcrypto",
-        Layer::Values,
-        Role::Adapter {
-            of: "lunarlight-crypto",
-        },
+    // names it. It stands a rank above `crypto`, which it adapts.
+    at(
+        2,
+        Row::new(
+            "lunarlight-crypto-rustcrypto",
+            Layer::Values,
+            Role::Adapter {
+                of: "lunarlight-crypto",
+            },
+        ),
     ),
     // Signing, verifying and sealing with ring or aws-lc-rs, for a native
     // process, and with ring for a WASI one. AWS-LC builds for no wasm32
     // target, so it is no core crate; wasm.sh builds its `Ring` for both of
     // WASI's targets. What neither library carries out it hands to
-    // `crypto-rustcrypto`, an adapter of its own layer.
-    Component {
-        siblings: &["lunarlight-crypto-rustcrypto"],
-        ..Row::new(
+    // `crypto-rustcrypto`, a rank below it.
+    at(
+        3,
+        Row::new(
             "lunarlight-crypto-native",
             Layer::Values,
             Role::Adapter {
                 of: "lunarlight-crypto",
             },
-        )
-    },
+        ),
+    ),
     // Signing, verifying, sealing and agreeing secrets with the host's
     // WebCrypto, through `js-sys`, `wasm-bindgen` and its futures, and
     // `send_wrapper`'s claim that a promise is awaited on the thread it was
     // made on. What WebCrypto does not carry out it hands to
-    // `crypto-rustcrypto`, an adapter of its own layer.
-    Component {
-        siblings: &["lunarlight-crypto-rustcrypto"],
-        ..Row::new(
+    // `crypto-rustcrypto`, a rank below it.
+    at(
+        3,
+        Row::new(
             "lunarlight-crypto-webcrypto",
             Layer::Values,
             Role::Adapter {
                 of: "lunarlight-crypto",
             },
-        )
-    },
+        ),
+    ),
+    // What Slack's Web API means by the error codes it answers with, which
+    // `gateway` and `chat` both read from a rank above it. It names
+    // nothing.
+    core("lunarlight-slack", Layer::Engines),
     core("lunarlight-redact", Layer::Engines),
     core("lunarlight-webhook", Layer::Engines),
     core("lunarlight-statement", Layer::Engines),
@@ -310,8 +237,10 @@ pub(super) const ROWS: &[Component] = &[
     core("lunarlight-aws", Layer::Engines),
     // A function run under Lambda's runtime API over any `Http`, each HTTP
     // request read as `aws`'s payload. It reaches nothing the workspace
-    // bans, so the bans hold it as they hold a core crate.
+    // bans, so the bans hold it as they hold a core crate. It stands a
+    // rank above `aws`, which it adapts.
     Component {
+        rank: 1,
         bans: Bans::Workspace,
         outside: Some(&["jiff"]),
         ..adapter("lunarlight-aws-lambda", Layer::Engines, "lunarlight-aws")
@@ -338,8 +267,9 @@ pub(super) const ROWS: &[Component] = &[
     // SMTP dialogue that sends and reads bytes it is handed.
     core("lunarlight-mail", Layer::Engines),
     // Discord's Gateway and Slack's Socket Mode as sessions that do no I/O,
-    // over `http`'s request and response and `json`'s reader.
-    core("lunarlight-gateway", Layer::Engines),
+    // over `http`'s request and response and `json`'s reader, with
+    // Slack's error codes read as `slack`, a rank below it, reads them.
+    at(1, core("lunarlight-gateway", Layer::Engines)),
     // GitHub's, GitLab's and Forgejo's REST APIs as requests and answers,
     // over `http`'s request, response and links.
     core("lunarlight-forge", Layer::Engines),
@@ -352,10 +282,16 @@ pub(super) const ROWS: &[Component] = &[
     // bounded reader and `secret`'s keys.
     core("lunarlight-llm", Layer::Engines),
     // `llm`'s port over the models Workers AI runs, through a Worker's
-    // binding.
-    adapter("lunarlight-llm-workers", Layer::Engines, "lunarlight-llm"),
+    // binding. An adapter stands a rank above what it adapts.
+    at(
+        1,
+        adapter("lunarlight-llm-workers", Layer::Engines, "lunarlight-llm"),
+    ),
     // `llm`'s port over the models Spin runs, through its `llm` interface.
-    adapter("lunarlight-llm-spin", Layer::Engines, "lunarlight-llm"),
+    at(
+        1,
+        adapter("lunarlight-llm-spin", Layer::Engines, "lunarlight-llm"),
+    ),
     // Short signed tokens for a purpose, with an expiry, signed and checked
     // through `crypto`'s ports, with a nonce from `rand`, a time from
     // `clock`, and the token held as `secret`'s secret.
@@ -404,37 +340,56 @@ pub(super) const ROWS: &[Component] = &[
     // each address as `url` reads one, and a run carried over `socket`'s
     // WebSocket by `clock`'s time.
     core("lunarlight-browser", Layer::Engines),
+    // ActivityPub's documents, inbox checks and deliveries, over
+    // `signature`'s `cavage`, a rank below it.
+    at(1, core("lunarlight-activitypub", Layer::Engines)),
+    // A post to a chat, written in its vendor's markup through `markdown`'s
+    // chat profiles. It names `oauth`, `webhook` and `slack` of its layer
+    // too, and `gateway`, which is a rank above them, so it stands a rank
+    // above `gateway`.
+    at(2, core("lunarlight-chat", Layer::Engines)),
     core("lunarlight-egress", Layer::Edges),
-    // Its TLS and its resolver are `native`'s, which every native adapter
-    // shares.
-    Component {
-        siblings: &["lunarlight-native"],
-        ..adapter(
+    // An adapter stands a rank above what it adapts. Its TLS and its
+    // resolver are `native`'s, which every native adapter shares, and
+    // which is itself a rank above `egress`.
+    at(
+        2,
+        adapter(
             "lunarlight-egress-reqwest",
             Layer::Edges,
             "lunarlight-egress",
-        )
-    },
+        ),
+    ),
     // Connections held to the policy, over tokio. Its TLS and its resolver
     // are `native`'s, as `egress-reqwest`'s are.
-    Component {
-        siblings: &["lunarlight-native"],
-        ..adapter("lunarlight-egress-tokio", Layer::Edges, "lunarlight-egress")
-    },
-    adapter("lunarlight-egress-fetch", Layer::Edges, "lunarlight-egress"),
-    adapter("lunarlight-egress-spin", Layer::Edges, "lunarlight-egress"),
+    at(
+        2,
+        adapter("lunarlight-egress-tokio", Layer::Edges, "lunarlight-egress"),
+    ),
+    at(
+        1,
+        adapter("lunarlight-egress-fetch", Layer::Edges, "lunarlight-egress"),
+    ),
+    at(
+        1,
+        adapter("lunarlight-egress-spin", Layer::Edges, "lunarlight-egress"),
+    ),
     // Connections held to the policy in a Worker, over its sockets and the
     // WebSocket its `fetch` opens.
-    adapter(
-        "lunarlight-egress-workers",
-        Layer::Edges,
-        "lunarlight-egress",
+    at(
+        1,
+        adapter(
+            "lunarlight-egress-workers",
+            Layer::Edges,
+            "lunarlight-egress",
+        ),
     ),
     // A workspace of its own, `standalone/lunarlight-egress-fastly`:
     // Fastly's library brings second versions of crates the root's lockfile
     // holds one of. It reads a request's URL with `url`, whose `Url` is
     // the one Fastly's library takes.
     Component {
+        rank: 1,
         outside: Some(&["fastly", "url"]),
         ..adapter(
             "lunarlight-egress-fastly",
@@ -446,19 +401,16 @@ pub(super) const ROWS: &[Component] = &[
     // HTTP/2, over tokio, that hands an answer's trailers back, through
     // which `trace` sends what it writes for gRPC. It names no crate it
     // adapts: `trace` sends through the port and is not named. Its TLS is
-    // `native`'s, which every native adapter shares.
-    Component {
-        siblings: &["lunarlight-native"],
-        ..Row::new("lunarlight-trace-grpc", Layer::Edges, Role::Host)
-    },
+    // `native`'s, which every native adapter shares, a rank below it.
+    at(
+        2,
+        Row::new("lunarlight-trace-grpc", Layer::Edges, Role::Host),
+    ),
     // What the native adapters share, so it is written once: the TLS a
     // client speaks and the system resolver. It adapts no one component,
     // and behind its `policy` feature it reads `egress`'s policy and its
-    // resolver is `egress`'s `Resolver`, a sideways edge SPEC 2.2 lists.
-    Component {
-        siblings: &["lunarlight-egress"],
-        ..Row::new("lunarlight-native", Layer::Edges, Role::Host)
-    },
+    // resolver is `egress`'s `Resolver`, a rank below it.
+    at(1, Row::new("lunarlight-native", Layer::Edges, Role::Host)),
     core("lunarlight-pace", Layer::Edges),
     core("lunarlight-store", Layer::Edges),
     // What the backends behind a JavaScript binding share, out of the port
@@ -466,88 +418,107 @@ pub(super) const ROWS: &[Component] = &[
     // nothing the workspace bans, and names `js-sys` and `wasm-bindgen` on
     // wasm32-unknown-unknown alone. Every database behind such a binding is
     // a SQLite, so it holds its statements to what the backends over SQLite
-    // share.
-    Component {
-        siblings: &[STORE_SQLITE_DIALECT],
-        ..Row::new(
+    // share, a rank below it.
+    at(
+        2,
+        Row::new(
             STORE_JS,
             Layer::Edges,
             Role::Adapter {
                 of: "lunarlight-store",
             },
-        )
-    },
+        ),
+    ),
     // What the backends over one database share, out of the port crate so
     // that the ports hold nothing of one database and a store that keeps
-    // neither builds neither. Each reaches nothing the workspace bans.
-    Row::new(
-        STORE_POSTGRES_DIALECT,
-        Layer::Edges,
-        Role::Adapter {
-            of: "lunarlight-store",
-        },
+    // neither builds neither. Each reaches nothing the workspace bans, and
+    // stands a rank above `store` as an adapter does.
+    at(
+        1,
+        Row::new(
+            STORE_POSTGRES_DIALECT,
+            Layer::Edges,
+            Role::Adapter {
+                of: "lunarlight-store",
+            },
+        ),
     ),
-    Row::new(
-        STORE_SQLITE_DIALECT,
-        Layer::Edges,
-        Role::Adapter {
-            of: "lunarlight-store",
-        },
+    at(
+        1,
+        Row::new(
+            STORE_SQLITE_DIALECT,
+            Layer::Edges,
+            Role::Adapter {
+                of: "lunarlight-store",
+            },
+        ),
     ),
     // The three backends behind a JavaScript binding are written with it,
-    // and the two that are a SQLite read its counts as every backend over
-    // SQLite does.
-    Component {
-        siblings: &[STORE_JS, STORE_SQLITE_DIALECT],
-        ..adapter("lunarlight-store-d1", Layer::Edges, "lunarlight-store")
-    },
-    Component {
-        siblings: &[STORE_JS],
-        ..adapter("lunarlight-store-deno-kv", Layer::Edges, "lunarlight-store")
-    },
-    Component {
-        siblings: &[STORE_JS, STORE_SQLITE_DIALECT],
-        ..adapter(
+    // a rank above it, and the two that are a SQLite read its counts as
+    // every backend over SQLite does.
+    at(
+        3,
+        adapter("lunarlight-store-d1", Layer::Edges, "lunarlight-store"),
+    ),
+    at(
+        3,
+        adapter("lunarlight-store-deno-kv", Layer::Edges, "lunarlight-store"),
+    ),
+    at(
+        3,
+        adapter(
             "lunarlight-store-durable-object",
             Layer::Edges,
             "lunarlight-store",
-        )
-    },
-    adapter(
-        "lunarlight-store-dynamodb",
-        Layer::Edges,
-        "lunarlight-store",
+        ),
+    ),
+    at(
+        1,
+        adapter(
+            "lunarlight-store-dynamodb",
+            Layer::Edges,
+            "lunarlight-store",
+        ),
     ),
     // A branch on GitHub, GitLab or Forgejo, written through `forge`'s
     // requests, each file stamped so its compare-and-set holds.
-    adapter("lunarlight-store-forge", Layer::Edges, "lunarlight-store"),
+    at(
+        1,
+        adapter("lunarlight-store-forge", Layer::Edges, "lunarlight-store"),
+    ),
     // Its TLS is `native`'s, which every native adapter shares, and what
-    // the server says is read as every backend over Postgres reads it.
-    Component {
-        siblings: &["lunarlight-native", STORE_POSTGRES_DIALECT],
-        ..adapter(
+    // the server says is read as every backend over Postgres reads it,
+    // each a rank below it.
+    at(
+        2,
+        adapter(
             "lunarlight-store-postgres",
             Layer::Edges,
             "lunarlight-store",
-        )
-    },
+        ),
+    ),
     // Spin gives a component a SQLite and reaches a Postgres server, each
-    // read as the backends over it read it.
-    Component {
-        siblings: &[STORE_POSTGRES_DIALECT, STORE_SQLITE_DIALECT],
-        ..adapter("lunarlight-store-spin", Layer::Edges, "lunarlight-store")
-    },
-    Component {
-        siblings: &[STORE_SQLITE_DIALECT],
-        ..adapter("lunarlight-store-sqlite", Layer::Edges, "lunarlight-store")
-    },
+    // read as the backends over it read it, a rank below it.
+    at(
+        2,
+        adapter("lunarlight-store-spin", Layer::Edges, "lunarlight-store"),
+    ),
+    // What SQLite says is read as every backend over it reads it, a rank
+    // below it.
+    at(
+        2,
+        adapter("lunarlight-store-sqlite", Layer::Edges, "lunarlight-store"),
+    ),
     // A workspace of its own, `standalone/lunarlight-store-fastly-kv`:
     // Fastly's library brings second versions of crates the root's lockfile
     // holds one of.
-    adapter(
-        "lunarlight-store-fastly-kv",
-        Layer::Edges,
-        "lunarlight-store",
+    at(
+        1,
+        adapter(
+            "lunarlight-store-fastly-kv",
+            Layer::Edges,
+            "lunarlight-store",
+        ),
     ),
     // Files below a directory: the port and the rules of its paths, which
     // name `glob` for whether a path stays below its root.
@@ -555,22 +526,28 @@ pub(super) const ROWS: &[Component] = &[
     // The files port over the host's file system, through the directory-handle
     // calls on Unix, with an archive `tar` reads, out of `gzip` where it is
     // packed, unpacked below it.
-    adapter("lunarlight-files-std", Layer::Edges, "lunarlight-files"),
+    at(
+        1,
+        adapter("lunarlight-files-std", Layer::Edges, "lunarlight-files"),
+    ),
     // The files port kept in a bucket of S3's, or of any service that speaks
     // its API, through `aws`'s requests over any client.
-    adapter("lunarlight-files-s3", Layer::Edges, "lunarlight-files"),
+    at(
+        1,
+        adapter("lunarlight-files-s3", Layer::Edges, "lunarlight-files"),
+    ),
     // The files port kept in a Cloudflare R2 bucket, through the binding a
     // Worker has to it.
-    adapter("lunarlight-files-r2", Layer::Edges, "lunarlight-files"),
+    at(
+        1,
+        adapter("lunarlight-files-r2", Layer::Edges, "lunarlight-files"),
+    ),
     // The files port kept on one branch of a repository on a forge, through
     // `forge`'s requests over any client.
-    adapter("lunarlight-files-forge", Layer::Edges, "lunarlight-files"),
-    // ActivityPub's documents, inbox checks and deliveries, over
-    // `signature`'s `cavage`, which is an engine, so it stands above them.
-    core("lunarlight-activitypub", Layer::Edges),
-    // A post to a chat, written in its vendor's markup through `markdown`'s
-    // chat profiles, which is an engine, so it stands above them.
-    core("lunarlight-chat", Layer::Edges),
+    at(
+        1,
+        adapter("lunarlight-files-forge", Layer::Edges, "lunarlight-files"),
+    ),
     // The golden files: a fixture directory is listed and read, an opt-in
     // variable asks for the goldens to be written again, and the tests make
     // their own directories to read. A test's scratch directory is made
@@ -646,11 +623,11 @@ pub(super) const ROWS: &[Component] = &[
         ..core("lunarlight-moth-contract", Layer::MothFeatures)
     },
     // Mail implements the port auth hands its notices to, behind a feature
-    // that is off unless an application sends them by mail: the one edge
-    // between two feature crates, which auth does not return.
+    // that is off unless an application sends them by mail, so it stands a
+    // rank above auth: the one edge between two feature crates.
     Component {
+        rank: 1,
         outside: Some(&[]),
-        siblings: &["lunarlight-moth-auth"],
         ..core("lunarlight-moth-mail", Layer::MothFeatures)
     },
     // Its hosts, the one kind of crate of Moth that names a runtime: each
@@ -728,10 +705,11 @@ pub(super) const ROWS: &[Component] = &[
     // under its reason.
     // Its README says how it is built and loaded, which is written by hand.
     // It reaches every engine through the bridge, a binding of its own
-    // layer, as the wasm module does. Its suite is PHP's, which its one
-    // Rust test starts with the library cargo built, the ban it lifts.
+    // layer and a rank below it, as the wasm module does. Its suite is
+    // PHP's, which its one Rust test starts with the library cargo built,
+    // the ban it lifts.
     Component {
-        siblings: &[BRIDGE],
+        rank: 1,
         unsafe_allowed: true,
         bans: Bans::Lifts(&["std::process::Command"]),
         readme: Readme::ByHand,
@@ -748,7 +726,7 @@ pub(super) const ROWS: &[Component] = &[
     // lends and frees what it gives back, each block under its reason. Its
     // README is its crate doc.
     Component {
-        siblings: &[BRIDGE],
+        rank: 1,
         unsafe_allowed: true,
         ..Row::new("lunarlight-c", Layer::Bindings, Role::Host)
     },
@@ -758,16 +736,16 @@ pub(super) const ROWS: &[Component] = &[
     // which the architecture tests read beside this one. It holds no
     // `unsafe`: PyO3's macros write what they need in their own expansion.
     // Its README is its crate doc.
-    Component {
-        siblings: &[BRIDGE],
-        ..Row::new("lunarlight-python", Layer::Bindings, Role::Host)
-    },
+    at(
+        1,
+        Row::new("lunarlight-python", Layer::Bindings, Role::Host),
+    ),
     // The engines as one WebAssembly module: glue to a JavaScript host,
     // built and run there by its own step rather than as a core crate.
     // Its README is written by hand, as the PHP extension's is. It reaches
     // every engine through the bridge, a binding of its own layer.
     Component {
-        siblings: &[BRIDGE],
+        rank: 1,
         readme: Readme::ByHand,
         ..Row::new("lunarlight-wasm", Layer::Bindings, Role::Host)
     },
