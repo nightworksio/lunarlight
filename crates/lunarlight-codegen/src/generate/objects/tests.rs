@@ -111,3 +111,23 @@ fn only_options_in_place_that_are_each_an_object_of_one_member_are_known_by_it()
     let options = [Type::Nullable(Box::new(named)), other];
     assert_eq!(keyed(&options), Some(vec![None, Some("b")]));
 }
+
+#[test]
+fn each_type_is_written_by_its_own_name_or_one_made_of_its_words() {
+    let text = r#"{"$defs": {
+        "body-setup": {"type": "object", "properties": {"house": {"type": "string"}}},
+        "Panel_of_Mark": {"type": "string"},
+        "BodySetup": {"type": "integer"}
+    }}"#;
+    let model = Schema::read(text).unwrap().model().unwrap();
+    let written: Vec<(String, String)> = names(&model, Language::Python).into_iter().collect();
+    let pair = |name: &str, written: &str| (name.to_owned(), written.to_owned());
+    assert_eq!(
+        written,
+        [
+            pair("BodySetup", "BodySetup"),
+            pair("Panel_of_Mark", "Panel_of_Mark"),
+            pair("body-setup", "BodySetup2"),
+        ]
+    );
+}

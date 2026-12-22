@@ -22,7 +22,7 @@ mod typescript;
 mod width;
 
 pub use collision::{Collided, Collision};
-pub use objects::objects;
+pub use objects::{names, objects};
 pub use open::Opened;
 use plan::{Asked, Plan};
 

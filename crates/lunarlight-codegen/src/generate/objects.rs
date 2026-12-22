@@ -1,5 +1,7 @@
-//! The objects a value of a named type is one of, by the names the types
-//! of a language are written by, for what writes a client beside them.
+//! The names the types of a language are written by, and the objects a
+//! value of a named type is one of, for what writes a client beside them.
+
+use std::collections::BTreeMap;
 
 use lunarlight_schema::{Model, Shape, Type};
 
@@ -38,6 +40,36 @@ pub fn objects(model: &Model, language: Language, name: &str) -> Option<Vec<Stri
     let mut seen = Vec::new();
     reach(model, &plan, name, &mut seen, &mut found)?;
     Some(found)
+}
+
+/// The name `language` writes each of the model's types by, by its name in
+/// the model: as it is where every language writes a type by it, and
+/// otherwise made of its words, with a number after it where another type
+/// has it, as the generator writes them.
+///
+/// A client's function takes and answers a value of a type by the name
+/// its language writes, and the contract by the name it was given.
+///
+/// ```
+/// use lunarlight_codegen::{Language, names};
+/// use lunarlight_schema::Schema;
+///
+/// let schema = Schema::read(r##"{"$defs": {
+///     "body-setup-answer": {"type": "object"},
+///     "PanelArray_of_Downloader": {"type": "object"}
+/// }}"##)?;
+/// let names = names(&schema.model()?, Language::Rust);
+/// assert_eq!(names["body-setup-answer"], "BodySetupAnswer");
+/// assert_eq!(names["PanelArray_of_Downloader"], "PanelArray_of_Downloader");
+/// # Ok::<(), lunarlight_schema::Error>(())
+/// ```
+#[must_use]
+pub fn names(model: &Model, language: Language) -> BTreeMap<String, String> {
+    let plan = Plan::new(model, language, "", Asked::default());
+    plan.named
+        .into_iter()
+        .map(|(name, item)| (name, item.name))
+        .collect()
 }
 
 /// Adds to `found` each object a value of the type `name` is one of, but

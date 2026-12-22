@@ -383,18 +383,25 @@ others are in [L1 values](l1.md).
   layer below. The TypeScript package answers `vectors/codegen/`.
 - `Generator` writes the types of a client from `schema`'s model, a sideways
   edge SPEC 2.2 lists: a file for each type, in the order of their paths,
-  each opening with a comment that says it is generated. A named type keeps
-  its name; the document's type takes the root's name (`Root` by default),
-  and a type written in place takes one made from where it is (`PetOwner`,
-  `PetTagsItem`, `ShapeCircle`). `mod.rs` and `index.ts` are no type's
-  file, and every other name the generator keeps for itself starts with `_`
-  and a letter, which no name made from words does.
+  each opening with a comment that says it is generated. The document's
+  type takes the root's name (`Root` by default), and a type written in
+  place takes one made from where it is (`PetOwner`, `PetTagsItem`,
+  `ShapeCircle`). `mod.rs` and `index.ts` are no type's file, and every
+  other name the generator keeps for itself starts with `_` and a letter,
+  which no name made from words does.
+- A named type keeps its name where every language writes a type by it, a
+  capital and then letters, digits and `_` (`PanelArray_of_Downloader`),
+  and takes one made of its words otherwise (`body-setup-answer` makes
+  `BodySetupAnswer`); a word a language keeps is spelled as any is. Rust is
+  told that a `_` within such a name is meant, so it does not warn of it.
 - An untagged union whose options written in place are each an object of
   one member that is always there, no two of one member, as serde writes an
   enum tagged by its variants' names, names each of those after its member
   (`Answer` and `indexer-protocol` make `AnswerIndexerProtocol`), by the
   casing the vectors of `casing/` hold. Any other union names an option by
   its place (`AnswerOption2`).
+- `names` (Rust alone, for a writer of clients) answers the name a
+  language writes each named type by.
 - `objects` (Rust alone, for a writer of clients) answers the name a
   language writes each object a value of a named type is one of by: itself
   where it is a struct or a tagged union, and of a union each option, named

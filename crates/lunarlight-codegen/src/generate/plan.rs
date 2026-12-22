@@ -2,7 +2,10 @@
 //!
 //! Every type that is written gets a name of its own here, which the files
 //! of each language then refer to it by: every named type of the model,
-//! under its name; the type of the document, under the root's name, where
+//! under its name, as it is where every language writes a type by it, a
+//! capital and then letters, digits and `_` (`PanelArray_of_Downloader`),
+//! and otherwise made of its words (`body-setup-answer` makes
+//! `BodySetupAnswer`); the type of the document, under the root's name, where
 //! the model gives it none; and every type written in place, under a name
 //! made from where it is. A struct a field holds in place is named by its
 //! type and the field (`Pet` and `owner` make `PetOwner`), an item of a
@@ -13,8 +16,9 @@
 //! `Value`. A union whose options written in place are each an object of
 //! one member that is always there, no two of one member, as serde writes
 //! an enum tagged by its variants' names, names each of those by its member
-//! instead (`Answer` and `indexer-protocol` make `AnswerIndexerProtocol`). A closed set of strings is a type of its own too, and so is
-//! each variant of a tagged union, as a struct of its fields.
+//! instead (`Answer` and `indexer-protocol` make `AnswerIndexerProtocol`).
+//! A closed set of strings is a type of its own too, and so is each variant
+//! of a tagged union, as a struct of its fields.
 //!
 //! A name is unique among the types, in any case, and so is the file each
 //! is written to: one that is taken is a [`Collision`], and takes the first
@@ -314,6 +318,16 @@ impl Plan {
     }
 }
 
+/// Whether `name`, a type's name in the model, is one every language writes
+/// a type by as it is: a capital, then letters, digits and `_`. A word a
+/// language keeps for itself is spelled as any type's name is (`List_` in
+/// PHP), and is the same word made of its words.
+fn kept(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    bytes.next().is_some_and(|first| first.is_ascii_uppercase())
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+}
+
 /// The stem of the file each language writes for itself, which no type's
 /// file may have.
 const fn reserved_stem(language: Language) -> Option<&'static str> {
@@ -350,7 +364,7 @@ impl<'m> Planner<'m> {
         if let Some(known) = self.named.get(name) {
             return known.clone();
         }
-        let item = self.take(name, doc);
+        let item = self.taken(name, doc, kept(name));
         self.named.insert(name.to_owned(), item.clone());
         item
     }
@@ -413,7 +427,13 @@ impl<'m> Planner<'m> {
     /// A new item named after `text`, with `doc`, which is any value until
     /// it is read.
     fn take(&mut self, text: &str, doc: Option<String>) -> Reference {
-        let (name, stem) = self.free(text);
+        self.taken(text, doc, false)
+    }
+
+    /// A new item named after `text`, as it is where `kept`, with `doc`,
+    /// which is any value until it is read.
+    fn taken(&mut self, text: &str, doc: Option<String>, kept: bool) -> Reference {
+        let (name, stem) = self.free(text, kept);
         self.names
             .push((name.to_ascii_lowercase(), text.to_owned()));
         let id = self.items.len();
@@ -432,8 +452,9 @@ impl<'m> Planner<'m> {
     /// text with no letter, or one whose first word starts with a digit, is
     /// named as a type, so that no name starts with the `_` a digit is
     /// given: that name would be its file's stem too, and a Rust module or
-    /// a Python field of the same name would hide it.
-    fn free(&mut self, text: &str) -> (String, String) {
+    /// a Python field of the same name would hide it. A text `kept` is the
+    /// name itself, and its number is written after it.
+    fn free(&mut self, text: &str, kept: bool) -> (String, String) {
         let first = text.bytes().find(u8::is_ascii_alphanumeric);
         let lettered = if first.is_some_and(|byte| byte.is_ascii_alphabetic()) {
             text.to_owned()
@@ -441,8 +462,14 @@ impl<'m> Planner<'m> {
             format!("type {text}")
         };
         // Every text named here holds a letter, so each has a word.
-        let named = |text: &str| {
-            let mut name = self.language.spelled(&Casing::Pascal.of(text), Place::Type);
+        let named = |number: Option<usize>| {
+            let cased = match number {
+                Some(number) if kept => format!("{text}{number}"),
+                Some(number) => Casing::Pascal.of(&format!("{lettered} {number}")),
+                None if kept => text.to_owned(),
+                None => Casing::Pascal.of(&lettered),
+            };
+            let mut name = self.language.spelled(&cased, Place::Type);
             if self.shapes {
                 name = shapes::unreserved(name);
             }
@@ -461,7 +488,7 @@ impl<'m> Planner<'m> {
             let (_, text) = before.find(|(other, _)| *other == name)?;
             Some(Some(text.clone()))
         };
-        let first = named(&lettered);
+        let first = named(None);
         let Some(before) = taken(&first) else {
             return first;
         };
@@ -469,7 +496,7 @@ impl<'m> Planner<'m> {
         // the language's own file among them, one is free.
         let free = (2_usize..)
             .take(self.names.len().saturating_add(2))
-            .map(|number| named(&format!("{lettered} {number}")))
+            .map(|number| named(Some(number)))
             .find(|next| taken(next).is_none());
         let collision = Collision::new(first.0.clone(), None, before, text.to_owned());
         self.collisions.push(collision);

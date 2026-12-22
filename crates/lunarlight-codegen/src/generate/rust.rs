@@ -236,6 +236,11 @@ impl Rust<'_> {
         if let Some(doc) = &item.doc {
             writer.doc(&prose(doc));
         }
+        // A name the schema gives keeps a `_` it is written with, which Rust
+        // takes in a type's name and warns of.
+        if item.name.trim_matches('_').contains('_') {
+            writer.line("#[allow(non_camel_case_types)]");
+        }
         let mut some = false;
         match &item.body {
             Body::Struct(fields) | Body::Variant { fields, .. } => {
