@@ -7,7 +7,7 @@ use lunarlight_codegen::{Casing, Generator, Language, Opened, Place, Quote, Styl
 
 use crate::contract::Contract;
 use crate::error::{Error, Kind};
-use crate::operation::{Operation, Piece, Refusal, pieces};
+use crate::operation::{Form, Operation, Piece, Refusal, pieces};
 
 mod php;
 mod python;
@@ -289,6 +289,8 @@ struct Answered<'c> {
     /// The type, by its name in the contract and the name the language
     /// writes it by, where it answers with a body.
     answer: Option<(&'c str, String)>,
+    /// How it answers with its body.
+    form: Form,
 }
 
 impl<'c> Call<'c> {
@@ -335,6 +337,7 @@ impl<'c> Call<'c> {
                         .answer
                         .as_ref()
                         .map(|name| (name.as_str(), written(name))),
+                    form: success.form,
                 })
                 .collect(),
             guarded: guarded && !operation.public,
@@ -349,6 +352,15 @@ impl<'c> Call<'c> {
             [one] => Some(one),
             _ => None,
         }
+    }
+
+    /// The type of each event's data, by its name in the contract and the
+    /// name the language writes it by, where it answers with a stream of
+    /// events, which a client hands over unread.
+    fn events(&self) -> Option<&(&'c str, String)> {
+        self.single()
+            .filter(|single| single.form == Form::Events)
+            .and_then(|single| single.answer.as_ref())
     }
 
     /// Whether it answers with a body on any status.

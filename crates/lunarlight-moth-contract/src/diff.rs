@@ -71,6 +71,9 @@ pub enum Change {
     AnswerRemoved,
     /// An operation answers with a body of another type.
     AnswerRetyped,
+    /// An operation answers with its body in another form: JSON read
+    /// whole, or a stream of events.
+    FormChanged,
     /// An operation of one success answers another status on it.
     StatusChanged,
     /// An operation of several successes, or of one where it had several,
@@ -137,6 +140,7 @@ impl Change {
             Self::AnswerAdded => "answer_added",
             Self::AnswerRemoved => "answer_removed",
             Self::AnswerRetyped => "answer_retyped",
+            Self::FormChanged => "form_changed",
             Self::StatusChanged => "status_changed",
             Self::StatusAdded => "status_added",
             Self::StatusRemoved => "status_removed",
@@ -357,7 +361,7 @@ fn operation(
         if one.status != other.status {
             push(answer.clone(), Change::StatusChanged, false);
         }
-        answered(answer, one.answer(), other.answer(), push);
+        answered(answer, one, other, push);
     } else {
         let statuses: BTreeSet<u16> = was
             .successes
@@ -368,7 +372,7 @@ fn operation(
         for status in statuses {
             let answer = format!("{at} answer {status}");
             match (on(was, status), on(now, status)) {
-                (Some(one), Some(other)) => answered(answer, one.answer(), other.answer(), push),
+                (Some(one), Some(other)) => answered(answer, one, other, push),
                 (Some(_), None) => push(answer, Change::StatusRemoved, false),
                 // Each status is one of either's, so it is the other's here.
                 _ => push(answer, Change::StatusAdded, true),
@@ -444,17 +448,21 @@ fn on(operation: &Operation, status: u16) -> Option<&Success> {
 }
 
 /// The change at `at` of an answer on one status, from `was` to `now`.
-fn answered(
-    at: String,
-    was: Option<&str>,
-    now: Option<&str>,
-    push: &mut impl FnMut(String, Change, bool),
-) {
-    match (was, now) {
+/// A client reads a body in the form it was written for, so one answered
+/// in another breaks it.
+fn answered(at: String, was: &Success, now: &Success, push: &mut impl FnMut(String, Change, bool)) {
+    match (was.answer(), now.answer()) {
         (None, Some(_)) => push(at, Change::AnswerAdded, false),
         (Some(_), None) => push(at, Change::AnswerRemoved, true),
-        (Some(one), Some(other)) if one != other => push(at, Change::AnswerRetyped, true),
-        _ => {}
+        (Some(one), Some(other)) => {
+            if was.form != now.form {
+                push(at.clone(), Change::FormChanged, true);
+            }
+            if one != other {
+                push(at, Change::AnswerRetyped, true);
+            }
+        }
+        (None, None) => {}
     }
 }
 

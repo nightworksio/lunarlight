@@ -133,4 +133,27 @@ for (const body of ['{"title":"Not Found"}', '', '[]', 'null', '{"errors":[],"er
   assert.equal(new ClientError(422, body).invalid(), undefined, body);
 }
 
+answers.push([200, 'data: {"text": "a"}\n\n'], [410, '{"code": "NOTE_GONE"}'], [404, ""]);
+const events = await client.followNote("n 1");
+assert.equal(events.opened.status, 200);
+assert.ok(events.opened.headers instanceof Headers);
+assert.equal(await new Response(events.opened.body).text(), 'data: {"text": "a"}\n\n');
+assert.deepEqual(sent.at(-1).slice(0, 3), [
+  "GET",
+  "https://service.test/notes/n%201/events",
+  { accept: "text/event-stream", "x-token": "s3cret" },
+]);
+assert.deepEqual(events.read('{"text": "a"}'), { text: "a" });
+assert.throws(
+  () => events.read('{"text": 3}'),
+  (error) => error instanceof ClientError && error.message === "the event is not of its type",
+);
+for (const [status, refusal] of [[410, "NOTE_GONE"], [404, undefined]]) {
+  await assert.rejects(client.followNote("n"), (error) => {
+    assert.ok(error instanceof ClientError);
+    assert.deepEqual([error.status, error.refusal], [status, refusal]);
+    return true;
+  });
+}
+
 console.log("it conforms");

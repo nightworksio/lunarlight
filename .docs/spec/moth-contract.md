@@ -60,6 +60,12 @@ its model. It holds to these rules:
   operation names from any other error by the problem's `code`, and
   takes any other as before. One code keeps one status across the
   contract, and `diff` holds none of these changes to break a client.
+- An operation may answer with a stream of server-sent events, each
+  one's data JSON of a type, as its one success. OpenAPI writes it as
+  `text/event-stream` whose schema is the event's type. Each client hands
+  the stream over unread through a transport that streams, typed by its
+  events, and `diff` holds a body answered in another form to break a
+  client.
 - Two names whose words, each in lower case, join to one text are one
   name, as camel case and PHP's methods read them.
 - A route's parameters keep one set of names across its operations, as
@@ -68,11 +74,13 @@ its model. It holds to these rules:
   with `204` or `205`, which carry none.
 
 The contract is written as an OpenAPI 3.1 document of paths, JSON bodies,
-each status of success, each status of a problem an operation names
-with its codes, an RFC 9457 problem as every other answer, the
-credential as its one scheme of security, and the types as its
-components. It reads back the documents it writes, so
-the contract released is kept as that file.
+each status of success (`text/event-stream` for a stream of events),
+each status of a problem an operation names with its codes, an RFC 9457
+problem as every other answer, the credential as its one scheme of
+security, and the types as its components.
+
+It reads back the documents it writes, so the contract released is kept
+as that file.
 
 `Valid` is the extractor that checks: it reads a body as `Json` does,
 holds it to its type's schema with every type the schema uses, and
