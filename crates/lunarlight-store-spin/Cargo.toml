@@ -15,9 +15,10 @@ name = "store_spin_component"
 crate-type = ["cdylib"]
 
 [dependencies]
-base16ct.workspace = true
 # The timeouts a Postgres address is given, held to what Postgres holds.
 lunarlight-clock.workspace = true
+# A versionstamp, written in lower-case hexadecimal.
+lunarlight-encoding.workspace = true
 # Percent-coding, which reads and writes a Postgres address's query as the
 # host does.
 lunarlight-http.workspace = true

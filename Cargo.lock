@@ -3445,8 +3445,8 @@ dependencies = [
 name = "lunarlight-store-spin"
 version = "0.0.0"
 dependencies = [
- "base16ct",
  "lunarlight-clock",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-rand",
  "lunarlight-secret",

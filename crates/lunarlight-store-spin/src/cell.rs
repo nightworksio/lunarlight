@@ -28,7 +28,7 @@ pub(crate) fn read(cell: &[u8]) -> Result<Option<Stamp>, StoreError> {
 
 /// The versionstamp that was drawn as `stamp`.
 pub(crate) fn versionstamp(stamp: Stamp) -> Versionstamp {
-    Versionstamp(base16ct::lower::encode_string(&stamp))
+    Versionstamp(lunarlight_encoding::encode_hex(&stamp))
 }
 
 /// The name of the row that holds the value at `stamp` of the key whose cell is
