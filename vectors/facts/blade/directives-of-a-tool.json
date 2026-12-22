@@ -1,0 +1,42 @@
+{
+  "component": "facts",
+  "case": "blade/directives-of-a-tool",
+  "input": {
+    "language": "blade",
+    "source": "{{-- lint-ignore-next-line --}}\n<p>{{ f() }}</p> {{-- lint-enable --}}\n<!-- lint-ignore -->",
+    "tool": "lint"
+  },
+  "expect": {
+    "ok": {
+      "directives": [
+        {
+          "comment": 0,
+          "covers": {
+            "lines": [
+              2,
+              2
+            ]
+          },
+          "form": "ignore_next_line",
+          "on": {
+            "calls": 0
+          }
+        },
+        {
+          "comment": 1,
+          "covers": {
+            "nothing": "unmatched"
+          },
+          "form": "enable"
+        },
+        {
+          "comment": 2,
+          "covers": {
+            "nothing": "past_the_end"
+          },
+          "form": "ignore"
+        }
+      ]
+    }
+  }
+}
