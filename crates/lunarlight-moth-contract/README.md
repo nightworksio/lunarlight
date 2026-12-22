@@ -123,6 +123,12 @@ client in Rust is compiled and run in them too, and the clients in
 Python, PHP and TypeScript are compiled and run by their own programs
 in tests that are asked for, as `just contract-clients` asks.
 
+The client in Rust they compile, under `tests/clients/rust/`, is
+generated and never written by hand. A test of its own holds it to the
+generator, and writes it anew where testkit's switch asks:
+`LUNARLIGHT_REFRESH_GOLDEN=1 cargo test -p lunarlight-moth-contract
+--test clients_written`.
+
 ```rust
 use lunarlight_moth::App;
 use lunarlight_moth_contract::{AppContract, Client, Contract, Language, Operation, Typed, diff};
