@@ -80,7 +80,18 @@ it `web-v<version>`.
 
 `bindings/wasm/web-publish.sh` publishes such a tag's package, its bytes
 as the tag holds them, to GitHub Packages at that exact version
-(`web-publish.yml` runs it with an attestation of the tarball). It is
+(`web-publish.yml` runs it with an attestation of the tarball, from main
+alone, of a tag and a commit signed by a key `.github/allowed_signers`
+names). It is
 installed with the scope's registry set:
 `@nightworksio:registry=https://npm.pkg.github.com`, and a token that may
 read the packages of nightworksio in `NODE_AUTH_TOKEN`.
+
+The tarball's attestation is checked against the workflow that made it,
+as main has it:
+
+```sh
+gh attestation verify <tarball> --repo nightworksio/lunarlight \
+  --signer-workflow nightworksio/lunarlight/.github/workflows/web-publish.yml \
+  --source-ref refs/heads/main
+```
