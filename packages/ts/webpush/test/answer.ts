@@ -3,7 +3,8 @@
 // checked by the key's public half and not compared, and a token whose signature does not hold is
 // answered as one whose header is `unverified`.
 
-import { base64, fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import {
     Compact,
