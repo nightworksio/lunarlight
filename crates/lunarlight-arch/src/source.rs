@@ -69,6 +69,10 @@ pub enum Rule {
     /// secret rather than through `http`'s `Credential`, held by
     /// [`crate::shape`].
     Carried,
+    /// A public error or answer that names the wait a service asked for
+    /// other than `retry_after`, or answers what it said as a text and not
+    /// a `Quoted`, held by [`crate::shape`].
+    Answered,
 }
 
 /// One place a source breaks a rule.
