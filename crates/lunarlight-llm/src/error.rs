@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{Answered, Credential, HttpError, TooLong, UnansweredKind};
+use lunarlight_http::{Credential, HttpError, ServiceAnswer, TooLong, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 use crate::Limits;
@@ -196,7 +196,7 @@ pub struct Error {
     /// What the provider answered, or why nothing did: the status, the
     /// wait, what was said, the limit an answer too long was read within
     /// and the client's account, as every client of a service holds them.
-    answered: Answered,
+    answered: ServiceAnswer,
     place: Option<Box<Place>>,
     stopped: Option<Box<Stopped>>,
 }
@@ -225,7 +225,7 @@ impl Error {
     pub const fn new(kind: Kind) -> Self {
         Self {
             kind,
-            answered: Answered::NONE,
+            answered: ServiceAnswer::NONE,
             place: None,
             stopped: None,
         }
@@ -243,7 +243,7 @@ impl Error {
     /// An error of `kind`, the provider having answered `status`.
     pub(crate) fn answered(kind: Kind, status: u16) -> Self {
         Self {
-            answered: Answered::of(status),
+            answered: ServiceAnswer::of(status),
             ..Self::new(kind)
         }
     }
@@ -290,7 +290,7 @@ impl Error {
     pub fn unanswered(error: HttpError) -> Self {
         let kind = Kind::Unanswered(error.unanswered());
         Self {
-            answered: Answered::unanswered(error),
+            answered: ServiceAnswer::unanswered(error),
             ..Self::new(kind)
         }
     }
