@@ -114,6 +114,10 @@ P9.96 and P9.100. Before P10.18: P9.97.
       sessions ended by a reset and a change, and a port the
       application sends through, with one that records for a test. A
       mailer is a part of its own, later.
+- [ ] **P10.32 Policies.** (S) `moth-auth`: a `Policy` of who may do
+      what to which thing, an `Allowed` argument a handler asks it by,
+      a thing denied answered `403` and a thing hidden `404` as one
+      that is not there, and a rule a test asks with no host.
 - [ ] **P10.19 Workflows.** (L) `moth-workflow`: steps that survive a
       restart, over the store's lease (P9.97) and over Cloudflare's
       Workflows.

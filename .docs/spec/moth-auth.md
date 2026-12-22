@@ -123,6 +123,19 @@ it, names for the log.
   whether it went changes no answer. An address is held to three such
   mails at once and one more every ten minutes unless the application
   says.
+- **Policies.** A policy is one ability of the application's, named
+  for its log, and the rule of who has it: a function of who asks and
+  of the thing, which waits for nothing. It rules a thing allowed,
+  denied or hidden. A handler takes a policy as an argument, which
+  reads who asks from the session or the bearer token admitted beside
+  the request and is refused as that is where there is none, and asks
+  it of the thing it found. A thing denied is `forbidden`, `403`, its
+  ability named in the log alone. A thing hidden is `not_found`, `404`,
+  as a thing a lookup did not find is: the two are one refusal, with
+  one sentence and no cause, so neither the answer nor a problem's
+  detail says which it was. What a policy rules of the subject alone is
+  ruled as the argument is taken, before anything is looked up, and one
+  it allows so is asked nothing of the thing.
 - **Sign-in at a provider.** A sign-in draws a state, a PKCE verifier,
   whose `S256` challenge is sent, and, for `OpenID` Connect, a nonce, and
   keeps them in the store, never in the browser, under a random token

@@ -227,10 +227,11 @@ on for each part below):
   limit otherwise, so that a host and the application read the
   announcement alike. A `Json` body is held to `json`'s bounds as well,
   which the application sets beside it.
-- **Auth.** Bearer tokens checked by `token`; sign-in by OAuth and OpenID
-  Connect through `oauth` and `webhook`'s ID tokens; passkeys through
-  `webauthn`; sessions in a cookie of `http`'s, with a CSRF check on every
-  request that changes something.
+- **Auth.** Bearer tokens checked by `token`; sign-in by a password
+  hashed by `crypto`, by OAuth and OpenID Connect through `oauth` and
+  `webhook`'s ID tokens, and by passkeys through `webauthn`; sessions in
+  a cookie of `http`'s, with a CSRF check on every request that changes
+  something; and policies of who may do what.
 - **Guards.** Each is off until the application declares it, as each
   needs what only the application knows, and each holds a request before
   any route sees it, as the section below says.
