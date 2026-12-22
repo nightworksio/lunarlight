@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/move-branch-with-a-name-of-dots",
+  "input": {
+    "forge": "github",
+    "call": {
+      "move_branch": {
+        "name": "a/../main",
+        "to": "0123456789abcdef0123456789abcdef01234567"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-delete-branch",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "delete_branch": "feature/x"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "DELETE",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/branches/feature%2Fx",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

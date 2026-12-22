@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/delete-branch-with-a-name-of-dots",
+  "input": {
+    "forge": "github",
+    "call": {
+      "delete_branch": "a/../main"
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

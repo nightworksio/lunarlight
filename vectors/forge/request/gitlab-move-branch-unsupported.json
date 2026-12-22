@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-move-branch-unsupported",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "move_branch": {
+        "name": "state",
+        "to": "0123456789abcdef0123456789abcdef01234567"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

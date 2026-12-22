@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "answer/github-delete-branch-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "delete_branch": "state"
+    },
+    "status": 422,
+    "headers": [],
+    "body": "{\"message\": \"Reference does not exist\"}"
+  },
+  "expect": {
+    "error": "answered",
+    "said": "Reference does not exist"
+  }
+}

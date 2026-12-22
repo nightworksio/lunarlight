@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-branch-deleted",
+  "input": {
+    "forge": "github",
+    "call": {
+      "delete_branch": "state"
+    },
+    "status": 204,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "ok": null
+  }
+}

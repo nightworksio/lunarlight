@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-delete-branch-not-there",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "delete_branch": "state"
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"404 Branch Not Found\"}"
+  },
+  "expect": {
+    "error": "missing",
+    "said": "404 Branch Not Found"
+  }
+}

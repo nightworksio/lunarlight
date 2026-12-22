@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-delete-branch",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "delete_branch": "feature/x"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "DELETE",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/branches/feature%2Fx",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

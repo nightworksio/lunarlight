@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/move-branch-to-a-short-sha",
+  "input": {
+    "forge": "github",
+    "call": {
+      "move_branch": {
+        "name": "state",
+        "to": "0123456"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

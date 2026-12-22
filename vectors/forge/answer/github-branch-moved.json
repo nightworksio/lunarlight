@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "answer/github-branch-moved",
+  "input": {
+    "forge": "github",
+    "call": {
+      "move_branch": {
+        "name": "state",
+        "to": "0123456789abcdef0123456789abcdef01234567",
+        "force": true
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"ref\": \"refs/heads/state\", \"object\": {\"sha\": \"0123456789abcdef0123456789abcdef01234567\", \"type\": \"commit\"}}"
+  },
+  "expect": {
+    "ok": {
+      "name": "state",
+      "sha": "0123456789abcdef0123456789abcdef01234567",
+      "protected": false
+    }
+  }
+}
