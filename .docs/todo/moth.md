@@ -131,8 +131,9 @@ P9.96 and P9.100. Before P10.18: P9.97.
       `multipart/form-data` (RFC 7578), bounded and with vectors, a fuzz
       target and the PHP and TypeScript twins; a `Redirect` that leads to
       a path of the application's own or to a listed origin alone; and a
-      `File` with its type, its name as RFC 8187 writes it, `nosniff`
-      and one range through `http`'s `range`.
+      `File` with its type, its name as RFC 8187 writes it, `nosniff`,
+      its `ETag` and `Last-Modified`, the conditions of RFC 9110 a
+      request asks of them, and one range through `http`'s `range`.
 
 ## Adoption
 

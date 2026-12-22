@@ -133,12 +133,23 @@ the redirect is made, as `redirect` (400), so none is sent.
 
 A `File` answers bytes with their media type, their length and
 `X-Content-Type-Options: nosniff`, and its name as RFC 6266 writes one:
-a `filename*` as RFC 8187 encodes it beside a `filename` of ASCII. One
-that cannot be made is refused as `file` (500).
+a `filename*` as RFC 8187 encodes it beside a `filename` of ASCII. It
+says its version by an `ETag`, strong or weak, and a `Last-Modified`.
+One that cannot be made is refused as `file` (500).
 
-A handler that takes `Ranged` answers one range of a `GET` through
-`http`'s `range`, `206` or `416`. Several ranges, one that cannot be
-read and a request with an `If-Range` are answered the whole.
+A handler that takes `FileAsked` answers what a `GET` or a `HEAD` asks
+of a file, in the order RFC 9110, section 13.2.2 gives:
+
+- a `412` to an `If-Match` or an `If-Unmodified-Since` that is for
+  another version;
+- then a `304` to an `If-None-Match` or an `If-Modified-Since` of the
+  version the file is, with its `ETag`, or its `Last-Modified` where it
+  has no tag.
+
+The same answers one range of a `GET` through `http`'s `range`, `206` or
+`416`. Several ranges, one that cannot be read and an `If-Range` that
+does not name the file are answered the whole: it names the file by its
+strong tag, or by the very second it was last changed at.
 
 ## On every host
 

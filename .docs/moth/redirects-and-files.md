@@ -68,9 +68,9 @@ upload as a page:
 <!-- from: crates/lunarlight-moth/src/file.rs -->
 
 ```rust
-async fn report(ranged: Ranged) -> Result<File, FileError> {
+async fn report(asked: FileAsked) -> Result<File, FileError> {
     let file = File::new(b"0123456789".to_vec()).media("text/plain")?;
-    Ok(file.attachment("r\u{e9}sum\u{e9}.txt")?.ranged(ranged))
+    Ok(file.attachment("r\u{e9}sum\u{e9}.txt")?.etag("\"v7\"")?.asked(asked))
 }
 
 let app = App::new(()).get("/report", report)?;
@@ -81,6 +81,7 @@ let Poll::Ready(response) = lunarlight_port::poll_once(app.answer(request)) else
 assert_eq!(response.status(), 206);
 assert_eq!(response.body(), b"234");
 assert_eq!(response.headers()["content-range"], "bytes 2-4/10");
+assert_eq!(response.headers()["etag"], "\"v7\"");
 assert_eq!(
     response.headers()["content-disposition"],
     "attachment; filename=\"r_sum_.txt\"; filename*=UTF-8''r%C3%A9sum%C3%A9.txt"
@@ -95,21 +96,47 @@ assert_eq!(
   it, and a `filename` of ASCII for a client that reads no other.
 - A name is one segment of a path, or the file is not named.
 
+### Its version
+
+`etag` gives the file an entity tag, `"v7"` or the weak `W/"v7"`, and
+`modified` the time it was last changed. It answers them as `ETag` and
+`Last-Modified`.
+
+A handler that takes `FileAsked` and hands it to `File::asked` answers
+what a `GET` or a `HEAD` asks of them, the first of these that holds:
+
+| The request | The answer |
+|---|---|
+| an `If-Match`, no strong tag of which is the file's | `412` |
+| no `If-Match`, an `If-Unmodified-Since` before its last change | `412` |
+| an `If-None-Match`, a tag of which is the file's | `304` |
+| no `If-None-Match`, an `If-Modified-Since` at or after its last change | `304` |
+| anything else | the file |
+
+- A `304` has no body. It carries the `ETag`, or the `Last-Modified` of
+  a file that has no tag.
+- A `*` names any version, so it holds for every file.
+- A condition that cannot be read is passed over.
+- A request of another method is not weighed: a handler that changes
+  something weighs its own conditions.
+
 ### One range of it
 
-A handler that takes `Ranged` and hands it to `File::ranged` answers a
-`GET` for one range:
+The same `FileAsked` answers a `GET` for one range:
 
 | The request | The answer |
 |---|---|
 | one range within the file | `206`, the part, a `Content-Range` |
 | one range past its end | `416`, `Content-Range: bytes */length` |
 | no range, several, or one that cannot be read | `200`, the whole |
-| an `If-Range` | `200`, the whole |
+| an `If-Range` that does not name the file | `200`, the whole |
 | any method but `GET` | `200`, the whole |
 
-A file carries no validator an `If-Range` could be compared with, so
-such a request is answered the whole, as RFC 9110 has it. The bytes are
-held whole in memory: a response has its whole body, on every host.
+An `If-Range` names the file by a strong tag that is the file's, or by
+the very second it was last changed at. A weak tag names no bytes, so
+it never does.
+
+The bytes are held whole in memory: a response has its whole body, on
+every host.
 
 The specification is [moth-requests.md](../spec/moth-requests.md#redirects-and-files).
