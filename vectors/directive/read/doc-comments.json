@@ -1,0 +1,30 @@
+{
+  "component": "directive",
+  "case": "read/doc-comments",
+  "input": {
+    "tool": "phpstan",
+    "texts": [
+      "*\n * Reads it.\n * @phpstan-ignore-next-line argument.type\n * phpstan-disable\n ",
+      "* @phpstan-ignore return.type (it is checked) "
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "form": "ignore-next-line",
+        "rules": [
+          "argument.type"
+        ]
+      },
+      {
+        "form": "ignore",
+        "rules": [
+          "return.type",
+          "(it",
+          "is",
+          "checked)"
+        ]
+      }
+    ]
+  }
+}
