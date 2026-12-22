@@ -69,3 +69,4 @@
 "\xc3\xa9"
 "a: 1\x0aa: 2\x0a"
 "a: &a [x, x]\x0ab: [*a, *a]\x0a"
+"\x0d  <: |\x0a"
