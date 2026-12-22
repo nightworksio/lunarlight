@@ -19,7 +19,9 @@
 //!   `code` is one of theirs, `422` where its body is checked, a problem
 //!   that names each place the body is off its type in `errors`, and
 //!   `default`, an RFC 9457 problem of `application/problem+json`, which
-//!   Moth answers every error with;
+//!   Moth answers every error with. A body or an answer of
+//!   `application/json` names its type by a `$ref`, and one that is a list
+//!   is an `array` whose `items` name it;
 //! - `components.schemas`: each type under its name, its schema as it was
 //!   written, but each `$ref` to `#/$defs/Name` made one to
 //!   `#/components/schemas/Name`; and `components.securitySchemes`, the
@@ -44,7 +46,7 @@ use crate::carrier::Carrier;
 use crate::contract::{Contract, DEFS};
 use crate::error::{Error, Kind};
 use crate::moved::{moved, tree};
-use crate::operation::{Form, Held, Method, Operation, Query};
+use crate::operation::{Carried, Form, Held, Method, Operation, Query, Success};
 use crate::typed::Types;
 use crate::valid::{ERRORS, ERRORS_CUT, POINTER, REASON};
 
@@ -188,8 +190,10 @@ impl Contract {
     /// too where the operation answers on several, `ShowNoteAnswer202`, and
     /// each client names
     /// an option of it that is an object of one member after that member
-    /// too, `ShowNoteAnswerFontSize`. What the document or an operation
-    /// holds beside the parts written is passed over.
+    /// too, `ShowNoteAnswerFontSize`. A schema that says `type` of `array`
+    /// and `items`, and no more, is a list, and its `items` the type of
+    /// each item, named so where it is written in place. What the document
+    /// or an operation holds beside the parts written is passed over.
     ///
     /// # Errors
     ///
@@ -257,9 +261,9 @@ impl Contract {
 /// for the operation's tree to borrow.
 struct Refs<'a> {
     body: Option<String>,
-    /// Each status of success, and the place of the type answered on it,
-    /// in its form.
-    successes: Vec<(String, Option<String>, Form)>,
+    /// Each status of success, the place of the type answered on it, and
+    /// how it is answered.
+    successes: Vec<(String, Option<String>, &'a Success)>,
     /// Each status of a problem the operation names, and the codes of
     /// those it answers with on it.
     refused: Vec<(String, Vec<&'a str>)>,
@@ -297,7 +301,7 @@ fn refs(operation: &Operation) -> Refs<'_> {
                 (
                     success.status.to_string(),
                     success.answer.as_deref().map(place),
-                    success.form,
+                    success,
                 )
             })
             .collect(),
@@ -350,18 +354,21 @@ fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs<'a>) -> New
             "requestBody",
             New::Object(vec![
                 ("required", New::Bool(true)),
-                ("content", content(JSON, schema(body))),
+                (
+                    "content",
+                    content(JSON, carrying(body, operation.body_carried.is_list())),
+                ),
             ]),
         ));
     }
     let mut responses: Vec<(&str, New<'a>)> = refs
         .successes
         .iter()
-        .map(|(status, answer, form)| {
-            let answer = match (answer, form) {
+        .map(|(status, answer, success)| {
+            let answer = match (answer, success.form) {
                 (_, Form::File(held)) => {
                     let mut media = Vec::new();
-                    if *held == Held::Stream {
+                    if held == Held::Stream {
                         media.push((STREAMED, New::Bool(true)));
                     }
                     New::Object(vec![
@@ -370,10 +377,11 @@ fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs<'a>) -> New
                     ])
                 }
                 (Some(answer), form) => {
-                    let media = if *form == Form::Events { EVENTS } else { JSON };
+                    let media = if form == Form::Events { EVENTS } else { JSON };
+                    let carried = carrying(answer, success.listed);
                     New::Object(vec![
                         ("description", New::String("The answer.")),
-                        ("content", content(media, schema(answer))),
+                        ("content", content(media, carried)),
                     ])
                 }
                 (None, _) => New::Object(vec![("description", New::String("No content."))]),
@@ -443,6 +451,17 @@ fn content<'a>(media: &'a str, schema: New<'a>) -> New<'a> {
 /// The schema that names the type at `place`.
 fn schema(place: &str) -> New<'_> {
     New::Object(vec![("$ref", New::String(place))])
+}
+
+/// The schema of a body or an answer of the type at `place`: the type, or
+/// where it is `listed`, a list whose items are each of it.
+fn carrying(place: &str, listed: bool) -> New<'_> {
+    let one = schema(place);
+    if listed {
+        New::Object(vec![("type", New::String("array")), ("items", one)])
+    } else {
+        one
+    }
 }
 
 /// A schema of the type `name` alone.
@@ -558,40 +577,51 @@ pub(crate) fn unread(node: Node<'_>) -> Error {
     Error::new(Kind::Unread, &node.pointer().to_string())
 }
 
+/// Each parameter of the query that `item` writes. One of its path is its
+/// template's own, and one of anything else is not as an operation is
+/// written.
+fn queries(item: Node<'_>) -> Result<Vec<Query>, Error> {
+    let mut queries = Vec::new();
+    let Some(parameters) = item.get("parameters".into()) else {
+        return Ok(queries);
+    };
+    let Value::Array(array) = parameters.value() else {
+        return Err(unread(parameters));
+    };
+    for parameter in array.items() {
+        let field = |key: &str| parameter.get(key.into()).map(|node| node.value());
+        let required = matches!(field("required"), Some(Value::Bool(true)));
+        match (field("name"), field("in")) {
+            (Some(Value::String(_)), Some(Value::String("path"))) if required => {}
+            (Some(Value::String(name)), Some(Value::String("query"))) => {
+                let repeated = list(parameter)?;
+                queries.push(Query {
+                    name: name.to_owned(),
+                    required,
+                    repeated,
+                });
+            }
+            _ => return Err(unread(parameter)),
+        }
+    }
+    Ok(queries)
+}
+
 /// The operation of `method` on `template` that `item` writes.
 fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation, Error> {
     let text = |key: &str| item.get(key.into()).and_then(|node| node.as_str());
     let name = text("operationId").ok_or_else(|| unread(item))?;
     let mut operation = Operation::new(method, name, template);
     operation.doc = text("description").map(str::to_owned);
-    if let Some(parameters) = item.get("parameters".into()) {
-        let Value::Array(array) = parameters.value() else {
-            return Err(unread(parameters));
-        };
-        for parameter in array.items() {
-            let field = |key: &str| parameter.get(key.into()).map(|node| node.value());
-            let required = matches!(field("required"), Some(Value::Bool(true)));
-            match (field("name"), field("in")) {
-                (Some(Value::String(_)), Some(Value::String("path"))) if required => {}
-                (Some(Value::String(name)), Some(Value::String("query"))) => {
-                    let repeated = list(parameter)?;
-                    operation.query.push(Query {
-                        name: name.to_owned(),
-                        required,
-                        repeated,
-                    });
-                }
-                _ => return Err(unread(parameter)),
-            }
-        }
-    }
+    operation.query = queries(item)?;
     if let Some(body) = item.get("requestBody".into()) {
-        operation.body = Some(named(
-            body,
-            true,
-            &mut operation.types,
-            &format!("{name} body"),
-        )?);
+        let (named, listed, media) =
+            carried(body, true, &mut operation.types, &format!("{name} body"))?;
+        if media.name() != JSON {
+            return Err(unread(media));
+        }
+        operation.body = Some(named);
+        operation.body_carried = Carried::of(listed);
     }
     let responses = item.get("responses".into()).ok_or_else(|| unread(item))?;
     let (mut operation, successes) = refusing(operation, responses)?;
@@ -606,33 +636,37 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
             .ok()
             .filter(|status| (200..=299).contains(status))
             .ok_or_else(|| unread(response))?;
-        let (answer, form) = if let Some(held) = file(response)? {
+        let success = if let Some(held) = file(response)? {
             if several {
                 return Err(unread(response));
             }
-            (None, Form::File(held))
+            Success::new(status, None, Form::File(held))
         } else if response.get("content".into()).is_some() {
             let base = if several {
                 format!("{name} answer {status}")
             } else {
                 format!("{name} answer")
             };
-            let (answer, media) = carried(response, false, &mut operation.types, &base)?;
+            let (answer, listed, media) = carried(response, false, &mut operation.types, &base)?;
             let form = if media.name() == EVENTS {
                 Form::Events
             } else {
                 Form::Json
             };
-            // A stream is its operation's one success, so one beside
-            // another is not as a document is written.
-            if several && form == Form::Events {
+            // A stream is its operation's one success, and each event's
+            // data one value of its type, so one beside another, or one of
+            // lists, is not as a document is written.
+            if form == Form::Events && (several || listed) {
                 return Err(unread(media));
             }
-            (Some(answer), form)
+            Success {
+                listed,
+                ..Success::new(status, Some(answer), form)
+            }
         } else {
-            (None, Form::Json)
+            Success::new(status, None, Form::Json)
         };
-        operation = operation.succeeds_as(status, answer, form);
+        operation = operation.succeeding(success);
     }
     Ok(operation)
 }
@@ -816,27 +850,26 @@ fn file(response: Node<'_>) -> Result<Option<Held>, Error> {
     }
 }
 
-/// The name of the type of the body of `node`, of `application/json`, as
-/// [`carried`] reads it.
-fn named(node: Node<'_>, required: bool, types: &mut Types, base: &str) -> Result<String, Error> {
-    let (name, media) = carried(node, required, types, base)?;
-    if media.name() == JSON {
-        Ok(name)
-    } else {
-        Err(unread(media))
-    }
+/// The schema of each item of the list `schema` says, where it says one
+/// and no more of it: `type` of `array`, and `items`.
+fn items<'n>(schema: Node<'n>, members: &[Node<'n>]) -> Option<Node<'n>> {
+    let array = schema.get("type".into()).and_then(|kind| kind.as_str()) == Some("array");
+    schema
+        .get("items".into())
+        .filter(|_| array && members.len() == 2)
 }
 
 /// The name of the type of the body of `node`, of `application/json` or
-/// `text/event-stream`, and the node of its media type; where `required`,
-/// the body must say it is. A type that is a `$ref` to a component is that
-/// one, and one written in place is added to `types`, named after `base`.
+/// `text/event-stream`, whether the body is a list of it, and the node of
+/// its media type; where `required`, the body must say it is. A type that
+/// is a `$ref` to a component is that one, and one written in place is
+/// added to `types`, named after `base`.
 fn carried<'n>(
     node: Node<'n>,
     required: bool,
     types: &mut Types,
     base: &str,
-) -> Result<(String, Node<'n>), Error> {
+) -> Result<(String, bool, Node<'n>), Error> {
     if required
         && !matches!(
             node.get("required".into()).map(|it| it.value()),
@@ -855,18 +888,23 @@ fn carried<'n>(
         .filter(|_| json.name() == JSON || json.name() == EVENTS)
         .ok_or_else(|| unread(*json))?;
     let members = object(schema)?;
+    let each = items(schema, &members);
+    let (schema, members, listed) = match each {
+        Some(each) => (each, object(each)?, true),
+        None => (schema, members, false),
+    };
     if let [reference] = members.as_slice()
         && reference.name() == "$ref"
         && let Some(place) = reference.as_str()
     {
         return component(place)
-            .map(|name| (name, *json))
+            .map(|name| (name, listed, *json))
             .ok_or_else(|| unread(*json));
     }
     let name = Casing::Pascal.of(base);
     let moved = moving(schema, COMPONENTS, DEFS);
     types.insert(&name, &tree(schema, &moved).compact());
-    Ok((name, *json))
+    Ok((name, listed, *json))
 }
 
 #[cfg(test)]

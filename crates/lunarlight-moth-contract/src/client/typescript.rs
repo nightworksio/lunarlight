@@ -5,7 +5,7 @@ use lunarlight_codegen::{Casing, Language, Opened, Place, Writer};
 use lunarlight_json::{Indent, LineEnd, New};
 use lunarlight_schema::{Constant, Model, Rest, Shape, Struct, Type};
 
-use super::{Call, HEADER, Piece, Source, literal, named};
+use super::{Answered, Call, HEADER, Piece, Source, literal, named};
 use crate::carrier::Carrier;
 use crate::operation::{Held, Refusal};
 
@@ -528,10 +528,10 @@ function _fits(shape: _Shape, value: unknown, tag?: string): boolean {
 }
 
 /**
- * The body of `answer` read as JSON of the type `name`, or a
- * `ClientError` where it is not one.
+ * The body of `answer` read as JSON of the type `name`, or of a list of
+ * it where it is `listed`, or a `ClientError` where it is not one.
  */
-async function _answered(answer: Response, name: string): Promise<unknown> {
+async function _answered(answer: Response, name: string, listed = false): Promise<unknown> {
   const text = await answer.text();
   let value: unknown;
   try {
@@ -539,7 +539,8 @@ async function _answered(answer: Response, name: string): Promise<unknown> {
   } catch {
     value = undefined;
   }
-  if (value === undefined || !_holds({ ref: name }, value)) {
+  const type: _Type = listed ? { list: { ref: name } } : { ref: name };
+  if (value === undefined || !_holds(type, value)) {
     throw new ClientError(answer.status, text, "the answer is not of its type");
   }
   return value;
@@ -706,7 +707,11 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
         .map(|name| typed(name, ""))
         .collect();
     if let Some(body) = &call.body {
-        parameters.push(format!("body: _types.{body}"));
+        parameters.push(if call.body_listed {
+            format!("body: readonly _types.{body}[]")
+        } else {
+            format!("body: _types.{body}")
+        });
     }
     parameters.extend(call.optional.iter().map(|name| typed(name, "?")));
     let answer = answer_type(call);
@@ -779,22 +784,38 @@ fn answer_type(call: &Call<'_>) -> String {
         None => {}
     }
     if let Some(single) = call.single() {
-        return single.answer.as_ref().map_or_else(
-            || "void".to_owned(),
-            |(_, answer)| format!("_types.{answer}"),
-        );
+        return typed(single).unwrap_or_else(|| "void".to_owned());
     }
     let each: Vec<String> = call
         .answers
         .iter()
-        .map(|answered| match &answered.answer {
-            Some((_, answer)) => {
-                format!("{{ status: {}; body: _types.{answer} }}", answered.status)
-            }
+        .map(|answered| match typed(answered) {
+            Some(body) => format!("{{ status: {}; body: {body} }}", answered.status),
             None => format!("{{ status: {} }}", answered.status),
         })
         .collect();
     each.join(" | ")
+}
+
+/// The type of the body `answered` answers with, where it answers with
+/// one of a type: the type, or an array of it where it answers with a list.
+fn typed(answered: &Answered<'_>) -> Option<String> {
+    let (_, answer) = answered.answer.as_ref()?;
+    let listed = if answered.listed { "[]" } else { "" };
+    Some(format!("_types.{answer}{listed}"))
+}
+
+/// What reads the body of `_answer` as `answered` answers with it, where
+/// it answers with one of a type: checked against the table of the types,
+/// as a list of its type where it answers with one.
+fn read(answered: &Answered<'_>) -> Option<String> {
+    let (name, _) = answered.answer.as_ref()?;
+    let listed = if answered.listed { ", true" } else { "" };
+    Some(format!(
+        "(await _answered(_answer, {}{listed})) as {}",
+        literal(Language::TypeScript, name),
+        typed(answered)?
+    ))
 }
 
 /// Writes what the method of `call` returns, from `_answer`.
@@ -817,15 +838,9 @@ fn returned(writer: &mut Writer, call: &Call<'_>) {
         }
         None => {}
     }
-    let read = |name: &str, written: &str| {
-        format!(
-            "(await _answered(_answer, {})) as _types.{written}",
-            literal(Language::TypeScript, name)
-        )
-    };
     if let Some(single) = call.single() {
-        if let Some((name, written)) = &single.answer {
-            writer.line(&format!("return {};", read(name, written)));
+        if let Some(read) = read(single) {
+            writer.line(&format!("return {read};"));
         }
         return;
     }
@@ -834,11 +849,8 @@ fn returned(writer: &mut Writer, call: &Call<'_>) {
         let status = answered.status;
         writer.line(&format!("case {status}:"));
         writer.indent();
-        let line = match &answered.answer {
-            Some((name, written)) => format!(
-                "return {{ status: {status}, body: {} }};",
-                read(name, written)
-            ),
+        let line = match read(answered) {
+            Some(read) => format!("return {{ status: {status}, body: {read} }};"),
             None => format!("return {{ status: {status} }};"),
         };
         writer.line(&line);

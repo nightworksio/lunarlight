@@ -5,7 +5,7 @@ use lunarlight_codegen::{Casing, Language, Place, Writer, objects};
 
 use lunarlight_schema::Model;
 
-use super::{Call, HEADER, Piece, Source, literal, named};
+use super::{Answered, Call, HEADER, Piece, Source, literal, named};
 use crate::carrier::Carrier;
 use crate::operation::{Held, Refusal};
 
@@ -339,6 +339,15 @@ fn heading(writer: &mut Writer, call: &Call<'_>, class: &impl Fn(&str) -> String
         tags.push_str(&variable(name));
         tags.push('\n');
     }
+    if let Some(body) = operation
+        .body
+        .as_ref()
+        .filter(|_| operation.body_carried.is_list())
+    {
+        tags.push_str("@param list<");
+        tags.push_str(&class(body));
+        tags.push_str("> $body\n");
+    }
     tags.push_str(&self::tags(call, class));
     let doc = operation
         .doc
@@ -361,18 +370,22 @@ fn heading(writer: &mut Writer, call: &Call<'_>, class: &impl Fn(&str) -> String
         .map(|name| typed(name, true))
         .collect();
     if let Some(body) = &operation.body {
-        parameters.push(format!("{} $body", class(body)));
+        parameters.push(if operation.body_carried.is_list() {
+            "array $body".to_owned()
+        } else {
+            format!("{} $body", class(body))
+        });
     }
     parameters.extend(call.optional.iter().map(|name| typed(name, false)));
     let answer = match single {
         _ if call.events().is_some() => "Events".to_owned(),
         _ if call.file() == Some(Held::Stream) => "Opened".to_owned(),
         _ if call.file() == Some(Held::Memory) => "Download".to_owned(),
-        Some(single) => single
+        Some(single) if !single.listed => single
             .answer
             .as_ref()
             .map_or_else(|| "void".to_owned(), |(name, _)| class(name)),
-        None => "array".to_owned(),
+        _ => "array".to_owned(),
     };
     let name = named(Language::Php, &operation.name, Casing::Camel, Place::Member);
     writer.line(&format!(
@@ -407,8 +420,13 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
     let accept = format!("'accept' => {}", literal(Language::Php, call.accept()));
     let (headers, body) = match &operation.body {
         Some(body) => {
+            let write = if operation.body_carried.is_list() {
+                "writeList"
+            } else {
+                "write"
+            };
             writer.line(&format!(
-                "$_body = Json::write({}, $body);",
+                "$_body = Json::{write}({}, $body);",
                 literal(Language::Php, &class(body))
             ));
             (
@@ -452,24 +470,33 @@ fn class(name: &str, namespace: &str, model: Option<&Model>) -> String {
     classes.collect::<Vec<String>>().join("|")
 }
 
-/// The tags of the doc of `call`'s method: what it returns where it has
-/// several successes, as phpstan reads it, and what it throws.
+/// The tags of the doc of `call`'s method: what it returns where it
+/// answers with a list or has several successes, as phpstan reads it, and
+/// what it throws.
 fn tags(call: &Call<'_>, class: &impl Fn(&str) -> String) -> String {
     let throws = "@throws ClientError";
     if let Some((name, _)) = call.events() {
         return format!("@return Events<{}>\n{throws}", class(name));
     }
-    if call.single().is_some() {
-        return throws.to_owned();
+    let body = |answered: &Answered<'_>| {
+        let (name, _) = answered.answer.as_ref()?;
+        Some(if answered.listed {
+            format!("list<{}>", class(name))
+        } else {
+            class(name)
+        })
+    };
+    if let Some(single) = call.single() {
+        return match body(single).filter(|_| single.listed) {
+            Some(list) => format!("@return {list}\n{throws}"),
+            None => throws.to_owned(),
+        };
     }
     let each: Vec<String> = call
         .answers
         .iter()
         .map(|answered| {
-            let body = answered
-                .answer
-                .as_ref()
-                .map_or_else(|| "null".to_owned(), |(name, _)| class(name));
+            let body = body(answered).unwrap_or_else(|| "null".to_owned());
             format!("array{{status: {}, body: {body}}}", answered.status)
         })
         .collect();
@@ -479,23 +506,35 @@ fn tags(call: &Call<'_>, class: &impl Fn(&str) -> String) -> String {
 /// Writes what the method of `call` returns, from `$_status` and
 /// `$_answer`, each class of a body as `class` names them.
 fn returned(writer: &mut Writer, call: &Call<'_>, class: &impl Fn(&str) -> String) {
-    let read = |writer: &mut Writer, name: &str| {
+    let read = |writer: &mut Writer, name: &str, listed: bool| {
         let class = class(name);
+        let (function, item) = if listed {
+            ("readList", "$_each")
+        } else {
+            ("read", "$_read")
+        };
         writer.line(&format!(
-            "$_read = Json::read({}, $_answer);",
+            "$_read = Json::{function}({}, $_answer);",
             literal(Language::Php, &class)
         ));
         let each = class
             .split('|')
-            .map(|class| format!("$_read instanceof {class}"));
+            .map(|class| format!("{item} instanceof {class}"));
         let read = each.collect::<Vec<String>>().join(" || ");
-        writer.open(&format!("if (!({read})) {{"));
+        // A list is checked as one value is: each item by its class.
+        writer.open(&if listed {
+            format!(
+                "if ($_read === null || !array_all($_read, static fn (object $_each): bool => {read})) {{"
+            )
+        } else {
+            format!("if (!({read})) {{")
+        });
         writer.line("throw new ClientError($_status, $_answer, 'the answer is not of its type');");
         writer.close("}");
     };
     if let Some(single) = call.single() {
         if let Some((name, _)) = &single.answer {
-            read(writer, name);
+            read(writer, name, single.listed);
             writer.line("return $_read;");
         }
         return;
@@ -505,7 +544,7 @@ fn returned(writer: &mut Writer, call: &Call<'_>, class: &impl Fn(&str) -> Strin
         writer.open(&format!("if ($_status === {status}) {{"));
         let body = match &answered.answer {
             Some((name, _)) => {
-                read(writer, name);
+                read(writer, name, answered.listed);
                 "$_read"
             }
             None => "null",

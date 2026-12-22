@@ -13,7 +13,7 @@ use super::{Found, Guard, Reader, token};
 use crate::carrier::Carrier;
 use crate::error::{Error, Kind};
 use crate::openapi::{UNPROCESSABLE, unread};
-use crate::operation::{Form, Held, Operation, Query};
+use crate::operation::{Carried, Form, Held, Operation, Query, Success};
 use crate::valid::{ERRORS, ERRORS_CUT, POINTER, REASON};
 
 /// The media type of a body and an answer read as a type.
@@ -211,7 +211,9 @@ impl<'d> Reader<'d> {
             .map(str::to_owned);
         operation.query = self.parameters(found);
         if let Some(body) = item.get("requestBody".into()) {
-            operation.body = Some(self.body(body, name)?);
+            let (named, listed) = self.body(body, name)?;
+            operation.body = Some(named);
+            operation.body_carried = Carried::of(listed);
         }
         let responses = item.get("responses".into()).ok_or_else(|| unread(item))?;
         operation = self.responses(operation, responses)?;
@@ -309,9 +311,9 @@ impl<'d> Reader<'d> {
     }
 
     /// The name of the type of the body `written`, of `application/json`,
-    /// of the operation `name`. A body a request may leave out is listed,
-    /// and each other media type.
-    fn body(&mut self, written: Node<'d>, name: &str) -> Result<String, Error> {
+    /// of the operation `name`, and whether the body is a list of it. A
+    /// body a request may leave out is listed, and each other media type.
+    fn body(&mut self, written: Node<'d>, name: &str) -> Result<(String, bool), Error> {
         let body = Self::resolved(&mut self.skips, &self.bodies, "requestBodies", written)
             .ok_or_else(|| unread(written))?;
         self.skips.rest(body, &["required", "content"]);
@@ -331,24 +333,59 @@ impl<'d> Reader<'d> {
         }
     }
 
-    /// The name of the type the media type `media` carries, which is
-    /// named after `base` where its schema is written in place.
-    fn carried(&mut self, media: Node<'d>, base: &str) -> Result<String, Error> {
+    /// The name of the type the media type `media` carries, and whether
+    /// it carries a list of it: the type its schema is, or the type of
+    /// each item where its schema is a list, written in place or as the
+    /// component it names. A type written in place is named after `base`.
+    fn carried(&mut self, media: Node<'d>, base: &str) -> Result<(String, bool), Error> {
         self.skips.rest(media, &["schema"]);
         let schema = media.get("schema".into()).ok_or_else(|| unread(media))?;
+        let named = self.named(schema);
+        let each = match &named {
+            // A component that is a list is the list its user carries.
+            Some(name) => self.schemas.get(name.as_str()).copied().and_then(items),
+            None => items(schema),
+        };
+        let Some(each) = each else {
+            return Ok((self.typed(named, schema, base)?, false));
+        };
+        if named.is_none() {
+            // A contract holds a list of a type, and no more of what a
+            // schema says of the list.
+            self.skips.rest(schema, &["type", "items"]);
+        }
+        let item = self.named(each);
+        Ok((self.typed(item, each, base)?, true))
+    }
+
+    /// The component the schema `schema` names, where it is a reference
+    /// to one and no more. What stands beside the reference is listed, as
+    /// it says nothing in 3.0.
+    fn named(&mut self, schema: Node<'d>) -> Option<String> {
         let reference = schema.get("$ref".into());
         let alone = self.old || schema.children().count() == 1;
         let component = reference
             .filter(|_| alone)
             .and_then(|reference| reference.as_str())
             .and_then(|to| to.strip_prefix(COMPONENTS))
-            .filter(|name| !name.is_empty() && !name.contains('/'));
-        if let Some(component) = component {
-            // What stands beside a `$ref` says nothing in 3.0.
-            for beside in schema.children().filter(|member| member.name() != "$ref") {
-                self.skips.push(Reason::Keyword, beside);
-            }
-            return Ok(token(component));
+            .filter(|name| !name.is_empty() && !name.contains('/'))?;
+        for beside in schema.children().filter(|member| member.name() != "$ref") {
+            self.skips.push(Reason::Keyword, beside);
+        }
+        Some(token(component))
+    }
+
+    /// The name of the type `schema` is: `named`, the component it names,
+    /// or one after `base` where it is written in place, which is a type
+    /// of the contract once the operation is read whole.
+    fn typed(
+        &mut self,
+        named: Option<String>,
+        schema: Node<'d>,
+        base: &str,
+    ) -> Result<String, Error> {
+        if let Some(named) = named {
+            return Ok(named);
         }
         let name = Casing::Pascal.of(base);
         let candidate = self.candidate(&name, schema);
@@ -418,34 +455,44 @@ impl<'d> Reader<'d> {
             } else {
                 format!("{} answer", operation.name)
             };
-            let (answer, form) = self.answer(response, &base)?;
+            let success = self.answer(status, response, &base)?;
             // A stream and a file are each their operation's one success.
-            if several && form != Form::Json {
+            if several && success.form != Form::Json {
                 return Err(unread(response));
             }
-            operation = operation.succeeds_as(status, answer, form);
+            operation = operation.succeeding(success);
         }
         Ok(operation)
     }
 
-    /// What `response` answers with, and in which form: JSON of a type
-    /// where it has any, else a stream of events of a type, else a file,
-    /// or nothing where it has no content. Each other media type is
-    /// listed, and content of none of the three is not read.
-    fn answer(&mut self, response: Node<'d>, base: &str) -> Result<(Option<String>, Form), Error> {
+    /// What `response` answers with on `status`, and in which form: JSON
+    /// of a type or of a list of it where it has any, else a stream of
+    /// events of a type, else a file, or nothing where it has no content.
+    /// Each other media type is listed, and content of none of the three
+    /// is not read, nor a stream whose events are each a list.
+    fn answer(&mut self, status: u16, response: Node<'d>, base: &str) -> Result<Success, Error> {
         let content = response
             .get("content".into())
             .filter(|content| content.children().next().is_some());
         let Some(content) = content else {
-            return Ok((None, Form::Json));
+            return Ok(Success::new(status, None, Form::Json));
         };
         if let Some(json) = of(content, JSON) {
             self.others(content, json);
-            return Ok((Some(self.carried(json, base)?), Form::Json));
+            let (answer, listed) = self.carried(json, base)?;
+            return Ok(Success {
+                listed,
+                ..Success::new(status, Some(answer), Form::Json)
+            });
         }
         if let Some(events) = of(content, EVENTS) {
             self.others(content, events);
-            return Ok((Some(self.carried(events, base)?), Form::Events));
+            let (answer, listed) = self.carried(events, base)?;
+            // Each event's data is one value of its type.
+            if listed {
+                return Err(unread(events));
+            }
+            return Ok(Success::new(status, Some(answer), Form::Events));
         }
         let file = of(content, FILE).ok_or_else(|| unread(content))?;
         self.others(content, file);
@@ -464,8 +511,15 @@ impl<'d> Reader<'d> {
         } else {
             Held::Memory
         };
-        Ok((None, Form::File(held)))
+        Ok(Success::new(status, None, Form::File(held)))
     }
+}
+
+/// The schema of each item of the list `schema` says, where it says one:
+/// `type` of `array`, and `items`.
+fn items(schema: Node<'_>) -> Option<Node<'_>> {
+    let array = schema.get("type".into()).and_then(|kind| kind.as_str()) == Some("array");
+    schema.get("items".into()).filter(|_| array)
 }
 
 /// The members of the problem `response` answers with, where it is one.

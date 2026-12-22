@@ -21,9 +21,12 @@
 //!   own, of the path and of the query, each a text or texts repeated. Its
 //!   body and its answers are those of `application/json`, a stream of
 //!   `text/event-stream`, or a file of `application/octet-stream`; a
-//!   schema written in place is a type named after the operation.
-//!   A `422` that names each place a body is off, as this crate writes
-//!   one, says the body is checked.
+//!   schema written in place is a type named after the operation. A body
+//!   or an answer of `application/json` whose schema is an `array` with
+//!   `items`, written in place or as a component it names, is a list, and
+//!   its `items` the type of each item: a route that lists is kept. A
+//!   `422` that names each place a body is off, as this crate writes one,
+//!   says the body is checked.
 //! - `security`: one scheme the document requires, a key in a header or
 //!   a bearer token, which `oauth2` and `openIdConnect` are sent as. Where
 //!   the document requires none, the first one an operation requires is
@@ -313,6 +316,9 @@ struct Reader<'d> {
     responses: Named<'d>,
     bodies: Named<'d>,
     schemes: Named<'d>,
+    /// Each schema among the components, as the document writes it: what
+    /// a body or an answer that names one is read by.
+    schemas: Named<'d>,
     /// Each type the document may give the contract, and where each is in
     /// the list by its name.
     candidates: Vec<Candidate>,
@@ -334,11 +340,12 @@ impl<'d> Reader<'d> {
             responses: named(components, "responses"),
             bodies: named(components, "requestBodies"),
             schemes: named(components, "securitySchemes"),
+            schemas: named(components, "schemas"),
             candidates: Vec::new(),
             types: BTreeMap::new(),
             pending: Vec::new(),
         };
-        for (name, schema) in named(components, "schemas") {
+        for (name, schema) in reader.schemas.clone() {
             let candidate = reader.candidate(name, schema);
             reader.keep(candidate);
         }

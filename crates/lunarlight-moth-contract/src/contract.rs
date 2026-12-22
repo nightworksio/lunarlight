@@ -35,7 +35,12 @@ const CONSTRUCTOR: &str = "constructor";
 /// operation is checked as it is added, so a contract is always whole: the
 /// names of its operations and their parameters are ones every client can
 /// write, each type it names is in it, and each body and answer is an
-/// object or one of a few.
+/// object or one of a few, or a list of them.
+///
+/// A list is of a type an operation names, and not a type itself: a type
+/// whose schema says an array is one no body and no answer is of. An
+/// object can gain a field without breaking a client, and so can each
+/// item of a list, where a text, a number or a list of them cannot.
 ///
 /// A type keeps the name it was given, which `OpenAPI` and
 /// [`diff`](crate::diff) write. A client writes it by the name
@@ -107,7 +112,8 @@ impl Contract {
     /// has another schema than one of that name in the contract;
     /// [`Kind::Reference`] where a schema names what is not a type of the
     /// contract; [`Kind::Schema`] where `lunarlight-schema` does not read
-    /// one as types; [`Kind::Shape`] where its body or its answer is not
+    /// one as types; [`Kind::Shape`] where its body or its answer, or each
+    /// item of one that is a list, is not
     /// an object, or one of a few as [`objects`] finds them, each named or
     /// written in place as an object of one member that is always there, no
     /// two of one member; and [`Kind::Body`] where it reads a body with

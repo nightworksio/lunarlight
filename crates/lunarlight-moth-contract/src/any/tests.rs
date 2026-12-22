@@ -4,6 +4,7 @@ use crate::{Carrier, Form, Held, Operation};
 
 mod checked;
 mod guarded;
+mod lists;
 mod operations;
 mod types;
 
@@ -56,6 +57,11 @@ fn places(skipped: &[Skipped]) -> Vec<(&str, &str)> {
 /// The names of the operations of `contract`.
 fn named(contract: &Contract) -> Vec<&str> {
     contract.operations().iter().map(Operation::name).collect()
+}
+
+/// The names of the types of `contract`.
+fn types(contract: &Contract) -> Vec<&str> {
+    contract.types().map(|(name, _)| name).collect()
 }
 
 #[test]

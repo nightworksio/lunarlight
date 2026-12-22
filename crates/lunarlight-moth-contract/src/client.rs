@@ -77,6 +77,14 @@ pub struct Source {
 /// array in TypeScript, a `list<string>` in PHP and a `list[str]` in
 /// Python, empty or left out where it may be.
 ///
+/// A body or an answer that is a list is one of its type in each
+/// language: a slice taken and a `Vec` answered in Rust, a `readonly`
+/// array taken and an array answered in TypeScript, a `list<Note>` in
+/// PHP, which declares an `array` and checks each item's class as it is
+/// written and read, and a `list[Note]` in Python. An answer that is no
+/// list, or holds an item that is not of its type, is refused as any
+/// answer not of its type is.
+///
 /// A contract [`guarded_by`](Contract::guarded_by) a credential has a
 /// client that holds one its caller gives it, and sends it on each
 /// operation but a public one, in its header: a `Credential` in Rust,
@@ -274,8 +282,11 @@ struct Call<'c> {
     /// Each parameter of the query that is given as many times as it has
     /// texts, by its name.
     repeated: Vec<&'c str>,
-    /// The type of the body, by the name the language writes it by.
+    /// The type of the body, or of each item of it where it is a list, by
+    /// the name the language writes it by.
     body: Option<String>,
+    /// Whether the body is a list.
+    body_listed: bool,
     /// What it answers with on each status of success, in their order.
     answers: Vec<Answered<'c>>,
     /// Whether it is sent with the contract's credential.
@@ -287,10 +298,13 @@ struct Call<'c> {
 struct Answered<'c> {
     status: u16,
     /// The type, by its name in the contract and the name the language
-    /// writes it by, where it answers with a body.
+    /// writes it by, where it answers with a body: the type of each item
+    /// where it answers with a list.
     answer: Option<(&'c str, String)>,
     /// How it answers with its body.
     form: Form,
+    /// Whether it answers with a list.
+    listed: bool,
 }
 
 impl<'c> Call<'c> {
@@ -328,6 +342,7 @@ impl<'c> Call<'c> {
                 .map(|query| query.name.as_str())
                 .collect(),
             body: operation.body.as_ref().map(written),
+            body_listed: operation.body_carried.is_list(),
             answers: operation
                 .successes
                 .iter()
@@ -338,6 +353,7 @@ impl<'c> Call<'c> {
                         .as_ref()
                         .map(|name| (name.as_str(), written(name))),
                     form: success.form,
+                    listed: success.listed,
                 })
                 .collect(),
             guarded: guarded && !operation.public,
