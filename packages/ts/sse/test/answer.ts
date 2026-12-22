@@ -3,7 +3,8 @@
 // every byte, and, where it is at most twelve bytes, cut in every way there is, every way giving
 // the one answer; and each frame written, then read back as the frame it is.
 
-import { fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 
 import { type Fields, fields, optional, sorted, text } from '../../tools/vectors.ts';
 import { type Event, Frame, Limits, Parser, Reconnect, SseError } from '../src/index.ts';
