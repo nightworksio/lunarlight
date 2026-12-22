@@ -5,7 +5,15 @@
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 
-import { type Fields, fields, hexBytes, number, optional, text } from '../../tools/vectors.ts';
+import {
+    type Fields,
+    fields,
+    hexBytes,
+    list,
+    number,
+    optional,
+    text,
+} from '../../tools/vectors.ts';
 import {
     DecodeError,
     Decoding,
@@ -22,6 +30,7 @@ import {
     measured,
     shortened,
     split,
+    without,
 } from '../src/index.ts';
 
 /** Every field any kind of case reads. */
@@ -40,6 +49,7 @@ const KNOWN = [
     'windows_1252',
     'at',
     'ellipsis',
+    'ranges',
 ];
 
 /** What this package answers for `input`, by its kind. */
@@ -88,6 +98,8 @@ export function answer(input: Fields): unknown {
             return decoded(read, ends);
         case 'refusal':
             return refused(read, ends);
+        case 'without':
+            return without(source, list(read['ranges']).map(range), ends);
         default:
             throw new TypeError(`no kind of case ${String(read['kind'])}`);
     }
@@ -111,6 +123,12 @@ export function places(error: unknown): Readonly<Record<string, unknown>> {
     return error instanceof DecodeError && error.place !== undefined
         ? { at: error.place.offset, line: error.place.line }
         : {};
+}
+
+/** The bytes a vector names as `[start, end]`. */
+function range(written: unknown): readonly [number, number] {
+    const [start, end] = list(written);
+    return [number(start), number(end)];
 }
 
 /** Nothing where `found` is `wanted`; an error that names `what` where it is not. */
