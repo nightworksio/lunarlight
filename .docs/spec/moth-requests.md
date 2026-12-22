@@ -90,6 +90,16 @@ A request a host hands past the router with `App::admit` is asked of
 each `Before` too, after its admissions, and one that answers it is the
 response `admit` fails with.
 
+## A refusal's members
+
+A feature crate's refusal may carry members of its problem document,
+each a name and a JSON value, as RFC 9457 names an extension member.
+They are written after the document's own, in a document of no code
+and in the application's own problem alike.
+
+A member is for whoever sent the request. The refusal's line in the
+log, its `Debug` and its `Display` hold none.
+
 ## On every host
 
 The application every host is held to has a group behind a guard with
