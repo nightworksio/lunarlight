@@ -176,20 +176,12 @@ function fitsSegment(texts: readonly [...string[], string], part: string): boole
  * read.
  */
 function sameQuery(keys: readonly string[], recorded: string, asked: string): boolean {
-    const [held, sent] = [fieldsOf(recorded), fieldsOf(asked)];
-    return (
-        held !== undefined &&
-        sent !== undefined &&
-        keys.every((key) => sameEach(values(held, key), values(sent, key)))
-    );
-}
-
-/** The fields of `query`, or nothing where it is more than a form's limits read. */
-function fieldsOf(query: string): Form | undefined {
     try {
-        return Form.read(query);
+        const held = Form.read(recorded);
+        const sent = Form.read(asked);
+        return keys.every((key) => sameEach(values(held, key), values(sent, key)));
     } catch {
-        return undefined;
+        return false;
     }
 }
 
