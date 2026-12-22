@@ -374,7 +374,9 @@ jobs:
         pnpm --dir packages/ts run published
         # Each package imported under Node by its name and each path it exports, from what `types` built, which the tests, run on the source, never load.
         pnpm --dir packages/ts run loads
-        pnpm --dir packages/ts run lint
+        # The lint reads every package's types at once, past the heap Node
+        # takes by default on a hosted runner; the runner has sixteen GB.
+        NODE_OPTIONS=--max-old-space-size=8192 pnpm --dir packages/ts run lint
         pnpm --dir packages/ts run format
         if [ "$EVERYTHING" = true ]; then pnpm --dir packages/ts run test; elif [ -n "$ONLY" ]; then LUNARLIGHT_PACKAGES="$ONLY" pnpm --dir packages/ts run test; else echo "The push reaches no TypeScript package."; fi
         pnpm --dir packages/ts run sizes
