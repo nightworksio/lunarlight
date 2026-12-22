@@ -2681,6 +2681,7 @@ name = "lunarlight-merge"
 version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
+ "lunarlight-problem",
  "lunarlight-testkit",
  "serde",
  "serde_json",

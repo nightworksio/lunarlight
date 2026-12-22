@@ -68,6 +68,9 @@
 //! and values are the caller's own types, shown as those types show
 //! themselves.
 //!
+//! With the `problem` feature, which is off by default, an [`Error`]
+//! explains itself as a `lunarlight_problem::Problem`.
+//!
 //! ```
 //! use std::collections::BTreeMap;
 //!
@@ -98,6 +101,8 @@ mod diff;
 mod error;
 mod keyed;
 mod limits;
+#[cfg(feature = "problem")]
+mod problem;
 #[cfg(test)]
 mod tables;
 mod text;

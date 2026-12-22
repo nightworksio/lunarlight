@@ -70,6 +70,9 @@ and never what it says, and an `Error` holds numbers. A map's keys
 and values are the caller's own types, shown as those types show
 themselves.
 
+With the `problem` feature, which is off by default, an `Error`
+explains itself as a `lunarlight_problem::Problem`.
+
 ```rust
 use std::collections::BTreeMap;
 
