@@ -363,7 +363,7 @@ struct Envelope {
 }
 
 /// What `forge` answered a query in `response`, as [`Querying`] reads it.
-fn answered(forge: Forge, response: &Response) -> Result<Answered, Error> {
+pub(crate) fn answered(forge: Forge, response: &Response) -> Result<Answered, Error> {
     let body = checked(forge, response)?;
     once(body)?;
     let envelope: Envelope = json(body)?;

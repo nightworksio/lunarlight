@@ -98,7 +98,8 @@
 //!   `comment_on_pull` `{ "number", "body" }`; `edit_pull` `{ "number",
 //!   "title", "body", "base" }`, each part but `number` left out where it
 //!   is left as it is; `close_pull`: a number.
-//! - `file` `{ "branch", "path" }`; `branch` and `delete_branch`: a name;
+//! - `file` `{ "branch", "path" }`; `texts`: files, each `{ "reference",
+//!   "path" }`, which find the base64 of each file's bytes, or `null`; `branch` and `delete_branch`: a name;
 //!   `create_branch` `{ "name", "from" }`; `move_branch` `{ "name", "to",
 //!   "force" }`, `force` `true` where the branch is moved wherever it is,
 //!   which may be left out; `tree` `{ "reference", "path" }`, `path` left

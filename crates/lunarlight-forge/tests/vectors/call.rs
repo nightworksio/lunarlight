@@ -11,9 +11,9 @@
 use jiff::Timestamp;
 use lunarlight_encoding::decode_base64;
 use lunarlight_forge::{
-    Change, Comment, Commit, Cursor, Error, Flow, Issue, Judged, Keeping, List, Listed, NewIssue,
-    NewPull, NewRelease, On, Pollable, Polled, PullEdit, PullRequest, Release, Repository,
-    Revision, Step, Which,
+    Change, Comment, Commit, Cursor, Error, FileAt, Flow, Issue, Judged, Keeping, List, Listed,
+    NewIssue, NewPull, NewRelease, On, Pollable, Polled, PullEdit, PullRequest, Release,
+    Repository, Revision, Step, Which,
 };
 use lunarlight_http::{Request, Response};
 use lunarlight_testkit::exchange;
@@ -23,7 +23,7 @@ use serde_json::{Value as Json, json};
 use crate::app::{Installing, Minting, app_flow};
 use crate::item::{
     branch, check, comment, commit, committed, ensured, entry, file, issue, kept, pull, release,
-    required,
+    required, texts,
 };
 use crate::rest::{Alerted, Deployed, Holding, Owned, Queued, Valued, rest_flow};
 
@@ -68,6 +68,13 @@ pub(crate) struct Commented {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Placed {
     branch: String,
+    path: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct At {
+    reference: String,
     path: String,
 }
 
@@ -196,6 +203,7 @@ pub(crate) enum Call {
     CommentOnIssue(Commented),
     CommentOnPull(Commented),
     File(Placed),
+    Texts(Vec<At>),
     CommitFiles(Changing),
     CreateOrphanBranch(Changing),
     EnsureOrphanBranch(Changing),
@@ -518,7 +526,29 @@ pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Made, Error> {
             repository.comment_on_pull(said.number, &said.body)?,
             comment,
         ),
+        Call::Checks(sha) => listed(repository.checks(&sha)?, check),
+        Call::RequiredChecks(name) => got(repository.required_checks(&name)?, required),
+        Call::KeepComment(keep) => got(keeping(repository, &keep)?, kept),
+        Call::Other(call) => family(repository, &call)?,
+        app @ (Call::Installation(_)
+        | Call::InstallationToken(_)
+        | Call::RevokeInstallationToken {}) => app_flow(repository.api(), app)?,
+        rest => files_flow(repository, rest)?,
+    })
+}
+
+/// The flow `call` makes on `repository` where it reads or writes files, a
+/// branch or a tree, and every other call's as [`rest_flow`] makes it.
+fn files_flow(repository: &Repository, call: Call) -> Result<Made, Error> {
+    Ok(match call {
         Call::File(placed) => got(repository.file(&placed.branch, &placed.path)?, file),
+        Call::Texts(asked) => {
+            let files: Vec<FileAt> = asked
+                .iter()
+                .map(|at| FileAt::new(&at.reference, &at.path))
+                .collect();
+            made(repository.texts(&files)?, |found: &Vec<_>| texts(found))
+        }
         Call::CommitFiles(changing) => made(
             repository.commit_files(&changing.branch, &changing.change())?,
             committed,
@@ -545,13 +575,6 @@ pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Made, Error> {
             repository.tree(&treed.reference, treed.path.as_deref())?,
             entry,
         ),
-        Call::Checks(sha) => listed(repository.checks(&sha)?, check),
-        Call::RequiredChecks(name) => got(repository.required_checks(&name)?, required),
-        Call::KeepComment(keep) => got(keeping(repository, &keep)?, kept),
-        Call::Other(call) => family(repository, &call)?,
-        app @ (Call::Installation(_)
-        | Call::InstallationToken(_)
-        | Call::RevokeInstallationToken {}) => app_flow(repository.api(), app)?,
         rest => rest_flow(repository, rest)?,
     })
 }

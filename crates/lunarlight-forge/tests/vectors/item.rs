@@ -23,6 +23,16 @@ pub(crate) fn branch(branch: &Branch) -> Json {
     json!({ "name": branch.name(), "sha": branch.sha(), "protected": branch.protected() })
 }
 
+pub(crate) fn texts(texts: &[Option<Vec<u8>>]) -> Json {
+    texts
+        .iter()
+        .map(|text| {
+            text.as_ref()
+                .map_or(Json::Null, |text| json!(encode_base64(text)))
+        })
+        .collect()
+}
+
 pub(crate) fn ensured(ensured: &Ensured) -> Json {
     match ensured {
         Ensured::There(there) => json!({ "there": branch(there) }),

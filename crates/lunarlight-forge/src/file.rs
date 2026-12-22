@@ -29,11 +29,13 @@ use crate::repository::{MOST_NAME, Repository, queried, segment};
 
 mod ladder;
 mod orphan;
+mod texts;
 
 pub(crate) use ladder::moved;
 use ladder::{Head, Ladder};
 
 pub use orphan::{Ensured, Ensuring, Orphaning};
+pub use texts::{FileAt, MOST_TEXTS, ReadingTexts};
 
 /// The most bytes of a file's path read: as long a path as git and the
 /// file systems it checks out to take.
