@@ -146,3 +146,62 @@ fn each_client_answers_a_file_in_memory_or_hands_it_over_unread() {
         "from .client import Download as Download\nfrom .client import Opened as Opened\nfrom .client import Streams as Streams\n"
     ));
 }
+
+/// Fails unless `text` holds each of `held` and none of `left`.
+fn holds(text: &str, held: &[&str], left: &[&str]) {
+    for part in held {
+        assert!(text.contains(part), "no {part}\n{text}");
+    }
+    for part in left {
+        assert!(!text.contains(part), "{part}\n{text}");
+    }
+}
+
+/// What the PHP method of [`streaming`]'s stream holds after its target.
+const PHP_STREAM: &str = r"        if (!$this->transport instanceof Streams) {
+            throw new \LogicException('the transport does not stream an answer');
+        }
+        [$_status, $_headers, $_body] = $this->transport->open('GET', $_target, ['accept' => 'text/event-stream'], null);
+        if ($_status < 200 || $_status > 299) {
+            $_answer = is_string($_body) ? $_body : '';
+            throw ClientError::refused($_status, $_answer, [Refusal::NotFollowed]);
+        }
+        return new Events(new Opened($_status, $_headers, $_body), static function (string $_data) use ($_status) {
+            $_read = Json::read('\\Contract\\Types\\Note', $_data);
+            if (!($_read instanceof \Contract\Types\Note)) {
+                throw new ClientError($_status, $_data, 'the event is not of its type');
+            }
+            return $_read;
+        });
+    }
+";
+
+#[test]
+fn php_reads_each_event_as_its_type_or_as_one_of_a_few() {
+    let php = streaming_text(Language::Php, "Client.php");
+    assert!(php.contains(PHP_STREAM), "{php}");
+    let refusal = streaming_text(Language::Php, "Refusal.php");
+    assert!(refusal.ends_with(
+        "/** Each problem an operation of the service names, by its code. */\nenum Refusal: string\n{\n    case NotFollowed = 'NOT_FOLLOWED';\n}\n"
+    ), "{refusal}");
+    let either = Described::new(
+        "Either",
+        r##"{"anyOf": [{"$ref": "#/$defs/Note"}, {"$ref": "#/$defs/Pair"}], "$defs": {"Pair": {"anyOf": [{"$ref": "#/$defs/Shape"}, {"$ref": "#/$defs/Note"}]}}}"##,
+    )
+    .using(&Described::of::<Note>())
+    .using(&Described::of::<Shape>());
+    let follow = Operation::get("follow", "/events").streams_with(200, &either);
+    let contract = Contract::new().with(follow).unwrap();
+    let files = Client::new(Language::Php).files(&contract).unwrap();
+    assert_eq!(unread(Language::Php, &files), Vec::<String>::new());
+    holds(
+        text(&files, "Client.php"),
+        &[
+            r"@return Events<\Contract\Types\Note|\Contract\Types\Shape>",
+            r"$_read = Json::read('\\Contract\\Types\\Note|\\Contract\\Types\\Shape', $_data);",
+            r"if (!($_read instanceof \Contract\Types\Note || $_read instanceof \Contract\Types\Shape)) {",
+            "throw new \\LogicException('the transport does not stream an answer');",
+        ],
+        &["'the answer is not of its type'"],
+    );
+}
