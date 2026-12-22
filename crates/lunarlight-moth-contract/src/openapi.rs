@@ -483,25 +483,7 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
     let mut operation = Operation::new(method, name, template);
     operation.doc = text("description").map(str::to_owned);
     if let Some(parameters) = item.get("parameters".into()) {
-        let Value::Array(array) = parameters.value() else {
-            return Err(unread(parameters));
-        };
-        for parameter in array.items() {
-            let field = |key: &str| parameter.get(key.into()).map(|node| node.value());
-            let required = matches!(field("required"), Some(Value::Bool(true)));
-            match (field("name"), field("in")) {
-                (Some(Value::String(_)), Some(Value::String("path"))) if required => {}
-                (Some(Value::String(name)), Some(Value::String("query"))) => {
-                    let repeated = list(parameter)?;
-                    operation.query.push(Query {
-                        name: name.to_owned(),
-                        required,
-                        repeated,
-                    });
-                }
-                _ => return Err(unread(parameter)),
-            }
-        }
+        operation.query = queries(parameters)?;
     }
     if let Some(body) = item.get("requestBody".into()) {
         operation.body = Some(named(
@@ -531,41 +513,82 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
     }
     let several = successes.len() > 1;
     for response in successes {
-        let status = response
-            .name()
-            .parse::<u16>()
-            .ok()
-            .filter(|status| (200..=299).contains(status))
-            .ok_or_else(|| unread(response))?;
-        let (answer, form) = if let Some(held) = file(response)? {
-            if several {
-                return Err(unread(response));
-            }
-            (None, Form::File(held))
-        } else if response.get("content".into()).is_some() {
-            let base = if several {
-                format!("{name} answer {status}")
-            } else {
-                format!("{name} answer")
-            };
-            let (answer, media) = carried(response, false, &mut operation.types, &base)?;
-            let form = if media.name() == EVENTS {
-                Form::Events
-            } else {
-                Form::Json
-            };
-            // A stream is its operation's one success, so one beside
-            // another is not as a document is written.
-            if several && form == Form::Events {
-                return Err(unread(media));
-            }
-            (Some(answer), form)
-        } else {
-            (None, Form::Json)
-        };
+        let (status, answer, form) = success(response, several, name, &mut operation.types)?;
         operation = operation.succeeds_as(status, answer, form);
     }
     Ok(operation)
+}
+
+/// The parameters of the query that `parameters` writes. One of the path
+/// says it is required and is read from the template, and one of any other
+/// place is not as a document is written.
+fn queries(parameters: Node<'_>) -> Result<Vec<Query>, Error> {
+    let Value::Array(array) = parameters.value() else {
+        return Err(unread(parameters));
+    };
+    let mut query = Vec::new();
+    for parameter in array.items() {
+        let field = |key: &str| parameter.get(key.into()).map(|node| node.value());
+        let required = matches!(field("required"), Some(Value::Bool(true)));
+        match (field("name"), field("in")) {
+            (Some(Value::String(_)), Some(Value::String("path"))) if required => {}
+            (Some(Value::String(name)), Some(Value::String("query"))) => {
+                let repeated = list(parameter)?;
+                query.push(Query {
+                    name: name.to_owned(),
+                    required,
+                    repeated,
+                });
+            }
+            _ => return Err(unread(parameter)),
+        }
+    }
+    Ok(query)
+}
+
+/// The status `response` answers a success on, the type of its body where
+/// it has one, and the form of it. The operation is the one of `name`,
+/// which a type written in place is named after and added to `types`, and
+/// it answers on `several` statuses or on this one alone.
+fn success(
+    response: Node<'_>,
+    several: bool,
+    name: &str,
+    types: &mut Types,
+) -> Result<(u16, Option<String>, Form), Error> {
+    let status = response
+        .name()
+        .parse::<u16>()
+        .ok()
+        .filter(|status| (200..=299).contains(status))
+        .ok_or_else(|| unread(response))?;
+    let (answer, form) = if let Some(held) = file(response)? {
+        if several {
+            return Err(unread(response));
+        }
+        (None, Form::File(held))
+    } else if response.get("content".into()).is_some() {
+        let base = if several {
+            format!("{name} answer {status}")
+        } else {
+            format!("{name} answer")
+        };
+        let (answer, media) = carried(response, false, types, &base)?;
+        let form = if media.name() == EVENTS {
+            Form::Events
+        } else {
+            Form::Json
+        };
+        // A stream is its operation's one success, so one beside
+        // another is not as a document is written.
+        if several && form == Form::Events {
+            return Err(unread(media));
+        }
+        (Some(answer), form)
+    } else {
+        (None, Form::Json)
+    };
+    Ok((status, answer, form))
 }
 
 /// The status of an error `key` of a response names, `4xx` or `5xx`.
