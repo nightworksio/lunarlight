@@ -51,8 +51,20 @@ runs:
       run: |
         sudo apt-get update || echo "::warning::apt-get update failed for an archive; libclang is installed from the lists that were read"
         sudo apt-get install --yes --no-install-recommends libclang-dev
-    - if: inputs.tools != ''
+    # The tools are saved from main alone, when the job ends: the caches of a
+    # repository share 10 GB, and each pull request's would push main's out.
+    # A run on another ref restores those of its exact lockfiles or none:
+    # tools.sh tells what is installed by its age, which a restore of another
+    # lockfile's would not have.
+    - if: inputs.tools != '' && github.ref == 'refs/heads/main'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ inputs.tools }}/vendor
+          packages/php/lunarlight/vendor
+        key: php-tools-${{ hashFiles(format('{0}/composer.lock', inputs.tools), 'packages/php/lunarlight/composer.lock') }}
+    - if: inputs.tools != '' && github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ${{ inputs.tools }}/vendor

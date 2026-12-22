@@ -1,9 +1,13 @@
-"""The actions the workflows use, against the repository's Actions policy:
-python3 -m unittest discover .github/scripts
+"""The actions the workflows use, against the repository's Actions policy,
+and the caches their steps save: python3 -m unittest discover .github/scripts
 
 GitHub refuses a whole workflow before any job starts when one of its steps
 uses an action the policy does not allow, or one not pinned to a full commit,
-and names neither the step nor the action. This finds it before a push."""
+and names neither the step nor the action. This finds it before a push.
+
+The caches of a repository share 10 GB, and what is over it is evicted,
+main's with the rest. So a cache is saved from main alone: a run on a pull
+request restores main's and saves none."""
 import fnmatch
 import pathlib
 import re
@@ -47,6 +51,192 @@ def used() -> list[tuple[str, str]]:
     files = [*sorted((ROOT / ".github/workflows").glob("*.yml")),
              *sorted((ROOT / ".github/actions").glob("*/action.yml"))]
     return [(str(path.relative_to(ROOT)), action) for path in files for action in USES.findall(path.read_text())]
+
+
+MAIN = "github.ref == 'refs/heads/main'"
+# An action that saves a cache when its job ends unless it is told not to,
+# and the line of its step that tells it.
+SETUP = {"actions/setup-node": "package-manager-cache: false", "actions/setup-go": "cache: false"}
+
+
+def indent(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def steps(text: str) -> list[tuple[list[str], str]]:
+    """Each step of `text` that uses an action: its own keys, the lines at
+    the depth of its first after the `- ` that starts it, and all its
+    lines, those of its inputs among them. A job that calls a workflow is
+    no step."""
+    lines = text.splitlines()
+    found = []
+    for index, line in enumerate(lines):
+        if not USES.match(line):
+            continue
+        first = index
+        if not line.lstrip().startswith("- "):
+            while first > 0 and (not lines[first].strip() or indent(lines[first]) >= indent(line)):
+                first -= 1
+            if not lines[first].lstrip().startswith("- ") or indent(line) != indent(lines[first]) + 2:
+                # A job's own `uses`, or a line of a script or of an input.
+                continue
+        depth = indent(lines[first]) + 2
+        last = first + 1
+        while last < len(lines) and (not lines[last].strip() or indent(lines[last]) >= depth):
+            last += 1
+        keys = [lines[first].lstrip().removeprefix("- ")]
+        keys += [under.strip() for under in lines[first + 1:last] if under.strip() and indent(under) == depth]
+        found.append((keys, "".join(f"{each}\n" for each in lines[first:last])))
+    return found
+
+
+def saved(keys: list[str], block: str) -> str | None:
+    """Why the step of these keys and lines could save a cache from a run
+    that is not main's, or None where it cannot."""
+    action = next(key.split()[1].rsplit("@", 1)[0] for key in keys if key.startswith("uses: "))
+    if action in ("actions/cache", "actions/cache/save"):
+        conditions = [key.removeprefix("if: ") for key in keys if key.startswith("if: ")]
+        if not conditions or MAIN not in conditions[0] or "||" in conditions[0]:
+            return f"saves a cache and its `if` does not hold it to {MAIN}"
+    elif action in SETUP:
+        if not re.search(rf"(?m)^ +{SETUP[action]}$", block):
+            return f"saves a cache when its job ends, without `{SETUP[action]}`"
+    elif action == "actions/setup-python":
+        if re.search(r"(?m)^ +cache:", block):
+            return "saves a cache when its job ends, with `cache:`"
+    elif action in ("ramsey/composer-install", "Swatinem/rust-cache"):
+        return "saves a cache from every run; .github/actions holds the one that saves from main"
+    return None
+
+
+def unheld(text: str) -> list[str]:
+    """Each action a step of `text` uses that could save a cache from a run
+    that is not main's, with why."""
+    return [f"{next(key.split()[1] for key in keys if key.startswith('uses: '))} {why}"
+            for keys, block in steps(text) if (why := saved(keys, block))]
+
+
+class Caches(unittest.TestCase):
+    COMMIT = "a" * 40
+
+    def held(self, *lines: str) -> list[str]:
+        return unheld("jobs:\n  one:\n    steps:\n      - run: before\n" + "".join(f"{line}\n" for line in lines)
+                      + "      - run: after\n")
+
+    def test_a_step_is_its_own_keys_from_its_dash_to_the_next(self):
+        text = ("steps:\n  - name: a\n    if: x\n    uses: actions/cache/save@1 # v1\n    with:\n\n      key: k\n"
+                "      if: y\n  - run: |\n      uses: nothing\n  - uses: actions/checkout@2\n    with:\n"
+                "      uses: other@3\n  - run: after\n")
+        self.assertEqual(steps(text), [
+            (["name: a", "if: x", "uses: actions/cache/save@1 # v1", "with:"],
+             "  - name: a\n    if: x\n    uses: actions/cache/save@1 # v1\n    with:\n\n      key: k\n      if: y\n"),
+            (["uses: actions/checkout@2", "with:"], "  - uses: actions/checkout@2\n    with:\n      uses: other@3\n")])
+        self.assertEqual(steps("  - uses: actions/checkout@2"), [(["uses: actions/checkout@2"],
+                                                                  "  - uses: actions/checkout@2\n")])
+        self.assertEqual(steps("on: push\n"), [])
+
+    def test_a_step_s_uses_is_found_below_a_list_among_its_inputs(self):
+        text = "  - name: a\n    with:\n      paths:\n        - x\n\n    uses: actions/cache@1\n  - run: after\n"
+        self.assertEqual([keys for keys, _ in steps(text)], [["name: a", "with:", "uses: actions/cache@1"]])
+        self.assertEqual(len(unheld(text)), 1)
+
+    def test_a_job_that_calls_a_workflow_is_no_step(self):
+        text = ("jobs:\n  kit:\n    uses: ./.github/workflows/kit-ts.yml\n    with:\n      tiers: test\n"
+                "  one:\n    steps:\n      - run: x\n  two:\n    needs: one\n    uses: actions/cache@1\n")
+        self.assertEqual(steps(text), [])
+        self.assertEqual(steps("    uses: actions/cache@1\n"), [])
+
+    def test_a_restore_saves_nothing(self):
+        self.assertEqual(self.held(f"      - uses: actions/cache/restore@{self.COMMIT} # v6", "        with:",
+                                   "          key: k", f"      - uses: actions/checkout@{self.COMMIT}",
+                                   "      - uses: ./.github/actions/rust-cache-save"), [])
+
+    def test_a_save_held_to_main_is_allowed_in_a_workflow_and_in_an_action(self):
+        for action in ["actions/cache", "actions/cache/save"]:
+            for condition in [f"${{{{ always() && {MAIN} && github.event_name == 'push' }}}}",
+                              f"inputs.tools != '' && {MAIN}", MAIN]:
+                with self.subTest(action=action, condition=condition):
+                    self.assertEqual(self.held(f"      - if: {condition}",
+                                               f"        uses: {action}@{self.COMMIT} # v6"), [])
+                    self.assertEqual(self.held("      - name: keep", f"        uses: {action}@{self.COMMIT}",
+                                               f"        if: {condition}"), [])
+
+    def test_a_save_a_pull_request_s_run_could_make_is_refused(self):
+        for action in ["actions/cache", "actions/cache/save"]:
+            for condition in [None, "inputs.install == 'true'", "github.ref != 'refs/heads/main'",
+                              f"{MAIN} || github.event_name == 'pull_request'",
+                              "github.event_name == 'push'"]:
+                with self.subTest(action=action, condition=condition):
+                    lines = [f"      - uses: {action}@{self.COMMIT}", "        with:", "          key: k"]
+                    if condition:
+                        lines.insert(1, f"        if: {condition}")
+                    self.assertEqual(self.held(*lines), [f"{action}@{self.COMMIT} saves a cache and its `if` does "
+                                                         f"not hold it to {MAIN}"])
+        # The condition is the step's own, not a line under its inputs.
+        self.assertEqual(len(self.held(f"      - uses: actions/cache@{self.COMMIT}", "        with:",
+                                       f"          if: {MAIN}")), 1)
+
+    def test_a_setup_action_is_told_to_save_no_cache(self):
+        node = f"      - uses: actions/setup-node@{self.COMMIT} # v7"
+        self.assertEqual(self.held(node, "        with:", '          node-version: "24"',
+                                   "          package-manager-cache: false"), [])
+        for lines in [["        with:", '          node-version: "24"'], [],
+                      ["        with:", "          package-manager-cache: true"],
+                      ["        with:", "          # package-manager-cache: false"]]:
+            with self.subTest(lines=lines):
+                self.assertEqual(self.held(node, *lines), [f"actions/setup-node@{self.COMMIT} saves a cache when its "
+                                                           "job ends, without `package-manager-cache: false`"])
+        go = f"      - uses: actions/setup-go@{self.COMMIT}"
+        self.assertEqual(self.held(go, "        with:", "          cache: false"), [])
+        self.assertIn("without `cache: false`", self.held(go)[0])
+        self.assertIn("without `cache: false`", self.held(go, "        with:", "          cache: true")[0])
+        python = f"      - uses: actions/setup-python@{self.COMMIT}"
+        self.assertEqual(self.held(python, "        with:", '          python-version: "3.13"'), [])
+        self.assertIn("with `cache:`", self.held(python, "        with:", "          cache: pip")[0])
+
+    def test_an_action_that_saves_from_every_run_is_refused(self):
+        for action in ["ramsey/composer-install", "Swatinem/rust-cache"]:
+            with self.subTest(action=action):
+                self.assertIn("saves a cache from every run", self.held(f"      - uses: {action}@{self.COMMIT}")[0])
+
+    def test_every_step_of_a_file_is_read_and_each_that_could_save_is_named(self):
+        found = self.held(f"      - uses: actions/setup-go@{self.COMMIT}", "        with:", "          cache: false",
+                          f"      - uses: actions/cache@{self.COMMIT}",
+                          f"      - uses: actions/setup-python@{self.COMMIT}", "        with:", "          cache: pip")
+        self.assertEqual(len(found), 2, found)
+        self.assertIn("actions/cache@", found[0])
+        self.assertIn("actions/setup-python@", found[1])
+
+    def test_a_pull_request_run_saves_no_cache(self):
+        files = [*sorted((ROOT / ".github/workflows").glob("*.yml")),
+                 *sorted((ROOT / ".github/actions").glob("*/action.yml"))]
+        caching = [keys for path in files for keys, _ in steps(path.read_text())
+                   if any(key.startswith("uses: actions/cache") for key in keys)]
+        self.assertGreater(len(caching), 5)
+        self.assertEqual([f"{path.relative_to(ROOT)}: {why}" for path in files for why in unheld(path.read_text())],
+                         [])
+
+    def test_the_caches_of_the_repository_s_own_actions_save_from_main_and_restore_elsewhere(self):
+        for name, key in [("pnpm", "pnpm-"), ("php", "php-tools-")]:
+            with self.subTest(action=name):
+                text = (ROOT / f".github/actions/{name}/action.yml").read_text()
+                own = [(keys, block) for keys, block in steps(text)
+                       if any(key.startswith("uses: actions/cache") for key in keys)]
+                self.assertEqual(len(own), 2, own)
+                (saves, saving), (restores, restoring) = own
+                self.assertTrue(saves[0].startswith("if: ") and saves[0].endswith(f" && {MAIN}"), saves)
+                self.assertTrue(saves[1].startswith("uses: actions/cache@"), saves)
+                self.assertEqual(restores[0], saves[0].removesuffix(MAIN) + "github.ref != 'refs/heads/main'")
+                self.assertTrue(restores[1].startswith("uses: actions/cache/restore@"), restores)
+                # Both read one cache: the same paths under the same key.
+                given = saving.split("      with:\n")[1]
+                self.assertIn(f"        key: {key}${{{{ hashFiles(", given)
+                self.assertEqual(restoring.split("      with:\n")[1].removesuffix(f"        restore-keys: {key}\n"),
+                                 given)
+        # A store of another lockfile is a start pnpm adds to; tools of another are none (php's action says why).
+        pnpm, php = [(ROOT / f".github/actions/{name}/action.yml").read_text() for name in ["pnpm", "php"]]
+        self.assertIn("        restore-keys: pnpm-\n", pnpm)
+        self.assertNotIn("restore-keys", php)
 
 
 class Policy(unittest.TestCase):

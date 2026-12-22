@@ -6,6 +6,11 @@
 # one has, as the tests of `Temporal` do, names it. It finds its script
 # beside itself, so the kit's jobs use it from another repository's workflow
 # too.
+#
+# The store is saved from main alone, when the job ends, under its
+# lockfile's key: the caches of a repository share 10 GB, and each pull
+# request's would push main's out. A run on another ref restores it, main's
+# newest where its own lockfile has none, and pnpm fetches what that lacks.
 name: pnpm
 description: Node, the pinned pnpm, and the TypeScript packages' dependencies
 inputs:
@@ -33,11 +38,17 @@ runs:
       env:
         DIRECTORY: ${{ inputs.directory }}
       run: echo "store=$(pnpm --dir "$DIRECTORY" store path)" >> "$GITHUB_OUTPUT"
-    - if: inputs.install == 'true'
+    - if: inputs.install == 'true' && github.ref == 'refs/heads/main'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.store.outputs.store }}
         key: pnpm-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.directory)) }}
+    - if: inputs.install == 'true' && github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.store.outputs.store }}
+        key: pnpm-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.directory)) }}
+        restore-keys: pnpm-
     - if: inputs.install == 'true'
       shell: bash
       env:
