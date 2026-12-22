@@ -332,7 +332,7 @@ impl Error {
     /// The wait is the provider's own word and has no ceiling: whoever
     /// waits decides how long is too long.
     #[must_use]
-    pub const fn wait(&self) -> Option<Duration> {
+    pub const fn retry_after(&self) -> Option<Duration> {
         self.wait
     }
 
