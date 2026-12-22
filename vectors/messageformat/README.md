@@ -25,6 +25,7 @@ is about messages: `mf1` or `mf2`; `style` stands beside `placeholders` and
 | `plural_categories` | Values of `Plural-Forms`, under each locale. | Under each value: `forms`, `names` and `findings`. |
 | `placeholders` | Messages, in the syntax `style` names. | The placeholders of each message, or why it is refused, under it. |
 | `placeholder_compare` | Translations, under each source, in the syntax `style` names. | What is wrong with the placeholders of each translation, under it. |
+| `placeholder_lenient` | Texts, of no syntax that is said. | The marks of each text, read leniently, under it. |
 
 A place is the first byte of the message in UTF-8, and the one after the last.
 
@@ -216,3 +217,8 @@ the bridge do not carry it, and their runners pass over this directory.
   the first of them, in the source for `missing` and in the translation
   otherwise. The source's `missing` come first, in its order, and then the
   rest, in the translation's.
+- A mark of a text read leniently is a placeholder, `[start, end, style,
+  kind, refers, format, conversion]`, with the syntax that reads it and
+  the rest as a placeholder says it; or a tag, `[start, end, "tag", kind,
+  name]`, whose kind is `open`, `close` or `standalone`. Marks are in the
+  order of the text, and none overlaps another.

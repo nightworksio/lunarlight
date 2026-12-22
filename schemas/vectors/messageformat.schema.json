@@ -82,6 +82,11 @@
           "required": [
             "placeholder_compare"
           ]
+        },
+        {
+          "required": [
+            "placeholder_lenient"
+          ]
         }
       ],
       "type": "object"
