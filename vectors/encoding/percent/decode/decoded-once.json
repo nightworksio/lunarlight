@@ -1,0 +1,14 @@
+{
+  "component": "encoding",
+  "case": "percent/decode/decoded-once",
+  "input": {
+    "text": "%2541"
+  },
+  "expect": {
+    "ok": [
+      37,
+      52,
+      49
+    ]
+  }
+}

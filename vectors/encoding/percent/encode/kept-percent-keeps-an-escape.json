@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "percent/encode/kept-percent-keeps-an-escape",
+  "input": {
+    "text": "a%20b%2fc",
+    "kept": "%"
+  },
+  "expect": {
+    "ok": "a%20b%2fc"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "percent/encode/kept-percent-a-link-escaped-in-part",
+  "input": {
+    "text": "https://x.example/a b?q=%C3%A9&r=\u00e9",
+    "kept": "%/:?=&"
+  },
+  "expect": {
+    "ok": "https://x.example/a%20b?q=%C3%A9&r=%C3%A9"
+  }
+}

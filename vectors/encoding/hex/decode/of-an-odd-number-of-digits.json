@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/of-an-odd-number-of-digits",
+  "input": {
+    "text": "abc"
+  },
+  "expect": {
+    "ok": null
+  }
+}

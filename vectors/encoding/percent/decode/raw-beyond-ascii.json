@@ -1,0 +1,13 @@
+{
+  "component": "encoding",
+  "case": "percent/decode/raw-beyond-ascii",
+  "input": {
+    "text": "\u00e9"
+  },
+  "expect": {
+    "ok": [
+      195,
+      169
+    ]
+  }
+}

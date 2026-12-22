@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/url-padded-both-signs",
+  "input": {
+    "text": "-_8=",
+    "url": true
+  },
+  "expect": {
+    "ok": "fbff"
+  }
+}

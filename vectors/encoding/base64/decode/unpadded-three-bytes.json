@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/unpadded-three-bytes",
+  "input": {
+    "text": "Zm9v",
+    "unpadded": true
+  },
+  "expect": {
+    "ok": "666f6f"
+  }
+}

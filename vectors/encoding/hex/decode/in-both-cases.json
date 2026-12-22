@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/in-both-cases",
+  "input": {
+    "text": "aBcD"
+  },
+  "expect": {
+    "ok": "q80="
+  }
+}

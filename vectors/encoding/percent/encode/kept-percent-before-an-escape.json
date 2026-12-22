@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "percent/encode/kept-percent-before-an-escape",
+  "input": {
+    "text": "%%41",
+    "kept": "%"
+  },
+  "expect": {
+    "ok": "%25%41"
+  }
+}

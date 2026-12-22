@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/with-a-line-end",
+  "input": {
+    "text": "66\n"
+  },
+  "expect": {
+    "ok": null
+  }
+}

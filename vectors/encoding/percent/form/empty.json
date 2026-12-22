@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "percent/form/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": ""
+  }
+}

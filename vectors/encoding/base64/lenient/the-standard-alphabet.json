@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/the-standard-alphabet",
+  "input": {
+    "text": "+/8="
+  },
+  "expect": {
+    "ok": "fbff"
+  }
+}

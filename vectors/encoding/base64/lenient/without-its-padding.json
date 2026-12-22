@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/without-its-padding",
+  "input": {
+    "text": "Zg"
+  },
+  "expect": {
+    "ok": "66"
+  }
+}

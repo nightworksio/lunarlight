@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "percent/encode/kept-percent-escapes-a-broken-escape",
+  "input": {
+    "text": "%4 %zz %4g %",
+    "kept": "%"
+  },
+  "expect": {
+    "ok": "%254%20%25zz%20%254g%20%25"
+  }
+}

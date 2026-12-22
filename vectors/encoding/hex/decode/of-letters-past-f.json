@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/of-letters-past-f",
+  "input": {
+    "text": "zz"
+  },
+  "expect": {
+    "ok": null
+  }
+}

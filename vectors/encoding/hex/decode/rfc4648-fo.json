@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/rfc4648-fo",
+  "input": {
+    "text": "666F"
+  },
+  "expect": {
+    "ok": "Zm8="
+  }
+}

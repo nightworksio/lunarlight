@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "hex/encode/upper-every-digit",
+  "input": {
+    "base64": "ASNFZ4mrze8=",
+    "upper": true
+  },
+  "expect": {
+    "ok": "0123456789ABCDEF"
+  }
+}

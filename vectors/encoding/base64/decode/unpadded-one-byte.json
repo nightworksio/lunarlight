@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/unpadded-one-byte",
+  "input": {
+    "text": "Zg",
+    "unpadded": true
+  },
+  "expect": {
+    "ok": "66"
+  }
+}

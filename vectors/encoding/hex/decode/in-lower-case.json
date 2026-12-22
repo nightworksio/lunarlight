@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/in-lower-case",
+  "input": {
+    "text": "666f6f626172"
+  },
+  "expect": {
+    "ok": "Zm9vYmFy"
+  }
+}

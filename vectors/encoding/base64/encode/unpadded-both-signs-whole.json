@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/encode/unpadded-both-signs-whole",
+  "input": {
+    "hex": "fbefbe",
+    "unpadded": true
+  },
+  "expect": {
+    "ok": "++++"
+  }
+}

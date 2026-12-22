@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/lower-in-both-cases",
+  "input": {
+    "text": "abCd",
+    "lower": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

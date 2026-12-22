@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/url-padded-one-byte",
+  "input": {
+    "text": "Zg==",
+    "url": true
+  },
+  "expect": {
+    "ok": "66"
+  }
+}

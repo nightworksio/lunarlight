@@ -1,0 +1,12 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/url-in-the-standard-alphabet",
+  "input": {
+    "text": "+/8",
+    "url": true,
+    "unpadded": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

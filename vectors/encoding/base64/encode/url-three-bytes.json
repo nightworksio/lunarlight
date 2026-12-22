@@ -1,0 +1,12 @@
+{
+  "component": "encoding",
+  "case": "base64/encode/url-three-bytes",
+  "input": {
+    "hex": "666f6f",
+    "url": true,
+    "unpadded": true
+  },
+  "expect": {
+    "ok": "Zm9v"
+  }
+}

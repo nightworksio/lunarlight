@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/unpadded-two-bytes",
+  "input": {
+    "text": "Zm8",
+    "unpadded": true
+  },
+  "expect": {
+    "ok": "666f"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/lower-empty",
+  "input": {
+    "text": "",
+    "lower": true
+  },
+  "expect": {
+    "ok": ""
+  }
+}

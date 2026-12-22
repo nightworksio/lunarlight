@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "percent/encode/utf8-each-byte",
+  "input": {
+    "text": "caf\u00e9 \u2603"
+  },
+  "expect": {
+    "ok": "caf%C3%A9%20%E2%98%83"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/encode/every-byte-from-0-to-15",
+  "input": {
+    "hex": "000102030405060708090a0b0c0d0e0f"
+  },
+  "expect": {
+    "ok": "AAECAwQFBgcICQoLDA0ODw=="
+  }
+}

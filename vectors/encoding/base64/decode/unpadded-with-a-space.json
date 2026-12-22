@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/unpadded-with-a-space",
+  "input": {
+    "text": "Zm 9v",
+    "unpadded": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

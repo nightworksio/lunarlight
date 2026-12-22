@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/unpadded-empty",
+  "input": {
+    "text": "",
+    "unpadded": true
+  },
+  "expect": {
+    "ok": ""
+  }
+}

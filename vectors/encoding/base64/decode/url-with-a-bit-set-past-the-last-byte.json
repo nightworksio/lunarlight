@@ -1,0 +1,12 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/url-with-a-bit-set-past-the-last-byte",
+  "input": {
+    "text": "-_9",
+    "url": true,
+    "unpadded": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

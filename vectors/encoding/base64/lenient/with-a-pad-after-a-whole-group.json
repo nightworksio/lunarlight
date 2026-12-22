@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/with-a-pad-after-a-whole-group",
+  "input": {
+    "text": "Zm9v="
+  },
+  "expect": {
+    "ok": null
+  }
+}

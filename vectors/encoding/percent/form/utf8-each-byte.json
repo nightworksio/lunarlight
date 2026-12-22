@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "percent/form/utf8-each-byte",
+  "input": {
+    "text": "\u00e9 \u00fc"
+  },
+  "expect": {
+    "ok": "%C3%A9+%C3%BC"
+  }
+}

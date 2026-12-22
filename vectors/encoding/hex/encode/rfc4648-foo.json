@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "hex/encode/rfc4648-foo",
+  "input": {
+    "base64": "Zm9v"
+  },
+  "expect": {
+    "ok": "666f6f"
+  }
+}

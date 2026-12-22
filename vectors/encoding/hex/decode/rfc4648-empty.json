@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/rfc4648-empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": ""
+  }
+}

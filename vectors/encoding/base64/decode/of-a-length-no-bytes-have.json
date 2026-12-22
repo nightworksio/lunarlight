@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/of-a-length-no-bytes-have",
+  "input": {
+    "text": "Zm9vY"
+  },
+  "expect": {
+    "ok": null
+  }
+}

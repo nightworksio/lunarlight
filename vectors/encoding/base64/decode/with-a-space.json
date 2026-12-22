@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/with-a-space",
+  "input": {
+    "text": "Zm9v YmFy"
+  },
+  "expect": {
+    "ok": null
+  }
+}

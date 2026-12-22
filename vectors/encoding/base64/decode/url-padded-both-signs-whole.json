@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/url-padded-both-signs-whole",
+  "input": {
+    "text": "----",
+    "url": true
+  },
+  "expect": {
+    "ok": "fbefbe"
+  }
+}

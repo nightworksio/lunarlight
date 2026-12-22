@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/rfc4648-f",
+  "input": {
+    "text": "66"
+  },
+  "expect": {
+    "ok": "Zg=="
+  }
+}

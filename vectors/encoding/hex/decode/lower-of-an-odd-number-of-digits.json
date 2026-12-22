@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/lower-of-an-odd-number-of-digits",
+  "input": {
+    "text": "abc",
+    "lower": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

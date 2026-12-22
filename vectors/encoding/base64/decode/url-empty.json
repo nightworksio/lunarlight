@@ -1,0 +1,12 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/url-empty",
+  "input": {
+    "text": "",
+    "url": true,
+    "unpadded": true
+  },
+  "expect": {
+    "ok": ""
+  }
+}

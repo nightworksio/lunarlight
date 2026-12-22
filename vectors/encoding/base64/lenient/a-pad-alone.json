@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/a-pad-alone",
+  "input": {
+    "text": "="
+  },
+  "expect": {
+    "ok": null
+  }
+}

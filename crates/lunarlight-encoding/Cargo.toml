@@ -1,0 +1,28 @@
+[package]
+name = "lunarlight-encoding"
+description = "Bytes written as text and read back: base64 in each spelling, hexadecimal and percent-encoding, each in one place"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Hexadecimal, read and written with no branch or table that depends on the
+# digits, so reading a key or a signature before it is compared tells no
+# timer what it holds.
+base16ct.workspace = true
+# Base64 in each alphabet, with and without its padding.
+base64.workspace = true
+
+[dev-dependencies]
+# Every vector answered, and every wrong answer named at once, and the tables
+# the twins read, written.
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

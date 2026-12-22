@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/rfc4648-foobar",
+  "input": {
+    "text": "666F6F626172"
+  },
+  "expect": {
+    "ok": "Zm9vYmFy"
+  }
+}

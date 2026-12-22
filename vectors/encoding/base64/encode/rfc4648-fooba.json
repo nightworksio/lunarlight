@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/encode/rfc4648-fooba",
+  "input": {
+    "hex": "666f6f6261"
+  },
+  "expect": {
+    "ok": "Zm9vYmE="
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/lower-of-a-letter-past-f",
+  "input": {
+    "text": "6g",
+    "lower": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

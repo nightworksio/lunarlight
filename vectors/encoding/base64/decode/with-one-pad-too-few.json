@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/with-one-pad-too-few",
+  "input": {
+    "text": "Zg="
+  },
+  "expect": {
+    "ok": null
+  }
+}

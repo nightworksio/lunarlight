@@ -2316,6 +2316,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-encoding"
+version = "0.0.0"
+dependencies = [
+ "base16ct",
+ "base64 0.23.1",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-facts"
 version = "0.0.0"
 dependencies = [

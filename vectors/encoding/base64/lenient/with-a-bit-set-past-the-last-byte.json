@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/with-a-bit-set-past-the-last-byte",
+  "input": {
+    "text": "Zh=="
+  },
+  "expect": {
+    "ok": "66"
+  }
+}

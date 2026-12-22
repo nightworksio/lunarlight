@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/unpadded-with-one-pad",
+  "input": {
+    "text": "Zm8=",
+    "unpadded": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

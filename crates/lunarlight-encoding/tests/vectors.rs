@@ -1,0 +1,198 @@
+//! The shared vectors of `vectors/encoding/`, run through this crate.
+//!
+//! They hold what bytes are written as in base64, in hexadecimal and in
+//! percent-encoding, and what a text in each is read as, or that it is
+//! refused.
+//!
+//! # The shape
+//!
+//! A reader that refuses a text answers `{ "ok": null }`: nothing is said
+//! of why, as nothing is said of a text that may be a secret.
+//!
+//! - `base64/encode/…`: `input` is `{ "hex", "url", "unpadded" }`: the
+//!   bytes, as hex in lower case, whether they are written in the URL-safe
+//!   alphabet and whether without padding, each `false` where it is left
+//!   out. `expect` is `{ "ok": <text> }`.
+//! - `base64/decode/…`: `input` is `{ "text", "url", "unpadded" }`, the
+//!   same two choices of the strict reader asked. `expect` is
+//!   `{ "ok": <hex> }`, the bytes in lower case, or `{ "ok": null }`.
+//! - `base64/lenient/…`: `input` is `{ "text" }`, read by the lenient
+//!   reader. `expect` is as `base64/decode/`'s.
+//! - `hex/encode/…`: `input` is `{ "base64", "upper" }`: the bytes, in
+//!   standard base64 with padding, and whether the digits are written in
+//!   upper case, `false` where it is left out. `expect` is
+//!   `{ "ok": <text> }`.
+//! - `hex/decode/…`: `input` is `{ "text", "lower" }`: the text, and
+//!   whether it is read in lower case alone, `false` where it is left out.
+//!   `expect` is `{ "ok": <base64> }`, the bytes in standard base64 with
+//!   padding, or `{ "ok": null }`.
+//! - `percent/encode/…`: `input` is `{ "text", "kept", "form" }`: the text
+//!   whose UTF-8 is encoded, ASCII characters kept as well as the
+//!   unreserved ones, none where it is left out, and whether a form's set
+//!   is the one added to, `false` where it is left out. `expect` is
+//!   `{ "ok": <text> }`.
+//! - `percent/form/…`: `input` is `{ "text" }`. `expect` is
+//!   `{ "ok": <text> }`, the text's UTF-8 as a form writes a value.
+//! - `percent/decode/…`: `input` is `{ "text" }`. `expect` is
+//!   `{ "ok": [ … ] }`, the bytes the text decodes to, each a number from 0
+//!   to 255.
+
+#[cfg(test)]
+mod runner {
+    use lunarlight_encoding::percent::{self, Kept};
+    use lunarlight_encoding::{
+        decode_base64, decode_base64_lenient, decode_base64_unpadded, decode_base64url,
+        decode_base64url_padded, decode_hex, decode_hex_lower, encode_base64,
+        encode_base64_unpadded, encode_base64url, encode_base64url_padded, encode_hex,
+        encode_hex_upper,
+    };
+    use lunarlight_testkit::vectors::{self, Vector};
+    use serde::Deserialize;
+    use serde_json::{Value as Json, json};
+
+    /// The input of a case of `base64/encode/`.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Bytes {
+        hex: String,
+        #[serde(default)]
+        url: bool,
+        #[serde(default)]
+        unpadded: bool,
+    }
+
+    /// The input of a case of `base64/decode/`.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Base64 {
+        text: String,
+        #[serde(default)]
+        url: bool,
+        #[serde(default)]
+        unpadded: bool,
+    }
+
+    /// The input of a case of `hex/encode/`.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Digits {
+        base64: String,
+        #[serde(default)]
+        upper: bool,
+    }
+
+    /// The input of a case of `hex/decode/`.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Hex {
+        text: String,
+        #[serde(default)]
+        lower: bool,
+    }
+
+    /// The input of a case of `percent/encode/`.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Escaped {
+        text: String,
+        #[serde(default)]
+        kept: String,
+        #[serde(default)]
+        form: bool,
+    }
+
+    /// The input of a case that holds a text alone.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Text {
+        text: String,
+    }
+
+    /// What a reader answered, written by `written`, or `null` where it
+    /// refused.
+    fn nothing_or(read: Option<Vec<u8>>, written: fn(&[u8]) -> String) -> Json {
+        json!({ "ok": read.map(|bytes| written(&bytes)) })
+    }
+
+    fn answer(case: &str, input: Json) -> Json {
+        let kind = case.rsplit_once('/').map(|(kind, _)| kind).unwrap();
+        match kind {
+            "base64/encode" => {
+                let asked: Bytes = serde_json::from_value(input).unwrap();
+                let bytes = vectors::unhex(&asked.hex).unwrap();
+                let written = match (asked.url, asked.unpadded) {
+                    (false, false) => encode_base64(&bytes),
+                    (false, true) => encode_base64_unpadded(&bytes),
+                    (true, false) => encode_base64url_padded(&bytes),
+                    (true, true) => encode_base64url(&bytes),
+                };
+                json!({ "ok": written })
+            }
+            "base64/decode" => {
+                let asked: Base64 = serde_json::from_value(input).unwrap();
+                let read = match (asked.url, asked.unpadded) {
+                    (false, false) => decode_base64(&asked.text),
+                    (false, true) => decode_base64_unpadded(&asked.text),
+                    (true, false) => decode_base64url_padded(&asked.text),
+                    (true, true) => decode_base64url(&asked.text),
+                };
+                nothing_or(read, vectors::hex)
+            }
+            "base64/lenient" => {
+                let asked: Text = serde_json::from_value(input).unwrap();
+                nothing_or(decode_base64_lenient(asked.text.as_bytes()), vectors::hex)
+            }
+            "hex/encode" => {
+                let asked: Digits = serde_json::from_value(input).unwrap();
+                let bytes = decode_base64(&asked.base64).unwrap();
+                let written = if asked.upper {
+                    encode_hex_upper(&bytes)
+                } else {
+                    encode_hex(&bytes)
+                };
+                json!({ "ok": written })
+            }
+            "hex/decode" => {
+                let asked: Hex = serde_json::from_value(input).unwrap();
+                let read = if asked.lower {
+                    decode_hex_lower(&asked.text)
+                } else {
+                    decode_hex(&asked.text)
+                };
+                nothing_or(read, encode_base64)
+            }
+            "percent/encode" => {
+                let asked: Escaped = serde_json::from_value(input).unwrap();
+                let kept = if asked.form {
+                    Kept::FORM
+                } else {
+                    Kept::UNRESERVED
+                };
+                let kept = kept.with(asked.kept.as_bytes());
+                json!({ "ok": percent::encode(asked.text.as_bytes(), kept) })
+            }
+            "percent/form" => {
+                let asked: Text = serde_json::from_value(input).unwrap();
+                json!({ "ok": percent::form(asked.text.as_bytes()) })
+            }
+            "percent/decode" => {
+                let asked: Text = serde_json::from_value(input).unwrap();
+                json!({ "ok": percent::decode(&asked.text) })
+            }
+            _ => panic!("no kind of case {case}"),
+        }
+    }
+
+    #[test]
+    fn every_vector_is_answered_as_it_expects() {
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/encoding"),
+            "encoding",
+            |vector: Vector| {
+                let answered = answer(&vector.case, vector.input);
+                (vector.expect, answered)
+            },
+        )
+        .unwrap();
+    }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/rfc4648-foob",
+  "input": {
+    "text": "Zm9vYg=="
+  },
+  "expect": {
+    "ok": "666f6f62"
+  }
+}

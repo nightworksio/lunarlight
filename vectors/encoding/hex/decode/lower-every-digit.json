@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/lower-every-digit",
+  "input": {
+    "text": "0123456789abcdef",
+    "lower": true
+  },
+  "expect": {
+    "ok": "ASNFZ4mrze8="
+  }
+}

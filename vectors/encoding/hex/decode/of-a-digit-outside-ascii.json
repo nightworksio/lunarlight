@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/of-a-digit-outside-ascii",
+  "input": {
+    "text": "6\u0663"
+  },
+  "expect": {
+    "ok": null
+  }
+}

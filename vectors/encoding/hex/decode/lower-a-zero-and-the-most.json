@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/lower-a-zero-and-the-most",
+  "input": {
+    "text": "00ff0ff0",
+    "lower": true
+  },
+  "expect": {
+    "ok": "AP8P8A=="
+  }
+}

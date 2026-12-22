@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/padded",
+  "input": {
+    "text": "Zg=="
+  },
+  "expect": {
+    "ok": "66"
+  }
+}

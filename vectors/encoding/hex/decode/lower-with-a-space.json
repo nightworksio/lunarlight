@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/lower-with-a-space",
+  "input": {
+    "text": "66 6f",
+    "lower": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

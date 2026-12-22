@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "hex/encode/upper-empty",
+  "input": {
+    "base64": "",
+    "upper": true
+  },
+  "expect": {
+    "ok": ""
+  }
+}

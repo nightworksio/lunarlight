@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/url-padded-two-bytes",
+  "input": {
+    "text": "Zm8=",
+    "url": true
+  },
+  "expect": {
+    "ok": "666f"
+  }
+}

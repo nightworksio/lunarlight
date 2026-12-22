@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "percent/encode/unreserved-kept",
+  "input": {
+    "text": "aZ09-._~"
+  },
+  "expect": {
+    "ok": "aZ09-._~"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/one-pad-left-out",
+  "input": {
+    "text": "Zm8"
+  },
+  "expect": {
+    "ok": "666f"
+  }
+}

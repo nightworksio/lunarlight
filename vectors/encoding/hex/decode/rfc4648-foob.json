@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "hex/decode/rfc4648-foob",
+  "input": {
+    "text": "666F6F62"
+  },
+  "expect": {
+    "ok": "Zm9vYg=="
+  }
+}

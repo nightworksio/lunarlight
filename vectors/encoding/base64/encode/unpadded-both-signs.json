@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/encode/unpadded-both-signs",
+  "input": {
+    "hex": "fbff",
+    "unpadded": true
+  },
+  "expect": {
+    "ok": "+/8"
+  }
+}

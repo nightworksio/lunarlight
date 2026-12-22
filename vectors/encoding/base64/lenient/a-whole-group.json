@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/a-whole-group",
+  "input": {
+    "text": "Zm9v"
+  },
+  "expect": {
+    "ok": "666f6f"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/unpadded-of-a-length-no-bytes-have",
+  "input": {
+    "text": "Zm9vY",
+    "unpadded": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

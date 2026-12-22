@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/unpadded-with-a-bit-set-past-the-last-byte",
+  "input": {
+    "text": "Zh",
+    "unpadded": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

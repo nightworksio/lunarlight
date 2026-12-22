@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/with-a-bit-set-past-two-bytes",
+  "input": {
+    "text": "Zm9="
+  },
+  "expect": {
+    "ok": "666f"
+  }
+}

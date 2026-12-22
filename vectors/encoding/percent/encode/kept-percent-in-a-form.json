@@ -1,0 +1,12 @@
+{
+  "component": "encoding",
+  "case": "percent/encode/kept-percent-in-a-form",
+  "input": {
+    "text": "a%2Bb+c",
+    "kept": "%",
+    "form": true
+  },
+  "expect": {
+    "ok": "a%2Bb%2Bc"
+  }
+}
