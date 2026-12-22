@@ -1,0 +1,12 @@
+{
+  "component": "gzip",
+  "case": "limits/more-times-the-input-than-the-ratio",
+  "input": {
+    "gzip_hex": "1f8b0800000000000000abaa1a05c4020059fcb6ce2c010000",
+    "ratio": 11
+  },
+  "expect": {
+    "error": "ratio",
+    "place": 15
+  }
+}

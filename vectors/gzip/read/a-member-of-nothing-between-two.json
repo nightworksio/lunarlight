@@ -1,0 +1,12 @@
+{
+  "component": "gzip",
+  "case": "read/a-member-of-nothing-between-two",
+  "input": {
+    "gzip_hex": "1f8b08000000000002ff4b040043beb7e8010000001f8b08000000000002ff030000000000000000001f8b08000000000002ff4b0200f9efbe7101000000"
+  },
+  "expect": {
+    "ok": {
+      "hex": "6162"
+    }
+  }
+}

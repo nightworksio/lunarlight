@@ -1,0 +1,11 @@
+{
+  "component": "gzip",
+  "case": "hostile/more-distance-codes-than-there-are",
+  "input": {
+    "gzip_hex": "1f8b080000000000000005fe0100000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "expect": {
+    "error": "lengths",
+    "place": 12
+  }
+}

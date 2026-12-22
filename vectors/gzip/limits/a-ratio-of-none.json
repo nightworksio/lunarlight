@@ -1,0 +1,12 @@
+{
+  "component": "gzip",
+  "case": "limits/a-ratio-of-none",
+  "input": {
+    "gzip_hex": "1f8b0800000000000000010a00f5ff0000000000000000000076688ae30a000000",
+    "ratio": 0
+  },
+  "expect": {
+    "error": "ratio",
+    "place": 15
+  }
+}

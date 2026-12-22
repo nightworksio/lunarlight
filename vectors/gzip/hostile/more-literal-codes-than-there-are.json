@@ -1,0 +1,11 @@
+{
+  "component": "gzip",
+  "case": "hostile/more-literal-codes-than-there-are",
+  "input": {
+    "gzip_hex": "1f8b0800000000000000f5e00100000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "expect": {
+    "error": "lengths",
+    "place": 12
+  }
+}

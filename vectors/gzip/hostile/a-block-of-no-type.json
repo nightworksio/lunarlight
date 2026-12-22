@@ -1,0 +1,11 @@
+{
+  "component": "gzip",
+  "case": "hostile/a-block-of-no-type",
+  "input": {
+    "gzip_hex": "1f8b0800000000000000070000000000000000"
+  },
+  "expect": {
+    "error": "block_type",
+    "place": 10
+  }
+}

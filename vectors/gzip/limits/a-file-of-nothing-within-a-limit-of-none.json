@@ -1,0 +1,12 @@
+{
+  "component": "gzip",
+  "case": "limits/a-file-of-nothing-within-a-limit-of-none",
+  "input": {
+    "gzip_hex": "1f8b08000000000002ff03000000000000000000",
+    "empty_blocks": 0
+  },
+  "expect": {
+    "error": "too_many_empty_blocks",
+    "place": 11
+  }
+}

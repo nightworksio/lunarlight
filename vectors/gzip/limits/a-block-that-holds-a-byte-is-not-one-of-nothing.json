@@ -1,0 +1,13 @@
+{
+  "component": "gzip",
+  "case": "limits/a-block-that-holds-a-byte-is-not-one-of-nothing",
+  "input": {
+    "gzip_hex": "1f8b0800000000000000010100feff6143beb7e801000000",
+    "empty_blocks": 0
+  },
+  "expect": {
+    "ok": {
+      "hex": "61"
+    }
+  }
+}

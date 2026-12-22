@@ -1,0 +1,11 @@
+{
+  "component": "gzip",
+  "case": "hostile/the-code-of-the-lengths-over-subscribed",
+  "input": {
+    "gzip_hex": "1f8b080000000000000005e0254992244992240100000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "expect": {
+    "error": "over_subscribed",
+    "place": 19
+  }
+}

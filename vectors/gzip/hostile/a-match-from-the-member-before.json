@@ -1,0 +1,11 @@
+{
+  "component": "gzip",
+  "case": "hostile/a-match-from-the-member-before",
+  "input": {
+    "gzip_hex": "1f8b08000000000002ff4b4c4a4e494d4bcf0000502aefae080000001f8b08000000000000000302004f4bc85703000000"
+  },
+  "expect": {
+    "error": "distance",
+    "place": 39
+  }
+}

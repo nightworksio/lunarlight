@@ -1,0 +1,11 @@
+{
+  "component": "gzip",
+  "case": "hostile/a-name-with-no-end",
+  "input": {
+    "gzip_hex": "1f8b0808000000000000656e646c657373"
+  },
+  "expect": {
+    "error": "truncated",
+    "place": 17
+  }
+}

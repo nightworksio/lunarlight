@@ -1,0 +1,13 @@
+{
+  "component": "gzip",
+  "case": "limits/a-comment-past-its-limit-after-a-name-within-its-own",
+  "input": {
+    "gzip_hex": "1f8b081800000000000031323300313233343500f329cd4b2ccac94ccf2851284a4d4c295648afca2c50482bcacf5548aa2c492d5628c987307414ca334b3232f314723273334b8af5b8001a878e823a000000",
+    "name_bytes": 5,
+    "comment_bytes": 3
+  },
+  "expect": {
+    "error": "comment_too_long",
+    "place": 18
+  }
+}

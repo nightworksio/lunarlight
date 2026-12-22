@@ -1,0 +1,11 @@
+{
+  "component": "gzip",
+  "case": "hostile/no-code-for-the-end-of-the-block",
+  "input": {
+    "gzip_hex": "1f8b080000000000000005e0db922449922ccb22feff4f0300000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "expect": {
+    "error": "lengths",
+    "place": 24
+  }
+}

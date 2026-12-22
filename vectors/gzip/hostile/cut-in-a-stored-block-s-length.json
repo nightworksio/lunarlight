@@ -1,0 +1,11 @@
+{
+  "component": "gzip",
+  "case": "hostile/cut-in-a-stored-block-s-length",
+  "input": {
+    "gzip_hex": "1f8b0800000000000000010600f9"
+  },
+  "expect": {
+    "error": "truncated",
+    "place": 14
+  }
+}

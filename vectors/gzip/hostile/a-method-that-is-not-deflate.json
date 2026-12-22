@@ -1,0 +1,11 @@
+{
+  "component": "gzip",
+  "case": "hostile/a-method-that-is-not-deflate",
+  "input": {
+    "gzip_hex": "1f8b0700000000000000f329cd4b2ccac94ccf2851284a4d4c295648afca2c50482bcacf5548aa2c492d5628c987307414ca334b3232f314723273334b8af5b8001a878e823a000000"
+  },
+  "expect": {
+    "error": "method",
+    "place": 3
+  }
+}

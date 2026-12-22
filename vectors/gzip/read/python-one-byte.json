@@ -1,0 +1,12 @@
+{
+  "component": "gzip",
+  "case": "read/python-one-byte",
+  "input": {
+    "gzip_hex": "1f8b08000000000002ff4b040043beb7e801000000"
+  },
+  "expect": {
+    "ok": {
+      "hex": "61"
+    }
+  }
+}

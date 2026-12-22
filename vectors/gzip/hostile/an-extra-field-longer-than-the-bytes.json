@@ -1,0 +1,11 @@
+{
+  "component": "gzip",
+  "case": "hostile/an-extra-field-longer-than-the-bytes",
+  "input": {
+    "gzip_hex": "1f8b080400000000000004006162"
+  },
+  "expect": {
+    "error": "truncated",
+    "place": 12
+  }
+}

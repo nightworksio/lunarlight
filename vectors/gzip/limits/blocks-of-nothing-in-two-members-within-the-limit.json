@@ -1,0 +1,13 @@
+{
+  "component": "gzip",
+  "case": "limits/blocks-of-nothing-in-two-members-within-the-limit",
+  "input": {
+    "gzip_hex": "1f8b0800000000000000000000ffff010000ffff00000000000000001f8b0800000000000000020c000000000000000000",
+    "empty_blocks": 4
+  },
+  "expect": {
+    "ok": {
+      "hex": ""
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "gzip",
+  "case": "hostile/cut-in-its-magic",
+  "input": {
+    "gzip_hex": "1f"
+  },
+  "expect": {
+    "error": "truncated",
+    "place": 0
+  }
+}

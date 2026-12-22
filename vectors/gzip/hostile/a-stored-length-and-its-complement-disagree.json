@@ -1,0 +1,11 @@
+{
+  "component": "gzip",
+  "case": "hostile/a-stored-length-and-its-complement-disagree",
+  "input": {
+    "gzip_hex": "1f8b0800000000000000010500fafe68656c6c6f86a6103605000000"
+  },
+  "expect": {
+    "error": "stored_length",
+    "place": 15
+  }
+}

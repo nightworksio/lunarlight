@@ -1,0 +1,11 @@
+{
+  "component": "gzip",
+  "case": "hostile/zlib-s-own-wrapper",
+  "input": {
+    "gzip_hex": "789cf329cd4b2ccac94ccf2851284a4d4c295648afca2c50482bcacf5548aa2c492d5628c987307414ca334b3232f314723273334b8af5b80084a81552"
+  },
+  "expect": {
+    "error": "magic",
+    "place": 2
+  }
+}

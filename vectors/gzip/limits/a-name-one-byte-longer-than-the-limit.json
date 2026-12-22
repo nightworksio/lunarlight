@@ -1,0 +1,12 @@
+{
+  "component": "gzip",
+  "case": "limits/a-name-one-byte-longer-than-the-limit",
+  "input": {
+    "gzip_hex": "1f8b0808000000000000313233343500f329cd4b2ccac94ccf2851284a4d4c295648afca2c50482bcacf5548aa2c492d5628c987307414ca334b3232f314723273334b8af5b8001a878e823a000000",
+    "name_bytes": 4
+  },
+  "expect": {
+    "error": "name_too_long",
+    "place": 15
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "gzip",
+  "case": "hostile/the-code-of-the-lengths-incomplete",
+  "input": {
+    "gzip_hex": "1f8b08000000000000000500b60d00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "expect": {
+    "error": "incomplete",
+    "place": 13
+  }
+}

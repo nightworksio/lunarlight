@@ -1,0 +1,13 @@
+{
+  "component": "gzip",
+  "case": "limits/a-match-that-ends-past-the-limit",
+  "input": {
+    "gzip_hex": "1f8b0800000000000000abaa1a05c4020059fcb6ce2c010000",
+    "output_bytes": 299,
+    "ratio": 1000
+  },
+  "expect": {
+    "error": "too_large",
+    "place": 15
+  }
+}

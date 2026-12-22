@@ -1,0 +1,11 @@
+{
+  "component": "gzip",
+  "case": "hostile/cut-before-its-first-block",
+  "input": {
+    "gzip_hex": "1f8b08000000000002ff"
+  },
+  "expect": {
+    "error": "truncated",
+    "place": 10
+  }
+}

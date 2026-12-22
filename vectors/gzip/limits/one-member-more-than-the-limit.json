@@ -1,0 +1,12 @@
+{
+  "component": "gzip",
+  "case": "limits/one-member-more-than-the-limit",
+  "input": {
+    "gzip_hex": "1f8b08000000000002ff4b4c4a0600c2412435030000001f8b08000000000002ff4b494d4b0700598e6d3b04000000",
+    "members": 1
+  },
+  "expect": {
+    "error": "too_many_members",
+    "place": 23
+  }
+}

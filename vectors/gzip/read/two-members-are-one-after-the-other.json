@@ -1,0 +1,12 @@
+{
+  "component": "gzip",
+  "case": "read/two-members-are-one-after-the-other",
+  "input": {
+    "gzip_hex": "1f8b08000000000002ff4bcb2c2a2e510000fc7af11c060000001f8b08000000000004ff2b4e4dcecf4b010069111fb606000000"
+  },
+  "expect": {
+    "ok": {
+      "hex": "6669727374207365636f6e64"
+    }
+  }
+}

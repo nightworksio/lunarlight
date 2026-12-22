@@ -1,0 +1,11 @@
+{
+  "component": "gzip",
+  "case": "hostile/nothing-at-all",
+  "input": {
+    "gzip_hex": ""
+  },
+  "expect": {
+    "error": "truncated",
+    "place": 0
+  }
+}
