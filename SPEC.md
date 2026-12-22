@@ -188,6 +188,14 @@ HTTP fixtures, and `doctor` reports.
    `Quoted::excerpt` uses with the standard marker: it withholds before it
    cuts and withholds the cut again, so no cut leaves part of a credential
    the withholder would have known whole.
+   What a service answered is read by one name in every client of one:
+   the wait it asked for is `retry_after()`, an `Option<Duration>`
+   (`retryAfter` in TypeScript and PHP), and what it said is `said()`, an
+   `Option<&Quoted>`. A client's error holds both, with the status, the
+   service's code and why nothing answered, in one `http::Answered`, and
+   the architecture test refuses a public error or answer that names the
+   wait `wait`, `after`, `delay`, `again`, `backoff` or `pause`, or
+   answers what was said as a text.
 6. **Code quality.** `unsafe` is forbidden, with two
    exceptions: `bindings/php` (ext-php-rs FFI) and `bindings/c` (the C ABI),
    where `unsafe` is confined to those crates and each block carries a
