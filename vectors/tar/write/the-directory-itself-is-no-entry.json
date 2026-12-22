@@ -1,0 +1,16 @@
+{
+  "component": "tar",
+  "case": "write/the-directory-itself-is-no-entry",
+  "input": {
+    "entries": [
+      {
+        "path": "./",
+        "kind": "directory",
+        "mode": 493
+      }
+    ]
+  },
+  "expect": {
+    "error": "empty_path"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "tar",
+  "case": "write/an-absolute-path-is-no-entry",
+  "input": {
+    "entries": [
+      {
+        "path": "/etc/passwd",
+        "kind": "file",
+        "mode": 420,
+        "hex": ""
+      }
+    ]
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

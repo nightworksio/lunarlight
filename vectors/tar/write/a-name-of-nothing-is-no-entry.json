@@ -1,0 +1,17 @@
+{
+  "component": "tar",
+  "case": "write/a-name-of-nothing-is-no-entry",
+  "input": {
+    "entries": [
+      {
+        "path": "",
+        "kind": "file",
+        "mode": 420,
+        "hex": ""
+      }
+    ]
+  },
+  "expect": {
+    "error": "empty_path"
+  }
+}

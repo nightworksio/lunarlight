@@ -1,0 +1,16 @@
+{
+  "component": "tar",
+  "case": "write/a-backslash-is-no-entry",
+  "input": {
+    "entries": [
+      {
+        "path": "a\\b",
+        "kind": "directory",
+        "mode": 493
+      }
+    ]
+  },
+  "expect": {
+    "error": "backslash"
+  }
+}

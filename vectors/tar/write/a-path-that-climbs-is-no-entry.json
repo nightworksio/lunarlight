@@ -1,0 +1,23 @@
+{
+  "component": "tar",
+  "case": "write/a-path-that-climbs-is-no-entry",
+  "input": {
+    "entries": [
+      {
+        "path": "fine",
+        "kind": "file",
+        "mode": 420,
+        "hex": ""
+      },
+      {
+        "path": "../outside",
+        "kind": "file",
+        "mode": 420,
+        "hex": ""
+      }
+    ]
+  },
+  "expect": {
+    "error": "parent"
+  }
+}

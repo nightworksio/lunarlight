@@ -1,0 +1,17 @@
+{
+  "component": "tar",
+  "case": "write/a-drive-after-a-dot-is-no-entry",
+  "input": {
+    "entries": [
+      {
+        "path": "./C:/Windows/x",
+        "kind": "file",
+        "mode": 420,
+        "hex": "78"
+      }
+    ]
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}
