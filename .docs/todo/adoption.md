@@ -418,7 +418,7 @@ which is taken when; each box earns its place by P8's rule.
       leaves the tally, for a caller that keeps its window in a record of
       its own with compare-and-set; and `Window::starting(Starts::AtFirst)`
       for windows that start at a subject's first request. Rust only.
-- [ ] **P9.130 `files`: a file made only where nothing stands, a move,
+- [ ] **P9.157 `files`: a file made only where nothing stands, a move,
       a directory made, the looks and a listing.** (agent:
       `lunarlight-extractor`, M) Six calls on the `Files` port: `create`,
       `rename`, `exists`, `make_directory`, `list` and `modified`, in
@@ -428,7 +428,7 @@ which is taken when; each box earns its place by P8's rule.
       alone (`Directory::create_open`); a bucket refuses what it has no
       one step for as `FilesErrorKind::Unsupported`, a move and a listing
       among it, and never does it in several. Rust only, as the crate is.
-- [ ] **P9.131 `tar`: an archive read from bytes, within limits.**
+- [ ] **P9.158 `tar`: an archive read from bytes, within limits.**
       (agent: `lunarlight-extractor`, M) `lunarlight-tar`, in the values
       layer: `read` reads ustar, GNU and the first tar's archives, with
       pax paths and sizes and GNU long names, into entries of a path, a
@@ -438,7 +438,7 @@ which is taken when; each box earns its place by P8's rule.
       reader of our own, with no I/O. `write` writes entries as the
       archive `read` reads as them. Vectors under `vectors/tar/`, fuzz
       target `tar_read`. Rust only: no caller outside Rust asks for it.
-- [ ] **P9.132 `gzip`: gzip read from bytes to bytes, within limits.**
+- [ ] **P9.159 `gzip`: gzip read from bytes to bytes, within limits.**
       (agent: `lunarlight-extractor`, M) `lunarlight-gzip`, in the values
       layer: `read` reads the members of RFC 1952 over an inflate of its
       own, with bounds on the bytes read out, on their ratio to the
@@ -447,7 +447,7 @@ which is taken when; each box earns its place by P8's rule.
       held, and a refusal says its place. The owner's choice: a bounded
       reader with no writer and no outside crate. Vectors under
       `vectors/gzip/`, fuzz target `gzip_read`. Rust only.
-- [ ] **P9.133 `files-std`: a tar archive unpacked below a directory.**
+- [ ] **P9.160 `files-std`: a tar archive unpacked below a directory.**
       (agent: `lunarlight-extractor`, S) `Directory::unpack` reads an
       archive whole with `tar`, a gzipped one through `gzip` first, then
       makes each file and directory through the confined calls, a file
@@ -457,7 +457,7 @@ which is taken when; each box earns its place by P8's rule.
       the caller asks for ASCII or takes any.
       `Unpack` names the limits, what is kept, the segments left out and
       the names taken. A failed unpack leaves what it made.
-- [ ] **P9.134 a lock held across processes.** (open, unbuilt) A file
+- [ ] **P9.161 a lock held across processes.** (open, unbuilt) A file
       made only where nothing stands decides which caller wins, and that
       is all it gives. A lock still lacks:
       - a home: which component and layer own it;
