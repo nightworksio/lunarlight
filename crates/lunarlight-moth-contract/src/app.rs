@@ -17,7 +17,9 @@ use crate::operation::Operation;
 /// operation of a route the application does not have is refused. The
 /// contract is kept in the application, under the type [`Contract`], as
 /// the core keeps what a feature crate adds. A route that is not described
-/// is not in the contract: a webhook, a health check, a page.
+/// is not in the contract: a webhook, a health check, a page. A route added
+/// in a group is described by its whole template, the group's prefix and
+/// its own.
 ///
 /// ```
 /// use lunarlight_moth::App;

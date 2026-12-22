@@ -85,3 +85,26 @@ fn an_application_guarded_by_a_credential_has_a_contract_that_is() {
     let refused = App::new(()).guarded_by(Carrier::header("accept"));
     assert_eq!(refused.err().map(|error| error.kind()), Some("header"));
 }
+
+#[test]
+fn a_route_of_a_group_is_described_by_its_whole_template() {
+    let grouped = || {
+        App::new(())
+            .group("/v1", |v1| {
+                v1.group("/notes", |notes| notes.get("/{id}", answered))
+            })
+            .unwrap()
+    };
+    let app = grouped()
+        .describe(Operation::get("show note", "/v1/notes/{id}").answers::<Note>(200))
+        .unwrap();
+    let openapi = app.contract().unwrap().openapi("Notes", "1.0.0");
+    assert_eq!(openapi.matches(r#""/v1/notes/{id}": {"#).count(), 1);
+    for inside in ["/notes/{id}", "/{id}"] {
+        let error = grouped()
+            .describe(Operation::get("show note", inside))
+            .err()
+            .unwrap();
+        assert_eq!(error.reason(), Kind::Unrouted, "{inside}");
+    }
+}
