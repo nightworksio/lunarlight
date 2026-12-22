@@ -1,0 +1,8 @@
+{
+  "MEASURES": [
+    "bytes",
+    "utf16",
+    "chars",
+    "graphemes"
+  ]
+}

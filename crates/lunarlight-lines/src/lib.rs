@@ -126,3 +126,6 @@ pub use place::{Limits, Place};
 pub use position::{Position, Unit};
 pub use refusal::{Reason, Refusal};
 pub use split::{Ends, Line, Split, line_of, split};
+
+#[cfg(test)]
+mod tables;
