@@ -19,6 +19,9 @@ test('every spelling has a name, in the order they are answered in', () => {
         '\\u001f\\b\\f\\"\u{1F600}/\\n\\r\\t\\\\',
     );
     expect(spelled('\u{FFFF}\u{FFFF}>', 'base64url')).toBe('77-_77-_Pg==');
+    expect(spelled('\u{FFFF}\u{FFFF}>', 'base64url_unpadded')).toBe('77-_77-_Pg');
+    expect(spelled('\u{FFFF}\u{FFFF}>', 'base64')).toBe('77+/77+/Pg==');
+    expect(spelled('\u{FFFF}\u{FFFF}>', 'base64_unpadded')).toBe('77+/77+/Pg');
 });
 
 test('each spelling carries the name of the secret', () => {

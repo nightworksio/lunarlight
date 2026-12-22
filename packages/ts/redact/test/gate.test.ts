@@ -85,6 +85,12 @@ test('every way a secret is written in a text is read', () => {
         `&amp;${SECRET}`,
         encoded(SECRET),
         `/${encoded(`x${SECRET}`)}`,
+        // A run that starts before the secret's own does is read from each of its first four
+        // characters, and one of them is where the secret begins a byte: each run here is read
+        // at all four, a character short where one alone is left over.
+        ...['/path/', '/pat/', '/pa/', '/p/'].map(
+            (before) => `${before}${encoded(SECRET).replaceAll('=', '')}`,
+        ),
         Array.from(new TextEncoder().encode(SECRET), (byte) => byte.toString(16)).join(''),
         `0${Array.from(new TextEncoder().encode(SECRET), (byte) => byte.toString(16)).join('')}`,
     ]) {
