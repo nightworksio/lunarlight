@@ -34,9 +34,10 @@ What is here:
   came in wiped once it is read. A refusal is told by its status and its
   error's type, and what Secrets Manager said is quoted withheld.
 - `s3`: an object of S3's, or of a service that speaks its API, read
-  whole within a bound, asked after, written whole and taken away, each
-  a request to sign and an answer read, with a key that is not there
-  told from a bucket that is not and a refusal named by its code.
+  whole within a bound, asked after, written whole, written only where
+  the key holds nothing and taken away, each a request to sign and an
+  answer read, with a key that is not there told from a bucket that is
+  not and a refusal named by its code.
 - `lambda`: the request a Lambda function URL or an API Gateway HTTP
   API hands a function in payload 2.0, read with its cookies joined into
   its `cookie` header again, and written back; and a response written as

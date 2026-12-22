@@ -112,6 +112,11 @@ impl Explain for S3Error {
                 "It was not read.",
                 "Read it with a larger bound, where the object is one to read whole.",
             ),
+            S3Kind::Undated => (
+                "S3 answered that the object is there, and not when it was last written.",
+                "The object is there, and nothing was changed.",
+                "Check that the endpoint is S3's or one that speaks its API whole: it leaves out Last-Modified.",
+            ),
         };
         Problem::new(code, what, means, todo)
     }
@@ -222,6 +227,17 @@ mod tests {
             .unwrap_err()
             .explain(AWS);
         assert_eq!(large.means(), "It was not read.");
+        let undated = crate::s3::modified(&Response::new(200, Headers::new(), ""))
+            .unwrap_err()
+            .explain(AWS);
+        assert_eq!(
+            undated.what(),
+            "S3 answered that the object is there, and not when it was last written."
+        );
+        assert_eq!(
+            undated.means(),
+            "The object is there, and nothing was changed."
+        );
     }
 
     #[test]

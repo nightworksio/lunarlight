@@ -1,5 +1,6 @@
 //! Amazon S3's objects: a key read whole within a bound, asked after,
-//! written whole and taken away, as requests to sign and answers to read.
+//! written whole, written only where it holds nothing, and taken away, as
+//! requests to sign and answers to read.
 //!
 //! A platform with no file system of its own keeps its files in a bucket,
 //! as a Lambda function keeps them in S3, and a service that speaks S3's
@@ -22,7 +23,8 @@
 
 use std::fmt;
 
-use lunarlight_http::{Method, Request, Response, TooLong, status};
+use jiff::Timestamp;
+use lunarlight_http::{Method, Request, Response, TooLong, http_date, status};
 use lunarlight_secret::SecretText;
 use lunarlight_secret::withheld::Quoted;
 
@@ -60,6 +62,17 @@ const BUCKET_NAME: (usize, usize) = (3, 63);
 /// The media type an object is written as: bytes, which S3 hands back as
 /// it was given.
 const OCTETS: &str = "application/octet-stream";
+
+/// What `If-None-Match` names in a put that an object already there
+/// refuses: any object at all.
+const ANY: &str = "*";
+
+/// The status S3 answers a put with where the condition it carried did not
+/// hold: an object is there.
+const PRECONDITION_FAILED: u16 = 412;
+
+/// The header S3 tells when an object was last put in.
+const LAST_MODIFIED: &str = "Last-Modified";
 
 /// A bucket, reached by its path at an endpoint.
 ///
@@ -172,6 +185,30 @@ impl Bucket {
             .repeatable())
     }
 
+    /// The request that puts `contents` at `key`, whole, only where the
+    /// bucket holds no object there: [`put_new`] reads its answer. S3
+    /// decides in the one request, by its `If-None-Match: *`, so of two
+    /// writers at once one is answered that it put.
+    ///
+    /// Sent again where it went unanswered, it is answered that an object
+    /// is there, which may be the one it put itself the first time: so it
+    /// is not marked as one to send again, and a caller whose request went
+    /// unanswered reads the key to learn which.
+    ///
+    /// S3 and R2 hold to the header. A service that speaks S3's API and
+    /// does not know it puts over the object there.
+    ///
+    /// # Errors
+    ///
+    /// As [`url`](Self::url).
+    pub fn put_absent(&self, key: &str, contents: Vec<u8>) -> Result<Request, S3Error> {
+        Ok(self
+            .request(Method::Put, key)?
+            .header("Content-Type", SecretText::plain(OCTETS))
+            .header("If-None-Match", SecretText::plain(ANY))
+            .sealed_body(contents))
+    }
+
     /// The request that takes the object at `key` away: [`done`] reads its
     /// answer. S3 answers it alike whether or not an object was there, so
     /// it may be sent again where it went unanswered.
@@ -254,6 +291,44 @@ pub fn done(response: &Response) -> Result<(), S3Error> {
     }
 }
 
+/// What the answer to [`Bucket::put_absent`] says: whether the object was
+/// put, which it was not where S3 answers `412`, an object being there
+/// already.
+///
+/// # Errors
+///
+/// [`S3Kind::Refused`] where S3 refused, as it does with `409` where
+/// another write of the key was under way: nothing was put, and the caller
+/// asks again.
+pub fn put_new(response: &Response) -> Result<bool, S3Error> {
+    if response.succeeded() {
+        Ok(true)
+    } else if response.status == PRECONDITION_FAILED {
+        Ok(false)
+    } else {
+        Err(refusal(response))
+    }
+}
+
+/// What the answer to [`Bucket::head`] says of when the object was last
+/// put: the time in its `Last-Modified`, or nothing where the key holds no
+/// object, as [`found`] reads that.
+///
+/// # Errors
+///
+/// [`S3Kind::Refused`] where S3 refused, and [`S3Kind::Undated`] where it
+/// answered an object and no time that is an HTTP date.
+pub fn modified(response: &Response) -> Result<Option<Timestamp>, S3Error> {
+    if !found(response)? {
+        return Ok(None);
+    }
+    let told = response.headers.get(LAST_MODIFIED);
+    match told.and_then(|told| http_date(told.expose().as_str())) {
+        Some(put) => Ok(Some(put)),
+        None => Err(S3Error::new(S3Kind::Undated)),
+    }
+}
+
 /// Whether a `404` says the key is not there: its error document names
 /// `NoSuchKey`, or no code at all.
 fn absent(response: &Response) -> bool {
@@ -326,6 +401,8 @@ pub enum S3Kind {
     Refused,
     /// The object holds more bytes than the read takes.
     TooLarge,
+    /// S3 answered that an object is there, and not when it was last put.
+    Undated,
 }
 
 impl S3Kind {
@@ -337,6 +414,7 @@ impl S3Kind {
             Self::Key => "bad_key",
             Self::Refused => "refused",
             Self::TooLarge => "too_large",
+            Self::Undated => "undated",
         }
     }
 }
@@ -445,6 +523,9 @@ impl fmt::Display for S3Error {
                     Some(long) => write!(f, "{}", long.clause()),
                     None => Ok(()),
                 }
+            }
+            S3Kind::Undated => {
+                f.write_str("S3 answered an object and not when it was last put")
             }
         }
     }

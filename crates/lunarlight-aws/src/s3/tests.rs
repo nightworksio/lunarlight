@@ -96,7 +96,24 @@ fn each_request_reads_what_its_answer_holds_and_says_whether_it_repeats() {
     let delete = bucket.delete("kept").unwrap();
     assert_eq!(delete.method, Method::Delete);
     assert!(delete.repeatable && delete.body.is_empty());
-    for request in [&get, &head, &put, &delete] {
+    let absent = bucket.put_absent("kept", b"secret".to_vec()).unwrap();
+    assert_eq!(absent.method, Method::Put);
+    assert_eq!(absent.url.expose(), put.url.expose());
+    assert_eq!(absent.body, b"secret");
+    assert_eq!(absent.most, Some(MOST_REFUSAL_BYTES));
+    assert!(absent.sealed);
+    assert!(!absent.repeatable, "sent again, it loses to itself");
+    let header = |name: &str| {
+        absent
+            .headers
+            .get(name)
+            .map(|value| value.expose().to_string())
+    };
+    assert_eq!(header("if-none-match"), Some("*".to_owned()));
+    assert_eq!(header("content-type"), Some(OCTETS.to_owned()));
+    assert!(put.headers.get("if-none-match").is_none());
+    assert_eq!(bucket.put_absent("", vec![]).unwrap_err().kind(), "bad_key");
+    for request in [&get, &head, &put, &delete, &absent] {
         assert_eq!(request.unsendable(), None);
     }
 }
@@ -229,12 +246,77 @@ fn a_refusal_says_what_it_can_and_withholds_a_credential() {
 }
 
 #[test]
+fn a_put_where_nothing_is_says_whether_it_put() {
+    assert_eq!(put_new(&answer(200, "")), Ok(true));
+    assert_eq!(put_new(&answer(204, "")), Ok(true));
+    let there = "<Error><Code>PreconditionFailed</Code><Message>At least one of the pre-conditions you specified did not hold</Message></Error>";
+    assert_eq!(put_new(&answer(412, there)), Ok(false));
+    assert_eq!(put_new(&answer(412, "")), Ok(false));
+    let racing = "<Error><Code>ConditionalRequestConflict</Code><Message>The conditional request cannot succeed due to a conflicting operation against this resource.</Message></Error>";
+    let conflict = put_new(&answer(409, racing)).unwrap_err();
+    assert_eq!(
+        (conflict.reason(), conflict.status(), conflict.code()),
+        (
+            S3Kind::Refused,
+            Some(409),
+            Some("ConditionalRequestConflict")
+        )
+    );
+    for refused in [411, 413, 403, 404, 500] {
+        let error = put_new(&answer(refused, "")).unwrap_err();
+        assert_eq!(error.status(), Some(refused));
+    }
+}
+
+/// S3's answer to a `HEAD` with `status`, telling `told` as when the object
+/// was last put where it tells anything.
+fn headed(status: u16, told: Option<&str>) -> Response {
+    let headers = Headers::received(told.map(|told| ("Last-Modified", told)));
+    Response::new(status, headers, "")
+}
+
+#[test]
+fn an_object_s_time_is_read_from_its_last_modified() {
+    let put = headed(200, Some("Mon, 14 Dec 2026 12:00:00 GMT"));
+    assert_eq!(
+        modified(&put),
+        Ok(Some("2026-12-14T12:00:00Z".parse().unwrap()))
+    );
+    assert_eq!(modified(&headed(404, None)), Ok(None));
+    assert_eq!(
+        modified(&headed(404, Some("Mon, 14 Dec 2026 12:00:00 GMT"))),
+        Ok(None)
+    );
+    for untold in [
+        None,
+        Some(""),
+        Some("yesterday"),
+        Some("2026-12-14T12:00:00Z"),
+    ] {
+        let undated = modified(&headed(200, untold)).unwrap_err();
+        assert_eq!(undated.reason(), S3Kind::Undated, "{untold:?}");
+        assert_eq!(undated.kind(), "undated");
+        assert_eq!(undated.status(), None);
+        assert_eq!(
+            undated.to_string(),
+            "S3 answered an object and not when it was last put"
+        );
+    }
+    let denied = modified(&headed(403, Some("Mon, 14 Dec 2026 12:00:00 GMT"))).unwrap_err();
+    assert_eq!(
+        (denied.reason(), denied.status()),
+        (S3Kind::Refused, Some(403))
+    );
+}
+
+#[test]
 fn each_kind_has_its_name() {
     for (kind, name) in [
         (S3Kind::Bucket, "bad_bucket"),
         (S3Kind::Key, "bad_key"),
         (S3Kind::Refused, "refused"),
         (S3Kind::TooLarge, "too_large"),
+        (S3Kind::Undated, "undated"),
     ] {
         assert_eq!(kind.name(), name);
         assert_ne!(S3Error::new(kind).to_string(), "");

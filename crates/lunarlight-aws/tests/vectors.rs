@@ -58,6 +58,7 @@ mod runner {
         status: u16,
         body: Option<String>,
         most: Option<u64>,
+        last_modified: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -493,6 +494,7 @@ mod runner {
             "get" => bucket.get(key, asked.most.unwrap()),
             "head" => bucket.head(key),
             "put" => bucket.put(key, asked.body.clone().unwrap().into_bytes()),
+            "put_absent" => bucket.put_absent(key, asked.body.clone().unwrap().into_bytes()),
             "delete" => bucket.delete(key),
             other => panic!("no operation is {other}"),
         }
@@ -511,7 +513,9 @@ mod runner {
     /// An answer read, a refusal with its status, the code it names and
     /// what it says.
     fn s3_answer(answered: &AnsweredObject) -> Result<Json, Json> {
-        let mut response = Response::new(answered.status, Headers::new(), "");
+        let told = answered.last_modified.as_deref();
+        let headers = Headers::received(told.map(|told| ("Last-Modified", told)));
+        let mut response = Response::new(answered.status, headers, "");
         response.body = answered.body.clone().map(String::into_bytes);
         let read = match answered.operation.as_str() {
             "get" => s3::object(response, answered.most.unwrap()).map(
@@ -519,6 +523,9 @@ mod runner {
             ),
             "head" => s3::found(&response).map(|found| json!({ "found": found })),
             "put" | "delete" => s3::done(&response).map(|()| json!({ "done": true })),
+            "put_absent" => s3::put_new(&response).map(|put| json!({ "put": put })),
+            "modified" => s3::modified(&response)
+                .map(|put| json!({ "modified": put.map(|put| put.to_string()) })),
             other => panic!("no operation is {other}"),
         };
         read.map_err(|error| {
