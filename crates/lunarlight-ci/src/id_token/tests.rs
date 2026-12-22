@@ -347,7 +347,7 @@ fn nothing_answering_is_unreachable() {
     let url = SecretText::plain("https://token.example");
     let error = IdTokenError::from(HttpError::new(UnansweredKind::Unconnected, &url, "refused"));
     assert_eq!(error.reason(), IdTokenKind::Unreachable);
-    assert!(error.http().is_some());
+    assert!(error.unanswered_by().is_some());
     assert!(std::error::Error::source(&error).is_some());
     assert!(
         error
@@ -369,7 +369,7 @@ fn nothing_answering_the_ci_asked_names_it() {
         (error.reason(), error.ci()),
         (IdTokenKind::Unreachable, Some(Ci::GithubActions))
     );
-    assert!(error.http().is_some());
+    assert!(error.unanswered_by().is_some());
 }
 
 #[test]
