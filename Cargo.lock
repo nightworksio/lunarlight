@@ -3484,7 +3484,6 @@ dependencies = [
 name = "lunarlight-testkit"
 version = "0.0.0"
 dependencies = [
- "base64 0.23.1",
  "jiff",
  "lunarlight-aws",
  "lunarlight-aws-lambda",
@@ -3492,6 +3491,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-egress",
+ "lunarlight-encoding",
  "lunarlight-files",
  "lunarlight-http",
  "lunarlight-llm",

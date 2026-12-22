@@ -58,7 +58,7 @@ silent = []
 crypto = ["dep:lunarlight-bytes", "dep:lunarlight-crypto", "dep:lunarlight-secret"]
 # The values a vector describes rather than writes out, read back from the
 # JSON an answer is, and the bytes it writes in base64.
-described = ["dep:base64", "dep:serde_json"]
+described = ["dep:serde_json"]
 # An answer can be late, on the fake clock's timer, so the fakes of these two
 # need a clock. Together, on a wasm target, they bring the suite every egress
 # adapter is held to inside its host.
@@ -98,7 +98,6 @@ webhook = ["clock", "dep:lunarlight-webhook"]
 vectors = ["dep:serde", "dep:serde_json"]
 
 [dependencies]
-base64 = { workspace = true, optional = true }
 jiff = { workspace = true, optional = true }
 lunarlight-aws = { workspace = true, optional = true }
 lunarlight-aws-lambda = { workspace = true, optional = true }
@@ -106,6 +105,9 @@ lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
+# The bytes a vector writes in hex and in base64, read and written as every
+# component reads and writes them.
+lunarlight-encoding.workspace = true
 lunarlight-files = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-llm = { workspace = true, optional = true }

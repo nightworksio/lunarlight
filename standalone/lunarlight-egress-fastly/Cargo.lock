@@ -514,6 +514,7 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-egress",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-port",
  "lunarlight-secret",

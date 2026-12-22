@@ -125,16 +125,7 @@ pub fn without_seams(text: &str) -> String {
 /// ```
 #[must_use]
 pub fn unhex(hex: &str) -> Option<Vec<u8>> {
-    let pairs = hex.as_bytes().chunks(2);
-    pairs
-        .map(|pair| match pair {
-            [high, low] if high.is_ascii_hexdigit() && low.is_ascii_hexdigit() => {
-                let digits = std::str::from_utf8(pair).ok()?;
-                u8::from_str_radix(digits, 16).ok()
-            }
-            _ => None,
-        })
-        .collect()
+    lunarlight_encoding::decode_hex(hex)
 }
 
 /// `bytes` in hex, two lowercase digits for each, as a vector writes the
@@ -148,13 +139,7 @@ pub fn unhex(hex: &str) -> Option<Vec<u8>> {
 /// ```
 #[must_use]
 pub fn hex(bytes: &[u8]) -> String {
-    use std::fmt::Write as _;
-    let mut written = String::with_capacity(bytes.len().saturating_mul(2));
-    for byte in bytes {
-        // Writing into a `String` does not fail.
-        let _ = write!(written, "{byte:02x}");
-    }
-    written
+    lunarlight_encoding::encode_hex(bytes)
 }
 
 /// `text` as the JSON string a vector holds it as, in printable ASCII as

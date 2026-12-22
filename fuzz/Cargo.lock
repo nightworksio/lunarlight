@@ -1332,6 +1332,7 @@ dependencies = [
  "lunarlight-bytes",
  "lunarlight-clock",
  "lunarlight-crypto",
+ "lunarlight-encoding",
  "lunarlight-port",
  "lunarlight-rand",
  "lunarlight-secret",

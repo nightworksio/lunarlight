@@ -11,8 +11,7 @@
 //! nothing where what it is given is not what a vector writes, and the
 //! runner fails the case then.
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::decode_base64;
 use serde_json::{Value, json};
 
 /// The bytes of `input` under `key`: its text, or where it is left out,
@@ -24,7 +23,7 @@ pub fn bytes(input: &Value, key: &str) -> Option<Vec<u8>> {
         return Some(text.as_bytes().to_vec());
     }
     let written = input.get(format!("{key}_base64"))?.as_str()?;
-    STANDARD.decode(written).ok()
+    decode_base64(written)
 }
 
 /// The bytes of the base64 `written`, which may be broken over lines and
@@ -41,7 +40,7 @@ pub fn bytes(input: &Value, key: &str) -> Option<Vec<u8>> {
 #[must_use]
 pub fn unbase64(written: &str) -> Option<Vec<u8>> {
     let joined: String = written.split_whitespace().collect();
-    STANDARD.decode(joined).ok()
+    decode_base64(&joined)
 }
 
 /// The texts of the JSON list `value`: none where it is left out (`null`),
