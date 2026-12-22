@@ -563,7 +563,7 @@ pub(super) const ROWS: &[Component] = &[
         ..core("lunarlight-moth-otel", Layer::MothFeatures)
     },
     Component {
-        outside: Some(&[]),
+        outside: Some(&["http"]),
         ..core("lunarlight-moth-contract", Layer::MothFeatures)
     },
     // Its hosts, the one kind of crate of Moth that names a runtime: each
