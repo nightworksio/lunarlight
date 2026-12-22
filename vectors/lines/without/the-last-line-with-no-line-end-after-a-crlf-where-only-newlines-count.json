@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/the-last-line-with-no-line-end-after-a-crlf-where-only-newlines-count",
+  "input": {
+    "text": "a\r\nb",
+    "ends": "newline",
+    "ranges": [[3, 4]]
+  },
+  "expect": {
+    "ok": "a"
+  }
+}

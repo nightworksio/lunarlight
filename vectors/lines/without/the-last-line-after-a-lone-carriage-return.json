@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/the-last-line-after-a-lone-carriage-return",
+  "input": {
+    "text": "a\rb",
+    "ends": "all",
+    "ranges": [[2, 3]]
+  },
+  "expect": {
+    "ok": "a"
+  }
+}
