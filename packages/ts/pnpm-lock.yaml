@@ -434,6 +434,8 @@ importers:
         specifier: workspace:^
         version: link:../shown
 
+  encoding: {}
+
   forge:
     dependencies:
       '@nightworksio/lunarlight-bytes':

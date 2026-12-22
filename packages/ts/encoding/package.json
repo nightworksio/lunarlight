@@ -1,0 +1,28 @@
+{
+  "name": "@nightworksio/lunarlight-encoding",
+  "description": "Bytes written as text and read back: base64 in each spelling, hexadecimal and percent-encoding, each in one place",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/encoding"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. encoding/test/vectors.test.ts"
+  }
+}

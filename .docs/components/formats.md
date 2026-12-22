@@ -20,7 +20,7 @@ never what.
 | [`cbor`](#cbor) | CBOR in the one form CTAP2 writes | yes | yes | yes |
 | [`units`](#units) | sizes and lengths of time, read and written | yes | yes | yes |
 | [`bytes`](#bytes) | a bounded reader of binary fields | yes | | yes |
-| [`encoding`](#encoding) | base64, hexadecimal and percent-encoding, each in one place | yes | | |
+| [`encoding`](#encoding) | base64, hexadecimal and percent-encoding, each in one place | yes | | yes |
 
 ## `json`
 

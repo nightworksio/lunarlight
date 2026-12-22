@@ -30,7 +30,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // reader's refusal at a byte and on its line, and the host's source of random bytes.
     // Raised to hold what the packages share, and for the XML reader the readers of a format
     // written in it share, near 2,000 of it. It holds too what the packages each wrote again: two
-    // texts ordered by their bytes, Base64's alphabets, the bounds of Rust's 64-bit integers, a
+    // texts ordered by their bytes, the bounds of Rust's 64-bit integers, a
     // word of 32 or 64 bits turned and a number halved, XML's named entities, and a line counted
     // from bytes under either choice of line ends. Raised for the one grammar of a host's name,
     // which http, crypto, webauthn and mail share, and for what each of its faults says, which
@@ -81,7 +81,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // A robots.txt read line by line, its groups gathered for a crawler, a path and a rule
     // percent-encoded alike and matched with one place to go back to, its steps counted; a sitemap
     // read through the XML reader and written with its escapes. UTF-8, the XML reader and a
-    // refusal on its line are `bytes`'.
+    // refusal on its line are `bytes`', and an escape read and written `encoding`'s.
     crawl: 4_500,
     // The DER and PEM of every key, the DER reader with its tags of any number, the JWK reader
     // with its strict JSON, a COSE key with the CBOR reader beneath it, the algorithm table, the
@@ -89,8 +89,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // header and claims written in the order given, each claim checked as it is added, VAPID's
     // key, contact and claims, with what each refusal says, the digest of framed parts with the
     // buckets read from one, and X.509 certificates read, leniently or strictly, and their chains
-    // checked, near 3,600 of it, and a certificate made by its own key; standard base64 and hex
-    // each read in its one spelling, a JWK set
+    // checked, near 3,600 of it, and a certificate made by its own key; a JWK set
     // written as an issuer publishes it, and the ciphers a value is sealed with by name; a
     // password's hash read, written, made and checked in its three forms, with Argon2id, the
     // BLAKE2b beneath it and bcrypt's Blowfish, whose tables are worked out from π, near 5,000 of
@@ -116,6 +115,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // `crypto`'s and a value's secrets `secret`'s. Raised for an application's own object, read
     // with each key once and written compacted as it was spelt, near 150 of it.
     doctor: 3_900,
+    // Base64 in its four spellings, each read back as it is written, and the one lenient reader;
+    // hexadecimal in either case; and the percent-encoder and decoder over bytes with the two sets
+    // an encoder keeps.
+    encoding: 1_800,
     // Each forge's requests and answers read as the Rust crate reads them, the files on a branch,
     // their base64 and the several requests of GitHub's commit of several files, a commit's
     // checks, a branch's required checks and a kept comment, a webhook delivery named by its
@@ -125,7 +128,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // issues asked for since the mark, with no validators on Forgejo, and commits cut where a parent
     // was not reached, or every item listed handed back judged fresh or not, and GitLab's issues
     // asked without the confidential; its links, its flows, its timestamps and the poll's reading
-    // are `http`'s, base64 `bytes`', a JWS `crypto`'s, and a moment's date `calendar`'s.
+    // are `http`'s, base64 `encoding`'s, a JWS `crypto`'s, and a moment's date `calendar`'s.
     // Raised for a repository's tags followed to their commits, its milestones, deployments and
     // their statuses, CI variables, merge queue and security alerts, GitHub's GraphQL mutations
     // and GitLab's query of vulnerabilities written out whole, an owner's packages and activity,
@@ -204,7 +207,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // reference resolved and the links of RFC 8288, each read byte by byte as the Rust crate reads
     // it, strictly, with a link that cannot be read passed over or as written, and the next page of
     // a listing resolved and held to its origin, through links read strictly or as written,
-    // percent-encoding with its two decoders and a form's fields read, which four packages above it
+    // a percent-encoded text read strictly and a form's fields read, which four packages above it
     // share, a media type read with its essence and its suffix, cookies read and written, the
     // moments and seconds a written one takes checked, and kept in a jar by origin or by host,
     // which checks each as RFC 6265bis does (near 1,500 of it), an idempotency key made, carried
