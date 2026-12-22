@@ -1,0 +1,12 @@
+{
+  "component": "encoding",
+  "case": "base64/decode-into/base64url-of-a-length-no-bytes-have",
+  "input": {
+    "text": "A",
+    "room": 8,
+    "url": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

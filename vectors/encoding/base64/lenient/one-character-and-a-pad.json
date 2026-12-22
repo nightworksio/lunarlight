@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/one-character-and-a-pad",
+  "input": {
+    "text": "Z="
+  },
+  "expect": {
+    "ok": null
+  }
+}

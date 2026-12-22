@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode-into/padded-in-the-middle",
+  "input": {
+    "text": "Zg==Zg==",
+    "room": 16
+  },
+  "expect": {
+    "ok": null
+  }
+}

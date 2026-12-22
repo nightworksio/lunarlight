@@ -1,0 +1,12 @@
+{
+  "component": "encoding",
+  "case": "base64/decode-into/base64url-whole-groups-one-byte-short",
+  "input": {
+    "text": "Zm9vYmFy",
+    "room": 5,
+    "url": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

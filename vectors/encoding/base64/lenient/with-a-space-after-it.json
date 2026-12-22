@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/with-a-space-after-it",
+  "input": {
+    "text": "Zm9v "
+  },
+  "expect": {
+    "ok": null
+  }
+}

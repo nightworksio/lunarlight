@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode-into/with-room-to-spare",
+  "input": {
+    "text": "Zm9vYmE=",
+    "room": 8
+  },
+  "expect": {
+    "ok": "666f6f6261"
+  }
+}

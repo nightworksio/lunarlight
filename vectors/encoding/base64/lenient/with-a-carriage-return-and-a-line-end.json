@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/with-a-carriage-return-and-a-line-end",
+  "input": {
+    "text": "Zm9v\r\nYmFy"
+  },
+  "expect": {
+    "ok": null
+  }
+}

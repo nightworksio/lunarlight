@@ -16,6 +16,12 @@
 //! - `base64/decode/…`: `input` is `{ "text", "url", "unpadded" }`, the
 //!   same two choices of the strict reader asked. `expect` is
 //!   `{ "ok": <hex> }`, the bytes in lower case, or `{ "ok": null }`.
+//! - `base64/decode-into/…`: `input` is `{ "text", "room", "url" }`: the
+//!   text, how many bytes of room the caller lends, and whether the text is
+//!   read as base64url without padding rather than as standard base64 with
+//!   it, `false` where it is left out. `expect` is `{ "ok": <hex> }`, the
+//!   bytes written at the start of the room, or `{ "ok": null }` where the
+//!   text is refused or its bytes do not fit.
 //! - `base64/lenient/…`: `input` is `{ "text" }`, read by the lenient
 //!   reader. `expect` is as `base64/decode/`'s.
 //! - `hex/encode/…`: `input` is `{ "base64", "upper" }`: the bytes, in
@@ -41,10 +47,10 @@
 mod runner {
     use lunarlight_encoding::percent::{self, Kept};
     use lunarlight_encoding::{
-        decode_base64, decode_base64_lenient, decode_base64_unpadded, decode_base64url,
-        decode_base64url_padded, decode_hex, decode_hex_lower, encode_base64,
-        encode_base64_unpadded, encode_base64url, encode_base64url_padded, encode_hex,
-        encode_hex_upper,
+        decode_base64, decode_base64_into, decode_base64_lenient, decode_base64_unpadded,
+        decode_base64url, decode_base64url_into, decode_base64url_padded, decode_hex,
+        decode_hex_lower, encode_base64, encode_base64_unpadded, encode_base64url,
+        encode_base64url_padded, encode_hex, encode_hex_upper,
     };
     use lunarlight_testkit::vectors::{self, Vector};
     use serde::Deserialize;
@@ -70,6 +76,16 @@ mod runner {
         url: bool,
         #[serde(default)]
         unpadded: bool,
+    }
+
+    /// The input of a case of `base64/decode-into/`.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Lent {
+        text: String,
+        room: usize,
+        #[serde(default)]
+        url: bool,
     }
 
     /// The input of a case of `hex/encode/`.
@@ -136,6 +152,19 @@ mod runner {
                     (true, false) => decode_base64url_padded(&asked.text),
                     (true, true) => decode_base64url(&asked.text),
                 };
+                nothing_or(read, vectors::hex)
+            }
+            "base64/decode-into" => {
+                let asked: Lent = serde_json::from_value(input).unwrap();
+                // The room is filled with a byte no case expects first, so a
+                // length answered past what was written shows.
+                let mut room = vec![0xa5; asked.room];
+                let length = if asked.url {
+                    decode_base64url_into(&asked.text, &mut room)
+                } else {
+                    decode_base64_into(&asked.text, &mut room)
+                };
+                let read = length.map(|length| room[..length].to_vec());
                 nothing_or(read, vectors::hex)
             }
             "base64/lenient" => {

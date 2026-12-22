@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/padded-before-its-last-character",
+  "input": {
+    "text": "Zm=8"
+  },
+  "expect": {
+    "ok": null
+  }
+}

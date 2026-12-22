@@ -1,0 +1,12 @@
+{
+  "component": "encoding",
+  "case": "base64/decode-into/base64url-with-a-space",
+  "input": {
+    "text": "a b",
+    "room": 8,
+    "url": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

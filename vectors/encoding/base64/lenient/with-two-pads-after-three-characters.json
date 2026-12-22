@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/with-two-pads-after-three-characters",
+  "input": {
+    "text": "Zm8=="
+  },
+  "expect": {
+    "ok": null
+  }
+}

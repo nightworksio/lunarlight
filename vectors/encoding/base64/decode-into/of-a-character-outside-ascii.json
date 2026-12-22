@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode-into/of-a-character-outside-ascii",
+  "input": {
+    "text": "Zm9vé===",
+    "room": 16
+  },
+  "expect": {
+    "ok": null
+  }
+}

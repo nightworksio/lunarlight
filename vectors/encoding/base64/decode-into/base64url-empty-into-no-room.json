@@ -1,0 +1,12 @@
+{
+  "component": "encoding",
+  "case": "base64/decode-into/base64url-empty-into-no-room",
+  "input": {
+    "text": "",
+    "room": 0,
+    "url": true
+  },
+  "expect": {
+    "ok": ""
+  }
+}

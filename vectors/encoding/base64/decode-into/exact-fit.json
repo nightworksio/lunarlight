@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode-into/exact-fit",
+  "input": {
+    "text": "Zm9vYmE=",
+    "room": 5
+  },
+  "expect": {
+    "ok": "666f6f6261"
+  }
+}

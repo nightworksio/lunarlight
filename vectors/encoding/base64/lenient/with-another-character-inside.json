@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/with-another-character-inside",
+  "input": {
+    "text": "Z!g"
+  },
+  "expect": {
+    "ok": null
+  }
+}

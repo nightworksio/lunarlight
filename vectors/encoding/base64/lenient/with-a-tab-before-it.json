@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/with-a-tab-before-it",
+  "input": {
+    "text": "\tZm9v"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "encoding",
+  "case": "base64/decode-into/base64url-padded",
+  "input": {
+    "text": "-_8=",
+    "room": 8,
+    "url": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

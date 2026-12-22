@@ -1,0 +1,12 @@
+{
+  "component": "encoding",
+  "case": "base64/decode-into/base64url-exact-fit",
+  "input": {
+    "text": "-_8",
+    "room": 2,
+    "url": true
+  },
+  "expect": {
+    "ok": "fbff"
+  }
+}

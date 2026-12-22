@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode-into/with-a-pad-too-many",
+  "input": {
+    "text": "Zg===",
+    "room": 16
+  },
+  "expect": {
+    "ok": null
+  }
+}

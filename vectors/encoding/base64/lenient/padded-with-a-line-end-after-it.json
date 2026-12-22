@@ -1,0 +1,10 @@
+{
+  "component": "encoding",
+  "case": "base64/lenient/padded-with-a-line-end-after-it",
+  "input": {
+    "text": "Zg==\n"
+  },
+  "expect": {
+    "ok": null
+  }
+}
