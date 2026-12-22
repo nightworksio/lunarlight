@@ -955,7 +955,10 @@ binding, package, vector and tool lives.
   and read as an A-label, as Punycode and into NFC), `trace_context`
   (any `traceparent`, `tracestate` and headers of a request, a context
   written back and carried on read as itself, a value of the state never
-  shown, and a gRPC answer's message and status) and `ci_read` (any workflow,
+  shown, and a gRPC answer's message and status), `facts_read` (any text
+  read as Blade, PHP, Vue, JavaScript and TypeScript, every location
+  within the source between two characters, on its line and at its
+  column, and every fact that names another naming one that is there) and `ci_read` (any workflow,
   action file, `uses:`, ID token held or answered, and answer of GitHub Actions' results
   service, a token never shown by a refusal).
   The `fuzz` workflow runs each of them every night, from the inputs the

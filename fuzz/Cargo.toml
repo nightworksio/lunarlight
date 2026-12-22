@@ -37,6 +37,9 @@ lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
 lunarlight-crypto-rustcrypto = { path = "../crates/lunarlight-crypto-rustcrypto", default-features = false, features = ["ed25519", "rsa"] }
 lunarlight-csv = { path = "../crates/lunarlight-csv" }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
+# With the languages the target reads alone: Blade, PHP and what `script`
+# reads, and no Rust, which would bring a parser no target runs.
+lunarlight-facts = { path = "../crates/lunarlight-facts", default-features = false, features = ["blade", "php", "script"] }
 lunarlight-feed = { path = "../crates/lunarlight-feed" }
 lunarlight-forge = { path = "../crates/lunarlight-forge" }
 lunarlight-gateway = { path = "../crates/lunarlight-gateway" }
@@ -767,6 +770,17 @@ bench = false
 [[bin]]
 name = "trace_context"
 path = "fuzz_targets/trace_context.rs"
+test = false
+doc = false
+bench = false
+
+# `facts`' readers of Blade, PHP, Vue, JavaScript and TypeScript over any
+# text: every location within the source between two characters, on its
+# line and at its column, and every fact that names another naming one
+# that is there.
+[[bin]]
+name = "facts_read"
+path = "fuzz_targets/facts_read.rs"
 test = false
 doc = false
 bench = false
