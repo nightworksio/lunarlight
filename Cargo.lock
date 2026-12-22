@@ -1997,9 +1997,9 @@ dependencies = [
 name = "lunarlight-ci"
 version = "0.0.0"
 dependencies = [
- "base64 0.23.1",
  "lunarlight-bytes",
  "lunarlight-crypto",
+ "lunarlight-encoding",
  "lunarlight-gitconfig",
  "lunarlight-http",
  "lunarlight-json",

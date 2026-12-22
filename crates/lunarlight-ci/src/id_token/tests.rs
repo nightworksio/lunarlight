@@ -1,5 +1,4 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lunarlight_encoding::encode_base64url;
 use lunarlight_http::{Headers, Method, UnansweredKind};
 
 use lunarlight_testkit::exchange::header;
@@ -8,7 +7,7 @@ use super::*;
 
 /// An invented JWT whose claims are `claims`.
 fn jwt(claims: &str) -> String {
-    let part = |text: &str| URL_SAFE_NO_PAD.encode(text);
+    let part = |text: &str| encode_base64url(text.as_bytes());
     format!(
         "{}.{}.{}",
         part(r#"{"alg":"RS256","typ":"JWT"}"#),
@@ -509,7 +508,7 @@ fn a_ci_with_no_token_here_and_no_ci_are_each_told() {
 
 #[test]
 fn a_token_that_is_no_jwt_is_unreadable() {
-    let part = |text: &str| URL_SAFE_NO_PAD.encode(text);
+    let part = |text: &str| encode_base64url(text.as_bytes());
     let header = part(r#"{"alg":"none"}"#);
     let claims = part("{}");
     let cases = [

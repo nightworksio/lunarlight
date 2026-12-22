@@ -1,12 +1,11 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lunarlight_encoding::encode_base64url;
 use lunarlight_http::{Headers, UnansweredKind};
 
 use super::*;
 
 /// An invented runtime token whose scopes are `scopes`.
 fn token(scopes: &str) -> String {
-    let part = |text: &str| URL_SAFE_NO_PAD.encode(text);
+    let part = |text: &str| encode_base64url(text.as_bytes());
     format!(
         "{}.{}.{}",
         part(r#"{"alg":"RS256"}"#),
@@ -163,20 +162,20 @@ fn a_token_that_names_no_run_makes_no_artifact_but_reaches_the_cache() {
         "not a jwt".to_owned(),
         format!(
             "{}.{}.c2ln",
-            URL_SAFE_NO_PAD.encode("{}"),
-            URL_SAFE_NO_PAD.encode(r#"{"scp":7}"#)
+            encode_base64url(b"{}"),
+            encode_base64url(br#"{"scp":7}"#)
         ),
         // A key named by other than text, as no JWS names one.
         format!(
             "{}.{}.c2ln",
-            URL_SAFE_NO_PAD.encode(r#"{"kid":7}"#),
-            URL_SAFE_NO_PAD.encode(json!({ "scp": RUN }).to_string())
+            encode_base64url(br#"{"kid":7}"#),
+            encode_base64url(json!({ "scp": RUN }).to_string().as_bytes())
         ),
         // No signature, and longer than any token is read.
         format!(
             "{}.{}.",
-            URL_SAFE_NO_PAD.encode("{}"),
-            URL_SAFE_NO_PAD.encode(json!({ "scp": RUN }).to_string())
+            encode_base64url(b"{}"),
+            encode_base64url(json!({ "scp": RUN }).to_string().as_bytes())
         ),
         format!("{}{}", token(RUN), "A".repeat(16 * 1024)),
     ] {
