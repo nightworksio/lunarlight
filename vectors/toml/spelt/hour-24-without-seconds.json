@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/hour-24-without-seconds",
+  "input": {
+    "text": "24:00"
+  },
+  "expect": {
+    "ok": null
+  }
+}

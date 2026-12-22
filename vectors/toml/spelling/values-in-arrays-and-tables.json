@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelling/values-in-arrays-and-tables",
+  "input": {
+    "text": "a = [1, 2.5, { b = 0x1F }]\n[[t]]\nu.v = 1979-05-27T07:32:00\n"
+  },
+  "expect": {
+    "ok": true
+  }
+}

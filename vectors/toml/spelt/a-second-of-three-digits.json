@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-second-of-three-digits",
+  "input": {
+    "text": "07:32:000"
+  },
+  "expect": {
+    "ok": null
+  }
+}

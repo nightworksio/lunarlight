@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-prefix-alone",
+  "input": {
+    "text": "0x"
+  },
+  "expect": {
+    "ok": null
+  }
+}

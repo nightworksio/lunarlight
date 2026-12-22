@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/two-offsets",
+  "input": {
+    "text": "1979-05-27T07:32:00ZZ"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-integer-past-64-bits",
+  "input": {
+    "text": "123456789012345678901234567890"
+  },
+  "expect": {
+    "ok": "integer"
+  }
+}

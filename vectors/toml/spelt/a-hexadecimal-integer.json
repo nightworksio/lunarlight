@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-hexadecimal-integer",
+  "input": {
+    "text": "0xDEAD_beef"
+  },
+  "expect": {
+    "ok": "integer"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/ten-letters",
+  "input": {
+    "text": "abcdefghij"
+  },
+  "expect": {
+    "ok": null
+  }
+}

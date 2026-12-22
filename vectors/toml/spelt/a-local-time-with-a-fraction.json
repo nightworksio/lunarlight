@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-local-time-with-a-fraction",
+  "input": {
+    "text": "00:32:00.999999"
+  },
+  "expect": {
+    "ok": "local_time"
+  }
+}

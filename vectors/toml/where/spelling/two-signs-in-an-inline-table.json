@@ -1,0 +1,20 @@
+{
+  "component": "toml",
+  "case": "where/spelling/two-signs-in-an-inline-table",
+  "input": {
+    "text": "a = { b = +-inf }\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 10,
+      "line": 1,
+      "column": 11,
+      "path": [
+        "a",
+        "b"
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

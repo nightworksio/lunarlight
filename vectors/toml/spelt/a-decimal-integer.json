@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-decimal-integer",
+  "input": {
+    "text": "42"
+  },
+  "expect": {
+    "ok": "integer"
+  }
+}

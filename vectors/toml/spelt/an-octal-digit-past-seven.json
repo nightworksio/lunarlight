@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-octal-digit-past-seven",
+  "input": {
+    "text": "0o8"
+  },
+  "expect": {
+    "ok": null
+  }
+}

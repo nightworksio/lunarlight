@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-negative-integer",
+  "input": {
+    "text": "-17"
+  },
+  "expect": {
+    "ok": "integer"
+  }
+}

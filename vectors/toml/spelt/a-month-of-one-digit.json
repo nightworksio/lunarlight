@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-month-of-one-digit",
+  "input": {
+    "text": "1979-5-027"
+  },
+  "expect": {
+    "ok": null
+  }
+}

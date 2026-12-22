@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-offset-date-time-with-a-fraction",
+  "input": {
+    "text": "1979-05-27T00:32:00.999999-07:00"
+  },
+  "expect": {
+    "ok": "offset_date_time"
+  }
+}

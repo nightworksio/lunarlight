@@ -1,0 +1,19 @@
+{
+  "component": "toml",
+  "case": "where/spelling/month-13-before-a-comment",
+  "input": {
+    "text": "a = 1\nb = 1979-13-01 # x\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 10,
+      "line": 2,
+      "column": 5,
+      "path": [
+        "b"
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

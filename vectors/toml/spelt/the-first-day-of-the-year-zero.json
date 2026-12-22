@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/the-first-day-of-the-year-zero",
+  "input": {
+    "text": "0000-01-01"
+  },
+  "expect": {
+    "ok": "local_date"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-local-time-without-seconds",
+  "input": {
+    "text": "07:32"
+  },
+  "expect": {
+    "ok": "local_time"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "toml",
+  "case": "spelling/a-point-last-in-an-array",
+  "input": {
+    "text": "a = [1, 2., 3]\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 8,
+      "line": 1,
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

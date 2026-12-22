@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-float-with-underscores",
+  "input": {
+    "text": "224_617.445_991_228"
+  },
+  "expect": {
+    "ok": "float"
+  }
+}

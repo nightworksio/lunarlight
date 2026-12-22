@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-exponent-with-a-fraction",
+  "input": {
+    "text": "1e5.5"
+  },
+  "expect": {
+    "ok": null
+  }
+}

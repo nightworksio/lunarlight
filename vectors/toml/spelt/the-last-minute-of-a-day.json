@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/the-last-minute-of-a-day",
+  "input": {
+    "text": "23:59:59"
+  },
+  "expect": {
+    "ok": "local_time"
+  }
+}

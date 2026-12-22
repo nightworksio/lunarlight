@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-integer-with-underscores",
+  "input": {
+    "text": "5_349_221"
+  },
+  "expect": {
+    "ok": "integer"
+  }
+}

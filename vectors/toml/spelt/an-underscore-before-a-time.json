@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-underscore-before-a-time",
+  "input": {
+    "text": "1979-05-27_07:32:00"
+  },
+  "expect": {
+    "ok": null
+  }
+}

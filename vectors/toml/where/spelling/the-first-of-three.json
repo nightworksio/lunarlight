@@ -1,0 +1,19 @@
+{
+  "component": "toml",
+  "case": "where/spelling/the-first-of-three",
+  "input": {
+    "text": "a = 1\nb = 02\nc = 03\n[t]\nd = 1.\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 10,
+      "line": 2,
+      "column": 5,
+      "path": [
+        "b"
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

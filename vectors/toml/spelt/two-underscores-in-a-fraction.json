@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/two-underscores-in-a-fraction",
+  "input": {
+    "text": "1.5__0"
+  },
+  "expect": {
+    "ok": null
+  }
+}

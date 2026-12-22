@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-hexadecimal-digit-past-f",
+  "input": {
+    "text": "0xG"
+  },
+  "expect": {
+    "ok": null
+  }
+}

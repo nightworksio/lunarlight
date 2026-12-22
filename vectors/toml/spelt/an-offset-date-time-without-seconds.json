@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-offset-date-time-without-seconds",
+  "input": {
+    "text": "1979-05-27T07:32Z"
+  },
+  "expect": {
+    "ok": "offset_date_time"
+  }
+}

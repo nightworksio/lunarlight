@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-fraction-of-minutes",
+  "input": {
+    "text": "07:32.5"
+  },
+  "expect": {
+    "ok": null
+  }
+}

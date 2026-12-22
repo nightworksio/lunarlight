@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-leading-zero-after-a-sign",
+  "input": {
+    "text": "-012"
+  },
+  "expect": {
+    "ok": null
+  }
+}
