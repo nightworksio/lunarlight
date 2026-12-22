@@ -20,7 +20,7 @@ use std::time::Duration;
 use lunarlight_store::{
     Answer, Answers, Column, Dialect, Said, Sql, Statement, StoreError, Unreadable, Value, sqlite,
 };
-use rusqlite::types::{ToSqlOutput, ValueRef};
+use rusqlite::types::ValueRef;
 use rusqlite::{Connection, Row, Transaction, TransactionBehavior, params_from_iter};
 
 use crate::error::{unopened, unread, unrun};
@@ -172,13 +172,13 @@ fn answered(
     })
 }
 
-fn bound(value: &Value) -> ToSqlOutput<'_> {
-    ToSqlOutput::Borrowed(match value {
+fn bound(value: &Value) -> ValueRef<'_> {
+    match value {
         Value::Null => ValueRef::Null,
         Value::Integer(integer) => ValueRef::Integer(*integer),
         Value::Text(text) => ValueRef::Text(text.as_bytes()),
         Value::Bytes(bytes) => ValueRef::Blob(bytes),
-    })
+    }
 }
 
 /// The value of the column at `index` of `row`, which the statement at `place`

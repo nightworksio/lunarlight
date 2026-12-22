@@ -37,11 +37,13 @@ pub(crate) fn unrun(place: usize, error: Error) -> StoreError {
 fn named(error: &Error) -> String {
     match error {
         Error::SqliteFailure(failure, Some(message))
-            if sqlite::of_the_table(failure.extended_code) =>
+            if sqlite::of_the_table(failure.extended_code.get()) =>
         {
             message.clone()
         }
-        Error::SqliteFailure(failure, _) => ffi::code_to_str(failure.extended_code).to_owned(),
+        Error::SqliteFailure(failure, _) => {
+            ffi::code_to_str(failure.extended_code.get()).to_owned()
+        }
         error => error.to_string(),
     }
 }
@@ -50,7 +52,9 @@ fn named(error: &Error) -> String {
 /// another process or the disk was in the way of may work the next time, and
 /// the rest will not.
 fn told(error: Error, reason: &str) -> StoreError {
-    let code = error.sqlite_error().map(|failure| failure.extended_code);
+    let code = error
+        .sqlite_error()
+        .map(|failure| failure.extended_code.get());
     let told = if code.is_some_and(sqlite::may_work_later) {
         StoreError::unavailable(reason)
     } else {
@@ -74,7 +78,7 @@ fn said(error: &Error) -> Said {
         Error::SqliteFailure(failure, message) => {
             let message = message.clone();
             Said::new(message.unwrap_or_else(|| failure.to_string()))
-                .with_sqlite_code(failure.extended_code)
+                .with_sqlite_code(failure.extended_code.get())
         }
         Error::SqlInputError {
             error,
@@ -82,7 +86,7 @@ fn said(error: &Error) -> Said {
             sql,
             offset,
         } => Said::new(msg.as_str())
-            .with_sqlite_code(error.extended_code)
+            .with_sqlite_code(error.extended_code.get())
             .with_statement(sql.as_str(), usize::try_from(*offset).ok()),
         error => Said::new(error.to_string()),
     }

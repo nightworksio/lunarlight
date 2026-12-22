@@ -241,7 +241,7 @@ tokio = { version = "1", default-features = false }
 # SQLite, for `lunarlight-store-sqlite`, built in: a static binary needs none
 # installed, and every machine has the same one. Without the statement cache,
 # which brings a hash map of its own.
-rusqlite = { version = "0.43", default-features = false, features = ["bundled"] }
+rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
 # Postgres, for `lunarlight-store-postgres`, with no TLS of its own choosing.
 # `bytes` is what it asks a bound value to be written to.
 bytes = { version = "1", default-features = false }
