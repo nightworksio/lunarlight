@@ -1,0 +1,26 @@
+{
+  "component": "llm",
+  "case": "answer/chat/forbidden-with-a-wait-is-a-rate-limit",
+  "input": {
+    "provider": "chat",
+    "base": "https://openrouter.ai/api/v1",
+    "response": {
+      "status": 403,
+      "body": {
+        "error": {
+          "message": "Slow down"
+        }
+      },
+      "headers": [
+        [
+          "retry-after",
+          "30"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "rate_limited",
+    "wait_ms": 30000
+  }
+}

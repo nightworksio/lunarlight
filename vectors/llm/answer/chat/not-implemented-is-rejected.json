@@ -1,0 +1,19 @@
+{
+  "component": "llm",
+  "case": "answer/chat/not-implemented-is-rejected",
+  "input": {
+    "provider": "chat",
+    "base": "https://openrouter.ai/api/v1",
+    "response": {
+      "status": 501,
+      "body": {
+        "error": {
+          "message": "Not implemented"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "rejected"
+  }
+}
