@@ -381,6 +381,39 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   something else was swapped in between. `Directory::create_open` hands
   back the open file of a name made new, for a caller that writes it as
   it goes; that file stands at its name before it is whole.
+- `Directory::unpack` unpacks a tar archive below a `Place`. The archive
+  is read whole by `tar`, within the `Limits` an `Unpack` names, before
+  anything is made. Then each entry is made in order: a directory as
+  `make_directory` makes one, a file as `create` makes one, or as
+  `write` does where the caller replaces. Files and directories are made
+  as `Kept::SHARED` says unless the caller keeps them otherwise; of an
+  archive's mode only whether a file is run is taken, for whoever may
+  read it. An `Unpack` also names how many leading segments are left
+  out.
+- An archive's names are held to `Names::Everywhere` unless the caller
+  says otherwise, on every platform: any script, and no drive, no `:`,
+  no device, none that ends in `.` or a space, no control character and
+  none that turns the direction it is shown in.
+- `Names::Portable` asks for printable ASCII as well. `Names::Any` takes
+  every name on Unix; on any other platform it still leaves out what
+  Windows does not take as a file's name. Under that, the stepping of
+  every platform but Unix refuses a segment the platform does not read
+  as one name.
+- No name is folded. Two names the disk holds to be one file, by case
+  or by how an accent is written, are one path named twice: the disk
+  refuses the second where the file is made, as `taken`, unless the
+  caller has files replaced.
+- `Unpack::gzipped` has the bytes read as gzip first, by `gzip` within
+  the limits it is handed. No more is read out than an archive within
+  the tar limits takes: `total_bytes`, 2048 for each of `entries`, and
+  10 240. The tar limits hold again as the archive is read.
+- A link, a device and a pipe are never made. An archive that holds one
+  is refused before anything is made, or, where the caller says so, the
+  entry is passed over and told in `Unpacked`. An `UnpackError` is
+  `gzip`, `archive`, `other` or `name`, with nothing made, or `taken` or
+  `files`, where what was made before it stays: a caller that wants all
+  of an archive or none unpacks into a directory of its own and moves
+  it into place.
 - `files-s3` is `Objects` over a bucket of S3's, or of any service that
   speaks its API, R2's among them, through any `Http`, each request one of
   `aws`'s `s3` signed under S3's rules, so `S3Files` keeps the port in a

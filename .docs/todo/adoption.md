@@ -447,3 +447,21 @@ which is taken when; each box earns its place by P8's rule.
       held, and a refusal says its place. The owner's choice: a bounded
       reader with no writer and no outside crate. Vectors under
       `vectors/gzip/`, fuzz target `gzip_read`. Rust only.
+- [ ] **P9.133 `files-std`: a tar archive unpacked below a directory.**
+      (agent: `lunarlight-extractor`, S) `Directory::unpack` reads an
+      archive whole with `tar`, a gzipped one through `gzip` first, then
+      makes each file and directory through the confined calls, a file
+      only where nothing stands unless the caller replaces. A link, a
+      device and a pipe are never made: refused, or passed over and
+      told. Names are ones every platform takes, in any script, unless
+      the caller asks for ASCII or takes any.
+      `Unpack` names the limits, what is kept, the segments left out and
+      the names taken. A failed unpack leaves what it made.
+- [ ] **P9.134 a lock held across processes.** (open, unbuilt) A file
+      made only where nothing stands decides which caller wins, and that
+      is all it gives. A lock still lacks:
+      - a home: which component and layer own it;
+      - waiting and expiry, which need the clock port;
+      - a way to tell a holder that died from one that lives: a port
+        that asks, or a lease with a time;
+      - a release only the holder can do.

@@ -90,6 +90,17 @@ nothing stands, moves, makes a directory, looks and lists. What a
 backend cannot do in one step it refuses as unsupported: a bucket moves
 and lists nothing.
 
+Over the host's file system, `Directory::unpack` unpacks a
+[`tar`](formats.md#tar) archive below a directory, or a gzipped one
+through [`gzip`](formats.md#gzip). The archive is read whole first, and
+no link is made.
+
+Its names are held to ones every platform takes, in any script, unless
+the caller asks for printable ASCII or takes any.
+
+Unpacking stops at the first entry it refuses, and what it made stays.
+Unpack into a directory of its own, then move it into place.
+
 See the
 [crate README](../../crates/lunarlight-files/README.md) and
 [the spec](../spec/l3-storage.md).
