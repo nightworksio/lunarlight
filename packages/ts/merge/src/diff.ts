@@ -176,7 +176,7 @@ function grouped(found: readonly Edit[], start: number): Change[] {
         const [base, side] = [edit.base + start, edit.side + start];
         const [baseEnd, sideEnd] = edit.put ? [base, side + 1] : [base + 1, side];
         const last = all.at(-1);
-        if (last !== undefined && last.base[1] === base) {
+        if (last?.base[1] === base) {
             last.base[1] = baseEnd;
             last.side[1] = sideEnd;
         } else {
