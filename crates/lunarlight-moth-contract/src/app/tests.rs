@@ -69,3 +69,19 @@ fn an_operation_the_contract_refuses_is_refused() {
         .unwrap();
     assert_eq!(error.reason(), Kind::Status);
 }
+
+#[test]
+fn an_application_guarded_by_a_credential_has_a_contract_that_is() {
+    let app = App::new(())
+        .get("/notes/{id}", answered)
+        .unwrap()
+        .guarded_by(Carrier::header("X-Token"))
+        .unwrap()
+        .describe(Operation::get("show note", "/notes/{id}").answers::<Note>(200))
+        .unwrap();
+    let contract = app.contract().unwrap();
+    assert_eq!(contract.carrier(), Some(&Carrier::header("x-token")));
+    assert_eq!(contract.operations().len(), 1);
+    let refused = App::new(()).guarded_by(Carrier::header("accept"));
+    assert_eq!(refused.err().map(|error| error.kind()), Some("header"));
+}

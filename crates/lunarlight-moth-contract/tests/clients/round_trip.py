@@ -46,11 +46,13 @@ fake = Fake(
         (200, b'{"text": "found"}'),
     ]
 )
-client = Client(fake)
+client = Client(fake, "s3cret")
+assert "s3cret" not in repr(client), repr(client)
 
 note = client.show_note("a/b c", version="2")
 assert fake.sent[0][:2] == ("GET", "/notes/a%2Fb%20c?version=2"), fake.sent[0]
 assert fake.sent[0][3] is None, fake.sent[0]
+assert fake.sent[0][2]["x-token"] == "s3cret", fake.sent[0]
 assert isinstance(note, types.Note), note
 assert note.text == "hi" and note.created_at == "2026-12-14", note
 assert isinstance(note.owner, types.Owner) and note.owner.id == "o 1", note
@@ -66,6 +68,7 @@ assert written.text == "new" and written.owner is types._UNSET, written
 
 assert client.forget_note("x") is None
 assert fake.sent[2][:2] == ("DELETE", "/notes/x"), fake.sent[2]
+assert "x-token" not in fake.sent[2][2], fake.sent[2]
 
 client.draw("c", body=types.ShapeCircle(radius=2.5))
 assert fake.sent[3][:2] == ("PUT", "/shapes/c:draw"), fake.sent[3]
@@ -108,5 +111,10 @@ assert client.find_notes(tag=["a b", "c"]).text == "found"
 assert fake.sent[-1][1] == "/notes?tag=a%20b&tag=c", fake.sent[-1]
 client.find_notes(tag=[], not_=["d"])
 assert fake.sent[-1][1] == "/notes?not=d", fake.sent[-1]
+assert fake.sent[-1][2]["x-token"] == "s3cret", fake.sent[-1]
+
+unheld = Fake([(204, b""), (204, b"")])
+Client(unheld).archive_note("a")
+assert "x-token" not in unheld.sent[0][2], unheld.sent[0]
 
 print("it conforms")

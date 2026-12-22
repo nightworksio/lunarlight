@@ -3,6 +3,7 @@
 
 use lunarlight_moth::{App, Hold};
 
+use crate::carrier::Carrier;
 use crate::contract::Contract;
 use crate::error::{Error, Kind};
 use crate::operation::Operation;
@@ -53,6 +54,15 @@ pub trait AppContract: Sized {
     /// its is, and as [`Contract::with`] refuses it otherwise.
     fn describe(self, operation: Operation) -> Result<Self, Error>;
 
+    /// The application, whose contract's operations but a public one are
+    /// sent with a credential as `carrier` says, and as the application's
+    /// own admission reads it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error`] as [`Contract::guarded_by`] refuses the carrier.
+    fn guarded_by(self, carrier: Carrier) -> Result<Self, Error>;
+
     /// Its contract: each route described, in the order they were. None
     /// where none is.
     fn contract(&self) -> Option<&Contract>;
@@ -69,6 +79,11 @@ impl<C: Send + Sync + 'static, K: Hold> AppContract for App<C, K> {
         }
         let contract = self.take_extension::<Contract>().unwrap_or_default();
         Ok(self.extend(contract.with(operation)?))
+    }
+
+    fn guarded_by(mut self, carrier: Carrier) -> Result<Self, Error> {
+        let contract = self.take_extension::<Contract>().unwrap_or_default();
+        Ok(self.extend(contract.guarded_by(carrier)?))
     }
 
     fn contract(&self) -> Option<&Contract> {

@@ -6,6 +6,7 @@ use lunarlight_json::{Indent, LineEnd, New};
 use lunarlight_schema::{Constant, Model, Rest, Shape, Struct, Type};
 
 use super::{Call, HEADER, Piece, Source, literal, named};
+use crate::carrier::Carrier;
 
 /// What `client.ts` holds before its operations: the shape of `fetch` and
 /// the error.
@@ -44,6 +45,76 @@ export class Client {
     this.#base = base.replace(/\/+$/u, "");
     this.#fetch = fetch;
   }"#;
+
+/// The client of a guarded contract, which holds the credential in a
+/// private field, which nothing prints.
+const GUARDED: &str = r#"/**
+ * The service's operations, each sent with its `fetch` to its address, and
+ * each but a public one with its credential.
+ */
+export class Client {
+  readonly #base: string;
+  readonly #fetch: Fetch;
+  readonly #credential: string | undefined;
+
+  /**
+   * A client of the service at `base`, which sends each request with
+   * `fetch`, and each but a public one with `credential`, where it is
+   * given.
+   */
+  constructor(
+    base: string,
+    fetch: Fetch = (input, init) => globalThis.fetch(input, init),
+    credential?: string,
+  ) {
+    this.#base = base.replace(/\/+$/u, "");
+    this.#fetch = fetch;
+    this.#credential = credential;
+  }
+
+  /** The header of the credential, where the client holds one. */
+  #credentialed(): Record<string, string> {
+    if (this.#credential === undefined) {
+      return {};
+    }"#;
+
+/// Writes what `client.ts` holds before its operations: the shape of
+/// `fetch`, the error, and the client's fields and constructor, of a
+/// credential sent as `carrier` says where the contract has one; and
+/// leaves the client's class open.
+fn opening(writer: &mut Writer, carrier: Option<&Carrier>) {
+    let Some(carrier) = carrier else {
+        writer.line(OPENING);
+        writer.indent();
+        return;
+    };
+    let (start, _) = OPENING.split_at(OPENING.find(CLASS).unwrap_or(OPENING.len()));
+    writer.line(start.trim_end());
+    writer.blank();
+    writer.line(GUARDED);
+    writer.indent().indent();
+    let name = carrier.header_name();
+    let bare = !name.starts_with(|first: char| first.is_ascii_digit())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
+    let key = if bare {
+        name.to_owned()
+    } else {
+        literal(Language::TypeScript, name)
+    };
+    let value = if carrier.is_bearer() {
+        "`Bearer ${this.#credential}`"
+    } else {
+        "this.#credential"
+    };
+    writer.line(&format!("return {{ {key}: {value} }};"));
+    writer.close("}");
+}
+
+/// Where the client's class starts in [`OPENING`], which a guarded
+/// contract's client writes otherwise.
+const CLASS: &str = "/** The service's operations";
 
 /// The function that writes a value of a path or a query.
 const ENCODED: &str = r#"/**
@@ -251,6 +322,7 @@ pub(super) fn files(
     model: Option<&Model>,
     opened: Option<&Opened<'_>>,
     untyped: bool,
+    carrier: Option<&Carrier>,
 ) -> Vec<Source> {
     let said = |text: &str| {
         OPENED
@@ -264,8 +336,7 @@ pub(super) fn files(
     client.blank();
     client.line(r#"import type * as _types from "./types/index.js";"#);
     client.blank();
-    client.line(OPENING);
-    client.indent();
+    opening(&mut client, carrier);
     for call in calls {
         client.blank();
         operation(&mut client, call);
@@ -384,13 +455,16 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
         "method: {},",
         literal(Language::TypeScript, operation.method.as_str())
     ));
+    let mut headers = vec![r#"accept: "application/json""#];
     if operation.body.is_some() {
-        writer.line(
-            r#"headers: { accept: "application/json", "content-type": "application/json" },"#,
-        );
+        headers.push(r#""content-type": "application/json""#);
+    }
+    if call.guarded {
+        headers.push("...this.#credentialed()");
+    }
+    writer.line(&format!("headers: {{ {} }},", headers.join(", ")));
+    if operation.body.is_some() {
         writer.line("body: _json(body),");
-    } else {
-        writer.line(r#"headers: { accept: "application/json" },"#);
     }
     writer.close("});");
     writer.open("if (!_answer.ok) {");

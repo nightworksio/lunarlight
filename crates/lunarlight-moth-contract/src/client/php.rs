@@ -6,6 +6,7 @@ use lunarlight_codegen::{Casing, Language, Place, Writer, objects};
 use lunarlight_schema::Model;
 
 use super::{Call, HEADER, Piece, Source, literal, named};
+use crate::carrier::Carrier;
 
 /// `Transport.php`, after its namespace.
 const TRANSPORT: &str = r"/** What sends a request to the service and receives its answer: the caller's HTTP client. */
@@ -552,6 +553,7 @@ pub(super) fn files(
     classes: &[String],
     open: bool,
     model: Option<&Model>,
+    carrier: Option<&Carrier>,
 ) -> Vec<Source> {
     let head = || {
         let mut writer = Writer::new(Language::Php);
@@ -585,14 +587,7 @@ pub(super) fn files(
             }),
     );
     let mut client = head();
-    client.doc("The service's operations, each sent through its transport.");
-    client.line("final readonly class Client");
-    client.open("{");
-    client.open("public function __construct(");
-    client.line("private Transport $transport,");
-    client.dedent();
-    client.open(") {");
-    client.close("}");
+    opening(&mut client, carrier);
     for call in calls {
         client.blank();
         operation(&mut client, call, namespace, model);
@@ -611,6 +606,66 @@ pub(super) fn files(
     })
     .collect()
 }
+
+/// Writes the client's class up to its operations: its constructor, and
+/// where the contract has a credential, the client's own, which
+/// `__debugInfo` shows as `[REDACTED]`, and the header it is sent in.
+fn opening(client: &mut Writer, carrier: Option<&Carrier>) {
+    let Some(carrier) = carrier else {
+        client.doc("The service's operations, each sent through its transport.");
+        client.line("final readonly class Client");
+        client.open("{");
+        client.open("public function __construct(");
+        client.line("private Transport $transport,");
+        client.dedent();
+        client.open(") {");
+        client.close("}");
+        return;
+    };
+    client.doc(
+        "The service's operations, each sent through its transport, and each but a public one with its credential.",
+    );
+    client.line("final readonly class Client");
+    client.open("{");
+    client.open("public function __construct(");
+    client.line("private Transport $transport,");
+    client.line("#[\\SensitiveParameter]");
+    client.line("private ?string $credential = null,");
+    client.dedent();
+    client.open(") {");
+    client.close("}");
+    client.blank();
+    client.line(DEBUG_INFO);
+    client.blank();
+    client.doc("The header of the credential, where the client holds one.\n\n@return array<string, string>");
+    client.line("private function _credentialed(): array");
+    client.open("{");
+    client.line(&format!(
+        "return $this->credential === null ? [] : [{} => {}$this->credential];",
+        literal(Language::Php, carrier.header_name()),
+        if carrier.is_bearer() {
+            "'Bearer ' . "
+        } else {
+            ""
+        }
+    ));
+    client.close("}");
+}
+
+/// The client's `__debugInfo`, which shows its credential as `[REDACTED]`.
+const DEBUG_INFO: &str = r"    /**
+     * What `var_dump` and `print_r` show of the client: its transport, and
+     * its credential as `[REDACTED]`.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return [
+            'transport' => $this->transport,
+            'credential' => $this->credential === null ? null : '[REDACTED]',
+        ];
+    }";
 
 /// A name of the contract as a PHP variable, after its `$`.
 fn variable(name: &str) -> String {
@@ -695,6 +750,11 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
             )
         }
         None => ("['accept' => 'application/json']", "null"),
+    };
+    let headers = if call.guarded {
+        format!("{headers} + $this->_credentialed()")
+    } else {
+        headers.to_owned()
     };
     writer.line(&format!(
         "[$_status, $_answer] = $this->transport->send({}, $_target, {headers}, {body});",

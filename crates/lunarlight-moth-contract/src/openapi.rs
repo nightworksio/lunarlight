@@ -5,8 +5,11 @@
 //!
 //! - `openapi`, `info` (its title and version) and `jsonSchemaDialect`,
 //!   JSON Schema 2020-12, which every schema is written in;
+//! - `security`, where the contract has a credential: the one scheme every
+//!   operation requires, `credential`;
 //! - `paths`: each template, and under it each operation by its method,
 //!   with its `operationId` (its name in camel case), its `description`,
+//!   `security` of none where it is public,
 //!   its `parameters`, those of its path and of its query, each a string,
 //!   its `requestBody` of `application/json`, and its `responses`: each
 //!   status it answers on success, with a body of `application/json` or
@@ -14,10 +17,12 @@
 //!   `application/problem+json`, which Moth answers every error with;
 //! - `components.schemas`: each type under its name, its schema as it was
 //!   written, but each `$ref` to `#/$defs/Name` made one to
-//!   `#/components/schemas/Name`.
+//!   `#/components/schemas/Name`; and `components.securitySchemes`, the
+//!   credential: a key of `apiKey` in its header, or a token of `http` and
+//!   `bearer`.
 //!
-//! Servers, security schemes, headers, examples, callbacks and links are
-//! not written: the contract holds none of them. A document is read back
+//! Servers, headers, examples, callbacks and links are not written: the
+//! contract holds none of them. A document is read back
 //! by the same parts, so the contract last released is kept as the
 //! document it was published as, and compared with the one an application
 //! builds.
@@ -30,6 +35,7 @@ use lunarlight_json::{
     Document, Indent, LineEnd, New, Node, Options, Pointer, Value, parse, parse_unique,
 };
 
+use crate::carrier::Carrier;
 use crate::contract::{Contract, DEFS};
 use crate::error::{Error, Kind};
 use crate::moved::{moved, tree};
@@ -50,6 +56,10 @@ const COMPONENTS: &str = "#/components/schemas/";
 
 /// The media type of every body.
 const JSON: &str = "application/json";
+
+/// The name of the one scheme of security a document writes, the
+/// contract's credential.
+const SCHEME: &str = "credential";
 
 /// The media type of every error's answer.
 const PROBLEM: &str = "application/problem+json";
@@ -120,7 +130,7 @@ impl Contract {
                 (*template, New::Object(methods))
             })
             .collect();
-        New::Object(vec![
+        let mut members = vec![
             ("openapi", New::String(OPENAPI)),
             (
                 "info",
@@ -130,13 +140,18 @@ impl Contract {
                 ]),
             ),
             ("jsonSchemaDialect", New::String(DIALECT)),
-            ("paths", New::Object(paths)),
-            (
-                "components",
-                New::Object(vec![("schemas", New::Object(schemas))]),
-            ),
-        ])
-        .indented(Indent::Spaces(2), LineEnd::Lf)
+        ];
+        let mut components = vec![("schemas", New::Object(schemas))];
+        if let Some(carrier) = &self.carrier {
+            members.push(("security", New::Array(vec![required()])));
+            components.push((
+                "securitySchemes",
+                New::Object(vec![(SCHEME, scheme(carrier))]),
+            ));
+        }
+        members.push(("paths", New::Object(paths)));
+        members.push(("components", New::Object(components)));
+        New::Object(members).indented(Indent::Spaces(2), LineEnd::Lf)
     }
 
     /// The contract an `OpenAPI` document written by
@@ -157,10 +172,12 @@ impl Contract {
     /// holds more than its operations, or an operation in other parts than
     /// the ones written: a body or an answer
     /// of another media type, a parameter of a header or a cookie, a
-    /// response of a status that is not a success, or none that is. The
-    /// operations and
-    /// types read are then taken as [`Contract::with`] takes them, with its
-    /// errors.
+    /// response of a status that is not a success, or none that is; or a
+    /// requirement of security of another scheme than the one the document
+    /// requires, of scopes, or of several schemes, or a scheme that is not a
+    /// key in a header or a bearer token. The credential, the operations and
+    /// the types read are then taken as [`Contract::guarded_by`] and
+    /// [`Contract::with`] take them, with their errors.
     pub fn read(openapi: &str) -> Result<Self, Error> {
         let document =
             parse_unique(openapi, &Options::new()).map_err(|_| Error::new(Kind::Unread, ""))?;
@@ -180,6 +197,11 @@ impl Contract {
             }
         }
         let mut contract = Self::new().taking(&types)?;
+        let guarded = guarded(root)?;
+        if let Some((_, carrier)) = &guarded {
+            contract = contract.guarded_by(carrier.clone())?;
+        }
+        let scheme = guarded.as_ref().map(|(scheme, _)| *scheme);
         if let Some(paths) = root.get("paths".into()) {
             for path in object(paths)? {
                 for item in object(path)? {
@@ -187,7 +209,15 @@ impl Contract {
                         .into_iter()
                         .find(|method| method.key() == item.name())
                         .ok_or_else(|| unread(item))?;
-                    contract = contract.with(operation(method, path.name(), item)?)?;
+                    let mut operation = operation(method, path.name(), item)?;
+                    if let Some(security) = item.get("security".into()) {
+                        match requirement(security)? {
+                            None => operation = operation.public(),
+                            Some(named) if Some(named) == scheme => {}
+                            Some(_) => return Err(unread(security)),
+                        }
+                    }
+                    contract = contract.with(operation)?;
                 }
             }
         }
@@ -242,6 +272,9 @@ fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs) -> New<'a>
     let mut members = vec![("operationId", New::String(id))];
     if let Some(doc) = &operation.doc {
         members.push(("description", New::String(doc)));
+    }
+    if operation.public {
+        members.push(("security", New::Array(Vec::new())));
     }
     let mut parameters: Vec<New<'a>> = operation
         .path
@@ -303,6 +336,28 @@ fn parameter<'a>(name: &'a str, place: &'a str, required: bool, repeated: bool) 
         ("required", New::Bool(required)),
         ("schema", schema),
     ])
+}
+
+/// What a document or an operation requires: the contract's credential.
+fn required() -> New<'static> {
+    New::Object(vec![(SCHEME, New::Array(Vec::new()))])
+}
+
+/// The scheme of security `carrier` says a credential is sent by: a key
+/// of `apiKey` in its header, or a token of `http` and `bearer`.
+fn scheme(carrier: &Carrier) -> New<'_> {
+    if carrier.is_bearer() {
+        New::Object(vec![
+            ("type", New::String("http")),
+            ("scheme", New::String("bearer")),
+        ])
+    } else {
+        New::Object(vec![
+            ("type", New::String("apiKey")),
+            ("in", New::String("header")),
+            ("name", New::String(carrier.header_name())),
+        ])
+    }
 }
 
 /// A body of `media`, of `schema`.
@@ -431,6 +486,54 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
         operation = operation.succeeds(status, answer);
     }
     Ok(operation)
+}
+
+/// The scheme of security the document `root` requires of each operation,
+/// by its name, and how its credential is carried; none where it requires
+/// none.
+/// A scheme that is not a key of `apiKey` in a header or a token of `http`
+/// and `bearer` is not as a document is written.
+fn guarded(root: Node<'_>) -> Result<Option<(&str, Carrier)>, Error> {
+    let Some(security) = root.get("security".into()) else {
+        return Ok(None);
+    };
+    let Some(name) = requirement(security)? else {
+        return Ok(None);
+    };
+    let scheme = root
+        .get("components".into())
+        .and_then(|components| components.get("securitySchemes".into()))
+        .and_then(|schemes| schemes.get(name.into()))
+        .ok_or_else(|| unread(security))?;
+    let field = |key: &str| scheme.get(key.into()).and_then(|node| node.as_str());
+    let carrier = match (field("type"), field("in"), field("name"), field("scheme")) {
+        (Some("apiKey"), Some("header"), Some(header), _) => Carrier::header(header),
+        (Some("http"), _, _, Some(bearer)) if bearer.eq_ignore_ascii_case("bearer") => {
+            Carrier::bearer()
+        }
+        _ => return Err(unread(scheme)),
+    };
+    Ok(Some((name, carrier)))
+}
+
+/// The one scheme of security `security` requires, by its name, or none
+/// where it is empty; one that requires another number of schemes, or
+/// scopes of one, is not as a document is written.
+fn requirement(security: Node<'_>) -> Result<Option<&str>, Error> {
+    let Value::Array(array) = security.value() else {
+        return Err(unread(security));
+    };
+    let requirements: Vec<Node<'_>> = array.items().collect();
+    match requirements.as_slice() {
+        [] => Ok(None),
+        [one] => match object(*one)?.as_slice() {
+            [scheme] if matches!(scheme.value(), Value::Array(scopes) if scopes.items().next().is_none()) => {
+                Ok(Some(scheme.name()))
+            }
+            _ => Err(unread(*one)),
+        },
+        _ => Err(unread(security)),
+    }
 }
 
 /// Whether the parameter `parameter` is a list of strings, each written as

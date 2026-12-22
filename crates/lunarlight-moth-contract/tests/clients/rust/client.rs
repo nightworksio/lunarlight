@@ -12,6 +12,9 @@ pub struct Request {
     pub target: String,
     /// Its body, JSON, where it has one.
     pub body: Option<Vec<u8>>,
+    /// The credential, where the operation is sent with one, which the
+    /// transport sends in the header [`Credential::header`] names.
+    pub credential: Option<Credential>,
 }
 
 /// An answer, as a transport received it.
@@ -29,9 +32,10 @@ pub trait Transport {
     /// Why a request was not sent, or its answer not received.
     type Error;
 
-    /// Sends `request`, with `accept: application/json`, and with
-    /// `content-type: application/json` where it has a body, and answers
-    /// what the service answered.
+    /// Sends `request`, with `accept: application/json`, with
+    /// `content-type: application/json` where it has a body, and with the
+    /// header of its credential where it holds one, and answers what the
+    /// service answered.
     fn send(
         &self,
         request: Request,
@@ -62,8 +66,38 @@ impl<E: ::std::fmt::Display> ::std::fmt::Display for Error<E> {
 
 impl<E: ::std::fmt::Debug + ::std::fmt::Display> ::std::error::Error for Error<E> {}
 
-/// The service's operations, each sent through the transport it holds.
-pub struct Client<T>(pub T);
+/// The service's operations, each sent through the transport it holds,
+/// and with the credential it holds but a public one.
+pub struct Client<T> {
+    /// What sends each request.
+    pub transport: T,
+    /// The credential each operation but a public one is sent with, where
+    /// the caller has one.
+    pub credential: Option<Credential>,
+}
+
+/// A credential, which nothing prints: each operation but a public one
+/// is sent with it, in the header [`header`](Self::header) names.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Credential(String);
+
+impl Credential {
+    /// The credential `text`.
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+
+    /// The header it is sent in, and its value.
+    pub fn header(&self) -> (&'static str, String) {
+        ("x-token", self.0.clone())
+    }
+}
+
+impl ::std::fmt::Debug for Credential {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        f.write_str("Credential([REDACTED])")
+    }
+}
 
 impl<T: Transport> Client<T> {
     /// # Errors
@@ -78,8 +112,9 @@ impl<T: Transport> Client<T> {
             method: "GET",
             target: target_,
             body: None,
+            credential: self.credential.clone(),
         };
-        let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;
+        let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         if !(200..300).contains(&answer_.status) {
             return Err(Error::Status(answer_));
         }
@@ -99,8 +134,9 @@ impl<T: Transport> Client<T> {
             method: "POST",
             target: target_,
             body: Some(body_),
+            credential: self.credential.clone(),
         };
-        let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;
+        let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         if !(200..300).contains(&answer_.status) {
             return Err(Error::Status(answer_));
         }
@@ -118,8 +154,9 @@ impl<T: Transport> Client<T> {
             method: "DELETE",
             target: target_,
             body: None,
+            credential: None,
         };
-        let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;
+        let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         if !(200..300).contains(&answer_.status) {
             return Err(Error::Status(answer_));
         }
@@ -140,8 +177,9 @@ impl<T: Transport> Client<T> {
             method: "PUT",
             target: target_,
             body: Some(body_),
+            credential: self.credential.clone(),
         };
-        let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;
+        let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         if !(200..300).contains(&answer_.status) {
             return Err(Error::Status(answer_));
         }
@@ -159,8 +197,9 @@ impl<T: Transport> Client<T> {
             method: "GET",
             target: target_,
             body: None,
+            credential: self.credential.clone(),
         };
-        let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;
+        let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         if !(200..300).contains(&answer_.status) {
             return Err(Error::Status(answer_));
         }
@@ -179,8 +218,9 @@ impl<T: Transport> Client<T> {
             method: "POST",
             target: target_,
             body: None,
+            credential: self.credential.clone(),
         };
-        let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;
+        let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         match answer_.status {
             200 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Ok).map_err(Error::Json),
             202 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Accepted).map_err(Error::Json),
@@ -200,8 +240,9 @@ impl<T: Transport> Client<T> {
             method: "GET",
             target: target_,
             body: None,
+            credential: self.credential.clone(),
         };
-        let answer_ = self.0.send(request_).await.map_err(Error::Transport)?;
+        let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         if !(200..300).contains(&answer_.status) {
             return Err(Error::Status(answer_));
         }

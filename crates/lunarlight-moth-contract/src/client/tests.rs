@@ -5,6 +5,7 @@ use oxc_span::SourceType;
 use super::*;
 use crate::Described;
 use crate::Typed;
+use crate::carrier::Carrier;
 use crate::testing::{Note, Shape, notes};
 
 /// The files of the client of the contract of notes in `language`.
@@ -790,4 +791,89 @@ fn each_client_takes_a_repeated_query_as_a_list_of_texts() {
             "{language:?}"
         );
     }
+}
+
+/// The contract of notes, guarded by `credential`, with a public operation
+/// beside the others.
+fn guarded(carrier: Carrier) -> Contract {
+    notes()
+        .with(Operation::post("sign in", "/sessions").public())
+        .and_then(|contract| contract.guarded_by(carrier))
+        .unwrap()
+}
+
+#[test]
+fn each_client_of_a_guarded_contract_sends_its_credential_but_on_a_public_operation() {
+    for language in [Language::Rust, Language::TypeScript, Language::Php] {
+        for carrier in [Carrier::header("X-Token"), Carrier::bearer()] {
+            let files = Client::new(language).files(&guarded(carrier)).unwrap();
+            let wrong = unread(language, &files);
+            assert_eq!(wrong, Vec::<String>::new(), "{}", language.name());
+        }
+    }
+    let rust = Client::new(Language::Rust)
+        .files(&guarded(Carrier::header("X-Token")))
+        .unwrap();
+    let client = text(&rust, "client.rs");
+    assert!(client.contains("pub credential: Option<Credential>,"));
+    assert!(client.contains("(\"x-token\", self.0.clone())"));
+    assert!(client.contains("f.write_str(\"Credential([REDACTED])\")"));
+    assert!(client.contains("credential: self.credential.clone(),"));
+    assert!(client.contains("credential: None,"));
+    assert!(client.contains("self.transport.send(request_)"));
+    let bearer = Client::new(Language::Rust)
+        .files(&guarded(Carrier::bearer()))
+        .unwrap();
+    let client = text(&bearer, "client.rs");
+    assert!(client.contains("(\"authorization\", format!(\"Bearer {}\", self.0))"));
+}
+
+#[test]
+fn typescript_php_and_python_put_the_credential_in_the_headers_they_send() {
+    let written = |language, carrier| {
+        Client::new(language)
+            .files(&guarded(carrier))
+            .unwrap()
+            .into_iter()
+            .find(|file| file.path.starts_with("client.") || file.path == "Client.php")
+            .map(|file| file.text)
+            .unwrap()
+    };
+    let typescript = written(Language::TypeScript, Carrier::header("X-Token"));
+    assert!(typescript.contains("readonly #credential: string | undefined;"));
+    assert!(typescript.contains("return { \"x-token\": this.#credential };"));
+    assert!(
+        typescript.contains("headers: { accept: \"application/json\", ...this.#credentialed() },")
+    );
+    assert!(typescript.contains("headers: { accept: \"application/json\" },"));
+    let bearer = written(Language::TypeScript, Carrier::bearer());
+    assert!(bearer.contains("return { authorization: `Bearer ${this.#credential}` };"));
+    let php = written(Language::Php, Carrier::header("X-Token"));
+    assert!(php.contains("#[\\SensitiveParameter]"));
+    assert!(php.contains("'credential' => $this->credential === null ? null : '[REDACTED]',"));
+    assert!(php.contains("['x-token' => $this->credential]"));
+    assert!(php.contains("['accept' => 'application/json'] + $this->_credentialed()"));
+    let bearer = written(Language::Php, Carrier::bearer());
+    assert!(bearer.contains("['authorization' => 'Bearer ' . $this->credential]"));
+    let python = written(Language::Python, Carrier::header("X-Token"));
+    assert!(python.contains(
+        "def __init__(self, transport: Transport, credential: str | None = None) -> None:"
+    ));
+    assert!(python.contains("return {\"x-token\": self._credential}"));
+    assert!(python.contains(", self._credentialed())"));
+    assert!(python.contains("its transport, and each but a\n    public one with its credential."));
+    let bearer = written(Language::Python, Carrier::bearer());
+    assert!(bearer.contains("return {\"authorization\": f\"Bearer {self._credential}\"}"));
+}
+
+#[test]
+fn a_header_of_a_name_that_starts_with_a_digit_is_quoted_in_typescript() {
+    let typescript = Client::new(Language::TypeScript)
+        .files(&guarded(Carrier::header("1key")))
+        .unwrap();
+    assert!(text(&typescript, "client.ts").contains("return { \"1key\": this.#credential };"));
+    let bare = Client::new(Language::TypeScript)
+        .files(&guarded(Carrier::header("key_1")))
+        .unwrap();
+    assert!(text(&bare, "client.ts").contains("return { key_1: this.#credential };"));
 }

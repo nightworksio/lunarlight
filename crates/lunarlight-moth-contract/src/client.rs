@@ -77,6 +77,15 @@ pub struct Source {
 /// array in TypeScript, a `list<string>` in PHP and a `list[str]` in
 /// Python, empty or left out where it may be.
 ///
+/// A contract [`guarded_by`](Contract::guarded_by) a credential has a
+/// client that holds one its caller gives it, and sends it on each
+/// operation but a public one, in its header: a `Credential` in Rust,
+/// which a `Request` holds and whose `header` the transport writes, and
+/// text in the rest, which the client puts in the headers it sends. None
+/// prints it: Rust's `Debug` and PHP's `var_dump` show it as
+/// `[REDACTED]`, TypeScript holds it in a private field, and Python's
+/// `repr` leaves it out.
+///
 /// A value of a path's parameter or of a query is written as RFC 3986
 /// writes a text it holds as itself: every byte but a letter, a digit and
 /// `-._~` escaped.
@@ -191,16 +200,23 @@ impl Client {
             .model()
             .map(|model| names(model, language))
             .unwrap_or_default();
+        let carrier = contract.carrier();
         let calls: Vec<Call<'_>> = contract
             .operations()
             .iter()
-            .map(|operation| Call::new(operation, &written))
+            .map(|operation| Call::new(operation, &written, carrier.is_some()))
             .collect();
         files.extend(match language {
             Language::TypeScript => {
                 let model = contract.model();
                 let opened = model.filter(|_| self.open).map(Opened::of);
-                typescript::files(&calls, model, opened.as_ref(), generated.is_empty())
+                typescript::files(
+                    &calls,
+                    model,
+                    opened.as_ref(),
+                    generated.is_empty(),
+                    carrier,
+                )
             }
             Language::Php => {
                 let classes: Vec<String> = generated
@@ -214,10 +230,11 @@ impl Client {
                     &classes,
                     self.open,
                     contract.model(),
+                    carrier,
                 )
             }
-            Language::Python => python::files(&calls, generated.is_empty(), self.open),
-            _ => rust::files(&calls, generated.is_empty()),
+            Language::Python => python::files(&calls, generated.is_empty(), self.open, carrier),
+            _ => rust::files(&calls, generated.is_empty(), carrier),
         });
         files.sort_by(|one, other| one.path.cmp(&other.path));
         Ok(files)
@@ -244,6 +261,8 @@ struct Call<'c> {
     body: Option<String>,
     /// What it answers with on each status of success, in their order.
     answers: Vec<Answered<'c>>,
+    /// Whether it is sent with the contract's credential.
+    guarded: bool,
 }
 
 /// What an operation answers with on one status of success, as a client
@@ -257,8 +276,9 @@ struct Answered<'c> {
 
 impl<'c> Call<'c> {
     /// The call of `operation`, whose types the language writes by the
-    /// names `written` gives each of the contract's.
-    fn new(operation: &'c Operation, written: &BTreeMap<String, String>) -> Self {
+    /// names `written` gives each of the contract's, of a contract that is
+    /// `guarded` by a credential or not.
+    fn new(operation: &'c Operation, written: &BTreeMap<String, String>, guarded: bool) -> Self {
         let pieces = operation.path.as_ref().map_or_else(Vec::new, pieces);
         let path = pieces
             .iter()
@@ -300,6 +320,7 @@ impl<'c> Call<'c> {
                         .map(|name| (name.as_str(), written(name))),
                 })
                 .collect(),
+            guarded: guarded && !operation.public,
         }
     }
 
