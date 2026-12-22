@@ -102,6 +102,8 @@ mod report;
 #[cfg(test)]
 mod schema;
 mod status;
+#[cfg(test)]
+mod tables;
 
 #[cfg(feature = "testing")]
 pub use check::testing;

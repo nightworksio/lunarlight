@@ -1,0 +1,20 @@
+{
+  "EXIT_CODES": {
+    "FAILURES": {
+      "fail": 1,
+      "warn": 0
+    },
+    "GRADED": {
+      "fail": 2,
+      "warn": 1
+    }
+  },
+  "STATUSES": [
+    "fail",
+    "warn",
+    "ok",
+    "skip"
+  ],
+  "STEP_SUMMARY": 1048576,
+  "VERSION": 1
+}
