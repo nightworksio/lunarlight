@@ -6,6 +6,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
+use lunarlight_json::New;
 
 use crate::answer::{Answer, Answered};
 use crate::refusal::Refusal;
@@ -77,7 +78,35 @@ struct Said {
     cause: Option<&'static str>,
     headers: HeaderMap,
     explained: [&'static str; 3],
+    members: Vec<(&'static str, String)>,
     refused: Arc<dyn Any + Send + Sync>,
+}
+
+/// The members a problem document writes itself, of a code or of none,
+/// which no member of a feature crate's is named as.
+const RESERVED: [&str; 12] = [
+    "type",
+    "title",
+    "status",
+    "detail",
+    "instance",
+    "kind",
+    "code",
+    "means",
+    "todo",
+    "severity",
+    "retry_after",
+    "cause",
+];
+
+/// Whether `name` names a member of a problem document as every language
+/// writes a name: an ASCII letter, then ASCII letters, digits and `_`.
+fn named(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    bytes
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic())
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
 impl FeatureRefusal {
@@ -96,6 +125,7 @@ impl FeatureRefusal {
             cause: None,
             headers: HeaderMap::new(),
             explained: [WHAT, MEANS, TODO],
+            members: Vec::new(),
             refused: Arc::new(refused),
         }))
     }
@@ -114,6 +144,30 @@ impl FeatureRefusal {
     #[must_use]
     pub fn header(mut self, name: HeaderName, value: HeaderValue) -> Self {
         self.0.headers.append(name, value);
+        self
+    }
+
+    /// The same, its problem document holding the member `name` of `value`
+    /// beside its own: an extension member, as RFC 9457 names one, which
+    /// says of this one refusal what its kind does not, such as each field
+    /// of a body that was refused.
+    ///
+    /// It is written after the document's own members and those given
+    /// before, in a document of the application's code and in one of no
+    /// code alike. A name that is no ASCII letter and then letters, digits
+    /// and `_`, one a problem document writes itself, and one given before
+    /// is left out.
+    ///
+    /// The value is for whoever sent the request, and is in the document
+    /// alone: the refusal's line in the log, its `Debug` and its `Display`
+    /// hold nothing of it. What it holds, and how much, is the feature
+    /// crate's to bound.
+    #[must_use]
+    pub fn member(mut self, name: &'static str, value: &New<'_>) -> Self {
+        let taken = self.0.members.iter().any(|(held, _)| *held == name);
+        if named(name) && !RESERVED.contains(&name) && !taken {
+            self.0.members.push((name, value.compact()));
+        }
         self
     }
 
@@ -173,6 +227,12 @@ impl FeatureRefusal {
     /// Its sentence, and beside it the component's reason where its crate
     /// names one: what the application's log holds of it, and a problem's
     /// detail.
+    /// The members its problem document holds beside its own, each its
+    /// name and its value as JSON, in the order they were given.
+    pub(crate) fn members(&self) -> &[(&'static str, String)] {
+        &self.0.members
+    }
+
     pub(crate) fn detailed(&self) -> String {
         match self.0.cause {
             Some(cause) => format!("{} ({cause})", self.0.sentence),
@@ -190,6 +250,7 @@ impl PartialEq for FeatureRefusal {
             && self.0.cause == other.0.cause
             && self.0.headers == other.0.headers
             && self.0.explained == other.0.explained
+            && self.0.members == other.0.members
     }
 }
 
@@ -281,6 +342,51 @@ mod tests {
         assert_eq!(plain.detailed(), "the request carries no pass");
         assert!(plain.headers().is_empty());
         assert_eq!(plain.explanation(), [WHAT, MEANS, TODO]);
+    }
+
+    #[test]
+    fn a_feature_refusal_carries_members_of_its_document_and_shows_none() {
+        let refused = unseen()
+            .member("errors", &New::Array(vec![New::String("hunter2")]))
+            .member("cut", &New::Bool(true));
+        assert_eq!(
+            refused.members(),
+            [
+                ("errors", r#"["hunter2"]"#.to_owned()),
+                ("cut", "true".to_owned())
+            ]
+        );
+        assert_eq!(unseen().members().len(), 0);
+        assert_ne!(refused, unseen());
+        assert_eq!(refused.clone(), refused);
+        assert!(!format!("{refused:?}").contains("hunter2"));
+        assert!(!refused.to_string().contains("hunter2"));
+        assert!(!refused.detailed().contains("hunter2"));
+        let refusal = Refusal::from(refused);
+        assert_eq!(refusal.members().len(), 2);
+        assert_eq!(Refusal::NotFound.members().len(), 0);
+    }
+
+    #[test]
+    fn a_member_no_document_can_hold_is_left_out() {
+        let one = New::Number("1");
+        for name in RESERVED {
+            assert!(unseen().member(name, &one).members().is_empty(), "{name}");
+        }
+        for name in ["", "1st", "_a", "a-b", "a b", "é", "aé"] {
+            assert!(unseen().member(name, &one).members().is_empty(), "{name}");
+        }
+        for name in ["a", "Z9", "field_errors", "kinds"] {
+            assert_eq!(unseen().member(name, &one).members().len(), 1, "{name}");
+        }
+        let twice = unseen()
+            .member("errors", &one)
+            .member("other", &one)
+            .member("errors", &New::Null);
+        assert_eq!(
+            twice.members(),
+            [("errors", "1".to_owned()), ("other", "1".to_owned())]
+        );
     }
 
     #[test]

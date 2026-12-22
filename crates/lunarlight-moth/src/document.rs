@@ -12,11 +12,12 @@ const BLANK: &str = "about:blank";
 /// The document of `refusal` where the application names no code of its
 /// own for it: of the type `about:blank`, whose title is its status's
 /// reason, as RFC 9457 §4.2.1 has it, its own sentence the detail and its
-/// kind beside it, for a client that tells one refusal from another.
+/// kind beside it, for a client that tells one refusal from another, and
+/// after them each member a feature crate's refusal carries.
 pub(crate) fn blank(refusal: &Refusal) -> String {
     let status = refusal.status();
     let (code, detail) = (status.as_u16().to_string(), refusal.to_string());
-    New::Object(vec![
+    let mut members = vec![
         ("type", New::String(BLANK)),
         (
             "title",
@@ -25,8 +26,12 @@ pub(crate) fn blank(refusal: &Refusal) -> String {
         ("status", New::Number(&code)),
         ("detail", New::String(&detail)),
         ("kind", New::String(refusal.kind())),
-    ])
-    .compact()
+    ];
+    // What a feature crate's refusal says beside these, written as JSON
+    // when it was given.
+    let beside = refusal.members().iter();
+    members.extend(beside.map(|(name, value)| (*name, New::Raw(value))));
+    New::Object(members).compact()
 }
 
 #[cfg(test)]
@@ -51,6 +56,14 @@ mod tests {
                 "detail": "no route answers the request's method at its path, which answers GET",
                 "kind": "method_not_allowed",
             })
+        );
+        let places = New::Array(vec![New::Object(vec![("pointer", New::String("/name"))])]);
+        let refused = crate::FeatureRefusal::new("off", "invalid", http::StatusCode::IM_A_TEAPOT)
+            .member("errors", &places)
+            .member("cut", &New::Bool(false));
+        assert_eq!(
+            blank(&Refusal::from(refused)),
+            r#"{"type":"about:blank","title":"I'm a teapot","status":418,"detail":"off","kind":"invalid","errors":[{"pointer":"/name"}],"cut":false}"#
         );
         assert_eq!(
             blank(&Refusal::Text),

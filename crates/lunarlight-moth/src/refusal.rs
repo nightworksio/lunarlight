@@ -304,6 +304,15 @@ impl Refusal {
         }
     }
 
+    /// The members a feature crate's refusal adds to its problem document,
+    /// each its name and its value as JSON: none for the core's own.
+    pub(crate) fn members(&self) -> &[(&'static str, String)] {
+        match self {
+            Self::Feature { refused } => refused.members(),
+            _ => &[],
+        }
+    }
+
     /// The headers of its answer that say how the request is to be sent
     /// again, each a name and a value a header holds as it is: the upgrade a
     /// WebSocket's route asks for, and the version it speaks (RFC 9110

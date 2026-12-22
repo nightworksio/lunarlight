@@ -127,11 +127,22 @@ impl Explain for Refusal {
             }
         };
         let problem = Problem::new(code, what, means, todo).with_detail(&self.detailed());
-        match self.retry_after() {
+        let problem = match self.retry_after() {
             Some(seconds) => problem.with_retry_after(Duration::from_secs(seconds)),
             None => problem,
-        }
+        };
+        membered(problem, self.members())
     }
+}
+
+/// `problem`, its document holding each of `members` beside its own. A
+/// member the problem does not take, as one longer than it holds, is left
+/// out: the refusal is answered all the same.
+fn membered(problem: Problem, members: &[(&'static str, String)]) -> Problem {
+    members.iter().fold(problem, |problem, (name, value)| {
+        let with = problem.clone().with_member(name, value);
+        with.unwrap_or(problem)
+    })
 }
 
 impl Refusal {
@@ -223,7 +234,8 @@ impl Explain for CorsError {
 impl Explain for FeatureRefusal {
     fn explain(&self, code: Code) -> Problem {
         let [what, means, todo] = self.explanation();
-        Problem::new(code, what, means, todo).with_detail(&self.detailed())
+        let problem = Problem::new(code, what, means, todo).with_detail(&self.detailed());
+        membered(problem, self.members())
     }
 }
 
@@ -666,6 +678,27 @@ mod tests {
             Some("the request carries no pass (expired)")
         );
         assert_eq!(Refusal::from(refused).explain(REFUSED), explained);
+    }
+
+    #[test]
+    fn a_feature_crate_s_refusal_explains_itself_with_its_members() {
+        let long = "a".repeat(lunarlight_problem::MOST_MEMBER_BYTES);
+        let refused = FeatureRefusal::new("off", "invalid", http::StatusCode::IM_A_TEAPOT)
+            .member(
+                "errors",
+                &lunarlight_json::New::Raw(r#"[{"pointer":"/name"}]"#),
+            )
+            .member("long", &lunarlight_json::New::String(&long))
+            .member("cut", &lunarlight_json::New::Bool(false));
+        let explained = refused.explain(REFUSED);
+        let members: Vec<(&str, &str)> = explained.members().collect();
+        assert_eq!(
+            members,
+            [("errors", r#"[{"pointer":"/name"}]"#), ("cut", "false")],
+            "one the problem does not take is left out, and those after it are kept"
+        );
+        assert_eq!(Refusal::from(refused).explain(REFUSED), explained);
+        assert_eq!(Refusal::NotFound.explain(REFUSED).members().count(), 0);
     }
 
     #[test]
