@@ -51,7 +51,7 @@ fn mailgun_is_sent_the_message_whole_with_every_recipient_beside_it() {
     );
     assert_eq!(
         header(&request, "Authorization"),
-        Some(format!("Basic {}", STANDARD.encode("api:k3y-value")))
+        Some(format!("Basic {}", encode_base64(b"api:k3y-value")))
     );
     assert_eq!(
         request.headers.get("Authorization").unwrap().redacted(),

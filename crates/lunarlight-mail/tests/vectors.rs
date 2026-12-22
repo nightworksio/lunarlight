@@ -138,9 +138,8 @@
 
 #[cfg(test)]
 mod runner {
-    use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
     use jiff::Timestamp;
+    use lunarlight_encoding::decode_base64;
     use std::time::Duration;
 
     use lunarlight_clock::Clock as _;
@@ -448,7 +447,7 @@ mod runner {
     }
 
     fn attachment_of(attached: Attached) -> Result<Attachment, Error> {
-        let content = STANDARD.decode(attached.content_base64).unwrap();
+        let content = decode_base64(&attached.content_base64).unwrap();
         let attachment = Attachment::new(&attached.filename, &attached.media_type, content)?;
         match attached.content_id {
             Some(id) => attachment.inline(&id),

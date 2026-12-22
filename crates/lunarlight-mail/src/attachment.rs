@@ -4,8 +4,7 @@
 
 use std::fmt;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::encode_base64_onto;
 use lunarlight_http::percent::{Kept, encode};
 
 use crate::address::hides;
@@ -308,7 +307,7 @@ fn percent_encoded(character: char) -> String {
 fn base64(bytes: &[u8]) -> String {
     let mut written = String::with_capacity(base64_length(bytes.len()));
     for line in bytes.chunks(LINE_BYTES) {
-        STANDARD.encode_string(line, &mut written);
+        encode_base64_onto(line, &mut written);
         written.push_str("\r\n");
     }
     written

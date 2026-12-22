@@ -252,7 +252,6 @@ fn attachment(
     fields: &[(String, String)],
     body: &str,
 ) -> (String, String, Option<String>, Vec<u8>) {
-    use base64::Engine as _;
     let id = fields
         .iter()
         .any(|(name, _)| name.eq_ignore_ascii_case("Content-ID"))
@@ -309,11 +308,7 @@ fn attachment(
         let body = body.strip_suffix("\r\n").expect("base64 ends its line");
         for line in body.split("\r\n") {
             assert!(line.len() <= 76, "a line of base64 holds at most 76");
-            bytes.extend(
-                base64::engine::general_purpose::STANDARD
-                    .decode(line)
-                    .unwrap(),
-            );
+            bytes.extend(lunarlight_encoding::decode_base64(line).unwrap());
         }
     }
     (media.to_owned(), filename, id, bytes)

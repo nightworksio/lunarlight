@@ -1,8 +1,7 @@
 //! How a dialogue signs in to a server: `AUTH` by one SASL mechanism, its
 //! credential held as a secret in every line that carries it.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::encode_base64;
 use lunarlight_secret::{Secret, SecretText};
 use zeroize::Zeroizing;
 
@@ -140,7 +139,7 @@ impl Auth {
 
     /// The user name in base64, which `LOGIN` sends when asked.
     pub(crate) fn username_line(&self) -> SecretText {
-        SecretText::plain(format!("{}\r\n", STANDARD.encode(self.username.as_bytes())))
+        SecretText::plain(format!("{}\r\n", encode_base64(self.username.as_bytes())))
     }
 
     /// The password in base64, which `LOGIN` sends when asked.
@@ -151,7 +150,7 @@ impl Auth {
     /// A secret holding `value` in base64, named as the credential is and
     /// bound to the hosts it is.
     fn encoded(&self, value: &[u8]) -> Secret<String> {
-        self.credential.derived(STANDARD.encode(value))
+        self.credential.derived(encode_base64(value))
     }
 }
 

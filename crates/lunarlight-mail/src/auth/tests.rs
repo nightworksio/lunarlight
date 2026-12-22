@@ -1,3 +1,5 @@
+use lunarlight_encoding::decode_base64;
+
 use super::*;
 
 fn password() -> Secret<String> {
@@ -10,7 +12,7 @@ fn decoded(line: &str, prefix: &str) -> Vec<u8> {
         .unwrap()
         .strip_suffix("\r\n")
         .unwrap();
-    STANDARD.decode(encoded).unwrap()
+    decode_base64(encoded).unwrap()
 }
 
 #[test]

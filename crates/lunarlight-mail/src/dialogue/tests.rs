@@ -1,5 +1,4 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_secret::Secret;
 
 use super::*;
@@ -78,7 +77,7 @@ fn refusal(ended: &Ended) -> &Error {
 
 fn decoded(line: &str, prefix: &str) -> Vec<u8> {
     let encoded = line.strip_prefix(prefix).unwrap().trim_end();
-    STANDARD.decode(encoded).unwrap()
+    decode_base64(encoded).unwrap()
 }
 
 #[test]
@@ -578,7 +577,7 @@ fn no_step_or_dialogue_shows_a_credential() {
     let shown = format!("{step:?} {dialogue:?}");
     assert!(!shown.contains("hunter2"), "{shown}");
     assert!(
-        !shown.contains(&STANDARD.encode("\0sender\0hunter2")),
+        !shown.contains(&encode_base64(b"\0sender\0hunter2")),
         "{shown}"
     );
     assert!(shown.contains("[REDACTED:SMTP_PASSWORD]"), "{shown}");

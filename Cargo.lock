@@ -2655,9 +2655,9 @@ dependencies = [
 name = "lunarlight-mail"
 version = "0.0.0"
 dependencies = [
- "base64 0.23.1",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-idna",
  "lunarlight-json",

@@ -2,8 +2,7 @@
 //! as [`Message::written`] writes it, so that what is delivered is the
 //! message the caller wrote, with its own date, id and structure.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::encode_base64;
 use lunarlight_http::{Request, encode_segment};
 use lunarlight_json::New;
 
@@ -156,7 +155,7 @@ pub(super) fn graph(api: &Api, message: &Message) -> Result<Request, Error> {
     };
     Ok(api
         .post(&path, "text/plain")
-        .body(STANDARD.encode(written.text())))
+        .body(encode_base64(written.text().as_bytes())))
 }
 
 /// The request sending `message` through Gmail's `users.messages.send`, of
@@ -235,7 +234,7 @@ pub(super) fn ses(api: &Api, message: &Message, extras: &Extras) -> Result<Reque
     )?;
     named_tags(provider, extras)?;
     let written = whole(api, message)?;
-    let data = STANDARD.encode(written.text());
+    let data = encode_base64(written.text().as_bytes());
     let from = message.from.address().to_string();
     let lists = [
         ("ToAddresses", message.recipients.to()),

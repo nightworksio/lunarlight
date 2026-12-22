@@ -6,8 +6,7 @@
 //! and to, its subject, its bodies, its attachments, and the fields of the
 //! caller's own with its threading fields among them.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::encode_base64;
 use lunarlight_http::Request;
 use lunarlight_json::New;
 
@@ -246,7 +245,7 @@ fn within(
     if length > api.most {
         return Err(Error::new(Kind::TooLarge, api.provider).sized(length, api.most));
     }
-    Ok(write(&|part| STANDARD.encode(part.content())))
+    Ok(write(&|part| encode_base64(part.content())))
 }
 
 /// `mailbox` as a provider takes it in a list of addresses: its name,

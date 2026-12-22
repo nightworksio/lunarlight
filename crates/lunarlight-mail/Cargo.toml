@@ -19,13 +19,13 @@ problem = ["dep:lunarlight-problem"]
 vendors = ["dep:lunarlight-json"]
 
 [dependencies]
-# The credentials of `AUTH` (RFC 4954) and an attachment's bytes
-# (RFC 2045 §6.8), written in base64.
-base64.workspace = true
 # The instant a message is dated, written as RFC 5322 §3.3 writes a date.
 jiff.workspace = true
 # The caller's clock and timer, which `deliver` waits by.
 lunarlight-clock.workspace = true
+# The credentials of `AUTH` (RFC 4954) and an attachment's bytes
+# (RFC 2045 §6.8), written in base64.
+lunarlight-encoding.workspace = true
 # A `cid:` URL and a name in RFC 2231's extended form are percent-encoded
 # by http's one encoder, each with the characters it keeps; and a
 # provider's request in `vendors` is one of its requests, read back as one

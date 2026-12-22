@@ -1109,9 +1109,9 @@ version = "0.0.0"
 name = "lunarlight-mail"
 version = "0.0.0"
 dependencies = [
- "base64",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-idna",
  "lunarlight-json",

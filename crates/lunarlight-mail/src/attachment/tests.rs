@@ -138,7 +138,10 @@ fn bytes_are_folded_at_76_characters() {
     let lines: Vec<&str> = body.strip_suffix("\r\n").unwrap().split("\r\n").collect();
     assert_eq!(lines.len(), 5);
     assert!(lines[..4].iter().all(|line| line.len() == MOST_BASE64_LINE));
-    assert_eq!(STANDARD.decode(lines.concat()).unwrap(), content);
+    assert_eq!(
+        lunarlight_encoding::decode_base64(&lines.concat()).unwrap(),
+        content
+    );
 }
 
 #[test]

@@ -1,6 +1,5 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use lunarlight_encoding::encode_base64;
 use lunarlight_http::{Headers, IdempotencyKey, Method, Request, Response};
 use serde_json::{Value, json};
 
@@ -161,10 +160,7 @@ fn no_credential_is_shown_by_an_api_or_its_request() {
             request.to_string(),
         ] {
             assert!(!shown.contains("k3y-value"), "{shown}");
-            assert!(
-                !shown.contains(&STANDARD.encode("api:k3y-value")),
-                "{shown}"
-            );
+            assert!(!shown.contains(&encode_base64(b"api:k3y-value")), "{shown}");
         }
     }
 }
@@ -560,7 +556,7 @@ fn graph_is_sent_the_message_whole_in_base64_from_its_user_or_from_me() {
         Some("Bearer k3y-value")
     );
     let mime = written.written(MOST_GRAPH_BYTES).unwrap();
-    assert_eq!(text(&request), STANDARD.encode(mime.text()));
+    assert_eq!(text(&request), encode_base64(mime.text().as_bytes()));
     assert!(mime.text().contains("\r\nBcc: <hidden@example.org>\r\n"));
     let me = sent(
         &Api::graph_me(key()).unwrap().tracking(false),
@@ -660,7 +656,7 @@ fn ses_is_sent_the_message_whole_and_its_recipients_beside_it_unsigned() {
                 "CcAddresses": ["lead@example.org"],
                 "BccAddresses": ["hidden@example.org"],
             },
-            "Content": { "Raw": { "Data": STANDARD.encode(mime.text()) } },
+            "Content": { "Raw": { "Data": encode_base64(mime.text().as_bytes()) } },
             "ConfigurationSetName": "transactional",
             "EmailTags": [{ "Name": "campaign", "Value": "release-2" }],
             "ConfigurationOverrides": {
