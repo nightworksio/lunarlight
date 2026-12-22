@@ -2901,6 +2901,7 @@ dependencies = [
  "lunarlight-moth",
  "lunarlight-port",
  "lunarlight-problem",
+ "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-store",
  "lunarlight-store-sqlite",

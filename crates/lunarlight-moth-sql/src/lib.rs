@@ -32,6 +32,9 @@
 //! - [`Offset`] and [`Keyset`], a page of a statement's rows by its
 //!   number and by a signed cursor, answered as a [`Page`] and a
 //!   [`Slice`], with [`CursorError`].
+//! - [`Factory`], which makes the rows of a test from one description of
+//!   a row, each value fixed, set by the test or made by a [`Draw`] from
+//!   the `Random` port, and inserts them, with [`SeedError`].
 //! - [`Migration`] and [`Migrations`], the versioned migrations an
 //!   application carries, each with the [`checksum`] of its text, read
 //!   from files embedded by [`migrations!`], with [`SetError`].
@@ -128,6 +131,20 @@
 //! handler's answer is, and [`page_schema!`] and [`slice_schema!`] are
 //! their JSON Schemas for a contract, by the name of the item's type.
 //!
+//! # Rows for a test
+//!
+//! A [`Factory`] holds the `INSERT` the application wrote and, for each
+//! of its parameters in order, a name and what makes its value: the same
+//! in every row, or made for each from the row's number and bytes drawn
+//! through the `Random` port. A test says only the values it cares about,
+//! by [`Factory::set`], and a name the factory has no column of is
+//! refused, so a misspelt one is not passed over.
+//!
+//! A seeded source makes the same rows in every run. The rows are made
+//! before anything is sent, and sent in one transaction, so a factory
+//! serves a scripted database with no runtime as it serves SQLite in
+//! memory.
+//!
 //! # Migrations
 //!
 //! A migration is a version, a name, and a text of statements, each ended
@@ -182,6 +199,7 @@ mod named;
 mod page;
 #[cfg(feature = "problem")]
 mod problem;
+mod seed;
 mod value;
 
 pub use app::{AppSql, Listed, Migrating, Step};
@@ -191,4 +209,5 @@ pub use migration::{Migration, Migrations, SetError, checksum};
 pub use migrator::{Applied, Ddl, Entry, Migrated, MigrationError, Migrator, Repair, State};
 pub use named::{Columns, Named};
 pub use page::{CursorError, Keyset, MOST_CURSOR, Offset, Page, Slice};
+pub use seed::{Draw, Factory, SeedError};
 pub use value::{Field, Param, Params, Row};

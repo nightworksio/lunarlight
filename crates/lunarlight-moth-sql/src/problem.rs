@@ -14,10 +14,14 @@ use crate::database::SqlError;
 use crate::migration::SetError;
 use crate::migrator::MigrationError;
 use crate::page::CursorError;
+use crate::seed::SeedError;
 
 /// What it means that the application's statements and its database do
 /// not agree: nothing was done, and asking again changes nothing.
 const UNAGREED: &str = "Nothing was done: the application and its database do not agree.";
+
+/// What it means that a factory's rows were not made.
+const UNSEEDED: &str = "No row was made, and none was kept.";
 
 /// What it means that a cursor was refused.
 const UNPAGED: &str = "No page was read.";
@@ -25,8 +29,9 @@ const UNPAGED: &str = "No page was read.";
 /// What it means that the migrations did not run.
 const UNMIGRATED: &str = "The application does not start, so it serves nothing.";
 
-/// The problem of `code` that the store explains `fault` as, its detail
-/// `error`'s own sentence, which holds the fault's.
+/// The problem of `code` that `fault` explains itself as, a fault of the
+/// store or of a statement, its detail `error`'s own sentence, which holds
+/// the fault's.
 fn stored(code: Code, fault: &impl Explain, error: &impl fmt::Display) -> Problem {
     let store = fault.explain(code);
     Problem::of(code, [store.what(), store.means(), store.todo()], error)
@@ -85,6 +90,25 @@ impl Explain for CursorError {
         };
         let todo = "Ask for the first page, and page on by the cursor each answer carries.";
         Problem::of(code, [what, UNPAGED, todo], self)
+    }
+}
+
+/// A factory whose rows were not made, or were made and not kept, which
+/// the statement's own error explains.
+impl Explain for SeedError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, todo) = match self {
+            Self::Sql(fault) => return stored(code, fault, self),
+            Self::Twice { .. } | Self::Unknown { .. } => (
+                "A factory's columns are not those its rows are made of.",
+                "Give the factory each column once, and set values for columns it has.",
+            ),
+            Self::Random(_) => (
+                "The source of random bytes gave none for a factory's rows.",
+                "Hand the factory a source that has bytes: a seeded one, in a test.",
+            ),
+        };
+        Problem::of(code, [what, UNSEEDED, todo], self)
     }
 }
 
@@ -230,6 +254,29 @@ mod tests {
         assert_eq!(unfit.means(), UNPAGED);
         assert_ne!(unfit.what(), handed.what());
         assert_eq!(unfit.todo(), handed.todo());
+    }
+
+    #[test]
+    fn each_factory_whose_rows_were_not_made_explains_itself() {
+        let twice = assert_explained(&SeedError::Twice {
+            column: "id".to_owned(),
+        });
+        let unknown = assert_explained(&SeedError::Unknown {
+            column: "ownr".to_owned(),
+        });
+        assert_eq!(twice.means(), UNSEEDED);
+        assert_eq!(unknown.what(), twice.what());
+        let unavailable = lunarlight_rand::RandomError::Unavailable {
+            detail: "no source".to_owned(),
+        };
+        let random = assert_explained(&SeedError::Random(unavailable));
+        assert_eq!(random.means(), UNSEEDED);
+        assert_ne!(random.what(), twice.what());
+        // A statement's error is explained as the statement explains it.
+        let unbound = SqlError::Unbound { number: 2 };
+        let kept = assert_explained(&SeedError::Sql(unbound.clone()));
+        assert_eq!(kept.what(), unbound.explain(FAILED).what());
+        assert_eq!(kept.means(), UNAGREED);
     }
 
     #[test]

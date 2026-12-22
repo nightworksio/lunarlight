@@ -34,6 +34,9 @@ What is here:
 - `Offset` and `Keyset`, a page of a statement's rows by its
   number and by a signed cursor, answered as a `Page` and a
   `Slice`, with `CursorError`.
+- `Factory`, which makes the rows of a test from one description of
+  a row, each value fixed, set by the test or made by a `Draw` from
+  the `Random` port, and inserts them, with `SeedError`.
 - `Migration` and `Migrations`, the versioned migrations an
   application carries, each with the `checksum` of its text, read
   from files embedded by `migrations!`, with `SetError`.
@@ -129,6 +132,20 @@ not sealed: whoever holds one can read the values it orders by.
 A `Page` and a `Slice` are written as JSON through `serde`, as a
 handler's answer is, and `page_schema!` and `slice_schema!` are
 their JSON Schemas for a contract, by the name of the item's type.
+
+## Rows for a test
+
+A `Factory` holds the `INSERT` the application wrote and, for each
+of its parameters in order, a name and what makes its value: the same
+in every row, or made for each from the row's number and bytes drawn
+through the `Random` port. A test says only the values it cares about,
+by `Factory::set`, and a name the factory has no column of is
+refused, so a misspelt one is not passed over.
+
+A seeded source makes the same rows in every run. The rows are made
+before anything is sent, and sent in one transaction, so a factory
+serves a scripted database with no runtime as it serves SQLite in
+memory.
 
 ## Migrations
 

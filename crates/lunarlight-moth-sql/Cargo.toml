@@ -33,6 +33,9 @@ lunarlight-moth.workspace = true
 lunarlight-port.workspace = true
 # Each error explained, with the `problem` feature.
 lunarlight-problem = { workspace = true, optional = true }
+# The source of random bytes a factory's rows are made from, which a test
+# seeds.
+lunarlight-rand.workspace = true
 # How a page of rows is written as the body of an answer, which Moth's
 # core writes through it. With `std`, for a page's list of rows.
 serde = { workspace = true, features = ["std"] }
@@ -47,9 +50,10 @@ lunarlight-secret.workspace = true
 # runs each transaction on one of tokio's blocking threads.
 lunarlight-store-sqlite.workspace = true
 # The clock the leases are read by, which a test moves, the key-value store
-# in memory whose next answer can fail, and the check that a future may
-# move to another thread.
-lunarlight-testkit = { workspace = true, features = ["clock"] }
+# in memory whose next answer can fail, random bytes that are the same in
+# every run, a database that answers as scripted, and the check that a
+# future may move to another thread.
+lunarlight-testkit = { workspace = true, features = ["clock", "rand"] }
 # A page written as JSON, and its schema read as JSON.
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
