@@ -125,6 +125,9 @@ assert_eq!(response.body(), b"Buy milk");
   extractors of a feature crate, such as `lunarlight-moth-auth`'s, to
   read: whatever waits for a store or a verifier, which an extractor
   does not.
+- `App::before`: a `Before`, middleware of the application's own,
+  asked of each request its route answers once every guard and each
+  admission let it past, which may answer in the handler's place.
 - `App::group`: routes that share a `Group`'s prefix and guards,
   each a route of the one flat table under its whole template.
 - `App::after`: an `After`'s work, done once the application has

@@ -22,6 +22,7 @@ use lunarlight_schedule::Schedule;
 use crate::admission::Admissions;
 use crate::after::{After, Afters, Then};
 use crate::answer::{Answer, Answered, Response, empty};
+use crate::before::Middleware;
 use crate::cors::Cors;
 use crate::extensions::Extensions;
 use crate::group::Scope;
@@ -71,6 +72,8 @@ pub struct App<C, K: Hold = Unheld> {
     guards: Guards,
     /// What finds who sent each request before its handler runs.
     pub(crate) admissions: Admissions,
+    /// What it asks of each request before its handler runs.
+    pub(crate) middleware: Middleware,
     /// What each route added now shares: the groups it is added inside.
     pub(crate) scope: Scope,
     /// The steps it runs as it starts. A future that can be sent need not
@@ -106,6 +109,7 @@ impl<C: Send + Sync + 'static> App<C> {
             pipeline: Pipeline::new(),
             guards: Guards::default(),
             admissions: Admissions::default(),
+            middleware: Middleware::default(),
             scope: Scope::default(),
             steps: Mutex::new(Vec::new()),
             extensions: Extensions::default(),
@@ -128,6 +132,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             pipeline: self.pipeline,
             guards: self.guards,
             admissions: self.admissions,
+            middleware: self.middleware,
             scope: self.scope,
             steps: self.steps,
             extensions: self.extensions,
@@ -697,8 +702,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// is refused `413`, a browser's preflight is answered, and the rate
     /// limits are asked. The route its method and its path find answers
     /// it, once each admission the application took has put beside it
-    /// what it found, as [`App::admitting`] says, and each guard of its
-    /// group let it past; a path no route matches
+    /// what it found, as [`App::admitting`] says, and each [`App::before`]
+    /// and each guard of its group let it past; a path no route matches
     /// is answered `404`, and one routed for other methods alone `405`,
     /// with an `Allow` that names them. The body
     /// is whatever the host read of it, whole. A refusal and a problem are
@@ -804,8 +809,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// refused, a browser's preflight is answered, and the rate limits are
     /// asked, so that a connection opened past the router is guarded as
     /// any request is. Where it passes, each admission the application
-    /// took puts beside it what it found, as [`App::admitting`] says, and
-    /// its id is put beside it too, for [`App::refuse`]: so whatever holds
+    /// took puts beside it what it found, as [`App::admitting`] says, each
+    /// [`App::before`] is asked of it, and may answer it, and its id is
+    /// put beside it too, for [`App::refuse`]: so whatever holds
     /// the connection reads who opened it from its extensions, as a
     /// handler's extractors do. The answer is then the headers that
     /// whatever answers it carries, its id and what its CORS says of it;
@@ -814,8 +820,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     ///
     /// # Errors
     ///
-    /// The response a guard answers the request with in place of whatever
-    /// the host would hand it to.
+    /// The response a guard or an [`App::before`] answers the request
+    /// with in place of whatever the host would hand it to.
     pub fn admit<'a>(
         &'a self,
         request: &'a mut Parts,
@@ -842,22 +848,25 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                     .err()
                     .map(Answer::answer),
             };
-            let mut headers = match stopped {
-                Some(answered) => {
-                    let said = Said {
-                        method: &method,
-                        routed: &path,
-                        id: id.as_ref(),
-                    };
-                    let mut response = pipeline.finish(answered, &said);
-                    if let Some(crossing) = crossing {
-                        crossing.carry(response.headers_mut());
-                    }
-                    return Err(response);
-                }
-                None => http::HeaderMap::new(),
+            let stopped = if stopped.is_some() {
+                stopped
+            } else {
+                self.admissions.admit(request).await;
+                self.middleware.before(request).await.err()
             };
-            self.admissions.admit(request).await;
+            if let Some(answered) = stopped {
+                let said = Said {
+                    method: &method,
+                    routed: &path,
+                    id: id.as_ref(),
+                };
+                let mut response = pipeline.finish(answered, &said);
+                if let Some(crossing) = crossing {
+                    crossing.carry(response.headers_mut());
+                }
+                return Err(response);
+            }
+            let mut headers = http::HeaderMap::new();
             pipeline.identify(&mut headers, id.as_ref());
             if let Some(crossing) = crossing {
                 crossing.carry(&mut headers);
@@ -918,9 +927,11 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     }
 
     /// The handler's answer to the request of `parts` and `body` with the
-    /// id `id`, once each admission put beside it what it found and
-    /// `admits`, where there is one, let it in, and its route's template;
-    /// or the refusal of a path no route answers, or of `admits`.
+    /// id `id`, once each admission put beside it what it found, each
+    /// [`App::before`] let it past and `admits`, where there is one, let
+    /// it in, and its route's template; the answer of a `before` in the
+    /// handler's place; or the refusal of a path no route answers, or of
+    /// `admits`.
     async fn begin(
         &self,
         mut parts: Parts,
@@ -942,6 +953,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             .collect();
         let template = Arc::clone(&route.template);
         self.admissions.admit(&mut parts).await;
+        if let Err(answered) = self.middleware.before(&mut parts).await {
+            return Ok((answered, template));
+        }
         if let Some(admits) = admits {
             admits(&parts)?;
         }

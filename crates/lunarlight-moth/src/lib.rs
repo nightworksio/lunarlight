@@ -124,6 +124,9 @@
 //!   extractors of a feature crate, such as `lunarlight-moth-auth`'s, to
 //!   read: whatever waits for a store or a verifier, which an extractor
 //!   does not.
+//! - [`App::before`]: a [`Before`], middleware of the application's own,
+//!   asked of each request its route answers once every guard and each
+//!   admission let it past, which may answer in the handler's place.
 //! - [`App::group`]: routes that share a [`Group`]'s prefix and guards,
 //!   each a route of the one flat table under its whole template.
 //! - [`App::after`]: an [`After`]'s work, done once the application has
@@ -389,6 +392,7 @@ mod answer;
 mod app;
 #[cfg(feature = "audit")]
 mod audit;
+mod before;
 #[cfg(feature = "limit")]
 pub mod conformance;
 mod cors;
@@ -437,6 +441,7 @@ pub use answer::{Answer, Answered, Response};
 pub use app::App;
 #[cfg(feature = "audit")]
 pub use audit::{Audit, AuditError, Entry, Field, MOST_ACTION, MOST_ACTOR, MOST_TARGET};
+pub use before::{Before, DynBefore};
 pub use cors::{Cors, CorsError, CorsRefused};
 #[cfg(feature = "sse")]
 pub use events::{

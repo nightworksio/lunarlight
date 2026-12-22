@@ -213,9 +213,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// other builder says of the whole application what it says anywhere.
     ///
     /// A guard holds a request once the application's own guards let it
-    /// past, a route of the group is found for it and each admission put
-    /// beside it what it found, and before any extractor of the route's
-    /// handler reads it. A path under
+    /// past, a route of the group is found for it, each admission put
+    /// beside it what it found and each [`App::before`] let it past, and
+    /// before any extractor of the route's handler reads it. A path under
     /// the prefix that no route answers is `404`, whatever the guards
     /// would say of it.
     ///
