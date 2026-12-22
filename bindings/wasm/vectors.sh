@@ -22,6 +22,8 @@ cd "$(dirname "$0")/../.."
 # with; webhook-sign the signer and the reader of a private key. webauthn
 # holds ECDSA, RSA, Ed25519 and the SHA-1 of TPM attestations; auth is what a
 # sign-in service carries: webauthn, token, session and webhook-sign.
+# webhook-id-token with webhook-sign is webhook whole, which the web package
+# carries (bundle.sh).
 budget() {
   case "$1" in
     redact) echo 290000 ;;
@@ -33,6 +35,7 @@ budget() {
     token) echo 180800 ;;
     webauthn) echo 242100 ;;
     auth) echo 413300 ;;
+    webhook-id-token,webhook-sign) echo 315500 ;;
     # SPEC 2.3: what a Worker that redacts and verifies carries.
     redact,webhook) echo 423000 ;;
     *) return 1 ;;
@@ -50,7 +53,7 @@ fi
 pnpm --dir packages/ts --recursive run build > /dev/null
 
 failed=0
-for features in redact webhook webhook-id-token webhook-sign statement session token webauthn auth redact,webhook; do
+for features in redact webhook webhook-id-token webhook-sign statement session token webauthn auth webhook-id-token,webhook-sign redact,webhook; do
   built="$(bindings/wasm/build.sh "$features")"
   size="$(gzip -9 -c "${built}/engines_bg.wasm" | wc -c | tr -d ' ')"
   most="$(budget "$features")"
@@ -64,7 +67,8 @@ for features in redact webhook webhook-id-token webhook-sign statement session t
   # through by its package's own vectors script, which signs every signed
   # vector again through it. session, token and webauthn are run through by
   # their packages' tests of the module, which read the build from where
-  # build.sh wrote it; auth is the four of them together.
+  # build.sh wrote it; auth is the four of them together, and each package
+  # bundle.sh builds is checked whole by packages/ts/tools/bundled.ts.
   case "$features" in
     *,* | webhook-sign | auth) ;;
     session | token | webauthn)

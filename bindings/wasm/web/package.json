@@ -1,0 +1,37 @@
+{
+  "name": "@nightworksio/lunarlight-web",
+  "version": "0.0.0",
+  "description": "What the web sends an application and what it pushes back: webhooks verified and signed for a catalogue of vendors by Lunarlight's wasm module, Web Push requests, IP addresses and ranges, and URLs.",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "bindings/wasm/web"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./types/node.d.ts",
+      "workerd": {
+        "types": "./types/workers.d.ts",
+        "default": "./workers.js"
+      },
+      "worker": {
+        "types": "./types/workers.d.ts",
+        "default": "./workers.js"
+      },
+      "node": "./node.js",
+      "default": "./node.js"
+    },
+    "./engines_bg.wasm": "./engines_bg.wasm",
+    "./package.json": "./package.json"
+  },
+  "types": "./types/node.d.ts",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}
