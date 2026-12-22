@@ -21,7 +21,6 @@ import {
     MOST_CHANGED,
     type ReadFile,
     type Repository,
-    type Revision,
     type Send,
     type Step,
     run,
@@ -58,7 +57,9 @@ export type Asked = (path: string, held: Uint8Array | undefined) => Wanted;
  * read and asked of before any is written, so nothing was committed. Else it is the kind of the
  * `ForgeError` a read or a commit was refused with, and `commits` names the commits made before
  * it, which stay on the branch. A conflict names the file that differs where the forge says which,
- * or the commit wrote one file alone. What it came from is its `cause`.
+ * as GitHub's compare of several files does, or the commit wrote one file alone. GitLab and
+ * Forgejo refuse a commit of several files without saying which differed, and the conflict then
+ * names none. What it came from is its `cause`.
  */
 export class WriteError extends Error {
     override readonly name = 'WriteError';
@@ -92,28 +93,35 @@ export class WriteError extends Error {
     }
 }
 
-/**
- * One file that changes: what it comes to hold, or nothing where it is removed, and the revision it
- * was read at, or none where it was not there.
- */
+/** One file that changes: its path, and a change with its write added. */
 interface Kept {
     readonly path: string;
-    readonly to: Uint8Array | undefined;
-    readonly revision: Revision | undefined;
+    readonly onto: (change: Change) => Change;
 }
 
-/** What the file read as `held` changes to where `wanted` is wanted of it, or nothing where it is left be. */
+/**
+ * What the file read as `held` changes to where `wanted` is wanted of it, or nothing where it is
+ * left be: made where it was not there, or replaced or removed at the revision it was read at.
+ */
 function changed(path: string, held: File | undefined, wanted: Wanted): Kept | undefined {
-    if (wanted.want === 'leave' || (wanted.want === 'remove' && held === undefined)) {
+    if (wanted.want === 'leave') {
         return undefined;
     }
+    if (held === undefined) {
+        if (wanted.want === 'remove') {
+            return undefined;
+        }
+        const { bytes } = wanted;
+        return { path, onto: (change) => change.create(path, bytes) };
+    }
+    const revision = held.revision();
     if (wanted.want === 'remove') {
-        return { path, to: undefined, revision: held?.revision() };
+        return { path, onto: (change) => change.delete(path, revision) };
     }
-    if (held !== undefined && same(held.content(), wanted.bytes)) {
-        return undefined;
-    }
-    return { path, to: wanted.bytes, revision: held?.revision() };
+    const { bytes } = wanted;
+    return same(held.content(), bytes)
+        ? undefined
+        : { path, onto: (change) => change.update(path, bytes, revision) };
 }
 
 /**
@@ -288,17 +296,10 @@ export class Writing implements Flow<string[]> {
     /** The step that writes the commit of index `at`, or the end, with every commit made, where none is left to write. */
     #commit(at: number): Step<string[]> {
         const of = Math.ceil(this.#kept.length / MOST_CHANGED);
-        let change = Change.new(messageOf(this.#message, at, of));
-        for (const { path, to, revision } of this.#chunk(at)) {
-            if (to === undefined) {
-                change = revision === undefined ? change : change.delete(path, revision);
-            } else {
-                change =
-                    revision === undefined
-                        ? change.create(path, to)
-                        : change.update(path, to, revision);
-            }
-        }
+        const change = this.#chunk(at).reduce(
+            (written, kept) => kept.onto(written),
+            Change.new(messageOf(this.#message, at, of)),
+        );
         if (change.isEmpty()) {
             return { act: 'done', found: this.#commits };
         }
