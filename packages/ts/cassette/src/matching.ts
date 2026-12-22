@@ -101,9 +101,7 @@ export class Matching {
         return (
             covers(origin, askedOrigin) &&
             (covers(path, askedPath) || templated()) &&
-            (keys === undefined
-                ? covers(query, askedQuery)
-                : sameQuery(keys, query, askedQuery))
+            (keys === undefined ? covers(query, askedQuery) : sameQuery(keys, query, askedQuery))
         );
     }
 }

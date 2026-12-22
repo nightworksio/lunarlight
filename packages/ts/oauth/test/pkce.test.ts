@@ -148,7 +148,10 @@ describe('a callback', () => {
             '?code=a&state=st&a%62=1&ab',
             '?state=other&x&x',
         ]) {
-            expect(kindOf(() => callback(url, state)), url).toBe('malformed');
+            expect(
+                kindOf(() => callback(url, state)),
+                url,
+            ).toBe('malformed');
         }
         expect(callback('?code=a&state=st&other=1&others=1', state).expose()).toBe('a');
     });
