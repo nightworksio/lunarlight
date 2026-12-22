@@ -84,7 +84,7 @@ impl<'source> Lines<'source> {
 
 /// Where `text` is next in `source`, from `at`: the step each template
 /// reader takes to the end of what it is reading.
-#[cfg(any(feature = "blade", feature = "script"))]
+#[cfg(any(feature = "php", feature = "script"))]
 pub(crate) fn next(source: &str, at: usize, text: &str) -> Option<usize> {
     Some(at.saturating_add(source.get(at..)?.find(text)?))
 }

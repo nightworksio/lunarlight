@@ -55,8 +55,9 @@ pub enum CommentKind {
     /// `/*** … */` documents in PHP and not in a script or in Rust, and
     /// `////` and `/**/` document nowhere.
     Doc,
-    /// A comment in a template's markup: `<!-- … -->` in a Vue component and
-    /// its template, and `{{-- … --}}` in Blade.
+    /// A comment in a template's markup: HTML's `<!-- … -->` in a Vue
+    /// component, a Blade template and a PHP file, and `{{-- … --}}` in
+    /// Blade.
     Markup,
 }
 

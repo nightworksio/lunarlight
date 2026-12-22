@@ -108,6 +108,11 @@ impl<'source> Template<'source> {
         &self.text
     }
 
+    /// The template as it is written, its comments in it.
+    pub(super) fn original(&self) -> &'source str {
+        self.source
+    }
+
     /// Where `part` of the text is in the template. A comment at either end
     /// of it is outside of it.
     pub(super) fn locate(&self, part: Range<usize>) -> Location {

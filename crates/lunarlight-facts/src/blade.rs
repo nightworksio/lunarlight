@@ -8,7 +8,7 @@
 //!
 //! | In the template | Gives |
 //! |---|---|
-//! | text | an [`Output`](crate::Position::Output) literal, unless it is blank |
+//! | text between tags | an [`Output`](crate::Position::Output) literal, unless it is blank |
 //! | `{{ e }}`, `{!! e !!}` | what `echo e;` gives |
 //! | `@name(…)` | a [`Directive`](crate::CallKind::Directive) call with the arguments |
 //! | `@name` | a directive without arguments, where Blade has one by that name |
@@ -16,9 +16,10 @@
 //! | `@for(…)` | a directive without arguments, and what the loop's three parts give |
 //! | `@php … @endphp`, `@php(…)` | what the PHP gives |
 //! | `<?php … ?>`, `<?= … ?>` | what the PHP gives |
-//! | `<x-name …>` | an [`Element`](crate::CallKind::Element) call, with its attributes |
-//! | `{{-- … --}}` | a [`Markup`](crate::CommentKind::Markup) comment |
-//! | `</x-name …>` | nothing |
+//! | `<name …>`, `<x-name …>` | an [`Element`](crate::CallKind::Element) call, with its attributes |
+//! | `{{-- … --}}`, `<!-- … -->` | a [`Markup`](crate::CommentKind::Markup) comment |
+//! | `</name …>`, `<!DOCTYPE …>` | nothing |
+//! | what a `<script>` or a `<style>` holds | nothing |
 //! | `@verbatim … @endverbatim`, `@{{ … }}`, `@@name` | text |
 //!
 //! Blade takes a comment out of a template before it reads the rest, so one
@@ -26,6 +27,10 @@
 //! component, in an echo or in a string too. Only the text of `@verbatim`
 //! and the PHP of `@php` keep theirs. What is read around a comment is where
 //! the template has it, comment and all.
+//!
+//! A comment of HTML is the browser's, so Blade's syntax in it is read, as
+//! it is in a script and a style sheet, and what is no syntax of Blade's
+//! there is no text a person reads.
 //!
 //! Blade compiles a directive it does not know into text. An application
 //! registers its own, so an unknown `@name(…)` is read as a directive where
@@ -42,6 +47,7 @@
 mod code;
 mod component;
 mod known;
+mod markup;
 mod relocate;
 mod template;
 #[cfg(test)]
@@ -62,19 +68,23 @@ use crate::{Argument, Call, CallKind, Error, Facts, Piece, Position, Quote, Text
 /// ```
 /// use lunarlight_facts::{CallKind, Position, blade};
 ///
-/// let source = "<h1>{{ __('cart.title') }}</h1>\n@include('cart.lines', ['open' => true])";
+/// let source = "<h1 class=\"title\">{{ __('cart.title') }}</h1>\n<p>Pay now</p>\n@include('cart.lines', ['open' => true])";
 /// let facts = blade::read(source);
 ///
-/// let title = &facts.calls[0];
+/// let heading = &facts.calls[0];
+/// assert_eq!((heading.kind, heading.name.as_deref()), (CallKind::Element, Some("h1")));
+/// assert_eq!(heading.arguments[0].name.as_deref(), Some("class"));
+///
+/// let title = &facts.calls[1];
 /// assert_eq!(title.name.as_deref(), Some("__"));
 /// assert_eq!(title.at.text(source), Some("__('cart.title')"));
 ///
-/// let include = &facts.calls[1];
+/// let include = &facts.calls[3];
 /// assert_eq!((include.kind, include.name.as_deref()), (CallKind::Directive, Some("include")));
 /// assert_eq!(include.arguments.len(), 2);
 ///
 /// let shown = facts.strings.iter().find(|text| text.position == Position::Output);
-/// assert_eq!(shown.and_then(|text| text.text.value()), Some("<h1>"));
+/// assert_eq!(shown.and_then(|text| text.text.value()), Some("Pay now"));
 /// ```
 #[must_use]
 pub fn read(source: &str) -> Facts {
@@ -119,6 +129,9 @@ struct Reader<'template> {
     plain: usize,
     /// The ends of escaped echoes that are nowhere after a byte.
     missing: Vec<(&'static str, usize)>,
+    /// What is no text, though Blade's syntax in it is read: the inside of
+    /// a comment of HTML, a script or a style sheet.
+    hidden: Range<usize>,
 }
 
 /// A directive with arguments.
@@ -156,6 +169,7 @@ impl<'template> Reader<'template> {
             text: 0,
             plain: 0,
             missing: Vec::new(),
+            hidden: 0..0,
         }
     }
 
@@ -191,31 +205,56 @@ impl<'template> Reader<'template> {
         } else if rest.starts_with('@') && at >= self.plain && !self.word(at.wrapping_sub(1)) {
             self.directive(at)
         } else if rest.starts_with("<?php") || rest.starts_with("<?=") {
-            self.shown(at);
-            let end = self
-                .find(at, "?>")
-                .map_or(self.source.len(), |end| end.saturating_add(2));
-            let part = self.php(at..end, "", "");
-            self.merge(part, None);
-            self.resume(end)
+            self.inline_php(at)
         } else if rest.starts_with("<x-") || rest.starts_with("<x:") {
-            self.component(at)
+            self.element(at, true)
         } else if rest.starts_with("</x-") || rest.starts_with("</x:") {
-            self.shown(at);
-            let end = match self.find(at, ">") {
-                Some(end) => end.saturating_add(1),
-                None => self.unclosed(at..at.saturating_add(4), "tag"),
-            };
-            self.resume(end)
+            self.closing_tag(at, 4)
+        } else if self.hidden.contains(&at) {
+            // The markup of a comment, a script or a style sheet is text.
+            at.saturating_add(1)
+        } else if rest.starts_with("<!--") {
+            self.markup_comment(at)
+        } else if rest.starts_with("<!") {
+            self.declaration(at)
+        } else if crate::markup::opens(rest, "</") {
+            self.closing_tag(at, 2)
+        } else if crate::markup::opens(rest, "<") {
+            self.element(at, false)
         } else {
             at.saturating_add(1)
         }
     }
 
-    /// Keeps the text from where it starts up to `end`, unless it is blank:
-    /// on each side of a comment that was in it on its own.
+    /// Reads the PHP of `<?php … ?>` or `<?= … ?>` at `at`.
+    fn inline_php(&mut self, at: usize) -> usize {
+        self.shown(at);
+        let end = self
+            .find(at, "?>")
+            .map_or(self.source.len(), |end| end.saturating_add(2));
+        let part = self.php(at..end, "", "");
+        self.merge(part, None);
+        self.resume(end)
+    }
+
+    /// Keeps the text from where it starts up to `end`, but what is
+    /// [`hidden`](Self::hidden), unless it is blank: on each side of a
+    /// comment that was in it on its own.
     fn shown(&mut self, end: usize) {
-        for part in self.template.pieces(self.text..end) {
+        let hidden = self.hidden.clone();
+        let before = self.text..end.min(hidden.start).max(self.text);
+        let after = self.text.max(hidden.end)..end;
+        for part in [before, after] {
+            if !part.is_empty() {
+                self.show(part);
+            }
+        }
+    }
+
+    /// Keeps the text at `part`, unless it is blank: on each side of a
+    /// comment that was in it on its own.
+    fn show(&mut self, part: Range<usize>) {
+        for part in self.template.pieces(part) {
             let text = self.source.get(part.clone()).unwrap_or_default();
             let blank = |character: char| character.is_whitespace() || character == '\u{feff}';
             if !text.chars().all(blank) {
