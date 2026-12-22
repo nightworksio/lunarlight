@@ -559,3 +559,24 @@ fn a_key_is_put_at_the_column_of_keys_after_a_byte_order_mark() {
         Ok("\u{feff}a: 1\nb: 2\n".to_owned())
     );
 }
+
+#[test]
+fn a_key_is_added_to_its_own_mapping_after_a_block_a_key_less_indented_follows() {
+    assert_eq!(
+        put_in(
+            "- a:\n    k: |\n  b:\n    k: x\n",
+            "0.a.new",
+            Scalar::Integer(1)
+        ),
+        Ok("- a:\n    k: |\n    new: 1\n  b:\n    k: x\n".to_owned())
+    );
+    assert_eq!(
+        put_in("-\r a: \r  k: >\r b: 1\r", "0.a.new", Scalar::Integer(1)),
+        Ok("-\r a: \r  k: >\r  new: 1\r b: 1\r".to_owned())
+    );
+    // White space that ends the text is no line a key follows on.
+    assert_eq!(
+        put_in("a:\n  k: |+\n    x\n   ", "a.new", Scalar::Integer(1)),
+        Ok("a:\n  k: |+\n    x\n  new: 1\n".to_owned())
+    );
+}

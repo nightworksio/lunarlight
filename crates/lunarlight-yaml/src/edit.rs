@@ -303,7 +303,12 @@ impl Walker<'_, '_> {
                     // A block scalar ends past the blank lines after it,
                     // which stay with it where a key is added after it: a
                     // block that keeps its last line breaks reads them as
-                    // its own.
+                    // its own. The parser's goes on over the indentation
+                    // of the line after them too, which is that line's.
+                    let end = match style {
+                        ScalarStyle::Literal | ScalarStyle::Folded => unindented(self.text, end),
+                        _ => end,
+                    };
                     ended(&mut self.open, end);
                     return None;
                 };
@@ -542,6 +547,22 @@ fn dash(text: &str, start: usize) -> Option<usize> {
 fn trimmed(text: &str, end: usize) -> usize {
     let before = text.get(..end).unwrap_or_default();
     before.trim_end_matches([' ', '\t', '\n', '\r']).len()
+}
+
+/// `end` moved back over the indentation of its line, where something is
+/// written after it on that line: to the start of the line.
+fn unindented(text: &str, end: usize) -> usize {
+    let before = text.get(..end).unwrap_or_default();
+    let line = before.trim_end_matches([' ', '\t']);
+    let written = text
+        .get(end..)
+        .and_then(|rest| rest.chars().next())
+        .is_some_and(|next| !matches!(next, ' ' | '\t' | '\n' | '\r'));
+    if written && line.ends_with(['\n', '\r']) {
+        line.len()
+    } else {
+        end
+    }
 }
 
 /// The line end of the text's first line, or `\n` for a text of one line.
