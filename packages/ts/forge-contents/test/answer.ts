@@ -2,7 +2,7 @@
 // the core's runner: the shapes are written at the head of `crates/lunarlight-forge/tests/vectors.rs`,
 // and each call's in `crates/lunarlight-forge/tests/vectors/contents.rs`.
 
-import { base64 } from '@nightworksio/lunarlight-bytes';
+import { base64 } from '@nightworksio/lunarlight-encoding';
 import {
     ALERT_TOOLS,
     type Entry,
