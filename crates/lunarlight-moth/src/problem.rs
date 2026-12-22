@@ -1,6 +1,6 @@
 //! A refusal, a route that cannot be added, a start that failed, a job
-//! that was not added or did not run, an event a stream did not take, and
-//! work that failed, explained.
+//! that was not added or did not run, an event a stream did not take, a
+//! redirect that is not made, and work that failed, explained.
 
 use std::time::Duration;
 
@@ -15,6 +15,7 @@ use crate::failure::Failure;
 use crate::feature::FeatureRefusal;
 #[cfg(feature = "schedule")]
 use crate::jobs::JobError;
+use crate::redirect::RedirectError;
 use crate::refusal::Refusal;
 use crate::router::RouteError;
 use crate::start::StartError;
@@ -236,6 +237,14 @@ impl Explain for FeatureRefusal {
         let [what, means, todo] = self.explanation();
         let problem = Problem::new(code, what, means, todo).with_detail(&self.detailed());
         membered(problem, self.members())
+    }
+}
+
+/// A redirect that is not made explains itself as the refusal a handler
+/// answers with it as; its sentence holds nothing of the place.
+impl Explain for RedirectError {
+    fn explain(&self, code: Code) -> Problem {
+        Refusal::from(*self).explain(code)
     }
 }
 
@@ -658,6 +667,27 @@ mod tests {
                 .starts_with("The application asked for a webhook's")
         );
         assert_eq!(unhooked.means(), FAULTED);
+    }
+
+    #[test]
+    fn a_redirect_not_made_explains_itself_as_its_refusal() {
+        let redirect = RedirectError::Character { at: 3 }.explain(REFUSED);
+        assert_eq!(
+            redirect.what(),
+            "The place the request asks to be sent on to is not one the application sends to."
+        );
+        assert_eq!(redirect.means(), UNDONE);
+        assert_eq!(
+            redirect.detail(),
+            Some(
+                "a redirect's place holds a character a URL does not write as it is, at byte 3 (character)"
+            )
+        );
+        assert_eq!(
+            redirect,
+            Refusal::from(RedirectError::Character { at: 3 }).explain(REFUSED)
+        );
+        assert_ne!(redirect, RedirectError::Login.explain(REFUSED));
     }
 
     #[test]

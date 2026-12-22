@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use super::*;
 use crate::answer::Outcome;
 use crate::pipeline::Limits;
-use crate::testing::incoming;
+use crate::testing::{incoming, written};
 
 /// A note, as the tests' handlers read and write one.
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -107,30 +107,20 @@ fn json_that_is_not_the_type_is_refused_by_where_it_differs() {
     );
 }
 
-/// The response `answer` is written as, where it is one: none where it
-/// is a refusal, or, with the `problem` feature, a problem.
-fn response(answer: impl Answer) -> Option<crate::answer::Response> {
-    if let Outcome::Response(response) = answer.answer().0 {
-        Some(response)
-    } else {
-        None
-    }
-}
-
 #[test]
 fn a_json_answer_is_written_as_json_with_its_status() {
     let note = Note {
         text: "hi".to_owned(),
         count: 2,
     };
-    let written = response(Json(note)).unwrap();
-    assert_eq!(written.status(), StatusCode::OK);
+    let plain = written(Json(note)).unwrap();
+    assert_eq!(plain.status(), StatusCode::OK);
     assert_eq!(
-        written.headers().get(CONTENT_TYPE).unwrap(),
+        plain.headers().get(CONTENT_TYPE).unwrap(),
         "application/json"
     );
-    assert_eq!(written.body(), br#"{"text":"hi","count":2}"#);
-    let created = response((StatusCode::CREATED, Json(vec![1, 2]))).unwrap();
+    assert_eq!(plain.body(), br#"{"text":"hi","count":2}"#);
+    let created = written((StatusCode::CREATED, Json(vec![1, 2]))).unwrap();
     assert_eq!(created.status(), StatusCode::CREATED);
     assert_eq!(created.body(), b"[1,2]");
 }
@@ -138,6 +128,7 @@ fn a_json_answer_is_written_as_json_with_its_status() {
 #[test]
 fn a_value_that_cannot_be_written_as_json_is_the_application_s_fault() {
     let keyed: BTreeMap<Vec<u8>, u8> = BTreeMap::from([(vec![1], 1)]);
+    assert!(written(Json(keyed.clone())).is_none(), "it is no response");
     let Outcome::Refused(refused) = Json(keyed).answer().0 else {
         panic!("a map whose keys are not text is no JSON object");
     };

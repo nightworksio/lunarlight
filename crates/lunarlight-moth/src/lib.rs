@@ -424,6 +424,7 @@ mod peer;
 mod pipeline;
 #[cfg(feature = "problem")]
 mod problem;
+mod redirect;
 mod refusal;
 mod router;
 mod start;
@@ -478,6 +479,7 @@ pub use log::{Level, Line, Log, Logger, host_line};
 pub use lunarlight_doctor as doctor;
 pub use peer::Peer;
 pub use pipeline::{Limits, Stage};
+pub use redirect::{Destinations, Redirect, RedirectError};
 pub use refusal::Refusal;
 pub use router::RouteError;
 pub use start::StartError;

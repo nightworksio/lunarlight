@@ -1,6 +1,7 @@
-//! What the tests of every module share: an answer taken at once, a
-//! request as an extractor reads one, the kind of a problem document, and
-//! where the tests' application listens.
+//! What the tests of every module share: an answer taken at once, the
+//! response an answer is or is not, a request as an extractor reads one,
+//! the kind of a problem document, and where the tests' application
+//! listens.
 
 use std::sync::Arc;
 
@@ -9,6 +10,7 @@ use http::header::CONTENT_TYPE;
 use lunarlight_http::{HostName, Listening, PathTemplate};
 use serde_json::Value;
 
+use crate::answer::{Answer, Outcome};
 use crate::incoming::Incoming;
 use crate::log::{Logger, Logs};
 use crate::pipeline::Limits;
@@ -22,6 +24,21 @@ pub(crate) fn answered<C: Send + Sync + 'static, K: Hold>(
 ) -> Response {
     lunarlight_testkit::answered(app.answer(request))
         .expect("an application whose parts answer at once answers when first polled")
+}
+
+/// The response `answer` is written as, where it is one: none where it
+/// is a refusal, or, with the `problem` feature, a problem.
+pub(crate) fn written(answer: impl Answer) -> Option<Response> {
+    if let Outcome::Response(response) = answer.answer().0 {
+        Some(response)
+    } else {
+        None
+    }
+}
+
+/// The response `answer` is, which the test knows it to be one.
+pub(crate) fn response(answer: impl Answer) -> Response {
+    written(answer).expect("the answer is a response")
 }
 
 /// A request said to be of each of `types`, with `body`, read within
