@@ -58,11 +58,8 @@ impl Answered {
     }
 
     /// What the service said of a refusal, with every credential withheld.
-    pub(crate) fn said(&self) -> Option<&str> {
-        self.call
-            .as_ref()
-            .and_then(CallError::said)
-            .map(Quoted::as_str)
+    pub(crate) fn said(&self) -> Option<&Quoted> {
+        self.call.as_ref().and_then(CallError::said)
     }
 
     /// The error beneath: the call's refusal, or else why nothing answered.
