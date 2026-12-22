@@ -589,11 +589,15 @@ jobs:
       - run: .github/scripts/wasm.sh
       - *save
 
-  # @nightworksio/lunarlight-auth, the one package a sign-in service installs
-  # (ADR-0015): the module built with `auth`, the packages of sign-in bundled
-  # beside it, built by bindings/wasm/auth.sh, its SHA256SUMS checked, and
-  # kept as the run's artifact. `bindings/wasm/auth.sh --commit <tag>` tags
-  # the same build, locally, for a service to install from.
+  # The packages an application installs whole, each the module of one
+  # build with the TypeScript packages that answer through it bundled beside
+  # it (bindings/wasm/bundle.sh): @nightworksio/lunarlight-auth, the one a
+  # sign-in service installs (ADR-0015), and @nightworksio/lunarlight-web,
+  # webhook, webpush, ip and url. Each is built, its SHA256SUMS checked, its
+  # declarations read and its checks run by the package's name, in Node and
+  # inside workerd (packages/ts/tools/bundled.ts), and kept as the run's
+  # artifact. `bindings/wasm/auth.sh --commit <tag>`, or web.sh, tags the
+  # same build, locally, for an application to install from.
   auth:
     needs: reach
     if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'auth') }}
@@ -614,10 +618,19 @@ jobs:
       - run: bindings/wasm/auth.sh
       - run: sha256sum -c SHA256SUMS
         working-directory: target/lunarlight-auth
+      - run: node packages/ts/tools/bundled.ts auth --workerd "$(.github/scripts/miniflare.sh)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lunarlight-auth
           path: target/lunarlight-auth
+      - run: bindings/wasm/web.sh
+      - run: sha256sum -c SHA256SUMS
+        working-directory: target/lunarlight-web
+      - run: node packages/ts/tools/bundled.ts web --workerd "$(.github/scripts/miniflare.sh)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lunarlight-web
+          path: target/lunarlight-web
 
   # Each of Moth's hosts built for the target it runs on, without a warning
   # (SPEC 2.4): a host reaches its runtime, so the wasm job builds none of

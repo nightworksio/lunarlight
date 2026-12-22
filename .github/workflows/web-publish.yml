@@ -1,0 +1,109 @@
+# What a web-v<version> tag publishes: @nightworksio/lunarlight-web on
+# GitHub Packages (npm.pkg.github.com), the bytes web.sh --commit put on
+# the tag and nothing rebuilt, at that exact version. A pre-release goes
+# under the dist-tag `next`, a release under `latest`.
+#
+# It is auth-publish.yml for the other package bundle.sh builds, step for
+# step: started by hand with the tag (the tag's own commit holds the
+# package alone, so no workflow can run from it), the pack job checks the
+# tag (annotated, a commit of its own, SHA256SUMS whole and right) and
+# packs it, and the tarball gets an attestation of this run, which
+# `gh attestation verify <tarball> --repo nightworksio/lunarlight` checks.
+# npm's own --provenance is for the public npm registry alone, so the
+# attestation stands in for it. The publish job only publishes what the
+# pack job attested; with `publish` off it is a dry run that names what
+# would go. The registry never takes a version twice.
+#
+# An application installs the package at that exact version, with the
+# integrity its lockfile keeps.
+name: web-publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The web-v<version> tag to publish, such as web-v0.1.0-pre.1
+        required: true
+      publish:
+        description: Publish it; off, a dry run that publishes nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      tarball: ${{ steps.packed.outputs.tarball }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Fetch the tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^web-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::\"$TAG\" is no web-v<version> tag"; exit 1; }
+          git fetch --no-tags --depth=1 origin "refs/tags/${TAG}:refs/tags/${TAG}"
+      - id: packed
+        env:
+          TAG: ${{ inputs.tag }}
+        run: echo "tarball=$(bindings/wasm/web-publish.sh pack "$TAG")" >> "$GITHUB_OUTPUT"
+      - if: inputs.publish
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ steps.packed.outputs.tarball }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lunarlight-web
+          path: ${{ steps.packed.outputs.tarball }}*
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lunarlight-web
+          path: packed
+      - name: Publish
+        env:
+          TARBALL: ${{ needs.pack.outputs.tarball }}
+          PUBLISH: ${{ inputs.publish }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          file="packed/$(basename "$TARBALL")"
+          ( cd packed && sha256sum -c "$(basename "$TARBALL").sha256" )
+          if [[ "$PUBLISH" == true ]]; then
+            bindings/wasm/web-publish.sh publish "$file"
+          else
+            bindings/wasm/web-publish.sh publish "$file" --dry-run
+          fi
