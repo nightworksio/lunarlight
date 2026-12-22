@@ -249,7 +249,9 @@ fn a_client_of_a_file_in_memory_alone_writes_no_stream() {
     }
     holds(
         &written(Language::Php, "Client.php"),
-        &["        return new Download(Headers::fileName($_headers), Headers::of($_headers, 'content-type'), $_answer);\n    }\n"],
+        &[
+            "        return new Download(Headers::fileName($_headers), Headers::of($_headers, 'content-type'), $_answer);\n    }\n",
+        ],
         &["Opened", "Streams"],
     );
     holds(
