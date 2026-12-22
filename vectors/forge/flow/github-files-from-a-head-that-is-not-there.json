@@ -1,0 +1,42 @@
+{
+  "component": "forge",
+  "case": "flow/github-files-from-a-head-that-is-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files_from": {
+        "head": "h1",
+        "change": {
+          "branch": "main",
+          "message": "Sync",
+          "files": [
+            {
+              "create": "a",
+              "content": "1"
+            },
+            {
+              "update": "b",
+              "content": "2",
+              "revision": "r1"
+            },
+            {
+              "delete": "c",
+              "revision": "r2"
+            }
+          ]
+        }
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "missing",
+    "said": "Not Found"
+  }
+}

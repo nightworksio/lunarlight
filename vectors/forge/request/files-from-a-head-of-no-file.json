@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "request/files-from-a-head-of-no-file",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files_from": {
+        "head": "h1",
+        "change": {
+          "branch": "main",
+          "message": "Sync",
+          "files": []
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

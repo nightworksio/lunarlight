@@ -1,0 +1,41 @@
+{
+  "component": "forge",
+  "case": "flow/github-files-from-a-head-of-no-tree",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files_from": {
+        "head": "h1",
+        "change": {
+          "branch": "main",
+          "message": "Sync",
+          "files": [
+            {
+              "create": "a",
+              "content": "1"
+            },
+            {
+              "update": "b",
+              "content": "2",
+              "revision": "r1"
+            },
+            {
+              "delete": "c",
+              "revision": "r2"
+            }
+          ]
+        }
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"sha\": \"h1\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
