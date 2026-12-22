@@ -2,6 +2,7 @@
 
 mod binding;
 mod expression;
+mod markup;
 mod parameters;
 mod statement;
 #[cfg(test)]
@@ -9,7 +10,7 @@ mod tests;
 mod text;
 mod tokens;
 
-use std::ops::ControlFlow;
+use std::ops::{ControlFlow, Range};
 
 use php_ast::visitor::{Visitor, walk_program};
 use php_ast::{Expr, Name, Span};
@@ -18,7 +19,7 @@ use php_rs_parser::{ArenaParseResult, ParseOptions, bumpalo::Bump};
 use self::tokens::Tokens;
 use crate::place::{ANYWHERE, Place};
 use crate::scope::Scopes;
-use crate::{DeclarationKind, Error, Facts, Lines, Location, Text};
+use crate::{DeclarationKind, Error, Facts, Lines, Location, Text, Value};
 
 /// The parser and its syntax tree, for a caller of [`read_with`] to name
 /// their types. Another version of them is a breaking change here.
@@ -27,7 +28,9 @@ pub use {php_ast, php_rs_parser};
 /// The facts of a PHP source.
 ///
 /// A file with syntax errors answers with what could be read and the errors.
-/// Every version of PHP up to the newest is read the same.
+/// Every version of PHP up to the newest is read the same. The HTML outside
+/// the PHP is read too, as a template's is: its elements, its comments and
+/// the text between its tags.
 ///
 /// ```
 /// use lunarlight_facts::{Kind, php};
@@ -71,9 +74,12 @@ pub fn read_with<More>(
         facts: Facts::default(),
         within: None,
         scopes: Scopes::default(),
+        html: Vec::new(),
+        echoes: Vec::new(),
     };
     reader.errors(&parsed, source.len());
     let ControlFlow::Continue(()) = walk_program(&mut reader, &parsed.program);
+    reader.markup();
     reader.comments();
     (reader.facts, more(&parsed))
 }
@@ -87,6 +93,10 @@ struct Reader<'source> {
     within: Option<usize>,
     /// Which names are parameters where the reading is.
     scopes: Scopes,
+    /// Where the HTML outside the PHP is, in order.
+    html: Vec<markup::Html>,
+    /// Where each `echo` of one value is, and what it echoes.
+    echoes: Vec<(Range<usize>, Value)>,
 }
 
 impl Reader<'_> {

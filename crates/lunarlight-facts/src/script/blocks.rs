@@ -6,8 +6,8 @@
 //! this says it is.
 
 use super::element::quoted;
-use super::vue::opening;
 use crate::location::next;
+use crate::markup::opening;
 use crate::{Lines, Location, Text};
 
 /// One block at the top of a component of Vue: `<template>`, `<script>`,
@@ -83,7 +83,7 @@ pub fn blocks(source: &str) -> Vec<Block> {
             } else {
                 after(source, stop, ">")
             };
-            let attribute = |held: &super::vue::Attribute<'_>| {
+            let attribute = |held: &crate::markup::Attribute<'_>| {
                 let value = held.value.clone();
                 let value = value.map(|value| quoted(source.get(value).unwrap_or_default()));
                 (held.name.to_owned(), value)
