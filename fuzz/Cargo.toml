@@ -86,6 +86,7 @@ lunarlight-tar = { path = "../crates/lunarlight-tar" }
 # cryptography, which a push is written through.
 lunarlight-testkit = { path = "../crates/lunarlight-testkit", default-features = false, features = ["clock", "crypto", "rand"] }
 lunarlight-token = { path = "../crates/lunarlight-token" }
+lunarlight-translate = { path = "../crates/lunarlight-translate" }
 lunarlight-units = { path = "../crates/lunarlight-units" }
 # How a browser reads a URL and its host, which the outward target holds
 # egress to and the host target holds a host name to.
@@ -759,6 +760,17 @@ bench = false
 [[bin]]
 name = "gzip_read"
 path = "fuzz_targets/gzip_read.rs"
+test = false
+doc = false
+bench = false
+
+# `translate`'s readers, taking any answer of each service with any status
+# and the headers it is read with: a translation of each text with its
+# kept parts as they were written, a glossary DeepL holds, or a refusal of
+# what came back.
+[[bin]]
+name = "translate_read"
+path = "fuzz_targets/translate_read.rs"
 test = false
 doc = false
 bench = false
