@@ -82,7 +82,7 @@ fn an_error_names_its_vendor_its_answer_and_its_sizes_and_never_what_was_said() 
     let said = Quoted::new("token xoxb-1234-secret was refused");
     let error = Error::of(Kind::RateLimited, Vendor::Discord).answered(
         429,
-        Some("0".to_owned()),
+        Some("0"),
         Some(Duration::from_millis(1_500)),
         Some(said.clone()),
     );
@@ -153,7 +153,7 @@ fn markdown_that_cannot_be_read_is_named_by_its_own_kind() {
 #[test]
 fn an_error_keeps_the_vendor_s_sentence_apart_and_names_the_scopes_it_needs() {
     let error = Error::of(Kind::AuthFailed, Vendor::Slack)
-        .answered(200, Some("missing_scope".to_owned()), None, None)
+        .answered(200, Some("missing_scope"), None, None)
         .worded(
             Some(Quoted::new("Missing Permissions")),
             Some("chat:write".to_owned()),

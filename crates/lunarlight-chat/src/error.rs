@@ -4,7 +4,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::Credential;
+use lunarlight_http::{Answered, Credential};
 use lunarlight_secret::withheld::Quoted;
 
 use crate::vendor::Vendor;
@@ -218,12 +218,12 @@ impl fmt::Display for Kind {
     }
 }
 
-/// What the vendor said in a refusal, kept apart from the rest of an
-/// error: most errors hold none of it, and an error is returned by value
-/// from every call, so its words are boxed and an error stays small.
+/// The vendor's own sentence for a refusal and the scopes it says are
+/// needed, kept apart from the rest of an error: most errors hold neither,
+/// and an error is returned by value from every call, so they are boxed
+/// and an error stays small.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 struct Words {
-    said: Option<Quoted>,
     message: Option<Quoted>,
     needed: Option<String>,
 }
@@ -235,9 +235,10 @@ struct Words {
 pub struct Error {
     kind: Kind,
     vendor: Option<Vendor>,
-    status: Option<u16>,
-    code: Option<String>,
-    retry_after: Option<Duration>,
+    /// What the vendor answered: the status, its code, the wait it asked
+    /// for and what its answer said, as every client of a service holds
+    /// them.
+    answered: Answered,
     words: Option<Box<Words>>,
     markdown: Option<lunarlight_markdown::Kind>,
     sizes: Option<(usize, usize)>,
@@ -249,9 +250,7 @@ impl Error {
         Self {
             kind,
             vendor: None,
-            status: None,
-            code: None,
-            retry_after: None,
+            answered: Answered::NONE,
             words: None,
             markdown: None,
             sizes: None,
@@ -290,17 +289,17 @@ impl Error {
     pub(crate) fn answered(
         self,
         status: u16,
-        code: Option<String>,
+        code: Option<&str>,
         retry_after: Option<Duration>,
         said: Option<Quoted>,
     ) -> Self {
         Self {
-            status: Some(status),
-            code,
-            retry_after,
+            answered: Answered::of(status)
+                .coded(code)
+                .waiting(retry_after)
+                .saying(said),
             ..self
         }
-        .with_words(|words| words.said = said)
     }
 
     /// The same error, the vendor having said why in `message`, and named
@@ -345,7 +344,7 @@ impl Error {
     /// The status the vendor answered with, where its answer is the reason.
     #[must_use]
     pub const fn status(&self) -> Option<u16> {
-        self.status
+        self.answered.status()
     }
 
     /// The vendor's own name for the refusal, such as Slack's
@@ -354,7 +353,7 @@ impl Error {
     /// `_`, of at most [`MOST_CODE`](crate::MOST_CODE) bytes.
     #[must_use]
     pub fn code(&self) -> Option<&str> {
-        self.code.as_deref()
+        self.answered.code()
     }
 
     /// How long the vendor asked to be left alone, in its answer's body
@@ -363,7 +362,7 @@ impl Error {
     /// whoever waits decides how long is too long.
     #[must_use]
     pub const fn retry_after(&self) -> Option<Duration> {
-        self.retry_after
+        self.answered.retry_after()
     }
 
     /// What the vendor's answer said, at most
@@ -375,7 +374,7 @@ impl Error {
     /// what it was sent, so a caller that logs them chooses to.
     #[must_use]
     pub fn said(&self) -> Option<&Quoted> {
-        self.words.as_ref()?.said.as_ref()
+        self.answered.said()
     }
 
     /// The vendor's own sentence for why it refused, where its answer says
@@ -437,7 +436,7 @@ impl fmt::Display for Error {
         if let Some(markdown) = self.markdown {
             write!(f, " ({})", markdown.name())?;
         }
-        match (self.status, &self.code) {
+        match (self.answered.status(), self.answered.code()) {
             (Some(status), Some(code)) => write!(f, " ({status} {code})")?,
             (Some(status), None) => write!(f, " ({status})")?,
             _ => {}
@@ -445,7 +444,7 @@ impl fmt::Display for Error {
         if let Some(needed) = self.needed() {
             write!(f, ", needing {needed}")?;
         }
-        if let Some(wait) = self.retry_after {
+        if let Some(wait) = self.answered.retry_after() {
             write!(f, ", and asked to wait {} s", wait.as_secs_f64())?;
         }
         if let Some((count, most)) = self.sizes {
