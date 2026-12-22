@@ -3,7 +3,8 @@
 Part of [Moth's specification](moth.md), which says what an application
 is made of and what every request passes through; this part says what an
 application adds to that of its own: routes in groups, middleware, a
-page's forms, and the redirects and files a handler answers with.
+page's forms, and the redirects and files a handler answers with; and
+what a test asks of it.
 
 ## Groups
 
@@ -150,6 +151,29 @@ The same answers one range of a `GET` through `http`'s `range`, `206` or
 `416`. Several ranges, one that cannot be read and an `If-Range` that
 does not name the file are answered the whole: it names the file by its
 strong tag, or by the very second it was last changed at.
+
+## A test's requests
+
+A test writes a request for the test host part by part, as a
+`TestRequest`: its method and path, its query, its headers, and a body
+of JSON, of a form's fields or of a form's parts. A part that cannot be
+written is told when the request is sent, and so is an application that
+does not answer when it is first polled.
+
+The answer is a `TestAnswer`. Its checks are of the status, a header,
+the body, the body's JSON at a JSON Pointer, a problem document's type
+and its members, a `422`'s `errors`, a redirect's place, and a file's
+name and bytes.
+
+A check that does not hold says what was expected and shows the answer,
+the value of a `Set-Cookie` and of a challenge withheld. No check stops
+the process: each answers a result.
+
+A request is made as someone by an `Actor`, which the core defines and a
+feature crate gives. `moth-auth`'s is a session begun in the
+application's store, behind its `testing` feature, which no build that
+ships takes. So a test passes the application's own admission and
+guards, and nothing stands in for them.
 
 ## On every host
 

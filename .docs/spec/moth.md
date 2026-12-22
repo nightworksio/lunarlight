@@ -938,6 +938,9 @@ each request's body through `Taken`, puts a `Peer` beside it, and does the
 work after an answer before it hands the answer back, as every host does,
 with no runtime.
 
+What a test asks the test host, and what it holds an answer to, is in
+[Moth's requests](moth-requests.md#a-tests-requests).
+
 The suite is the cases of `vectors/moth/hosts/`, each a list of requests
 and the answers they must have, asked of one application, the core's
 `conformance`. Every host's crate serves it as it would any other: its

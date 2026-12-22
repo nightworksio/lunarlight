@@ -134,6 +134,13 @@ P9.96 and P9.100. Before P10.18: P9.97.
       `File` with its type, its name as RFC 8187 writes it, `nosniff`,
       its `ETag` and `Last-Modified`, the conditions of RFC 9110 a
       request asks of them, and one range through `http`'s `range`.
+- [ ] **P10.29 A test's requests and answers.** (S) On `TestHost`, a
+      request written part by part, with a query, headers, a body of
+      JSON, of a form's fields or of a form's parts; an answer held to
+      its status, a header, its JSON at a pointer, a problem's type and
+      members, a `422`'s `errors`, a redirect's place and a file; and a
+      request made as an `Actor`, which `moth-auth` gives as a session
+      behind its `testing` feature.
 
 ## Adoption
 

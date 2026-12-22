@@ -107,8 +107,8 @@ assert_eq!(response.body(), b"Buy milk");
 - [Contracts and clients](contracts.md): OpenAPI and generated clients.
 - [Commands](commands.md): the application as a command-line program.
 - [Observing](observing.md): logs, traces and metrics.
-- [Testing](testing.md): `TestHost`, the fakes, and the hosts' shared
-  suite.
+- [Testing](testing.md): `TestHost`, a request written part by part, an
+  answer's checks, the fakes, and the hosts' shared suite.
 
 The specification is [moth.md](../spec/moth.md), and each host's is in
 [moth-hosts.md](../spec/moth-hosts.md).

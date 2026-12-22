@@ -29,6 +29,122 @@ assert_eq!(answer.body(), b"hello");
 `lunarlight_testkit::answered` polls a future once and fails where it
 waits.
 
+## A request written part by part
+
+`host.get`, `post`, `put`, `patch` and `delete` begin a request, and
+`request` one of any method. Each part is added by a method that hands
+the request back:
+
+<!-- from: crates/lunarlight-moth/src/test_host.rs -->
+
+```rust
+let answer = host.get("/notes").query("tag", "a b").query("tag", "c&d").answer()?;
+answer.status(200)?.json_at("/tags", &json!(["a b", "c&d"]))?;
+```
+
+| Method | What it adds |
+|---|---|
+| `query(name, value)` | a pair of the query, percent-encoded |
+| `header(name, value)` | a header; a name given twice is sent twice |
+| `json(&value)` | the value as JSON, as `application/json` |
+| `form(&[(name, value)])` | a form's fields, percent-encoded |
+| `part(name, value)` | a field of a form posted in parts |
+| `file(name, file_name, media, bytes)` | a file of such a form |
+| `body(media, bytes)` | any bytes, said to be `media` |
+| `acting(&actor)` | what says who the request is made as |
+
+- A request is sent to `localhost` unless it has a `Host` of its own.
+- `answer()` polls the application once, as a test of fakes needs.
+  `send()` is the future, for a test whose runtime drives a port.
+- A part that cannot be written is told when the request is sent, as an
+  `Unasked`: a path that is no target, a header that is none, a value
+  that is no JSON, or an application that waits.
+
+A form's fields, sent to a handler that takes a `Form`:
+
+<!-- from: crates/lunarlight-moth/src/test_host/request.rs -->
+
+```rust
+let answer = host.post("/notes").form(&[("title", "milk & eggs")]).answer()?;
+answer.status(200)?.text("added milk & eggs")?;
+```
+
+## What an answer is held to
+
+An answer is a `TestAnswer`. Each check hands the answer back where it
+holds, so checks follow one another with `?`:
+
+<!-- from: crates/lunarlight-moth/src/test_host/answer.rs -->
+
+```rust
+let answer = TestAnswer::new(response);
+answer
+    .status(200)?
+    .header("content-type", "application/json")?
+    .json_at("/tags/1", &json!("b"))?;
+```
+
+| Check | Holds where |
+|---|---|
+| `status(code)` | the status is `code` |
+| `header(name, value)` | a header `name` has the value |
+| `no_header(name)` | there is no header `name` |
+| `text(text)`, `body(bytes)` | the body is that, byte for byte |
+| `json_at(pointer, &value)` | the body's JSON holds `value` at the JSON Pointer |
+| `problem(type)` | it is a problem document of that `type` |
+| `member(name, &value)` | the body's object has the member, such as a problem's own |
+| `errors(&[(pointer, reason)])` | it is a `422` whose `errors` are those places, in order |
+| `redirect(location)` | it is a `3xx` whose `Location` is that |
+| `file(name, bytes)` | it is a file of that name and those bytes |
+
+`json()` hands back the body as JSON, and `response()` the response, for
+what no check reads.
+
+A check that does not hold is an `Unmet`. It says what was expected and
+shows the answer, so a failed test is read without running it again:
+
+```text
+expected the status 201
+the answer is:
+200 OK
+content-type: text/plain
+
+hello
+```
+
+The value of a `Set-Cookie` and of a challenge is withheld there. A body
+is shown by its first 2048 characters.
+
+## Acting as someone signed in
+
+A request is made as someone by an `Actor`, which puts what says so on
+its headers. `lunarlight-moth-auth` gives one with its `testing`
+feature, a `TestSession`: a session begun in the store the application
+admits sessions from.
+
+<!-- from: crates/lunarlight-moth-auth/src/test_session.rs -->
+
+```rust
+let (sessions, random) = (Sessions::new(), FakeRandom::seeded(7));
+let begun = TestSession::start(&sessions, &kv, &random, &clock, "account-7");
+let account = answered(begun)??;
+host.get("/me").acting(&account).answer()?.status(200)?.text("account-7")?;
+host.get("/me").answer()?.status(401)?;
+```
+
+- The session is one as any other, so the request passes the
+  application's own admission and guards, and the test proves them.
+- `account.session().csrf()` is the token a form sends back.
+- The feature is off by default. Take it among the dev-dependencies:
+
+```toml
+[dev-dependencies]
+lunarlight-moth-auth = { version = "0.1", features = ["testing"] }
+```
+
+An actor of your own is a type with one method, `signs`, such as one
+that sets an `Authorization` of a token signed with a test's key.
+
 ## The fakes
 
 Build the context over [`lunarlight-testkit`](../../crates/lunarlight-testkit/README.md)'s
@@ -81,4 +197,6 @@ Viceroy and the Lambda runtime emulator.
 A host of your own passes the same suite: run the application of
 `conformance` in it, and answer the cases.
 
-The specification is [moth.md](../spec/moth.md#testing).
+The specification is [moth.md](../spec/moth.md#testing), and
+[moth-requests.md](../spec/moth-requests.md#a-tests-requests) for a
+test's requests and its answers' checks.
