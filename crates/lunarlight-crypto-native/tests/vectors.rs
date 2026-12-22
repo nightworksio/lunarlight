@@ -17,8 +17,6 @@
     all(feature = "ring", any(not(target_family = "wasm"), target_os = "wasi"))
 ))]
 mod runner {
-    use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
     use lunarlight_crypto::{
         Algorithm, Cipher, Jwk, PublicKey, Sealer, Sealing, SharedKey, Signer, SigningKey,
         Verifier, VerifyingKey,
@@ -38,7 +36,7 @@ mod runner {
 
     /// The bytes the base64 at `value` writes.
     fn decoded(value: &Value) -> Vec<u8> {
-        STANDARD.decode(text(value)).unwrap()
+        lunarlight_crypto::decode_base64(text(value)).unwrap()
     }
 
     /// One case, answered by an implementation `make` makes from the
@@ -111,7 +109,7 @@ mod runner {
                     let crypto = (self.make)(FakeRandom::of(nonce));
                     answered(crypto.seal(&key, sealing, &decoded(&input["plain"])))
                         .unwrap()
-                        .map(|sealed| json!(STANDARD.encode(sealed)))
+                        .map(|sealed| json!(lunarlight_crypto::encode_base64(&sealed)))
                         .map_err(|error| error.kind())
                 }
                 _ => {
@@ -120,7 +118,7 @@ mod runner {
                     let crypto = (self.make)(FakeRandom::of(Vec::new()));
                     answered(crypto.open(&key, sealing, &decoded(&input["sealed"])))
                         .unwrap()
-                        .map(|plain| json!(STANDARD.encode(plain.expose())))
+                        .map(|plain| json!(lunarlight_crypto::encode_base64(plain.expose())))
                         .map_err(|error| error.kind())
                 }
             }
@@ -140,7 +138,7 @@ mod runner {
                 .unwrap()
                 .map_err(|error| error.kind())?;
             if expected != &json!({ "ok": null }) {
-                return Ok(json!(STANDARD.encode(signature)));
+                return Ok(json!(lunarlight_crypto::encode_base64(&signature)));
             }
             let SigningKey::Private(private) = signing else {
                 panic!("a shared key signs the same every time");

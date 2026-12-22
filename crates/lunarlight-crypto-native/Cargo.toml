@@ -49,8 +49,6 @@ aws-lc-rs = { workspace = true, optional = true }
 ring = { workspace = true, optional = true }
 
 [dev-dependencies]
-# Reading the vectors' bytes.
-base64.workspace = true
 # A source of random bytes a test chose, futures polled with no runtime, the
 # suites every implementation of the ports passes, and the shared vectors.
 lunarlight-testkit = { workspace = true, features = ["crypto", "described", "rand", "vectors"] }

@@ -10,8 +10,6 @@
     all(feature = "ring", any(not(target_family = "wasm"), target_os = "wasi"))
 ))]
 mod native {
-    use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
     use lunarlight_crypto::{
         Algorithm, Jwk, PrivateKey, PublicKey, Sealing, SharedKey, SigningKey, VerifyingKey,
     };
@@ -36,7 +34,7 @@ mod native {
 
     /// The PKCS#8 key of `body`, base64 over lines.
     fn private(body: &str) -> PrivateKey {
-        let der = STANDARD.decode(body.replace('\n', "")).unwrap();
+        let der = lunarlight_crypto::decode_base64(&body.replace('\n', "")).unwrap();
         PrivateKey::from_pkcs8(Secret::new(der)).unwrap()
     }
 
