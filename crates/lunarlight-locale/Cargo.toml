@@ -20,8 +20,9 @@ lunarlight-problem = { workspace = true, optional = true }
 [dev-dependencies]
 # The bytes of a vector that are not text, written in base64.
 lunarlight-encoding.workspace = true
-# Every vector answered, and every wrong answer named at once.
-lunarlight-testkit = { workspace = true, features = ["vectors"] }
+# Every vector answered, and every wrong answer named at once, and the
+# tables the twins read, written.
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
 serde_json.workspace = true
 
 [lints]
