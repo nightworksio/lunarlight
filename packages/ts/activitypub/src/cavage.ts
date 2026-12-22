@@ -4,9 +4,7 @@
 // request's method and path and the headers it names.
 
 import {
-    base64,
     type Bytes,
-    fromBase64,
     longerThan,
     lower,
     LATEST_TIMESTAMP,
@@ -14,6 +12,7 @@ import {
     trimmedEnd,
     trimmedWhite,
 } from '@nightworksio/lunarlight-bytes';
+import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { type Headers, headerValues, split } from '@nightworksio/lunarlight-http';
 import { Url } from '@nightworksio/lunarlight-url';
 

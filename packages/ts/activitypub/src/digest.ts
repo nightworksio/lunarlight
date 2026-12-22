@@ -2,15 +2,14 @@
 // RFC 9530 does, written and checked as `lunarlight-signature` writes and checks them.
 
 import {
-    base64,
     type Bytes,
-    fromBase64,
     longerThan,
     lower,
     same,
     trimmed,
     upper,
 } from '@nightworksio/lunarlight-bytes';
+import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 
 import { type DigestHash, digestBy } from '@nightworksio/lunarlight-crypto';
 import { type Dictionary, dictionary } from '@nightworksio/lunarlight-http';

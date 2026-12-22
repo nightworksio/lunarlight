@@ -1,4 +1,5 @@
-import { base64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64 } from '@nightworksio/lunarlight-encoding';
 import { expect, test } from 'vitest';
 
 import { checkContentDigest, checkDigest, digest, digestField } from '../src/digest.ts';
