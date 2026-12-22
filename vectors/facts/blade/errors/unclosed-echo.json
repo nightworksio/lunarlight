@@ -9,6 +9,16 @@
     "ok": {
       "calls": [
         {
+          "at": [
+            0,
+            3,
+            1,
+            1
+          ],
+          "kind": "element",
+          "name": "p"
+        },
+        {
           "arguments": [
             {
               "value": {
@@ -51,15 +61,15 @@
       "strings": [
         {
           "at": [
-            0,
-            9,
+            3,
+            4,
             1,
-            1
+            4
           ],
           "position": "output",
           "text": {
             "pieces": [
-              "<p>a</p>\n"
+              "a"
             ],
             "quote": "bare"
           }
@@ -72,7 +82,7 @@
             7
           ],
           "position": {
-            "call": 0,
+            "call": 1,
             "index": 0
           },
           "text": {
