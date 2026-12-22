@@ -1,0 +1,64 @@
+{
+  "component": "forge",
+  "case": "flow/github-ensure-orphan-branch-made-by-another-not-read",
+  "input": {
+    "forge": "github",
+    "call": {
+      "ensure_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "create": "dir/b",
+            "content": "2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"Branch not found\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"b1\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"b2\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"t1\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"c1\"}"
+      },
+      {
+        "status": 422,
+        "headers": [],
+        "body": "{\"message\": \"Reference already exists\"}"
+      },
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"Branch not found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "conflict",
+    "said": "Reference already exists"
+  }
+}

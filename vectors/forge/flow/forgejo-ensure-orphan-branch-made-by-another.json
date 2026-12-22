@@ -1,0 +1,68 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-ensure-orphan-branch-made-by-another",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "ensure_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "create": "dir/b",
+            "content": "2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"branch does not exist\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1, \"empty\": false}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"state\", \"commit\": {\"id\": \"c9\"}, \"protected\": false}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "there": {
+          "name": "state",
+          "sha": "c9",
+          "protected": false
+        }
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/branches/state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/branches/state",
+          "body": null
+        }
+      ]
+    }
+  }
+}

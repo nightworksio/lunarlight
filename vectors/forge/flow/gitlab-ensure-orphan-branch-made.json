@@ -1,0 +1,83 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-ensure-orphan-branch-made",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "ensure_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "create": "dir/b",
+            "content": "2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"404 Branch Not Found\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1, \"empty_repo\": true}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"id\": \"c1\", \"short_id\": \"c1\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "made": {
+          "commit": "c1"
+        }
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/branches/state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits",
+          "body": {
+            "branch": "state",
+            "commit_message": "Start",
+            "actions": [
+              {
+                "action": "create",
+                "file_path": "a",
+                "content": "MQ==",
+                "encoding": "base64"
+              },
+              {
+                "action": "create",
+                "file_path": "dir/b",
+                "content": "Mg==",
+                "encoding": "base64"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

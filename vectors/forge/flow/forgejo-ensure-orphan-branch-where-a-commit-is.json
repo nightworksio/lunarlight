@@ -1,0 +1,43 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-ensure-orphan-branch-where-a-commit-is",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "ensure_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "create": "dir/b",
+            "content": "2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"branch does not exist\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1, \"empty\": false}"
+      },
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"branch does not exist\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

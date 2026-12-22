@@ -1,0 +1,31 @@
+{
+  "component": "forge",
+  "case": "request/github-ensure-orphan-branch",
+  "input": {
+    "forge": "github",
+    "call": {
+      "ensure_orphan_branch": {
+        "branch": "state/v1",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/acme/app/branches/state%2Fv1",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

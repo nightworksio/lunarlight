@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/ensure-orphan-branch-replacing-a-file",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "ensure_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "update": "a",
+            "revision": "r1",
+            "content": "1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-ensure-orphan-branch-not-shown",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "ensure_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "create": "dir/b",
+            "content": "2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"404 Branch Not Found\"}"
+      },
+      {
+        "status": 403,
+        "headers": [],
+        "body": "{\"message\": \"403 Forbidden\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "forbidden",
+    "said": "403 Forbidden"
+  }
+}

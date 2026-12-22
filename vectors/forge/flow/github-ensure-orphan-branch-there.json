@@ -1,0 +1,48 @@
+{
+  "component": "forge",
+  "case": "flow/github-ensure-orphan-branch-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "ensure_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "create": "dir/b",
+            "content": "2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"state\", \"commit\": {\"sha\": \"c9\"}, \"protected\": false}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "there": {
+          "name": "state",
+          "sha": "c9",
+          "protected": false
+        }
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/branches/state",
+          "body": null
+        }
+      ]
+    }
+  }
+}

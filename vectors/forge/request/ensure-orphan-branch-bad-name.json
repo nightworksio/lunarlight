@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/ensure-orphan-branch-bad-name",
+  "input": {
+    "forge": "github",
+    "call": {
+      "ensure_orphan_branch": {
+        "branch": "a..b",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

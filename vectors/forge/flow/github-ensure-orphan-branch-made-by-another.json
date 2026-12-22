@@ -1,0 +1,136 @@
+{
+  "component": "forge",
+  "case": "flow/github-ensure-orphan-branch-made-by-another",
+  "input": {
+    "forge": "github",
+    "call": {
+      "ensure_orphan_branch": {
+        "branch": "state",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "create": "dir/b",
+            "content": "2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"Branch not found\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"b1\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"b2\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"t1\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"c1\"}"
+      },
+      {
+        "status": 422,
+        "headers": [],
+        "body": "{\"message\": \"Reference already exists\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"state\", \"commit\": {\"sha\": \"c9\"}, \"protected\": false}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "there": {
+          "name": "state",
+          "sha": "c9",
+          "protected": false
+        }
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/branches/state",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/blobs",
+          "body": {
+            "content": "MQ==",
+            "encoding": "base64"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/blobs",
+          "body": {
+            "content": "Mg==",
+            "encoding": "base64"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/trees",
+          "body": {
+            "tree": [
+              {
+                "path": "a",
+                "mode": "100644",
+                "type": "blob",
+                "sha": "b1"
+              },
+              {
+                "path": "dir/b",
+                "mode": "100644",
+                "type": "blob",
+                "sha": "b2"
+              }
+            ]
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/commits",
+          "body": {
+            "message": "Start",
+            "tree": "t1",
+            "parents": []
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/refs",
+          "body": {
+            "ref": "refs/heads/state",
+            "sha": "c1"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/branches/state",
+          "body": null
+        }
+      ]
+    }
+  }
+}
