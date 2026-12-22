@@ -1,6 +1,6 @@
 # lunarlight-slack
 
-Layer 0, base: where Slack's Web API is, and what it means by the error
+Layer 2, engines: where Slack's Web API is, and what it means by the error
 codes it answers with.
 
 Slack refuses a call with a code, `{"ok": false, "error": "invalid_auth"}`
