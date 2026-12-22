@@ -207,7 +207,7 @@ namespace Lunarlight\Merge {
          * @param array<array-key, string> $yours
          * @throws TypeError where a value is none or a digest is no string
          * @throws ValueError where a side's digests are not of the keys it holds, or a value is
-         *     within more arrays than are read
+         *                    within more arrays than are read
          */
         public static function digested(
             #[SensitiveParameter]
@@ -271,7 +271,7 @@ namespace Lunarlight\Merge {
          * `limits` or the merge's own.
          *
          * @throws MergeError where a text has more lines, or a side differs from the base by more
-         *     lines, than the limits take
+         *                    lines, than the limits take
          */
         public static function of(
             #[SensitiveParameter]
