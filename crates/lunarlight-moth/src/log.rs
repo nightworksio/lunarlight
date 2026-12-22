@@ -228,6 +228,13 @@ impl Logger {
         self.id.as_ref()
     }
 
+    /// Where it writes, for what writes a line under the request's id of
+    /// its own accord, as a rate limit that could not count it does.
+    #[cfg(feature = "limit")]
+    pub(crate) fn logs(&self) -> &Logs {
+        &self.logs
+    }
+
     /// Writes `text` at `level`.
     pub fn write(&self, level: Level, text: &str) {
         self.logs.write(level, self.id.as_ref(), text);

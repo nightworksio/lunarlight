@@ -1,5 +1,5 @@
-//! Routes that share the start of their path and a guard: a group of an
-//! application's routes.
+//! Routes that share the start of their path, guards, a rate limit and
+//! middleware: a group of an application's routes.
 //!
 //! The route table is flat. A group is a way of writing routes, and each
 //! route added inside one is a route of the application's, its template the
@@ -13,10 +13,14 @@ use http::Method;
 use http::request::Parts;
 use lunarlight_http::{PathTemplate, TemplateError};
 
-use crate::answer::Answer;
+use crate::answer::{Answer, Answered};
 use crate::app::{App, Erased};
+use crate::before::{Before, DynBefore};
 use crate::handler::Answering;
 use crate::held::Hold;
+use crate::incoming::Incoming;
+#[cfg(feature = "limit")]
+use crate::limit::RateLimits;
 use crate::refusal::Refusal;
 use crate::router::RouteError;
 
@@ -28,18 +32,61 @@ const SLASH: char = '/';
 /// beside it.
 type Guard = Arc<dyn Fn(&Parts) -> Result<(), Refusal> + Send + Sync>;
 
-/// What the routes of a group share: the start of their path, and the
-/// guards a request passes before any of them answers it.
+/// What one group holds each request to a route of its by, in the order
+/// a request passes them: its guards, its rate limits, its middleware.
+#[derive(Clone, Default)]
+struct Layer {
+    guards: Vec<Guard>,
+    #[cfg(feature = "limit")]
+    limits: Option<Arc<RateLimits>>,
+    middleware: Vec<Arc<dyn DynBefore + Send>>,
+}
+
+impl Layer {
+    /// Lets `incoming` past to what is inside the group, or answers it.
+    ///
+    /// The guards are asked first, as they wait for nothing and a request
+    /// one of them refuses costs a limit nothing; then the limits, so a
+    /// request past one is not worked on; then the middleware, which may
+    /// wait and may put more beside the request.
+    ///
+    /// # Errors
+    ///
+    /// The answer of the first of them that does not let it past.
+    async fn held(&self, incoming: &mut Incoming) -> Result<(), Answered> {
+        for guard in &self.guards {
+            guard(incoming.parts()).map_err(Answer::answer)?;
+        }
+        #[cfg(feature = "limit")]
+        {
+            if let Some(limits) = &self.limits {
+                let asked = limits.asked_at(incoming.parts(), incoming.template().as_str());
+                let logger = incoming.logger().clone();
+                let counted = limits.admit(&asked, logger.logs(), logger.id()).await;
+                counted.map_err(Answer::answer)?;
+            }
+        }
+        for before in &self.middleware {
+            before.before_boxed(incoming.parts_mut()).await?;
+        }
+        Ok(())
+    }
+}
+
+/// What the routes of a group share: the start of their path, and what a
+/// request passes before any of them answers it, guards, rate limits and
+/// middleware of the group's own.
 ///
 /// A prefix is written as a path template is, `/admin` or
 /// `/teams/{team}`, with no `/` at its end, and may be empty, for a group
-/// that shares a guard alone. A `&str` is a group of that prefix with no
-/// guard, so [`App::group`] takes either.
+/// that shares a guard alone. A `&str` is a group of that prefix and
+/// nothing else, so [`App::group`] takes either.
 ///
 /// A guard reads the request and does not wait, as an extractor does not:
 /// who sent the request is found by an admission before it, and read here
-/// from the request's extensions. It is fixed before a route is added, so
-/// no route of the group is added ahead of its guard.
+/// from the request's extensions. Everything a group holds a request by is
+/// fixed before a route is added, so no route of the group is added ahead
+/// of it.
 ///
 /// ```
 /// use http::request::Parts;
@@ -83,7 +130,7 @@ type Guard = Arc<dyn Fn(&Parts) -> Result<(), Refusal> + Send + Sync>;
 #[derive(Clone)]
 pub struct Group {
     prefix: String,
-    guards: Vec<Guard>,
+    layer: Layer,
 }
 
 impl Group {
@@ -92,7 +139,7 @@ impl Group {
     pub fn new(prefix: impl Into<String>) -> Self {
         Self {
             prefix: prefix.into(),
-            guards: Vec::new(),
+            layer: Layer::default(),
         }
     }
 
@@ -105,7 +152,37 @@ impl Group {
         mut self,
         guard: impl Fn(&Parts) -> Result<(), Refusal> + Send + Sync + 'static,
     ) -> Self {
-        self.guards.push(Arc::new(guard));
+        self.layer.guards.push(Arc::new(guard));
+        self
+    }
+
+    /// The same group, each request to a route of it held to `limits`, in
+    /// place of any it was given before.
+    ///
+    /// The limits are those of [`App::rate_limits`], kept in the same
+    /// kind of store and failing as each says, with two differences. A
+    /// request is counted once the admissions ran and the group's guards
+    /// let it past, so a subject may be the account an admission found. And
+    /// each route of the group has buckets of its own: a subject is counted
+    /// under the route's template, never the path a request wrote, so
+    /// `/orders/1` and `/orders/2` take from one bucket and a path cannot
+    /// be varied to reach a fresh one.
+    #[cfg(feature = "limit")]
+    #[must_use]
+    pub fn rate_limits(mut self, limits: RateLimits) -> Self {
+        self.layer.limits = Some(Arc::new(limits));
+        self
+    }
+
+    /// The same group, asking `before` of each request to a route of it,
+    /// after those it was given before: middleware of the group's own.
+    ///
+    /// It is asked once each [`App::before`] of the application let the
+    /// request past, and the guards and the limits of this group did; a
+    /// group inside this one asks its own after it.
+    #[must_use]
+    pub fn before(mut self, before: impl Before + Send + 'static) -> Self {
+        self.layer.middleware.push(Arc::new(before));
         self
     }
 }
@@ -116,29 +193,34 @@ impl From<&str> for Group {
     }
 }
 
-/// Its prefix and how many guards it has: a guard is a function, which
-/// shows as nothing.
+/// Its prefix, how many guards and how much middleware it has, and
+/// whether it has limits: a guard is a function and middleware a value of
+/// the application's, which show as nothing.
 impl fmt::Debug for Group {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Group")
+        let mut shown = f.debug_struct("Group");
+        shown
             .field("prefix", &self.prefix)
-            .field("guards", &self.guards.len())
-            .finish()
+            .field("guards", &self.layer.guards.len())
+            .field("middleware", &self.layer.middleware.len());
+        #[cfg(feature = "limit")]
+        shown.field("limited", &self.layer.limits.is_some());
+        shown.finish()
     }
 }
 
-/// What every route added now shares: the prefix and the guards of each
-/// group it is added inside, the outermost first. Outside any group it is
-/// no prefix and no guard.
+/// What every route added now shares: the prefix of the groups it is
+/// added inside, and what each of them holds a request by, the outermost
+/// first. Outside any group it is no prefix and nothing held.
 #[derive(Default)]
 pub(crate) struct Scope {
     prefix: String,
-    guards: Vec<Guard>,
+    layers: Vec<Arc<Layer>>,
 }
 
 impl Scope {
     /// This scope with `group` inside it: its prefix after this one's, and
-    /// its guards after these.
+    /// what it holds a request by after what these groups do.
     ///
     /// # Errors
     ///
@@ -161,9 +243,9 @@ impl Scope {
                 });
             }
         }
-        let mut guards = self.guards.clone();
-        guards.extend(group.guards);
-        Ok(Self { prefix, guards })
+        let mut layers = self.layers.clone();
+        layers.push(Arc::new(group.layer));
+        Ok(Self { prefix, layers })
     }
 
     /// The whole template of a route, or the whole prefix of a group,
@@ -184,17 +266,22 @@ impl Scope {
         Ok(format!("{}{template}", self.prefix))
     }
 
-    /// `handler`, answering a request once each guard here let it past,
-    /// the outermost group's first; the first guard that refuses one
-    /// answers it in the handler's place.
-    fn guarded<C: 'static>(&self, handler: Erased<C>) -> Erased<C> {
-        self.guards.iter().rev().fold(handler, |inner, guard| {
-            let guard = Arc::clone(guard);
-            let held: Erased<C> =
-                Box::new(move |incoming, context| match guard(incoming.parts()) {
-                    Ok(()) => inner(incoming, context),
-                    Err(refusal) => Answering::ready(refusal.answer()),
-                });
+    /// `handler`, answering a request once each group here let it past,
+    /// the outermost first; the first that does not answers it in the
+    /// handler's place.
+    fn guarded<C: Send + Sync + 'static>(&self, handler: Erased<C>) -> Erased<C> {
+        self.layers.iter().rev().fold(handler, |inner, layer| {
+            let (layer, inner) = (Arc::clone(layer), Arc::new(inner));
+            let held: Erased<C> = Box::new(move |mut incoming: Incoming, context: &Arc<C>| {
+                let (layer, inner) = (Arc::clone(&layer), Arc::clone(&inner));
+                let context = Arc::clone(context);
+                Answering::new(async move {
+                    match layer.held(&mut incoming).await {
+                        Ok(()) => inner(incoming, &context).await,
+                        Err(answered) => answered,
+                    }
+                })
+            });
             held
         })
     }
@@ -202,21 +289,24 @@ impl Scope {
 
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// The application, with the routes that `routes` adds to it each
-    /// under the prefix of `group` and behind its guards.
+    /// under the prefix of `group` and behind its guards, its rate limits
+    /// and its middleware.
     ///
     /// `routes` is handed the application and adds routes as it would
     /// anywhere, with [`App::get`], [`App::webhook`], [`App::events`] or
     /// any other builder that adds one; a template written `/users` in the
     /// group `/admin` is the route `/admin/users`, and one written empty is
     /// the route `/admin` itself. A group inside a group adds its prefix
-    /// after the outer one's, and its guards after the outer one's. Every
-    /// other builder says of the whole application what it says anywhere.
+    /// after the outer one's, and holds a request once the outer one let
+    /// it past. Every other builder says of the whole application what it
+    /// says anywhere.
     ///
-    /// A guard holds a request once the application's own guards let it
+    /// A group holds a request once the application's own guards let it
     /// past, a route of the group is found for it, each admission put
     /// beside it what it found and each [`App::before`] let it past, and
-    /// before any extractor of the route's handler reads it. A path under
-    /// the prefix that no route answers is `404`, whatever the guards
+    /// before any extractor of the route's handler reads it: by its
+    /// guards, then its rate limits, then its middleware. A path under
+    /// the prefix that no route answers is `404`, whatever the group
     /// would say of it.
     ///
     /// # Errors
@@ -238,8 +328,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     }
 
     /// Adds the route of `method` and `template`, answered by `handler`,
-    /// under the prefix and behind the guards of each group it is added
-    /// inside: the one way a route reaches the table.
+    /// under the prefix of each group it is added inside and behind what
+    /// each holds a request by: the one way a route reaches the table.
     ///
     /// # Errors
     ///

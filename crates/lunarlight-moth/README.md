@@ -129,8 +129,9 @@ assert_eq!(response.body(), b"Buy milk");
   asked of each request its route answers once every guard and each
   admission let it past, which may answer in the handler's place.
   `before_fn` makes one of a function.
-- `App::group`: routes that share a `Group`'s prefix and guards,
-  each a route of the one flat table under its whole template.
+- `App::group`: routes that share a `Group`'s prefix, guards, rate
+  limits and middleware, each a route of the one flat table under its
+  whole template.
 - `App::after`: an `After`'s work, done once the application has
   answered, which its host asks for with `App::afterwards` where it
   can do work that answers no one, `Then` saying whether it goes on

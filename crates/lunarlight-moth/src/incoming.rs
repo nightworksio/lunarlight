@@ -101,6 +101,12 @@ impl Incoming {
         &self.parts
     }
 
+    /// What the `http` crate holds of the request, for the middleware of
+    /// a group to put more beside it.
+    pub(crate) const fn parts_mut(&mut self) -> &mut Parts {
+        &mut self.parts
+    }
+
     /// What the host and the pipeline put beside it, to put more: what a
     /// webhook's check proved, and the connection its route holds.
     #[cfg(any(feature = "webhook", feature = "sse", feature = "socket"))]

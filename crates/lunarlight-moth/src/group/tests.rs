@@ -1,12 +1,13 @@
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use http::{Request, StatusCode};
 
 use super::*;
 use crate::Response;
 use crate::admission::Admission;
-use crate::extract::Path;
+use crate::before::before_fn;
+use crate::extract::{Extract, Path};
 use crate::json::Json;
 use crate::testing::answered;
 
@@ -359,10 +360,303 @@ fn a_health_route_is_added_in_a_group_as_any_other() {
 }
 
 #[test]
-fn a_group_shows_its_prefix_and_how_many_guards_it_has() {
+fn a_group_shows_its_prefix_and_how_much_holds_a_request_and_no_more() {
+    let shown = |group: &Group| {
+        let shown = format!("{group:?}");
+        let end = shown
+            .find(", limited")
+            .unwrap_or(shown.len().saturating_sub(2));
+        shown[..end].to_owned()
+    };
     let group = Group::from("/admin").guard(nobody);
     assert_eq!(
-        format!("{group:?}"),
-        r#"Group { prefix: "/admin", guards: 1 }"#
+        shown(&group),
+        r#"Group { prefix: "/admin", guards: 1, middleware: 0"#
     );
+    let group = group.before(before_fn(|_: &mut Parts| Ok(())));
+    assert_eq!(
+        shown(&group),
+        r#"Group { prefix: "/admin", guards: 1, middleware: 1"#
+    );
+}
+
+/// What was asked of a request, in the order it was.
+type Trail = Arc<Mutex<Vec<&'static str>>>;
+
+/// Middleware that leaves `name` on `trail`, and answers a request that
+/// carries the header `name` as a teapot.
+struct Marks {
+    name: &'static str,
+    trail: Trail,
+}
+
+impl Before for Marks {
+    fn before(&self, request: &mut Parts) -> impl Future<Output = Result<(), Answered>> + Send {
+        self.trail.lock().unwrap().push(self.name);
+        std::future::ready(if request.headers.contains_key(self.name) {
+            Err((StatusCode::IM_A_TEAPOT, self.name).answer())
+        } else {
+            Ok(())
+        })
+    }
+}
+
+/// [`Marks`] of `name` on `trail`.
+fn marks(name: &'static str, trail: &Trail) -> Marks {
+    let trail = Arc::clone(trail);
+    Marks { name, trail }
+}
+
+/// A guard that leaves `name` on `trail` and lets every request past.
+fn passes(
+    name: &'static str,
+    trail: &Trail,
+) -> impl Fn(&Parts) -> Result<(), Refusal> + Send + Sync + 'static {
+    let trail = Arc::clone(trail);
+    move |_: &Parts| {
+        trail.lock().unwrap().push(name);
+        Ok(())
+    }
+}
+
+/// An application whose own middleware and that of two groups, one inside
+/// the other, each with a guard, leave their names on `trail`.
+fn layered(trail: &Trail) -> App<()> {
+    let outer = Group::new("/outer")
+        .before(marks("outer-first", trail))
+        .guard(passes("outer-guard", trail))
+        .before(marks("outer-second", trail));
+    let inner = Group::new("/inner")
+        .guard(passes("inner-guard", trail))
+        .before(marks("inner", trail));
+    App::new(())
+        .before(marks("app", trail))
+        .get("/home", home)
+        .unwrap()
+        .group(outer, |outer| {
+            outer
+                .get("", home)?
+                .group(inner, |inner| inner.get("", users))
+        })
+        .unwrap()
+}
+
+/// The answer of `app` to a `GET` of `path` that carries the header
+/// `named`, and what was asked of it.
+fn trailed(app: &App<()>, trail: &Trail, path: &str, named: &str) -> (StatusCode, String, String) {
+    trail.lock().unwrap().clear();
+    let request = Request::get(path).header(named, "1").body(Vec::new());
+    let response = answered(app, request.unwrap());
+    let body = String::from_utf8(response.body().clone()).unwrap();
+    let asked = trail.lock().unwrap().join(" ");
+    (response.status(), body, asked)
+}
+
+#[test]
+fn a_group_s_middleware_is_asked_after_the_application_s_and_its_own_guards() {
+    let trail = Trail::default();
+    let app = layered(&trail);
+    let (status, body, asked) = trailed(&app, &trail, "/outer/inner", "x-none");
+    assert_eq!((status, body.as_str()), (StatusCode::OK, "users"));
+    assert_eq!(
+        asked,
+        "app outer-guard outer-first outer-second inner-guard inner"
+    );
+    let (_, body, asked) = trailed(&app, &trail, "/outer", "x-none");
+    assert_eq!(body, "home");
+    assert_eq!(asked, "app outer-guard outer-first outer-second");
+    let (_, body, asked) = trailed(&app, &trail, "/home", "x-none");
+    assert_eq!((body.as_str(), asked.as_str()), ("home", "app"));
+}
+
+#[test]
+fn the_first_middleware_that_answers_a_request_answers_it_and_no_later_one_is_asked() {
+    let trail = Trail::default();
+    let app = layered(&trail);
+    let (status, body, asked) = trailed(&app, &trail, "/outer/inner", "outer-first");
+    assert_eq!(
+        (status, body.as_str()),
+        (StatusCode::IM_A_TEAPOT, "outer-first")
+    );
+    assert_eq!(asked, "app outer-guard outer-first");
+    let (_, body, asked) = trailed(&app, &trail, "/outer/inner", "inner");
+    assert_eq!(body, "inner");
+    assert_eq!(
+        asked,
+        "app outer-guard outer-first outer-second inner-guard inner"
+    );
+    let (_, body, asked) = trailed(&app, &trail, "/outer/inner", "app");
+    assert_eq!((body.as_str(), asked.as_str()), ("app", "app"));
+}
+
+#[test]
+fn a_guard_that_refuses_a_request_keeps_it_from_the_group_s_middleware() {
+    let trail = Trail::default();
+    let closed = Group::new("/closed")
+        .before(marks("never", &trail))
+        .guard(nobody);
+    let app = App::new(())
+        .group(closed, |closed| closed.get("", home))
+        .unwrap();
+    let (status, _, asked) = trailed(&app, &trail, "/closed", "x-none");
+    assert_eq!(status, StatusCode::MISDIRECTED_REQUEST);
+    assert_eq!(asked, "");
+}
+
+/// The team a request is for, as the tests' middleware puts it beside
+/// one.
+#[derive(Clone)]
+struct Team(&'static str);
+
+impl<C> Extract<C> for Team {
+    type Refused = StatusCode;
+
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+        let found = incoming.extensions().get::<Self>().cloned();
+        found.ok_or(StatusCode::NOT_FOUND)
+    }
+}
+
+async fn team(team: Team) -> &'static str {
+    team.0
+}
+
+#[test]
+fn what_a_group_s_middleware_puts_beside_a_request_its_handler_reads() {
+    let named = before_fn(|request: &mut Parts| {
+        request.extensions.insert(Team("blue"));
+        Ok(())
+    });
+    let app = App::new(())
+        .group(Group::new("/teams").before(named), |teams| {
+            teams.get("/mine", team)
+        })
+        .unwrap()
+        .get("/other", team)
+        .unwrap();
+    assert_eq!(
+        got(&app, "/teams/mine"),
+        (StatusCode::OK, "blue".to_owned())
+    );
+    assert_eq!(got(&app, "/other").0, StatusCode::NOT_FOUND);
+}
+
+#[cfg(feature = "limit")]
+mod limited {
+    use std::time::Duration;
+
+    use lunarlight_store::{Limit, Limiter, Rate};
+    use lunarlight_testkit::{FakeClock, FakeKv};
+
+    use super::*;
+    use crate::testing::kind;
+    use crate::{Fails, RateLimits};
+
+    /// Limits of one request a minute for each subject `subject` makes of
+    /// a request, kept in a store of their own.
+    fn once(subject: impl Fn(&Parts) -> Option<String> + Send + Sync + 'static) -> RateLimits {
+        let limiter = Limiter::new(
+            Arc::new(FakeKv::default()),
+            FakeClock::default(),
+            vec!["limits".to_owned()],
+        );
+        let once = Limit::new("once", Rate::every(Duration::from_mins(1)).burst(1));
+        RateLimits::new(limiter).limit(once, Fails::Closed, subject)
+    }
+
+    #[test]
+    fn a_group_s_limit_counts_each_route_by_its_template_and_holds_no_other_route() {
+        let app = App::new(())
+            .group(
+                Group::new("/shop").rate_limits(once(|_| Some(String::new()))),
+                |shop| shop.get("/orders/{id}", home)?.get("/carts/{id}", users),
+            )
+            .unwrap()
+            .get("/home", home)
+            .unwrap();
+        assert_eq!(got(&app, "/shop/orders/1").0, StatusCode::OK);
+        let refused = asked(&app, Method::GET, "/shop/orders/2");
+        assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(kind(&refused), "rate_limited");
+        assert!(refused.headers().contains_key("retry-after"));
+        assert_eq!(
+            got(&app, "/shop/carts/1"),
+            (StatusCode::OK, "users".to_owned()),
+            "another route of the group has a bucket of its own"
+        );
+        assert_eq!(got(&app, "/shop/carts/1").0, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(got(&app, "/home").0, StatusCode::OK);
+        assert_eq!(got(&app, "/home").0, StatusCode::OK);
+    }
+
+    #[test]
+    fn a_subject_of_one_route_is_never_a_subject_of_another() {
+        let limits = once(|request: &Parts| {
+            let named = request.headers.get("x-subject")?;
+            named.to_str().ok().map(str::to_owned)
+        });
+        let subjects = |template: &str, subject: &str| {
+            let request = Request::get("/").header("x-subject", subject).body(());
+            let (parts, ()) = request.unwrap().into_parts();
+            format!("{:?}", limits.asked_at(&parts, template))
+        };
+        assert_eq!(
+            subjects("/a", "/b c"),
+            r#"Asked { subjects: [(0, "2 /a /b c")], peerless: false }"#
+        );
+        assert_eq!(
+            subjects("/a /b", "c"),
+            r#"Asked { subjects: [(0, "5 /a /b c")], peerless: false }"#
+        );
+    }
+
+    #[test]
+    fn a_group_s_limit_counts_what_its_guards_let_past_before_its_middleware() {
+        let trail = Trail::default();
+        let limited = Group::new("/limited")
+            .before(marks("middleware", &trail))
+            .rate_limits(once(|_| Some(String::new())))
+            .guard(ada_alone(&Arc::new(AtomicUsize::new(0))));
+        let routes = |app: App<()>| app.get("", home);
+        let strangers = App::new(()).group(limited.clone(), routes).unwrap();
+        assert_eq!(got(&strangers, "/limited").0, StatusCode::FORBIDDEN);
+        assert_eq!(
+            got(&strangers, "/limited").0,
+            StatusCode::FORBIDDEN,
+            "a request a guard refuses costs the limit nothing"
+        );
+        let app = App::new(())
+            .admitting(Named("ada"))
+            .group(limited, routes)
+            .unwrap();
+        assert_eq!(got(&app, "/limited").0, StatusCode::OK);
+        assert_eq!(*trail.lock().unwrap(), ["middleware"]);
+        assert_eq!(got(&app, "/limited").0, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(
+            *trail.lock().unwrap(),
+            ["middleware"],
+            "a request past the limit is asked of no middleware"
+        );
+    }
+
+    #[test]
+    fn a_group_s_limits_replace_those_it_was_given_and_show_as_there() {
+        let nobody_counted = once(|_: &Parts| None);
+        let group = Group::new("/once")
+            .rate_limits(once(|_| Some(String::new())))
+            .rate_limits(nobody_counted);
+        assert_eq!(
+            format!("{group:?}"),
+            r#"Group { prefix: "/once", guards: 0, middleware: 0, limited: true }"#
+        );
+        assert_eq!(
+            format!("{:?}", Group::new("")),
+            r#"Group { prefix: "", guards: 0, middleware: 0, limited: false }"#
+        );
+        let app = App::new(())
+            .group(group, |once| once.get("", home))
+            .unwrap();
+        assert_eq!(got(&app, "/once").0, StatusCode::OK);
+        assert_eq!(got(&app, "/once").0, StatusCode::OK);
+    }
 }

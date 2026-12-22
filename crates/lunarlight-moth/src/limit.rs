@@ -179,6 +179,20 @@ impl RateLimits {
         Asked { subjects, peerless }
     }
 
+    /// The subjects the request of `request` is to its limits, each
+    /// counted for the route of `template` alone.
+    ///
+    /// The template is written before the subject with its length, so no
+    /// subject of one route reads as a subject of another whose template
+    /// starts as its does.
+    pub(crate) fn asked_at(&self, request: &Parts, template: &str) -> Asked {
+        let mut asked = self.asked(request);
+        for (_, subject) in &mut asked.subjects {
+            *subject = format!("{} {template} {subject}", template.len());
+        }
+        asked
+    }
+
     /// Holds the request that `asked` says is each subject to its limits,
     /// writing to `logs` under `id` where it could not be counted.
     ///
