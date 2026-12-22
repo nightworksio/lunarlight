@@ -26,6 +26,18 @@ impl Seeded {
     pub fn below(&mut self, bound: usize) -> usize {
         below(&mut self.0, bound)
     }
+
+    /// A text of up to eight of `pieces`, each drawn as often as another,
+    /// for a test that tries texts made of the parts that matter to it:
+    /// escapes, quotes, a character of each width. Nothing where there are
+    /// no pieces.
+    pub fn text(&mut self, pieces: &[&str]) -> String {
+        let length = self.below(9);
+        (0..length)
+            .filter_map(|_| pieces.get(self.below(pieces.len())))
+            .copied()
+            .collect()
+    }
 }
 
 /// The next number of `SplitMix64`, which gives every number once before it gives
@@ -71,6 +83,30 @@ mod tests {
         let (mut one, mut state) = (Seeded::new(7), 7);
         assert_eq!(one.below(1000), below(&mut state, 1000));
         assert_eq!(one.below(0), 0);
+    }
+
+    #[test]
+    fn a_text_is_up_to_eight_of_its_pieces_in_any_order() {
+        let mut seeded = Seeded::new(7);
+        let texts: Vec<String> = (0..300).map(|_| seeded.text(&["a", "bc"])).collect();
+        let counts: Vec<usize> = texts
+            .iter()
+            .map(|text| text.matches('a').count() + text.matches("bc").count())
+            .collect();
+        assert!(counts.iter().all(|count| *count <= 8));
+        for count in 0..=8 {
+            assert!(counts.contains(&count), "a text of {count} pieces is drawn");
+        }
+        assert!(texts.iter().any(|text| text.starts_with('a')));
+        assert!(texts.iter().any(|text| text.starts_with("bc")));
+        assert_eq!(Seeded::new(7).text(&[]), "");
+        // The length is drawn first, and then each piece in turn.
+        let mut again = Seeded::new(7);
+        let length = again.below(9);
+        let drawn: String = (0..length)
+            .map(|_| if again.below(2) == 0 { "a" } else { "b" })
+            .collect();
+        assert_eq!(Seeded::new(7).text(&["a", "b"]), drawn);
     }
 
     #[test]
