@@ -1,0 +1,35 @@
+{
+  "component": "problem",
+  "case": "document/members/repeated-with-another-value",
+  "input": {
+    "problem": {
+      "declared": {
+        "code": "ACME_E0003",
+        "status": 422,
+        "title": "The order cannot be read",
+        "docs": "Send each field as the detail names it.",
+        "index": "https://acme.example/errors"
+      },
+      "what": "The order has fields that cannot be read.",
+      "means": "m",
+      "todo": "t",
+      "members": [
+        [
+          "errors",
+          "1"
+        ],
+        [
+          "other",
+          "2"
+        ],
+        [
+          "errors",
+          "[]"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}

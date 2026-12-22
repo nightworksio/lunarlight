@@ -1,0 +1,41 @@
+{
+  "component": "problem",
+  "case": "document/members/a-name-of-letters-digits-and-underscores",
+  "input": {
+    "problem": {
+      "declared": {
+        "code": "ACME_E0003",
+        "status": 422,
+        "title": "The order cannot be read",
+        "docs": "Send each field as the detail names it.",
+        "index": "https://acme.example/errors"
+      },
+      "what": "The order has fields that cannot be read.",
+      "means": "m",
+      "todo": "t",
+      "members": [
+        [
+          "field_errors_2",
+          "1"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "document": {
+        "type": "https://acme.example/errors#acme_e0003",
+        "title": "The order cannot be read",
+        "status": 422,
+        "detail": "The order has fields that cannot be read.",
+        "code": "ACME_E0003",
+        "means": "m",
+        "todo": "t",
+        "severity": "error",
+        "field_errors_2": 1
+      },
+      "text": "{\"type\":\"https://acme.example/errors#acme_e0003\",\"title\":\"The order cannot be read\",\"status\":422,\"detail\":\"The order has fields that cannot be read.\",\"code\":\"ACME_E0003\",\"means\":\"m\",\"todo\":\"t\",\"severity\":\"error\",\"field_errors_2\":1}",
+      "exit": 1
+    }
+  }
+}

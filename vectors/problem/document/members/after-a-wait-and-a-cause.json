@@ -1,0 +1,74 @@
+{
+  "component": "problem",
+  "case": "document/members/after-a-wait-and-a-cause",
+  "input": {
+    "problem": {
+      "declared": {
+        "code": "ACME_E0003",
+        "status": 422,
+        "title": "The order cannot be read",
+        "docs": "Send each field as the detail names it.",
+        "index": "https://acme.example/errors"
+      },
+      "what": "The order has fields that cannot be read.",
+      "means": "m",
+      "todo": "t",
+      "retry_after_ms": 1500,
+      "cause": {
+        "declared": {
+          "code": "ACME_E0002",
+          "status": 503,
+          "title": "The warehouse is closed",
+          "docs": "It opens at eight.",
+          "index": "https://acme.example/errors",
+          "severity": "critical",
+          "exit": 4
+        },
+        "what": "Closed.",
+        "means": "m",
+        "todo": "t",
+        "members": [
+          [
+            "opens",
+            "\"08:00\""
+          ]
+        ]
+      },
+      "members": [
+        [
+          "errors",
+          "[]"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "document": {
+        "type": "https://acme.example/errors#acme_e0003",
+        "title": "The order cannot be read",
+        "status": 422,
+        "detail": "The order has fields that cannot be read.",
+        "code": "ACME_E0003",
+        "means": "m",
+        "todo": "t",
+        "severity": "error",
+        "retry_after": 2,
+        "cause": {
+          "type": "https://acme.example/errors#acme_e0002",
+          "title": "The warehouse is closed",
+          "status": 503,
+          "detail": "Closed.",
+          "code": "ACME_E0002",
+          "means": "m",
+          "todo": "t",
+          "severity": "critical",
+          "opens": "08:00"
+        },
+        "errors": []
+      },
+      "text": "{\"type\":\"https://acme.example/errors#acme_e0003\",\"title\":\"The order cannot be read\",\"status\":422,\"detail\":\"The order has fields that cannot be read.\",\"code\":\"ACME_E0003\",\"means\":\"m\",\"todo\":\"t\",\"severity\":\"error\",\"retry_after\":2,\"cause\":{\"type\":\"https://acme.example/errors#acme_e0002\",\"title\":\"The warehouse is closed\",\"status\":503,\"detail\":\"Closed.\",\"code\":\"ACME_E0002\",\"means\":\"m\",\"todo\":\"t\",\"severity\":\"critical\",\"opens\":\"08:00\"},\"errors\":[]}",
+      "exit": 1
+    }
+  }
+}
