@@ -1,12 +1,8 @@
 //! The port a program reaches its files through.
 
-use std::future::ready;
 use std::time::SystemTime;
 
-use crate::{Below, Entry, FilesError, FilesErrorKind, Kept, Place};
-
-/// What an implementation that has not written a call says of it.
-const UNWRITTEN: &str = "the implementation does not do this";
+use crate::{Below, Entry, FilesError, Kept, Place};
 
 lunarlight_port::port! {
     /// Files below one directory, the implementation's root.
@@ -31,6 +27,8 @@ lunarlight_port::port! {
     /// A reference to an implementation, a `Box` of one and an `Arc` of one
     /// are each one, and so is a `dyn DynFiles`, so code generic over
     /// `Files` takes any of them with no wrapper type between.
+    ///
+    /// [`FilesErrorKind::Unsupported`]: crate::FilesErrorKind::Unsupported
     pub trait Files: Sync {
         /// What `path` holds, where it is a plain file of at most `most`
         /// bytes; nothing where it, or a directory on the way, is not
@@ -96,15 +94,14 @@ lunarlight_port::port! {
         /// As [`write`](Self::write) is refused on the way to the file, and
         /// [`FilesErrorKind::Unsupported`] where the implementation has no
         /// step that both puts a file and refuses one already there.
+        ///
+        /// [`FilesErrorKind::Unsupported`]: crate::FilesErrorKind::Unsupported
         fn create(
             &self,
             path: &Below,
             contents: Vec<u8>,
             kept: Kept,
-        ) -> impl Future<Output = Result<bool, FilesError>> + Send => create_boxed {
-            let _ = (contents, kept);
-            ready(Err(FilesError::new(FilesErrorKind::Unsupported, path, UNWRITTEN)))
-        }
+        ) -> impl Future<Output = Result<bool, FilesError>> + Send => create_boxed;
 
         /// Moves the file or the directory at `from` to `to`, only where
         /// nothing stands at `to`, and answers whether it did. The
@@ -124,15 +121,16 @@ lunarlight_port::port! {
         /// way to `to`, and [`FilesErrorKind::Unsupported`] where the
         /// implementation has no move that is one step and refuses to
         /// replace.
+        ///
+        /// [`FilesErrorKind::Absent`]: crate::FilesErrorKind::Absent
+        /// [`FilesErrorKind::Escaped`]: crate::FilesErrorKind::Escaped
+        /// [`FilesErrorKind::Unsupported`]: crate::FilesErrorKind::Unsupported
         fn rename(
             &self,
             from: &Below,
             to: &Below,
             kept: Kept,
-        ) -> impl Future<Output = Result<bool, FilesError>> + Send => rename_boxed {
-            let _ = (to, kept);
-            ready(Err(FilesError::new(FilesErrorKind::Unsupported, from, UNWRITTEN)))
-        }
+        ) -> impl Future<Output = Result<bool, FilesError>> + Send => rename_boxed;
 
         /// Whether a plain file or a directory stands at `path`, read
         /// without reading what it holds; `false` where nothing does, or a
@@ -143,9 +141,9 @@ lunarlight_port::port! {
         /// [`FilesErrorKind::Escaped`] where a link, or something that is
         /// neither a plain file nor a directory, stands at its name or on
         /// the way, and the platform's refusal otherwise.
-        fn exists(&self, path: &Below) -> impl Future<Output = Result<bool, FilesError>> + Send => exists_boxed {
-            ready(Err(FilesError::new(FilesErrorKind::Unsupported, path, UNWRITTEN)))
-        }
+        ///
+        /// [`FilesErrorKind::Escaped`]: crate::FilesErrorKind::Escaped
+        fn exists(&self, path: &Below) -> impl Future<Output = Result<bool, FilesError>> + Send => exists_boxed;
 
         /// Makes the directory `path`, with the mode `kept` gives a
         /// directory, and answers whether it did: `false` where a directory
@@ -156,14 +154,13 @@ lunarlight_port::port! {
         ///
         /// [`FilesErrorKind::Escaped`] where a file or a link stands at its
         /// name, and as [`write`](Self::write) is refused on the way.
+        ///
+        /// [`FilesErrorKind::Escaped`]: crate::FilesErrorKind::Escaped
         fn make_directory(
             &self,
             path: &Below,
             kept: Kept,
-        ) -> impl Future<Output = Result<bool, FilesError>> + Send => make_directory_boxed {
-            let _ = kept;
-            ready(Err(FilesError::new(FilesErrorKind::Unsupported, path, UNWRITTEN)))
-        }
+        ) -> impl Future<Output = Result<bool, FilesError>> + Send => make_directory_boxed;
 
         /// The names in `directory` and what stands at each, sorted by
         /// name, where it holds at most `most`; nothing where it, or a
@@ -181,14 +178,15 @@ lunarlight_port::port! {
         /// link stands on the way, [`FilesErrorKind::Unsupported`] where
         /// the implementation lists nothing, and the platform's refusal
         /// otherwise, as it refuses a name that is no text.
+        ///
+        /// [`FilesErrorKind::TooLarge`]: crate::FilesErrorKind::TooLarge
+        /// [`FilesErrorKind::Escaped`]: crate::FilesErrorKind::Escaped
+        /// [`FilesErrorKind::Unsupported`]: crate::FilesErrorKind::Unsupported
         fn list(
             &self,
             directory: Place<'_>,
             most: usize,
-        ) -> impl Future<Output = Result<Option<Vec<Entry>>, FilesError>> + Send => list_boxed {
-            let _ = most;
-            ready(Err(FilesError::at(FilesErrorKind::Unsupported, directory, UNWRITTEN)))
-        }
+        ) -> impl Future<Output = Result<Option<Vec<Entry>>, FilesError>> + Send => list_boxed;
 
         /// When the plain file or the directory at `path` was last
         /// changed, as the platform tells it; nothing where nothing stands
@@ -199,12 +197,12 @@ lunarlight_port::port! {
         /// As [`exists`](Self::exists) is refused, and
         /// [`FilesErrorKind::Unsupported`] where the platform tells no
         /// time.
+        ///
+        /// [`FilesErrorKind::Unsupported`]: crate::FilesErrorKind::Unsupported
         fn modified(
             &self,
             path: &Below,
-        ) -> impl Future<Output = Result<Option<SystemTime>, FilesError>> + Send => modified_boxed {
-            ready(Err(FilesError::new(FilesErrorKind::Unsupported, path, UNWRITTEN)))
-        }
+        ) -> impl Future<Output = Result<Option<SystemTime>, FilesError>> + Send => modified_boxed;
     }
     /// [`Files`] as a trait object: every `Files` is one.
     pub trait DynFiles;

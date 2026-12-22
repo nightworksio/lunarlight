@@ -2,7 +2,6 @@
 //! was asked.
 
 use std::fmt;
-use std::future::ready;
 use std::time::SystemTime;
 
 use lunarlight_secret::withheld::Quoted;
@@ -72,10 +71,7 @@ lunarlight_port::port! {
             &self,
             key: &str,
             contents: Vec<u8>,
-        ) -> impl Future<Output = Result<bool, ObjectsError>> + Send => put_absent_boxed {
-            let _ = (key, contents);
-            ready(Err(ObjectsError::unsupported(NO_PUT_ABSENT)))
-        }
+        ) -> impl Future<Output = Result<bool, ObjectsError>> + Send => put_absent_boxed;
 
         /// When the object at `key` was last put, as the store tells it;
         /// nothing where the store holds no object at it.
@@ -87,10 +83,7 @@ lunarlight_port::port! {
         fn modified(
             &self,
             key: &str,
-        ) -> impl Future<Output = Result<Option<SystemTime>, ObjectsError>> + Send => modified_boxed {
-            let _ = key;
-            ready(Err(ObjectsError::unsupported(NO_MODIFIED)))
-        }
+        ) -> impl Future<Output = Result<Option<SystemTime>, ObjectsError>> + Send => modified_boxed;
 
         /// Takes the object at `key` away, where there is one.
         ///
@@ -102,12 +95,6 @@ lunarlight_port::port! {
     /// [`Objects`] as a trait object: every `Objects` is one.
     pub trait DynObjects;
 }
-
-/// What a store that has no conditional put says.
-const NO_PUT_ABSENT: &str = "the store has no put that an object already there refuses";
-
-/// What a store that tells no time says.
-const NO_MODIFIED: &str = "the store does not tell when an object was put";
 
 /// Why a store of objects did not do what it was asked: an object larger
 /// than the read takes, what the store cannot do in one step, or the
