@@ -386,3 +386,33 @@ fn a_request_handed_past_the_router_is_asked_of_the_middleware_once_it_is_admitt
     assert_eq!(asked.load(Ordering::SeqCst), 2);
     assert_eq!(admissions.load(Ordering::SeqCst), 2);
 }
+
+#[test]
+fn a_function_is_middleware_that_lets_a_request_past_or_answers_it() {
+    let app = App::new(())
+        .before(before_fn(|request: &mut Parts| {
+            if request.headers.contains_key("x-stop") {
+                return Err(StatusCode::IM_A_TEAPOT.answer());
+            }
+            request.extensions.insert(Tenant("blue".to_owned()));
+            Ok(())
+        }))
+        .get("/tenant", |tenant: Tenant| async move { tenant.0 })
+        .unwrap();
+    let past = answered(&app, Request::get("/tenant").body(Vec::new()).unwrap());
+    assert_eq!(
+        (past.status(), past.body().as_slice()),
+        (StatusCode::OK, &b"blue"[..])
+    );
+    let stopped = Request::get("/tenant")
+        .header("x-stop", "1")
+        .body(Vec::new());
+    assert_eq!(
+        answered(&app, stopped.unwrap()).status(),
+        StatusCode::IM_A_TEAPOT
+    );
+    assert_eq!(
+        format!("{:?}", before_fn(|_: &mut Parts| Ok(()))),
+        "BeforeFn { .. }"
+    );
+}

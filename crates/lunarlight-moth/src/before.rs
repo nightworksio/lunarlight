@@ -41,6 +41,68 @@ lunarlight_port::port! {
     pub trait DynBefore;
 }
 
+/// Middleware that is a function: what [`before_fn`] makes of one.
+#[derive(Clone, Copy)]
+pub struct BeforeFn<F>(F);
+
+/// The function shows as nothing, so it is named alone.
+impl<F> std::fmt::Debug for BeforeFn<F> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BeforeFn").finish_non_exhaustive()
+    }
+}
+
+/// `check` as middleware: a function that reads a request, perhaps puts
+/// more beside it, and lets it past or answers it, without waiting.
+///
+/// Middleware that waits, to ask a store or another service, is a type of
+/// the application's that implements [`Before`].
+///
+/// ```
+/// use std::task::Poll;
+///
+/// use http::StatusCode;
+/// use http::request::Parts;
+/// use lunarlight_moth::{Answer, Answered, App, before_fn};
+///
+/// /// Lets past a request that names a version of the API alone.
+/// fn versioned(request: &mut Parts) -> Result<(), Answered> {
+///     if request.headers.contains_key("x-api-version") {
+///         Ok(())
+///     } else {
+///         Err(StatusCode::BAD_REQUEST.answer())
+///     }
+/// }
+///
+/// async fn hello() -> &'static str {
+///     "hello"
+/// }
+///
+/// let app = App::new(()).before(before_fn(versioned)).get("/hello", hello)?;
+///
+/// let request = http::Request::get("/hello").body(Vec::<u8>::new())?;
+/// let Poll::Ready(response) = lunarlight_port::poll_once(app.answer(request)) else {
+///     return Err("the handler answers at once".into());
+/// };
+/// assert_eq!(response.status(), 400);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub const fn before_fn<F>(check: F) -> BeforeFn<F>
+where
+    F: Fn(&mut Parts) -> Result<(), Answered> + Send + Sync,
+{
+    BeforeFn(check)
+}
+
+impl<F> Before for BeforeFn<F>
+where
+    F: Fn(&mut Parts) -> Result<(), Answered> + Send + Sync,
+{
+    fn before(&self, request: &mut Parts) -> impl Future<Output = Result<(), Answered>> + Send {
+        std::future::ready((self.0)(request))
+    }
+}
+
 /// What an application does before a handler runs, in the order it was
 /// handed each.
 #[derive(Default)]

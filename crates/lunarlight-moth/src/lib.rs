@@ -127,6 +127,7 @@
 //! - [`App::before`]: a [`Before`], middleware of the application's own,
 //!   asked of each request its route answers once every guard and each
 //!   admission let it past, which may answer in the handler's place.
+//!   [`before_fn`] makes one of a function.
 //! - [`App::group`]: routes that share a [`Group`]'s prefix and guards,
 //!   each a route of the one flat table under its whole template.
 //! - [`App::after`]: an [`After`]'s work, done once the application has
@@ -441,7 +442,7 @@ pub use answer::{Answer, Answered, Response};
 pub use app::App;
 #[cfg(feature = "audit")]
 pub use audit::{Audit, AuditError, Entry, Field, MOST_ACTION, MOST_ACTOR, MOST_TARGET};
-pub use before::{Before, DynBefore};
+pub use before::{Before, BeforeFn, DynBefore, before_fn};
 pub use cors::{Cors, CorsError, CorsRefused};
 #[cfg(feature = "sse")]
 pub use events::{
