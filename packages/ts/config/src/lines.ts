@@ -1,9 +1,9 @@
 // The lines of a file, as the Rust crate reads them: a line ends at `\n`, a `\r` before which is
 // part of its end, and a lone `\r` is a character of its line.
 
-import { first, firstLineEnd, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
+import { first, longerThan, placed, utf8 } from '@nightworksio/lunarlight-bytes';
 
-import { ConfigError, placed } from './error.ts';
+import { ConfigError } from './error.ts';
 import type { Limits } from './limits.ts';
 
 /** One line: where it starts, where its text ends before its line end, and where the next starts. */
@@ -46,17 +46,6 @@ export function linesOf(text: string, limits: Limits): Line[] {
     return lines;
 }
 
-/** How many bytes of UTF-8 the first `at` UTF-16 units of `text` are. */
-export function bytesBefore(text: string, at: number): number {
-    return utf8(text.slice(0, at)).length;
-}
-
-/** The line end of the text's first line, `\r\n` or `\n`, or `\n` for a text of one line. */
-export function lineEnd(text: string): string {
-    // A lone `\r` is a character of its line, in every format here.
-    return firstLineEnd(text, false) ?? '\n';
-}
-
 /** Where the line that `at` is on starts: past the last `\n` or `\r` before it. */
 export function lineStart(text: string, at: number): number {
     let start = at;
@@ -66,36 +55,7 @@ export function lineStart(text: string, at: number): number {
     return start;
 }
 
-/** The indentation of the line of `text` that starts at `start`: the spaces and tabs it starts with. */
-export function indentAt(text: string, start: number): string {
-    let end = start;
-    while (text[end] === ' ' || text[end] === '\t') {
-        end += 1;
-    }
-    return text.slice(start, end);
-}
-
 /** Whether `text` holds a line end of any kind, which what is written into one line cannot. */
 export function breaks(text: string): boolean {
     return /[\n\r]/u.test(text);
-}
-
-/**
- * `text` with the characters of each of `ranges`, in the order they start, taken out, where one may
- * overlap another.
- * Where the last ends a text with no line end after its last line, the line end before it goes too,
- * so that no empty line is left at the end; that line end is the one before what is left of the
- * text, however many lines taken out come between.
- */
-export function taken(text: string, ranges: readonly (readonly [number, number])[]): string {
-    let left = '';
-    let kept = 0;
-    for (const [start, end] of ranges) {
-        left += text.slice(kept, start);
-        kept = Math.max(kept, end);
-    }
-    if (kept === text.length && !text.endsWith('\n')) {
-        left = left.replace(/\r?\n$/u, '');
-    }
-    return left + text.slice(kept);
 }

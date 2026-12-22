@@ -40,7 +40,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // http and secret share, and for Punycode, near 900 of it, which schema and secret share, and
     // for the line end a text is written with. Raised near 100 for the character class a table of
     // Unicode's is made into.
-    bytes: 8_500,
+    // Raised near 500 for what the editors of a file of lines share: a byte's line and column, the
+    // line end a file keeps, a line's indentation and a text with some of it taken out.
+    bytes: 9_000,
     // A date as the days from 1970 and back, by Howard Hinnant's algorithms, whether a year is a
     // leap year, and the days of a month.
     calendar: 500,

@@ -2,11 +2,11 @@
 // read, and edited a value at a time with every other character as it was, as the Rust crate's
 // `Php` edits one.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { bytesBefore, placed, utf8 } from '@nightworksio/lunarlight-bytes';
 
-import { ConfigError, placed } from './error.ts';
+import { ConfigError } from './error.ts';
 import { Limits } from './limits.ts';
-import { bytesBefore, linesOf } from './lines.ts';
+import { linesOf } from './lines.ts';
 import { arrayValue, Edit, EditRefusal, nodeValue } from './php-edit.ts';
 import { Layout } from './php-layout.ts';
 import { itemOf, type PhpArray, readArray } from './php-read.ts';

@@ -1,6 +1,12 @@
 // Why a file is not read or not changed, and where.
 
-import { numbered, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    columnOf,
+    numbered,
+    type Placed as Place,
+    placed,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 import type { YamlError } from '@nightworksio/lunarlight-yaml';
 
 import type { PhpReason } from './php-scan.ts';
@@ -277,50 +283,4 @@ const PHP_SAYS: Readonly<Record<PhpReason, string>> = {
 /** What a refusal of the YAML says, without the line the yaml package's message starts with. */
 function yamlSays(error: YamlError): string {
     return error.message.slice(`line ${error.line}: `.length);
-}
-
-/** @internal Where in a file an error is: its byte of UTF-8, its line and column, and the bound passed. */
-export interface Place {
-    readonly at: number;
-    readonly line: number;
-    readonly column: number;
-    readonly limit?: number;
-}
-
-/**
- * @internal The place of byte `at` of `text`'s UTF-8: its line is one more than the `\n`s before
- * it, and its column one more than the characters between the last of them and it.
- */
-export function placed(text: Uint8Array, at: number, limit?: number): Place {
-    let line = 1;
-    for (const byte of text.subarray(0, at)) {
-        line += byte === 0x0a ? 1 : 0;
-    }
-    const column = columnOf(text, at, false);
-    return limit === undefined ? { at, line, column } : { at, line, column, limit };
-}
-
-/**
- * The column of byte `at` of `text`, from 1, in characters on its line: lines end at `\n`, and,
- * where `everyCr`, at a lone `\r` too. A byte inside a character is that character's, and one past
- * the end is where the text ends.
- */
-function columnOf(text: Uint8Array, at: number, everyCr: boolean): number {
-    // `text` is UTF-8, whose first byte starts a character, and past its end is no byte.
-    let end = Math.min(at, text.length);
-    while (((text[end] ?? 0) & 0xc0) === 0x80) {
-        end -= 1;
-    }
-    let start = end;
-    for (; start > 0; start -= 1) {
-        const before = text[start - 1];
-        if (before === 0x0a || (everyCr && before === 0x0d && text[start] !== 0x0a)) {
-            break;
-        }
-    }
-    let column = 1;
-    for (const byte of text.subarray(start, end)) {
-        column += (byte & 0xc0) === 0x80 ? 0 : 1;
-    }
-    return column;
 }
