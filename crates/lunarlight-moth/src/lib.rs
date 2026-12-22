@@ -162,6 +162,11 @@
 //!   [`conformance`], the one application every host is held to by the
 //!   shared suite of `vectors/moth/hosts/`, in that host and in each real
 //!   one.
+//! - [`TestRequest`]: a request a test writes part by part, its query, its
+//!   headers, a body of JSON, of a form's fields or of a form's parts, and
+//!   the [`Actor`] it is made as; and [`TestAnswer`], whose checks each say
+//!   what was expected and show the answer where it is another, as an
+//!   [`Unmet`].
 //!
 //! With the `problem` feature, on by default, a [`Refusal`], a
 //! [`RouteError`], a [`CorsError`], a [`StartError`], a [`JobError`], an
@@ -492,7 +497,7 @@ pub use refusal::Refusal;
 pub use router::RouteError;
 pub use start::StartError;
 pub use taken::Taken;
-pub use test_host::TestHost;
+pub use test_host::{Actor, TestAnswer, TestHost, TestRequest, Unasked, Unmet};
 pub use unserved::Unserved;
 #[cfg(feature = "socket")]
 pub use upgrade::{Accepted, CLOSING, MOST_MESSAGE, PING, Upgrade, Upgraded, close};

@@ -3,9 +3,14 @@
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr};
 
-use http::Request;
+use http::{Method, Request};
 
+pub use self::answer::{TestAnswer, Unmet};
+pub use self::request::{Actor, TestRequest, Unasked};
 use crate::{App, Hold, Peer, Response, StartError, Then, Unheld};
+
+mod answer;
+mod request;
 
 /// A host that runs an application in the test's own process, as every
 /// real host runs it, with no runtime, no socket and no platform: the
@@ -47,6 +52,33 @@ use crate::{App, Hold, Peer, Response, StartError, Then, Unheld};
 /// assert_eq!(answer.body(), b"hello");
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+///
+/// # A request written part by part
+///
+/// [`TestHost::get`], [`TestHost::post`] and their like begin a
+/// [`TestRequest`], which a test gives a query, headers, a body of JSON,
+/// of a form's fields or of a form's parts, and an [`Actor`] it is made
+/// as. What it is answered is a [`TestAnswer`], whose checks each say what
+/// was expected and show the answer where it is another:
+///
+/// ```
+/// use lunarlight_moth::{App, Json, Query, TestHost};
+/// use serde_json::json;
+///
+/// async fn find(query: Query) -> Json<serde_json::Value> {
+///     let tags: Vec<&str> = query.all("tag").collect();
+///     Json(json!({"tags": tags}))
+/// }
+///
+/// let app = App::new(()).get("/notes", find)?;
+/// let std::task::Poll::Ready(host) = lunarlight_port::poll_once(TestHost::start(app)) else {
+///     return Err("an application with no start steps starts when it is first polled".into());
+/// };
+/// let host = host?;
+/// let answer = host.get("/notes").query("tag", "a b").query("tag", "c&d").answer()?;
+/// answer.status(200)?.json_at("/tags", &json!(["a b", "c&d"]))?;
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 pub struct TestHost<C, K: Hold = Unheld> {
     app: App<C, K>,
     peer: Option<Peer>,
@@ -85,6 +117,37 @@ impl<C: Send + Sync + 'static, K: Hold> TestHost<C, K> {
     #[must_use]
     pub const fn app(&self) -> &App<C, K> {
         &self.app
+    }
+
+    /// A request made with `method` for `path`, for the test to add to
+    /// and send.
+    pub fn request(&self, method: Method, path: &str) -> TestRequest<'_, C, K> {
+        TestRequest::new(self, method, path)
+    }
+
+    /// A `GET` for `path`.
+    pub fn get(&self, path: &str) -> TestRequest<'_, C, K> {
+        self.request(Method::GET, path)
+    }
+
+    /// A `POST` to `path`.
+    pub fn post(&self, path: &str) -> TestRequest<'_, C, K> {
+        self.request(Method::POST, path)
+    }
+
+    /// A `PUT` to `path`.
+    pub fn put(&self, path: &str) -> TestRequest<'_, C, K> {
+        self.request(Method::PUT, path)
+    }
+
+    /// A `PATCH` to `path`.
+    pub fn patch(&self, path: &str) -> TestRequest<'_, C, K> {
+        self.request(Method::PATCH, path)
+    }
+
+    /// A `DELETE` of `path`.
+    pub fn delete(&self, path: &str) -> TestRequest<'_, C, K> {
+        self.request(Method::DELETE, path)
     }
 
     /// The answer to `request`: its body read as far as the application

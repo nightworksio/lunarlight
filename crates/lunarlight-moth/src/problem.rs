@@ -1,6 +1,7 @@
 //! A refusal, a route that cannot be added, a start that failed, a job
 //! that was not added or did not run, an event a stream did not take, a
-//! file or a redirect that is not made, and work that failed, explained.
+//! file or a redirect that is not made, a test's request that was not
+//! answered or whose answer is another, and work that failed, explained.
 
 use std::time::Duration;
 
@@ -20,6 +21,7 @@ use crate::redirect::RedirectError;
 use crate::refusal::Refusal;
 use crate::router::RouteError;
 use crate::start::StartError;
+use crate::test_host::{Unasked, Unmet};
 
 /// What it means that a request was refused: nothing it asked for was
 /// done.
@@ -254,6 +256,41 @@ impl Explain for FileError {
 impl Explain for RedirectError {
     fn explain(&self, code: Code) -> Problem {
         Refusal::from(*self).explain(code)
+    }
+}
+
+/// A test's request that was not answered is the test's to write again,
+/// or the application's to answer at once.
+impl Explain for Unasked {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self {
+            Self::Waits => {
+                "Hand the application ports that answer at once, as a test's fakes do, or run it on a host that waits."
+            }
+            _ => "Write the part of the request the detail names as a request carries it.",
+        };
+        Problem::new(
+            code,
+            "A test's request was not answered.",
+            "The application answered nothing, so the test has no answer to check.",
+            todo,
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// An answer that is not what a test expected names what was expected as
+/// its detail, and leaves the answer out: a body is whatever the
+/// application wrote, and a problem's detail is one sentence.
+impl Explain for Unmet {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "An answer is not what a test expected of it.",
+            "The application answered, and its answer is another than the test's check names.",
+            "Read the answer the error shows beside what was expected, and change the application or the check.",
+        )
+        .with_detail(self.expected())
     }
 }
 
@@ -702,6 +739,57 @@ mod tests {
             )
         );
         assert_ne!(redirect, RedirectError::Login.explain(REFUSED));
+    }
+
+    #[test]
+    fn a_test_s_request_not_answered_says_what_to_write_again_or_what_waits() {
+        let header = Unasked::Header.explain(REFUSED);
+        assert_eq!(header.what(), "A test's request was not answered.");
+        assert_eq!(
+            header.means(),
+            "The application answered nothing, so the test has no answer to check."
+        );
+        assert_eq!(
+            header.todo(),
+            "Write the part of the request the detail names as a request carries it."
+        );
+        assert_eq!(
+            header.detail(),
+            Some("a test's request has a header that cannot be written")
+        );
+        let waits = Unasked::Waits.explain(REFUSED);
+        assert_eq!(
+            waits.todo(),
+            "Hand the application ports that answer at once, as a test's fakes do, or run it on a host that waits."
+        );
+        assert_eq!(
+            waits.detail(),
+            Some("the application did not answer a test's request at once")
+        );
+    }
+
+    #[test]
+    fn an_answer_not_as_expected_names_what_was_expected_and_never_the_answer() {
+        let body = b"a body of the application's".to_vec();
+        let answer = crate::TestAnswer::new(http::Response::new(body));
+        let unmet = answer.status(404).unwrap_err();
+        assert_eq!(unmet.kind(), "unmet");
+        let explained = unmet.explain(REFUSED);
+        assert_eq!(
+            explained.what(),
+            "An answer is not what a test expected of it."
+        );
+        assert_eq!(
+            explained.means(),
+            "The application answered, and its answer is another than the test's check names."
+        );
+        assert_eq!(
+            explained.todo(),
+            "Read the answer the error shows beside what was expected, and change the application or the check."
+        );
+        assert_eq!(explained.detail(), Some("expected the status 404"));
+        assert!(unmet.answer().contains("a body of the application's"));
+        assert!(!unmet.expected().contains("a body of the application's"));
     }
 
     #[test]
