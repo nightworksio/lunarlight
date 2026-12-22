@@ -689,6 +689,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
       '@nightworksio/lunarlight-http':
         specifier: workspace:^
         version: link:../http

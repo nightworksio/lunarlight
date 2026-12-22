@@ -3,7 +3,8 @@
 // first two below `vendors/` and three below `vendors/message-id/`, which `cases.ts` hands over as
 // `kind`.
 
-import { fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';

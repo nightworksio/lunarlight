@@ -1,6 +1,7 @@
 import { inspect } from 'node:util';
 
-import { base64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64 } from '@nightworksio/lunarlight-encoding';
 import { type HttpRequest, type HttpResponse, IdempotencyKey } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';

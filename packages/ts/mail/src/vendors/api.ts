@@ -1,14 +1,8 @@
 // A provider's API at its base, and the request it writes for one message, as the Rust crate's
 // `vendors` module writes it.
 
-import {
-    base64,
-    byteLength,
-    holdsControl,
-    lower,
-    trimmedEnd,
-    utf8,
-} from '@nightworksio/lunarlight-bytes';
+import { byteLength, holdsControl, lower, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64 } from '@nightworksio/lunarlight-encoding';
 import {
     Authorization,
     Base,
