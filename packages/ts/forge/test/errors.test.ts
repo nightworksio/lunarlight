@@ -180,3 +180,29 @@ test('each kind says what is wrong, and explains it, as the crate does', () => {
         ]);
     }
 });
+
+test('a conflict names its file and shows it nowhere', () => {
+    const error = new ForgeError('conflict', { path: 'notes/a.txt' });
+    expect(error.path).toBe('notes/a.txt');
+    expect(error.message).toBe(new ForgeError('conflict').message);
+    expect(new ForgeError('conflict').path).toBeUndefined();
+});
+
+test('what may be answered otherwise later is transient', () => {
+    expect(new ForgeError('answered', { status: 500 }).transient()).toBe(true);
+    expect(new ForgeError('answered', { status: 503 }).transient()).toBe(true);
+    expect(new ForgeError('answered', { status: 499 }).transient()).toBe(false);
+    expect(new ForgeError('conflict', { status: 409 }).transient()).toBe(false);
+    expect(new ForgeError('malformed').transient()).toBe(false);
+    expect(new ForgeError('rate_limited').transient()).toBe(true);
+    const unanswered = [
+        ['timed_out', true],
+        ['broken', true],
+        ['unconnected', true],
+        ['refused', false],
+        ['unsendable', false],
+    ] as const;
+    for (const [why, transient] of unanswered) {
+        expect(ForgeError.unanswered(why).transient(), why).toBe(transient);
+    }
+});

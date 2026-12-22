@@ -66,13 +66,15 @@ import { REST_CALLS, restFlow, restWritten } from './rest.ts';
 
 /**
  * The places a refusal names beside its kind: http's, of a header; the most bytes of an answer too
- * long that were read, where the limit is named; and what the forge said, where it said why.
+ * long that were read, where the limit is named; the file a conflict names; and what the forge
+ * said, where it said why.
  */
 export const places: Places = (error) => {
-    const { said } = error as { readonly said?: string };
+    const { path, said } = error as { readonly path?: string; readonly said?: string };
     return {
         ...headerPlaces(error),
         ...mostBytesPlaces(error),
+        ...(path === undefined ? {} : { path }),
         ...(said === undefined ? {} : { said }),
     };
 };

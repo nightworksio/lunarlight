@@ -2,6 +2,7 @@
 
 import {
     Credential,
+    refusedBeforeSending,
     type Unanswered,
     tooLongClause,
     unansweredSays,
@@ -75,6 +76,8 @@ export interface Context {
     readonly status?: number | undefined;
     /** The origin a listing's next page led to, where that is the reason. */
     readonly origin?: string | undefined;
+    /** The file a write found other than it expected, where the forge answered which. */
+    readonly path?: string | undefined;
     /**
      * How long the forge asked to be left alone, in nanoseconds, where its rate limit was reached.
      */
@@ -211,6 +214,12 @@ export class ForgeError extends Error implements Explain {
     /** The origin a listing's next page led to, where that is the reason. */
     readonly origin: string | undefined;
     /**
+     * The file a write found other than it expected, where the forge answered which: a `conflict`
+     * of a change of several files on GitHub, whose files are compared one by one. It is not in the
+     * message, as a path may hold anything its writer put there.
+     */
+    readonly path: string | undefined;
+    /**
      * How long the forge asked to be left alone, in nanoseconds, by its `Retry-After` or the reset
      * of its rate limit as http's `rateLimitWait` reads them, where its rate limit was reached and
      * it said.
@@ -242,6 +251,7 @@ export class ForgeError extends Error implements Explain {
         this.kind = kind;
         this.status = context.status;
         this.origin = context.origin;
+        this.path = context.path;
         this.wait = context.wait;
         this.said = said;
         this.mostBytes = context.mostBytes;
@@ -255,6 +265,19 @@ export class ForgeError extends Error implements Explain {
      */
     static unanswered(why: Unanswered): ForgeError {
         return new ForgeError('unanswered', { unanswered: why });
+    }
+
+    /**
+     * Whether asking again later may be answered otherwise: where nothing answered a request that
+     * was sent, the forge's rate limit was reached, or the forge failed itself, answering a status
+     * of 500 or more. Anything else would be refused again as it is, until what was asked, or what
+     * is there, changes.
+     */
+    transient(): boolean {
+        if (this.unanswered !== undefined) {
+            return !refusedBeforeSending(this.unanswered);
+        }
+        return this.kind === 'rate_limited' || (this.status !== undefined && this.status >= 500);
     }
 
     explain(code: Code): Problem {

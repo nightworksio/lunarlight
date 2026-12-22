@@ -560,7 +560,7 @@ export class Committing implements Flow<Committed> {
             }
             case 'compared': {
                 if (!this.#holds(this.#at, response)) {
-                    throw new ForgeError('conflict');
+                    throw new ForgeError('conflict', { path: this.#file().path });
                 }
                 const next = this.#at + 1;
                 return next < this.#change.len() ? this.#go('compared', next) : this.#blobFrom(0);
