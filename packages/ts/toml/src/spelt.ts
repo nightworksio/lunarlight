@@ -172,8 +172,13 @@ function shifted(word: string): string | undefined {
 
 /** Whether `zone` is an offset in hours and minutes, as `-08:00`. */
 function shift(zone: string): boolean {
-    const [hours, minutes] = cut(unsign(zone), ':');
-    return unsign(zone) !== zone && minutes !== undefined && upto(hours, 23) && upto(minutes, 59);
+    const [hours, minutes] = cut(zone.slice(1), ':');
+    return (
+        (zone.startsWith('+') || zone.startsWith('-')) &&
+        minutes !== undefined &&
+        upto(hours, 23) &&
+        upto(minutes, 59)
+    );
 }
 
 /**
