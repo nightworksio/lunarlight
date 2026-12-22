@@ -39,6 +39,7 @@ final class HttpAnswers
         'next/',
         'range/received/',
         'rate-limit/',
+        'refusal/',
         'retry-after/',
         'unanswered/',
     ];
@@ -63,6 +64,7 @@ final class HttpAnswers
             str_starts_with($case, 'next/') => self::next($input),
             str_starts_with($case, 'range/received/') => self::received($input),
             str_starts_with($case, 'rate-limit/') => self::rateLimit($input),
+            str_starts_with($case, 'refusal/') => ['ok' => self::response($input)->refusal()?->value],
             str_starts_with($case, 'retry-after/') => ['ok' => self::response($input, 429)->retryAfter()],
             str_starts_with($case, 'unanswered/') => self::unanswered($case, $input),
             default => throw new RuntimeException("{$case} is no case answered here"),

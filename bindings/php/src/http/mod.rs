@@ -44,6 +44,7 @@ mod proxy;
 mod range;
 mod reference;
 pub(crate) mod refusal;
+mod refused;
 mod request;
 mod response;
 mod session;
@@ -89,6 +90,7 @@ pub(crate) use poll::{After, Cursor, ReadBack, Stamped, Validators};
 pub(crate) use proxy::{Client, Forwarding, Proxy};
 pub(crate) use range::{ByteRange, ByteRanges, ContentRange, Part, RangeAnswer};
 pub(crate) use reference::Reference;
+pub(crate) use refused::ServiceRefusal;
 pub(crate) use request::Request;
 pub(crate) use response::Response;
 pub(crate) use session::Session;
@@ -171,7 +173,8 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 
 /// Registers the component's enums, whose cases are named as every
 /// language names them, `Empty` among them, which `#[php_enum]` refuses,
-/// `UnansweredKind`, whose cases have methods, and the interface `Flow`.
+/// `UnansweredKind` and `Refusal`, whose cases have methods, and the
+/// interface `Flow`.
 ///
 /// # Errors
 ///
@@ -208,6 +211,7 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
         cases::plain::<Untaken>,
         cases::plain::<After>,
         unanswered::startup,
+        refused::startup,
         flow::startup,
     ];
     steps.iter().try_for_each(|step| step())

@@ -22,6 +22,7 @@ use Lunarlight\Http\Method;
 use Lunarlight\Http\Part;
 use Lunarlight\Http\Proxy;
 use Lunarlight\Http\ReadBack;
+use Lunarlight\Http\Refusal;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Scope;
@@ -186,6 +187,35 @@ final class HttpMessagesAnswersTest extends TestCase
 
         $this->expectException(ValueError::class);
         Listening::here(-1);
+    }
+
+    public function testARefusalIsReadByItsStatusAndHeadersAndSaysWhetherAWaitCuresIt(): void
+    {
+        self::assertNull(new Response(204, new Headers([]))->refusal());
+        self::assertSame(Refusal::RateLimited, new Response(403, new Headers([['Retry-After', '30']]))->refusal());
+        self::assertSame(Refusal::Unauthorized, new Response(403, new Headers([]))->refusal());
+        self::assertSame(Refusal::Rejected, new Response(501, new Headers([]))->refusal());
+        self::assertSame(
+            ['rate_limited', 'overloaded', 'server_error'],
+            array_values(array_map(
+                static fn(Refusal $refusal): string => $refusal->value,
+                array_filter(Refusal::cases(), static fn(Refusal $refusal): bool => $refusal->passes()),
+            )),
+        );
+    }
+
+    public function testAMethodOfARefusalTakesNoArguments(): void
+    {
+        try {
+            // Called as reflection calls it, which hands the arguments on as any call does.
+            new ReflectionMethod(Refusal::Gone, 'passes')->invoke(Refusal::Gone, true);
+            self::fail('Refusal::passes() took what it was given');
+        } catch (ArgumentCountError $refused) {
+            self::assertSame(
+                Refusal::class . '::passes() expects exactly 0 arguments, 1 given',
+                $refused->getMessage(),
+            );
+        }
     }
 
     public function testAMethodOfAnUnansweredKindTakesNoArguments(): void

@@ -109,6 +109,7 @@ final class HttpClassesTest extends TestCase
                     'KINDS' => self::names(Http\ByteRangeKind::class),
                     'PART_KINDS' => self::names(Http\PartKind::class),
                 ],
+                'REFUSALS' => self::names(Http\Refusal::class),
                 'SESSION' => ['KINDS' => self::names(Http\SessionKind::class)],
                 'STRUCTURED' => ['KINDS' => self::names(Http\StructuredFault::class)],
                 'TARGET' => ['KINDS' => self::names(Http\TargetKind::class)],

@@ -17,8 +17,8 @@ use lunarlight_http::range;
 use super::refusal::Refusal as _;
 use super::{
     ByteRange, CallError, ContentRange, Headers, Link, LinkError, MediaReading, MediaType,
-    NextPage, NextPageError, PartError, SetCookie, body_of, headers_of, held, secret_text,
-    status_of,
+    NextPage, NextPageError, PartError, ServiceRefusal, SetCookie, body_of, headers_of, held,
+    secret_text, status_of,
 };
 use crate::secret::{Secret, SecretText};
 use crate::{number, time};
@@ -243,6 +243,18 @@ impl Response {
     /// As `status`.
     pub fn rate_limited(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.rate_limited())
+    }
+
+    /// The kind of refusal it is, by its status and headers alone, or
+    /// `null` where it succeeded: what a client of a service falls back on
+    /// where the service's own words name no kind it knows.
+    ///
+    /// # Errors
+    ///
+    /// As `status`.
+    pub fn refusal(&self) -> Result<Option<ServiceRefusal>, PhpException> {
+        let refusal = held(self.0.as_ref())?.refusal();
+        Ok(refusal.and_then(ServiceRefusal::of_crate))
     }
 
     /// How long to wait before asking again for a rate limit, in

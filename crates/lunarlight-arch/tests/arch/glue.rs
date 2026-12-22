@@ -144,6 +144,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/http/range.rs", 450),
     ("bindings/php/src/http/reference.rs", 150),
     ("bindings/php/src/http/refusal.rs", 300),
+    ("bindings/php/src/http/refused.rs", 100),
     ("bindings/php/src/http/request.rs", 450),
     ("bindings/php/src/http/response.rs", 450),
     ("bindings/php/src/http/session.rs", 250),
