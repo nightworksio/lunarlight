@@ -1,0 +1,79 @@
+{
+  "component": "directive",
+  "case": "resolve/lines",
+  "input": {
+    "tool": "lint",
+    "lines": 9,
+    "comments": [
+      {
+        "text": " lint-ignore",
+        "first": 2,
+        "last": 3,
+        "trailing": true
+      },
+      {
+        "text": " lint-ignore",
+        "first": 4,
+        "last": 5,
+        "trailing": false
+      },
+      {
+        "text": " lint-ignore-next-line",
+        "first": 6,
+        "last": 6,
+        "trailing": true
+      },
+      {
+        "text": " a note",
+        "first": 7,
+        "last": 7,
+        "trailing": false
+      },
+      {
+        "text": " lint-ignore-file",
+        "first": 9,
+        "last": 9,
+        "trailing": false
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "comment": 0,
+        "form": "ignore",
+        "covers": {
+          "lines": [
+            2,
+            2
+          ]
+        }
+      },
+      {
+        "comment": 1,
+        "form": "ignore",
+        "covers": {
+          "lines": [
+            6,
+            6
+          ]
+        }
+      },
+      {
+        "comment": 2,
+        "form": "ignore-next-line",
+        "covers": {
+          "lines": [
+            7,
+            7
+          ]
+        }
+      },
+      {
+        "comment": 4,
+        "form": "ignore-file",
+        "covers": "file"
+      }
+    ]
+  }
+}

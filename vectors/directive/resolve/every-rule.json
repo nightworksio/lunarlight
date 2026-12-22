@@ -1,0 +1,92 @@
+{
+  "component": "directive",
+  "case": "resolve/every-rule",
+  "input": {
+    "tool": "lint",
+    "lines": 9,
+    "comments": [
+      {
+        "text": "lint-disable a",
+        "first": 1,
+        "last": 1,
+        "trailing": false
+      },
+      {
+        "text": "lint-disable",
+        "first": 2,
+        "last": 2,
+        "trailing": false
+      },
+      {
+        "text": "lint-disable b",
+        "first": 3,
+        "last": 3,
+        "trailing": false
+      },
+      {
+        "text": "lint-enable",
+        "first": 5,
+        "last": 6,
+        "trailing": false
+      },
+      {
+        "text": "lint-enable a",
+        "first": 7,
+        "last": 7,
+        "trailing": false
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "comment": 0,
+        "form": "disable",
+        "covers": {
+          "lines": [
+            1,
+            5
+          ]
+        }
+      },
+      {
+        "comment": 1,
+        "form": "disable",
+        "covers": {
+          "lines": [
+            2,
+            5
+          ]
+        }
+      },
+      {
+        "comment": 2,
+        "form": "disable",
+        "covers": {
+          "lines": [
+            3,
+            5
+          ]
+        }
+      },
+      {
+        "comment": 3,
+        "form": "enable",
+        "covers": {
+          "ends": [
+            0,
+            1,
+            2
+          ]
+        }
+      },
+      {
+        "comment": 4,
+        "form": "enable",
+        "covers": {
+          "nothing": "unmatched"
+        }
+      }
+    ]
+  }
+}
