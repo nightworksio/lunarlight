@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "refusal/529-is-a-server-error",
+  "input": {
+    "status": 529,
+    "headers": []
+  },
+  "expect": {
+    "ok": "server_error"
+  }
+}

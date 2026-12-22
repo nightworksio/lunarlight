@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "refusal/502-is-a-server-error",
+  "input": {
+    "status": 502,
+    "headers": []
+  },
+  "expect": {
+    "ok": "server_error"
+  }
+}

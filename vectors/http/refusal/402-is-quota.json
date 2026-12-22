@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "refusal/402-is-quota",
+  "input": {
+    "status": 402,
+    "headers": []
+  },
+  "expect": {
+    "ok": "quota"
+  }
+}

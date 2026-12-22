@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "refusal/401-is-unauthorized",
+  "input": {
+    "status": 401,
+    "headers": []
+  },
+  "expect": {
+    "ok": "unauthorized"
+  }
+}

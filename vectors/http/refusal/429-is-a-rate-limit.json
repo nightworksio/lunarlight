@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "refusal/429-is-a-rate-limit",
+  "input": {
+    "status": 429,
+    "headers": []
+  },
+  "expect": {
+    "ok": "rate_limited"
+  }
+}

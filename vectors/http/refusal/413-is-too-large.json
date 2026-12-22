@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "refusal/413-is-too-large",
+  "input": {
+    "status": 413,
+    "headers": []
+  },
+  "expect": {
+    "ok": "too_large"
+  }
+}

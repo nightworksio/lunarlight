@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "refusal/422-is-rejected",
+  "input": {
+    "status": 422,
+    "headers": []
+  },
+  "expect": {
+    "ok": "rejected"
+  }
+}

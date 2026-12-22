@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "refusal/204-is-none",
+  "input": {
+    "status": 204,
+    "headers": []
+  },
+  "expect": {
+    "ok": null
+  }
+}

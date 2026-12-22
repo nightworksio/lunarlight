@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "refusal/400-is-rejected",
+  "input": {
+    "status": 400,
+    "headers": []
+  },
+  "expect": {
+    "ok": "rejected"
+  }
+}

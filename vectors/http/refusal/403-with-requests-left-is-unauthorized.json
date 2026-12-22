@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "refusal/403-with-requests-left-is-unauthorized",
+  "input": {
+    "status": 403,
+    "headers": [
+      [
+        "X-RateLimit-Remaining",
+        "5"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "unauthorized"
+  }
+}
