@@ -2,6 +2,7 @@
 //! comes back with (RFC 6749, section 4.1; RFC 7636).
 
 use lunarlight_http::Plain;
+use lunarlight_http::form::{Form, Limits};
 use lunarlight_secret::Secret;
 
 use crate::address::{Tail, secure, with_query};
@@ -124,20 +125,36 @@ impl Authorization {
     }
 }
 
+/// The most bytes of the parameters a browser comes back with that are
+/// read, as they are written. A code and a state are a few hundred bytes,
+/// and a server reads a request's line to a few kilobytes; this leaves room
+/// for a large one and bounds what a hostile one makes this read.
+pub const MOST_CALLBACK_BYTES: usize = 65_536;
+
+/// The most parameters a browser comes back with that are read. An answer
+/// holds a handful: the code, the state, the issuer, an error and what
+/// describes it, and the few a service adds of its own.
+pub const MOST_CALLBACK_FIELDS: usize = 64;
+
 /// The code a browser came back with to `url`, the redirect URI with its
 /// query, checked against the `state` it was sent with and, where the
 /// service names itself in its answer, `issuer` (RFC 9207).
 ///
 /// `url` is the whole URL, or the path and query the request names: what
-/// follows its first `?`, up to a `#`, is read as the answer's parameters.
+/// follows its first `?`, up to a `#`, is read as the answer's parameters,
+/// as [`Form`] reads a query. Each value is held as a secret while it is
+/// read, the code and the state among them, and the code is handed on as
+/// one.
 ///
 /// # Errors
 ///
-/// [`Reason::State`] where it holds no state or another; [`Reason::Issuer`]
-/// where `issuer` is given and the answer names no issuer or another;
-/// [`Reason::Refused`] where it holds an `error`, named by it where it is
-/// a code; and [`Reason::Malformed`] where a parameter is named twice or
-/// there is no code.
+/// [`Reason::Malformed`] where its parameters are longer than
+/// [`MOST_CALLBACK_BYTES`], more than [`MOST_CALLBACK_FIELDS`], or name one
+/// twice, before any is read; [`Reason::State`] where it holds no state or
+/// another; [`Reason::Issuer`] where `issuer` is given and the answer names
+/// no issuer or another; [`Reason::Refused`] where it holds an `error`,
+/// named by it where it is a code; and [`Reason::Malformed`] where there is
+/// no code.
 pub fn callback(url: &str, state: &State, issuer: Option<&str>) -> Result<Secret<String>, Error> {
     let query = url
         .split_once('?')
@@ -145,22 +162,17 @@ pub fn callback(url: &str, state: &State, issuer: Option<&str>) -> Result<Secret
         .split('#')
         .next()
         .unwrap_or_default();
-    let pairs: Vec<(String, String)> = form_urlencoded::parse(query.as_bytes())
-        .map(|(name, value)| (name.into_owned(), value.into_owned()))
-        .collect();
-    let mut found: Vec<&str> = Vec::new();
-    for (name, _) in &pairs {
-        if found.contains(&name.as_str()) {
-            return Err(Error::new(Reason::Malformed));
-        }
-        found.push(name);
-    }
-    let get = |wanted: &str| {
-        pairs
-            .iter()
-            .find(|(name, _)| name == wanted)
-            .map(|(_, value)| value.as_str())
-    };
+    let limits = Limits::new()
+        .bytes(MOST_CALLBACK_BYTES)
+        .fields(MOST_CALLBACK_FIELDS);
+    // Which of a name's two values is meant cannot be told, and one reader
+    // of the answer would take the first and another the last.
+    let form = Form::read(query.as_bytes(), limits)
+        .ok()
+        .filter(|form| form.repeated().is_none())
+        .ok_or_else(|| Error::new(Reason::Malformed))?;
+    // No name is given twice, so the first value of a name is its only one.
+    let get = |wanted: &str| form.all(wanted).next().map(|value| value.expose().as_str());
     if !get("state").is_some_and(|returned| state.is(returned)) {
         return Err(Error::new(Reason::State));
     }

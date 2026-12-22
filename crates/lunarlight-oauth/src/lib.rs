@@ -105,7 +105,7 @@ mod token;
 pub mod vendors;
 
 pub use assertion::Assertion;
-pub use authorization::{Authorization, callback};
+pub use authorization::{Authorization, MOST_CALLBACK_BYTES, MOST_CALLBACK_FIELDS, callback};
 pub use client::{CLIENT_ASSERTION_TYPE, Client};
 pub use device::{Device, DeviceAuthorization, Polling};
 pub use discovery::{Metadata, WellKnown};

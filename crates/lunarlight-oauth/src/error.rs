@@ -29,7 +29,7 @@ pub enum Reason {
     TooLarge,
     /// The answer is not a JSON object read once, member by member, of the
     /// types its specification gives them; or the parameters a browser was
-    /// sent back with repeat one, or hold no code.
+    /// sent back with are more than are read, repeat one, or hold no code.
     Malformed,
     /// The answer succeeded and holds no token, or no device code, that can
     /// be sent.

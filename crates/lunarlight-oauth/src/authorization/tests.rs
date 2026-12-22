@@ -162,6 +162,79 @@ fn an_answer_that_repeats_a_parameter_or_has_no_code_is_malformed() {
 }
 
 #[test]
+fn a_parameter_named_twice_is_refused_whichever_it_is_and_before_the_state_is_read() {
+    for url in [
+        "/cb?code=a&state=other&code=b",
+        "/cb?code=a&state=xyz&state=other",
+        "/cb?code=a&state=xyz&iss=one&iss=two",
+        "/cb?code=a&state=xyz&error=access_denied&error=access_denied",
+        "/cb?code=a&state=xyz&other=1&other=1",
+        "/cb?code=a&state=xyz&a%62=1&ab",
+        "/cb?state=other&x&x",
+    ] {
+        assert_eq!(
+            callback(url, &state(), None),
+            Err(Error::new(Reason::Malformed)),
+            "{url}"
+        );
+    }
+    assert!(callback("/cb?code=a&state=xyz&other=1&others=1", &state(), None).is_ok());
+}
+
+/// A callback's query of `fields` parameters, the state and the code the
+/// last two of them.
+fn query_of(fields: usize) -> String {
+    let mut query: Vec<String> = (2..fields).map(|at| format!("p{at}=v")).collect();
+    query.push("state=xyz".to_owned());
+    query.push("code=a".to_owned());
+    query.join("&")
+}
+
+#[test]
+fn an_answer_of_more_parameters_than_are_read_is_malformed() {
+    let most = query_of(MOST_CALLBACK_FIELDS);
+    assert_eq!(most.split('&').count(), MOST_CALLBACK_FIELDS);
+    let code = callback(&format!("/cb?{most}"), &state(), None).unwrap();
+    assert_eq!(code.expose(), "a");
+    // Nothing between two `&` is no parameter, and is not counted as one.
+    assert!(callback(&format!("/cb?&&{most}&&"), &state(), None).is_ok());
+    let more = query_of(MOST_CALLBACK_FIELDS + 1);
+    assert_eq!(
+        callback(&format!("/cb?{more}"), &state(), None),
+        Err(Error::new(Reason::Malformed))
+    );
+}
+
+#[test]
+fn an_answer_of_more_bytes_than_are_read_is_malformed() {
+    let short = "state=xyz&code=a&pad=";
+    let most = format!("{short}{}", "v".repeat(MOST_CALLBACK_BYTES - short.len()));
+    assert_eq!(most.len(), MOST_CALLBACK_BYTES);
+    let code = callback(&format!("/cb?{most}"), &state(), None).unwrap();
+    assert_eq!(code.expose(), "a");
+    // The path before the query and the fragment after it are not counted.
+    assert!(
+        callback(
+            &format!("https://client.example.com/cb?{most}#frag"),
+            &state(),
+            None
+        )
+        .is_ok()
+    );
+    assert_eq!(
+        callback(&format!("/cb?{most}v"), &state(), None),
+        Err(Error::new(Reason::Malformed))
+    );
+}
+
+#[test]
+fn the_code_is_handed_on_as_a_secret_that_shows_nothing_of_it() {
+    let code = callback("/cb?code=SplxlOBeZQQYbYS6WxSbIA&state=xyz", &state(), None).unwrap();
+    let shown = format!("{code:?} {code}");
+    assert!(!shown.contains("SplxlOBeZQQYbYS6WxSbIA"), "{shown}");
+}
+
+#[test]
 fn plain_http_elsewhere_is_sent_to_only_where_it_is_allowed() {
     let endpoint = "http://keycloak:8080/realms/test/auth";
     let authorization = Authorization::new("app", &state(), &verifier());

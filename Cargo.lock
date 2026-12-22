@@ -3020,7 +3020,6 @@ name = "lunarlight-oauth"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
- "form_urlencoded",
  "jiff",
  "lunarlight-clock",
  "lunarlight-crypto",
