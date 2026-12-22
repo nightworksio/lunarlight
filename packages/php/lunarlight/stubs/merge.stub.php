@@ -74,10 +74,14 @@ namespace Lunarlight\Merge {
         /** The limit passed, in lines. */
         public readonly int $most;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
     }
 
     /**
@@ -88,14 +92,18 @@ namespace Lunarlight\Merge {
     final class Limits
     {
         /** The merge's own limits, which a file a person wrote fits. */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /**
          * The same limits, merging texts of at most `lines` lines each.
          *
          * @throws ValueError where it is below 0
          */
-        public function lines(int $lines): self {}
+        public function lines(int $lines): self
+        {
+        }
 
         /**
          * The same limits, merging a side that differs from the base by at most `edits` lines: those
@@ -103,13 +111,19 @@ namespace Lunarlight\Merge {
          *
          * @throws ValueError where it is below 0
          */
-        public function edits(int $edits): self {}
+        public function edits(int $edits): self
+        {
+        }
 
         /** The most lines of one text. */
-        public function mostLines(): int {}
+        public function mostLines(): int
+        {
+        }
 
         /** The most lines a side may differ from the base by. */
-        public function mostEdits(): int {}
+        public function mostEdits(): int
+        {
+        }
     }
 
     /**
@@ -125,19 +139,27 @@ namespace Lunarlight\Merge {
         public readonly ?Side $deleted;
 
         /** The key, as the string PHP writes it as. */
-        public function key(): string {}
+        public function key(): string
+        {
+        }
 
         /**
          * What the base holds for the key: its value, or its digest where the base holds digests.
          * Null for BothAdded, where it holds nothing.
          */
-        public function base(): mixed {}
+        public function base(): mixed
+        {
+        }
 
         /** What ours holds for the key, and null where ours removed it. */
-        public function ours(): mixed {}
+        public function ours(): mixed
+        {
+        }
 
         /** What theirs holds for the key, and null where theirs removed it. */
-        public function theirs(): mixed {}
+        public function theirs(): mixed
+        {
+        }
     }
 
     /**
@@ -156,14 +178,18 @@ namespace Lunarlight\Merge {
          *
          * @return array<array-key, mixed>
          */
-        public function merged(): array {}
+        public function merged(): array
+        {
+        }
 
         /**
          * Every key the sides disagree on, in the order of the keys' bytes.
          *
          * @return list<Conflict>
          */
-        public function conflicts(): array {}
+        public function conflicts(): array
+        {
+        }
     }
 
     /**
@@ -191,7 +217,8 @@ namespace Lunarlight\Merge {
             array $ours,
             #[SensitiveParameter]
             array $theirs,
-        ): Merged {}
+        ): Merged {
+        }
 
         /**
          * `ours` and `theirs` merged over a base that holds no values: `base` holds the digest of
@@ -220,7 +247,8 @@ namespace Lunarlight\Merge {
             array $mine,
             #[SensitiveParameter]
             array $yours,
-        ): Merged {}
+        ): Merged {
+        }
     }
 
     /**
@@ -233,16 +261,24 @@ namespace Lunarlight\Merge {
         public readonly bool $clean;
 
         /** Its lines where it is settled, and null where it is a conflict. */
-        public function text(): ?string {}
+        public function text(): ?string
+        {
+        }
 
         /** The base's lines of a conflict, and null where it is settled. */
-        public function base(): ?string {}
+        public function base(): ?string
+        {
+        }
 
         /** Ours' lines of a conflict, and null where it is settled. */
-        public function ours(): ?string {}
+        public function ours(): ?string
+        {
+        }
 
         /** Theirs' lines of a conflict, and null where it is settled. */
-        public function theirs(): ?string {}
+        public function theirs(): ?string
+        {
+        }
     }
 
     /**
@@ -281,25 +317,34 @@ namespace Lunarlight\Merge {
             #[SensitiveParameter]
             string $theirs,
             ?Limits $limits = null,
-        ): self {}
+        ): self {
+        }
 
         /**
          * Its parts, in the order of the text.
          *
          * @return list<Hunk>
          */
-        public function hunks(): array {}
+        public function hunks(): array
+        {
+        }
 
         /** The merged text, or null where a part of it is a conflict. */
-        public function text(): ?string {}
+        public function text(): ?string
+        {
+        }
 
         /**
          * The merged text with each conflict written between markers, as `git` writes one, labelled
          * `ours` and `theirs`. A label is one line, and an empty one is a marker alone.
          */
-        public function written(string $ours, string $theirs): string {}
+        public function written(string $ours, string $theirs): string
+        {
+        }
 
         /** The same, with the base's lines of each conflict written between, labelled `base`. */
-        public function writtenWithBase(string $ours, string $base, string $theirs): string {}
+        public function writtenWithBase(string $ours, string $base, string $theirs): string
+        {
+        }
     }
 }
