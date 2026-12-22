@@ -1,5 +1,3 @@
-use std::error::Error as _;
-
 use lunarlight_secret::SecretText;
 
 use super::*;
@@ -12,8 +10,8 @@ fn unreached() -> HttpError {
 
 #[test]
 fn an_error_of_the_request_s_own_holds_nothing_of_an_answer() {
-    let none = Answered::NONE;
-    assert_eq!(none, Answered::default());
+    let none = ServiceAnswer::NONE;
+    assert_eq!(none, ServiceAnswer::default());
     assert_eq!(
         (none.status(), none.code(), none.retry_after(), none.said()),
         (None, None, None, None)
@@ -25,7 +23,7 @@ fn an_error_of_the_request_s_own_holds_nothing_of_an_answer() {
 
 #[test]
 fn what_a_service_answered_is_read_back_as_it_was_kept() {
-    let answered = Answered::of(429)
+    let answered = ServiceAnswer::of(429)
         .coded(Some("rate_limited"))
         .waiting(Some(Duration::from_secs(30)))
         .saying(Some(Quoted::new("slow down")));
@@ -37,7 +35,7 @@ fn what_a_service_answered_is_read_back_as_it_was_kept() {
     assert_eq!(answered.unanswered_by(), None);
     assert!(answered.source().is_none());
 
-    let bare = Answered::of(503);
+    let bare = ServiceAnswer::of(503);
     assert_eq!(
         (bare.status(), bare.code(), bare.retry_after(), bare.said()),
         (Some(503), None, None, None)
@@ -47,27 +45,30 @@ fn what_a_service_answered_is_read_back_as_it_was_kept() {
 #[test]
 fn two_answers_that_hold_the_same_are_equal_however_they_were_made() {
     assert_eq!(
-        Answered::of(500).coded(None).saying(None),
-        Answered::of(500)
+        ServiceAnswer::of(500).coded(None).saying(None),
+        ServiceAnswer::of(500)
     );
     assert_eq!(
-        Answered::of(500).coded(Some("down")).coded(None),
-        Answered::of(500)
+        ServiceAnswer::of(500).coded(Some("down")).coded(None),
+        ServiceAnswer::of(500)
     );
     assert_eq!(
-        Answered::of(500)
+        ServiceAnswer::of(500)
             .waiting(Some(Duration::ZERO))
             .waiting(None),
-        Answered::of(500)
+        ServiceAnswer::of(500)
     );
-    assert_ne!(Answered::of(500).coded(Some("down")), Answered::of(500));
     assert_ne!(
-        Answered::of(500).waiting(Some(Duration::ZERO)),
-        Answered::of(500)
+        ServiceAnswer::of(500).coded(Some("down")),
+        ServiceAnswer::of(500)
     );
-    assert_ne!(Answered::of(500), Answered::of(502));
+    assert_ne!(
+        ServiceAnswer::of(500).waiting(Some(Duration::ZERO)),
+        ServiceAnswer::of(500)
+    );
+    assert_ne!(ServiceAnswer::of(500), ServiceAnswer::of(502));
     // A part set later leaves the parts set before as they were.
-    let both = Answered::of(400)
+    let both = ServiceAnswer::of(400)
         .coded(Some("bad"))
         .saying(Some(Quoted::new("no")));
     assert_eq!(
@@ -79,7 +80,7 @@ fn two_answers_that_hold_the_same_are_equal_however_they_were_made() {
 #[test]
 fn a_code_and_what_was_said_cannot_show_a_credential() {
     let token = ["ghp", "_0123456789abcdef", "ABCDEF0123456789abcd"].concat();
-    let answered = Answered::of(401)
+    let answered = ServiceAnswer::of(401)
         .coded(Some(&format!("token={token}")))
         .saying(Some(Quoted::new(format!("password={token}"))));
     let shown = format!("{answered:?}");
@@ -92,8 +93,8 @@ fn a_code_and_what_was_said_cannot_show_a_credential() {
 fn nothing_answered_keeps_the_client_s_account() {
     let http = unreached();
     for answered in [
-        Answered::unanswered(http.clone()),
-        Answered::from(http.clone()),
+        ServiceAnswer::unanswered(http.clone()),
+        ServiceAnswer::from(http.clone()),
     ] {
         assert_eq!(answered.unanswered_by(), Some(&http));
         assert_eq!(answered.status(), None);
@@ -103,18 +104,18 @@ fn nothing_answered_keeps_the_client_s_account() {
         );
         assert!(answered.source().unwrap().source().is_none());
     }
-    let shown = format!("{:?}", Answered::unanswered(http));
+    let shown = format!("{:?}", ServiceAnswer::unanswered(http));
     assert!(shown.contains("Unconnected"), "{shown}");
 }
 
 #[test]
 fn an_answer_too_long_names_the_limit_that_held() {
-    let long = Answered::from(TooLong::new(4096));
+    let long = ServiceAnswer::from(TooLong::new(4096));
     assert_eq!(
         (long.status(), long.too_long(), long.most()),
         (None, Some(TooLong::new(4096)), Some(4096))
     );
-    let unbound = Answered::of(200).cut(TooLong::new(usize::MAX));
+    let unbound = ServiceAnswer::of(200).cut(TooLong::new(usize::MAX));
     assert_eq!(unbound.status(), Some(200));
     assert_eq!(unbound.too_long(), Some(TooLong::new(usize::MAX)));
     assert_eq!(unbound.most(), None);
@@ -127,7 +128,7 @@ fn a_call_s_refusal_hands_over_its_status_its_words_and_its_limit() {
         .unwrap_err();
     let said = refused.said().cloned();
     assert!(said.is_some());
-    let answered = Answered::from(refused.clone());
+    let answered = ServiceAnswer::from(refused.clone());
     assert_eq!(answered.status(), Some(403));
     assert_eq!(answered.said(), said.as_ref());
     assert_eq!((answered.too_long(), answered.retry_after()), (None, None));
@@ -137,10 +138,10 @@ fn a_call_s_refusal_hands_over_its_status_its_words_and_its_limit() {
     assert_eq!(source.downcast_ref::<CallError>(), Some(&refused));
     assert!(source.source().is_none());
     // The same parts put together by hand have no refusal beneath them.
-    let by_hand = Answered::of(403).saying(said);
+    let by_hand = ServiceAnswer::of(403).saying(said);
     assert!(by_hand.source().is_none());
     assert_ne!(answered, by_hand);
-    assert_eq!(answered, Answered::from(refused));
+    assert_eq!(answered, ServiceAnswer::from(refused));
 
     let long = Response::new(200, Headers::new(), "{}")
         .within(1)
@@ -148,7 +149,7 @@ fn a_call_s_refusal_hands_over_its_status_its_words_and_its_limit() {
         .unwrap_err();
     let limit = long.too_long();
     assert!(limit.is_some());
-    let answered = Answered::from(long.clone());
+    let answered = ServiceAnswer::from(long.clone());
     assert_eq!(
         (answered.status(), answered.too_long(), answered.said()),
         (Some(200), limit, None)
