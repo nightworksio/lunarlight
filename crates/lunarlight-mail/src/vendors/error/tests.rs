@@ -56,7 +56,7 @@ fn an_answer_is_said_by_its_status_its_code_and_its_wait_and_never_its_words() {
     let said = Quoted::new("Email address is not verified: team@example.org");
     let error = Error::new(Kind::RateLimited, Provider::Ses).answered(
         429,
-        Some("TooManyRequestsException".to_owned()),
+        Some("TooManyRequestsException"),
         Some(Duration::from_millis(1500)),
         Some(said.clone()),
     );
