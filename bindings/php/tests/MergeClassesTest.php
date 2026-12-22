@@ -18,6 +18,9 @@ use Lunarlight\Merge\Reason;
 use Lunarlight\Merge\Side;
 use Lunarlight\Merge\TextMerge;
 use Lunarlight\Merge\Version;
+use Lunarlight\Problem\Code;
+use Lunarlight\Problem\Explain;
+use Lunarlight\Problem\Problem;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -28,9 +31,9 @@ use ValueError;
 
 /**
  * The classes of `Lunarlight\Merge\`, for what the vectors do not ask: the crate's tables, what a
- * refusal holds, what a value of PHP is to a merge and how two are the same, keys that read as
- * integers, a base of digests held to its keys, what is refused before the crate is asked, and that
- * only the extension makes a merge, a conflict, a part or a refusal.
+ * refusal holds and explains, what a value of PHP is to a merge and how two are the same, keys that
+ * read as integers, a base of digests held to its keys, what is refused before the crate is asked,
+ * and that only the extension makes a merge, a conflict, a part or a refusal.
  */
 final class MergeClassesTest extends TestCase
 {
@@ -98,6 +101,37 @@ final class MergeClassesTest extends TestCase
         $three = new Limits()->lines(3)->edits(2);
         self::assertSame(3, self::refused(static fn(): TextMerge => TextMerge::of("a\nb\nc\nd", '', '', $three))->most);
         self::assertSame(2, self::refused(static fn(): TextMerge => TextMerge::of("a\nb\nc\n", '', '', $three))->most);
+    }
+
+    /** @return array<string, array{Closure(): mixed, string, string}> */
+    public static function explained(): array
+    {
+        return [
+            'too_many_lines' => [
+                static fn(): TextMerge => TextMerge::of('', "a\nb\n", '', new Limits()->lines(1)),
+                'One of the texts has more lines than this application merges.',
+                'Check that it is the text you meant, or raise the limit.',
+            ],
+            'too_many_edits' => [
+                static fn(): TextMerge => TextMerge::of("a\n", "a\n", "b\n", new Limits()->edits(1)),
+                'One side differs from the base by more lines than this application merges.',
+                'Check that the three texts are versions of one text, or raise the limit.',
+            ],
+        ];
+    }
+
+    /** @param Closure(): mixed $call */
+    #[DataProvider('explained')]
+    public function testEachRefusalExplainsItselfAsTheCrateDoes(Closure $call, string $means, string $todo): void
+    {
+        $refused = self::refused($call);
+        $code = Code::declare('ACME_E0015', 422, 'No merge', 'Send other texts.', 'https://acme.example/errors');
+        $explained = self::explain($refused, $code);
+
+        self::assertSame(
+            ['ACME_E0015', 'The texts cannot be merged.', $means, $todo, $refused->getMessage()],
+            [$explained->code->code, $explained->what, $explained->means, $explained->todo, $explained->detail()],
+        );
     }
 
     public function testLimitsAreSetByNameAndTheMergesOwnWhereNoneAreGiven(): void
@@ -437,6 +471,12 @@ final class MergeClassesTest extends TestCase
             return $refused;
         }
         self::fail('nothing was refused');
+    }
+
+    /** `error`, explained as the problem `code`, through the interface alone. */
+    private static function explain(Explain $error, Code $code): Problem
+    {
+        return $error->explain($code);
     }
 
     /** What making an object of `class` from outside the extension throws, by its message. */

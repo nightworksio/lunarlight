@@ -7,6 +7,8 @@ use lunarlight_merge::{Error, Kind};
 use super::Version;
 use crate::entries::runtime_exception;
 use crate::number::whole;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::refused::refused;
 use crate::thrown::made_by_factories;
 
@@ -27,7 +29,8 @@ pub enum Reason {
 }
 
 /// Why three texts were not merged: the reason, the text it is about, and
-/// the limit passed. It holds nothing of a text.
+/// the limit passed. It holds nothing of a text. Where the build carries
+/// `problem`, it explains itself as the problem its reader sees.
 #[php_class]
 #[php(name = "Lunarlight\\Merge\\MergeError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
@@ -87,5 +90,16 @@ impl MergeError {
             reason,
             refusal: *error,
         })
+    }
+}
+
+/// A refusal turns into the problem its reader sees, under the code the
+/// caller gives it, as the crate explains it, with what it says as the
+/// detail.
+#[cfg(feature = "problem")]
+#[php_impl_interface]
+impl Explain for MergeError {
+    fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
+        Ok(explained(&self.refusal, code))
     }
 }

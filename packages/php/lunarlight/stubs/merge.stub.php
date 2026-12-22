@@ -8,6 +8,9 @@
 declare(strict_types=1);
 
 namespace Lunarlight\Merge {
+    use Lunarlight\Problem\Code;
+    use Lunarlight\Problem\Explain;
+    use Lunarlight\Problem\Problem;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -61,9 +64,10 @@ namespace Lunarlight\Merge {
 
     /**
      * Why three texts were not merged: the reason, the text it is about, and the limit passed. It
-     * holds nothing of a text. Only the extension makes one.
+     * holds nothing of a text. Only the extension makes one. Where the extension carries `problem`,
+     * it explains itself as the problem its reader sees.
      */
-    final class MergeError extends RuntimeException
+    final class MergeError extends RuntimeException implements Explain
     {
         /** What is wrong. */
         public readonly Reason $reason;
@@ -80,6 +84,14 @@ namespace Lunarlight\Merge {
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
         public function kind(): string
+        {
+        }
+
+        /**
+         * This refusal, explained as the problem `code`: what happened, what it means and what to do,
+         * with the refusal's message as its detail.
+         */
+        public function explain(Code $code): Problem
         {
         }
     }

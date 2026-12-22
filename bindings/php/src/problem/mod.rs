@@ -53,6 +53,7 @@ const _: fn(&(dyn Explain + 'static), &Code) -> Result<Problem, PhpException> =
     feature = "ident",
     feature = "json",
     feature = "jsonld",
+    feature = "merge",
     feature = "schedule",
     feature = "sse",
     feature = "yaml"
