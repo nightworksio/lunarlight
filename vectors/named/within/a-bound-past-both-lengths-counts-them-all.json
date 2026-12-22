@@ -1,0 +1,14 @@
+{
+  "component": "named",
+  "case": "within/a-bound-past-both-lengths-counts-them-all",
+  "input": {
+    "one": "abc",
+    "other": "xyz",
+    "most": 10
+  },
+  "expect": {
+    "ok": {
+      "edits": 3
+    }
+  }
+}

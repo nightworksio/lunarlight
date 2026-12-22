@@ -1,0 +1,14 @@
+{
+  "component": "named",
+  "case": "within/one-edit-past-the-bound-is-none",
+  "input": {
+    "one": "kitten",
+    "other": "sitting",
+    "most": 2
+  },
+  "expect": {
+    "ok": {
+      "edits": null
+    }
+  }
+}

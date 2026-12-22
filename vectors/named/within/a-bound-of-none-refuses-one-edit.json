@@ -1,0 +1,14 @@
+{
+  "component": "named",
+  "case": "within/a-bound-of-none-refuses-one-edit",
+  "input": {
+    "one": "cat",
+    "other": "cut",
+    "most": 0
+  },
+  "expect": {
+    "ok": {
+      "edits": null
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "named",
+  "case": "within/a-length-alone-past-the-bound-is-none",
+  "input": {
+    "one": "a",
+    "other": "abcd",
+    "most": 2
+  },
+  "expect": {
+    "ok": {
+      "edits": null
+    }
+  }
+}

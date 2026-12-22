@@ -1,0 +1,14 @@
+{
+  "component": "named",
+  "case": "within/case-counts",
+  "input": {
+    "one": "Name",
+    "other": "name",
+    "most": 1
+  },
+  "expect": {
+    "ok": {
+      "edits": 1
+    }
+  }
+}

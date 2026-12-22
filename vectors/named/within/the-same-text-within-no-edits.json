@@ -1,0 +1,14 @@
+{
+  "component": "named",
+  "case": "within/the-same-text-within-no-edits",
+  "input": {
+    "one": "same",
+    "other": "same",
+    "most": 0
+  },
+  "expect": {
+    "ok": {
+      "edits": 0
+    }
+  }
+}
