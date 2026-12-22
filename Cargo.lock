@@ -1823,11 +1823,10 @@ dependencies = [
 name = "lunarlight-aws"
 version = "0.0.0"
 dependencies = [
- "base16ct",
- "base64 0.23.1",
  "hmac",
  "jiff",
  "lunarlight-crypto",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lines",

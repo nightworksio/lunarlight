@@ -16,8 +16,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::{decode_base64_into, decoded_base64_room};
 use lunarlight_http::{Method, Request, Response, TooLong};
 use lunarlight_json::{Document, New, Node, Options, Value, parse_object};
 use lunarlight_secret::withheld::Quoted;
@@ -348,8 +347,9 @@ fn answered(response: &Response) -> Result<SecretValue, SecretsError> {
 /// where the decoding fails partway, so that no part of a secret is left
 /// behind; nothing where it is not base64.
 fn decoded(written: &str) -> Option<Vec<u8>> {
-    let mut bytes = Zeroizing::new(Vec::new());
-    STANDARD.decode_vec(written, &mut bytes).ok()?;
+    let mut bytes = Zeroizing::new(vec![0; decoded_base64_room(written.len())]);
+    let length = decode_base64_into(written, &mut bytes)?;
+    bytes.truncate(length);
     Some(std::mem::take(&mut *bytes))
 }
 

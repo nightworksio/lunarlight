@@ -6,8 +6,6 @@
 mod runner {
     use std::collections::BTreeMap;
 
-    use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
     use lunarlight_aws::lambda::{self, RequestPayload};
     use lunarlight_aws::s3::{self, Bucket};
     use lunarlight_aws::secrets::{GetSecretValue, SecretValue, SecretsError};
@@ -15,6 +13,7 @@ mod runner {
         Credentials, Endpoint, Error, Escaping, PathForm, Payload, Presign, Rules, Signer,
         TokenPlace, Unkeyed, configured,
     };
+    use lunarlight_encoding::{decode_base64, encode_base64};
     use lunarlight_http::{Headers, Method, Request, Response};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::vectors::Vector;
@@ -432,7 +431,7 @@ mod runner {
             "version_id": value.version_id(),
             "version_stages": value.version_stages(),
             "text": value.text().map(|text| text.expose().as_str()),
-            "binary_base64": value.binary().map(|bytes| STANDARD.encode(bytes.expose())),
+            "binary_base64": value.binary().map(|bytes| encode_base64(bytes.expose())),
         }))
     }
 
@@ -469,7 +468,7 @@ mod runner {
             "path": request.path(),
             "query": request.query(),
             "headers": exposed(request.headers()),
-            "body_base64": STANDARD.encode(request.body()),
+            "body_base64": encode_base64(request.body()),
             "source_ip": request.source_ip().map(|address| address.to_string()),
             "request_id": request.request_id(),
             "written": written.expose().as_str(),
@@ -479,7 +478,7 @@ mod runner {
 
     fn lambda_response(answering: &Answering) -> Result<Json, &'static str> {
         let headers = Headers::received(answering.headers.iter().cloned());
-        let body = STANDARD.decode(&answering.body_base64).unwrap();
+        let body = decode_base64(&answering.body_base64).unwrap();
         let response = Response::new(answering.status, headers, body);
         let written = lambda::response(&response).map_err(lambda::PayloadError::kind)?;
         Ok(json!({

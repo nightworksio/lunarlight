@@ -28,8 +28,7 @@ use std::borrow::Cow;
 use std::fmt;
 use std::net::IpAddr;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::{decode_base64, encode_base64_onto, encoded_base64_length};
 use lunarlight_http::{Headers, Method, Response, Target, TargetError};
 use lunarlight_json::{Kind, Node, Options, Value, parse_unique, quote_into, quoted};
 use lunarlight_secret::{Secret, SecretText};
@@ -153,9 +152,7 @@ impl RequestPayload {
         let body = text(&root, "body")?.unwrap_or_default();
         let body = match member(&root, "isBase64Encoded").map(|node| node.value()) {
             None | Some(Value::Bool(false)) => body.as_bytes().to_vec(),
-            Some(Value::Bool(true)) => {
-                STANDARD.decode(body).map_err(|_| PayloadError::Malformed)?
-            }
+            Some(Value::Bool(true)) => decode_base64(body).ok_or(PayloadError::Malformed)?,
             Some(_) => return Err(PayloadError::Malformed),
         };
         let source_ip = match http
@@ -470,9 +467,9 @@ fn written_body(out: SecretText, body: &[u8]) -> SecretText {
     let (text, encoded) = if let Ok(text) = std::str::from_utf8(body) {
         (Zeroizing::new(text.to_owned()), false)
     } else {
-        let room = base64::encoded_len(body.len(), true).unwrap_or_default();
+        let room = encoded_base64_length(body.len()).unwrap_or_default();
         let mut written = Zeroizing::new(String::with_capacity(room));
-        STANDARD.encode_string(body, &mut written);
+        encode_base64_onto(body, &mut written);
         (written, true)
     };
     out.and(",\"body\":")

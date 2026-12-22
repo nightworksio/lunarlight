@@ -15,15 +15,15 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# How a signature is written: lower-case hexadecimal.
-base16ct.workspace = true
-# A secret Secrets Manager holds as bytes is answered in base64.
-base64.workspace = true
 hmac.workspace = true
 # The instant a request is signed at, which its scope and its date name.
 jiff.workspace = true
 # The SHA-256 of a body and of a canonical request, in hexadecimal.
 lunarlight-crypto.workspace = true
+# How a signature is written, lower-case hexadecimal, and the base64 a
+# secret Secrets Manager holds as bytes is answered in and a Lambda
+# carries a body that is no text in.
+lunarlight-encoding.workspace = true
 lunarlight-http.workspace = true
 # Secrets Manager's answers read within bounds, a member named twice
 # refused, and its requests written as compact JSON.

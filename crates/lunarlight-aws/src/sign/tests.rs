@@ -41,7 +41,7 @@ const GRANTED: &str =
 fn the_signing_key_is_the_one_aws_documents() {
     let key = signing_key(&documented_secret(), "20120215", "us-east-1", "iam");
     assert_eq!(
-        base16ct::lower::encode_string(&key),
+        lunarlight_encoding::encode_hex(&key),
         "f4780e2d9f65fa895f9c67b32ce1baf0b0d8a43505a000a1a9e090d414db404d"
     );
 }
@@ -192,7 +192,7 @@ fn a_signature_hands_over_each_step_it_is_made_from() {
     let expected = hmac(&key, signature.string_to_sign());
     assert_eq!(
         signature.value().expose(),
-        &base16ct::lower::encode_string(&expected)
+        &lunarlight_encoding::encode_hex(&expected)
     );
     assert_eq!(
         signature.authorization().expose().as_str(),
@@ -377,7 +377,7 @@ fn the_hmac_of_a_message_is_the_one_rfc_4231_gives() {
     let key = [0x0b; 20];
     let mac = hmac(&key, "Hi There");
     assert_eq!(
-        base16ct::lower::encode_string(&mac),
+        lunarlight_encoding::encode_hex(&mac),
         "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
     );
 }

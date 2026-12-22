@@ -573,7 +573,7 @@ impl Signer {
             Keys::Used => {
                 let secret = self.keys.secret_access_key.expose();
                 let key = signing_key(secret, day, &self.region, &self.service);
-                base16ct::lower::encode_string(&hmac(&key, &string_to_sign))
+                lunarlight_encoding::encode_hex(&hmac(&key, &string_to_sign))
             }
             // A preview is signed with no key, and its signature is empty.
             Keys::Emptied => String::new(),
