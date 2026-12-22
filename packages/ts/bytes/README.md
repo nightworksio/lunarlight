@@ -8,7 +8,7 @@ Those packages are `@nightworksio/lunarlight-` followed by each of these:
 
 - `activitypub`, `backoff`, `cassette`, `cbor`, `ci`, `codegen`, `config`, `crawl`,
   `crypto`, `crypto-rustcrypto`, `csv`, `doctor`, `forge`, `gateway`, `http`,
-  `ical`, `ip`, `json`, `jsonld`, `locale`, `mail`, `messageformat`, `named`,
+  `ical`, `ip`, `json`, `jsonld`, `locale`, `mail`, `merge`, `messageformat`, `named`,
   `oauth`, `problem`, `redact`, `schedule`, `secret`, `sse`, `statement`, `token`,
   `units`, `version`, `webauthn`, `webhook`, `webpush` and `yaml`.
 
