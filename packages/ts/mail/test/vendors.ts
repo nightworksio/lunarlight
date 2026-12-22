@@ -2,6 +2,7 @@
 // written at the head of `crates/lunarlight-mail/tests/vectors.rs`.
 
 import {
+    HttpError,
     type HttpRequest,
     type HttpResponse,
     IdempotencyKey,
@@ -178,6 +179,10 @@ function responseOf(given: Fields): HttpResponse {
     };
 }
 
+/** The account a client gives of a request to `url` that went unanswered as `how` says. */
+const silent = (how: Unanswered, url: HttpRequest['url']): HttpError =>
+    new HttpError(how, url, 'nothing answered');
+
 /** What came of a `vendors/turn/` case's turn, carried out with its answers in order. */
 export function vendorTurn(input: Fields): unknown {
     const given = fields(input, [...LETTER, 'apis', 'answers', 'at_most_once']);
@@ -197,7 +202,7 @@ export function vendorTurn(input: Fields): unknown {
         next =
             unanswered === undefined
                 ? next.answered(responseOf(came))
-                : next.unanswered(unanswered as Unanswered);
+                : next.unanswered(silent(unanswered as Unanswered, next.request.url));
     }
     if (answers.length > 0) {
         throw new TypeError('an answer is left over');
@@ -210,9 +215,7 @@ export function vendorTurn(input: Fields): unknown {
             error: refused.kind,
             provider: refused.provider,
             ...places(refused),
-            ...(refused.answered.unanswered === undefined
-                ? {}
-                : { unanswered: refused.answered.unanswered }),
+            ...(refused.unanswered === undefined ? {} : { unanswered: refused.unanswered }),
         })),
         perhaps_sent: next.perhapsSent,
     };
