@@ -12,6 +12,7 @@ import {
     retryAfterOf,
 } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
+import { Secret } from '@nightworksio/lunarlight-secret';
 
 import type { Weighed } from './account.ts';
 import type { Api } from './api.ts';
@@ -67,6 +68,15 @@ export function endpoint(api: Api): string {
 /** The request asking `api`'s GraphQL endpoint `query` with `variables`. */
 export function graphqlRequest(api: Api, query: string, variables: Members): HttpRequest {
     return api.request('POST', endpoint(api), bodyOf({ query, variables }));
+}
+
+/**
+ * The request asking `api`'s GraphQL endpoint the mutation `query` with `variables` that hold what
+ * a file holds, sealed: shown by its length alone where bodies are shown, since a file may hold
+ * anything, a credential among it.
+ */
+export function sealedGraphqlRequest(api: Api, query: string, variables: Members): HttpRequest {
+    return api.request('POST', endpoint(api), Secret.of(bodyOf({ query, variables })));
 }
 
 /**

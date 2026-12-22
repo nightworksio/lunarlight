@@ -20,7 +20,7 @@ import {
     Variable,
     VariableOptions,
 } from '../src/index.ts';
-import { data, endpoint, graphqlRequest } from '../src/graphql.ts';
+import { data, endpoint, graphqlRequest, sealedGraphqlRequest } from '../src/graphql.ts';
 import { members, text } from '../src/read.ts';
 import { QUERY } from '../src/vulnerabilities.ts';
 import { kindOf, refused } from './thrown.ts';
@@ -65,6 +65,13 @@ describe('GraphQL', () => {
             variables: { a: 1 },
         });
         expect(asked.headers.map(([name]) => name)).toContain('Content-Type');
+        const sealed = sealedGraphqlRequest(Api.github(), 'mutation { a }', { b: 'secret' });
+        expect([sealed.method, url(sealed), sealed.body]).toEqual([
+            'POST',
+            'https://api.github.com/graphql',
+            expect.any(Secret),
+        ]);
+        expect(sent(sealed)).toEqual({ query: 'mutation { a }', variables: { b: 'secret' } });
         expect(QUERY).toMatch(/^query\(\$path: ID!, \$first: Int!/);
     });
 

@@ -162,8 +162,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // history climbs from nothing.
     'forge/family/files': 5_300,
     // A GraphQL request and its readers, a connection's pages, a node written as its JSON and a
-    // tag's message.
-    'forge/family/graphql': 4_700,
+    // tag's message. Raised for a mutation's request of what a file holds, its body sealed.
+    'forge/family/graphql': 4_900,
     // How a listing asks for a page, and an item weighed as a poll weighs it.
     'forge/family/listing': 2_800,
     // The readers of an answer's JSON, an app's permissions, a day, who may see a repository, and
