@@ -66,8 +66,9 @@ pub(super) fn mustache(text: &str) -> Read<Vec<Placeholder>> {
     Ok(found.placeholders)
 }
 
-/// The placeholders of an i18next message.
-pub(super) fn i18next(text: &str) -> Read<Vec<Placeholder>> {
+/// The placeholders of an i18next message whose values are written between
+/// `prefix` and `suffix`, neither of them empty.
+pub(super) fn i18next(text: &str, prefix: &str, suffix: &str) -> Read<Vec<Placeholder>> {
     bounded(text)?;
     let mut found = Found::default();
     let mut at = 0;
@@ -77,7 +78,7 @@ pub(super) fn i18next(text: &str) -> Read<Vec<Placeholder>> {
     loop {
         let to = within.last().copied().unwrap_or(text.len());
         let rest = text.get(at..to).unwrap_or_default();
-        let value = rest.find("{{");
+        let value = rest.find(prefix);
         let nesting = rest.find("$t(");
         let (offset, nested) = match (value, nesting) {
             (None, None) => {
@@ -88,6 +89,8 @@ pub(super) fn i18next(text: &str) -> Read<Vec<Placeholder>> {
                 at = after(to, 1);
                 continue;
             }
+            // i18next fills in values before it nests, so a value and a
+            // nesting that start at the same byte are the value.
             (Some(value), Some(nesting)) if nesting < value => (nesting, true),
             (Some(value), _) => (value, false),
             (None, Some(nesting)) => (nesting, true),
@@ -99,7 +102,7 @@ pub(super) fn i18next(text: &str) -> Read<Vec<Placeholder>> {
             within.push(placeholder.span.end.saturating_sub(1));
             found.push(placeholder)?;
         } else {
-            let placeholder = interpolation(text, start, to)?;
+            let placeholder = interpolation(text, start, to, prefix, suffix)?;
             at = placeholder.span.end;
             found.push(placeholder)?;
         }
@@ -108,15 +111,22 @@ pub(super) fn i18next(text: &str) -> Read<Vec<Placeholder>> {
 }
 
 /// The value i18next writes at `start`, `{{name}}`, `{{- name}}` or
-/// `{{name, format}}`, which ends before `to`.
-fn interpolation(text: &str, start: usize, to: usize) -> Read<Placeholder> {
-    let inside = after(start, 2);
-    let end = closed(slice(text, 0..to), inside, "}}").map_or_else(
+/// `{{name, format}}` with its default delimiters, which ends before `to`.
+/// Its suffix is the first after its prefix.
+fn interpolation(
+    text: &str,
+    start: usize,
+    to: usize,
+    prefix: &str,
+    suffix: &str,
+) -> Read<Placeholder> {
+    let inside = after(start, prefix.len());
+    let end = closed(slice(text, 0..to), inside, suffix).map_or_else(
         || refused(PlaceholderErrorKind::Unterminated, start..to),
         Ok,
     )?;
     let span = start..end;
-    let held = slice(text, inside..end.saturating_sub(2)).trim();
+    let held = slice(text, inside..end.saturating_sub(suffix.len())).trim();
     let (unescaped, held) = held
         .strip_prefix('-')
         .map_or((false, held), |rest| (true, rest.trim_start()));

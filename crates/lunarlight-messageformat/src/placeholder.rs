@@ -303,6 +303,7 @@ pub fn mustache(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 
 /// The placeholders of an i18next message: `{{name}}`, `{{- name}}`,
 /// `{{value, number}}` and `$t(key)`, with i18next's default delimiters.
+/// [`i18next_with`] reads a message with others.
 ///
 /// The name is what comes before the first comma, trimmed. The format is
 /// what follows that comma, trimmed, after a `-` where the value is written
@@ -322,7 +323,36 @@ pub fn mustache(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// A placeholder or a nesting that is not closed, and one that names
 /// nothing.
 pub fn i18next(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
-    template::i18next(text)
+    template::i18next(text, "{{", "}}")
+}
+
+/// The placeholders of an i18next message whose values are written between
+/// `prefix` and `suffix`, as a project sets them in i18next's
+/// `interpolation.prefix` and `interpolation.suffix`: with `{` and `}`,
+/// `Hi {name}` holds `name`. Everything else is read as [`i18next`] reads
+/// it, nestings with their `$t(` and `)` too.
+///
+/// The delimiters are taken as i18next takes them:
+///
+/// - An empty one is i18next's default for it, `{{` or `}}`.
+/// - The suffix is the first after the end of the prefix, so it never
+///   starts inside it: with `%` for both, `%a% and %b%` holds `a` and `b`,
+///   and with `<%` and `%>`, `<%>` holds nothing that is closed.
+/// - A prefix that starts where a nesting does is a value's, since i18next
+///   fills in values before it nests: with `$` and `)`, `$t(a)` is the
+///   value `t(a`.
+///
+/// # Errors
+///
+/// As [`i18next`]'s.
+pub fn i18next_with(
+    text: &str,
+    prefix: &str,
+    suffix: &str,
+) -> Result<Vec<Placeholder>, PlaceholderError> {
+    let prefix = if prefix.is_empty() { "{{" } else { prefix };
+    let suffix = if suffix.is_empty() { "}}" } else { suffix };
+    template::i18next(text, prefix, suffix)
 }
 
 /// The placeholders of a vue-i18n message: named `{name}`, listed `{0}`,
