@@ -18,7 +18,9 @@ mod conformance {
     const BUCKET: &str = "http://127.0.0.1:9000/notes/";
 
     /// S3 in memory: the objects of one bucket, each request answered as S3
-    /// answers it, a key that is not there `404` with its error document.
+    /// answers it, a key that is not there `404` with its error document, a
+    /// put that an object already there refuses `412`, and an object asked
+    /// after with when it was last put.
     #[derive(Default)]
     struct Stand(Mutex<BTreeMap<String, Vec<u8>>>);
 
@@ -41,7 +43,13 @@ mod conformance {
             let none = "<Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message></Error>";
             let answer = match (request.method, held.get(&key)) {
                 (Method::Get, Some(object)) => Response::new(200, Headers::new(), object.clone()),
-                (Method::Head, Some(_)) => Response::new(200, Headers::new(), ""),
+                (Method::Head, Some(_)) => {
+                    let told = [("Last-Modified", "Mon, 14 Dec 2026 12:00:00 GMT")];
+                    Response::new(200, Headers::received(told), "")
+                }
+                (Method::Put, Some(_)) if request.headers.get("if-none-match").is_some() => {
+                    Response::new(412, Headers::new(), "")
+                }
                 (Method::Get | Method::Head, None) => Response::new(404, Headers::new(), none),
                 (Method::Put, _) => {
                     held.insert(key, request.body.clone());

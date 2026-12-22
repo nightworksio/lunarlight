@@ -1,3 +1,5 @@
+use std::time::{Duration, UNIX_EPOCH};
+
 use lunarlight_files::{Below, Files, FilesErrorKind, Kept};
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_secret::Secret;
@@ -180,4 +182,104 @@ fn a_bucket_shows_its_endpoint_without_the_login_in_it() {
         shown.contains("eu-west-1") && shown.contains("notes"),
         "{shown}"
     );
+}
+
+#[test]
+fn a_file_made_only_where_none_is_is_a_put_s3_decides_and_is_not_sent_again() {
+    let http = ScriptedHttp::default()
+        .answering(
+            Method::Head,
+            "https://s3.eu-west-1.amazonaws.com/notes/state/",
+            answer(200, ""),
+        )
+        .answering(Method::Head, format!("{KEPT}/"), answer(404, ""))
+        .answering(Method::Put, KEPT, answer(200, ""))
+        .answering(
+            Method::Head,
+            "https://s3.eu-west-1.amazonaws.com/notes/state/",
+            answer(200, ""),
+        )
+        .answering(Method::Head, format!("{KEPT}/"), answer(404, ""))
+        .answering(Method::Put, KEPT, answer(412, ""));
+    let files = S3Files::new(S3Objects::new(&bucket(), keys(), &http, clock()).unwrap());
+    let create = || answered(files.create(&path(), b"claim".to_vec(), Kept::OWNER)).unwrap();
+    assert_eq!(create(), Ok(true));
+    assert_eq!(create(), Ok(false));
+    http.finish().unwrap();
+    let sent = http.sent();
+    for put in [&sent[2], &sent[5]] {
+        let condition = put.headers.get("if-none-match");
+        assert_eq!(
+            condition.map(|held| held.expose().to_string()),
+            Some("*".to_owned())
+        );
+        assert_eq!(put.body, b"claim");
+        assert!(put.sealed && !put.repeatable);
+    }
+}
+
+#[test]
+fn a_service_said_not_to_know_the_condition_is_sent_no_put_for_it() {
+    let http = ScriptedHttp::default();
+    let objects = S3Objects::new(&bucket(), keys(), &http, clock())
+        .unwrap()
+        .without_conditional_put();
+    let refused = answered(objects.put_absent("kept", b"x".to_vec()))
+        .unwrap()
+        .unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Unsupported);
+    assert_eq!(
+        refused.detail(),
+        "the service is said not to know `If-None-Match`"
+    );
+    assert_eq!(http.sent().len(), 0);
+    http.finish().unwrap();
+    assert_eq!(objects.name(), "notes");
+}
+
+#[test]
+fn a_put_s3_refuses_while_another_is_under_way_is_a_refusal() {
+    let racing =
+        "<Error><Code>ConditionalRequestConflict</Code><Message>Try again</Message></Error>";
+    let url = "https://s3.eu-west-1.amazonaws.com/notes/kept";
+    let http = ScriptedHttp::default().answering(Method::Put, url, answer(409, racing));
+    let objects = S3Objects::new(&bucket(), keys(), &http, clock()).unwrap();
+    let refused = answered(objects.put_absent("kept", b"x".to_vec()))
+        .unwrap()
+        .unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Refused);
+    assert_eq!(
+        refused.detail(),
+        "S3 answered 409, ConditionalRequestConflict: Try again"
+    );
+    http.finish().unwrap();
+}
+
+#[test]
+fn when_a_file_was_last_changed_is_its_object_s_last_modified() {
+    let told = Headers::received([("Last-Modified", "Mon, 14 Dec 2026 12:00:07 GMT")]);
+    let http = ScriptedHttp::default()
+        .answering(Method::Head, KEPT, Response::new(200, told, ""))
+        .answering(Method::Head, KEPT, answer(404, ""))
+        .answering(Method::Head, format!("{KEPT}/"), answer(404, ""))
+        .answering(
+            Method::Head,
+            "https://s3.eu-west-1.amazonaws.com/notes/state",
+            answer(404, ""),
+        )
+        .answering(Method::Head, KEPT, answer(200, ""));
+    let files = S3Files::new(S3Objects::new(&bucket(), keys(), &http, clock()).unwrap());
+    let modified = || answered(files.modified(&path())).unwrap();
+    assert_eq!(
+        modified(),
+        Ok(Some(UNIX_EPOCH + Duration::from_secs(1_797_249_607)))
+    );
+    assert_eq!(modified(), Ok(None));
+    let undated = modified().unwrap_err();
+    assert_eq!(undated.reason(), FilesErrorKind::Refused);
+    assert_eq!(
+        undated.detail(),
+        "S3 answered an object and not when it was last put"
+    );
+    http.finish().unwrap();
 }

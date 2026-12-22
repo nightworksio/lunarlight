@@ -38,9 +38,25 @@ let written = files.write(&path, b"{}".to_vec(), Kept::OWNER);
 - A write is a `HEAD` of its directory's marker and of its name's, the
   markers on the way put where they are missing, and a `PUT`.
 - A removal is a `HEAD` and a `DELETE`.
+- A file made only where none is is a write's `HEAD`s and a `PUT` with
+  `If-None-Match: *`, which S3 answers `412` where an object is there:
+  S3 decides in the one request.
+- Whether something stands at a path, and when it was last changed, is
+  a `HEAD` of the object and of its marker, the time its
+  `Last-Modified`.
+- A move and a listing are refused as unsupported, as `ObjectFiles`
+  says why.
 
 A `PUT` and a `DELETE` may be sent again where they went unanswered, as a
-client that retries does: each changes nothing the second time.
+client that retries does: each changes nothing the second time. The
+`PUT` with `If-None-Match` is not: sent again, it is answered that an
+object is there, which may be the one it put the first time. A caller
+whose request went unanswered reads the file to learn which.
+
+S3 and R2 hold to `If-None-Match`. A service that speaks S3's API and
+does not know the header puts over the object there:
+`S3Objects::without_conditional_put` refuses the call as unsupported
+for such a service, before anything is sent.
 
 The role needs `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on
 the bucket's objects, and `s3:ListBucket` on the bucket: without it, S3

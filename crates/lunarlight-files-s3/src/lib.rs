@@ -41,9 +41,25 @@
 //! - A write is a `HEAD` of its directory's marker and of its name's, the
 //!   markers on the way put where they are missing, and a `PUT`.
 //! - A removal is a `HEAD` and a `DELETE`.
+//! - A file made only where none is is a write's `HEAD`s and a `PUT` with
+//!   `If-None-Match: *`, which S3 answers `412` where an object is there:
+//!   S3 decides in the one request.
+//! - Whether something stands at a path, and when it was last changed, is
+//!   a `HEAD` of the object and of its marker, the time its
+//!   `Last-Modified`.
+//! - A move and a listing are refused as unsupported, as `ObjectFiles`
+//!   says why.
 //!
 //! A `PUT` and a `DELETE` may be sent again where they went unanswered, as a
-//! client that retries does: each changes nothing the second time.
+//! client that retries does: each changes nothing the second time. The
+//! `PUT` with `If-None-Match` is not: sent again, it is answered that an
+//! object is there, which may be the one it put the first time. A caller
+//! whose request went unanswered reads the file to learn which.
+//!
+//! S3 and R2 hold to `If-None-Match`. A service that speaks S3's API and
+//! does not know the header puts over the object there:
+//! [`S3Objects::without_conditional_put`] refuses the call as unsupported
+//! for such a service, before anything is sent.
 //!
 //! The role needs `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on
 //! the bucket's objects, and `s3:ListBucket` on the bucket: without it, S3
@@ -53,6 +69,7 @@
 #![forbid(unsafe_code)]
 
 use std::fmt;
+use std::time::SystemTime;
 
 use lunarlight_aws::s3::{self, S3Error, S3Kind};
 use lunarlight_aws::{Endpoint, REGION, Rules, Signer, configured, shown_endpoint};
@@ -124,6 +141,8 @@ pub struct S3Objects<H, C> {
     signer: Signer,
     http: H,
     clock: C,
+    /// Whether the service holds to `If-None-Match`.
+    conditional: bool,
 }
 
 impl<H, C> S3Objects<H, C> {
@@ -152,7 +171,20 @@ impl<H, C> S3Objects<H, C> {
             signer,
             http,
             clock,
+            conditional: true,
         })
+    }
+
+    /// The same, for a service that does not know `If-None-Match` and so
+    /// puts over an object where it was asked to put only where none is:
+    /// [`Objects::put_absent`] is refused as unsupported, and nothing is
+    /// sent for it. S3 and R2 know the header.
+    #[must_use]
+    pub fn without_conditional_put(self) -> Self {
+        Self {
+            conditional: false,
+            ..self
+        }
     }
 
     /// The bucket's name.
@@ -210,6 +242,25 @@ impl<H: Http, C: Clock> Objects for S3Objects<H, C> {
     async fn delete(&self, key: &str) -> Result<(), ObjectsError> {
         let answer = self.sent(self.bucket.delete(key)).await?;
         s3::done(&answer).map_err(ObjectsError::refused)
+    }
+
+    async fn put_absent(&self, key: &str, contents: Vec<u8>) -> Result<bool, ObjectsError> {
+        if !self.conditional {
+            return Err(ObjectsError::unsupported(
+                "the service is said not to know `If-None-Match`",
+            ));
+        }
+        let answer = self.sent(self.bucket.put_absent(key, contents)).await?;
+        s3::put_new(&answer).map_err(ObjectsError::refused)
+    }
+
+    async fn modified(&self, key: &str) -> Result<Option<SystemTime>, ObjectsError> {
+        let answer = self.sent(self.bucket.head(key)).await?;
+        let put = s3::modified(&answer).map_err(ObjectsError::refused)?;
+        // A time the platform's clock does not hold is no time to answer.
+        put.map(SystemTime::try_from)
+            .transpose()
+            .map_err(ObjectsError::refused)
     }
 }
 
