@@ -1,6 +1,7 @@
 //! Reading Rust.
 
 mod binding;
+mod comments;
 mod declaration;
 mod depth;
 mod expression;
@@ -45,6 +46,12 @@ pub fn read(source: &str) -> Facts {
         given: 0,
     };
     reader.recovered();
+    for comment in comments::comments(&text) {
+        let whole = text.get(comment.bytes.clone()).unwrap_or_default();
+        let at = reader.lines.locate(comment.bytes);
+        reader.facts.comment(comment.kind, whole, comment.marks, at);
+    }
+    reader.facts.place_comments();
     reader.facts
 }
 
