@@ -18,6 +18,7 @@ natively, in a Worker and in a test, and a test needs no network.
 | [`forge`](#forge) | GitHub, GitLab and Forgejo REST calls and webhook events | yes | | yes |
 | [`registry`](#registry) | versions of a package on npm, crates.io, Packagist, a Python index and Docker Hub | yes | | |
 | [`oci`](#oci) | pulling and pushing images in a container registry | yes | | |
+| [`translate`](#translate) | texts translated by DeepL, Google, Azure or a LibreTranslate server | yes | | |
 
 ## OAuth
 
@@ -317,4 +318,35 @@ let image = session.image(&reference.target(), Platform::parse("linux/arm64")?)?
 ```
 
 See the [crate README](../../crates/lunarlight-oci/README.md) and
+[the spec](../spec/l2-services.md).
+
+## `translate`
+
+Texts sent to a machine translation service, with the parts of each that
+must come back as they are, and the answer read as translations or as a
+refusal of a known kind:
+
+<!-- from: crates/lunarlight-translate/src/lib.rs -->
+
+```rust
+let translate = Translate::new("nl".parse::<Tag>()?)?
+    .from("en".parse::<Tag>()?)?
+    .text("Good morning")
+    .text(Text::new().keep("{count}").translate(" new messages"));
+let api = Api::azure().key(Secret::new("test-key".to_owned()))?.region("westeurope")?;
+for batch in api.batches(&translate)? {
+    let call = api.call(&batch)?;
+    assert!(call.request().url.expose().as_str().ends_with("&from=en&textType=html"));
+    // `lunarlight_translate::run(call, &client).await?` sends it and reads the answer.
+}
+```
+
+`Api::deepl`, `Api::google`, `Api::google_basic`, `Api::azure` and
+`Api::libretranslate` each write their service's request. A translation
+that lost a kept part is `Lost` alone, and the rest of its request is read.
+
+DeepL's glossaries are created, listed and deleted the same way. An
+`Error` names the wait a service asked for as `retry_after()`.
+
+See the [crate README](../../crates/lunarlight-translate/README.md) and
 [the spec](../spec/l2-services.md).
