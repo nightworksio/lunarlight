@@ -1,5 +1,5 @@
 use super::*;
-use crate::testing::{NewNote, notes};
+use crate::testing::{NewNote, Note, notes};
 use crate::{Carrier, Client, Language};
 
 mod refused;
@@ -884,4 +884,69 @@ fn an_answer_of_422_that_names_no_places_is_no_part_of_a_contract() {
     let error = Contract::read(&other).unwrap_err();
     assert_eq!(error.reason(), Kind::Unread);
     assert_eq!(error.at(), "/paths/~1notes/post/responses/422");
+}
+
+/// A contract of an operation that streams notes as server-sent events.
+fn streaming() -> Contract {
+    Contract::new()
+        .with(Operation::get("followNotes", "/notes/events").streams::<Note>(200))
+        .unwrap()
+}
+
+/// The document of [`streaming`], as JSON for a test to change.
+fn streaming_json() -> serde_json::Value {
+    serde_json::from_str(&streaming().openapi("Notes", "1.0.0")).unwrap()
+}
+
+#[test]
+fn a_stream_of_events_is_written_as_its_media_type_of_each_event_s_type_and_read_back() {
+    let document = streaming_json();
+    let answer = &document["paths"]["/notes/events"]["get"]["responses"]["200"]["content"];
+    assert_eq!(
+        answer,
+        &serde_json::json!({
+            "text/event-stream": { "schema": { "$ref": "#/components/schemas/Note" } }
+        })
+    );
+    let written = streaming().openapi("Notes", "1.0.0");
+    let read = Contract::read(&written).unwrap();
+    assert_eq!(read.operations(), streaming().operations());
+    assert_eq!(read.model(), streaming().model());
+    assert_eq!(read.openapi("Notes", "1.0.0"), written);
+    let mut inline = streaming_json();
+    inline["paths"]["/notes/events"]["get"]["responses"]["200"]["content"]["text/event-stream"]["schema"] =
+        serde_json::json!({ "type": "object", "properties": { "text": { "type": "string" } } });
+    let read = Contract::read(&inline.to_string()).unwrap();
+    let success = &read.operations()[0].successes()[0];
+    assert_eq!(
+        (success.answer(), success.form()),
+        (Some("FollowNotesAnswer"), Form::Events)
+    );
+}
+
+#[test]
+fn a_stream_beside_another_success_or_a_body_of_events_is_unread() {
+    let at = "/paths/~1notes~1events/get";
+    let mut beside = streaming_json();
+    beside["paths"]["/notes/events"]["get"]["responses"]["202"] =
+        serde_json::json!({ "description": "Accepted." });
+    assert_eq!(
+        unread(&beside.to_string()),
+        (
+            Kind::Unread,
+            format!("{at}/responses/200/content/text~1event-stream")
+        )
+    );
+    let mut sent = streaming_json();
+    sent["paths"]["/notes/events"]["get"]["requestBody"] = serde_json::json!({
+        "required": true,
+        "content": { "text/event-stream": { "schema": { "$ref": "#/components/schemas/Note" } } }
+    });
+    assert_eq!(
+        unread(&sent.to_string()),
+        (
+            Kind::Unread,
+            format!("{at}/requestBody/content/text~1event-stream")
+        )
+    );
 }

@@ -232,3 +232,34 @@ fn each_refusal_is_held_in_the_order_of_its_status_and_a_code_told_again_as_it_w
     );
     assert_eq!(refused(&Operation::get("a", "/")), []);
 }
+
+/// What `operation` succeeds with, by status, type and form.
+fn succeeded(operation: &Operation) -> Vec<(u16, Option<&str>, Form)> {
+    operation
+        .successes()
+        .iter()
+        .map(|success| (success.status(), success.answer(), success.form()))
+        .collect()
+}
+
+#[test]
+fn a_stream_of_events_is_its_operation_s_one_success() {
+    let events = Operation::get("follow notes", "/notes/events");
+    assert_eq!(
+        succeeded(&events.clone().streams::<Note>(200)),
+        [(200, Some("Note"), Form::Events)]
+    );
+    let told = events
+        .clone()
+        .answers::<Note>(200)
+        .answers_nothing(202)
+        .streams::<Note>(200);
+    assert_eq!(succeeded(&told), [(200, Some("Note"), Form::Events)]);
+    let after = told.clone().answers_nothing(202);
+    assert_eq!(succeeded(&after), [(202, None, Form::Json)]);
+    let read = events.answers::<Note>(200).answers_nothing(202);
+    assert_eq!(
+        succeeded(&read),
+        [(200, Some("Note"), Form::Json), (202, None, Form::Json)]
+    );
+}

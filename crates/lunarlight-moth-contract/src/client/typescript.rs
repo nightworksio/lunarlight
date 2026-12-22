@@ -179,6 +179,48 @@ fn opening(writer: &mut Writer, carrier: Option<&Carrier>, refused: &[&Refusal])
     writer.close("}");
 }
 
+/// What a client of an operation that streams its answer writes: the
+/// answer it hands over unread, a stream of events, and how one is made.
+const STREAMED: &str = r#"/** An answer whose body is handed over unread, as `fetch` streams it. */
+export interface Opened {
+  /** Its status, a success. */
+  readonly status: number;
+  /** Its headers. */
+  readonly headers: Headers;
+  /** Its body, as `fetch` streams it. */
+  readonly body: ReadableStream<Uint8Array> | null;
+}
+
+/**
+ * A stream of server-sent events, each one's data JSON of `E`, handed over
+ * unread: how heartbeats and resuming are read is the caller's own.
+ */
+export interface Events<E> {
+  /** The answer, whose body is the stream. */
+  readonly opened: Opened;
+  /** The data of one event, read as JSON of its type, or a `ClientError` where it is not one. */
+  read(data: string): E;
+}
+
+/** The stream of events of `answer`, each one's data of the type `name`. */
+function _events<E>(answer: Response, name: string): Events<E> {
+  return {
+    opened: { status: answer.status, headers: answer.headers, body: answer.body },
+    read(data: string): E {
+      let value: unknown;
+      try {
+        value = JSON.parse(data);
+      } catch {
+        value = undefined;
+      }
+      if (value === undefined || !_holds({ ref: name }, value)) {
+        throw new ClientError(answer.status, data, "the event is not of its type");
+      }
+      return value as E;
+    },
+  };
+}"#;
+
 /// What the function of `call` throws where the service does not answer
 /// with a success it names: an error of the refusal its problem says,
 /// where the operation names any, and of the status otherwise.
@@ -531,6 +573,10 @@ pub(super) fn files(
         client.blank();
         client.line(&said(CHECKS));
     }
+    if calls.iter().any(|call| call.events().is_some()) {
+        client.blank();
+        client.line(STREAMED);
+    }
     let mut files = vec![Source {
         path: "client.ts".to_owned(),
         text: client.finish(),
@@ -615,7 +661,11 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
         "method: {},",
         literal(Language::TypeScript, operation.method.as_str())
     ));
-    let mut headers = vec![r#"accept: "application/json""#];
+    let mut headers = vec![if call.events().is_some() {
+        r#"accept: "text/event-stream""#
+    } else {
+        r#"accept: "application/json""#
+    }];
     if operation.body.is_some() {
         headers.push(r#""content-type": "application/json""#);
     }
@@ -637,6 +687,9 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
 /// The type the method of `call` answers with: the type of its one
 /// success, or an object of the status and the body of each of several.
 fn answer_type(call: &Call<'_>) -> String {
+    if let Some((_, event)) = call.events() {
+        return format!("Events<_types.{event}>");
+    }
     if let Some(single) = call.single() {
         return single.answer.as_ref().map_or_else(
             || "void".to_owned(),
@@ -658,6 +711,13 @@ fn answer_type(call: &Call<'_>) -> String {
 
 /// Writes what the method of `call` returns, from `_answer`.
 fn returned(writer: &mut Writer, call: &Call<'_>) {
+    if let Some((name, written)) = call.events() {
+        writer.line(&format!(
+            "return _events<_types.{written}>(_answer, {});",
+            literal(Language::TypeScript, name)
+        ));
+        return;
+    }
     let read = |name: &str, written: &str| {
         format!(
             "(await _answered(_answer, {})) as _types.{written}",

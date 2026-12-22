@@ -90,8 +90,8 @@ impl Typed for Shape {
 }
 
 /// The contract the round trips call: one operation of each kind, each
-/// but a public one sent with a credential in a header of its own, and two
-/// that name the problems they refuse with.
+/// but a public one sent with a credential in a header of its own, two
+/// that name the problems they refuse with, and one that streams events.
 fn notes() -> Result<Contract, Error> {
     [
         Operation::get("show note", "/notes/{id}")
@@ -115,6 +115,9 @@ fn notes() -> Result<Contract, Error> {
             .query_repeated("tag", true)
             .query_repeated("not", false)
             .answers::<Note>(200),
+        Operation::get("follow note", "/notes/{id}/events")
+            .streams::<Note>(200)
+            .refuses("NOTE_GONE", 410),
     ]
     .into_iter()
     .try_fold(Contract::new(), Contract::with)?
@@ -357,16 +360,44 @@ fn client(answers: Vec<Answer>) -> rust::Client<Fake> {
     }
 }
 
-impl Transport for Fake {
-    type Error = Infallible;
-
-    fn send(&self, request: Request) -> impl Future<Output = Result<Answer, Infallible>> + Send {
+impl Fake {
+    /// Keeps `request`, and takes the next answer.
+    fn taken(&self, request: Request) -> Answer {
         self.sent
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(request);
         let mut answers = self.answers.lock().unwrap_or_else(PoisonError::into_inner);
-        std::future::ready(Ok(answers.remove(0)))
+        answers.remove(0)
+    }
+}
+
+impl Transport for Fake {
+    type Error = Infallible;
+
+    fn send(&self, request: Request) -> impl Future<Output = Result<Answer, Infallible>> + Send {
+        std::future::ready(Ok(self.taken(request)))
+    }
+}
+
+impl rust::Streams for Fake {
+    type Stream = Vec<u8>;
+
+    fn open(
+        &self,
+        request: Request,
+    ) -> impl Future<Output = Result<rust::Opening<Vec<u8>>, Infallible>> + Send {
+        let answer = self.taken(request);
+        let opened = if (200..300).contains(&answer.status) {
+            Ok(rust::Opened {
+                status: answer.status,
+                headers: vec![("content-type".to_owned(), "text/event-stream".to_owned())],
+                body: answer.body,
+            })
+        } else {
+            Err(answer)
+        };
+        std::future::ready(Ok(opened))
     }
 }
 
@@ -667,4 +698,47 @@ fn the_rust_client_tells_a_refusal_its_operation_names_from_any_other_error() {
     .map(rust::Refusal::code)
     .collect();
     assert_eq!(codes, ["NOTE_TAKEN", "NOTE_SHIPPED", "NOTE_GONE"]);
+}
+
+#[test]
+fn the_rust_client_hands_a_stream_of_events_over_unread() {
+    let stream = b"data: {\"text\": \"a\"}\n\n".to_vec();
+    let client = client(vec![
+        Answer {
+            status: 200,
+            body: stream.clone(),
+        },
+        Answer {
+            status: 410,
+            body: br#"{"code": "NOTE_GONE"}"#.to_vec(),
+        },
+        Answer {
+            status: 404,
+            body: Vec::new(),
+        },
+    ]);
+    let events = answered(client.follow_note("n 1")).unwrap().unwrap();
+    assert_eq!(events.opened.status, 200);
+    assert_eq!(events.opened.body, stream);
+    let sent = client
+        .transport
+        .sent
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .remove(0);
+    assert_eq!(
+        (sent.method, sent.target.as_str()),
+        ("GET", "/notes/n%201/events")
+    );
+    assert!(sent.credential.is_some());
+    let gone = answered(client.follow_note("n")).unwrap();
+    assert!(
+        matches!(gone, Err(rust::Error::Refused(rust::Refusal::NoteGone, _))),
+        "{gone:?}"
+    );
+    let missing = answered(client.follow_note("n")).unwrap();
+    assert!(
+        matches!(&missing, Err(rust::Error::Status(answer)) if answer.status == 404),
+        "{missing:?}"
+    );
 }

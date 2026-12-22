@@ -143,6 +143,45 @@ impl ::std::fmt::Debug for Credential {
     }
 }
 
+/// An answer whose body the transport hands over unread, as it streams it.
+#[derive(Debug)]
+pub struct Opened<S> {
+    /// Its status, a success.
+    pub status: u16,
+    /// Each of its headers, by its name in lower case.
+    pub headers: Vec<(String, String)>,
+    /// Its body, as the transport streams it.
+    pub body: S,
+}
+
+/// What a transport that streams answers with: the answer of a success,
+/// its body unread, or any other read whole.
+pub type Opening<S> = Result<Opened<S>, Answer>;
+
+/// A transport that also hands over the body of an answer unread, for an
+/// operation that streams it: it asks for `text/event-stream`.
+pub trait Streams: Transport {
+    /// The body of an answer, as the transport streams it.
+    type Stream;
+
+    /// Sends `request`, and answers a success with its body unread, and
+    /// any other answer with its body read whole.
+    fn open(
+        &self,
+        request: Request,
+    ) -> impl ::std::future::Future<Output = Result<Opening<Self::Stream>, Self::Error>> + Send;
+}
+
+/// A stream of server-sent events, each one's data JSON of `E`, which
+/// `serde_json` reads, handed over unread: how heartbeats and resuming are
+/// read is the caller's own.
+#[derive(Debug)]
+pub struct Events<S, E> {
+    /// The answer, whose body is the stream.
+    pub opened: Opened<S>,
+    event: ::std::marker::PhantomData<fn() -> E>,
+}
+
 impl<T: Transport> Client<T> {
     /// # Errors
     ///
@@ -291,6 +330,29 @@ impl<T: Transport> Client<T> {
             return Err(Error::Status(answer_));
         }
         ::serde_json::from_slice(&answer_.body).map_err(Error::Json)
+    }
+}
+
+impl<T: Streams> Client<T> {
+    /// # Errors
+    ///
+    /// [`Error`] where the request was not sent, or the service did not answer with a success.
+    pub async fn follow_note(&self, id: &str) -> Result<Events<T::Stream, super::types::Note>, Error<T::Error>> {
+        let mut target_ = String::new();
+        target_.push_str("/notes/");
+        target_.push_str(&encoded_(id));
+        target_.push_str("/events");
+        let request_ = Request {
+            method: "GET",
+            target: target_,
+            body: None,
+            credential: self.credential.clone(),
+        };
+        let opened_ = self.transport.open(request_).await.map_err(Error::Transport)?;
+        match opened_ {
+            Ok(opened) => Ok(Events { opened, event: ::std::marker::PhantomData }),
+            Err(answer_) => Err(refused_(answer_, &[Refusal::NoteGone])),
+        }
     }
 }
 
