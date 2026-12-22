@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "front/read/errors/toml-a-time-with-an-offset",
+  "input": {
+    "text": "+++\n[hero]\nat = 07:32:00Z\n+++\n"
+  },
+  "expect": {
+    "error": "front_matter"
+  }
+}
