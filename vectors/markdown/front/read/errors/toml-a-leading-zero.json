@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "front/read/errors/toml-a-leading-zero",
+  "input": {
+    "text": "+++\ntitle = 'a'\nn = 012\n+++\n"
+  },
+  "expect": {
+    "error": "front_matter"
+  }
+}
