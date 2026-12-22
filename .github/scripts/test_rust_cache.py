@@ -108,6 +108,28 @@ class Kinds(unittest.TestCase):
     def kinds(self) -> dict[tuple[str, str], str]:
         return {(workflow, job): inputs["kind"] for workflow, job, inputs, _ in caches()}
 
+    def test_the_jobs_that_check_as_clippy_does_restore_its_cache(self):
+        """cargo check and rustdoc read of a dependency what clippy builds
+        of it, on the same toolchain and for the same target."""
+        kinds = self.kinds()
+        for job in ["clippy", "commits", "docs"]:
+            with self.subTest(job=job):
+                self.assertEqual(kinds[("ci.yml", job)], "clippy")
+        self.assertEqual([job for _, job, inputs, saves in caches() if inputs["kind"] == "clippy" and saves],
+                         ["clippy"])
+
+    def test_a_job_whose_build_no_other_shares_keeps_the_registry_alone(self):
+        """A target directory one job reads is kept where it saves more
+        minutes than its room costs the other caches. Where it does not,
+        the job restores the registry the mutants' shards save."""
+        found = {(workflow, job): inputs for workflow, job, inputs, _ in caches()}
+        alone = ["bench", "standalone-mutants", "scripts"]
+        for job in alone:
+            with self.subTest(job=job):
+                self.assertEqual((found[("ci.yml", job)]["kind"], found[("ci.yml", job)]["target"]), ("mutants", '""'))
+        self.assertEqual([(workflow, job) for workflow, job, inputs, saves in caches()
+                          if inputs["kind"] == "mutants" and saves], [("kit-rust.yml", "mutants-shard")])
+
     def test_a_cache_is_saved_from_main_alone(self):
         text = (ROOT / ".github/actions/rust-cache-save/action.yml").read_text()
         conditions = re.findall(r"(?m)^    - if: (.*)$", text)

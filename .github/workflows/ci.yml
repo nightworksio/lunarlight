@@ -215,7 +215,11 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      # cargo check builds what clippy does of the dependencies, so the job
+      # restores clippy's cache and saves none of its own.
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: clippy
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/commits-ledger
@@ -230,7 +234,6 @@ jobs:
         with:
           path: ${{ runner.temp }}/commits-ledger
           key: commits-ledger-${{ github.run_id }}-${{ github.run_attempt }}
-      - *save
 
   # The tiers a project that builds on Lunarlight runs too, through the kit
   # (kit-rust.yml), called as any project calls it: smoke (formatting,
@@ -482,12 +485,14 @@ jobs:
           else
             echo "mutate=yes" >> "$GITHUB_OUTPUT"
           fi
+      # The registry the main workspace's mutants keep: a workspace under
+      # standalone/ builds on the main one's crates, so most of what it
+      # downloads is there, and the few crates of its own are fetched.
       - if: steps.changed.outputs.mutate == 'yes'
         uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          kind: standalone-mutants-${{ matrix.workspace }}
+          kind: mutants
           target: ""
-          lock: standalone/${{ matrix.workspace }}/Cargo.lock
       - if: steps.changed.outputs.mutate == 'yes'
         run: .github/scripts/install-tool.sh cargo-nextest
       - if: steps.changed.outputs.mutate == 'yes'
@@ -502,7 +507,6 @@ jobs:
           name: standalone-mutants-${{ matrix.workspace }}
           path: standalone/${{ matrix.workspace }}/mutants.out
           retention-days: 7
-      - *save
 
   # The API documentation of every crate, every feature on, with every warning
   # an error: a link that leads nowhere or a doc that does not render is a
@@ -521,9 +525,12 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      # rustdoc reads of each dependency what clippy builds of it, so the
+      # job restores clippy's cache and saves none of its own.
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: clippy
       - run: .github/scripts/over.sh cargo doc --workspace --no-deps --all-features --locked
-      - *save
 
   # The benchmarks that hold a bound, nightly and when started by hand: a
   # time measured on a shared runner is no gate of a change. `full_pass` of
@@ -538,9 +545,14 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      # The registry alone: one crate's optimised build, once a night, is
+      # built anew in less time than a cache of it would cost every other
+      # job in room.
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: mutants
+          target: ""
       - run: cargo bench --locked -p lunarlight-facts --all-features --bench full_pass
-      - *save
 
   # The oldest toolchain the workspace promises, `rust-version` in Cargo.toml.
   # RUSTUP_TOOLCHAIN takes precedence over rust-toolchain.toml, which would
