@@ -1,3 +1,10 @@
 {
+  "FAILURE": 1,
+  "RETRY": {
+    "attempts": 3,
+    "first_ms": 200,
+    "jitter": false,
+    "longest_ms": 9007199254740991
+  },
   "VERSION": 1
 }
