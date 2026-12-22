@@ -11,7 +11,7 @@ use lunarlight_codegen::{Casing, Language, Place, Writer};
 
 use super::{Answered, Call, HEADER, Piece, Source, literal, named};
 use crate::carrier::Carrier;
-use crate::operation::Refusal;
+use crate::operation::{Held, Refusal};
 
 /// What `client.rs` holds before its operations: the request, the answer,
 /// the transport, the error and the client.
@@ -20,6 +20,9 @@ const REQUEST: &str = r"/// A request, as a transport sends it.
 pub struct Request {
     /// Its method, in upper case.
     pub method: &'static str,
+    /// The media type it accepts in its answer, which the transport sends
+    /// as `accept`.
+    pub accept: &'static str,
     /// Its path and its query, which the transport joins to the service's
     /// address.
     pub target: String,
@@ -38,6 +41,8 @@ const OPENING: &str = r#"/// An answer, as a transport received it.
 pub struct Answer {
     /// Its status.
     pub status: u16,
+    /// Each of its headers, by its name in lower case.
+    pub headers: Vec<(String, String)>,
     /// Its body.
     pub body: Vec<u8>,
 }
@@ -48,7 +53,7 @@ pub trait Transport {
     /// Why a request was not sent, or its answer not received.
     type Error;
 
-    /// Sends `request`, with `accept: application/json`, with
+    /// Sends `request`, with `accept` as it says, with
     /// `content-type: application/json` where it has a body, and with the
     /// header of its credential where it holds one, and answers what the
     /// service answered.
@@ -99,10 +104,67 @@ const JSON_SAID: &str =
 /// What the error says of a refusal.
 const REFUSED_SAID: &str = r#"            Self::Refused(refusal, _) => write!(f, "the service refused the request: {}", refusal.code()),"#;
 
+/// What a client of an operation that answers with a file in memory
+/// writes: the file.
+const DOWNLOAD: &str = r"/// A file the service answered with, held in memory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Download {
+    /// Its name, as its `content-disposition` gives it, where it does.
+    pub name: Option<String>,
+    /// Its content type, where the answer says it.
+    pub content_type: Option<String>,
+    /// Its bytes.
+    pub bytes: Vec<u8>,
+}";
+
+/// What a client of an operation that streams its answer or answers with
+/// a file writes: how it reads a header and the name of a file.
+const HEADERS: &str = r#"/// The value of the header `name` among `headers`, where one is there.
+fn header_(headers: &[(String, String)], name: &str) -> Option<String> {
+    headers
+        .iter()
+        .find(|(each, _)| each.eq_ignore_ascii_case(name))
+        .map(|(_, value)| value.clone())
+}
+
+/// The name of a file, as the header `content-disposition` among `headers`
+/// gives it: `filename*`, in UTF-8 and escaped as RFC 8187 writes it,
+/// before `filename`.
+fn file_name_(headers: &[(String, String)]) -> Option<String> {
+    let disposition = header_(headers, "content-disposition")?;
+    let parameter = |key: &str| {
+        disposition.split(';').find_map(|part| {
+            let (name, value) = part.split_once('=')?;
+            name.trim().eq_ignore_ascii_case(key).then(|| value.trim().to_owned())
+        })
+    };
+    let escaped = parameter("filename*").and_then(|value| {
+        let (charset, escaped) = value.split_once("''")?;
+        charset.eq_ignore_ascii_case("utf-8").then(|| unescaped_(escaped))?
+    });
+    escaped.or_else(|| parameter("filename").map(|value| value.trim_matches('"').to_owned()))
+}
+
+/// `escaped`, each `%` and two hex digits in it the byte they write, read
+/// as UTF-8, where it is.
+fn unescaped_(escaped: &str) -> Option<String> {
+    let mut bytes = Vec::new();
+    let mut rest = escaped.bytes();
+    while let Some(byte) = rest.next() {
+        if byte == b'%' {
+            let high = char::from(rest.next()?).to_digit(16)?;
+            let low = char::from(rest.next()?).to_digit(16)?;
+            bytes.push(u8::try_from(high * 16 + low).ok()?);
+        } else {
+            bytes.push(byte);
+        }
+    }
+    String::from_utf8(bytes).ok()
+}"#;
+
 /// What a client of an operation that streams its answer writes: the
-/// answer it hands over unread, the transport that streams one, and a
-/// stream of events.
-const STREAMS: &str = r"/// An answer whose body the transport hands over unread, as it streams it.
+/// answer it hands over unread, and the transport that streams one.
+const STREAMS: &str = r#"/// An answer whose body the transport hands over unread, as it streams it.
 #[derive(Debug)]
 pub struct Opened<S> {
     /// Its status, a success.
@@ -113,12 +175,25 @@ pub struct Opened<S> {
     pub body: S,
 }
 
+impl<S> Opened<S> {
+    /// Its content type, where the answer says it.
+    pub fn content_type(&self) -> Option<String> {
+        header_(&self.headers, "content-type")
+    }
+
+    /// The name of the file its body is, as its `content-disposition`
+    /// gives it, where it does.
+    pub fn file_name(&self) -> Option<String> {
+        file_name_(&self.headers)
+    }
+}
+
 /// What a transport that streams answers with: the answer of a success,
 /// its body unread, or any other read whole.
 pub type Opening<S> = Result<Opened<S>, Answer>;
 
 /// A transport that also hands over the body of an answer unread, for an
-/// operation that streams it: it asks for `text/event-stream`.
+/// operation that streams it.
 pub trait Streams: Transport {
     /// The body of an answer, as the transport streams it.
     type Stream;
@@ -129,9 +204,11 @@ pub trait Streams: Transport {
         &self,
         request: Request,
     ) -> impl ::std::future::Future<Output = Result<Opening<Self::Stream>, Self::Error>> + Send;
-}
+}"#;
 
-/// A stream of server-sent events, each one's data JSON of `E`, which
+/// What a client of an operation that answers with a stream of events
+/// writes: the stream.
+const EVENTS: &str = r"/// A stream of server-sent events, each one's data JSON of `E`, which
 /// `serde_json` reads, handed over unread: how heartbeats and resuming are
 /// read is the caller's own.
 #[derive(Debug)]
@@ -487,10 +564,18 @@ pub(super) fn files(
     let queried = calls.iter().any(Call::queried);
     let sent = calls.iter().any(|call| call.operation.body.is_some());
     let (streamed, read): (Vec<&Call<'_>>, Vec<&Call<'_>>) =
-        calls.iter().partition(|call| call.events().is_some());
+        calls.iter().partition(|call| call.streamed());
     if !streamed.is_empty() {
         client.blank();
         client.line(STREAMS);
+    }
+    if calls.iter().any(|call| call.events().is_some()) {
+        client.blank();
+        client.line(EVENTS);
+    }
+    if calls.iter().any(|call| call.file() == Some(Held::Memory)) {
+        client.blank();
+        client.line(DOWNLOAD);
     }
     for (bound, calls) in [("Transport", read), ("Streams", streamed)] {
         if calls.is_empty() {
@@ -522,6 +607,13 @@ pub(super) fn files(
         refusals(&mut client, refused);
         client.blank();
         client.line(REFUSED);
+    }
+    if calls
+        .iter()
+        .any(|call| call.streamed() || call.file().is_some())
+    {
+        client.blank();
+        client.line(HEADERS);
     }
     if encoded {
         client.blank();
@@ -694,7 +786,7 @@ fn answers(writer: &mut Writer, call: &Call<'_>) {
 fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
     let operation = call.operation;
     let single = call.single();
-    let errors = if call.events().is_some() {
+    let errors = if call.events().is_some() || call.file().is_some() {
         ERRORS_OF_A_STREAM
     } else if single.is_some() {
         ERRORS
@@ -722,6 +814,8 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
     parameters.extend(call.optional.iter().map(|name| typed(name, "Option<&str>")));
     let answer = match (call.events(), single) {
         (Some((_, event)), _) => format!("Events<T::Stream, super::types::{event}>"),
+        _ if call.file() == Some(Held::Stream) => "Opened<T::Stream>".to_owned(),
+        _ if call.file() == Some(Held::Memory) => "Download".to_owned(),
         (None, Some(single)) => single.answer.as_ref().map_or_else(
             || "()".to_owned(),
             |(_, answer)| format!("super::types::{answer}"),
@@ -777,6 +871,10 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
         "method: {},",
         literal(Language::Rust, operation.method.as_str())
     ));
+    writer.line(&format!(
+        "accept: {},",
+        literal(Language::Rust, call.accept())
+    ));
     writer.line("target: target_,");
     writer.line(&format!("body: {body},"));
     if let Some(credential) = credential {
@@ -788,19 +886,34 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
     } else {
         "0"
     };
-    if call.events().is_some() {
+    if call.streamed() {
         writer.line(&format!(
             "let opened_ = self.{transport}.open(request_).await.map_err(Error::Transport)?;"
         ));
         writer.open("match opened_ {");
-        writer.line("Ok(opened) => Ok(Events { opened, event: ::std::marker::PhantomData }),");
+        writer.line(if call.events().is_some() {
+            "Ok(opened) => Ok(Events { opened, event: ::std::marker::PhantomData }),"
+        } else {
+            "Ok(opened) => Ok(opened),"
+        });
         writer.line(&format!("Err(answer_) => Err({}),", failed(call)));
         writer.close("}");
     } else {
         writer.line(&format!(
             "let answer_ = self.{transport}.send(request_).await.map_err(Error::Transport)?;"
         ));
-        returned(writer, call);
+        if call.file().is_some() {
+            writer.open("if !(200..300).contains(&answer_.status) {");
+            writer.line(&format!("return Err({});", failed(call)));
+            writer.close("}");
+            writer.open("Ok(Download {");
+            writer.line("name: file_name_(&answer_.headers),");
+            writer.line("content_type: header_(&answer_.headers, \"content-type\"),");
+            writer.line("bytes: answer_.body,");
+            writer.close("})");
+        } else {
+            returned(writer, call);
+        }
     }
     writer.close("}");
 }

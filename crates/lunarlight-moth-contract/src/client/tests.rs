@@ -144,7 +144,7 @@ fn rust_sends_each_operation_through_the_caller_s_transport() {
         "::serde::Serialize::serialize(body, FiniteBody).map_err(Error::Json)?;\n        let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;"
     ));
     assert!(client.contains("struct FiniteBody;"));
-    assert!(client.contains("            method: \"POST\",\n            target: target_,\n            body: Some(body_),\n"));
+    assert!(client.contains("            method: \"POST\",\n            accept: \"application/json\",\n            target: target_,\n            body: Some(body_),\n"));
     assert!(client.contains(
         "    pub async fn forget_note(&self, id: &str) -> Result<(), Error<T::Error>> {"
     ));

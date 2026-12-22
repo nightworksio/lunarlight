@@ -263,3 +263,20 @@ fn a_stream_of_events_is_its_operation_s_one_success() {
         [(200, Some("Note"), Form::Json), (202, None, Form::Json)]
     );
 }
+
+#[test]
+fn a_file_is_its_operation_s_one_success_held_as_the_contract_chooses() {
+    let export = Operation::get("export note", "/notes/{id}/export");
+    let held = export
+        .clone()
+        .answers::<Note>(200)
+        .answers_file(200, Held::Memory);
+    assert_eq!(succeeded(&held), [(200, None, Form::File(Held::Memory))]);
+    let streamed = held.answers_file(206, Held::Stream);
+    assert_eq!(
+        succeeded(&streamed),
+        [(206, None, Form::File(Held::Stream))]
+    );
+    let after = streamed.answers::<Note>(200);
+    assert_eq!(succeeded(&after), [(200, Some("Note"), Form::Json)]);
+}

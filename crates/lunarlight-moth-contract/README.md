@@ -54,6 +54,11 @@ data JSON of a type, with `Operation::streams`. Each client hands the
 stream over unread, typed by its events: heartbeats and resuming are
 read by the caller's own code.
 
+An operation may answer with a file, with `Operation::answers_file`,
+held in memory or streamed as the contract chooses. A client answers a
+file in memory as a `Download`, its bytes with its name and its content
+type, and hands a streamed one over unread, as a stream of events.
+
 ## What is here
 
 - `Contract`: the operations, and every type they name read as one

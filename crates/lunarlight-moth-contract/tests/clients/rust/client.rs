@@ -7,6 +7,9 @@
 pub struct Request {
     /// Its method, in upper case.
     pub method: &'static str,
+    /// The media type it accepts in its answer, which the transport sends
+    /// as `accept`.
+    pub accept: &'static str,
     /// Its path and its query, which the transport joins to the service's
     /// address.
     pub target: String,
@@ -22,6 +25,8 @@ pub struct Request {
 pub struct Answer {
     /// Its status.
     pub status: u16,
+    /// Each of its headers, by its name in lower case.
+    pub headers: Vec<(String, String)>,
     /// Its body.
     pub body: Vec<u8>,
 }
@@ -32,7 +37,7 @@ pub trait Transport {
     /// Why a request was not sent, or its answer not received.
     type Error;
 
-    /// Sends `request`, with `accept: application/json`, with
+    /// Sends `request`, with `accept` as it says, with
     /// `content-type: application/json` where it has a body, and with the
     /// header of its credential where it holds one, and answers what the
     /// service answered.
@@ -114,12 +119,25 @@ pub struct Opened<S> {
     pub body: S,
 }
 
+impl<S> Opened<S> {
+    /// Its content type, where the answer says it.
+    pub fn content_type(&self) -> Option<String> {
+        header_(&self.headers, "content-type")
+    }
+
+    /// The name of the file its body is, as its `content-disposition`
+    /// gives it, where it does.
+    pub fn file_name(&self) -> Option<String> {
+        file_name_(&self.headers)
+    }
+}
+
 /// What a transport that streams answers with: the answer of a success,
 /// its body unread, or any other read whole.
 pub type Opening<S> = Result<Opened<S>, Answer>;
 
 /// A transport that also hands over the body of an answer unread, for an
-/// operation that streams it: it asks for `text/event-stream`.
+/// operation that streams it.
 pub trait Streams: Transport {
     /// The body of an answer, as the transport streams it.
     type Stream;
@@ -142,6 +160,17 @@ pub struct Events<S, E> {
     event: ::std::marker::PhantomData<fn() -> E>,
 }
 
+/// A file the service answered with, held in memory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Download {
+    /// Its name, as its `content-disposition` gives it, where it does.
+    pub name: Option<String>,
+    /// Its content type, where the answer says it.
+    pub content_type: Option<String>,
+    /// Its bytes.
+    pub bytes: Vec<u8>,
+}
+
 impl<T: Transport> Client<T> {
     /// # Errors
     ///
@@ -153,6 +182,7 @@ impl<T: Transport> Client<T> {
         query_(&mut target_, &[("version", version.as_slice())]);
         let request_ = Request {
             method: "GET",
+            accept: "application/json",
             target: target_,
             body: None,
             credential: self.credential.clone(),
@@ -175,6 +205,7 @@ impl<T: Transport> Client<T> {
         let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;
         let request_ = Request {
             method: "POST",
+            accept: "application/json",
             target: target_,
             body: Some(body_),
             credential: self.credential.clone(),
@@ -195,6 +226,7 @@ impl<T: Transport> Client<T> {
         target_.push_str(&encoded_(id));
         let request_ = Request {
             method: "DELETE",
+            accept: "application/json",
             target: target_,
             body: None,
             credential: None,
@@ -218,6 +250,7 @@ impl<T: Transport> Client<T> {
         let body_ = ::serde_json::to_vec(body).map_err(Error::Json)?;
         let request_ = Request {
             method: "PUT",
+            accept: "application/json",
             target: target_,
             body: Some(body_),
             credential: self.credential.clone(),
@@ -238,6 +271,7 @@ impl<T: Transport> Client<T> {
         target_.push_str(&encoded_(name));
         let request_ = Request {
             method: "GET",
+            accept: "application/json",
             target: target_,
             body: None,
             credential: self.credential.clone(),
@@ -259,6 +293,7 @@ impl<T: Transport> Client<T> {
         target_.push_str("/archive");
         let request_ = Request {
             method: "POST",
+            accept: "application/json",
             target: target_,
             body: None,
             credential: self.credential.clone(),
@@ -281,6 +316,7 @@ impl<T: Transport> Client<T> {
         query_(&mut target_, &[("tag", tag), ("not", not)]);
         let request_ = Request {
             method: "GET",
+            accept: "application/json",
             target: target_,
             body: None,
             credential: self.credential.clone(),
@@ -290,6 +326,32 @@ impl<T: Transport> Client<T> {
             return Err(Error::Status(answer_));
         }
         ::serde_json::from_slice(&answer_.body).map_err(Error::Json)
+    }
+
+    /// # Errors
+    ///
+    /// [`Error`] where the request was not sent, or the service did not answer with a success.
+    pub async fn export_note(&self, id: &str) -> Result<Download, Error<T::Error>> {
+        let mut target_ = String::new();
+        target_.push_str("/notes/");
+        target_.push_str(&encoded_(id));
+        target_.push_str("/export");
+        let request_ = Request {
+            method: "GET",
+            accept: "*/*",
+            target: target_,
+            body: None,
+            credential: self.credential.clone(),
+        };
+        let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
+        if !(200..300).contains(&answer_.status) {
+            return Err(Error::Status(answer_));
+        }
+        Ok(Download {
+            name: file_name_(&answer_.headers),
+            content_type: header_(&answer_.headers, "content-type"),
+            bytes: answer_.body,
+        })
     }
 }
 
@@ -304,6 +366,7 @@ impl<T: Streams> Client<T> {
         target_.push_str("/events");
         let request_ = Request {
             method: "GET",
+            accept: "text/event-stream",
             target: target_,
             body: None,
             credential: self.credential.clone(),
@@ -312,6 +375,28 @@ impl<T: Streams> Client<T> {
         match opened_ {
             Ok(opened) => Ok(Events { opened, event: ::std::marker::PhantomData }),
             Err(answer_) => Err(refused_(answer_, &[Refusal::NoteGone])),
+        }
+    }
+
+    /// # Errors
+    ///
+    /// [`Error`] where the request was not sent, or the service did not answer with a success.
+    pub async fn download_note(&self, id: &str) -> Result<Opened<T::Stream>, Error<T::Error>> {
+        let mut target_ = String::new();
+        target_.push_str("/notes/");
+        target_.push_str(&encoded_(id));
+        target_.push_str("/download");
+        let request_ = Request {
+            method: "GET",
+            accept: "*/*",
+            target: target_,
+            body: None,
+            credential: self.credential.clone(),
+        };
+        let opened_ = self.transport.open(request_).await.map_err(Error::Transport)?;
+        match opened_ {
+            Ok(opened) => Ok(opened),
+            Err(answer_) => Err(Error::Status(answer_)),
         }
     }
 }
@@ -366,6 +451,49 @@ fn refused_<E>(answer: Answer, named: &[Refusal]) -> Error<E> {
         Some(refusal) => Error::Refused(*refusal, answer),
         None => Error::Status(answer),
     }
+}
+
+/// The value of the header `name` among `headers`, where one is there.
+fn header_(headers: &[(String, String)], name: &str) -> Option<String> {
+    headers
+        .iter()
+        .find(|(each, _)| each.eq_ignore_ascii_case(name))
+        .map(|(_, value)| value.clone())
+}
+
+/// The name of a file, as the header `content-disposition` among `headers`
+/// gives it: `filename*`, in UTF-8 and escaped as RFC 8187 writes it,
+/// before `filename`.
+fn file_name_(headers: &[(String, String)]) -> Option<String> {
+    let disposition = header_(headers, "content-disposition")?;
+    let parameter = |key: &str| {
+        disposition.split(';').find_map(|part| {
+            let (name, value) = part.split_once('=')?;
+            name.trim().eq_ignore_ascii_case(key).then(|| value.trim().to_owned())
+        })
+    };
+    let escaped = parameter("filename*").and_then(|value| {
+        let (charset, escaped) = value.split_once("''")?;
+        charset.eq_ignore_ascii_case("utf-8").then(|| unescaped_(escaped))?
+    });
+    escaped.or_else(|| parameter("filename").map(|value| value.trim_matches('"').to_owned()))
+}
+
+/// `escaped`, each `%` and two hex digits in it the byte they write, read
+/// as UTF-8, where it is.
+fn unescaped_(escaped: &str) -> Option<String> {
+    let mut bytes = Vec::new();
+    let mut rest = escaped.bytes();
+    while let Some(byte) = rest.next() {
+        if byte == b'%' {
+            let high = char::from(rest.next()?).to_digit(16)?;
+            let low = char::from(rest.next()?).to_digit(16)?;
+            bytes.push(u8::try_from(high * 16 + low).ok()?);
+        } else {
+            bytes.push(byte);
+        }
+    }
+    String::from_utf8(bytes).ok()
 }
 
 /// `value` as a path's segment or a query's value holds it as itself:

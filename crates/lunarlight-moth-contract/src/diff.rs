@@ -71,8 +71,8 @@ pub enum Change {
     AnswerRemoved,
     /// An operation answers with a body of another type.
     AnswerRetyped,
-    /// An operation answers with its body in another form: JSON read
-    /// whole, or a stream of events.
+    /// An operation answers in another form: JSON read whole, a stream of
+    /// events, or a file held in memory or streamed.
     FormChanged,
     /// An operation of one success answers another status on it.
     StatusChanged,
@@ -435,18 +435,14 @@ fn on(operation: &Operation, status: u16) -> Option<&Success> {
 /// A client reads a body in the form it was written for, so one answered
 /// in another breaks it.
 fn answered(at: String, was: &Success, now: &Success, push: &mut impl FnMut(String, Change, bool)) {
+    if was.form != now.form {
+        push(at.clone(), Change::FormChanged, true);
+    }
     match (was.answer(), now.answer()) {
         (None, Some(_)) => push(at, Change::AnswerAdded, false),
         (Some(_), None) => push(at, Change::AnswerRemoved, true),
-        (Some(one), Some(other)) => {
-            if was.form != now.form {
-                push(at.clone(), Change::FormChanged, true);
-            }
-            if one != other {
-                push(at, Change::AnswerRetyped, true);
-            }
-        }
-        (None, None) => {}
+        (Some(one), Some(other)) if one != other => push(at, Change::AnswerRetyped, true),
+        _ => {}
     }
 }
 

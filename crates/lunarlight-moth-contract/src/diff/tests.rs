@@ -1,5 +1,6 @@
 use super::*;
 use crate::carrier::Carrier;
+use crate::operation::Held;
 use crate::testing::{NewNote, Note, Shape, notes};
 use crate::typed::Typed;
 
@@ -604,4 +605,19 @@ fn an_answer_in_another_form_breaks_a_client() {
         )),
         "{found:?}"
     );
+}
+
+#[test]
+fn a_file_held_otherwise_or_where_nothing_was_breaks_a_client() {
+    let export = || Operation::get("export note", "/notes/{id}/export");
+    let held = contract([export().answers_file(200, Held::Memory)]);
+    let streamed = contract([export().answers_file(200, Held::Stream)]);
+    let nothing = contract([export().answers_nothing(200)]);
+    let at = "GET /notes/{id}/export answer".to_owned();
+    assert_eq!(
+        changes(&held, &streamed),
+        [(at.clone(), "form_changed", true)]
+    );
+    assert_eq!(changes(&nothing, &held), [(at, "form_changed", true)]);
+    assert_eq!(changes(&held, &held.clone()), []);
 }

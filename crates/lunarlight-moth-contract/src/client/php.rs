@@ -7,7 +7,7 @@ use lunarlight_schema::Model;
 
 use super::{Call, HEADER, Piece, Source, literal, named};
 use crate::carrier::Carrier;
-use crate::operation::Refusal;
+use crate::operation::{Held, Refusal};
 
 mod streamed;
 
@@ -16,13 +16,14 @@ const TRANSPORT: &str = r"/** What sends a request to the service and receives i
 interface Transport
 {
     /**
-     * Sends a request to the service, and answers its status and its body.
+     * Sends a request to the service, and answers its status, its body
+     * and its headers, each by its name in lower case.
      *
      * @param string $method The method, in upper case.
      * @param string $target The path and the query, which the transport joins to the service's address.
      * @param array<string, string> $headers
      * @param string|null $body JSON, where the request has a body.
-     * @return array{int, string}
+     * @return array{int, string, array<string, string>}
      */
     public function send(string $method, string $target, array $headers, ?string $body): array;
 }";
@@ -651,16 +652,29 @@ pub(super) fn files(
         refusals(&mut refusal, refused);
         files.push(("Refusal.php", refusal));
     }
+    let mut written = Vec::new();
     if calls.iter().any(|call| call.events().is_some()) {
-        for (path, text) in [
-            ("Events.php", streamed::EVENTS),
+        written.push(("Events.php", streamed::EVENTS));
+    }
+    if calls.iter().any(Call::streamed) {
+        written.extend([
             ("Opened.php", streamed::OPENED),
             ("Streams.php", streamed::STREAMS),
-        ] {
-            let mut file = head();
-            file.line(text);
-            files.push((path, file));
-        }
+        ]);
+    }
+    if calls.iter().any(|call| call.file() == Some(Held::Memory)) {
+        written.push(("Download.php", streamed::DOWNLOAD));
+    }
+    if calls
+        .iter()
+        .any(|call| call.file().is_some() || call.streamed())
+    {
+        written.push(("Headers.php", streamed::HEADERS));
+    }
+    for (path, text) in written {
+        let mut file = head();
+        file.line(text);
+        files.push((path, file));
     }
     files
         .into_iter()
@@ -813,6 +827,8 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
     parameters.extend(call.optional.iter().map(|name| typed(name, false)));
     let answer = match single {
         _ if call.events().is_some() => "Events".to_owned(),
+        _ if call.file() == Some(Held::Stream) => "Opened".to_owned(),
+        _ if call.file() == Some(Held::Memory) => "Download".to_owned(),
         Some(single) => single
             .answer
             .as_ref()
@@ -841,11 +857,7 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
         target.push(format!("Json::query([{}])", pairs.join(", ")));
     }
     writer.line(&format!("$_target = {};", target.join(" . ")));
-    let accept = if call.events().is_some() {
-        "'accept' => 'text/event-stream'"
-    } else {
-        "'accept' => 'application/json'"
-    };
+    let accept = format!("'accept' => {}", literal(Language::Php, call.accept()));
     let (headers, body) = match &operation.body {
         Some(body) => {
             writer.line(&format!(
@@ -865,35 +877,12 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
         headers
     };
     let method = literal(Language::Php, operation.method.as_str());
-    if let Some((name, _)) = call.events() {
-        writer.open("if (!$this->transport instanceof Streams) {");
-        writer.line("throw new \\LogicException('the transport does not stream an answer');");
-        writer.close("}");
-        writer.line(&format!(
-            "[$_status, $_headers, $_body] = $this->transport->open({method}, $_target, {headers}, {body});"
-        ));
-        writer.open("if ($_status < 200 || $_status > 299) {");
-        writer.line("$_answer = is_string($_body) ? $_body : '';");
-        writer.line(&failed(call));
-        writer.close("}");
-        writer.open(
-            "return new Events(new Opened($_status, $_headers, $_body), static function (string $_data) use ($_status) {",
-        );
-        let class = class(name);
-        writer.line(&format!(
-            "$_read = Json::read({}, $_data);",
-            literal(Language::Php, &class)
-        ));
-        let each: Vec<String> = class
-            .split('|')
-            .map(|class| format!("$_read instanceof {class}"))
-            .collect();
-        writer.open(&format!("if (!({})) {{", each.join(" || ")));
-        writer.line("throw new ClientError($_status, $_data, 'the event is not of its type');");
-        writer.close("}");
-        writer.line("return $_read;");
-        writer.close("});");
-        writer.close("}");
+    let sent = streamed::Sent {
+        method: &method,
+        headers: &headers,
+        body,
+    };
+    if streamed::written(writer, call, &sent, &class) {
         return;
     }
     writer.line(&format!(

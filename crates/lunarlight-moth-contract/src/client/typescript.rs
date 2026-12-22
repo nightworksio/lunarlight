@@ -7,7 +7,7 @@ use lunarlight_schema::{Constant, Model, Rest, Shape, Struct, Type};
 
 use super::{Call, HEADER, Piece, Source, literal, named};
 use crate::carrier::Carrier;
-use crate::operation::Refusal;
+use crate::operation::{Held, Refusal};
 
 /// What `client.ts` holds before its operations: the shape of `fetch` and
 /// the error.
@@ -127,19 +127,36 @@ fn opening(writer: &mut Writer, carrier: Option<&Carrier>, refused: &[&Refusal])
     writer.close("}");
 }
 
-/// What a client of an operation that streams its answer writes: the
-/// answer it hands over unread, a stream of events, and how one is made.
+/// What a client of an operation that hands its answer over unread
+/// writes: the answer, and how one is made.
 const STREAMED: &str = r#"/** An answer whose body is handed over unread, as `fetch` streams it. */
 export interface Opened {
   /** Its status, a success. */
   readonly status: number;
   /** Its headers. */
   readonly headers: Headers;
+  /** Its content type, where the answer says it. */
+  readonly contentType: string | undefined;
+  /** The name of the file its body is, as its `content-disposition` gives it, where it does. */
+  readonly fileName: string | undefined;
   /** Its body, as `fetch` streams it. */
   readonly body: ReadableStream<Uint8Array> | null;
 }
 
-/**
+/** The answer `answer`, its body unread. */
+function _opened(answer: Response): Opened {
+  return {
+    status: answer.status,
+    headers: answer.headers,
+    contentType: answer.headers.get("content-type") ?? undefined,
+    fileName: _fileName(answer.headers),
+    body: answer.body,
+  };
+}"#;
+
+/// What a client of an operation that answers with a stream of events
+/// writes: the stream, and how one is made.
+const EVENTS: &str = r#"/**
  * A stream of server-sent events, each one's data JSON of `E`, handed over
  * unread: how heartbeats and resuming are read is the caller's own.
  */
@@ -153,7 +170,7 @@ export interface Events<E> {
 /** The stream of events of `answer`, each one's data of the type `name`. */
 function _events<E>(answer: Response, name: string): Events<E> {
   return {
-    opened: { status: answer.status, headers: answer.headers, body: answer.body },
+    opened: _opened(answer),
     read(data: string): E {
       let value: unknown;
       try {
@@ -167,6 +184,60 @@ function _events<E>(answer: Response, name: string): Events<E> {
       return value as E;
     },
   };
+}"#;
+
+/// What a client of an operation that answers with a file in memory
+/// writes: the file, and how one is read.
+const DOWNLOAD: &str = r#"/** A file the service answered with, held in memory. */
+export interface Download {
+  /** Its name, as its `content-disposition` gives it, where it does. */
+  readonly name: string | undefined;
+  /** Its content type, where the answer says it. */
+  readonly contentType: string | undefined;
+  /** Its bytes. */
+  readonly bytes: Uint8Array;
+}
+
+/** The file of `answer`, read whole. */
+async function _download(answer: Response): Promise<Download> {
+  return {
+    name: _fileName(answer.headers),
+    contentType: answer.headers.get("content-type") ?? undefined,
+    bytes: new Uint8Array(await answer.arrayBuffer()),
+  };
+}"#;
+
+/// What a client of an operation that answers with a file, or hands its
+/// answer over unread, writes: how it reads the name of a file.
+const FILE_NAME: &str = r#"/**
+ * The name of a file, as the header `content-disposition` among `headers`
+ * gives it: `filename*`, in UTF-8 and escaped as RFC 8187 writes it, before
+ * `filename`.
+ */
+function _fileName(headers: Headers): string | undefined {
+  const disposition = headers.get("content-disposition");
+  if (disposition === null) {
+    return undefined;
+  }
+  const parameter = (key: string): string | undefined => {
+    for (const part of disposition.split(";")) {
+      const at = part.indexOf("=");
+      if (at !== -1 && part.slice(0, at).trim().toLowerCase() === key) {
+        return part.slice(at + 1).trim();
+      }
+    }
+    return undefined;
+  };
+  const extended = parameter("filename*");
+  const at = extended?.indexOf("''") ?? -1;
+  if (extended !== undefined && at !== -1 && extended.slice(0, at).toLowerCase() === "utf-8") {
+    try {
+      return decodeURIComponent(extended.slice(at + 2));
+    } catch {
+      // An escape that is not UTF-8 leaves the plain name to say it.
+    }
+  }
+  return parameter("filename")?.replace(/^"+|"+$/g, "");
 }"#;
 
 /// What the function of `call` throws where the service does not answer
@@ -523,9 +594,24 @@ pub(super) fn files(
         client.blank();
         client.line(&said(CHECKS));
     }
-    if calls.iter().any(|call| call.events().is_some()) {
+    if calls.iter().any(Call::streamed) {
         client.blank();
         client.line(STREAMED);
+    }
+    if calls.iter().any(|call| call.events().is_some()) {
+        client.blank();
+        client.line(EVENTS);
+    }
+    if calls.iter().any(|call| call.file() == Some(Held::Memory)) {
+        client.blank();
+        client.line(DOWNLOAD);
+    }
+    if calls
+        .iter()
+        .any(|call| call.file().is_some() || call.streamed())
+    {
+        client.blank();
+        client.line(FILE_NAME);
     }
     let mut files = vec![Source {
         path: "client.ts".to_owned(),
@@ -611,11 +697,8 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
         "method: {},",
         literal(Language::TypeScript, operation.method.as_str())
     ));
-    let mut headers = vec![if call.events().is_some() {
-        r#"accept: "text/event-stream""#
-    } else {
-        r#"accept: "application/json""#
-    }];
+    let accept = format!("accept: {}", literal(Language::TypeScript, call.accept()));
+    let mut headers = vec![accept.as_str()];
     if operation.body.is_some() {
         headers.push(r#""content-type": "application/json""#);
     }
@@ -639,6 +722,11 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
 fn answer_type(call: &Call<'_>) -> String {
     if let Some((_, event)) = call.events() {
         return format!("Events<_types.{event}>");
+    }
+    match call.file() {
+        Some(Held::Memory) => return "Download".to_owned(),
+        Some(Held::Stream) => return "Opened".to_owned(),
+        None => {}
     }
     if let Some(single) = call.single() {
         return single.answer.as_ref().map_or_else(
@@ -667,6 +755,17 @@ fn returned(writer: &mut Writer, call: &Call<'_>) {
             literal(Language::TypeScript, name)
         ));
         return;
+    }
+    match call.file() {
+        Some(Held::Memory) => {
+            writer.line("return await _download(_answer);");
+            return;
+        }
+        Some(Held::Stream) => {
+            writer.line("return _opened(_answer);");
+            return;
+        }
+        None => {}
     }
     let read = |name: &str, written: &str| {
         format!(

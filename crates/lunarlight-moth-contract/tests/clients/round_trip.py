@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, sys.argv[1])
 
-from contract import Client, ClientError, Events, Refusal, types  # noqa: E402
+from contract import Client, ClientError, Download, Events, Refusal, types  # noqa: E402
 
 
 class Fake:
@@ -18,11 +18,12 @@ class Fake:
 
     def send(self, method, target, headers, body):
         self.sent.append((method, target, headers, body))
-        return self.answers.pop(0)
+        answer = self.answers.pop(0)
+        return answer if len(answer) == 3 else (*answer, {})
 
     def open(self, method, target, headers, body):
-        status, answer = self.send(method, target, headers, body)
-        return status, {"content-type": "text/event-stream"}, answer
+        status, answer, answered = self.send(method, target, headers, body)
+        return status, answered or {"content-type": "text/event-stream"}, answer
 
 
 NOTE = {
@@ -171,5 +172,39 @@ for status, refusal in ((410, Refusal.NOTE_GONE), (404, None)):
         assert (error.status, error.refusal) == (status, refusal), (error.status, error.refusal)
     else:
         raise AssertionError(f"an answer of {status} was taken")
+
+DISPOSITION = "attachment; filename=\"plain.txt\"; filename*=UTF-8''n%C3%B6te.txt"
+filing = Fake(
+    [
+        (200, b"a note", {"Content-Type": "text/plain", "content-disposition": DISPOSITION}),
+        (200, b"a stream", {"content-type": "text/plain", "content-disposition": "attachment; filename=\"plain.txt\""}),
+        (404, b""),
+    ]
+)
+filed = Client(filing, "s3cret")
+download = filed.export_note("n")
+assert download == Download("n\u00f6te.txt", "text/plain", b"a note"), download
+assert filing.sent[0][2]["accept"] == "*/*", filing.sent[0]
+opened = filed.download_note("n")
+assert (opened.file_name, opened.content_type, opened.body) == ("plain.txt", "text/plain", b"a stream"), opened
+try:
+    filed.export_note("n")
+except ClientError as error:
+    assert error.status == 404, error.status
+else:
+    raise AssertionError("an answer of 404 was taken")
+
+# The name of a file is the one `filename*` gives in UTF-8, and the one
+# `filename` gives where that is in another charset or is not escaped as one.
+for disposition, name in (
+    ("attachment; filename*=latin-1''x.txt; filename=bare.txt", "bare.txt"),
+    ("attachment; filename*=UTF-8''%FF.txt", None),
+    ("attachment; filename*=UTF-8''%F", None),
+    ("attachment; filename*=UTF-8''100%; filename=kept.txt", "kept.txt"),
+    (None, None),
+):
+    named = Fake([(200, b"a note", {} if disposition is None else {"Content-Disposition": disposition})])
+    read = Client(named, "s3cret").export_note("n").name
+    assert read == name, (disposition, read)
 
 print("it conforms")

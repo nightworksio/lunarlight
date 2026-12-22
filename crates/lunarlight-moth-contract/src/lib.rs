@@ -52,6 +52,11 @@
 //! stream over unread, typed by its events: heartbeats and resuming are
 //! read by the caller's own code.
 //!
+//! An operation may answer with a file, with [`Operation::answers_file`],
+//! held in memory or streamed as the contract chooses. A client answers a
+//! file in memory as a `Download`, its bytes with its name and its content
+//! type, and hands a streamed one over unread, as a stream of events.
+//!
 //! # What is here
 //!
 //! - [`Contract`]: the operations, and every type they name read as one
@@ -164,5 +169,5 @@ pub use lunarlight_codegen::Language;
 /// How a type changed, as `lunarlight-schema` compares two: what a
 /// [`Change::Type`] holds.
 pub use lunarlight_schema::What;
-pub use operation::{Form, Method, Operation, Query, Refusal, Success};
+pub use operation::{Form, Held, Method, Operation, Query, Refusal, Success};
 pub use typed::{Described, Typed, Types};

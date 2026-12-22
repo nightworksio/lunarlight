@@ -13,8 +13,9 @@
 //!   its `parameters`, those of its path and of its query, each a string,
 //!   its `requestBody` of `application/json`, and its `responses`: each
 //!   status it answers on success, with a body of `application/json`, a
-//!   stream of `text/event-stream` whose schema is each event's data, or
-//!   none, each status of a problem it names, whose member `code` is one
+//!   stream of `text/event-stream` whose schema is each event's data, a
+//!   file of `application/octet-stream`, `x-streamed` where a client
+//!   streams it, or none, each status of a problem it names, whose member `code` is one
 //!   of theirs, and `default`, an RFC 9457 problem of
 //!   `application/problem+json`, which Moth answers every error with;
 //! - `components.schemas`: each type under its name, its schema as it was
@@ -41,7 +42,7 @@ use crate::carrier::Carrier;
 use crate::contract::{Contract, DEFS};
 use crate::error::{Error, Kind};
 use crate::moved::{moved, tree};
-use crate::operation::{Form, Method, Operation, Query};
+use crate::operation::{Form, Held, Method, Operation, Query};
 use crate::typed::Types;
 
 /// The version of `OpenAPI` the document is written in.
@@ -61,6 +62,12 @@ const JSON: &str = "application/json";
 
 /// The media type of a stream of server-sent events.
 const EVENTS: &str = "text/event-stream";
+
+/// The media type of a file.
+const FILE: &str = "application/octet-stream";
+
+/// The extension of a file's media type that says a client streams it.
+const STREAMED: &str = "x-streamed";
 
 /// The name of the one scheme of security a document writes, the
 /// contract's credential.
@@ -239,8 +246,8 @@ impl Contract {
 struct Refs<'a> {
     body: Option<String>,
     /// Each status of success, and the place of the type answered on it,
-    /// in its media type.
-    successes: Vec<(String, Option<String>, &'static str)>,
+    /// in its form.
+    successes: Vec<(String, Option<String>, Form)>,
     /// Each status of a problem the operation names, and the codes of
     /// those it answers with on it.
     refused: Vec<(String, Vec<&'a str>)>,
@@ -263,14 +270,10 @@ fn refs(operation: &Operation) -> Refs<'_> {
             .successes
             .iter()
             .map(|success| {
-                let media = match success.form {
-                    Form::Json => JSON,
-                    Form::Events => EVENTS,
-                };
                 (
                     success.status.to_string(),
                     success.answer.as_deref().map(place),
-                    media,
+                    success.form,
                 )
             })
             .collect(),
@@ -330,13 +333,26 @@ fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs<'a>) -> New
     let mut responses: Vec<(&str, New<'a>)> = refs
         .successes
         .iter()
-        .map(|(status, answer, media)| {
-            let answer = match answer {
-                Some(answer) => New::Object(vec![
-                    ("description", New::String("The answer.")),
-                    ("content", content(media, schema(answer))),
-                ]),
-                None => New::Object(vec![("description", New::String("No content."))]),
+        .map(|(status, answer, form)| {
+            let answer = match (answer, form) {
+                (_, Form::File(held)) => {
+                    let mut media = Vec::new();
+                    if *held == Held::Stream {
+                        media.push((STREAMED, New::Bool(true)));
+                    }
+                    New::Object(vec![
+                        ("description", New::String("The file.")),
+                        ("content", New::Object(vec![(FILE, New::Object(media))])),
+                    ])
+                }
+                (Some(answer), form) => {
+                    let media = if *form == Form::Events { EVENTS } else { JSON };
+                    New::Object(vec![
+                        ("description", New::String("The answer.")),
+                        ("content", content(media, schema(answer))),
+                    ])
+                }
+                (None, _) => New::Object(vec![("description", New::String("No content."))]),
             };
             (status.as_str(), answer)
         })
@@ -521,7 +537,12 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
             .ok()
             .filter(|status| (200..=299).contains(status))
             .ok_or_else(|| unread(response))?;
-        let (answer, form) = if response.get("content".into()).is_some() {
+        let (answer, form) = if let Some(held) = file(response)? {
+            if several {
+                return Err(unread(response));
+            }
+            (None, Form::File(held))
+        } else if response.get("content".into()).is_some() {
             let base = if several {
                 format!("{name} answer {status}")
             } else {
@@ -647,6 +668,32 @@ fn list(parameter: Node<'_>) -> Result<bool, Error> {
         Ok(true)
     } else {
         Err(unread(parameter))
+    }
+}
+
+/// How a client holds the file `response` answers with, where its one
+/// media type is a file's: streamed where `x-streamed` is `true`, and in
+/// memory where nothing else is said of it. Any other content is read as
+/// a type's.
+fn file(response: Node<'_>) -> Result<Option<Held>, Error> {
+    let Some(content) = response.get("content".into()) else {
+        return Ok(None);
+    };
+    let members = object(content)?;
+    let [media] = members.as_slice() else {
+        return Ok(None);
+    };
+    if media.name() != FILE {
+        return Ok(None);
+    }
+    match object(*media)?.as_slice() {
+        [] => Ok(Some(Held::Memory)),
+        [streamed]
+            if streamed.name() == STREAMED && matches!(streamed.value(), Value::Bool(true)) =>
+        {
+            Ok(Some(Held::Stream))
+        }
+        _ => Err(unread(*media)),
     }
 }
 

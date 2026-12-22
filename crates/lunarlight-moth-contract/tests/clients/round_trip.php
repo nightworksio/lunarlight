@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 use Contract\Client;
 use Contract\ClientError;
+use Contract\Download;
 use Contract\Events;
 use Contract\Refusal;
 use Contract\Streams;
@@ -40,13 +41,14 @@ final class Fake implements Streams
     public function send(string $method, string $target, array $headers, ?string $body): array
     {
         $this->sent[] = [$method, $target, $headers, $body];
-        return array_shift($this->answers);
+        $answer = array_shift($this->answers);
+        return [$answer[0], $answer[1], $answer[2] ?? []];
     }
 
     public function open(string $method, string $target, array $headers, ?string $body): array
     {
-        [$status, $answer] = $this->send($method, $target, $headers, $body);
-        return [$status, ['content-type' => 'text/event-stream'], $answer];
+        [$status, $answer, $answered] = $this->send($method, $target, $headers, $body);
+        return [$status, $answered === [] ? ['content-type' => 'text/event-stream'] : $answered, $answer];
     }
 }
 
@@ -202,6 +204,38 @@ foreach ([[410, Refusal::NoteGone], [404, null]] as [$status, $refusal]) {
     } catch (ClientError $error) {
         holds($error->status === $status && $error->refusal === $refusal, "the error of {$status} said {$error->status}");
     }
+}
+
+$filing = new Fake([
+    [200, 'a note', ['content-type' => 'text/plain', 'content-disposition' => "attachment; filename=\"plain.txt\"; filename*=UTF-8''n%C3%B6te.txt"]],
+    [200, 'a stream', ['content-type' => 'text/plain', 'content-disposition' => 'attachment; filename="plain.txt"']],
+    [404, ''],
+]);
+$filed = new Client($filing, 's3cret');
+$download = $filed->exportNote('n');
+holds($download == new Download("n\u{f6}te.txt", 'text/plain', 'a note'), 'the file was not read with its name and its content type');
+holds($filing->sent[0][2]['accept'] === '*/*', 'the file was asked for as another media type');
+$opened = $filed->downloadNote('n');
+holds([$opened->fileName(), $opened->contentType(), $opened->body] === ['plain.txt', 'text/plain', 'a stream'], 'the streamed file was not handed over with its name');
+try {
+    $filed->exportNote('n');
+    throw new RuntimeException('an answer of 404 was taken');
+} catch (ClientError $error) {
+    holds($error->status === 404, "the error of 404 said {$error->status}");
+}
+
+// The name of a file is the one `filename*` gives in UTF-8, and the one
+// `filename` gives where that is in another charset or is not escaped as one.
+foreach ([
+    ["attachment; filename*=latin-1''x.txt; filename=bare.txt", 'bare.txt'],
+    ["attachment; filename*=UTF-8''%FF.txt", null],
+    ["attachment; filename*=UTF-8''%F", null],
+    ["attachment; filename*=UTF-8''100%; filename=kept.txt", 'kept.txt'],
+    [null, null],
+] as [$disposition, $name]) {
+    $named = new Fake([[200, 'a note', $disposition === null ? [] : ['Content-Disposition' => $disposition]]]);
+    $read = (new Client($named, 's3cret'))->exportNote('n')->name;
+    holds($read === $name, 'the file of ' . var_export($disposition, true) . ' was named ' . var_export($read, true));
 }
 
 echo "it conforms\n";
