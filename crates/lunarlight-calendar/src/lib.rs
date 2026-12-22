@@ -196,4 +196,6 @@ pub const fn weekday(days: i64) -> i64 {
 }
 
 #[cfg(test)]
+mod tables;
+#[cfg(test)]
 mod tests;
