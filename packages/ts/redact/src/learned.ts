@@ -68,9 +68,13 @@ export class Learned {
     #retained: number = Learned.RETAINED * 1000;
     #spelled = false;
     #clock: Clock | undefined;
-    readonly #values: Entry[] = [];
-    /** The soonest time a value is held through. */
-    #next: number | undefined;
+    /**
+     * Each value held, by the value, in the order it was first held. Many may be held, and one is
+     * looked for each time one is learned.
+     */
+    readonly #values = new Map<string, Entry>();
+    /** The soonest time a value is held through, {@link EVER} where each is held for good. */
+    #next: number = EVER;
     /** The redactor of the rules and the values, until they change. */
     #built: Redactor | undefined;
     #crowded: Crowded = 'not';
@@ -197,7 +201,7 @@ export class Learned {
             return undefined;
         }
         this.#crowded = 'said';
-        return this.#values.length;
+        return this.#values.size;
     }
 
     /**
@@ -238,7 +242,7 @@ export class Learned {
      * and was learned so.
      */
     #expires(value: string): number | undefined {
-        return this.#values.find((entry) => entry.secret.expose() === value)?.expires;
+        return this.#values.get(value)?.expires;
     }
 
     /**
@@ -259,7 +263,7 @@ export class Learned {
         if (isBlank(value)) {
             return;
         }
-        const found = this.#values.find((entry) => entry.secret.expose() === value);
+        const found = this.#values.get(value);
         if (found !== undefined) {
             found.expires = latest(found.expires, expires);
             if (found.until >= until) {
@@ -267,16 +271,14 @@ export class Learned {
             }
         }
         if (found === undefined) {
-            this.#values.push({ secret, until, expires });
+            this.#values.set(value, { secret, until, expires });
         } else {
             found.secret = secret;
             found.until = until;
         }
         this.#built = undefined;
-        if (until !== EVER) {
-            this.#next = Math.min(this.#next ?? until, until);
-        }
-        if (this.#values.length > this.#many && this.#crowded === 'not') {
+        this.#next = Math.min(this.#next, until);
+        if (this.#values.size > this.#many && this.#crowded === 'not') {
             this.#crowded = 'unsaid';
         }
     }
@@ -287,25 +289,32 @@ export class Learned {
      * and the redactor made stays.
      */
     #prune(): void {
-        const [now, next] = [this.#now(), this.#next];
-        if (now === undefined || next === undefined || next >= now) {
+        const now = this.#now();
+        if (now === undefined || this.#next >= now) {
             return;
         }
-        const kept = this.#values.filter((entry) => entry.until >= now);
         this.#built = undefined;
-        this.#values.splice(0, this.#values.length, ...kept);
-        const timed = kept.map((entry) => entry.until).filter((until) => until !== EVER);
-        this.#next = timed.length === 0 ? undefined : Math.min(...timed);
-        if (kept.length <= this.#many) {
+        // Not by spreading the times into `Math.min`: a call takes some hundred thousand arguments
+        // at the most, and that many values may be held.
+        let next = EVER;
+        for (const [value, entry] of this.#values) {
+            if (entry.until < now) {
+                this.#values.delete(value);
+            } else {
+                next = Math.min(next, entry.until);
+            }
+        }
+        this.#next = next;
+        if (this.#values.size <= this.#many) {
             this.#crowded = 'not';
         }
     }
 
     /** Each value held of at least the shortest length, in each spelling where it is to be spelled. */
     #known(): Secret[] {
-        const long = this.#values
-            .map((entry) => entry.secret)
-            .filter((secret) => Array.from(secret.expose()).length >= this.#shortest);
+        const long = Array.from(this.#values.values(), (entry) => entry.secret).filter(
+            (secret) => Array.from(secret.expose()).length >= this.#shortest,
+        );
         return this.#spelled ? long.flatMap(spellings) : long;
     }
 }
@@ -337,12 +346,13 @@ function after(from: number, by: number): number {
         : at;
 }
 
-/** `secret`, and each of its lines where it has more than one, by its name. */
+/**
+ * `secret`, and each of its lines, by its name. A value of one line is its own line, given twice,
+ * and a value held twice is held once.
+ */
 function parts(secret: Secret): Secret[] {
     const value = secret.expose();
     // As Rust's `lines` reads them: a `\r` ends a line only before a `\n`. The empty line after a
     // last `\n` is blank, and no blank value is held.
-    const lines = value.split(/\r?\n/);
-    const each = lines.filter((line) => line !== value);
-    return [value, ...each].map((part) => new Secret(part, secret.name));
+    return [value, ...value.split(/\r?\n/)].map((part) => new Secret(part, secret.name));
 }

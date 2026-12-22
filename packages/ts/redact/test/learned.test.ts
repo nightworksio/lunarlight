@@ -325,3 +325,18 @@ test('a crowd that stays a crowd while values are let go is told once', () => {
     learned.keep(new Secret('a third value'));
     expect(learned.crowded()).toBeUndefined();
 });
+
+test('however many values are held, those past their time are let go', () => {
+    // More than a call takes arguments: some hundred thousand.
+    const many = 400_000;
+    const clock = new StoppedClock(new Date(0));
+    const learned = new Learned(8).timed(clock).margin(0);
+    for (let at = 0; at < many; at++) {
+        learned.keepUntil(new Secret(`a value ${String(at)}`), new Date(at % 2 === 0 ? 1 : 2));
+    }
+    clock.set(new Date(2));
+    expect(learned.crowded()).toBe(many / 2);
+    clock.set(new Date(3));
+    expect(learned.crowded()).toBeUndefined();
+    expect(learned.gate().finds('a value 1')).toBe(false);
+});
