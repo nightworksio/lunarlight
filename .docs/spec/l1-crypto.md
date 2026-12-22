@@ -227,7 +227,11 @@ and its implementations; the other values are in [L1 values](l1.md) and
   caller whose user's password checked to make the hash again. bcrypt
   makes no hash of a password past 72 bytes or holding a NUL, rather than of a part of it, and checks
   one on its first 72 bytes as every implementation does; a check compares
-  in constant time. The TypeScript package's `password` is its twin, with
+  in constant time. `FEWEST_PASSWORD_CHARS`, the eight characters NIST's
+  SP 800-63B asks of a password a person chooses, and
+  `MOST_PASSWORD_BYTES`, 1024, are the bounds a program that takes a
+  password holds it to where it sets no other; no hash is held to them.
+  The TypeScript package's `password` is its twin, with
   PBKDF2 from WebCrypto and Argon2id and bcrypt in its own code; where the
   host's WebCrypto refuses a Qt hash's count of iterations, as Cloudflare
   Workers does above a cap of its own, the hash is refused as
