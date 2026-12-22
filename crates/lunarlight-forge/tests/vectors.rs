@@ -99,7 +99,8 @@
 //!   "title", "body", "base" }`, each part but `number` left out where it
 //!   is left as it is; `close_pull`: a number.
 //! - `file` `{ "branch", "path" }`; `texts`: files, each `{ "reference",
-//!   "path" }`, which find the base64 of each file's bytes, or `null`; `branch` and `delete_branch`: a name;
+//!   "path" }`, which find the base64 of each file's bytes, or `null`;
+//!   `branch` and `delete_branch`: a name;
 //!   `create_branch` `{ "name", "from" }`; `move_branch` `{ "name", "to",
 //!   "force" }`, `force` `true` where the branch is moved wherever it is,
 //!   which may be left out; `tree` `{ "reference", "path" }`, `path` left
@@ -107,8 +108,8 @@
 //! - `commit_files` `{ "branch", "message", "files" }`, each file `{
 //!   "create" }`, `{ "update", "revision" }` or `{ "delete", "revision" }`
 //!   with its path, and what it holds as `content`, a text, or `base64`;
-//!   `create_orphan_branch` and `ensure_orphan_branch` the same, its
-//!   `branch` the one it makes.
+//!   `commit_files_graphed` the same; `create_orphan_branch` and
+//!   `ensure_orphan_branch` the same, its `branch` the one it makes.
 //! - `checks`: a commit's sha; `required_checks`: a branch's name;
 //!   `keep_comment` `{ "issue" }` or `{ "pull" }` with its number, and `{
 //!   "by", "marker", "body" }`, `by` the login of its author.

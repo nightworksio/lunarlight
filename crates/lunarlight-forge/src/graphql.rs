@@ -50,9 +50,21 @@ pub(crate) fn endpoint(api: &Api) -> String {
 
 /// The request asking `api`'s GraphQL endpoint `query` with `variables`.
 pub(crate) fn request(api: &Api, query: &str, variables: &Value) -> Request {
+    posted(api).body(json!({ "query": query, "variables": variables }).to_string())
+}
+
+/// The request asking `api`'s GraphQL endpoint the mutation `query` with
+/// `variables` that hold what a file holds: shown by its length alone
+/// where bodies are shown, since a file may hold anything, a credential
+/// among it.
+pub(crate) fn sealed(api: &Api, query: &str, variables: &Value) -> Request {
+    posted(api).sealed_body(json!({ "query": query, "variables": variables }).to_string())
+}
+
+/// A request to `api`'s GraphQL endpoint, of JSON, with no body yet.
+fn posted(api: &Api) -> Request {
     api.request(Method::Post, endpoint(api))
         .header("Content-Type", SecretText::plain(media::JSON))
-        .body(json!({ "query": query, "variables": variables }).to_string())
 }
 
 /// An answer of a GraphQL API: its data, and the errors it lists.

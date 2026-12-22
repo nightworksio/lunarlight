@@ -59,13 +59,14 @@
 //!   a write names to replace it, and [`Committing`] writes a [`Change`] of
 //!   one file or several as one commit, each file made only where none is
 //!   and replaced or removed only at the revision it names, which is the
-//!   compare-and-set; a [`Branch`] read, or made from a commit, or by
-//!   [`Orphaning`] with no history, its first commit a change of files each
-//!   made where none is, which [`Ensuring`] makes only where it is not
-//!   there, removed, or on GitHub moved to a commit, forced or only
-//!   forward; many files read in one GraphQL query by [`ReadingTexts`],
-//!   each [`FileAt`] a reference; and the [`Entry`]s of a tree, however
-//!   deep, as a [`List`].
+//!   compare-and-set, and on GitHub [`CommittingGraphed`] in two requests
+//!   of its GraphQL API whatever the files; a [`Branch`] read, or made from
+//!   a commit, or by [`Orphaning`] with no history, its first commit a
+//!   change of files each made where none is, which [`Ensuring`] makes only
+//!   where it is not there, removed, or on GitHub moved to a commit, forced
+//!   or only forward; many files read in one GraphQL query by
+//!   [`ReadingTexts`], each [`FileAt`] a reference; and the [`Entry`]s of a
+//!   tree, however deep, as a [`List`].
 //! - What CI said: [`Checking`] lists a commit's [`Check`]s, GitHub's check
 //!   runs and every forge's statuses, each read into one [`CheckState`];
 //!   [`Requiring`] reads what a branch [`Required`] of them, GitHub's
@@ -329,8 +330,8 @@ pub use event::{
     ReleaseEvent, WorkflowRun,
 };
 pub use file::{
-    Change, Committed, Committing, Ensured, Ensuring, File, FileAt, MOST_CHANGED, MOST_FILE_PATH,
-    MOST_TEXTS, Orphaning, ReadFile, ReadingTexts, Revision,
+    Change, Committed, Committing, CommittingGraphed, Ensured, Ensuring, File, FileAt,
+    MOST_CHANGED, MOST_FILE_PATH, MOST_TEXTS, Orphaning, ReadFile, ReadingTexts, Revision,
 };
 pub use gesture::{LabelEvent, PushRecord};
 pub use graphql::{GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT};

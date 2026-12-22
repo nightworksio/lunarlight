@@ -10,9 +10,10 @@
 //! statuses, variables, one read or one made, a job started again, a pull
 //! request queued or taken out of its queue, security alerts, and an
 //! organization's packages, a package's versions or its activity, or many
-//! files read in one GraphQL query. The second picks the status from a few
-//! a forge answers with. With a `Link`, the text up to the first newline is
-//! its value and the rest is the body; without, all of it is the body.
+//! files read in one GraphQL query or written in one GraphQL commit. The
+//! second picks the status from a few a forge answers with. With a `Link`,
+//! the text up to the first newline is its value and the rest is the body;
+//! without, all of it is the body.
 //!
 //! A listing's next page is below the API it was asked of, and what it
 //! found is within the most items it reads. An item read is one that was
@@ -174,7 +175,7 @@ fuzz_target!(|data: &[u8]| {
     // one, and a GitHub merge queue's of GitHub's, below its base.
     let graphql = base.strip_suffix("/v4").unwrap_or(&base).to_owned();
     let owner = repository.api().organization("acme").unwrap();
-    match (first >> 2) % 41 {
+    match (first >> 2) % 42 {
         0 => answered(repository.issue(7).unwrap(), response, &base, None),
         1 => answered(repository.pull(7).unwrap(), response, &base, None),
         2 => answered(repository.commit("abc").unwrap(), response, &base, None),
@@ -336,6 +337,11 @@ fuzz_target!(|data: &[u8]| {
         37 => {
             if let Ok(flow) = owner.activity() {
                 answered(flow, response, &base, Some(MOST));
+            }
+        }
+        40 => {
+            if let Ok(flow) = repository.commit_files_graphed("main", &several) {
+                answered(flow, response, &graphql, None);
             }
         }
         39 => {

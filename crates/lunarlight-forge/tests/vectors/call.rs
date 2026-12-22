@@ -205,6 +205,7 @@ pub(crate) enum Call {
     File(Placed),
     Texts(Vec<At>),
     CommitFiles(Changing),
+    CommitFilesGraphed(Changing),
     CreateOrphanBranch(Changing),
     EnsureOrphanBranch(Changing),
     Branch(String),
@@ -551,6 +552,10 @@ fn files_flow(repository: &Repository, call: Call) -> Result<Made, Error> {
         }
         Call::CommitFiles(changing) => made(
             repository.commit_files(&changing.branch, &changing.change())?,
+            committed,
+        ),
+        Call::CommitFilesGraphed(changing) => made(
+            repository.commit_files_graphed(&changing.branch, &changing.change())?,
             committed,
         ),
         Call::CreateOrphanBranch(changing) => made(
