@@ -12,6 +12,7 @@ import {
     linesIn,
     measured,
     split,
+    without,
 } from '../src/index.ts';
 
 /** The content and the whole of each line of `text`, as text. */
@@ -189,4 +190,85 @@ test('a text is written with the line end of its first line', () => {
     expect([firstEnd('a\rb\r\n'), firstEnd('a\rb\r\n', 'newline')]).toEqual(['cr', 'crlf']);
     expect([firstEnd('a\r', 'all'), firstEnd('a\r', 'newline')]).toEqual(['cr', undefined]);
     expect(LINE_ENDS).toEqual({ lf: '\n', crlf: '\r\n', cr: '\r' });
+});
+
+test('what is taken out of a text leaves the rest as it was', () => {
+    for (const ends of ['all', 'newline'] as const) {
+        expect(without('a\nb\nc\n', [[2, 4]], ends)).toBe('a\nc\n');
+        expect(
+            without(
+                'a\nb\nc\n',
+                [
+                    [0, 2],
+                    [4, 6],
+                ],
+                ends,
+            ),
+        ).toBe('b\n');
+        expect(without('a\nb\nc', [[0, 2]], ends)).toBe('b\nc');
+        expect([without('abc', [], ends), without('a\nb', [], ends)]).toEqual(['abc', 'a\nb']);
+        expect(without('', [], ends)).toBe('');
+        // A part of a line, and a range that holds nothing.
+        expect(without('a\nbc', [[2, 3]], ends)).toBe('a\nc');
+        expect(without('a\nb\n', [[2, 2]], ends)).toBe('a\nb\n');
+    }
+});
+
+test('a last line with no line end takes the line end before what is left', () => {
+    for (const ends of ['all', 'newline'] as const) {
+        expect(
+            without(
+                'b\na\na',
+                [
+                    [2, 4],
+                    [4, 5],
+                ],
+                ends,
+            ),
+        ).toBe('b');
+        expect(without('a\r\nb', [[3, 4]], ends)).toBe('a');
+        expect(without('b', [[0, 1]], ends)).toBe('');
+        // Only the one line end, and only at the end of what is left.
+        expect(without('a\n\nb', [[3, 4]], ends)).toBe('a\n');
+        expect(without('\na\nb', [[3, 4]], ends)).toBe('\na');
+    }
+});
+
+test('a text that ends in a line end keeps the one before what is taken', () => {
+    for (const ends of ['all', 'newline'] as const) {
+        expect(without('a\nb\n', [[2, 4]], ends)).toBe('a\n');
+        expect(without('a\r\nb\r\n', [[3, 6]], ends)).toBe('a\r\n');
+        expect(without('a\n', [[0, 2]], ends)).toBe('');
+    }
+});
+
+test('a lone `\\r` is a line end taken with a last line only where it ends lines', () => {
+    expect([without('a\rb', [[2, 3]]), without('a\rb', [[2, 3]], 'newline')]).toEqual(['a', 'a\r']);
+    expect([without('a\rb\r', [[2, 4]]), without('a\rb\r', [[2, 4]], 'newline')]).toEqual([
+        'a\r',
+        'a\r',
+    ]);
+    expect(without('a\n\rb', [[3, 4]], 'all')).toBe('a\n');
+    expect(without('a\n\rb', [[3, 4]], 'newline')).toBe('a\n\r');
+});
+
+test('ranges are in bytes of UTF-8, and those that overlap are taken out as one', () => {
+    expect(
+        without('aé€😀b', [
+            [1, 3],
+            [6, 10],
+        ]),
+    ).toBe('a€b');
+    expect(
+        without('abcdef', [
+            [0, 4],
+            [1, 2],
+        ]),
+    ).toBe('ef');
+    expect(
+        without('abcdef', [
+            [1, 3],
+            [3, 5],
+        ]),
+    ).toBe('af');
 });
