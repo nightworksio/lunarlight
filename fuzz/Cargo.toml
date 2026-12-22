@@ -478,6 +478,15 @@ test = false
 doc = false
 bench = false
 
+# `http::multipart::Multipart::read` over any bytes as a form in parts,
+# held to its limits and to the place of each refusal.
+[[bin]]
+name = "http_multipart"
+path = "fuzz_targets/http_multipart.rs"
+test = false
+doc = false
+bench = false
+
 # `sse::Parser` fed in any chunks gives one answer, and a `sse::Frame` reads
 # back as the event it was written as.
 [[bin]]
