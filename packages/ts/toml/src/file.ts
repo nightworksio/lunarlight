@@ -10,12 +10,12 @@ import {
     utf8,
 } from '@nightworksio/lunarlight-bytes';
 
-import { ConfigError } from './error.ts';
-import { Limits } from './limits.ts';
-import { linesOf } from './lines.ts';
-import { read, Refusal, type Walk } from './toml-document.ts';
-import { dottedKey, TomlValue } from './toml-value.ts';
-import type { Document } from './toml-walk.ts';
+import { TomlError } from './error.ts';
+import { type Bounds, Limits } from './limits.ts';
+import { bounded } from './lines.ts';
+import { read, Refusal, type Walk } from './document.ts';
+import { dottedKey, TomlValue } from './value.ts';
+import type { Document } from './walk.ts';
 
 /**
  * A TOML file: its text, and the tables, keys and values in it, edited one edit after another,
@@ -29,7 +29,7 @@ import type { Document } from './toml-walk.ts';
  * {@link Toml.clear} a table of every key it holds; and {@link Toml.comment} writes a comment above
  * what a path names. A refused edit leaves the file as it was.
  *
- * A key path names a value as a `ConfigError`'s `path` holds one: each step a key of a table, the
+ * A key path names a value as a `TomlError`'s `path` holds one: each step a key of a table, the
  * empty key `""` among them, or the index of an item of an array or of an array of tables, from
  * `0`. A value set over one the file has is written in its place, and every other character stays:
  * its key, the spaces around its `=`, a comment after it, and every other line. A value that
@@ -61,12 +61,12 @@ import type { Document } from './toml-walk.ts';
  * inspection or serialisation shows it: a setting may be a credential.
  */
 export class Toml {
-    readonly #limits: Limits;
+    readonly #limits: Bounds;
     readonly #original: string;
     #text: string;
     #document: Document;
 
-    private constructor(text: string, document: Document, limits: Limits) {
+    private constructor(text: string, document: Document, limits: Bounds) {
         this.#original = text;
         this.#text = text;
         this.#document = document;
@@ -76,22 +76,22 @@ export class Toml {
     /**
      * The TOML file `text`.
      *
-     * @throws {ConfigError} `too_large` and `too_many_lines` for a file past `limits`; of the kind
+     * @throws {TomlError} `too_large` and `too_many_lines` for a file past `limits`; of the kind
      * `toml` for a file whose structure a TOML reader refuses: a header, a key, a string, an array or
      * an inline table that is not written as TOML writes one, a bare value that is no boolean and
      * starts as no number and no date, a control character in a string or a comment, or arrays and
-     * inline tables nested more than `TOML_MOST_DEPTH` deep; of the kind `duplicate_key` for a key
+     * inline tables nested more than `MOST_DEPTH` deep; of the kind `duplicate_key` for a key
      * or a table defined twice, an inline table a key is added to, or a table a header defines that
      * a dotted key writes in. Either is at the byte the reader stops at, about the setting there,
-     * as `ConfigError.toml` names one.
+     * as `TomlError.refused` names one.
      */
-    static read(text: string, limits: Limits = new Limits()): Toml {
-        linesOf(text, limits);
+    static read(text: string, limits: Bounds = new Limits()): Toml {
+        bounded(text, limits);
         try {
             return new Toml(text, read(text), limits);
         } catch (error) {
             throw error instanceof Refusal
-                ? ConfigError.tomlRead(text, bytesBefore(text, error.at), error.reason)
+                ? TomlError.read(text, bytesBefore(text, error.at), error.reason)
                 : error;
         }
     }
@@ -111,7 +111,7 @@ export class Toml {
      * integer within 64 bits, an array of them, or a table of them, its keys in the order the file
      * names them, the file's own for the empty path; an array of tables is a list of its tables.
      * Nothing for a float, a date or a time, an array or a table that holds one, tables and arrays
-     * nested more than `TOML_MOST_DEPTH` deep, and a path that names nothing.
+     * nested more than `MOST_DEPTH` deep, and a path that names nothing.
      */
     get(path: readonly string[]): TomlValue | undefined {
         const walk = this.#document.walk(path);
@@ -127,6 +127,46 @@ export class Toml {
     }
 
     /**
+     * The keys of the table at `path`, in the order the file names them, the file's own for the
+     * empty path: a table a header opens, one a dotted key names, one written in braces, or an item
+     * of an array of tables. Nothing for a path that names no table.
+     */
+    keys(path: readonly string[]): string[] | undefined {
+        const walk = this.#document.walk(path);
+        const table = 'found' in walk ? this.#document.table(walk.found) : undefined;
+        return table === undefined ? undefined : [...table.keys.keys()];
+    }
+
+    /**
+     * How many items the array or the array of tables at `path` holds. Nothing for a path that
+     * names neither: a caller reaches each item by its index, from `0`, as a step.
+     */
+    len(path: readonly string[]): number | undefined {
+        const walk = this.#document.walk(path);
+        if (!('found' in walk)) {
+            return undefined;
+        }
+        const { shape, items } = this.#document.node(walk.found);
+        return shape === 'array' || shape === 'tables' ? items.length : undefined;
+    }
+
+    /**
+     * Where the value at `path` is written, as the bytes of the file's UTF-8 from its first to past
+     * its last: a string with its quotes, an array with its brackets, a table in braces with them.
+     * A table a header or a dotted key names, an array of tables and each of its items are written
+     * in no one place, and answer the empty span at the first byte that names them; the file's own
+     * table the empty span at its start. Nothing for a path that names nothing.
+     */
+    span(path: readonly string[]): { start: number; end: number } | undefined {
+        const walk = this.#document.walk(path);
+        if (!('found' in walk)) {
+            return undefined;
+        }
+        const [start, end] = this.#document.node(walk.found).value;
+        return { start: bytesBefore(this.#text, start), end: bytesBefore(this.#text, end) };
+    }
+
+    /**
      * Sets the value at `path`, which the file has, to `value`.
      *
      * A value is written in place of the one there, its key, its spacing and its comment kept. A
@@ -139,7 +179,7 @@ export class Toml {
      * key as {@link Toml.put} adds it, an `inline` table among them, which is written in braces on
      * its key's line. An inline table is a value like any other, written over in braces.
      *
-     * @throws {ConfigError} `no_path` where the file has no value at `path`, and for the empty path,
+     * @throws {TomlError} `no_path` where the file has no value at `path`, and for the empty path,
      * the file's own table; `mismatch` where it steps into a value of another kind, or names an item
      * of an array of tables with a value that is no table, which only a table can be;
      * `duplicate_key` for a value with a table that holds a key twice, about that key's path within
@@ -157,7 +197,7 @@ export class Toml {
      * Sets the value at `path` as {@link Toml.set} does, and adds the keys on the way that are
      * missing, where {@link Toml} says.
      *
-     * @throws {ConfigError} as {@link Toml.set}. An index that is missing is `no_path`: no item is
+     * @throws {TomlError} as {@link Toml.set}. An index that is missing is `no_path`: no item is
      * added to an array.
      */
     put(path: readonly string[], value: TomlValue): void {
@@ -174,7 +214,7 @@ export class Toml {
      * Adds the key `key` with `value` to the table at `path`, the file's own table for the empty
      * path, where {@link Toml} says.
      *
-     * @throws {ConfigError} as {@link Toml.set} where the file has no table at `path`, and
+     * @throws {TomlError} as {@link Toml.set} where the file has no table at `path`, and
      * `key_exists` where that table has `key`.
      */
     insert(path: readonly string[], key: string, value: TomlValue): void {
@@ -202,7 +242,7 @@ export class Toml {
      * the table's own lines come first; a table only named on the way to a header's is given a
      * header of its own before that member's.
      *
-     * @throws {ConfigError} as {@link Toml.insert}, `no_path` where `index` is past the last
+     * @throws {TomlError} as {@link Toml.insert}, `no_path` where `index` is past the last
      * member, and `mismatch` where TOML has no place for a key at `index`: a table a header names
      * comes before the table's own lines, or the key would be written after a member it is to come
      * before. At the first character that names the member in the way.
@@ -299,7 +339,7 @@ export class Toml {
      * header and section with every line and section of what it holds. Every other character
      * stays, the comments around it among them.
      *
-     * @throws {ConfigError} `no_path` and `mismatch` as for {@link Toml.set}
+     * @throws {TomlError} `no_path` and `mismatch` as for {@link Toml.set}
      */
     remove(path: readonly string[]): void {
         this.#cut(this.#found(path));
@@ -309,7 +349,7 @@ export class Toml {
      * Gives what `path` names the key `key`, written again at every header and dotted key that names
      * it, and nothing else changed.
      *
-     * @throws {ConfigError} `no_path` and `mismatch` as for {@link Toml.set}, `mismatch` for an item
+     * @throws {TomlError} `no_path` and `mismatch` as for {@link Toml.set}, `mismatch` for an item
      * of an array, which has no key, and `key_exists` where its table has `key` for another.
      */
     rename(path: readonly string[], key: string): void {
@@ -349,7 +389,7 @@ export class Toml {
      * once its keys are gone: it is taken out and written again empty, as {@link Toml.put} writes an
      * empty table, so that what is inserted next goes into it.
      *
-     * @throws {ConfigError} `no_path` and `mismatch` as for {@link Toml.set} where the file has no
+     * @throws {TomlError} `no_path` and `mismatch` as for {@link Toml.set} where the file has no
      * value at `path`, and `mismatch` where what it names is no table.
      */
     clear(path: readonly string[]): void {
@@ -381,7 +421,7 @@ export class Toml {
      * item's indentation where the array runs over several lines, so that a `,` after the last item
      * follows the new one; into an empty array it is the only one, `[item]`.
      *
-     * @throws {ConfigError} as {@link Toml.set} where the path steps into a value of another kind,
+     * @throws {TomlError} as {@link Toml.set} where the path steps into a value of another kind,
      * and `mismatch` where it names a value that is no array, or an array of tables and `value` is
      * no `table`, an `inline` one among them, which no array of tables holds.
      */
@@ -419,7 +459,7 @@ export class Toml {
      * blank line has its comment between the two, and a new item of an array of tables,
      * `['routes', '2']`, above its `[[routes]]`.
      *
-     * @throws {ConfigError} `no_path` and `mismatch` as for {@link Toml.set}, and `mismatch` where
+     * @throws {TomlError} `no_path` and `mismatch` as for {@link Toml.set}, and `mismatch` where
      * what `path` names is within an array or an inline table, whose members a line of their own need
      * not hold. The bounds of the limits it was read within over the file it would make, and a
      * refusal of what it would make as {@link Toml.read} refuses a file, a control character in the
@@ -515,7 +555,7 @@ export class Toml {
 
     /**
      * Refuses `value`, to be written at `path`, where a table of it holds a key twice, as
-     * {@link Toml.set} says. @throws {ConfigError} `duplicate_key`
+     * {@link Toml.set} says. @throws {TomlError} `duplicate_key`
      */
     #unique(path: readonly string[], value: TomlValue): void {
         const within = value.repeated();
@@ -555,7 +595,7 @@ export class Toml {
      *
      * A last line with no line end is given the file's.
      *
-     * @throws {ConfigError} `no_path` and `mismatch` as for {@link Toml.set}, about `from` and in its
+     * @throws {TomlError} `no_path` and `mismatch` as for {@link Toml.set}, about `from` and in its
      * text, where `from` has no table at `fromPath`, and `mismatch` where what it names is no table
      * a header opens and no item of an array of tables. As for {@link Toml.set} about this file
      * where `path` is empty or steps into a value of another kind, and `mismatch` where it names a
@@ -689,12 +729,12 @@ export class Toml {
         ];
     }
 
-    /** The table `path` names, the file's own for the empty path. @throws {ConfigError} why it names none */
+    /** The table `path` names, the file's own for the empty path. @throws {TomlError} why it names none */
     #tableNamed(path: readonly string[]): number {
         return path.length === 0 ? 0 : this.#found(path);
     }
 
-    /** The node `path` names. @throws {ConfigError} why it names none */
+    /** The node `path` names. @throws {TomlError} why it names none */
     #found(path: readonly string[]): number {
         const walk = this.#document.walk(path);
         if ('found' in walk && path.length > 0) {
@@ -714,10 +754,7 @@ export class Toml {
     ) {
         const { at } = this.#document.node(index);
         const place = placed(utf8(this.#text), bytesBefore(this.#text, at));
-        if (reason === 'duplicate_key') {
-            return ConfigError.tomlEdit(reason, place, path);
-        }
-        return new ConfigError(reason, place, path.length === 0 ? undefined : path);
+        return new TomlError(reason, place, path);
     }
 
     /**

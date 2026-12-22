@@ -367,6 +367,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-toml':
+        specifier: workspace:^
+        version: link:../toml
       '@nightworksio/lunarlight-yaml':
         specifier: workspace:^
         version: link:../yaml
@@ -912,6 +915,12 @@ importers:
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret
+
+  toml:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
 
   trace:
     dependencies:

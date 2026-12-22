@@ -2,6 +2,7 @@
 // reaches one.
 
 import { textOf } from '@nightworksio/lunarlight-bytes';
+import { bare, Toml, TomlError, Value as TomlValue } from '@nightworksio/lunarlight-toml';
 import { type Node, put, read, Sequence, YamlError, Mapping } from '@nightworksio/lunarlight-yaml';
 
 import { Dotenv } from './dotenv.ts';
@@ -11,9 +12,6 @@ import { Limits } from './limits.ts';
 import { Php } from './php.ts';
 import { PhpValue } from './php-value.ts';
 import { IniValue } from './qt.ts';
-import { Toml } from './toml-file.ts';
-import { TomlValue } from './toml-value.ts';
-import { bare } from './toml-walk.ts';
 
 /** The format of a file a value is reached in by a path, by the name every language gives it. */
 export type Format = 'yaml' | 'ini' | 'dotenv' | 'toml' | 'php';
@@ -111,9 +109,18 @@ function gotIni(text: string, path: readonly string[], limits: Limits): string |
     return value?.kind === 'text' ? value.said() : undefined;
 }
 
+/** What `run` answers of a TOML file, a refusal of the toml package as this package's error. */
+function ofToml<T>(run: () => T): T {
+    try {
+        return run();
+    } catch (error) {
+        throw error instanceof TomlError ? ConfigError.fromToml(error) : error;
+    }
+}
+
 /** The TOML value at `path` as text, as it is said or its number or flag written; a list is none. */
 function gotToml(text: string, path: readonly string[], limits: Limits): string | undefined {
-    const value = Toml.read(text, limits).get(path);
+    const value = ofToml(() => Toml.read(text, limits).get(path));
     return value === undefined || value.kind === 'list'
         ? undefined
         : (value.said() ?? String(value.number() ?? value.flag()));
@@ -215,11 +222,13 @@ function written(
         return file.text;
     }
     if (format === 'toml') {
-        const file = Toml.read(text, limits);
-        const fresh = bare(value);
-        const kept = fresh !== undefined && fresh.kind === file.get(path)?.kind;
-        file.put(path, kept ? fresh : TomlValue.text(value));
-        return file.text;
+        return ofToml(() => {
+            const file = Toml.read(text, limits);
+            const fresh = bare(value);
+            const kept = fresh !== undefined && fresh.kind === file.get(path)?.kind;
+            file.put(path, kept ? fresh : TomlValue.text(value));
+            return file.text;
+        });
     }
     try {
         return put(text, path, kept(text, path, value, limits), limits.yamlOptions());

@@ -26,8 +26,6 @@ import {
     PhpValue,
     Regions,
     set,
-    Toml,
-    TomlValue,
 } from '../src/index.ts';
 
 /**
@@ -81,8 +79,6 @@ function answered(input: Fields): unknown {
             return region(how, rest, limits);
         case 'ours':
             return ours(how, rest);
-        case 'toml':
-            return toml(how, rest, limits);
         case 'php':
             return php(how, rest, limits);
         default:
@@ -233,59 +229,6 @@ function path(how: string | undefined, input: Fields, limits: Limits): unknown {
     return set(chosen, text(written), named, text(value), limits);
 }
 
-/** The most a JSON number holds exactly in every language; an integer past it is its text. */
-const SAFE = BigInt(Number.MAX_SAFE_INTEGER);
-
-/** A TOML value, as a vector writes one. */
-function tomlShown(value: TomlValue): unknown {
-    const number = value.number() ?? 0n;
-    switch (value.kind) {
-        case 'text':
-            return { text: value.said() };
-        case 'integer':
-            return { integer: number >= -SAFE && number <= SAFE ? Number(number) : String(number) };
-        case 'bool':
-            return { bool: value.flag() };
-        case 'table':
-        case 'inline':
-            return {
-                [value.kind]: value.entries().map(([key, item]) => ({
-                    key,
-                    value: tomlShown(item),
-                })),
-            };
-        default:
-            return { list: value.items().map(tomlShown) };
-    }
-}
-
-/** The TOML value a vector writes. */
-function tomlTyped(json: unknown): TomlValue {
-    const [kind, held] =
-        Object.entries(fields(json, ['text', 'integer', 'bool', 'list', 'table', 'inline']))[0] ??
-        [];
-    switch (kind) {
-        case 'text':
-            return TomlValue.text(text(held));
-        case 'integer':
-            return TomlValue.integer(BigInt(typeof held === 'number' ? held : text(held)));
-        case 'bool':
-            return TomlValue.bool(held === true);
-        case 'list':
-            return TomlValue.list(list(held).map(tomlTyped));
-        case 'table':
-        case 'inline': {
-            const entries = list(held).map((entry) => {
-                const { key, value } = fields(entry, ['key', 'value']);
-                return [text(key), tomlTyped(value)] as const;
-            });
-            return kind === 'table' ? TomlValue.table(entries) : TomlValue.inline(entries);
-        }
-        default:
-            throw new TypeError(`no TOML value ${String(kind)}`);
-    }
-}
-
 function region(how: string | undefined, input: Fields, limits: Limits): unknown {
     const fieldsOf = fields(input, ['opens', 'closes', 'note', 'text', 'owner', 'body', 'desired']);
     const { opens, closes, note, text: written, owner, body, desired } = fieldsOf;
@@ -320,115 +263,6 @@ function ours(how: string | undefined, input: Fields): unknown {
     }
     const { standing, rest } = marker.check(file);
     return standing === 'ours' ? { standing, rest } : { standing };
-}
-
-/** The kinds of TOML case that read a file and ask it something. */
-const EDITS = new Set([
-    'read',
-    'get',
-    'set',
-    'put',
-    'push',
-    'insert',
-    'insert_at',
-    'remove',
-    'rename',
-    'clear',
-    'splice',
-    'comment',
-    'sectioned',
-]);
-
-/**
- * A TOML file read, a value of it got, set, put, pushed, inserted, inserted at an index, taken out,
- * renamed, cleared, spliced from another or commented, or asked whether it is written as sections; or a TOML reader's refusal, or a program's of a setting, which is always answered as
- * one.
- */
-function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
-    if (how !== undefined && EDITS.has(how)) {
-        const {
-            text: written,
-            path: steps,
-            key,
-            typed,
-            index,
-            from,
-            from_path: fromPath,
-            comment,
-        } = fields(input, [
-            'text',
-            'path',
-            'key',
-            'typed',
-            'index',
-            'from',
-            'from_path',
-            'comment',
-        ]);
-        const file = Toml.read(text(written), limits);
-        const named = () => list(steps).map(text);
-        switch (how) {
-            case 'read':
-                return {
-                    settings: file.settings().map(([held, value]) => ({
-                        path: held,
-                        value: value === undefined ? null : tomlShown(value),
-                    })),
-                };
-            case 'get': {
-                const value = file.get(named());
-                return value === undefined ? null : tomlShown(value);
-            }
-            case 'set':
-                file.set(named(), tomlTyped(typed));
-                break;
-            case 'put':
-                file.put(named(), tomlTyped(typed));
-                break;
-            case 'push':
-                file.push(named(), tomlTyped(typed));
-                break;
-            case 'clear':
-                file.clear(named());
-                break;
-            case 'splice':
-                file.splice(named(), Toml.read(text(from)), list(fromPath).map(text));
-                break;
-            case 'comment':
-                file.comment(named(), text(comment));
-                break;
-            case 'sectioned':
-                return file.sectioned(named()) ?? null;
-            case 'insert':
-                file.insert(named(), text(key), tomlTyped(typed));
-                break;
-            case 'insert_at':
-                file.insertAt(named(), number(index), text(key), tomlTyped(typed));
-                break;
-            case 'rename':
-                file.rename(named(), text(key));
-                break;
-            default:
-                file.remove(named());
-        }
-        return file.text;
-    }
-    if (how === 'setting') {
-        const { text: written, path: steps } = fields(input, ['text', 'path']);
-        throw ConfigError.tomlSetting(text(written), list(steps).map(text));
-    }
-    if (how !== 'refused') {
-        throw new TypeError(`no kind of TOML case ${String(how)}`);
-    }
-    const { text: written, span, message } = fields(input, ['text', 'span', 'message']);
-    const bytes = span === null || span === undefined ? undefined : fields(span, ['start', 'end']);
-    throw ConfigError.toml(
-        text(written),
-        bytes === undefined
-            ? undefined
-            : { start: number(bytes['start']), end: number(bytes['end']) },
-        text(message),
-    );
 }
 
 function php(how: string | undefined, input: Fields, limits: Limits): unknown {

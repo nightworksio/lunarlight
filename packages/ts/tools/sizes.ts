@@ -54,21 +54,12 @@ const BUDGETS: Readonly<Record<string, number>> = {
     clock: 400,
     // A `.env` and an INI reader and editor, Qt's escapes and typed values with them, regions, the
     // marker, dotted paths, the check that a value set reads back, an error's column and key path,
-    // a TOML reader's refusal read at its setting through the file's structure, near 2,000 of it,
-    // a setting a program refuses found from its key path by the same reading, and the sentence
-    // that says how to put each of their reasons right; and TOML edited in place, near 4,800 of
-    // it: the file's whole structure read as a TOML reader reads it, its tables, keys, strings,
-    // arrays and inline tables with where each is written and each refusal of it, and the edits of
-    // json's session, a value set or put with a key added where a person would write it, a key
-    // inserted, renamed or taken out. YAML is `yaml`'s and SHA-256 `bytes`'. Raised near 550 for a
-    // table written in braces wherever it goes, its own kind of value with its equality and writer;
-    // a comment written above the line that names a path, with the walk that refuses one within
-    // braces; and whether headers write a table, which tells an array of tables from an array.
-    // Raised near 6,700 for a PHP file that returns an array, edited in place: its own reader of
-    // PHP's strings, heredocs, comments, brackets and integer keys in every base, the edits of
-    // json's session with each string's quotes and escapes kept, and the layout a person writes,
-    // aligned `=>` and trailing commas among it.
-    config: 23_600,
+    // and a refusal of the TOML made this package's. YAML is `yaml`'s, TOML `toml`'s and SHA-256
+    // `bytes`'. Near 6,700 of it is a PHP file that returns an array, edited in place: its own
+    // reader of PHP's strings, heredocs, comments, brackets and integer keys in every base, the
+    // edits of json's session with each string's quotes and escapes kept, and the layout a person
+    // writes, aligned `=>` and trailing commas among it.
+    config: 16_900,
     // The four languages' reserved words, each casing, the literal of each and the writer; the
     // characters that show as nothing are `shown`'s. Raised for the generator of a client's types
     // from a schema's model: the plan that names every type, and the writer of each language, near
@@ -348,6 +339,16 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // for TOTP: its secret read and written in base32, a code's truncation and the window it is
     // checked over, the bound of a step taken, and what it hands the module.
     token: 6_800,
+    // A TOML reader's refusal read at its setting through the file's structure, near 2,000 of it,
+    // a setting a program refuses found from its key path by the same reading, and the sentence
+    // that says how to put each of their reasons right; and TOML edited in place, near 5,400 of
+    // it: the file's whole structure read as a TOML reader reads it, its tables, keys, strings,
+    // arrays and inline tables with where each is written and each refusal of it, the edits of
+    // json's session, a value set or put with a key added where a person would write it, a key
+    // inserted, renamed or taken out, a table written in braces wherever it goes, a comment
+    // written above the line that names a path, and what a file answers of a path: its keys, an
+    // array's length and the bytes a value is written in. Its error and its limits are its own.
+    toml: 8_800,
     // W3C Trace Context read and written, a tracer, a meter and a logger with their queues and
     // limits, OTLP written in JSON and in protobuf with gRPC's framing, Prometheus' text, and each
     // attribute through the caller's redactor; the clock and the random bytes are `clock`'s and

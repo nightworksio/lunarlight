@@ -3,7 +3,7 @@
 // one of the crate's own tests.
 import { describe, expect, test } from 'vitest';
 
-import { ConfigError, Limits, Toml, TomlValue } from '../src/index.ts';
+import { Limits, Toml, TomlError, Value as TomlValue } from '../src/index.ts';
 
 import { put, refusal } from './edits.ts';
 
@@ -188,7 +188,7 @@ describe('a TOML comment', () => {
         const file = Toml.read('k = 1\n', new Limits().lines(2));
         expect(() => {
             file.comment(['k'], 'a\nb');
-        }).toThrow(ConfigError);
+        }).toThrow(TomlError);
         expect(file.text).toBe('k = 1\n');
     });
 });

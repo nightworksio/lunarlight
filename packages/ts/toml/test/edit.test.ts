@@ -5,8 +5,10 @@ import { inspect } from 'node:util';
 import { describe, expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { ConfigError, get, Limits, set, Toml, TOML_MOST_DEPTH, TomlValue } from '../src/index.ts';
-import { read } from '../src/toml-document.ts';
+import { read } from '../src/document.ts';
+import { Limits, MOST_DEPTH, Toml, TomlError, Value as TomlValue } from '../src/index.ts';
+
+import { thrown } from './edits.ts';
 
 const int = (value: number): TomlValue => TomlValue.integer(BigInt(value));
 const txt = (value: string): TomlValue => TomlValue.text(value);
@@ -25,7 +27,7 @@ function setIn(text: string, path: readonly string[], value: TomlValue): string 
         set.set(path, value);
         expect(set.text).toBe(file.text);
     } catch (error) {
-        expect(error instanceof ConfigError && error.kind).toBe('no_path');
+        expect(error instanceof TomlError && error.kind).toBe('no_path');
         expect(set.text).toBe(text);
     }
     return file.text;
@@ -46,19 +48,6 @@ function refusedOf(file: Toml, run: (file: Toml) => void): unknown[] {
     });
     expect(file.text).toBe(before);
     return [error.kind, error.at, error.path];
-}
-
-/** What `run` throws, as the `ConfigError` it is. */
-function thrown(run: () => unknown): ConfigError {
-    try {
-        run();
-    } catch (error) {
-        if (error instanceof ConfigError) {
-            return error;
-        }
-        throw error;
-    }
-    throw new Error('nothing was thrown');
 }
 
 /** The refusal of `text`: its kind, the byte it is at, and its path, dotted. */
@@ -431,23 +420,23 @@ describe('a TOML file a reader refuses', () => {
     test('nests arrays and inline tables as deep as the bound and no deeper', () => {
         const nested = (depth: number, open: string, close: string): string =>
             `a = ${open.repeat(depth)}${close.repeat(depth)}\n`;
-        let value = Toml.read(nested(TOML_MOST_DEPTH, '[', ']')).get(['a']);
-        for (let depth = 1; depth < TOML_MOST_DEPTH; depth += 1) {
+        let value = Toml.read(nested(MOST_DEPTH, '[', ']')).get(['a']);
+        for (let depth = 1; depth < MOST_DEPTH; depth += 1) {
             value = value?.items()[0];
         }
         expect(value?.items()).toEqual([]);
-        expect(refusal(nested(TOML_MOST_DEPTH + 1, '[', ']')).slice(0, 2)).toEqual([
+        expect(refusal(nested(MOST_DEPTH + 1, '[', ']')).slice(0, 2)).toEqual([
             'toml',
-            4 + TOML_MOST_DEPTH,
+            4 + MOST_DEPTH,
         ]);
         const tables = (depth: number): string =>
             `a = ${'{ b = '.repeat(depth - 1)}{}${' }'.repeat(depth - 1)}\n`;
-        expect(() => Toml.read(tables(TOML_MOST_DEPTH))).not.toThrow();
-        expect(refusal(tables(TOML_MOST_DEPTH + 1))[0]).toBe('toml');
+        expect(() => Toml.read(tables(MOST_DEPTH))).not.toThrow();
+        expect(refusal(tables(MOST_DEPTH + 1))[0]).toBe('toml');
     });
 
     test('has its depth from the Rust crate', () => {
-        expect(tables('config')['TOML']).toEqual({ depth: TOML_MOST_DEPTH });
+        expect(tables('toml')['DEPTH']).toBe(MOST_DEPTH);
     });
 
     test('is past the limits before anything is read', () => {
@@ -869,40 +858,5 @@ describe('a key renamed in a TOML file', () => {
             file.remove(['x']);
         });
         expect([file.original, file.text]).toEqual(['a = 1\n', 'c = 1\nb = 2\n']);
-    });
-});
-
-describe('a TOML value reached by a dotted path', () => {
-    const text =
-        '[server]\nport = 0x50\nname = \'a\'\non = true\nratio = 0.5\nlist = [1]\n\n[[vendor]]\nid = "v"\n';
-
-    test('is answered as text', () => {
-        expect(get('toml', text, ['server', 'port'])).toBe('80');
-        expect(get('toml', text, ['server', 'name'])).toBe('a');
-        expect(get('toml', text, ['server', 'on'])).toBe('true');
-        expect(get('toml', text, ['vendor', '0', 'id'])).toBe('v');
-        for (const nothing of [['server', 'ratio'], ['server', 'list'], ['server'], ['missing']]) {
-            expect(get('toml', text, nothing)).toBeUndefined();
-        }
-        // TOML's empty key is a step like any other.
-        expect(get('toml', '"" = 1\n[t]\n"" = \'a\'\n', ['t', ''])).toBe('a');
-        expect(set('toml', '"" = 1\n', [''], '2')).toBe('"" = 2\n');
-        const duplicate = thrown(() => get('toml', 'a = 1\na = 2\n', ['a']));
-        expect([duplicate.kind, duplicate.line]).toEqual(['duplicate_key', 2]);
-    });
-
-    test('keeps its kind where the new text, read as a bare value, is of it', () => {
-        expect(set('toml', 'port = 80\n', ['port'], '8_080')).toBe('port = 8080\n');
-        expect(set('toml', 'on = true # x\n', ['on'], 'false')).toBe('on = false # x\n');
-        expect(set('toml', 'port = 80\n', ['port'], 'eighty')).toBe('port = "eighty"\n');
-        expect(set('toml', 'port = 80\n', ['port'], 'true')).toBe('port = "true"\n');
-        expect(set('toml', "name = 'x'\n", ['name'], '8080')).toBe("name = '8080'\n");
-        expect(set('toml', 'on = true\n', ['on'], '1')).toBe('on = "1"\n');
-        expect(set('toml', 'a = 1\n', ['b'], '2')).toBe('a = 1\nb = "2"\n');
-        expect(set('toml', 'a = 1\n', ['s', 't'], 'x')).toBe('a = 1\n\n[s]\nt = "x"\n');
-        expect(set('toml', '[t]\nx = 1\n', ['t'], 'x')).toBe('t = "x"\n');
-        const error = thrown(() => set('toml', '[[t]]\n', ['t', '0'], 'x'));
-        expect([error.kind, error.at, error.path]).toEqual(['mismatch', 2, ['t', '0']]);
-        expect(thrown(() => set('toml', 'a = \n', ['a'], 'x')).kind).toBe('toml');
     });
 });

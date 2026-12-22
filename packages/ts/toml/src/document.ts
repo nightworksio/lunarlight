@@ -15,10 +15,10 @@
 // goes wrong ends at once rather than turning on the same character for ever; arrays and inline
 // tables nested in one another are read on a stack of their own, at most `MOST_DEPTH` deep.
 
-import type { TomlReason } from './toml.ts';
-import { unescaped } from './toml.ts';
-import { bareKey, control } from './toml-value.ts';
-import { Document } from './toml-walk.ts';
+import type { TomlReason } from './place.ts';
+import { unescaped } from './place.ts';
+import { bareKey, control } from './value.ts';
+import { Document } from './walk.ts';
 
 /**
  * How deep arrays and inline tables may be nested in one another before the file is refused: as
