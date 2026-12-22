@@ -176,7 +176,7 @@ fn refusal(error: &Error) {
     let _ = (
         error.to_string(),
         format!("{error:?}"),
-        error.wait(),
+        error.retry_after(),
         error.usage(),
     );
 }

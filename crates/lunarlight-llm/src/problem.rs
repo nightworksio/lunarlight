@@ -104,7 +104,7 @@ impl Explain for Error {
             ),
         };
         let problem = Problem::new(code, what, means, todo).with_detail(&self.to_string());
-        match self.wait() {
+        match self.retry_after() {
             Some(wait) => problem.with_retry_after(wait),
             None => problem,
         }

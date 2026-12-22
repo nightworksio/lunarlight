@@ -463,7 +463,7 @@ mod runner {
     /// empty, and the most bytes that were read of an answer too long.
     fn refused(error: &Error) -> Json {
         let mut expected = json!({ "error": error.kind() });
-        if let Some(wait) = error.wait() {
+        if let Some(wait) = error.retry_after() {
             expected["wait_ms"] = json!(u64::try_from(wait.as_millis()).unwrap());
         }
         if let Some(at) = error.at().filter(|at| !at.is_empty()) {
