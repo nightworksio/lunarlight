@@ -62,7 +62,7 @@ export interface Context {
      */
     readonly said?: string;
     /** How many milliseconds until the rate limit lets one more through, for `limited`. */
-    readonly wait?: number;
+    readonly retryAfter?: number;
 }
 
 /**
@@ -87,7 +87,7 @@ export class GatewayError extends Error {
      * How many milliseconds until the rate limit lets one more through, for `limited`, rounded up,
      * so a caller that waits as long is let through.
      */
-    readonly wait: number | undefined;
+    readonly retryAfter: number | undefined;
 
     constructor(kind: Kind, context: Context = {}) {
         super(sentence(kind, context));
@@ -96,12 +96,13 @@ export class GatewayError extends Error {
         this.closeCode = context.closeCode;
         this.status = context.status;
         this.said = context.said;
-        this.wait = context.wait === undefined ? undefined : Math.ceil(context.wait);
+        this.retryAfter =
+            context.retryAfter === undefined ? undefined : Math.ceil(context.retryAfter);
     }
 }
 
 /** The kind's sentence, then what the error holds, each where it holds it. */
-function sentence(kind: Kind, { offset, closeCode, status, said, wait }: Context): string {
+function sentence(kind: Kind, { offset, closeCode, status, said, retryAfter }: Context): string {
     let says = SAYS[kind];
     if (offset !== undefined) {
         says += `, at byte ${offset}`;
@@ -115,8 +116,8 @@ function sentence(kind: Kind, { offset, closeCode, status, said, wait }: Context
     if (said !== undefined) {
         says += `, saying ${said}`;
     }
-    if (wait !== undefined) {
-        says += `, for ${Math.ceil(wait)} ms more`;
+    if (retryAfter !== undefined) {
+        says += `, for ${Math.ceil(retryAfter)} ms more`;
     }
     return says;
 }
