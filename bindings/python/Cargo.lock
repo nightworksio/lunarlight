@@ -890,6 +890,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-bytes",
  "lunarlight-clock",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-rand",

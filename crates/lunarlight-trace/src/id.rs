@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use lunarlight_bytes::is_lower_hex;
+use lunarlight_encoding::{decode_hex_lower_into, encode_hex};
 use lunarlight_rand::{Random, RandomError};
 
 /// The id of a trace: sixteen bytes, not all of them zero, written as 32
@@ -112,23 +112,16 @@ impl fmt::Debug for SpanId {
 
 /// The digits of each byte of `bytes`, two to a byte, in lower case.
 fn write_hex(f: &mut fmt::Formatter<'_>, bytes: &[u8]) -> fmt::Result {
-    bytes.iter().try_for_each(|byte| write!(f, "{byte:02x}"))
+    f.write_str(&encode_hex(bytes))
 }
 
 /// The `N` bytes `text` writes in hexadecimal digits in lower case, two to
 /// a byte; none where it writes any other number of bytes, or anything
 /// else.
 fn lower_hex<const N: usize>(text: &str) -> Option<[u8; N]> {
-    if text.len() != N.checked_mul(2)? || !is_lower_hex(text) {
-        return None;
-    }
     let mut bytes = [0; N];
-    let (pairs, _) = text.as_bytes().as_chunks::<2>();
-    for (byte, pair) in bytes.iter_mut().zip(pairs) {
-        let pair = std::str::from_utf8(pair).ok()?;
-        *byte = u8::from_str_radix(pair, 16).ok()?;
-    }
-    Some(bytes)
+    // A text of fewer bytes is read too, so the length is held to `N`.
+    (decode_hex_lower_into(text, &mut bytes)? == N).then_some(bytes)
 }
 
 /// `N` bytes drawn from `random`, of which the last is one where all of

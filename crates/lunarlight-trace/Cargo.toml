@@ -20,6 +20,9 @@ lunarlight-bytes.workspace = true
 # The time each span begins and ends at, a log record is written at and a
 # metric's points are read at.
 lunarlight-clock.workspace = true
+# The hexadecimal in lower case a trace's and a span's id are written in
+# and read from.
+lunarlight-encoding.workspace = true
 # The request an export is sent as, the port it is sent through, the
 # headers a trace is read from and carried on in, and a client that carries
 # a trace on to every request it sends.

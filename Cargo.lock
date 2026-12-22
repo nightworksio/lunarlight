@@ -3536,6 +3536,7 @@ dependencies = [
  "jiff",
  "lunarlight-bytes",
  "lunarlight-clock",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-problem",
