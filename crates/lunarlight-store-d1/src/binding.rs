@@ -35,6 +35,8 @@ extern "C" {
 ///
 /// - A row is an object, so of two columns with one name only the last is there.
 ///   Give each a name of its own.
+/// - An answer's names are those of its first row, so a statement that
+///   returned no row names no column.
 /// - Every number is bound as a fraction, so `?1 / 2` of 5 is 2.5. A column that
 ///   holds integers makes it one, and so does `CAST(?1 AS INTEGER)`.
 /// - An integer past [`EXACT_INTEGER`](lunarlight_store::EXACT_INTEGER) is refused.
@@ -95,8 +97,14 @@ impl Sql for D1 {
 /// What D1 says of one statement.
 fn ran(result: &JsValue) -> Ran {
     let meta = member(result, "meta");
+    let results = Array::from(&member(result, "results"));
     Ran {
-        rows: Array::from(&member(result, "results"))
+        // Those of the first row, as every row of a statement has the same.
+        names: match results.length() {
+            0 => vec![],
+            _ => names_of(&results.get(0).unchecked_into()),
+        },
+        rows: results
             .iter()
             .map(|row| row_of(&row.unchecked_into()))
             .collect(),
@@ -105,13 +113,18 @@ fn ran(result: &JsValue) -> Ran {
     }
 }
 
+/// The names of the columns of `row`, which are its keys, in their order.
+fn names_of(row: &Object) -> Vec<String> {
+    Object::keys(row)
+        .iter()
+        .map(|name| name.as_string().unwrap_or_default())
+        .collect()
+}
+
 /// The values of `row`, in the order of its columns, each named by its key
 /// where it cannot be read.
 fn row_of(row: &Object) -> Result<Vec<Value>, StoreError> {
-    let names: Vec<String> = Object::keys(row)
-        .iter()
-        .map(|name| name.as_string().unwrap_or_default())
-        .collect();
+    let names = names_of(row);
     in_order(&names)?;
     let values = Object::values(row);
     let columns = names.iter().zip(values.iter()).enumerate();

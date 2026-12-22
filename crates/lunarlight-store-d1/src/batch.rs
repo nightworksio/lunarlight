@@ -4,6 +4,10 @@ use lunarlight_store::{Answer, Answers, Statement, StoreError, Value, sqlite};
 
 /// What D1 says of one statement of a batch.
 pub(crate) struct Ran {
+    /// The names of the columns of its rows, which are those of its first
+    /// row: D1 gives a row as an object of them, so a statement that
+    /// returned no row has none, and two columns of one name are one.
+    pub(crate) names: Vec<String>,
     /// The rows it returned, or why they cannot be read.
     pub(crate) rows: Result<Vec<Vec<Value>>, StoreError>,
     /// Whether any row was changed, be it by a trigger or a foreign key.
@@ -37,10 +41,10 @@ pub(crate) fn answers(statements: &[Statement], ran: Vec<Ran>) -> Result<Vec<Ans
     let answers = (1..).zip(statements).map(|(place, statement)| {
         let one = next(&mut ran)?;
         match statement.answers {
-            Answers::Rows => one
-                .rows
-                .map(Answer::rows)
-                .map_err(|error| error.at_statement(place)),
+            Answers::Rows => {
+                let rows = one.rows.map_err(|error| error.at_statement(place))?;
+                Ok(Answer::named(one.names, rows))
+            }
             Answers::Changes => {
                 let counted = next(&mut ran)?.rows?;
                 let counted = counted.first().and_then(|row| row.first());
@@ -91,6 +95,7 @@ mod tests {
 
     fn ran(rows: Vec<Vec<Value>>, changed: bool) -> Ran {
         Ran {
+            names: vec![],
             rows: Ok(rows),
             changes: changed,
             kept: changed,
@@ -103,6 +108,7 @@ mod tests {
 
     fn unreadable(kept: bool) -> Ran {
         Ran {
+            names: vec!["price".to_owned()],
             rows: Err(StoreError::refused("a fraction").with_said(Said::new("a fraction"))),
             changes: kept,
             kept,
@@ -134,12 +140,26 @@ mod tests {
                 // What it returned is not asked for, so it may be anything.
                 unreadable(true),
                 counted(4),
-                ran(rows.clone(), false),
-                ran(vec![], false),
-                counted(4),
+                Ran {
+                    names: vec!["id".to_owned()],
+                    ..ran(rows.clone(), false)
+                },
+                // Nor are the names of what a count's statement returned.
+                Ran {
+                    names: vec!["id".to_owned()],
+                    ..ran(vec![], false)
+                },
+                Ran {
+                    names: vec!["changed".to_owned()],
+                    ..counted(4)
+                },
             ],
         );
-        let expected = vec![Answer::changed(4), Answer::rows(rows), Answer::changed(0)];
+        let expected = vec![
+            Answer::changed(4),
+            Answer::named(["id"], rows),
+            Answer::changed(0),
+        ];
         assert_eq!(answered, Ok(expected));
     }
 
@@ -153,6 +173,7 @@ mod tests {
         let kept = StoreError::unavailable(kept).with_said(said());
         assert_eq!(answers(query, vec![unreadable(true)]), Err(kept));
         let unsaid = Ran {
+            names: vec![],
             rows: Err(StoreError::refused("a fraction")),
             changes: true,
             kept: true,
