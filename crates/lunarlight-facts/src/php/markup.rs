@@ -214,16 +214,15 @@ impl Reader<'_> {
             Some(b'\'') => Quote::Single,
             _ => Quote::Bare,
         };
-        let inner = match quote {
-            Quote::Bare => whole.clone(),
-            _ => {
-                let start = whole.start.saturating_add(1);
-                let end = whole.end.saturating_sub(1).max(start);
-                // A quote that is never closed leaves the value open: one
-                // alone at the end of the source has no byte after it.
-                let closed = source.as_bytes().get(end) == source.as_bytes().get(whole.start);
-                start..if closed { end } else { whole.end }
-            }
+        let inner = if quote == Quote::Bare {
+            whole.clone()
+        } else {
+            let start = whole.start.saturating_add(1);
+            let end = whole.end.saturating_sub(1).max(start);
+            // A quote that is never closed leaves the value open: one
+            // alone at the end of the source has no byte after it.
+            let closed = source.as_bytes().get(end) == source.as_bytes().get(whole.start);
+            start..if closed { end } else { whole.end }
         };
         let place = Place::of(Position::Argument { call, index });
         let parts = self.parts(inner.clone());
