@@ -6,6 +6,7 @@ use lunarlight_codegen::{Casing, Language, Place, Writer};
 
 use super::{Call, HEADER, Piece, Source, literal, named};
 use crate::carrier::Carrier;
+use crate::operation::Refusal;
 
 /// What `client.py` holds before its operations: its imports, the
 /// transport, the error and the client's constructor.
@@ -38,12 +39,16 @@ class Transport(_typing.Protocol):
 class ClientError(Exception):
     """An answer whose status is not a success, or whose body is not of its
     type, with its status and its body: a problem, as RFC 9457 writes one,
-    where it is not a success."""
+    where it is not a success, and the refusal its `code` says, where the
+    operation names it."""
 
-    def __init__(self, status: int, body: bytes, message: str) -> None:
+    def __init__(
+        self, status: int, body: bytes, message: str, refusal: _enum.Enum | None = None
+    ) -> None:
         super().__init__(message)
         self.status = status
         self.body = body
+        self.refusal = refusal
 
     def invalid(self) -> tuple[list[tuple[str, str]], bool] | None:
         """The places of the request's body that are off its type, where the
@@ -94,6 +99,28 @@ const GUARDED: &str = r#"    def __init__(self, transport: Transport, credential
 /// contract's client writes otherwise.
 const CONSTRUCTOR: &str = "    def __init__(self, transport: Transport)";
 
+/// The member of `Refusal` of the code `code`, in upper case as Python
+/// names a constant.
+fn refusal_member(code: &str) -> String {
+    named(Language::Python, code, Casing::Snake, Place::Member).to_ascii_uppercase()
+}
+
+/// Writes `Refusal`, a member for each of `refused`, of its code.
+fn refusals(writer: &mut Writer, refused: &[&Refusal]) {
+    writer.line("class Refusal(_enum.Enum):");
+    writer.indent();
+    writer.line("\"\"\"Each problem an operation of the service names, by its code.\"\"\"");
+    writer.blank();
+    for refusal in refused {
+        writer.line(&format!(
+            "{} = {}",
+            refusal_member(&refusal.code),
+            literal(Language::Python, &refusal.code)
+        ));
+    }
+    writer.dedent();
+}
+
 /// Writes what `client.py` holds before its operations, of a credential
 /// sent as `carrier` says where the contract has one, and leaves the
 /// client's class open.
@@ -143,16 +170,34 @@ def _query(pairs: list[tuple[str, str | list[str] | None]]) -> str:
     ]
     return "?" + "&".join(given) if given else ""
 
+def _failed(status: int, answer: bytes, refused: tuple[_enum.Enum, ...]) -> ClientError:
+    """The error of an answer that is not a success the operation names: of
+    the refusal among `refused` its problem's `code` says, where its status
+    is an error's."""
+    try:
+        problem = _json.loads(answer)
+    except ValueError:
+        problem = None
+    code = problem.get("code") if isinstance(problem, dict) else None
+    for refusal in refused:
+        if status >= 400 and refusal.value == code:
+            return ClientError(
+                status, answer, f"the service refused the request: {code}", refusal
+            )
+    return ClientError(status, answer, f"the service answered {status}")
+
 def _sent(
     transport: Transport,
     method: str,
     target: str,
     body: object,
     credentialed: dict[str, str] | None,
+    refused: tuple[_enum.Enum, ...],
 ) -> tuple[int, bytes]:
     """Sends a request, of `body` as JSON where it is not None, and with the
     header of a credential where it is `credentialed`, and answers the
-    status and the body of its answer, which is a success."""
+    status and the body of its answer, which is a success; an error of one
+    of `refused` where its problem says so."""
     headers = {"accept": "application/json", **(credentialed or {})}
     sent = None
     if body is not None:
@@ -162,7 +207,7 @@ def _sent(
         ).encode()
     status, answer = transport.send(method, target, headers, sent)
     if not 200 <= status <= 299:
-        raise ClientError(status, answer, f"the service answered {status}")
+        raise _failed(status, answer, refused)
     return status, answer
 
 def _answered(status: int, answer: bytes, hint: object) -> _typing.Any:
@@ -181,10 +226,11 @@ def _call(
     body: object,
     hint: object,
     credentialed: dict[str, str] | None = None,
+    refused: tuple[_enum.Enum, ...] = (),
 ) -> _typing.Any:
     """Sends a request and answers the body of its answer, of any status of
     success, read as JSON of `hint`."""
-    status, answer = _sent(transport, method, target, body, credentialed)
+    status, answer = _sent(transport, method, target, body, credentialed, refused)
     return _answered(status, answer, hint)
 
 def _calls(
@@ -194,12 +240,13 @@ def _calls(
     body: object,
     hints: dict[int, object],
     credentialed: dict[str, str] | None = None,
+    refused: tuple[_enum.Enum, ...] = (),
 ) -> _typing.Any:
     """Sends a request and answers the status of its answer and its body,
     read as JSON of the type `hints` gives the status, which names it."""
-    status, answer = _sent(transport, method, target, body, credentialed)
+    status, answer = _sent(transport, method, target, body, credentialed, refused)
     if status not in hints:
-        raise ClientError(status, answer, f"the service answered {status}")
+        raise _failed(status, answer, refused)
     return status, _answered(status, answer, hints[status])
 
 def _value(alias: _typing.TypeAliasType) -> object:
@@ -352,11 +399,17 @@ pub(super) fn files(
     untyped: bool,
     open: bool,
     carrier: Option<&Carrier>,
+    refused: &[&Refusal],
 ) -> Vec<Source> {
     let mut package = Writer::new(Language::Python);
     package.comment(HEADER);
     package.blank();
-    for name in ["Client", "ClientError", "Transport"] {
+    let mut exported = vec!["Client", "ClientError"];
+    if !refused.is_empty() {
+        exported.push("Refusal");
+    }
+    exported.push("Transport");
+    for name in exported {
         package.line(&format!("from .client import {name} as {name}"));
     }
     let mut client = Writer::new(Language::Python);
@@ -370,6 +423,11 @@ pub(super) fn files(
     client.dedent();
     client.blank();
     client.blank();
+    if !refused.is_empty() {
+        refusals(&mut client, refused);
+        client.blank();
+        client.blank();
+    }
     client.line(
         &OPENED
             .iter()
@@ -523,8 +581,18 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
     } else {
         ""
     };
+    let named: Vec<String> = operation
+        .refusals
+        .iter()
+        .map(|refusal| format!("Refusal.{},", refusal_member(&refusal.code)))
+        .collect();
+    let refused = if named.is_empty() {
+        String::new()
+    } else {
+        format!(", refused=({})", named.join(" "))
+    };
     let call = format!(
-        "{function}(self._transport, {}, {}, {body}, {hint}{credentialed})",
+        "{function}(self._transport, {}, {}, {body}, {hint}{credentialed}{refused})",
         literal(Language::Python, operation.method.as_str()),
         target.join(" + "),
     );

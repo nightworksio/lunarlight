@@ -7,7 +7,7 @@ use lunarlight_codegen::{Casing, Generator, Language, Opened, Place, Quote, Styl
 
 use crate::contract::Contract;
 use crate::error::{Error, Kind};
-use crate::operation::{Operation, Piece, pieces};
+use crate::operation::{Operation, Piece, Refusal, pieces};
 
 mod php;
 mod python;
@@ -85,6 +85,13 @@ pub struct Source {
 /// prints it: Rust's `Debug` and PHP's `var_dump` show it as
 /// `[REDACTED]`, TypeScript holds it in a private field, and Python's
 /// `repr` leaves it out.
+///
+/// A problem an operation [`refuses`](Operation::refuses) with is told
+/// apart by its code: each client names every code of the contract, as an
+/// enum `Refusal` in Rust, PHP and Python and a union of strings in
+/// TypeScript, and an error of a problem whose `code` is one the operation
+/// names holds it: `Error::Refused` in Rust and the error's `refusal`
+/// in the rest. Any other error holds the status and the body alone.
 ///
 /// A value of a path's parameter or of a query is written as RFC 3986
 /// writes a text it holds as itself: every byte but a letter, a digit and
@@ -201,6 +208,12 @@ impl Client {
             .map(|model| names(model, language))
             .unwrap_or_default();
         let carrier = contract.carrier();
+        let mut refused: Vec<&Refusal> = Vec::new();
+        for refusal in contract.operations().iter().flat_map(Operation::refusals) {
+            if !refused.iter().any(|named| named.code == refusal.code) {
+                refused.push(refusal);
+            }
+        }
         let calls: Vec<Call<'_>> = contract
             .operations()
             .iter()
@@ -216,6 +229,7 @@ impl Client {
                     opened.as_ref(),
                     generated.is_empty(),
                     carrier,
+                    &refused,
                 )
             }
             Language::Php => {
@@ -231,10 +245,13 @@ impl Client {
                     self.open,
                     contract.model(),
                     carrier,
+                    &refused,
                 )
             }
-            Language::Python => python::files(&calls, generated.is_empty(), self.open, carrier),
-            _ => rust::files(&calls, generated.is_empty(), carrier),
+            Language::Python => {
+                python::files(&calls, generated.is_empty(), self.open, carrier, &refused)
+            }
+            _ => rust::files(&calls, generated.is_empty(), carrier, &refused),
         });
         files.sort_by(|one, other| one.path.cmp(&other.path));
         Ok(files)

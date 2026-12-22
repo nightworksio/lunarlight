@@ -99,6 +99,27 @@ await client.findNotes([], ["d"]);
 assert.equal(sent.at(-1)[1], "https://service.test/notes?not=d");
 assert.equal(sent.at(-1)[2]["x-token"], "s3cret");
 
+answers.push(
+  [409, '{"title": "Taken", "code": "NOTE_TAKEN"}'],
+  [409, '{"code": "NOTE_SHIPPED"}'],
+  [410, '{"code": "NOTE_GONE"}'],
+  [206, '{"code": "NOTE_SHIPPED"}'],
+  [500, "not a problem"],
+);
+for (const [call, refusal, status] of [
+  [() => client.writeNote("no", { text: "new" }), "NOTE_TAKEN", 409],
+  [() => client.writeNote("no", { text: "new" }), undefined, 409],
+  [() => client.archiveNote("a"), "NOTE_GONE", 410],
+  [() => client.archiveNote("a"), undefined, 206],
+  [() => client.archiveNote("a"), undefined, 500],
+]) {
+  await assert.rejects(call(), (error) => {
+    assert.ok(error instanceof ClientError);
+    assert.deepEqual([error.refusal, error.status], [refusal, status]);
+    return true;
+  });
+}
+
 answers.push([204, ""]);
 await new Client("https://service.test/", fetch).archiveNote("a");
 assert.deepEqual(sent.at(-1)[2], { accept: "application/json" });

@@ -11,6 +11,7 @@ use lunarlight_codegen::{Casing, Language, Place, Writer};
 
 use super::{Answered, Call, HEADER, Piece, Source, literal, named};
 use crate::carrier::Carrier;
+use crate::operation::Refusal;
 
 /// What `client.rs` holds before its operations: the request, the answer,
 /// the transport, the error and the client.
@@ -120,6 +121,41 @@ impl<E: ::std::fmt::Display> ::std::fmt::Display for Error<E> {
 }
 
 impl<E: ::std::fmt::Debug + ::std::fmt::Display> ::std::error::Error for Error<E> {}"#;
+
+/// The variant of the error that ends its list, after which a refusal's
+/// is written.
+const JSON_VARIANT: &str = "    Json(::serde_json::Error),";
+
+/// The variant of the error of a refusal.
+const REFUSED_VARIANT: &str = r"    /// The service refused the request with a problem of a code the
+    /// operation names, and its answer.
+    Refused(Refusal, Answer),";
+
+/// What the error says of a body that is not JSON of its type, after which
+/// what it says of a refusal is written.
+const JSON_SAID: &str =
+    r#"            Self::Json(error) => write!(f, "the body is not JSON of its type: {error}"),"#;
+
+/// What the error says of a refusal.
+const REFUSED_SAID: &str = r#"            Self::Refused(refusal, _) => write!(f, "the service refused the request: {}", refusal.code()),"#;
+
+/// The function that tells a refusal an operation names from any other
+/// error.
+const REFUSED: &str = r#"/// The error of `answer`, which is not a success the operation names: the
+/// refusal among `named` its problem's `code` says, where its status is an
+/// error's, and its status otherwise.
+fn refused_<E>(answer: Answer, named: &[Refusal]) -> Error<E> {
+    let code = ::serde_json::from_slice::<::serde_json::Value>(&answer.body)
+        .ok()
+        .and_then(|problem| problem.get("code")?.as_str().map(str::to_owned));
+    let refusal = named
+        .iter()
+        .find(|refusal| answer.status >= 400 && code.as_deref() == Some(refusal.code()));
+    match refusal {
+        Some(refusal) => Error::Refused(*refusal, answer),
+        None => Error::Status(answer),
+    }
+}"#;
 
 /// The client of a contract of no credential.
 const CLIENT: &str = r"/// The service's operations, each sent through the transport it holds.
@@ -422,7 +458,12 @@ const REASONS: [(u16, &str); 10] = [
 /// The files of the client of `calls`: `mod.rs` and `client.rs`, and
 /// `types/mod.rs` where `untyped`, the contract naming no type; sent with
 /// a credential as `carrier` says where the contract has one.
-pub(super) fn files(calls: &[Call<'_>], untyped: bool, carrier: Option<&Carrier>) -> Vec<Source> {
+pub(super) fn files(
+    calls: &[Call<'_>],
+    untyped: bool,
+    carrier: Option<&Carrier>,
+    refused: &[&Refusal],
+) -> Vec<Source> {
     let mut module = Writer::new(Language::Rust);
     module.comment(HEADER);
     module.blank();
@@ -433,7 +474,7 @@ pub(super) fn files(calls: &[Call<'_>], untyped: bool, carrier: Option<&Carrier>
     client.blank();
     client.module_doc("The service's operations, over a transport of the caller's.");
     client.blank();
-    opening(&mut client, carrier);
+    opening(&mut client, carrier, !refused.is_empty());
     let encoded = calls
         .iter()
         .any(|call| call.queried() || !call.path.is_empty());
@@ -460,6 +501,12 @@ pub(super) fn files(calls: &[Call<'_>], untyped: bool, carrier: Option<&Carrier>
     for call in calls.iter().filter(|call| call.single().is_none()) {
         client.blank();
         answers(&mut client, call);
+    }
+    if !refused.is_empty() {
+        client.blank();
+        refusals(&mut client, refused);
+        client.blank();
+        client.line(REFUSED);
     }
     if encoded {
         client.blank();
@@ -495,16 +542,25 @@ pub(super) fn files(calls: &[Call<'_>], untyped: bool, carrier: Option<&Carrier>
 }
 
 /// Writes what `client.rs` holds before its operations: the request, the
-/// answer, the transport, the error and the client, and the credential
-/// where the contract has one.
-fn opening(writer: &mut Writer, carrier: Option<&Carrier>) {
+/// answer, the transport, the error, of a refusal where the contract
+/// names one, and the client, and the credential where the contract has
+/// one.
+fn opening(writer: &mut Writer, carrier: Option<&Carrier>, refused: bool) {
     writer.line(REQUEST);
     if carrier.is_some() {
         writer.line(REQUEST_CREDENTIAL);
     }
     writer.line("}");
     writer.blank();
-    writer.line(OPENING);
+    if refused {
+        writer.line(
+            &OPENING
+                .replace(JSON_VARIANT, &format!("{JSON_VARIANT}\n{REFUSED_VARIANT}"))
+                .replace(JSON_SAID, &format!("{JSON_SAID}\n{REFUSED_SAID}")),
+        );
+    } else {
+        writer.line(OPENING);
+    }
     writer.blank();
     let Some(carrier) = carrier else {
         writer.line(CLIENT);
@@ -529,6 +585,41 @@ fn opening(writer: &mut Writer, carrier: Option<&Carrier>) {
     writer.line("}");
     writer.blank();
     writer.line(CREDENTIAL_DEBUG);
+}
+
+/// The variant of `Refusal` of the code `code`.
+fn refusal_variant(code: &str) -> String {
+    named(Language::Rust, code, Casing::Pascal, Place::Member)
+}
+
+/// Writes `Refusal`, a variant for each of `refused`, and its codes.
+fn refusals(writer: &mut Writer, refused: &[&Refusal]) {
+    writer.doc("Each problem an operation of the service names, by its code, which an\n[`Error::Refused`] holds.");
+    writer.line("#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]");
+    // The codes of one service often start with one word, `NOTE_TAKEN` and
+    // `NOTE_GONE`, which clippy reads as a prefix that each variant repeats.
+    writer.line("#[allow(clippy::enum_variant_names)]");
+    writer.open("pub enum Refusal {");
+    for refusal in refused {
+        writer.doc(&format!("`{}`.", refusal.code));
+        writer.line(&format!("{},", refusal_variant(&refusal.code)));
+    }
+    writer.close("}");
+    writer.blank();
+    writer.open("impl Refusal {");
+    writer.doc("Its code, as the problem says it.");
+    writer.open("pub const fn code(self) -> &'static str {");
+    writer.open("match self {");
+    for refusal in refused {
+        writer.line(&format!(
+            "Self::{} => {},",
+            refusal_variant(&refusal.code),
+            literal(Language::Rust, &refusal.code)
+        ));
+    }
+    writer.close("}");
+    writer.close("}");
+    writer.close("}");
 }
 
 /// A name of the contract as a Rust variable.
@@ -691,9 +782,19 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
 /// the type it answers with on any success where it has one, and the
 /// variant of the status it answered on where it has several.
 fn returned(writer: &mut Writer, call: &Call<'_>) {
+    let refusals = &call.operation.refusals;
+    let failed = if refusals.is_empty() {
+        "Error::Status(answer_)".to_owned()
+    } else {
+        let named: Vec<String> = refusals
+            .iter()
+            .map(|refusal| format!("Refusal::{}", refusal_variant(&refusal.code)))
+            .collect();
+        format!("refused_(answer_, &[{}])", named.join(", "))
+    };
     if let Some(single) = call.single() {
         writer.open("if !(200..300).contains(&answer_.status) {");
-        writer.line("return Err(Error::Status(answer_));");
+        writer.line(&format!("return Err({failed});"));
         writer.close("}");
         if single.answer.is_some() {
             writer.line("::serde_json::from_slice(&answer_.body).map_err(Error::Json)");
@@ -713,6 +814,6 @@ fn returned(writer: &mut Writer, call: &Call<'_>) {
         };
         writer.line(&format!("{} => {read},", answered.status));
     }
-    writer.line("_ => Err(Error::Status(answer_)),");
+    writer.line(&format!("_ => Err({failed}),"));
     writer.close("}");
 }

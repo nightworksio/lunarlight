@@ -8,6 +8,8 @@ use crate::Typed;
 use crate::carrier::Carrier;
 use crate::testing::{Note, Shape, notes};
 
+mod refused;
+
 /// The files of the client of the contract of notes in `language`.
 fn written(language: Language) -> Vec<Source> {
     Client::new(language).files(&notes()).unwrap()

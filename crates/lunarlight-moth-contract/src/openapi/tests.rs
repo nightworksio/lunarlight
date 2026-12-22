@@ -2,6 +2,8 @@ use super::*;
 use crate::testing::{NewNote, notes};
 use crate::{Carrier, Client, Language};
 
+mod refused;
+
 /// The document of a contract of one operation that reads a body of one
 /// type and answers nothing.
 const SMALL: &str = r##"{
