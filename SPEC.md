@@ -952,7 +952,10 @@ binding, package, vector and tool lives.
   its place says and a login never shown), `idna_to_ascii` (any text
   written in ASCII and in Unicode under any options of UTS #46, each
   read again as itself, held to a host name's grammar under any rules,
-  and read as an A-label, as Punycode and into NFC) and `ci_read` (any workflow,
+  and read as an A-label, as Punycode and into NFC), `trace_context`
+  (any `traceparent`, `tracestate` and headers of a request, a context
+  written back and carried on read as itself, a value of the state never
+  shown, and a gRPC answer's message and status) and `ci_read` (any workflow,
   action file, `uses:`, ID token held or answered, and answer of GitHub Actions' results
   service, a token never shown by a refusal).
   The `fuzz` workflow runs each of them every night, from the inputs the

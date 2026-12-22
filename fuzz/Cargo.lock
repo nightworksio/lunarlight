@@ -957,6 +957,7 @@ dependencies = [
  "lunarlight-statement",
  "lunarlight-testkit",
  "lunarlight-token",
+ "lunarlight-trace",
  "lunarlight-units",
  "lunarlight-url",
  "lunarlight-version",
@@ -1325,6 +1326,19 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-rand",
  "lunarlight-secret",
+]
+
+[[package]]
+name = "lunarlight-trace"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-bytes",
+ "lunarlight-clock",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "serde_json",
 ]
 
 [[package]]
