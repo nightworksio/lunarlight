@@ -123,3 +123,55 @@ fn a_span_follows_the_file_as_it_is_edited() {
     assert_eq!(file.span(&["ports"]), Some(22..31));
     assert_eq!(&file.text()[22..31], "[80, 443]");
 }
+
+#[test]
+fn a_file_whose_bare_values_are_each_spelt_as_toml_spells_one_is_well_spelt() {
+    for text in [
+        "",
+        FILE,
+        "a = 1_000\nb = -0.5e3\nc = true\nd = 1979-05-27 07:32:00Z\ne = 07:32\nf = +inf\n",
+        "a = [1, 2.5, { b = 0x1F }]\n[[t]]\nu.v = 1979-05-27T07:32:00\n",
+        // What is between quotes is text, whatever it says.
+        "a = \"012\"\nb = '1979-13-01'\nc = \"\"\"\n1__0\"\"\"\n",
+    ] {
+        assert!(read(text).spelling().is_ok(), "{text:?}");
+    }
+}
+
+#[test]
+fn a_value_spelt_as_none_is_refused_where_it_is_written_about_its_setting() {
+    for (text, at, path) in [
+        ("a = 012\n", 4, &["a"][..]),
+        ("a = 1\nb = 1979-13-01 # x\n", 10, &["b"]),
+        ("[t]\nu = 1__0\n", 8, &["t", "u"]),
+        ("a = [1, 2., 3]\n", 8, &["a", "1"]),
+        ("a = { b = +-inf }\n", 10, &["a", "b"]),
+        ("[[t]]\nu = 1\n[[t]]\nu = 07:60\n", 22, &["t", "1", "u"]),
+        ("a = 1e\n", 4, &["a"]),
+        ("\"é\" = \"ü\"\nb = 7:32:00\n", 16, &["b"]),
+    ] {
+        let error = read(text).spelling().unwrap_err();
+        assert_eq!(error.reason(), Kind::Refused(Reason::Refused), "{text:?}");
+        assert_eq!(error.at(), Some(at), "{text:?}");
+        let steps: Vec<String> = path.iter().map(|&step| step.to_owned()).collect();
+        assert_eq!(error.path(), Some(steps.as_slice()), "{text:?}");
+    }
+}
+
+#[test]
+fn the_first_value_spelt_as_none_is_the_one_refused() {
+    let file = read("a = 1\nb = 02\nc = 03\n[t]\nd = 1.\n");
+    let error = file.spelling().unwrap_err();
+    assert_eq!(
+        (error.at(), error.line(), error.column()),
+        (Some(10), Some(2), Some(5))
+    );
+    assert_eq!(error.fix(), Reason::Refused.fix().into());
+    // A value in a table a header opens above the others is first by where it is written.
+    let file = read("[t]\na = 1.\n[u]\nb = 02\n");
+    assert_eq!(file.spelling().unwrap_err().at(), Some(8));
+    // An edit that mends it leaves the file well spelt.
+    let mut file = read("a = 012\n");
+    file.set(&["a"], &Value::Integer(12)).unwrap();
+    assert!(file.spelling().is_ok());
+}

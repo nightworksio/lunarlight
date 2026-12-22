@@ -62,6 +62,13 @@
 //! - `bare/…`: `{ "text" }`, a word written without quotes, and the TOML
 //!   value it holds, a boolean or an integer, or `null` for any other
 //!   word.
+//! - `spelt/…`: `{ "text" }`, a word written without quotes, and what it
+//!   is where it is spelt as TOML spells one: `"bool"`, `"integer"`,
+//!   `"float"`, `"offset_date_time"`, `"local_date_time"`, `"local_date"`
+//!   or `"local_time"`, or `null` for any other word.
+//! - `spelling/…`: `{ "text" }`, and `true` where every value the file
+//!   writes without quotes is spelt as TOML spells one; the first that is
+//!   not is refused as `toml`, at its first byte.
 //! - `refused/…`: `{ "text", "span", "message" }`, what a TOML reader
 //!   refused `text` for: `span` is `{ "start", "end" }`, the bytes it
 //!   names, or `null` where it names none, and `message` its words. It is
@@ -97,7 +104,7 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_toml::{Error, Limits, Toml, Value, bare, quoted};
+    use lunarlight_toml::{Error, Limits, Spelt, Toml, Value, bare, quoted, spelt};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
     use std::ops::Range;
@@ -288,6 +295,7 @@ mod runner {
         match how {
             "quoted" => return Ok(json!(quoted(input.text()))),
             "bare" => return Ok(json!(bare(input.text()).as_ref().map(value))),
+            "spelt" => return Ok(json!(spelt(input.text()).map(Spelt::name))),
             "refused" => {
                 let message = Input::given(input.message.as_ref(), "message");
                 return Err(Error::refused(
@@ -318,6 +326,10 @@ mod runner {
                 ));
             }
             "sectioned" => return Ok(json!(file.sectioned(&path()))),
+            "spelling" => {
+                file.spelling()?;
+                return Ok(json!(true));
+            }
             "remove" => file.remove(&path())?,
             "rename" => file.rename(&path(), &Input::given(input.key.as_ref(), "key"))?,
             "clear" => file.clear(&path())?,
