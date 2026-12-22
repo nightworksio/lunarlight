@@ -3477,6 +3477,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-toml"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
+ "lunarlight-problem",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "lunarlight-trace"
 version = "0.0.0"
 dependencies = [

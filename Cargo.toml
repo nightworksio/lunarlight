@@ -133,6 +133,7 @@ lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite" }
 # its feature.
 lunarlight-testkit = { path = "crates/lunarlight-testkit", default-features = false, features = ["store"] }
 lunarlight-token = { path = "crates/lunarlight-token" }
+lunarlight-toml = { path = "crates/lunarlight-toml" }
 lunarlight-trace = { path = "crates/lunarlight-trace" }
 lunarlight-trace-grpc = { path = "crates/lunarlight-trace-grpc" }
 lunarlight-units = { path = "crates/lunarlight-units" }
