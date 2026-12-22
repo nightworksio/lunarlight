@@ -11,6 +11,7 @@ import {
     placed,
     taken,
     utf8,
+    withSetting,
 } from '../src/index.ts';
 
 test('a byte is placed on the line the `\\n`s before it make, in its column from 1', () => {
@@ -141,4 +142,22 @@ test('the pairs a value hands out are copies of its own', () => {
     expect(copy[0]).not.toBe(held[0]);
     copy[0]?.push(3);
     expect(held[0]).toEqual(['a', 1]);
+});
+
+test('a message names its setting after its place, or before what it says', () => {
+    const said = (message: string, line: number | undefined, path?: readonly string[]): string =>
+        withSetting({ message, line, path });
+    expect(said('line 3, column 5: wrong', 3, ['server', 'port'])).toBe(
+        'line 3, column 5, setting server.port: wrong',
+    );
+    expect(said('wrong: very', undefined, ['a'])).toBe('setting a: wrong: very');
+    // The place ends at the first `: `, whatever the sentence after it holds.
+    expect(said('line 1, column 2: a: b', 1, ['x'])).toBe('line 1, column 2, setting x: a: b');
+    expect(said('wrong', undefined)).toBe('wrong');
+    expect(said('line 1, column 1: wrong', 1)).toBe('line 1, column 1: wrong');
+});
+
+test('a step is written as a dotted path reads it back', () => {
+    const refusal = { message: 'm', line: undefined, path: ['a.b.c', String.raw`d\e`, 'f'] };
+    expect(withSetting(refusal)).toBe(String.raw`setting a\.b\.c.d\\e.f: m`);
 });
