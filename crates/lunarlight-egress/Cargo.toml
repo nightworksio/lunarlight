@@ -17,9 +17,10 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-base16ct.workspace = true
 # The timeout a connection and a request are each held to.
 lunarlight-clock.workspace = true
+# A pin is written in lower-case hexadecimal, and read back only so.
+lunarlight-encoding.workspace = true
 lunarlight-http.workspace = true
 # An A-label on a list read through UTS #46, as the clients read it.
 # Addresses read, and judged by IANA's registries of special-purpose

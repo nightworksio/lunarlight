@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use lunarlight_encoding::{decode_hex_lower, encode_hex};
+
 /// The SHA-256 of a certificate: of the end-entity certificate's DER
 /// encoding, whole.
 ///
@@ -36,7 +38,7 @@ impl Pin {
     pub fn parse(text: &str) -> Option<Self> {
         // Lower case alone, so a pin has the one spelling; any length but
         // that of 32 bytes is no SHA-256.
-        let digest = base16ct::lower::decode_vec(text).ok()?;
+        let digest = decode_hex_lower(text)?;
         digest.try_into().ok().map(Self)
     }
 }
@@ -44,7 +46,7 @@ impl Pin {
 /// As it is configured, and as [`Pin::parse`] reads it.
 impl fmt::Display for Pin {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:x}", base16ct::HexDisplay(&self.0))
+        f.write_str(&encode_hex(&self.0))
     }
 }
 

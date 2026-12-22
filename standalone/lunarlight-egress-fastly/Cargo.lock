@@ -412,8 +412,8 @@ dependencies = [
 name = "lunarlight-egress"
 version = "0.0.0"
 dependencies = [
- "base16ct",
  "lunarlight-clock",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-ip",
  "lunarlight-lines",
