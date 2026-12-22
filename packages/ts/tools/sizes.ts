@@ -407,7 +407,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // inserted, renamed or taken out, a table written in braces wherever it goes, a comment
     // written above the line that names a path, and what a file answers of a path: its keys, an
     // array's length and the bytes a value is written in. Its error and its limits are its own.
-    toml: 10_600,
+    // Raised for how a value written without quotes is spelt, a number, a date or a time.
+    toml: 11_400,
     // W3C Trace Context read and written, a tracer, a meter and a logger with their queues and
     // limits, OTLP written in JSON and in protobuf with gRPC's framing, Prometheus' text, and each
     // attribute through the caller's redactor; the clock and the random bytes are `clock`'s and
