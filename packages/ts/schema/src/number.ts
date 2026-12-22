@@ -47,7 +47,7 @@ export class Decimal {
     static read(text: string): Decimal | undefined {
         let at = 0;
         // Past the end it is not a number, and so no character.
-        const code = (): number => text.charCodeAt(at);
+        const code = (): number => Number(text.codePointAt(at));
         const digitsFrom = (): string => {
             const start = at;
             while (isDigit(code())) {
@@ -96,11 +96,11 @@ export class Decimal {
     static #made(negative: boolean, digits: string, exponent: number): Decimal {
         let first = 0;
         // Past the end there is no character, and so no zero.
-        while (digits.charCodeAt(first) === 0x30) {
+        while (Number(digits.codePointAt(first)) === 0x30) {
             first += 1;
         }
         let last = digits.length;
-        while (last > first && digits.charCodeAt(last - 1) === 0x30) {
+        while (last > first && Number(digits.codePointAt(last - 1)) === 0x30) {
             last -= 1;
         }
         if (first === last) {
