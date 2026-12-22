@@ -1,0 +1,18 @@
+{
+  "component": "toml",
+  "case": "splice/a-table-over-an-item-is-an-item",
+  "input": {
+    "text": "[[p]]\nn = 1\n",
+    "path": [
+      "p",
+      "0"
+    ],
+    "from": "[t] # c\nk = 1\n",
+    "from_path": [
+      "t"
+    ]
+  },
+  "expect": {
+    "ok": "[[p]] # c\nk = 1\n"
+  }
+}

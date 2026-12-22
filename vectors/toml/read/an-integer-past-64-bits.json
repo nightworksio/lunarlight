@@ -1,0 +1,35 @@
+{
+  "component": "toml",
+  "case": "read/an-integer-past-64-bits",
+  "input": {
+    "text": "a = 9223372036854775807\nb = -9223372036854775808\nc = 9223372036854775808\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "path": [
+            "a"
+          ],
+          "value": {
+            "integer": "9223372036854775807"
+          }
+        },
+        {
+          "path": [
+            "b"
+          ],
+          "value": {
+            "integer": "-9223372036854775808"
+          }
+        },
+        {
+          "path": [
+            "c"
+          ],
+          "value": null
+        }
+      ]
+    }
+  }
+}

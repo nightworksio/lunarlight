@@ -1,0 +1,27 @@
+{
+  "component": "toml",
+  "case": "where/insert_at/into-a-value",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      "a"
+    ],
+    "index": 0,
+    "key": "k",
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 0,
+      "column": 1,
+      "error": "mismatch",
+      "line": 1,
+      "path": [
+        "a",
+        "k"
+      ]
+    }
+  }
+}

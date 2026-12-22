@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "span/a-string-of-several-lines",
+  "input": {
+    "text": "text = \"\"\"\na\nb\"\"\"\n",
+    "path": [
+      "text"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "start": 7,
+      "end": 17
+    }
+  }
+}

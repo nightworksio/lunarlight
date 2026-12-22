@@ -1,0 +1,24 @@
+{
+  "component": "toml",
+  "case": "set/an-item-of-an-array-of-tables-to-a-table",
+  "input": {
+    "text": "[[p]]\nn = 1\n[[p]]\nn = 2\n",
+    "path": [
+      "p",
+      "1"
+    ],
+    "typed": {
+      "table": [
+        {
+          "key": "m",
+          "value": {
+            "integer": 3
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "[[p]]\nn = 1\n[[p]]\nm = 3\n"
+  }
+}

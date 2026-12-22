@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "keys/a-header-s-table-with-a-date-in-it",
+  "input": {
+    "text": "title = \"a\"\n[hero]\nname = \"b\"\nsince = 1979-05-27\n",
+    "path": [
+      "hero"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "name",
+      "since"
+    ]
+  }
+}

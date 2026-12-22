@@ -1,0 +1,13 @@
+{
+  "component": "toml",
+  "case": "remove/a-table-with-its-sections-last-with-no-end",
+  "input": {
+    "text": "a = 1\n[t]\nx = 1\n[t.u]\ny = 1",
+    "path": [
+      "t"
+    ]
+  },
+  "expect": {
+    "ok": "a = 1"
+  }
+}

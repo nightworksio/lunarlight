@@ -1,0 +1,22 @@
+{
+  "component": "toml",
+  "case": "where/setting/array-of-tables-itself",
+  "input": {
+    "text": "[[v]]\nid = \"a\"\n[[v]]\nid = \"b\"\n",
+    "path": [
+      "v"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 2,
+      "line": 1,
+      "column": 3,
+      "path": [
+        "v"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

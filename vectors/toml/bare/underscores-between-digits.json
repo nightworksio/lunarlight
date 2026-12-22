@@ -1,0 +1,12 @@
+{
+  "component": "toml",
+  "case": "bare/underscores-between-digits",
+  "input": {
+    "text": "1_000_000"
+  },
+  "expect": {
+    "ok": {
+      "integer": 1000000
+    }
+  }
+}

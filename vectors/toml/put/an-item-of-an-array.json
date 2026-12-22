@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "put/an-item-of-an-array",
+  "input": {
+    "text": "a = [1, 2, 3]\n",
+    "path": [
+      "a",
+      "1"
+    ],
+    "typed": {
+      "text": "two"
+    }
+  },
+  "expect": {
+    "ok": "a = [1, \"two\", 3]\n"
+  }
+}

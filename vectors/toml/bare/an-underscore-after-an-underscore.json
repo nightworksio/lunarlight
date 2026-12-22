@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "bare/an-underscore-after-an-underscore",
+  "input": {
+    "text": "1__0"
+  },
+  "expect": {
+    "ok": null
+  }
+}

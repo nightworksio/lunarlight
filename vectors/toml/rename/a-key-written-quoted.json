@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "rename/a-key-written-quoted",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      "a"
+    ],
+    "key": "b c"
+  },
+  "expect": {
+    "ok": "\"b c\" = 1\n"
+  }
+}

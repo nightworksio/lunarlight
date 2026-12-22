@@ -1,0 +1,12 @@
+{
+  "component": "toml",
+  "case": "bare/an-integer-past-what-json-holds",
+  "input": {
+    "text": "9007199254740993"
+  },
+  "expect": {
+    "ok": {
+      "integer": "9007199254740993"
+    }
+  }
+}

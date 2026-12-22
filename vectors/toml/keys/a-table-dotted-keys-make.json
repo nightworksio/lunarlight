@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "keys/a-table-dotted-keys-make",
+  "input": {
+    "text": "site.url = \"c\"\nsite.name = \"d\"\n",
+    "path": [
+      "site"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "url",
+      "name"
+    ]
+  }
+}

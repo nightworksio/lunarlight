@@ -1,0 +1,22 @@
+{
+  "component": "toml",
+  "case": "splice/over-an-array-of-inline-tables-is-refused",
+  "input": {
+    "text": "routes = [{ id = \"a\" }]\n",
+    "path": [
+      "routes"
+    ],
+    "from": "[[r]]\nid = \"b\"\n",
+    "from_path": [
+      "r",
+      "0"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 0,
+      "line": 1
+    }
+  }
+}

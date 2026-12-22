@@ -1,0 +1,22 @@
+{
+  "component": "toml",
+  "case": "where/setting/header-dotted-step",
+  "input": {
+    "text": "[a.b]\nc = 1\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 1,
+      "line": 1,
+      "column": 2,
+      "path": [
+        "a"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

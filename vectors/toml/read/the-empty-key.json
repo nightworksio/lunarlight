@@ -1,0 +1,30 @@
+{
+  "component": "toml",
+  "case": "read/the-empty-key",
+  "input": {
+    "text": "\"\" = 1\n[t]\n\"\" = 2\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "path": [
+            ""
+          ],
+          "value": {
+            "integer": 1
+          }
+        },
+        {
+          "path": [
+            "t",
+            ""
+          ],
+          "value": {
+            "integer": 2
+          }
+        }
+      ]
+    }
+  }
+}

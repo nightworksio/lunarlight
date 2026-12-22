@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "put/a-key-added-to-a-file-of-only-tables",
+  "input": {
+    "text": "[t]\nb = 2\n",
+    "path": [
+      "c"
+    ],
+    "typed": {
+      "integer": 3
+    }
+  },
+  "expect": {
+    "ok": "c = 3\n[t]\nb = 2\n"
+  }
+}

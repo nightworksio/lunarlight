@@ -1,0 +1,27 @@
+{
+  "component": "toml",
+  "case": "push/an-inline-table-onto-an-array-of-tables",
+  "input": {
+    "text": "[[routes]]\nid = \"a\"\n",
+    "path": [
+      "routes"
+    ],
+    "typed": {
+      "inline": [
+        {
+          "key": "id",
+          "value": {
+            "text": "b"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 2,
+      "line": 1
+    }
+  }
+}

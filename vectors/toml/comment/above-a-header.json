@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "comment/above-a-header",
+  "input": {
+    "text": "[a]\nk = 1\n",
+    "path": [
+      "a"
+    ],
+    "comment": "why"
+  },
+  "expect": {
+    "ok": "# why\n[a]\nk = 1\n"
+  }
+}

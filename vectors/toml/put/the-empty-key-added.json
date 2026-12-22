@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "put/the-empty-key-added",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      ""
+    ],
+    "typed": {
+      "integer": 2
+    }
+  },
+  "expect": {
+    "ok": "a = 1\n\"\" = 2\n"
+  }
+}

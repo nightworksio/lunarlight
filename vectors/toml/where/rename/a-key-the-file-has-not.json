@@ -1,0 +1,22 @@
+{
+  "component": "toml",
+  "case": "where/rename/a-key-the-file-has-not",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      "b"
+    ],
+    "key": "c"
+  },
+  "expect": {
+    "ok": {
+      "at": 0,
+      "column": 1,
+      "error": "no_path",
+      "line": 1,
+      "path": [
+        "b"
+      ]
+    }
+  }
+}

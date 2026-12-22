@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "put/a-key-added-after-a-byte-order-mark",
+  "input": {
+    "text": "﻿",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": "﻿a = 1\n"
+  }
+}

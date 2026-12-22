@@ -1,0 +1,22 @@
+{
+  "component": "toml",
+  "case": "where/remove/a-file-a-toml-reader-refuses",
+  "input": {
+    "text": "[a]\n[a]\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 5,
+      "column": 2,
+      "error": "duplicate_key",
+      "fix": "Keep one of the two, or move one into the table it belongs in.",
+      "line": 2,
+      "path": [
+        "a"
+      ]
+    }
+  }
+}

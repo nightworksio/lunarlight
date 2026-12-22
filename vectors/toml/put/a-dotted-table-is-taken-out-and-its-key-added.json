@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "put/a-dotted-table-is-taken-out-and-its-key-added",
+  "input": {
+    "text": "a.b = 1\nc = 2\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "x"
+    }
+  },
+  "expect": {
+    "ok": "c = 2\na = \"x\"\n"
+  }
+}

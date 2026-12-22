@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "put/an-inline-table-written-over-whole",
+  "input": {
+    "text": "a = { b = 1 }\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": "a = 1\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "remove/the-only-item-of-an-array",
+  "input": {
+    "text": "a = [ 1 ]\n",
+    "path": [
+      "a",
+      "0"
+    ]
+  },
+  "expect": {
+    "ok": "a = []\n"
+  }
+}

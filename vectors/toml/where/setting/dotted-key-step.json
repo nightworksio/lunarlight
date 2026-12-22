@@ -1,0 +1,24 @@
+{
+  "component": "toml",
+  "case": "where/setting/dotted-key-step",
+  "input": {
+    "text": "a.b.c = 1\n",
+    "path": [
+      "a",
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 2,
+      "line": 1,
+      "column": 3,
+      "path": [
+        "a",
+        "b"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

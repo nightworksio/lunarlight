@@ -1,0 +1,21 @@
+{
+  "component": "toml",
+  "case": "set/an-inline-table-over-an-item-of-an-array-of-tables",
+  "input": {
+    "text": "[[p]]\nk = 1\n",
+    "path": [
+      "p",
+      "0"
+    ],
+    "typed": {
+      "inline": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 2,
+      "line": 1
+    }
+  }
+}

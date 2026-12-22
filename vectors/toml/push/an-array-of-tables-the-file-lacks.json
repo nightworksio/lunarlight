@@ -1,0 +1,23 @@
+{
+  "component": "toml",
+  "case": "push/an-array-of-tables-the-file-lacks",
+  "input": {
+    "text": "a = 1\n",
+    "path": [
+      "bin"
+    ],
+    "typed": {
+      "table": [
+        {
+          "key": "name",
+          "value": {
+            "text": "x"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "a = 1\n\n[[bin]]\nname = \"x\"\n"
+  }
+}

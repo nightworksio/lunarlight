@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "rename/an-array-of-tables",
+  "input": {
+    "text": "[[p]]\nn = 1\n[p.s]\n[[p]]\n",
+    "path": [
+      "p"
+    ],
+    "key": "q"
+  },
+  "expect": {
+    "ok": "[[q]]\nn = 1\n[q.s]\n[[q]]\n"
+  }
+}

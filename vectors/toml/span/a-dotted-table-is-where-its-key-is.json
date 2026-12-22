@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "span/a-dotted-table-is-where-its-key-is",
+  "input": {
+    "text": "x = 1\nsite.url = \"c\"\n",
+    "path": [
+      "site"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "start": 6,
+      "end": 6
+    }
+  }
+}

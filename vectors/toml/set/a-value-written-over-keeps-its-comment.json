@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "set/a-value-written-over-keeps-its-comment",
+  "input": {
+    "text": "a = 1 # one\nb = 2\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "integer": 5
+    }
+  },
+  "expect": {
+    "ok": "a = 5 # one\nb = 2\n"
+  }
+}

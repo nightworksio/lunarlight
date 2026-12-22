@@ -1,0 +1,24 @@
+{
+  "component": "toml",
+  "case": "where/setting/array-item-on-a-line-of-its-own",
+  "input": {
+    "text": "a = [\n  1, # one\n  2,\n]\n",
+    "path": [
+      "a",
+      "1"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 19,
+      "line": 3,
+      "column": 3,
+      "path": [
+        "a",
+        "1"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

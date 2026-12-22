@@ -1,0 +1,24 @@
+{
+  "component": "toml",
+  "case": "where/refused/header-key-through-a-value",
+  "input": {
+    "text": "name = \"a\"\nmode = 1\n[mode.b]\n",
+    "span": {
+      "start": 21,
+      "end": 25
+    },
+    "message": "cannot extend value of type integer with a dotted key"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 21,
+      "line": 3,
+      "column": 2,
+      "path": [
+        "mode"
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}
