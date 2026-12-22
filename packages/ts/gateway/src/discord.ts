@@ -710,7 +710,7 @@ export class Session {
         const reserved = heldForBeats(state.beat.every);
         const wait = this.#sent.wait(at, reserved);
         if (wait !== undefined) {
-            throw new GatewayError('limited', { wait });
+            throw new GatewayError('limited', { retryAfter: wait });
         }
         return [this.#sending(at, SecretText.of(written))];
     }

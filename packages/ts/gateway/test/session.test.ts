@@ -286,7 +286,7 @@ describe('a Discord session', () => {
         // Two frames went before, and a window of 41.25 seconds' beats holds back three more; one
         // more may go once the identification, sent at the start, leaves the window.
         expect(sent).toBe(120 - 2 - 3);
-        expect([refusal.kind, refusal.wait]).toEqual(['limited', 59_970]);
+        expect([refusal.kind, refusal.retryAfter]).toEqual(['limited', 59_970]);
         expect(kindOf(() => session.send(at(59_999), 3, '{}'))).toBe('limited');
         expect(session.send(at(60_010), 3, '{}')).toHaveLength(1);
     });
@@ -848,11 +848,13 @@ describe('a Discord session at each bound', () => {
         for (let sent = 0; sent < discord.MOST_SENT - 6; sent++) {
             session.send(at(30), 3, '{}');
         }
-        expect(refusal(() => session.send(at(40), 3, '{}')).wait).toBe(discord.RATE_WINDOW - 40);
+        expect(refusal(() => session.send(at(40), 3, '{}')).retryAfter).toBe(
+            discord.RATE_WINDOW - 40,
+        );
         // A beat more fills the window past the room held back, and room comes once the second
         // frame leaves.
         session.received(at(50), '{"op":1}');
-        expect(refusal(() => session.send(at(60), 3, '{}')).wait).toBe(
+        expect(refusal(() => session.send(at(60), 3, '{}')).retryAfter).toBe(
             discord.RATE_WINDOW + 10 - 60,
         );
     });
