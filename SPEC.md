@@ -949,7 +949,10 @@ binding, package, vector and tool lives.
   listing, each request below the API and what is found within its
   bounds), `url_parse` (any text read as a URL, and another against it,
   what is read written one way and read again as itself, each part where
-  its place says and a login never shown) and `ci_read` (any workflow,
+  its place says and a login never shown), `idna_to_ascii` (any text
+  written in ASCII and in Unicode under any options of UTS #46, each
+  read again as itself, held to a host name's grammar under any rules,
+  and read as an A-label, as Punycode and into NFC) and `ci_read` (any workflow,
   action file, `uses:`, ID token held or answered, and answer of GitHub Actions' results
   service, a token never shown by a refusal).
   The `fuzz` workflow runs each of them every night, from the inputs the

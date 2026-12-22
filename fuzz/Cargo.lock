@@ -933,6 +933,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-ical",
  "lunarlight-ident",
+ "lunarlight-idna",
  "lunarlight-ip",
  "lunarlight-json",
  "lunarlight-jsonld",

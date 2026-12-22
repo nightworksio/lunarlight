@@ -45,6 +45,9 @@ lunarlight-glob = { path = "../crates/lunarlight-glob" }
 lunarlight-hls = { path = "../crates/lunarlight-hls" }
 lunarlight-ical = { path = "../crates/lunarlight-ical" }
 lunarlight-ident = { path = "../crates/lunarlight-ident" }
+# A domain name in any script written in ASCII and in Unicode, and the
+# grammar of a host name, each a target's own subject.
+lunarlight-idna = { path = "../crates/lunarlight-idna" }
 lunarlight-llm = { path = "../crates/lunarlight-llm" }
 lunarlight-http = { path = "../crates/lunarlight-http" }
 lunarlight-ip = { path = "../crates/lunarlight-ip" }
@@ -744,6 +747,15 @@ bench = false
 [[bin]]
 name = "url_parse"
 path = "fuzz_targets/url_parse.rs"
+test = false
+doc = false
+bench = false
+
+# `idna`'s `to_ascii` and `to_unicode` under any options, each read again as
+# itself, its host check under any rules, an A-label, Punycode and NFC.
+[[bin]]
+name = "idna_to_ascii"
+path = "fuzz_targets/idna_to_ascii.rs"
 test = false
 doc = false
 bench = false
