@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "answer/ntfy/request-timeout-is-down",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42"
+    },
+    "status": 408,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "error": "down",
+    "status": 408
+  }
+}
