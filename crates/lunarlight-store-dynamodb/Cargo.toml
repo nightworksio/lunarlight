@@ -10,11 +10,12 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
-base16ct.workspace = true
-base64.workspace = true
 # Signature Version 4, and the endpoint of a region in its partition.
 lunarlight-aws.workspace = true
 lunarlight-clock.workspace = true
+# A value written as the base64 a binary attribute is, and a versionstamp
+# in lower-case hexadecimal.
+lunarlight-encoding.workspace = true
 lunarlight-http.workspace = true
 lunarlight-rand.workspace = true
 lunarlight-secret.workspace = true

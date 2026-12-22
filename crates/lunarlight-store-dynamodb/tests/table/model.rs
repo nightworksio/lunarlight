@@ -13,10 +13,9 @@ use std::collections::BTreeMap;
 use std::future::{Future, ready};
 use std::sync::{Mutex, PoisonError};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use lunarlight_aws::{Credentials, Signer};
 use lunarlight_clock::Clock as _;
+use lunarlight_encoding::decode_base64;
 use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
 use lunarlight_testkit::FakeClock;
 use serde_json::{Map, Value, json};
@@ -308,9 +307,8 @@ fn size(item: &Item) -> Result<usize, Refused> {
     item.iter().try_fold(0, |size, (name, value)| {
         let held = match (value.get("S"), value.get("B")) {
             (Some(Value::String(text)), None) => text.len(),
-            (None, Some(Value::String(binary))) => STANDARD
-                .decode(binary)
-                .map_err(|_| (INVALID, "binary is base64"))?
+            (None, Some(Value::String(binary))) => decode_base64(binary)
+                .ok_or((INVALID, "binary is base64"))?
                 .len(),
             _ => return Err((INVALID, "an attribute is a string or binary")),
         };

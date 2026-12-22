@@ -3388,10 +3388,9 @@ dependencies = [
 name = "lunarlight-store-dynamodb"
 version = "0.0.0"
 dependencies = [
- "base16ct",
- "base64 0.23.1",
  "lunarlight-aws",
  "lunarlight-clock",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-rand",
  "lunarlight-secret",

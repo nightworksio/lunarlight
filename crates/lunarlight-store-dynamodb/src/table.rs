@@ -5,10 +5,9 @@ use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use lunarlight_aws::{Credentials, Endpoint, REGION, Signer, configured, shown_endpoint};
 use lunarlight_clock::Clock;
+use lunarlight_encoding::{decode_base64, encode_base64, encode_hex};
 use lunarlight_http::{Http, Method, Request};
 use lunarlight_rand::{Random, Undrawn};
 use lunarlight_secret::SecretText;
@@ -185,7 +184,7 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
         match &self.stamps {
             Stamps::Drawn => {
                 let stamp = self.random.bytes(16).map_err(StoreError::unavailable)?;
-                Ok(base16ct::lower::encode_string(&stamp))
+                Ok(encode_hex(&stamp))
             }
             Stamps::Counted { nonce, made } => {
                 let counted = |made: u64| made.checked_add(1);
@@ -285,7 +284,7 @@ impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
     ) -> Result<Option<Versionstamp>, StoreError> {
         let stamp = self.stamp()?;
         let mut item = item(key)?;
-        item.insert("value".to_owned(), json!({"B": STANDARD.encode(value)}));
+        item.insert("value".to_owned(), json!({"B": encode_base64(&value)}));
         item.insert("stamp".to_owned(), json!({"S": stamp}));
         let mut asked = expected.as_ref().map_or_else(absent, holding);
         merge(&mut asked, json!({"Item": item}));
@@ -410,7 +409,7 @@ fn text<'a>(item: &'a Value, name: &str, kind: &str) -> Option<&'a str> {
 
 /// The value of `item`, and its versionstamp.
 fn stamped(item: &Value) -> Result<Stamped, StoreError> {
-    let value = text(item, "value", "B").and_then(|value| STANDARD.decode(value).ok());
+    let value = text(item, "value", "B").and_then(decode_base64);
     let stamp = text(item, "stamp", "S");
     let (value, stamp) = value.zip(stamp).ok_or_else(foreign)?;
     Ok(Stamped {
