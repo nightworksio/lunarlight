@@ -32,7 +32,9 @@ namespace Lunarlight\Named {
          * One edit, or one for every three characters of a longer name: a slip in a short name, and
          * a few in a long one, but not a name that shares only some of its letters.
          */
-        public static function standard(): self {}
+        public static function standard(): self
+        {
+        }
 
         /**
          * A budget of `fewest` edits, or one for every `letters` characters of the misspelt name
@@ -41,16 +43,24 @@ namespace Lunarlight\Named {
          *
          * @throws ValueError where either is below zero
          */
-        public static function of(int $fewest, int $letters): self {}
+        public static function of(int $fewest, int $letters): self
+        {
+        }
 
         /** The fewest edits it allows any name. */
-        public function fewest(): int {}
+        public function fewest(): int
+        {
+        }
 
         /** How many characters of a name each further edit takes, or 0 where the length allows none. */
-        public function lettersPerEdit(): int {}
+        public function lettersPerEdit(): int
+        {
+        }
 
         /** How many edits it allows `name`, counted from its characters, as UTF-8 reads them. */
-        public function allows(#[SensitiveParameter] string $name): int {}
+        public function allows(#[SensitiveParameter] string $name): int
+        {
+        }
     }
 
     /**
@@ -80,13 +90,16 @@ namespace Lunarlight\Named {
             #[SensitiveParameter]
             iterable $known,
             ?Budget $budget = null,
-        ): ?string {}
+        ): ?string {
+        }
 
         /**
          * How many characters must be inserted, removed or replaced to make `one` into `other`:
          * their Levenshtein distance, in characters. Case counts: `a` and `A` are one edit apart.
          */
-        public static function edits(#[SensitiveParameter] string $one, #[SensitiveParameter] string $other): int {}
+        public static function edits(#[SensitiveParameter] string $one, #[SensitiveParameter] string $other): int
+        {
+        }
 
         /**
          * The edits between `one` and `other` as {@see Nearest::edits()} counts them, where they are
@@ -101,6 +114,7 @@ namespace Lunarlight\Named {
             #[SensitiveParameter]
             string $other,
             int $most,
-        ): ?int {}
+        ): ?int {
+        }
     }
 }

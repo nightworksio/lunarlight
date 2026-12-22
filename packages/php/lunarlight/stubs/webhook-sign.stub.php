@@ -29,7 +29,9 @@ namespace Lunarlight\Webhook {
         case Unwritable = 'unwritable';
 
         /** What a refusal to sign says, in the engine's words. */
-        public function message(): string {}
+        public function message(): string
+        {
+        }
     }
 
     /** Why a delivery cannot be signed. */
@@ -37,17 +39,23 @@ namespace Lunarlight\Webhook {
     {
         public readonly UnsignedReason $reason;
 
-        public function __construct(UnsignedReason $reason) {}
+        public function __construct(UnsignedReason $reason)
+        {
+        }
     }
 
     final class PrivateKey
     {
         public readonly ?string $id;
 
-        public function __construct(#[SensitiveParameter] string $pem, #[SensitiveParameter] ?string $id = null) {}
+        public function __construct(#[SensitiveParameter] string $pem, #[SensitiveParameter] ?string $id = null)
+        {
+        }
 
         /** @return array{id: ?string, pem: string} what it holds, each credential as its redaction */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     final class Signer
@@ -56,7 +64,8 @@ namespace Lunarlight\Webhook {
             Vendor|Scheme|string $vendor,
             #[SensitiveParameter]
             Key|PrivateKey|string $key,
-        ) {}
+        ) {
+        }
 
         /**
          * @return array<string, string>
@@ -70,9 +79,12 @@ namespace Lunarlight\Webhook {
             #[SensitiveParameter]
             ?string $id = null,
             ?Sent $sent = null,
-        ): array {}
+        ): array {
+        }
 
         /** @return array{scheme: string, key: string} what it holds, each credential as its redaction */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 }

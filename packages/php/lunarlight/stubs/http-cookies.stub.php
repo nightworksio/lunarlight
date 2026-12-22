@@ -76,65 +76,93 @@ namespace Lunarlight\Http {
          *                     holds a byte a cookie does not, and a ValueError where it is not
          *                     UTF-8
          */
-        public function __construct(string $name, #[SensitiveParameter] Secret $value) {}
+        public function __construct(string $name, #[SensitiveParameter] Secret $value)
+        {
+        }
 
         /**
          * `text`, one `Set-Cookie` value, read as a user agent reads it, or `null` where it is no
          * cookie.
          */
-        public static function parse(#[SensitiveParameter] string $text): ?SetCookie {}
+        public static function parse(#[SensitiveParameter] string $text): ?SetCookie
+        {
+        }
 
         /**
          * The same cookie, expiring at `at`, a `DateTimeInterface`.
          *
          * @throws TypeError where `at` is no date
          */
-        public function expires(DateTimeInterface $at): SetCookie {}
+        public function expires(DateTimeInterface $at): SetCookie
+        {
+        }
 
         /**
          * The same cookie, living `seconds`, at most 400 days.
          *
          * @throws ValueError where `seconds` is below zero
          */
-        public function maxAge(int $seconds): SetCookie {}
+        public function maxAge(int $seconds): SetCookie
+        {
+        }
 
         /**
          * The same cookie, sent to `domain` and every host under it.
          *
          * @throws CookieError of `attribute` where it would not read back
          */
-        public function domain(string $domain): SetCookie {}
+        public function domain(string $domain): SetCookie
+        {
+        }
 
         /** The same cookie, sent below `path` alone. */
-        public function path(string $path): SetCookie {}
+        public function path(string $path): SetCookie
+        {
+        }
 
         /** The same cookie, sent over `https` alone. */
-        public function secure(): SetCookie {}
+        public function secure(): SetCookie
+        {
+        }
 
         /** The same cookie, kept from a page's scripts. */
-        public function httpOnly(): SetCookie {}
+        public function httpOnly(): SetCookie
+        {
+        }
 
         /** The same cookie, sent from another site as `same_site` says. */
-        public function sameSite(SameSite $same_site): SetCookie {}
+        public function sameSite(SameSite $same_site): SetCookie
+        {
+        }
 
         /** Whether it is `Secure`. */
-        public function isSecure(): bool {}
+        public function isSecure(): bool
+        {
+        }
 
         /** Whether it is `HttpOnly`. */
-        public function isHttpOnly(): bool {}
+        public function isHttpOnly(): bool
+        {
+        }
 
         /** Its value. */
-        public function value(): Secret {}
+        public function value(): Secret
+        {
+        }
 
         /** It as a `Set-Cookie` writes it, its value a secret. */
-        public function header(): SecretText {}
+        public function header(): SecretText
+        {
+        }
 
         /**
          * What a dump shows of it: its `Set-Cookie` with its value redacted.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** The `Cookie` header of a request: read into each name and value, and written from them. */
@@ -143,7 +171,9 @@ namespace Lunarlight\Http {
         /** The most bytes of a `Cookie` header that is read. */
         public const int MOST_HEADER_BYTES = 16384;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * Each cookie of `header`, a `Cookie` header, as a pair of its name and its value, in
@@ -151,7 +181,9 @@ namespace Lunarlight\Http {
          *
          * @return list<array{string, Secret}>
          */
-        public static function read(#[SensitiveParameter] string $header): array {}
+        public static function read(#[SensitiveParameter] string $header): array
+        {
+        }
 
         /**
          * The `Cookie` header carrying `pairs`, each a name and its value, a text or a `Secret`, as
@@ -161,7 +193,9 @@ namespace Lunarlight\Http {
          * @throws CookieError of `name` or `value` where a name is no token or a value holds a byte
          *                     a cookie does not, and a TypeError where a member is no such pair
          */
-        public static function header(#[SensitiveParameter] array $pairs): SecretText {}
+        public static function header(#[SensitiveParameter] array $pairs): SecretText
+        {
+        }
     }
 
     /** Why a cookie, or a `Cookie` header, is not written. */
@@ -183,15 +217,23 @@ namespace Lunarlight\Http {
         /** What is wrong. */
         public readonly CookieKind $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): CookieKind {}
+        public function reason(): CookieKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 
     /** Which requests a cookie is sent with. */
@@ -246,33 +288,44 @@ namespace Lunarlight\Http {
             int $per_key = Jar::PER_KEY,
             int $total = Jar::TOTAL,
             ?array $public_suffixes = null,
-        ) {}
+        ) {
+        }
 
         /**
          * Keeps `cookie`, as the answer to a request to `url` set it.
          *
          * @throws JarError naming why it is not kept, and what the clock throws
          */
-        public function set(#[SensitiveParameter] string $url, SetCookie $cookie): void {}
+        public function set(#[SensitiveParameter] string $url, SetCookie $cookie): void
+        {
+        }
 
         /**
          * The `Cookie` header of a request to `url`, or `null` where it carries none: the cookies
          * it belongs to, the longest path first.
          */
-        public function header(#[SensitiveParameter] string $url): ?SecretText {}
+        public function header(#[SensitiveParameter] string $url): ?SecretText
+        {
+        }
 
         /** How many cookies it holds that have not expired. */
-        public function count(): int {}
+        public function count(): int
+        {
+        }
 
         /** Lets go of every cookie it holds. */
-        public function clear(): void {}
+        public function clear(): void
+        {
+        }
 
         /**
          * What a dump shows of it: how it keeps cookies, and nothing of them.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** Why a jar does not keep a cookie. */
@@ -312,14 +365,22 @@ namespace Lunarlight\Http {
         /** What is wrong. */
         public readonly JarKind $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): JarKind {}
+        public function reason(): JarKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 }

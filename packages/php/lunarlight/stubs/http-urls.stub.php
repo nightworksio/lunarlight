@@ -41,7 +41,9 @@ namespace Lunarlight\Http {
          */
         public readonly array $relations;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * Each link of `field`, a `Link` field, or of several joined by commas, in order; a field
@@ -50,7 +52,9 @@ namespace Lunarlight\Http {
          * @return list<Link>
          * @throws LinkError of `too_long`, `too_many` or `malformed`
          */
-        public static function parse(#[SensitiveParameter] string $field): array {}
+        public static function parse(#[SensitiveParameter] string $field): array
+        {
+        }
 
         /**
          * As `parse()`, but each link that cannot be read is passed over.
@@ -58,7 +62,9 @@ namespace Lunarlight\Http {
          * @return list<Link>
          * @throws LinkError of `too_long` or `too_many`
          */
-        public static function parseLenient(#[SensitiveParameter] string $field): array {}
+        public static function parseLenient(#[SensitiveParameter] string $field): array
+        {
+        }
 
         /**
          * Each link of `field` read as it is written, its target unchecked, for a caller that
@@ -66,30 +72,42 @@ namespace Lunarlight\Http {
          *
          * @return list<WrittenLink>
          */
-        public static function parseAsWritten(#[SensitiveParameter] string $field): array {}
+        public static function parseAsWritten(#[SensitiveParameter] string $field): array
+        {
+        }
 
         /** Its target, as written and unresolved. */
-        public function target(): SecretText {}
+        public function target(): SecretText
+        {
+        }
 
         /** Whether `relation` is one of its relations, in any case. */
-        public function is(string $relation): bool {}
+        public function is(string $relation): bool
+        {
+        }
 
         /** The value of its parameter `name`, in any case, or `null`. */
-        public function parameter(string $name): ?SecretText {}
+        public function parameter(string $name): ?SecretText
+        {
+        }
 
         /**
          * Each parameter, its name in lower case and its value, empty where it has none, in order.
          *
          * @return list<array{string, SecretText}>
          */
-        public function parameters(): array {}
+        public function parameters(): array
+        {
+        }
 
         /**
          * What a dump shows of it: its relations and the names of its parameters.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -105,30 +123,42 @@ namespace Lunarlight\Http {
          */
         public readonly array $relations;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Its target as written, unchecked: the caller judges it. */
-        public function targetUnchecked(): SecretText {}
+        public function targetUnchecked(): SecretText
+        {
+        }
 
         /** Whether `relation` is one of its relations, in any case. */
-        public function is(string $relation): bool {}
+        public function is(string $relation): bool
+        {
+        }
 
         /** The value of its parameter `name`, in any case, or `null`. */
-        public function parameter(string $name): ?SecretText {}
+        public function parameter(string $name): ?SecretText
+        {
+        }
 
         /**
          * Each parameter, its name in lower case and its value, in order.
          *
          * @return list<array{string, SecretText}>
          */
-        public function parameters(): array {}
+        public function parameters(): array
+        {
+        }
 
         /**
          * What a dump shows of it: its relations and the names of its parameters.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** Why links are not read. */
@@ -150,15 +180,23 @@ namespace Lunarlight\Http {
         /** What is wrong. */
         public readonly LinkFault $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): LinkFault {}
+        public function reason(): LinkFault
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 
     /**
@@ -167,7 +205,9 @@ namespace Lunarlight\Http {
      */
     final class Reference
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `text` split into the five parts of a URI reference, as RFC 3986's Appendix B splits one:
@@ -176,7 +216,9 @@ namespace Lunarlight\Http {
          *
          * @return array{scheme: ?string, authority: ?string, path: string, query: ?string, fragment: ?string}
          */
-        public static function split(#[SensitiveParameter] string $text): array {}
+        public static function split(#[SensitiveParameter] string $text): array
+        {
+        }
 
         /**
          * `reference` resolved against `base`, or `null` where the base has no scheme and so is no
@@ -187,7 +229,8 @@ namespace Lunarlight\Http {
             string $base,
             #[SensitiveParameter]
             string $reference,
-        ): ?string {}
+        ): ?string {
+        }
     }
 
     /**
@@ -214,7 +257,9 @@ namespace Lunarlight\Http {
          */
         public readonly array $segments;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `raw` read as a request's target, within `most` bytes.
@@ -226,16 +271,21 @@ namespace Lunarlight\Http {
             #[SensitiveParameter]
             string $raw,
             int $most = Target::MOST_BYTES,
-        ): Target {}
+        ): Target {
+        }
 
         /**
          * The target, as its bytes arrived: its path, and its query as a secret, which an OAuth
          * callback's `code` or an `access_token` may be carried in.
          */
-        public function target(): SecretText {}
+        public function target(): SecretText
+        {
+        }
 
         /** The query, everything after the first `?`, as it arrived, or `null` where there is no `?`. */
-        public function query(): ?Secret {}
+        public function query(): ?Secret
+        {
+        }
 
         /**
          * The query's parameters in the order they came, each its name and its value, `null` where
@@ -243,14 +293,18 @@ namespace Lunarlight\Http {
          *
          * @return list<array{string, ?Secret}>
          */
-        public function pairs(): array {}
+        public function pairs(): array
+        {
+        }
 
         /**
          * What a dump shows of it: its path, and its query withheld.
          *
          * @return array{path: string, query: ?string}
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** The first rule of the normal form a request's target breaks, in the order they are asked. */
@@ -299,15 +353,23 @@ namespace Lunarlight\Http {
         /** The byte the fault is at, the first being 0. */
         public readonly int $at;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): TargetKind {}
+        public function reason(): TargetKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 
     /** Where plain `http` may be sent. */
@@ -349,7 +411,9 @@ namespace Lunarlight\Http {
         /** Its origin, as `originOf()` writes it. */
         public readonly string $origin;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `text` as a base, a root other URLs are below, with no query, plain `http` going where
@@ -361,30 +425,38 @@ namespace Lunarlight\Http {
             #[SensitiveParameter]
             string $text,
             Plain $plain = \lunarlight\http\plain::refused,
-        ): Base {}
+        ): Base {
+        }
 
         /** `text` as an endpoint, which may also have a query. */
         public static function endpoint(
             #[SensitiveParameter]
             string $text,
             Plain $plain = Plain::Refused,
-        ): Base {}
+        ): Base {
+        }
 
         /**
          * The origin of any `http` or `https` URL, as a browser compares it: the scheme and the
          * host in lower case, no login, and the scheme's own port left out; `null` where it has
          * none.
          */
-        public static function originOf(#[SensitiveParameter] string $url): ?string {}
+        public static function originOf(#[SensitiveParameter] string $url): ?string
+        {
+        }
 
         /** Whether `url` carries a login, as any reader of it finds one. */
-        public static function hasLogin(#[SensitiveParameter] string $url): bool {}
+        public static function hasLogin(#[SensitiveParameter] string $url): bool
+        {
+        }
 
         /**
          * `url` with its login left out, as it is where it has none, or `null` where the login
          * cannot be left out.
          */
-        public static function withoutLogin(#[SensitiveParameter] string $url): ?string {}
+        public static function withoutLogin(#[SensitiveParameter] string $url): ?string
+        {
+        }
 
         /**
          * The GraphQL endpoint beside a REST API at `base`, whose version is written as the segment
@@ -394,7 +466,8 @@ namespace Lunarlight\Http {
             #[SensitiveParameter]
             string $base,
             string $version,
-        ): string {}
+        ): string {
+        }
 
         /**
          * A URL's authority read as its host, as written, and its port, `null` where none is
@@ -405,7 +478,9 @@ namespace Lunarlight\Http {
          *                        not closed, and of `port` where what follows the host is no `:`
          *                        and a port
          */
-        public static function hostAndPort(#[SensitiveParameter] string $authority): array {}
+        public static function hostAndPort(#[SensitiveParameter] string $authority): array
+        {
+        }
 
         /**
          * A URL a service led to, its origin shown and the rest a secret named `name`, or the whole
@@ -415,20 +490,27 @@ namespace Lunarlight\Http {
             #[SensitiveParameter]
             string $url,
             string $name = 'a URL the service led to',
-        ): SecretText {}
+        ): SecretText {
+        }
 
         /** Whether it is plain `http`. */
-        public function isPlain(): bool {}
+        public function isPlain(): bool
+        {
+        }
 
         /** Whether it is an origin alone: a path of at most `/`, and no query. */
-        public function isOrigin(): bool {}
+        public function isOrigin(): bool
+        {
+        }
 
         /**
          * Whether `url` is below it, where its credential may go: of the same origin, with no
          * login, and a path that is its own and then a `/` and more, compared as it is written, so
          * one a client would send otherwise is below none.
          */
-        public function holds(#[SensitiveParameter] string $url): bool {}
+        public function holds(#[SensitiveParameter] string $url): bool
+        {
+        }
     }
 
     /** Why a URL is no base a credential may be sent below. */
@@ -462,15 +544,23 @@ namespace Lunarlight\Http {
         /** What is wrong. */
         public readonly BaseFault $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): BaseFault {}
+        public function reason(): BaseFault
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 
     /** Why a URL's authority is no host and port. */
@@ -489,15 +579,23 @@ namespace Lunarlight\Http {
         /** What is wrong. */
         public readonly AuthorityFault $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): AuthorityFault {}
+        public function reason(): AuthorityFault
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 
     /**
@@ -515,7 +613,9 @@ namespace Lunarlight\Http {
         /** The key. */
         public readonly string $key;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `key`, where it is one.
@@ -523,7 +623,9 @@ namespace Lunarlight\Http {
          * @throws IdempotencyKeyError of `empty`, `too_long` or `character`, at the byte of the
          *                             fault
          */
-        public static function of(#[SensitiveParameter] string $key): IdempotencyKey {}
+        public static function of(#[SensitiveParameter] string $key): IdempotencyKey
+        {
+        }
 
         /**
          * The key sixteen drawn bytes make, written as a UUID of version 4, such as
@@ -531,12 +633,16 @@ namespace Lunarlight\Http {
          *
          * @throws ValueError where `bytes` is not sixteen bytes
          */
-        public static function fromRandom(string $bytes): IdempotencyKey {}
+        public static function fromRandom(string $bytes): IdempotencyKey
+        {
+        }
 
         /**
          * The key a service reads from `headers`, bare or quoted, or `null` where it reads none.
          */
-        public static function read(Headers $headers): ?IdempotencyKey {}
+        public static function read(Headers $headers): ?IdempotencyKey
+        {
+        }
     }
 
     /** Why a text is no idempotency key. */
@@ -561,14 +667,22 @@ namespace Lunarlight\Http {
         /** The byte the fault is at, the first being 0. */
         public readonly int $at;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): IdempotencyKeyKind {}
+        public function reason(): IdempotencyKeyKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 }

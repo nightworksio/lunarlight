@@ -24,7 +24,9 @@ namespace Lunarlight\Http {
         /** The most an integer is, either side of zero. */
         public const int MOST_INTEGER = 999999999999999;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `field` read as a dictionary: each member an `Item` or an `InnerList` by its key, in the
@@ -33,17 +35,23 @@ namespace Lunarlight\Http {
          * @return array<string, Item|InnerList>
          * @throws StructuredError with the byte where reading stopped
          */
-        public static function dictionary(#[SensitiveParameter] string $field): array {}
+        public static function dictionary(#[SensitiveParameter] string $field): array
+        {
+        }
 
         /**
          * `field` read as a list: each member an `Item` or an `InnerList`, in order.
          *
          * @return list<Item|InnerList>
          */
-        public static function list(#[SensitiveParameter] string $field): array {}
+        public static function list(#[SensitiveParameter] string $field): array
+        {
+        }
 
         /** `field` read as one item. */
-        public static function item(#[SensitiveParameter] string $field): Item {}
+        public static function item(#[SensitiveParameter] string $field): Item
+        {
+        }
     }
 
     /** An item: a bare item and its parameters. Only the extension makes one. */
@@ -59,7 +67,9 @@ namespace Lunarlight\Http {
          */
         public readonly array $parameters;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
     }
 
     /** An inner list: its items and its own parameters. Only the extension makes one. */
@@ -79,7 +89,9 @@ namespace Lunarlight\Http {
          */
         public readonly array $parameters;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
     }
 
     /**
@@ -94,24 +106,32 @@ namespace Lunarlight\Http {
          */
         public readonly string $kind;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * Its value: an integer as an `int`, a decimal as a `float`, a string, a token and a
          * display string as text, a byte sequence as its bytes, a boolean as a `bool`, and a date
          * as its seconds since 1970.
          */
-        public function value(): int|float|string|bool {}
+        public function value(): int|float|string|bool
+        {
+        }
 
         /** A decimal's value in thousandths, exactly, or `null` for any other kind. */
-        public function thousandths(): ?int {}
+        public function thousandths(): ?int
+        {
+        }
 
         /**
          * What a dump shows of it: its kind.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** Why a structured field is not read or written. */
@@ -136,14 +156,22 @@ namespace Lunarlight\Http {
         /** The byte where reading stopped, or `null` for a value that is not written. */
         public readonly ?int $at;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): StructuredFault {}
+        public function reason(): StructuredFault
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 }

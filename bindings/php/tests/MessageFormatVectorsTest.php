@@ -271,7 +271,9 @@ final class MessageFormatVectorsTest extends VectorsTestCase
     private static function tested(bool $writes, bool $selects): MessageFunction
     {
         return new readonly class ($writes, $selects) implements MessageFunction {
-            public function __construct(private bool $writes, private bool $selects) {}
+            public function __construct(private bool $writes, private bool $selects)
+            {
+            }
 
             /**
              * @param array{
@@ -453,7 +455,9 @@ final class MessageFormatVectorsTest extends VectorsTestCase
     private static function answering(mixed $answer, mixed $selection): MessageFunction
     {
         return new readonly class ($answer, $selection) implements MessageFunction {
-            public function __construct(private mixed $answer, private mixed $selection) {}
+            public function __construct(private mixed $answer, private mixed $selection)
+            {
+            }
 
             #[Override]
             public function format(array $call): mixed

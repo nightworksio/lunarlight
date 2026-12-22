@@ -35,7 +35,9 @@ namespace Lunarlight\Http {
          *
          * @throws ValueError where either is below zero
          */
-        public function __construct(?int $most_bytes = null, ?int $most_fields = null) {}
+        public function __construct(?int $most_bytes = null, ?int $most_fields = null)
+        {
+        }
     }
 
     /**
@@ -50,7 +52,9 @@ namespace Lunarlight\Http {
          */
         public readonly ?string $repeated;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The fields `written` holds, a form's body or a query, within `limits`, the reader's own
@@ -62,21 +66,26 @@ namespace Lunarlight\Http {
             #[SensitiveParameter]
             string $written,
             ?FormLimits $limits = null,
-        ): Form {}
+        ): Form {
+        }
 
         /**
          * Each field, its name and its value, in the order written.
          *
          * @return list<array{string, Secret}>
          */
-        public function fields(): array {}
+        public function fields(): array
+        {
+        }
 
         /**
          * Every value of a field named `name`, in order.
          *
          * @return list<Secret>
          */
-        public function all(string $name): array {}
+        public function all(string $name): array
+        {
+        }
 
         /**
          * The value of the field named `name`, or `null` where none is.
@@ -84,14 +93,18 @@ namespace Lunarlight\Http {
          * @throws FormError of `repeated` where more than one field is named `name`: which is meant
          *                   cannot be told
          */
-        public function get(string $name): ?Secret {}
+        public function get(string $name): ?Secret
+        {
+        }
 
         /**
          * What a dump shows of it: the names of its fields, in order.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** Why a form is not read, or a value not given. */
@@ -116,14 +129,22 @@ namespace Lunarlight\Http {
         /** What is wrong. */
         public readonly FormKind $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): FormKind {}
+        public function reason(): FormKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 }

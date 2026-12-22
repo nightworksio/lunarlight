@@ -120,19 +120,27 @@ namespace Lunarlight\Schedule {
         /** The field of the expression it is about, where it is about one. */
         public readonly ?Field $field;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): Reason {}
+        public function reason(): Reason
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /**
          * This refusal, explained as the problem `code`: what happened, what it means and what to do,
          * with its message as the detail.
          */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -164,7 +172,9 @@ namespace Lunarlight\Schedule {
          *
          * @throws ValueError where it is no time the calendar has from the year -9999 to 9999
          */
-        public function __construct(int $year, int $month, int $day, int $hour, int $minute, int $second = 0) {}
+        public function __construct(int $year, int $month, int $day, int $hour, int $minute, int $second = 0)
+        {
+        }
     }
 
     /**
@@ -179,7 +189,9 @@ namespace Lunarlight\Schedule {
         /** The most bytes an expression may have, as UTF-8. */
         public const int MOST_BYTES = 1024;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The schedule `text` names: five fields, or one of {@see Cron::shortcuts()}, with spaces and
@@ -187,27 +199,37 @@ namespace Lunarlight\Schedule {
          *
          * @throws ScheduleError why it is no schedule
          */
-        public static function parse(#[SensitiveParameter] string $text): self {}
+        public static function parse(#[SensitiveParameter] string $text): self
+        {
+        }
 
         /**
          * The shortcuts an expression may be, each with the expression it stands for.
          *
          * @return array<string, string>
          */
-        public static function shortcuts(): array {}
+        public static function shortcuts(): array
+        {
+        }
 
         /**
          * The values `field` holds, from the least, Sunday as 0.
          *
          * @return list<int>
          */
-        public function values(Field $field): array {}
+        public function values(Field $field): array
+        {
+        }
 
         /** Whether a day either day field names is enough, which is so where both are narrowed. */
-        public function eitherDay(): bool {}
+        public function eitherDay(): bool
+        {
+        }
 
         /** Whether it fires in the minute `wall` falls in. */
-        public function names(Wall $wall): bool {}
+        public function names(Wall $wall): bool
+        {
+        }
     }
 
     /**
@@ -228,21 +250,27 @@ namespace Lunarlight\Schedule {
          *
          * @throws ValueError where the time zone database names no such zone
          */
-        public function __construct(Cron $cron, string $zone) {}
+        public function __construct(Cron $cron, string $zone)
+        {
+        }
 
         /**
          * The first instant it fires at after `after`, or none before the end of the year 9999.
          *
          * @throws TypeError where `after` is outside the years the engine reads
          */
-        public function nextAfter(DateTimeInterface $after): ?DateTimeImmutable {}
+        public function nextAfter(DateTimeInterface $after): ?DateTimeImmutable
+        {
+        }
 
         /**
          * The first instant it fires at after `clock`'s now, or PHP's own where none is given.
          *
          * @throws TypeError where `clock` answers no date, or a date outside the years the engine reads
          */
-        public function next(Clock|ClockInterface|null $clock = null): ?DateTimeImmutable {}
+        public function next(Clock|ClockInterface|null $clock = null): ?DateTimeImmutable
+        {
+        }
 
         /**
          * Every instant it fires at after `after`, in order, each as it is reached. It ends only at the
@@ -250,7 +278,9 @@ namespace Lunarlight\Schedule {
          *
          * @throws TypeError as {@see Schedule::nextAfter()} throws
          */
-        public function fires(DateTimeInterface $after): Fires {}
+        public function fires(DateTimeInterface $after): Fires
+        {
+        }
 
         /**
          * The instant `wall` stands for in `zone`, a time the clocks skip read as `gap` says, and one
@@ -259,7 +289,9 @@ namespace Lunarlight\Schedule {
          *
          * @throws ValueError where the time zone database names no such zone
          */
-        public static function instant(string $zone, Wall $wall, Gap $gap): ?DateTimeImmutable {}
+        public static function instant(string $zone, Wall $wall, Gap $gap): ?DateTimeImmutable
+        {
+        }
 
         /**
          * The second `at` falls in on `zone`'s wall clock.
@@ -267,7 +299,9 @@ namespace Lunarlight\Schedule {
          * @throws ValueError where the time zone database names no such zone
          * @throws TypeError where `at` is outside the years the engine reads
          */
-        public static function wallOf(string $zone, DateTimeInterface $at): Wall {}
+        public static function wallOf(string $zone, DateTimeInterface $at): Wall
+        {
+        }
     }
 
     /**
@@ -278,22 +312,34 @@ namespace Lunarlight\Schedule {
      */
     final class Fires implements Iterator
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The instant it is at, or `null` past the last. */
-        public function current(): ?DateTimeImmutable {}
+        public function current(): ?DateTimeImmutable
+        {
+        }
 
         /** How many instants came before the one it is at, from 0. */
-        public function key(): int {}
+        public function key(): int
+        {
+        }
 
         /** On to the next instant. */
-        public function next(): void {}
+        public function next(): void
+        {
+        }
 
         /** Back to the first instant. */
-        public function rewind(): void {}
+        public function rewind(): void
+        {
+        }
 
         /** Whether it is at an instant, and not past the last. */
-        public function valid(): bool {}
+        public function valid(): bool
+        {
+        }
     }
 
     /** One stretch of a window, as instants: from its start, which it holds, to its end, which it does not. */
@@ -310,14 +356,18 @@ namespace Lunarlight\Schedule {
          *
          * @throws TypeError where either is outside the years the engine reads
          */
-        public function __construct(DateTimeInterface $start, DateTimeInterface $end) {}
+        public function __construct(DateTimeInterface $start, DateTimeInterface $end)
+        {
+        }
 
         /**
          * Whether `moment` is inside it.
          *
          * @throws TypeError where `moment` is outside the years the engine reads
          */
-        public function holds(DateTimeInterface $moment): bool {}
+        public function holds(DateTimeInterface $moment): bool
+        {
+        }
     }
 
     /**
@@ -336,7 +386,9 @@ namespace Lunarlight\Schedule {
         /** The zone the two times of day are read in, as it was named. */
         public readonly string $zone;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The window `text` describes, as `HH:MM-HH:MM`, read in `zone`, a name of the time zone
@@ -345,7 +397,9 @@ namespace Lunarlight\Schedule {
          * @throws ScheduleError why it is no window
          * @throws ValueError where the time zone database names no such zone
          */
-        public static function parse(#[SensitiveParameter] string $text, string $zone): self {}
+        public static function parse(#[SensitiveParameter] string $text, string $zone): self
+        {
+        }
 
         /**
          * The first stretch of the window that ends after `after`: the one `after` is inside, or else
@@ -353,31 +407,41 @@ namespace Lunarlight\Schedule {
          *
          * @throws TypeError where `after` is outside the years the engine reads
          */
-        public function stretch(DateTimeInterface $after): ?Stretch {}
+        public function stretch(DateTimeInterface $after): ?Stretch
+        {
+        }
 
         /**
          * Whether `moment` is inside the window.
          *
          * @throws TypeError as {@see Quiet::stretch()} throws
          */
-        public function holds(DateTimeInterface $moment): bool {}
+        public function holds(DateTimeInterface $moment): bool
+        {
+        }
 
         /**
          * Whether `clock`'s now is inside the window, or PHP's own where none is given.
          *
          * @throws TypeError where `clock` answers no date, or a date outside the years the engine reads
          */
-        public function holdsNow(Clock|ClockInterface|null $clock = null): bool {}
+        public function holdsNow(Clock|ClockInterface|null $clock = null): bool
+        {
+        }
 
         /**
          * Where `moment` is inside the window, when that stretch of it ends.
          *
          * @throws TypeError as {@see Quiet::stretch()} throws
          */
-        public function ends(DateTimeInterface $moment): ?DateTimeImmutable {}
+        public function ends(DateTimeInterface $moment): ?DateTimeImmutable
+        {
+        }
 
         /** The window as it is read, `HH:MM-HH:MM`. */
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 
     /**
@@ -388,13 +452,19 @@ namespace Lunarlight\Schedule {
      */
     final class Days implements Stringable
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Every day of the week. */
-        public static function every(): self {}
+        public static function every(): self
+        {
+        }
 
         /** No day. */
-        public static function none(): self {}
+        public static function none(): self
+        {
+        }
 
         /**
          * The days `text` names.
@@ -402,7 +472,9 @@ namespace Lunarlight\Schedule {
          * @throws ScheduleError {@see Reason::Days} where it is not names of days, alone or as ranges,
          *                       joined by `,`
          */
-        public static function parse(#[SensitiveParameter] string $text): self {}
+        public static function parse(#[SensitiveParameter] string $text): self
+        {
+        }
 
         /**
          * The set of `days`, each from Sunday as 0.
@@ -411,20 +483,28 @@ namespace Lunarlight\Schedule {
          *
          * @throws ValueError for a number that is no day of the week
          */
-        public static function of(array $days): self {}
+        public static function of(array $days): self
+        {
+        }
 
         /**
          * Whether `day`, from Sunday as 0, is among them.
          *
          * @throws ValueError for a number that is no day of the week
          */
-        public function holds(int $day): bool {}
+        public function holds(int $day): bool
+        {
+        }
 
         /** Whether there is no day among them. */
-        public function isEmpty(): bool {}
+        public function isEmpty(): bool
+        {
+        }
 
         /** The days from Monday, each run of two or more as a range: `Mon-Fri`, `Mon,Wed-Thu`. */
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 
     /** One part of a {@see Weekly} window: the hours of a day, or the whole of it, on each of a set of days. */
@@ -440,7 +520,9 @@ namespace Lunarlight\Schedule {
          */
         public readonly ?array $hours;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The part `text` describes: days, as {@see Days::parse()} reads them, and after spaces or tabs
@@ -448,14 +530,18 @@ namespace Lunarlight\Schedule {
          *
          * @throws ScheduleError why it is no part
          */
-        public static function parse(#[SensitiveParameter] string $text): self {}
+        public static function parse(#[SensitiveParameter] string $text): self
+        {
+        }
 
         /**
          * The whole of each of `days`, from its midnight to the next.
          *
          * @throws ScheduleError {@see Reason::Days} where there are none
          */
-        public static function whole(Days $days): self {}
+        public static function whole(Days $days): self
+        {
+        }
 
         /**
          * From `from` to `to`, in minutes from midnight, on each of `days`, into the next day where
@@ -465,10 +551,14 @@ namespace Lunarlight\Schedule {
          *                       time is no minute of a day, and {@see Reason::NoWidth} where the two
          *                       are the same
          */
-        public static function between(Days $days, int $from, int $to): self {}
+        public static function between(Days $days, int $from, int $to): self
+        {
+        }
 
         /** The part as it is read: its days, and its window where it has one. */
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 
     /**
@@ -488,7 +578,9 @@ namespace Lunarlight\Schedule {
         /** The zone the days and times of day are read in, as it was named. */
         public readonly string $zone;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The window of `parts`, joined, read in `zone`. No part is no window: it holds no instant.
@@ -499,7 +591,9 @@ namespace Lunarlight\Schedule {
          * @throws TypeError where a part is no {@see Part}
          * @throws ValueError where the time zone database names no such zone
          */
-        public static function of(array $parts, string $zone): self {}
+        public static function of(array $parts, string $zone): self
+        {
+        }
 
         /**
          * The window `text` describes: parts, as {@see Part::parse()} reads each, joined by `;`, read
@@ -510,7 +604,9 @@ namespace Lunarlight\Schedule {
          *                       {@see Cron::MOST_BYTES}
          * @throws ValueError where the time zone database names no such zone
          */
-        public static function parse(#[SensitiveParameter] string $text, string $zone): self {}
+        public static function parse(#[SensitiveParameter] string $text, string $zone): self
+        {
+        }
 
         /**
          * The first stretch of the window that ends after `after`: the one `after` is inside, or else
@@ -518,30 +614,40 @@ namespace Lunarlight\Schedule {
          *
          * @throws TypeError where `after` is outside the years the engine reads
          */
-        public function stretch(DateTimeInterface $after): ?Stretch {}
+        public function stretch(DateTimeInterface $after): ?Stretch
+        {
+        }
 
         /**
          * Whether `moment` is inside the window.
          *
          * @throws TypeError as {@see Weekly::stretch()} throws
          */
-        public function holds(DateTimeInterface $moment): bool {}
+        public function holds(DateTimeInterface $moment): bool
+        {
+        }
 
         /**
          * Whether `clock`'s now is inside the window, or PHP's own where none is given.
          *
          * @throws TypeError where `clock` answers no date, or a date outside the years the engine reads
          */
-        public function holdsNow(Clock|ClockInterface|null $clock = null): bool {}
+        public function holdsNow(Clock|ClockInterface|null $clock = null): bool
+        {
+        }
 
         /**
          * Where `moment` is inside the window, when that stretch of it ends.
          *
          * @throws TypeError as {@see Weekly::stretch()} throws
          */
-        public function ends(DateTimeInterface $moment): ?DateTimeImmutable {}
+        public function ends(DateTimeInterface $moment): ?DateTimeImmutable
+        {
+        }
 
         /** The window as it is read: its parts, joined by `; `. */
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 }

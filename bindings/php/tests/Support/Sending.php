@@ -12,7 +12,9 @@ use Lunarlight\Http\Step;
 /** A flow that sends one request, and finds the status it was answered with. */
 final class Sending implements Flow
 {
-    public function __construct(private readonly Request $request) {}
+    public function __construct(private readonly Request $request)
+    {
+    }
 
     public function start(): Request
     {

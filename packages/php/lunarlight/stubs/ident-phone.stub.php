@@ -38,26 +38,34 @@ namespace Lunarlight\Ident {
         /** The exit prefix. */
         public readonly string $exit;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * Dialling in the country of calling code `code`, from 1 to 999, with a trunk prefix of
          * {@see Dialling::TRUNK} and an exit prefix of {@see Dialling::EXIT}, or null for a code
          * outside them.
          */
-        public static function of(int $code): ?self {}
+        public static function of(int $code): ?self
+        {
+        }
 
         /**
          * The same, with the trunk prefix `prefix`: up to {@see Dialling::MOST_PREFIX_DIGITS} digits,
          * or nothing for a country that dials none, as Italy and Spain do; null for any other.
          */
-        public function withTrunk(string $prefix): ?self {}
+        public function withTrunk(string $prefix): ?self
+        {
+        }
 
         /**
          * The same, with the exit prefix `prefix`: one to {@see Dialling::MOST_PREFIX_DIGITS} digits,
          * as North America's `011`; null for any other.
          */
-        public function withExit(string $prefix): ?self {}
+        public function withExit(string $prefix): ?self
+        {
+        }
     }
 
     /**
@@ -90,7 +98,9 @@ namespace Lunarlight\Ident {
          */
         public readonly string $digits;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The number `text` writes in international form, `+` and its digits, with any spaces, hyphens,
@@ -99,7 +109,9 @@ namespace Lunarlight\Ident {
          * @throws IdentError where it holds anything else, is not in international form, starts its
          *                    digits with a zero, or has fewer or more digits than a number has
          */
-        public static function read(#[SensitiveParameter] string $text): self {}
+        public static function read(#[SensitiveParameter] string $text): self
+        {
+        }
 
         /**
          * The number `text` writes, as it is written in the country `plan` dials in: in international
@@ -109,7 +121,9 @@ namespace Lunarlight\Ident {
          * @throws IdentError as {@see Phone::read()} throws one, and where a number not in
          *                    international form does not start with the trunk prefix
          */
-        public static function readIn(#[SensitiveParameter] string $text, Dialling $plan): self {}
+        public static function readIn(#[SensitiveParameter] string $text, Dialling $plan): self
+        {
+        }
 
         /**
          * What a person writes between the digits of a phone number, beside a space and the
@@ -117,16 +131,22 @@ namespace Lunarlight\Ident {
          *
          * @return list<string>
          */
-        public static function separators(): array {}
+        public static function separators(): array
+        {
+        }
 
         /**
          * The digits dialled for it in `plan`'s country: its trunk prefix and the number within the
          * country where it is of that country, `0612345678`, and its exit prefix and every digit
          * where it is of another, `0032470123456`.
          */
-        public function dialledFrom(Dialling $plan): string {}
+        public function dialledFrom(Dialling $plan): string
+        {
+        }
 
         /** Its international form. */
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 }

@@ -25,62 +25,100 @@ namespace Lunarlight\Crypto {
      */
     final class Jwk
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** @throws KeyError where `json` is no JWK of a key read here */
-        public static function read(#[SensitiveParameter] string $json): self {}
+        public static function read(#[SensitiveParameter] string $json): self
+        {
+        }
 
         /** @throws KeyError as {@see Jwk::read()}, naming the secret */
-        public static function readSecret(#[SensitiveParameter] Secret $json): self {}
+        public static function readSecret(#[SensitiveParameter] Secret $json): self
+        {
+        }
 
         /** The JWK of the public key `key`, for a set that is published, or null for an ML-DSA key. */
-        public static function publicOf(PublicKey $key): ?self {}
+        public static function publicOf(PublicKey $key): ?self
+        {
+        }
 
         /** The same key, named `id` by its `kid`. */
-        public function withId(string $id): self {}
+        public function withId(string $id): self
+        {
+        }
 
         /** The same key, for `algorithm` alone by its `alg`, its JWS name, or none where JWS gives it none. */
-        public function withAlgorithm(Algorithm $algorithm): self {}
+        public function withAlgorithm(Algorithm $algorithm): self
+        {
+        }
 
         /** The same key, for `usage` alone by its `use`: `sig` or `enc`. */
-        public function withUsage(string $usage): self {}
+        public function withUsage(string $usage): self
+        {
+        }
 
         /**
          * The key as a set publishes it: its public members, and its `kid`, `alg` and `use`, in the
          * order of their names, with no whitespace; null for a shared key or an ML-DSA key. A private
          * key is written as its public half alone.
          */
-        public function toPublicJson(): ?string {}
+        public function toPublicJson(): ?string
+        {
+        }
 
-        public function id(): ?string {}
+        public function id(): ?string
+        {
+        }
 
-        public function algorithm(): ?string {}
+        public function algorithm(): ?string
+        {
+        }
 
-        public function usage(): ?string {}
+        public function usage(): ?string
+        {
+        }
 
-        public function kind(): KeyKind {}
+        public function kind(): KeyKind
+        {
+        }
 
-        public function public(): ?PublicKey {}
+        public function public(): ?PublicKey
+        {
+        }
 
-        public function private(): ?PrivateKey {}
+        public function private(): ?PrivateKey
+        {
+        }
 
-        public function shared(): ?SharedKey {}
+        public function shared(): ?SharedKey
+        {
+        }
 
         /** The key it signs with, or null for a public key alone. */
-        public function signing(): SharedKey|PrivateKey|null {}
+        public function signing(): SharedKey|PrivateKey|null
+        {
+        }
 
         /** The key it checks a signature with. */
-        public function verifying(): SharedKey|PublicKey {}
+        public function verifying(): SharedKey|PublicKey
+        {
+        }
 
         /** Whether `algorithm` signs or checks with it: its kind, its `alg` and its `use`. */
-        public function fits(Algorithm $algorithm): bool {}
+        public function fits(Algorithm $algorithm): bool
+        {
+        }
 
         /**
          * What a dump shows of it: its kind, its id, and its private or shared key's redaction.
          *
          * @return array{kind: string, id: ?string, key: ?string}
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -96,25 +134,35 @@ namespace Lunarlight\Crypto {
         public const int MOST_KEYS = 64;
 
         /** The reader's own limits. */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /**
          * The same limits, reading at most `bytes` bytes of JSON.
          *
          * @throws ValueError where `bytes` is below 0
          */
-        public function bytes(int $bytes): self {}
+        public function bytes(int $bytes): self
+        {
+        }
 
         /**
          * The same limits, reading a set of at most `keys` keys, those passed over among them.
          *
          * @throws ValueError where `keys` is below 0
          */
-        public function keys(int $keys): self {}
+        public function keys(int $keys): self
+        {
+        }
 
-        public function mostBytes(): int {}
+        public function mostBytes(): int
+        {
+        }
 
-        public function mostKeys(): int {}
+        public function mostKeys(): int
+        {
+        }
     }
 
     /**
@@ -126,14 +174,18 @@ namespace Lunarlight\Crypto {
      */
     final class JwkSet
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The keys of the set `json` holds, within `limits`, or the reader's own.
          *
          * @throws KeyError where it passes a limit, or is not a JSON object with a list of `keys`
          */
-        public static function read(#[SensitiveParameter] string $json, ?Limits $limits = null): self {}
+        public static function read(#[SensitiveParameter] string $json, ?Limits $limits = null): self
+        {
+        }
 
         /**
          * A set of `keys`, in their order, to be published with {@see JwkSet::toJson()}.
@@ -142,42 +194,60 @@ namespace Lunarlight\Crypto {
          *
          * @throws TypeError where one of them is no Jwk
          */
-        public static function of(#[SensitiveParameter] array $keys): self {}
+        public static function of(#[SensitiveParameter] array $keys): self
+        {
+        }
 
         /** The same set with `key` after its keys. */
-        public function with(#[SensitiveParameter] Jwk $key): self {}
+        public function with(#[SensitiveParameter] Jwk $key): self
+        {
+        }
 
         /**
          * The set as an issuer publishes it, `{"keys":[…]}`, each key as {@see Jwk::toPublicJson()}
          * writes it, a shared key or an ML-DSA key left out.
          */
-        public function toJson(): string {}
+        public function toJson(): string
+        {
+        }
 
         /** The first key whose `kid` is `id`. */
-        public function find(string $id): ?Jwk {}
+        public function find(string $id): ?Jwk
+        {
+        }
 
         /**
          * Every key that was read, in the order of the set.
          *
          * @return list<Jwk>
          */
-        public function keys(): array {}
+        public function keys(): array
+        {
+        }
 
         /** The one key that was read, where the set holds exactly one. */
-        public function only(): ?Jwk {}
+        public function only(): ?Jwk
+        {
+        }
 
         /** How many members of the set were passed over. */
-        public function skipped(): int {}
+        public function skipped(): int
+        {
+        }
 
         /** Whether a member the set passed over has the `kid` `id`. */
-        public function skips(string $id): bool {}
+        public function skips(string $id): bool
+        {
+        }
 
         /**
          * What a dump shows of it: how many keys it read and passed over.
          *
          * @return array{keys: int, skipped: int}
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** What a token in the compact form signs, and how it is written and signed. Only its static methods are called. */
@@ -189,10 +259,14 @@ namespace Lunarlight\Crypto {
         /** The most bytes of a signature: one by the longest RSA key a signature is checked with. */
         public const int MOST_SIGNATURE_BYTES = 1024;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What a token signs: `header` and `payload`, each in base64url, joined by a dot. */
-        public static function signingInput(string $header, #[SensitiveParameter] string $payload): string {}
+        public static function signingInput(string $header, #[SensitiveParameter] string $payload): string
+        {
+        }
 
         /**
          * The token of `input`, what a token signs, and `signature`: the input, a dot, and the
@@ -203,7 +277,8 @@ namespace Lunarlight\Crypto {
             string $input,
             #[SensitiveParameter]
             string $signature,
-        ): Secret {}
+        ): Secret {
+        }
 
         /**
          * The token of `header` and `payload` signed by `key` under `algorithm`, as
@@ -219,13 +294,16 @@ namespace Lunarlight\Crypto {
             string $header,
             #[SensitiveParameter]
             string $payload,
-        ): Secret {}
+        ): Secret {
+        }
 
         /**
          * The header of a JWT signed under `algorithm`: `alg`, `typ` and `kid` where one is given, in
          * that order with no space; null where JWS gives the algorithm no name.
          */
-        public static function jwtHeader(Algorithm $algorithm, ?string $kid = null): ?string {}
+        public static function jwtHeader(Algorithm $algorithm, ?string $kid = null): ?string
+        {
+        }
     }
 
     /**
@@ -235,7 +313,9 @@ namespace Lunarlight\Crypto {
      */
     final class Compact
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The token `token`, of at most `most` bytes, or {@see Jws::MOST_COMPACT_BYTES}.
@@ -243,20 +323,32 @@ namespace Lunarlight\Crypto {
          * @throws JwsError where it is not in its form
          * @throws ValueError where `most` is below 0
          */
-        public static function read(#[SensitiveParameter] string $token, ?int $most = null): self {}
+        public static function read(#[SensitiveParameter] string $token, ?int $most = null): self
+        {
+        }
 
         /** What the signature is made over: the header and the payload as presented, and the dot. */
-        public function signingInput(): string {}
+        public function signingInput(): string
+        {
+        }
 
         /** The header's member `name`, where it is text. */
-        public function member(string $name): ?string {}
+        public function member(string $name): ?string
+        {
+        }
 
         /** The key the header names, its `kid`. */
-        public function keyId(): ?string {}
+        public function keyId(): ?string
+        {
+        }
 
-        public function payload(): string {}
+        public function payload(): string
+        {
+        }
 
-        public function signature(): string {}
+        public function signature(): string
+        {
+        }
 
         /**
          * The claims the token makes of itself, its payload as `json_decode($payload, true)` reads
@@ -266,7 +358,9 @@ namespace Lunarlight\Crypto {
          *
          * @throws JwsError of `malformed` where the signature is empty or the payload is no JSON object
          */
-        public function unverifiedClaims(): array {}
+        public function unverifiedClaims(): array
+        {
+        }
 
         /**
          * The algorithm the header names, where it is one of `accepted` and the header marks no
@@ -277,21 +371,27 @@ namespace Lunarlight\Crypto {
          * @throws JwsError of `critical` or `algorithm`
          * @throws TypeError where one of `accepted` is no Algorithm
          */
-        public function algorithm(array $accepted): Algorithm {}
+        public function algorithm(array $accepted): Algorithm
+        {
+        }
 
         /**
          * The key of `keys` the token is checked with under `algorithm`.
          *
          * @throws JwsError of `unknown_key`, `unusable_key` or `unfit_key`
          */
-        public function key(#[SensitiveParameter] JwkSet $keys, Algorithm $algorithm): Jwk {}
+        public function key(#[SensitiveParameter] JwkSet $keys, Algorithm $algorithm): Jwk
+        {
+        }
 
         /**
          * Checks that the token's signature is `key`'s under `algorithm`.
          *
          * @throws JwsError of `unfit_key`, `malformed`, `unusable_key` or `wrong_signature`
          */
-        public function verify(Algorithm $algorithm, #[SensitiveParameter] Jwk $key): void {}
+        public function verify(Algorithm $algorithm, #[SensitiveParameter] Jwk $key): void
+        {
+        }
 
         /**
          * The certificates the header's `x5c` carries, the key's own first: one to
@@ -301,7 +401,9 @@ namespace Lunarlight\Crypto {
          *
          * @throws JwsError of `unknown_key` where it carries none, and of `malformed` where they are not
          */
-        public function certificates(): array {}
+        public function certificates(): array
+        {
+        }
 
         /**
          * Checks that the token's signature is under `algorithm` by the key of the first certificate
@@ -312,14 +414,18 @@ namespace Lunarlight\Crypto {
          *
          * @throws JwsError where it is refused
          */
-        public function verifyChained(Algorithm $algorithm, Check $check): Certificate {}
+        public function verifyChained(Algorithm $algorithm, Check $check): Certificate
+        {
+        }
 
         /**
          * What a dump shows of it: the algorithm and the key its header names.
          *
          * @return array{alg: ?string, kid: ?string}
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -330,26 +436,36 @@ namespace Lunarlight\Crypto {
     final class Claims
     {
         /** No claims. */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /** The same claims, with `name` set to the text `value` after those they have. */
-        public function text(string $name, #[SensitiveParameter] string $value): self {}
+        public function text(string $name, #[SensitiveParameter] string $value): self
+        {
+        }
 
         /** The same claims, with `name` set to the whole number `value` after those they have. */
-        public function number(string $name, #[SensitiveParameter] int $value): self {}
+        public function number(string $name, #[SensitiveParameter] int $value): self
+        {
+        }
 
         /**
          * The claims as a token's payload, with no space, in a Secret, as a claim may be a credential;
          * null where a name is given twice.
          */
-        public function written(): ?Secret {}
+        public function written(): ?Secret
+        {
+        }
 
         /**
          * What a dump shows of them: their names, in their order.
          *
          * @return array{names: list<string>}
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** Why a token is refused, by the name each has in every language, in the order they are asked. */
@@ -390,20 +506,30 @@ namespace Lunarlight\Crypto {
         /** Why the token was refused. */
         public readonly JwsReason $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
-        public function reason(): JwsReason {}
+        public function reason(): JwsReason
+        {
+        }
 
         /**
          * Why, in `snake_case`: the name of the reason, the same in every language, and the chain's
          * where the certificates do not vouch for the key.
          */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /** Why the certificates the token carries do not vouch for its key, or null for another reason. */
-        public function chain(): ?ChainReason {}
+        public function chain(): ?ChainReason
+        {
+        }
 
         /** This refusal, explained as the problem `code`, with its message as the detail. */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 }

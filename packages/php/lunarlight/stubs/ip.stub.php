@@ -23,7 +23,9 @@ namespace Lunarlight\Ip {
         case HostBits = 'host_bits';
 
         /** What the reason means, in the crate's words. */
-        public function says(): string {}
+        public function says(): string
+        {
+        }
     }
 
     /**
@@ -35,13 +37,19 @@ namespace Lunarlight\Ip {
         /** What is wrong. */
         public readonly Reason $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): Reason {}
+        public function reason(): Reason
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
     }
 
     /** The form an IPv6 address carries an IPv4 one in, by the name it has in every language. */
@@ -88,7 +96,9 @@ namespace Lunarlight\Ip {
         /** The most bytes of an address: `0000:0000:0000:0000:0000:ffff:255.255.255.255`. */
         public const int MOST_BYTES = 45;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `text`, where it is an address as it is written.
@@ -96,26 +106,38 @@ namespace Lunarlight\Ip {
          * @throws IpError where it is empty, longer than {@see Address::MOST_BYTES} (refused before it
          *                 is read), an IPv6 address with a zone, or no address
          */
-        public static function read(#[SensitiveParameter] string $text): self {}
+        public static function read(#[SensitiveParameter] string $text): self
+        {
+        }
 
         /**
          * The address of these 4 or 16 bytes, in the order a network sends them.
          *
          * @throws IpError of {@see Reason::Address} where they are neither 4 nor 16
          */
-        public static function ofBytes(#[SensitiveParameter] string $bytes): self {}
+        public static function ofBytes(#[SensitiveParameter] string $bytes): self
+        {
+        }
 
         /** 4 or 6. */
-        public function version(): int {}
+        public function version(): int
+        {
+        }
 
         /** Its 4 or 16 bytes, in the order a network sends them. */
-        public function bytes(): string {}
+        public function bytes(): string
+        {
+        }
 
         /** The IPv4 address an IPv4-mapped one maps, and any other address as it is. */
-        public function unmapped(): self {}
+        public function unmapped(): self
+        {
+        }
 
         /** The IPv4 address this IPv6 one carries, and the form it carries it in, or null. */
-        public function carried(): ?Carried {}
+        public function carried(): ?Carried
+        {
+        }
 
         /**
          * Every block of IANA's registries of special-purpose addresses that holds the address, the
@@ -123,18 +145,26 @@ namespace Lunarlight\Ip {
          *
          * @return list<Special>
          */
-        public function special(): array {}
+        public function special(): array
+        {
+        }
 
         /**
          * Whether the address is public: no block of IANA's registries that holds it says it is not
          * globally reachable, and an IPv6 address that carries an IPv4 one carries a public one.
          */
-        public function public(): bool {}
+        public function public(): bool
+        {
+        }
 
         /** Whether two addresses are the same, in the same family. */
-        public function same(Address $other): bool {}
+        public function same(Address $other): bool
+        {
+        }
 
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 
     /**
@@ -153,7 +183,9 @@ namespace Lunarlight\Ip {
         /** The Teredo server's address, for Teredo alone. */
         public readonly ?Address $server;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
     }
 
     /**
@@ -184,7 +216,9 @@ namespace Lunarlight\Ip {
         /** Whether the block is set aside by a protocol itself. */
         public readonly ?bool $reservedByProtocol;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
     }
 
     /**
@@ -207,7 +241,9 @@ namespace Lunarlight\Ip {
          */
         public const int KEY_PREFIX_V6 = 64;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `text`, where it is a range: an address and a prefix after a slash, or an address alone,
@@ -216,7 +252,9 @@ namespace Lunarlight\Ip {
          * @throws IpError where it is empty, longer than {@see Range::MOST_BYTES}, its address is
          *                 none, its prefix is none of its address, or a bit past the prefix is set
          */
-        public static function read(#[SensitiveParameter] string $text): self {}
+        public static function read(#[SensitiveParameter] string $text): self
+        {
+        }
 
         /**
          * The range of `prefix` bits that holds `address`: the address with every bit past the prefix
@@ -227,7 +265,9 @@ namespace Lunarlight\Ip {
          * @throws IpError of {@see Reason::Prefix} where `prefix` is below 0, longer than the address,
          *                 or shorter than 96 for an IPv4-mapped one
          */
-        public static function around(Address $address, int $prefix): self {}
+        public static function around(Address $address, int $prefix): self
+        {
+        }
 
         /**
          * The range a client at `address` is counted by: an IPv4 address on its own, an IPv6 address
@@ -235,29 +275,41 @@ namespace Lunarlight\Ip {
          * as the IPv4 host it maps. Its text is the same for every address of the client in every
          * language.
          */
-        public static function key(Address $address): self {}
+        public static function key(Address $address): self
+        {
+        }
 
         /** The first address of the range. */
-        public function first(): Address {}
+        public function first(): Address
+        {
+        }
 
         /**
          * The last address the range holds: the first with every bit past the prefix set, or, for an
          * IPv6 range of fewer than 96 bits that ends with the IPv4-mapped block, the address before
          * it, `::fffe:ffff:ffff`.
          */
-        public function last(): Address {}
+        public function last(): Address
+        {
+        }
 
         /** How many leading bits every address of the range shares. */
-        public function prefix(): int {}
+        public function prefix(): int
+        {
+        }
 
         /**
          * Whether `address` is in the range. An IPv4-mapped address is matched as the IPv4 host it
          * maps, and a range within `::ffff:0:0/96` whose prefix reaches into the IPv4 part as the
          * IPv4 range it maps; every other address is in a range of its own family alone.
          */
-        public function contains(Address $address): bool {}
+        public function contains(Address $address): bool
+        {
+        }
 
         /** The first address, a slash and the prefix: `192.0.2.0/24`. */
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 }

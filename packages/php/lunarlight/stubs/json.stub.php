@@ -135,19 +135,27 @@ namespace Lunarlight\Json {
         /** The limit passed, for a text too large or too deep. */
         public readonly ?int $limit;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): Reason {}
+        public function reason(): Reason
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /**
          * This refusal, explained as the problem `code`: what happened, what it means and what to do,
          * with its line as the detail.
          */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -162,19 +170,27 @@ namespace Lunarlight\Json {
         /** The byte of the text the fault is at, the first being 0. */
         public readonly int $at;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): PointerKind {}
+        public function reason(): PointerKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the kind, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /**
          * This refusal, explained as the problem `code`: what happened, what it means and what to do,
          * with the refusal's message as the detail.
          */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /** The most a reader takes on: how many bytes, and how many arrays and objects within each other. */
@@ -187,27 +203,37 @@ namespace Lunarlight\Json {
         public const int MOST_DEPTH = 128;
 
         /** The reader's own limits. */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /**
          * The same limits, reading a text of at most `bytes` bytes.
          *
          * @throws ValueError where `bytes` is below 0
          */
-        public function bytes(int $bytes): self {}
+        public function bytes(int $bytes): self
+        {
+        }
 
         /**
          * The same limits, reading arrays and objects at most `depth` within each other.
          *
          * @throws ValueError where `depth` is below 0
          */
-        public function depth(int $depth): self {}
+        public function depth(int $depth): self
+        {
+        }
 
         /** The most bytes of a text that are read. */
-        public function mostBytes(): int {}
+        public function mostBytes(): int
+        {
+        }
 
         /** The most arrays and objects within each other that are read. */
-        public function mostDepth(): int {}
+        public function mostDepth(): int
+        {
+        }
     }
 
     /** The layout of what is added to a document that shows none of its own. */
@@ -225,13 +251,17 @@ namespace Lunarlight\Json {
          *
          * @throws ValueError for a number below 0 or a text other than `'tab'`
          */
-        public function __construct(int|string|null $indent = 2, ?LineEnd $line_end = LineEnd::Lf) {}
+        public function __construct(int|string|null $indent = 2, ?LineEnd $line_end = LineEnd::Lf)
+        {
+        }
     }
 
     /** JSON as RFC 8259 defines it, read as the crate reads it. Its methods are static. */
     final class Json
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `text` read as one JSON value within `limits`, what is added to it laid out as `layout`
@@ -244,7 +274,8 @@ namespace Lunarlight\Json {
             string $text,
             ?Limits $limits = null,
             ?Layout $layout = null,
-        ): Document {}
+        ): Document {
+        }
 
         /**
          * `text` read as {@see Json::parse()} reads it, and refused where an object has a key twice.
@@ -256,7 +287,8 @@ namespace Lunarlight\Json {
             string $text,
             ?Limits $limits = null,
             ?Layout $layout = null,
-        ): Document {}
+        ): Document {
+        }
 
         /**
          * `bytes` read as one JSON object, as {@see Json::parseUnique()} reads a text: what a
@@ -269,24 +301,31 @@ namespace Lunarlight\Json {
             string $bytes,
             ?Limits $limits = null,
             ?Layout $layout = null,
-        ): Document {}
+        ): Document {
+        }
 
         /**
          * What `text` says, as {@see Document::value()} gives it.
          *
          * @throws JsonError as {@see Json::parseUnique()}
          */
-        public static function read(#[SensitiveParameter] string $text, ?Limits $limits = null): mixed {}
+        public static function read(#[SensitiveParameter] string $text, ?Limits $limits = null): mixed
+        {
+        }
 
         /** `text` written as a JSON string, its quotes among it, as `JSON.stringify` writes one. */
-        public static function quoted(#[SensitiveParameter] string $text): string {}
+        public static function quoted(#[SensitiveParameter] string $text): string
+        {
+        }
 
         /**
          * `value` as ECMAScript writes a double, as `JSON.stringify` and RFC 8785 write a number: its
          * shortest digits that read back as it, and `0` for either zero. Null for a value that is no
          * number or is infinite, which JSON writes no number for.
          */
-        public static function number(float $value): ?string {}
+        public static function number(float $value): ?string
+        {
+        }
     }
 
     /** A text read as JSON: each of its values, where it stands, and each key an object has twice. */
@@ -299,17 +338,23 @@ namespace Lunarlight\Json {
          */
         public readonly array $duplicates;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * Every value, in the order it starts in the text, the document's own first.
          *
          * @return non-empty-list<Node>
          */
-        public function values(): array {}
+        public function values(): array
+        {
+        }
 
         /** The value the text is. */
-        public function root(): Node {}
+        public function root(): Node
+        {
+        }
 
         /**
          * What the text says: `null`, a bool, a string, a {@see JsonNumber}, a list, or a
@@ -317,17 +362,23 @@ namespace Lunarlight\Json {
          *
          * @throws JsonError {@see Reason::Repeated} where an object has a key twice
          */
-        public function value(): mixed {}
+        public function value(): mixed
+        {
+        }
 
         /** The value `pointer` names, where there is one. */
-        public function pointed(Pointer $pointer): ?Node {}
+        public function pointed(Pointer $pointer): ?Node
+        {
+        }
 
         /**
          * The text written as RFC 8785 writes it.
          *
          * @throws JsonError {@see Reason::Repeated}, {@see Reason::Overflow} or {@see Reason::Inexact}
          */
-        public function canonical(?Integers $integers = null): string {}
+        public function canonical(?Integers $integers = null): string
+        {
+        }
 
         /**
          * Replaces the value `path` names with `value`, written as this document writes one.
@@ -336,7 +387,9 @@ namespace Lunarlight\Json {
          * @throws JsonError where the path leads nowhere, the value is not spelled so, or the text would pass
          *                   the limits
          */
-        public function set(array $path, #[SensitiveParameter] NewValue $value): Edits {}
+        public function set(array $path, #[SensitiveParameter] NewValue $value): Edits
+        {
+        }
 
         /**
          * Sets the value `path` names, adding the keys on the way that are missing.
@@ -344,7 +397,9 @@ namespace Lunarlight\Json {
          * @param list<string|int> $path
          * @throws JsonError as {@see Document::set()}
          */
-        public function put(array $path, #[SensitiveParameter] NewValue $value): Edits {}
+        public function put(array $path, #[SensitiveParameter] NewValue $value): Edits
+        {
+        }
 
         /**
          * Adds a member of `key` and `value` to the object `path` names, in the object's own layout.
@@ -358,7 +413,8 @@ namespace Lunarlight\Json {
             string $key,
             #[SensitiveParameter]
             NewValue $value,
-        ): Edits {}
+        ): Edits {
+        }
 
         /**
          * Adds a member as {@see Document::insert()} does, at `index` among the object's members.
@@ -374,7 +430,8 @@ namespace Lunarlight\Json {
             string $key,
             #[SensitiveParameter]
             NewValue $value,
-        ): Edits {}
+        ): Edits {
+        }
 
         /**
          * Takes out the member or element `path` names.
@@ -382,7 +439,9 @@ namespace Lunarlight\Json {
          * @param list<string|int> $path
          * @throws JsonError where the path leads nowhere
          */
-        public function remove(array $path): Edits {}
+        public function remove(array $path): Edits
+        {
+        }
 
         /**
          * Gives the member `path` names the key `key`.
@@ -390,7 +449,9 @@ namespace Lunarlight\Json {
          * @param list<string|int> $path
          * @throws JsonError where the path leads to no member, or the key is taken
          */
-        public function rename(array $path, #[SensitiveParameter] string $key): Edits {}
+        public function rename(array $path, #[SensitiveParameter] string $key): Edits
+        {
+        }
     }
 
     /** One value of a document. What it says, its key and the path to it are read through methods. */
@@ -409,46 +470,66 @@ namespace Lunarlight\Json {
         /** Whether a later member of its object has the same key, and hides it. */
         public readonly bool $shadowed;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The path to it from the document's own value.
          *
          * @return list<string|int>
          */
-        public function path(): array {}
+        public function path(): array
+        {
+        }
 
         /** Its key, where it is the value of a member of an object. */
-        public function key(): ?Key {}
+        public function key(): ?Key
+        {
+        }
 
         /** What its key says, and `''` for an element or the document's own value. */
-        public function name(): string {}
+        public function name(): string
+        {
+        }
 
         /** What a string says, a number as it is written, or a bool; `null` for any other value. */
-        public function said(): string|bool|null {}
+        public function said(): string|bool|null
+        {
+        }
 
         /**
          * Its members' values or its elements, in order.
          *
          * @return list<Node>
          */
-        public function children(): array {}
+        public function children(): array
+        {
+        }
 
         /** What it says: `null`, a bool, a string, a {@see JsonNumber}, a list, or a {@see JsonObject}. */
-        public function value(): mixed {}
+        public function value(): mixed
+        {
+        }
 
         /** The pointer that names it. */
-        public function pointer(): Pointer {}
+        public function pointer(): Pointer
+        {
+        }
 
         /** The nanoseconds a number counts in `unit`, as a decimal text, or `null` where it counts none. */
-        public function nanoseconds(TimeUnit $unit): ?string {}
+        public function nanoseconds(TimeUnit $unit): ?string
+        {
+        }
 
         /**
          * It written as RFC 8785 writes it.
          *
          * @throws JsonError {@see Reason::Repeated}, {@see Reason::Overflow} or {@see Reason::Inexact}
          */
-        public function canonical(?Integers $integers = null): string {}
+        public function canonical(?Integers $integers = null): string
+        {
+        }
     }
 
     /** The key of a member. What it says is read through {@see Key::name()}. */
@@ -461,69 +542,99 @@ namespace Lunarlight\Json {
          */
         public readonly array $span;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What it says, its escapes read. */
-        public function name(): string {}
+        public function name(): string
+        {
+        }
     }
 
     /** A number, as it is written. */
     final class JsonNumber
     {
-        public function __construct(#[SensitiveParameter] string $written) {}
+        public function __construct(#[SensitiveParameter] string $written)
+        {
+        }
 
         /** The number as it is written. */
-        public function written(): string {}
+        public function written(): string
+        {
+        }
     }
 
     /** An object's members, in the order they are written, each key once, with its last value. */
     final class JsonObject
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The value of the member `name`, or `null` where it has none. */
-        public function member(#[SensitiveParameter] string $name): mixed {}
+        public function member(#[SensitiveParameter] string $name): mixed
+        {
+        }
 
         /** Whether it has the member `name`, `null` or not. */
-        public function has(#[SensitiveParameter] string $name): bool {}
+        public function has(#[SensitiveParameter] string $name): bool
+        {
+        }
 
         /**
          * Each member, `[key, value]`, in the order the keys are first written.
          *
          * @return list<array{string, mixed}>
          */
-        public function members(): array {}
+        public function members(): array
+        {
+        }
     }
 
     /** A JSON Pointer (RFC 6901). Its tokens are read through methods. */
     final class Pointer
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The pointer to the whole document. */
-        public static function root(): self {}
+        public static function root(): self
+        {
+        }
 
         /**
          * `text` read as a pointer within `limits`.
          *
          * @throws PointerError where it is too long or too deep, does not start with `/`, or holds a broken escape
          */
-        public static function parse(#[SensitiveParameter] string $text, ?Limits $limits = null): self {}
+        public static function parse(#[SensitiveParameter] string $text, ?Limits $limits = null): self
+        {
+        }
 
         /** The pointer one token deeper. */
-        public function child(#[SensitiveParameter] string $token): self {}
+        public function child(#[SensitiveParameter] string $token): self
+        {
+        }
 
         /**
          * The tokens, from the outermost, as they read.
          *
          * @return list<string>
          */
-        public function tokens(): array {}
+        public function tokens(): array
+        {
+        }
 
         /** Whether it names the whole document. */
-        public function isRoot(): bool {}
+        public function isRoot(): bool
+        {
+        }
 
         /** The pointer as RFC 6901 writes it, each token escaped. */
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 }

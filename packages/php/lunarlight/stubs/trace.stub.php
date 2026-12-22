@@ -52,12 +52,18 @@ namespace Lunarlight\Native\Trace {
          *
          * @throws TraceStateError
          */
-        public static function read(array $values): self {}
+        public static function read(array $values): self
+        {
+        }
 
         /** @return list<array{string, string}> */
-        public function members(): array {}
+        public function members(): array
+        {
+        }
 
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 
     final class SpanContext
@@ -71,23 +77,35 @@ namespace Lunarlight\Native\Trace {
         public readonly bool $remote;
 
         /** @throws TraceparentError */
-        public static function read(string $traceparent): self {}
+        public static function read(string $traceparent): self
+        {
+        }
 
         /**
          * @param array<array-key, mixed> $headers
          *
          * @throws TypeError
          */
-        public static function received(array $headers): ?self {}
+        public static function received(array $headers): ?self
+        {
+        }
 
-        public function withState(TraceState $state): self {}
+        public function withState(TraceState $state): self
+        {
+        }
 
-        public function state(): TraceState {}
+        public function state(): TraceState
+        {
+        }
 
-        public function traceparent(): string {}
+        public function traceparent(): string
+        {
+        }
 
         /** @return list<array{string, string}> */
-        public function carried(): array {}
+        public function carried(): array
+        {
+        }
     }
 
     final class Limits
@@ -107,7 +125,8 @@ namespace Lunarlight\Native\Trace {
             int $value = 4096,
             int $wait_ms = 5000,
             int $series = 2000,
-        ) {}
+        ) {
+        }
     }
 
     final class Scope
@@ -115,7 +134,9 @@ namespace Lunarlight\Native\Trace {
         public readonly string $name;
         public readonly ?string $version;
 
-        public function __construct(string $name, ?string $version = null) {}
+        public function __construct(string $name, ?string $version = null)
+        {
+        }
     }
 
     final class Endpoint
@@ -125,23 +146,33 @@ namespace Lunarlight\Native\Trace {
         public readonly string $host;
 
         /** @throws ValueError */
-        public static function json(Secret $url): self {}
+        public static function json(Secret $url): self
+        {
+        }
 
         /** @throws ValueError */
-        public static function protobuf(Secret $url): self {}
+        public static function protobuf(Secret $url): self
+        {
+        }
 
         /**
          * @param 'traces'|'metrics'|'logs' $signal
          *
          * @throws ValueError
          */
-        public static function grpc(Secret $origin, string $signal): self {}
+        public static function grpc(Secret $origin, string $signal): self
+        {
+        }
 
         /** @throws ValueError */
-        public function withHeader(string $name, Secret $value): self {}
+        public function withHeader(string $name, Secret $value): self
+        {
+        }
 
         /** @return list<array{string, string}> */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     final class Export
@@ -155,15 +186,23 @@ namespace Lunarlight\Native\Trace {
         public readonly string $method;
         public readonly ?int $most;
 
-        public function url(): Secret {}
+        public function url(): Secret
+        {
+        }
 
         /** @return list<array{string, string|Secret}> */
-        public function headers(): array {}
+        public function headers(): array
+        {
+        }
 
-        public function body(): string {}
+        public function body(): string
+        {
+        }
 
         /** @return list<array{string, string}> */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     final class Answer
@@ -173,10 +212,14 @@ namespace Lunarlight\Native\Trace {
          *
          * @throws TypeError
          */
-        public static function of(int $status, ?array $headers = null, ?string $body = null): self {}
+        public static function of(int $status, ?array $headers = null, ?string $body = null): self
+        {
+        }
 
         /** @param 'unsendable'|'refused'|'unconnected'|'broken'|'timed_out' $kind */
-        public static function unanswered(string $kind): self {}
+        public static function unanswered(string $kind): self
+        {
+        }
     }
 
     final class Tracer
@@ -197,7 +240,8 @@ namespace Lunarlight\Native\Trace {
             ?Limits $limits = null,
             ?Scope $scope = null,
             bool $restarting = false,
-        ) {}
+        ) {
+        }
 
         /**
          * @param 'internal'|'server'|'client'|'producer'|'consumer' $kind
@@ -210,67 +254,100 @@ namespace Lunarlight\Native\Trace {
             ?SpanContext $parent = null,
             ?Randomizer $random = null,
             ?object $clock = null,
-        ): ?Span {}
+        ): ?Span {
+        }
 
         /**
          * @param array<array-key, mixed> $headers
          *
          * @throws TypeError
          */
-        public function carriedOn(array $headers): ?SpanContext {}
+        public function carriedOn(array $headers): ?SpanContext
+        {
+        }
 
         /** @return array{ended: int, dropped: int, undrawn: int, sent: int, rejected: int, failed: int} */
-        public function counts(): array {}
+        public function counts(): array
+        {
+        }
 
-        public function pending(): int {}
+        public function pending(): int
+        {
+        }
 
-        public function due(?object $clock = null): bool {}
+        public function due(?object $clock = null): bool
+        {
+        }
 
-        public function take(): ?Export {}
+        public function take(): ?Export
+        {
+        }
 
         /** @throws ExportError|ValueError */
-        public function settle(Export $export, Answer $answer): int {}
+        public function settle(Export $export, Answer $answer): int
+        {
+        }
 
         /**
          * @param callable(Export): Answer $send
          *
          * @throws ExportError
          */
-        public function flush(callable $send): int {}
+        public function flush(callable $send): int
+        {
+        }
 
         /** @return array<string, int> */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     final class Span
     {
-        public function context(): SpanContext {}
+        public function context(): SpanContext
+        {
+        }
 
-        public function isRecording(): bool {}
+        public function isRecording(): bool
+        {
+        }
 
-        public function name(string $name): void {}
+        public function name(string $name): void
+        {
+        }
 
         /** @throws TypeError */
-        public function set(string $key, string|int|float|bool $value): void {}
+        public function set(string $key, string|int|float|bool $value): void
+        {
+        }
 
         /**
          * @param array<string, string|int|float|bool> $attributes
          *
          * @throws TypeError
          */
-        public function setAll(array $attributes): void {}
+        public function setAll(array $attributes): void
+        {
+        }
 
         /**
          * @param 'unset'|'ok'|'error' $code
          *
          * @throws ValueError
          */
-        public function status(string $code, ?string $words = null): void {}
+        public function status(string $code, ?string $words = null): void
+        {
+        }
 
-        public function end(?object $clock = null): void {}
+        public function end(?object $clock = null): void
+        {
+        }
 
         /** @return list<array{string, string}> */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     final class Meter
@@ -294,15 +371,22 @@ namespace Lunarlight\Native\Trace {
             ?Limits $limits = null,
             ?Scope $scope = null,
             ?object $clock = null,
-        ) {}
+        ) {
+        }
 
         /** @return list<float> */
-        public static function defaultBounds(): array {}
+        public static function defaultBounds(): array
+        {
+        }
 
         /** @return list<float> */
-        public static function secondsBounds(): array {}
+        public static function secondsBounds(): array
+        {
+        }
 
-        public function counter(string $name, ?string $description = null, ?string $unit = null): Counter {}
+        public function counter(string $name, ?string $description = null, ?string $unit = null): Counter
+        {
+        }
 
         /** @param list<float>|null $bounds */
         public function histogram(
@@ -310,27 +394,40 @@ namespace Lunarlight\Native\Trace {
             ?string $description = null,
             ?string $unit = null,
             ?array $bounds = null,
-        ): Histogram {}
+        ): Histogram {
+        }
 
-        public function take(Endpoint $endpoint, ?object $clock = null): ?Export {}
+        public function take(Endpoint $endpoint, ?object $clock = null): ?Export
+        {
+        }
 
         /** @throws ExportError|ValueError */
-        public function settle(Export $export, Answer $answer): int {}
+        public function settle(Export $export, Answer $answer): int
+        {
+        }
 
         /**
          * @param callable(Export): Answer $send
          *
          * @throws ExportError
          */
-        public function flush(Endpoint $endpoint, callable $send, ?object $clock = null): int {}
+        public function flush(Endpoint $endpoint, callable $send, ?object $clock = null): int
+        {
+        }
 
         /** @return array{ended: int, dropped: int, undrawn: int, sent: int, rejected: int, failed: int} */
-        public function counts(): array {}
+        public function counts(): array
+        {
+        }
 
-        public function prometheus(?object $clock = null): string {}
+        public function prometheus(?object $clock = null): string
+        {
+        }
 
         /** @return array<string, int|string> */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     final class Counter
@@ -342,7 +439,9 @@ namespace Lunarlight\Native\Trace {
          *
          * @throws ValueError|TypeError
          */
-        public function add(int $value, ?array $attributes = null): void {}
+        public function add(int $value, ?array $attributes = null): void
+        {
+        }
     }
 
     final class Histogram
@@ -354,7 +453,9 @@ namespace Lunarlight\Native\Trace {
          *
          * @throws TypeError
          */
-        public function record(float $value, ?array $attributes = null): void {}
+        public function record(float $value, ?array $attributes = null): void
+        {
+        }
     }
 
     final class Logger
@@ -371,7 +472,8 @@ namespace Lunarlight\Native\Trace {
             ?array $resource = null,
             ?Limits $limits = null,
             ?Scope $scope = null,
-        ) {}
+        ) {
+        }
 
         /**
          * @param 'trace'|'debug'|'info'|'warn'|'error'|'fatal' $severity
@@ -385,28 +487,43 @@ namespace Lunarlight\Native\Trace {
             ?array $attributes = null,
             ?SpanContext $context = null,
             ?object $clock = null,
-        ): void {}
+        ): void {
+        }
 
         /** @return array{ended: int, dropped: int, undrawn: int, sent: int, rejected: int, failed: int} */
-        public function counts(): array {}
+        public function counts(): array
+        {
+        }
 
-        public function pending(): int {}
+        public function pending(): int
+        {
+        }
 
-        public function due(?object $clock = null): bool {}
+        public function due(?object $clock = null): bool
+        {
+        }
 
-        public function take(): ?Export {}
+        public function take(): ?Export
+        {
+        }
 
         /** @throws ExportError|ValueError */
-        public function settle(Export $export, Answer $answer): int {}
+        public function settle(Export $export, Answer $answer): int
+        {
+        }
 
         /**
          * @param callable(Export): Answer $send
          *
          * @throws ExportError
          */
-        public function flush(callable $send): int {}
+        public function flush(callable $send): int
+        {
+        }
 
         /** @return array<string, int> */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 }

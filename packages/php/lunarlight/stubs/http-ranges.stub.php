@@ -60,28 +60,36 @@ namespace Lunarlight\Http {
         /** The range as a `Range` writes it after `bytes=`. */
         public readonly string $written;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The bytes from `first` to the end.
          *
          * @throws ValueError where `first` is no position
          */
-        public static function startingAt(int|string $first): ByteRange {}
+        public static function startingAt(int|string $first): ByteRange
+        {
+        }
 
         /**
          * The bytes from `first` to `last`, both counted, or `null` where `last` is before `first`.
          *
          * @throws ValueError where either is no position
          */
-        public static function span(int|string $first, int|string $last): ?ByteRange {}
+        public static function span(int|string $first, int|string $last): ?ByteRange
+        {
+        }
 
         /**
          * The last `length` bytes, or `null` where `length` is 0.
          *
          * @throws ValueError where `length` is no position
          */
-        public static function suffix(int|string $length): ?ByteRange {}
+        public static function suffix(int|string $length): ?ByteRange
+        {
+        }
 
         /**
          * The part of a whole of `length` bytes it names, or `null` where none of the whole is in
@@ -89,7 +97,9 @@ namespace Lunarlight\Http {
          *
          * @throws ValueError where `length` is no position
          */
-        public function within(int|string $length): ?Part {}
+        public function within(int|string $length): ?Part
+        {
+        }
     }
 
     /** The ranges of a `Range`, in the order it asks for them. Only the extension makes one. */
@@ -108,7 +118,9 @@ namespace Lunarlight\Http {
         /** The field as a `Range` writes it. */
         public readonly string $written;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `field`, a `Range`, read.
@@ -116,14 +128,18 @@ namespace Lunarlight\Http {
          * @throws ByteRangeError of `unit`, `malformed`, `number`, `backwards` or `too_many`, at
          *                        the byte of the field the fault is at
          */
-        public static function read(#[SensitiveParameter] string $field): ByteRanges {}
+        public static function read(#[SensitiveParameter] string $field): ByteRanges
+        {
+        }
 
         /**
          * How a server answers them for a whole of `length` bytes.
          *
          * @throws ValueError where `length` is no position
          */
-        public function answer(int|string $length): RangeAnswer {}
+        public function answer(int|string $length): RangeAnswer
+        {
+        }
 
         /**
          * How a server answers a request made with `method` and `headers` for a whole of `length`
@@ -136,7 +152,8 @@ namespace Lunarlight\Http {
             Method $method,
             Headers $headers,
             int|string $length,
-        ): RangeAnswer {}
+        ): RangeAnswer {
+        }
     }
 
     /** A part of a whole: its first and last byte, both counted. Only the extension makes one. */
@@ -151,14 +168,18 @@ namespace Lunarlight\Http {
         /** How many bytes it is. */
         public readonly string $length;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The bytes from `first` to `last`, or `null` where `last` is before `first`.
          *
          * @throws ValueError where either is no position
          */
-        public static function of(int|string $first, int|string $last): ?Part {}
+        public static function of(int|string $first, int|string $last): ?Part
+        {
+        }
     }
 
     /**
@@ -176,7 +197,9 @@ namespace Lunarlight\Http {
         /** The field as a `Content-Range` writes it. */
         public readonly string $written;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `field`, a `Content-Range`, read.
@@ -184,7 +207,9 @@ namespace Lunarlight\Http {
          * @throws ByteRangeError as `ByteRanges::read()` has it, or of `beyond` where the whole
          *                        ends before the part
          */
-        public static function read(#[SensitiveParameter] string $field): ContentRange {}
+        public static function read(#[SensitiveParameter] string $field): ContentRange
+        {
+        }
 
         /**
          * The range of `part` of a whole of `complete` bytes, or of a whole of a length not said
@@ -192,14 +217,18 @@ namespace Lunarlight\Http {
          *
          * @throws ValueError where `complete` is no position
          */
-        public static function of(Part $part, int|string|null $complete): ?ContentRange {}
+        public static function of(Part $part, int|string|null $complete): ?ContentRange
+        {
+        }
 
         /**
          * The range of a `416`, which names the whole's length alone.
          *
          * @throws ValueError where `complete` is no position
          */
-        public static function unsatisfied(int|string $complete): ContentRange {}
+        public static function unsatisfied(int|string $complete): ContentRange
+        {
+        }
     }
 
     /**
@@ -215,7 +244,9 @@ namespace Lunarlight\Http {
         /** The `Content-Range` it is answered with, or `null` for the whole. */
         public readonly ?ContentRange $contentRange;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
     }
 
     /** Why a `Range` or a `Content-Range` is not read. */
@@ -252,15 +283,23 @@ namespace Lunarlight\Http {
         /** The byte the fault is at, the first being 0. */
         public readonly int $at;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): ByteRangeKind {}
+        public function reason(): ByteRangeKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 
     /** The header a caller's proxies name each client in. */
@@ -279,7 +318,9 @@ namespace Lunarlight\Http {
     /** The readers of what a proxy in front of a server says. */
     final class Proxy
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The client of a request that connected from `peer` with `headers`, as the proxies whose
@@ -296,13 +337,16 @@ namespace Lunarlight\Http {
             Headers $headers,
             Forwarding $forwarding,
             array $trusted,
-        ): Client {}
+        ): Client {
+        }
 
         /**
          * `headers` without those of one connection: each hop-by-hop header, and each that
          * `Connection` lists, whatever the case of its name.
          */
-        public static function endToEnd(Headers $headers): Headers {}
+        public static function endToEnd(Headers $headers): Headers
+        {
+        }
     }
 
     /**
@@ -326,7 +370,9 @@ namespace Lunarlight\Http {
          */
         public readonly ?string $host;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
     }
 
     /**
@@ -339,28 +385,38 @@ namespace Lunarlight\Http {
         /** The port it listens on. */
         public readonly int $port;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * Listening on this machine and nowhere else, at `port`, over plain HTTP.
          *
          * @throws ValueError where `port` is no port
          */
-        public static function here(int $port): Listening {}
+        public static function here(int $port): Listening
+        {
+        }
 
         /** The same, served over TLS, so that a `Host` naming no port names 443. */
-        public function encrypted(): Listening {}
+        public function encrypted(): Listening
+        {
+        }
 
         /**
          * The same, offered past this machine, so that a host written as an address answers too.
          */
-        public function beyond(): Listening {}
+        public function beyond(): Listening
+        {
+        }
 
         /**
          * The same, answering to `name` too, compared without regard to case or the dot of the
          * root.
          */
-        public function named(HostName $name): Listening {}
+        public function named(HostName $name): Listening
+        {
+        }
 
         /**
          * That a request with `headers` came to where this listens: one `Host`, naming a name it
@@ -369,7 +425,9 @@ namespace Lunarlight\Http {
          *
          * @throws NotHere of `host` or `origin` where it did not
          */
-        public function admits(Headers $headers): void {}
+        public function admits(Headers $headers): void
+        {
+        }
     }
 
     /** Why a local API does not answer a request. */
@@ -388,14 +446,22 @@ namespace Lunarlight\Http {
         /** What is wrong. */
         public readonly NotHereKind $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): NotHereKind {}
+        public function reason(): NotHereKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 }

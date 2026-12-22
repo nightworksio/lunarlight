@@ -94,7 +94,9 @@ final class MessageFormatClassesTest extends TestCase
         $thrown = new RuntimeException('the function failed');
         foreach (['format', 'select'] as $failing) {
             $function = new readonly class ($thrown, $failing) implements MessageFunction {
-                public function __construct(private RuntimeException $thrown, private string $failing) {}
+                public function __construct(private RuntimeException $thrown, private string $failing)
+                {
+                }
 
                 #[Override]
                 public function format(array $call): array
@@ -396,7 +398,9 @@ final class MessageFormatClassesTest extends TestCase
             [['matches' => [], 'colour' => 1], 'colour is no field of a selection'],
         ] as [$answer, $message]) {
             $selector = new readonly class ($answer) implements MessageFunction {
-                public function __construct(private mixed $answer) {}
+                public function __construct(private mixed $answer)
+                {
+                }
 
                 #[Override]
                 public function format(array $call): array

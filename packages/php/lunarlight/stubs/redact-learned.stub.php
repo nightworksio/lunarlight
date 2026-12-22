@@ -50,10 +50,14 @@ namespace Lunarlight\Redact {
          * @throws ValueError where `shortest` is below 1, or where `rules` hand a value, which is a
          *                    redactor's alone
          */
-        public function __construct(int $shortest, ?Rules $rules = null) {}
+        public function __construct(int $shortest, ?Rules $rules = null)
+        {
+        }
 
         /** @return array{shortest: int, many: int, timed: bool} */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
 
         /**
          * It, letting go of a value by `clock` once it can no longer be valid: {@see Learned::MARGIN}
@@ -62,31 +66,41 @@ namespace Lunarlight\Redact {
          *
          * @throws TypeError where `clock` is no clock
          */
-        public function timed(Clock|ClockInterface $clock): static {}
+        public function timed(Clock|ClockInterface $clock): static
+        {
+        }
 
         /**
          * It, holding a value `seconds` past its expiry.
          *
          * @throws ValueError where `seconds` is no length of time
          */
-        public function margin(float $seconds): static {}
+        public function margin(float $seconds): static
+        {
+        }
 
         /**
          * It, holding a value that was only sent for `seconds` after it was last sent.
          *
          * @throws ValueError where `seconds` is no length of time
          */
-        public function retained(float $seconds): static {}
+        public function retained(float $seconds): static
+        {
+        }
 
         /**
          * It, taking `many` values for many.
          *
          * @throws ValueError where `many` is below 1
          */
-        public function crowdedPast(int $many): static {}
+        public function crowdedPast(int $many): static
+        {
+        }
 
         /** It, removing each value in every {@see Spelling} as well as as it is. */
-        public function spelled(): static {}
+        public function spelled(): static
+        {
+        }
 
         /**
          * `secret` held for as long as the process runs, and each line of a value that spans lines on
@@ -95,7 +109,9 @@ namespace Lunarlight\Redact {
          *
          * @throws TypeError where its value is not UTF-8
          */
-        public function keep(#[SensitiveParameter] Secret $secret): void {}
+        public function keep(#[SensitiveParameter] Secret $secret): void
+        {
+        }
 
         /**
          * `secret`, which expires at `expires`, held until it can no longer be valid, and each of its
@@ -103,7 +119,9 @@ namespace Lunarlight\Redact {
          *
          * @throws TypeError where its value is not UTF-8
          */
-        public function keepUntil(#[SensitiveParameter] Secret $secret, DateTimeInterface $expires): void {}
+        public function keepUntil(#[SensitiveParameter] Secret $secret, DateTimeInterface $expires): void
+        {
+        }
 
         /**
          * Every secret `text` carries held until it can no longer be valid: a URL or a header as it
@@ -112,13 +130,19 @@ namespace Lunarlight\Redact {
          *
          * @throws TypeError where a secret's value is not UTF-8
          */
-        public function sent(#[SensitiveParameter] SecretText $text): void {}
+        public function sent(#[SensitiveParameter] SecretText $text): void
+        {
+        }
 
         /** How many values are many: {@see Learned::MANY_VALUES}, or what {@see Learned::crowdedPast()} set. */
-        public function many(): int {}
+        public function many(): int
+        {
+        }
 
         /** How many values are held, where more are held than are many, told once each time it becomes so. */
-        public function crowded(): ?int {}
+        public function crowded(): ?int
+        {
+        }
 
         /**
          * A redactor of the rules and every value held now.
@@ -126,13 +150,17 @@ namespace Lunarlight\Redact {
          * @throws InvalidRule where the rules are none a redactor can be made of, or the values are too
          *                     many to be looked for at once: write nothing then
          */
-        public function redactor(): Redactor {}
+        public function redactor(): Redactor
+        {
+        }
 
         /**
          * A gate for every value held now of at least the shortest length.
          *
          * @throws InvalidRule of kind `known` where they are too many to be looked for at once
          */
-        public function gate(): Gate {}
+        public function gate(): Gate
+        {
+        }
     }
 }

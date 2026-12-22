@@ -32,7 +32,9 @@ use Throwable;
  */
 final readonly class RedactingProcessor implements ProcessorInterface
 {
-    public function __construct(private Redactor $redactor = new Redactor()) {}
+    public function __construct(private Redactor $redactor = new Redactor())
+    {
+    }
 
     public function __invoke(LogRecord $record): LogRecord
     {

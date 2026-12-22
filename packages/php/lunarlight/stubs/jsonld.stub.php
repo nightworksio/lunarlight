@@ -38,19 +38,27 @@ namespace Lunarlight\JsonLd {
         /** What is wrong. */
         public readonly DurationReason $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): DurationReason {}
+        public function reason(): DurationReason
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /**
          * This refusal, explained as the problem `code`: what happened, what it means and what to do,
          * with the refusal's message as its detail.
          */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -70,7 +78,9 @@ namespace Lunarlight\JsonLd {
         public const int DEPTH = 6;
 
         /** The crate's own limits: each its constant, and a mebibyte and 128 deep for each block's JSON. */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /**
          * The same limits, reading no page of more than `bytes` bytes: one is not read, has no blocks,
@@ -78,7 +88,9 @@ namespace Lunarlight\JsonLd {
          *
          * @throws ValueError where `bytes` is below 0
          */
-        public function pageBytes(int $bytes): self {}
+        public function pageBytes(int $bytes): self
+        {
+        }
 
         /**
          * The same limits, reading the elements of a page at most `depth` deep. A page nested deeper
@@ -86,7 +98,9 @@ namespace Lunarlight\JsonLd {
          *
          * @throws ValueError where `depth` is below 0
          */
-        public function htmlDepth(int $depth): self {}
+        public function htmlDepth(int $depth): self
+        {
+        }
 
         /**
          * The same limits, taking a node at most `depth` members below its block's own value: 0 takes
@@ -94,22 +108,34 @@ namespace Lunarlight\JsonLd {
          *
          * @throws ValueError where `depth` is below 0
          */
-        public function depth(int $depth): self {}
+        public function depth(int $depth): self
+        {
+        }
 
         /** The same limits, reading each block's JSON within `limits`. A block past them is skipped. */
-        public function json(\Lunarlight\Json\Limits $limits): self {}
+        public function json(\Lunarlight\Json\Limits $limits): self
+        {
+        }
 
         /** The most bytes of a page that are read. */
-        public function mostPageBytes(): int {}
+        public function mostPageBytes(): int
+        {
+        }
 
         /** How deep the elements of a page are read. */
-        public function mostHtmlDepth(): int {}
+        public function mostHtmlDepth(): int
+        {
+        }
 
         /** How many members below a block's own value a node is taken. */
-        public function mostDepth(): int {}
+        public function mostDepth(): int
+        {
+        }
 
         /** The limits each block's JSON is read within. */
-        public function jsonLimits(): \Lunarlight\Json\Limits {}
+        public function jsonLimits(): \Lunarlight\Json\Limits
+        {
+        }
     }
 
     /**
@@ -119,10 +145,14 @@ namespace Lunarlight\JsonLd {
     final class Options
     {
         /** The crate's own options: its own limits, and schema.org's vocabulary at both of its addresses. */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /** The same options, reading a page within `limits`. */
-        public function limits(Limits $limits): self {}
+        public function limits(Limits $limits): self
+        {
+        }
 
         /**
          * The same options, naming a type written as an IRI that one of `iris` begins, followed by a
@@ -132,23 +162,31 @@ namespace Lunarlight\JsonLd {
          * @param list<string> $iris
          * @throws TypeError where one of `iris` is not a string
          */
-        public function vocabularies(array $iris): self {}
+        public function vocabularies(array $iris): self
+        {
+        }
 
         /** The limits a page is read within. */
-        public function readWithin(): Limits {}
+        public function readWithin(): Limits
+        {
+        }
 
         /**
          * The vocabularies whose IRIs name a type by its name, in the order they are tried.
          *
          * @return list<string>
          */
-        public function vocabularyIris(): array {}
+        public function vocabularyIris(): array
+        {
+        }
 
         /**
          * The name a type written `written` stands for: what follows the first vocabulary that begins
          * it, where something does, and otherwise itself, as a node names its types.
          */
-        public function term(string $written): string {}
+        public function term(string $written): string
+        {
+        }
     }
 
     /**
@@ -163,14 +201,18 @@ namespace Lunarlight\JsonLd {
         /** Where its raw text ends, in bytes of the page: where the element ends, or the page does. */
         public readonly int $end;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * Its raw text with HTML's references read, and each carriage return, line feed or tab written
          * as it is inside one of its strings taken as its escape. It is a method, and no property, so
          * that a block that is dumped shows where it is and not what it says.
          */
-        public function text(): string {}
+        public function text(): string
+        {
+        }
     }
 
     /**
@@ -190,16 +232,22 @@ namespace Lunarlight\JsonLd {
         /** The line of the page {@see Stop::$at} is on, counted from 1. */
         public readonly int $pageLine;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Why, in `snake_case`, the same in every language: `too_large`, `too_deep` or `syntax`. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /**
          * This stop, explained as the problem `code`: what happened, what it means and what to do,
          * with its line as the detail.
          */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -224,13 +272,19 @@ namespace Lunarlight\JsonLd {
         /** The limit passed, for a block too large or too deep. */
         public readonly ?int $limit;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Why its JSON is refused. */
-        public function reason(): \Lunarlight\Json\Reason {}
+        public function reason(): \Lunarlight\Json\Reason
+        {
+        }
 
         /** Why, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
     }
 
     /**
@@ -255,13 +309,19 @@ namespace Lunarlight\JsonLd {
         /** Where its object ends, in bytes of its block's text. */
         public readonly int $end;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The JSON text of its object, as its block writes it. */
-        public function json(): string {}
+        public function json(): string
+        {
+        }
 
         /** The JSON pointer to its object from its block's own value, as RFC 6901 writes one. */
-        public function pointer(): string {}
+        public function pointer(): string
+        {
+        }
 
         /**
          * The path to its object from its block's own value: each key a string, and each index of an
@@ -269,7 +329,9 @@ namespace Lunarlight\JsonLd {
          *
          * @return list<string|int>
          */
-        public function path(): array {}
+        public function path(): array
+        {
+        }
 
         /**
          * The types its `@type` names, in order: the string it is, or each string of the array it is.
@@ -277,13 +339,17 @@ namespace Lunarlight\JsonLd {
          *
          * @return list<string>
          */
-        public function types(): array {}
+        public function types(): array
+        {
+        }
 
         /**
          * Whether one of its types is `name`, written as its name or as its full IRI in one of the
          * options' vocabularies. Case counts, as it does in JSON-LD.
          */
-        public function is(string $name): bool {}
+        public function is(string $name): bool
+        {
+        }
     }
 
     /**
@@ -305,7 +371,9 @@ namespace Lunarlight\JsonLd {
         /** Where reading the page stopped before its end, or `null` where the whole page was read. */
         public readonly ?Stop $stop;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The JSON-LD blocks of `html`, the bytes a page was fetched as, found as a browser finds
@@ -316,17 +384,23 @@ namespace Lunarlight\JsonLd {
          * the limits read is not read: it has no blocks, and stops with `too_large` at the first byte
          * past them.
          */
-        public static function read(string $html, ?Options $options = null): self {}
+        public static function read(string $html, ?Options $options = null): self
+        {
+        }
 
         /** The options it was read with, which its data is read with. */
-        public function options(): Options {}
+        public function options(): Options
+        {
+        }
 
         /**
          * Each block that is not JSON, or is past the options' limits, in order.
          *
          * @return list<Skipped>
          */
-        public function skipped(): array {}
+        public function skipped(): array
+        {
+        }
 
         /**
          * The things the blocks describe, in the order they are written: every object reached from a
@@ -335,7 +409,9 @@ namespace Lunarlight\JsonLd {
          *
          * @return list<Node>
          */
-        public function nodes(): array {}
+        public function nodes(): array
+        {
+        }
     }
 
     /**
@@ -358,7 +434,9 @@ namespace Lunarlight\JsonLd {
          *
          * @throws ValueError where `seconds` is below 0, or `nanoseconds` is not from 0 to 999999999
          */
-        public function __construct(int $seconds, ?int $nanoseconds = null) {}
+        public function __construct(int $seconds, ?int $nanoseconds = null)
+        {
+        }
 
         /**
          * The length of time the ISO 8601 duration `text` says: `P`, then any of years, months, weeks
@@ -371,19 +449,25 @@ namespace Lunarlight\JsonLd {
          * @throws DurationError for a text not written so, years or months that are not zero, or a
          *                       duration longer than {@see Duration::MOST_SECONDS}
          */
-        public static function read(#[SensitiveParameter] string $text): self {}
+        public static function read(#[SensitiveParameter] string $text): self
+        {
+        }
 
         /**
          * It, written as an ISO 8601 duration of hours, minutes and seconds: `PT1H2M3S`, the parts that
          * are zero left out, and `PT0S` for no time at all.
          */
-        public function write(): string {}
+        public function write(): string
+        {
+        }
     }
 
     /** JSON written into a page. Its methods are static, and nothing makes one. */
     final class Script
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `json`, a JSON text, as the text of a script element: each `<` written as `\u003c`, so that
@@ -396,7 +480,8 @@ namespace Lunarlight\JsonLd {
             #[SensitiveParameter]
             string $json,
             ?\Lunarlight\Json\Limits $limits = null,
-        ): string {}
+        ): string {
+        }
 
         /**
          * `json` as a whole `<script type="application/ld+json">` element, its text written by
@@ -408,6 +493,7 @@ namespace Lunarlight\JsonLd {
             #[SensitiveParameter]
             string $json,
             ?\Lunarlight\Json\Limits $limits = null,
-        ): string {}
+        ): string {
+        }
     }
 }

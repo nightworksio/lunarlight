@@ -59,16 +59,24 @@ namespace Lunarlight\Egress {
         /** What is wrong. */
         public readonly BuildKind $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): BuildKind {}
+        public function reason(): BuildKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /** This refusal, explained as the problem `code`. */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -82,7 +90,9 @@ namespace Lunarlight\Egress {
      */
     final class WebSocket
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * A socket opened as `handshake` says, held to `policy`, or to the standard policy where none
@@ -92,7 +102,9 @@ namespace Lunarlight\Egress {
          * @throws HttpError where the policy refuses where the URL leads, or the socket could not
          *                   be opened in time or was not accepted
          */
-        public static function open(Handshake $handshake, ?Policy $policy = null): self {}
+        public static function open(Handshake $handshake, ?Policy $policy = null): self
+        {
+        }
 
         /**
          * Sends `text` as a text message, each secret in it as its value.
@@ -101,7 +113,9 @@ namespace Lunarlight\Egress {
          * @throws HttpError where the socket is closed, broke off, or took longer than the policy's
          *                   `idle`
          */
-        public function send(#[SensitiveParameter] string|Secret|SecretText $text): void {}
+        public function send(#[SensitiveParameter] string|Secret|SecretText $text): void
+        {
+        }
 
         /**
          * Sends `bytes` as a binary message.
@@ -109,7 +123,9 @@ namespace Lunarlight\Egress {
          * @throws HttpError where the socket is closed, broke off, or took longer than the policy's
          *                   `idle`
          */
-        public function sendBinary(#[SensitiveParameter] string $bytes): void {}
+        public function sendBinary(#[SensitiveParameter] string $bytes): void
+        {
+        }
 
         /**
          * Sends a ping, and answers whether it could. The pong that answers it is received as
@@ -118,7 +134,9 @@ namespace Lunarlight\Egress {
          * @throws HttpError where the socket is closed, broke off, or took longer than the policy's
          *                   `idle`
          */
-        public function ping(): bool {}
+        public function ping(): bool
+        {
+        }
 
         /**
          * What arrived next, waiting at most `milliseconds`, or the policy's `idle` where it is left
@@ -128,20 +146,26 @@ namespace Lunarlight\Egress {
          * @throws ValueError where `milliseconds` is below 0
          * @throws HttpError where the socket broke off without a close
          */
-        public function receive(?int $milliseconds = null): ?Received {}
+        public function receive(?int $milliseconds = null): ?Received
+        {
+        }
 
         /**
          * Closes it with `code`, 1000 where all is done, or one the protocol gives a meaning of its
          * own; a code a close may not carry is sent as none. Nothing is said of how that went, and
          * nothing waits past the policy's `idle`.
          */
-        public function close(int $code = 1000): void {}
+        public function close(int $code = 1000): void
+        {
+        }
 
         /**
          * What a dump shows: its URL withheld, and how long a send may wait in milliseconds.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 }

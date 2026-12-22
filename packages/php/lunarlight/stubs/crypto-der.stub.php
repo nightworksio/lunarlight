@@ -54,20 +54,26 @@ namespace Lunarlight\Crypto {
          *
          * @throws ValueError where `number` is below zero or past {@see Tag::MOST_TAG_NUMBER}
          */
-        public function __construct(TagClass $class, bool $constructed, int $number) {}
+        public function __construct(TagClass $class, bool $constructed, int $number)
+        {
+        }
 
         /**
          * The tag a one-byte identifier is, such as `0x30` for a `SEQUENCE`; null where the five low
          * bits are all set, as that byte opens a longer tag, or where `byte` is no byte.
          */
-        public static function fromByte(int $byte): ?self {}
+        public static function fromByte(int $byte): ?self
+        {
+        }
 
         /**
          * The context tag `[number]` around another element, as an `EXPLICIT` field is written.
          *
          * @throws ValueError where `number` is below zero or past {@see Tag::MOST_TAG_NUMBER}
          */
-        public static function explicit(int $number): self {}
+        public static function explicit(int $number): self
+        {
+        }
 
         /**
          * The context tag `[number]` in place of a primitive element's own, as an `IMPLICIT` field is
@@ -75,13 +81,19 @@ namespace Lunarlight\Crypto {
          *
          * @throws ValueError where `number` is below zero or past {@see Tag::MOST_TAG_NUMBER}
          */
-        public static function implicit(int $number): self {}
+        public static function implicit(int $number): self
+        {
+        }
 
         /** Whether `other` is the same tag. */
-        public function equals(Tag $other): bool {}
+        public function equals(Tag $other): bool
+        {
+        }
 
         /** @return array{class: string, constructed: bool, number: int} */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -93,16 +105,24 @@ namespace Lunarlight\Crypto {
         /** The element's tag. */
         public readonly Tag $tag;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The element's content, without its tag and its length. */
-        public function content(): string {}
+        public function content(): string
+        {
+        }
 
         /** The element as it is written, tag and length and content, which a signature covers. */
-        public function encoded(): string {}
+        public function encoded(): string
+        {
+        }
 
         /** @return array{tag: Tag, length: int} */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -113,28 +133,44 @@ namespace Lunarlight\Crypto {
     final class DerReader
     {
         /** A reader at the start of `der`. */
-        public function __construct(#[SensitiveParameter] string $der) {}
+        public function __construct(#[SensitiveParameter] string $der)
+        {
+        }
 
         /** The tag of the next element, without reading it, where it can be read. */
-        public function peek(): ?Tag {}
+        public function peek(): ?Tag
+        {
+        }
 
         /** The next element, whatever its tag. */
-        public function any(): ?DerElement {}
+        public function any(): ?DerElement
+        {
+        }
 
         /** The content of the next element, which must have the tag `tag`. */
-        public function element(Tag $tag): ?string {}
+        public function element(Tag $tag): ?string
+        {
+        }
 
         /** The content of the next element where it has the tag `tag`, and null where it has another. */
-        public function optional(Tag $tag): ?string {}
+        public function optional(Tag $tag): ?string
+        {
+        }
 
         /** The unsigned big-endian value of the next `INTEGER`, without the zero that keeps it positive. */
-        public function unsigned(): ?string {}
+        public function unsigned(): ?string
+        {
+        }
 
         /** The bytes that have not been read. */
-        public function rest(): string {}
+        public function rest(): string
+        {
+        }
 
         /** Whether every byte has been read. */
-        public function isEmpty(): bool {}
+        public function isEmpty(): bool
+        {
+        }
     }
 
     /**
@@ -143,29 +179,43 @@ namespace Lunarlight\Crypto {
      */
     final class Der
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The content of the one element of tag `tag` that is the whole of `der`, or null. */
-        public static function whole(#[SensitiveParameter] string $der, Tag $tag): ?string {}
+        public static function whole(#[SensitiveParameter] string $der, Tag $tag): ?string
+        {
+        }
 
         /** The unsigned value of an `INTEGER`'s content, or null for a negative or overlong one. */
-        public static function unsigned(#[SensitiveParameter] string $content): ?string {}
+        public static function unsigned(#[SensitiveParameter] string $content): ?string
+        {
+        }
 
         /** The content of a `BIT STRING` that has no unused bits, or null where it has some. */
-        public static function bits(#[SensitiveParameter] string $content): ?string {}
+        public static function bits(#[SensitiveParameter] string $content): ?string
+        {
+        }
 
         /**
          * The tag and the length that open an element of `length` bytes of content.
          *
          * @throws ValueError where `length` is below zero
          */
-        public static function header(Tag $tag, int $length): string {}
+        public static function header(Tag $tag, int $length): string
+        {
+        }
 
         /** One element of tag `tag` whose content is `parts` one after the other. */
-        public static function write(Tag $tag, #[SensitiveParameter] string ...$parts): string {}
+        public static function write(Tag $tag, #[SensitiveParameter] string ...$parts): string
+        {
+        }
 
         /** The unsigned big-endian `value` as one `INTEGER`, in its one spelling. */
-        public static function integer(#[SensitiveParameter] string $value): string {}
+        public static function integer(#[SensitiveParameter] string $value): string
+        {
+        }
     }
 
     /**
@@ -181,24 +231,32 @@ namespace Lunarlight\Crypto {
         /** The DER the block holds. */
         public readonly string $der;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The block of `der` labelled `label`, in lines of 64 characters, each ending with `\n`.
          *
          * @throws PemError of {@see PemReason::Label} or {@see PemReason::PrivateKey}
          */
-        public static function armour(string $label, #[SensitiveParameter] string $der): string {}
+        public static function armour(string $label, #[SensitiveParameter] string $der): string
+        {
+        }
 
         /**
          * The one block that is the whole of `text`, with nothing around it but whitespace.
          *
          * @throws PemError
          */
-        public static function unarmour(#[SensitiveParameter] string $text): self {}
+        public static function unarmour(#[SensitiveParameter] string $text): self
+        {
+        }
 
         /** The `PRIVATE KEY` block of the PKCS#8 key `der` holds, in a secret of the same name. */
-        public static function armourPrivate(#[SensitiveParameter] Secret $der): Secret {}
+        public static function armourPrivate(#[SensitiveParameter] Secret $der): Secret
+        {
+        }
     }
 
     /** Why a PEM block is not read or written, by the name each has in every language. */
@@ -224,15 +282,23 @@ namespace Lunarlight\Crypto {
         /** Why the block is not read or written. */
         public readonly PemReason $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Why the block is not read or written. */
-        public function reason(): PemReason {}
+        public function reason(): PemReason
+        {
+        }
 
         /** Why, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /** This refusal, explained as the problem `code`, with its message as the detail. */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 }

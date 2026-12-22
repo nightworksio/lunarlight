@@ -18,19 +18,29 @@ namespace Lunarlight\Json {
     /** A value to write. Nothing of it is shown. Only its factories make one. */
     final class NewValue
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** `null`. */
-        public static function null(): self {}
+        public static function null(): self
+        {
+        }
 
         /** `true` or `false`. */
-        public static function bool(bool $value): self {}
+        public static function bool(bool $value): self
+        {
+        }
 
         /** A number, as it is to be written. */
-        public static function number(#[SensitiveParameter] string $written): self {}
+        public static function number(#[SensitiveParameter] string $written): self
+        {
+        }
 
         /** A string, as it reads. */
-        public static function string(#[SensitiveParameter] string $text): self {}
+        public static function string(#[SensitiveParameter] string $text): self
+        {
+        }
 
         /**
          * An array of `items`, in their order.
@@ -38,14 +48,18 @@ namespace Lunarlight\Json {
          * @param list<NewValue> $items
          * @throws TypeError where an item is not a {@see NewValue}
          */
-        public static function array(#[SensitiveParameter] array $items): self {}
+        public static function array(#[SensitiveParameter] array $items): self
+        {
+        }
 
         /**
          * An array of the strings `texts`, in their order.
          *
          * @param list<string> $texts
          */
-        public static function strings(#[SensitiveParameter] array $texts): self {}
+        public static function strings(#[SensitiveParameter] array $texts): self
+        {
+        }
 
         /**
          * An object of `members`, each `[key, value]`, in their order.
@@ -53,43 +67,59 @@ namespace Lunarlight\Json {
          * @param list<array{string, NewValue}> $members
          * @throws TypeError where a member is not a key and a {@see NewValue}
          */
-        public static function object(#[SensitiveParameter] array $members): self {}
+        public static function object(#[SensitiveParameter] array $members): self
+        {
+        }
 
         /** A value written as JSON already, put in as it is. */
-        public static function raw(#[SensitiveParameter] string $text): self {}
+        public static function raw(#[SensitiveParameter] string $text): self
+        {
+        }
 
         /** It written as compact JSON, as `JSON.stringify` writes it. */
-        public function compact(): string {}
+        public function compact(): string
+        {
+        }
 
         /**
          * It laid out over lines, each level indented by `indent` and each line ended by `line_end`.
          *
          * @throws ValueError for an indent below 0 or a text other than `'tab'`
          */
-        public function indented(int|string|null $indent = 2, ?LineEnd $line_end = LineEnd::Lf): string {}
+        public function indented(int|string|null $indent = 2, ?LineEnd $line_end = LineEnd::Lf): string
+        {
+        }
     }
 
     /** The changes to one text, each with the bytes it replaces. */
     final class Edits
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The changes, in the order they are made.
          *
          * @return list<Replacement>
          */
-        public function replacements(): array {}
+        public function replacements(): array
+        {
+        }
 
         /** Whether there is no change. */
-        public function isEmpty(): bool {}
+        public function isEmpty(): bool
+        {
+        }
 
         /**
          * `text` with the changes made.
          *
          * @throws JsonError {@see Reason::Range} where a change does not fit the text
          */
-        public function apply(#[SensitiveParameter] string $text): string {}
+        public function apply(#[SensitiveParameter] string $text): string
+        {
+        }
     }
 
     /** One change: the bytes of `$range` replaced by `text()`. */
@@ -102,10 +132,14 @@ namespace Lunarlight\Json {
          */
         public readonly array $range;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What it puts in their place. */
-        public function text(): string {}
+        public function text(): string
+        {
+        }
     }
 
     /** A text edited one edit after another, each planned on the text as the ones before it left it. */
@@ -121,28 +155,39 @@ namespace Lunarlight\Json {
             string $text,
             ?Limits $limits = null,
             ?Layout $layout = null,
-        ) {}
+        ) {
+        }
 
         /** The text as the edits have left it. */
-        public function text(): string {}
+        public function text(): string
+        {
+        }
 
         /** The text as it was given. */
-        public function original(): string {}
+        public function original(): string
+        {
+        }
 
         /** Every change the session has made, as the bytes each replaces of the text as it was given. */
-        public function edits(): Edits {}
+        public function edits(): Edits
+        {
+        }
 
         /**
          * @param list<string|int> $path
          * @throws JsonError as {@see Document::set()}
          */
-        public function set(array $path, #[SensitiveParameter] NewValue $value): void {}
+        public function set(array $path, #[SensitiveParameter] NewValue $value): void
+        {
+        }
 
         /**
          * @param list<string|int> $path
          * @throws JsonError as {@see Document::put()}
          */
-        public function put(array $path, #[SensitiveParameter] NewValue $value): void {}
+        public function put(array $path, #[SensitiveParameter] NewValue $value): void
+        {
+        }
 
         /**
          * @param list<string|int> $path
@@ -154,7 +199,8 @@ namespace Lunarlight\Json {
             string $key,
             #[SensitiveParameter]
             NewValue $value,
-        ): void {}
+        ): void {
+        }
 
         /**
          * @param list<string|int> $path
@@ -167,18 +213,23 @@ namespace Lunarlight\Json {
             string $key,
             #[SensitiveParameter]
             NewValue $value,
-        ): void {}
+        ): void {
+        }
 
         /**
          * @param list<string|int> $path
          * @throws JsonError as {@see Document::remove()}
          */
-        public function remove(array $path): void {}
+        public function remove(array $path): void
+        {
+        }
 
         /**
          * @param list<string|int> $path
          * @throws JsonError as {@see Document::rename()}
          */
-        public function rename(array $path, #[SensitiveParameter] string $key): void {}
+        public function rename(array $path, #[SensitiveParameter] string $key): void
+        {
+        }
     }
 }

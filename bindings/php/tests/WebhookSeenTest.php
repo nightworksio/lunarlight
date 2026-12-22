@@ -60,7 +60,9 @@ final class WebhookSeenTest extends TestCase
         $kept = new ArrayObject();
         $store = new class ($kept) implements Seen {
             /** @param ArrayObject<string, DateTimeImmutable> $kept */
-            public function __construct(private readonly ArrayObject $kept) {}
+            public function __construct(private readonly ArrayObject $kept)
+            {
+            }
 
             public function insert(string $id, DateTimeImmutable $until): bool
             {
@@ -95,7 +97,9 @@ final class WebhookSeenTest extends TestCase
         $kept = new ArrayObject();
         $store = new class ($kept) implements Seen {
             /** @param ArrayObject<string, true> $kept */
-            public function __construct(private readonly ArrayObject $kept) {}
+            public function __construct(private readonly ArrayObject $kept)
+            {
+            }
 
             public function insert(string $id, DateTimeImmutable $until): bool
             {
@@ -152,7 +156,9 @@ final class WebhookSeenTest extends TestCase
                 return true;
             }
 
-            public function release(string $id): void {}
+            public function release(string $id): void
+            {
+            }
         };
         $until = new DateTimeImmutable('2026-01-01T09:30:00.250000', new DateTimeZone('Europe/Amsterdam'));
         self::delivery()->once($store, $until);
@@ -176,7 +182,9 @@ final class WebhookSeenTest extends TestCase
                 return true;
             }
 
-            public function release(string $id): void {}
+            public function release(string $id): void
+            {
+            }
         };
         // Signed at 2027-01-15T08:00:00Z, the instant the clock and the caller give, and accepted
         // for the scheme's tolerance after it.

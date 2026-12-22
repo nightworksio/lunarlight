@@ -52,14 +52,18 @@ namespace Lunarlight\Statement {
          *
          * @throws ValueError for a format there is not
          */
-        public static function named(string $name): self {}
+        public static function named(string $name): self
+        {
+        }
 
         /**
          * The format `bytes` are in, by how they start, or null where it is none this component reads.
          * Only the start is looked at and no entry is parsed, so the answer is a promise of nothing:
          * the reader still decides whether the file can be read.
          */
-        public static function detect(#[SensitiveParameter] string $bytes): ?self {}
+        public static function detect(#[SensitiveParameter] string $bytes): ?self
+        {
+        }
     }
 
     /** What a reader is told besides the file: the year it is read in, and the limits it is held to. */
@@ -90,7 +94,9 @@ namespace Lunarlight\Statement {
          * @throws ValueError for a year outside what a reader reads, a limit that is not a whole number
          *                    of zero or more, or one there is not
          */
-        public function __construct(int $year, #[SensitiveParameter] ?array $limits = null) {}
+        public function __construct(int $year, #[SensitiveParameter] ?array $limits = null)
+        {
+        }
     }
 
     /** Reads a bank's export. */
@@ -109,7 +115,8 @@ namespace Lunarlight\Statement {
             string $bytes,
             Options $options,
             ?Format $format = null,
-        ): array {}
+        ): array {
+        }
     }
 
     /**
@@ -123,10 +130,14 @@ namespace Lunarlight\Statement {
          *
          * @return array<string, mixed>
          */
-        public function toArray(): array {}
+        public function toArray(): array
+        {
+        }
 
         /** The statement as JSON, as every language writes it, which tells an empty object from an empty list. */
-        public function toJson(): string {}
+        public function toJson(): string
+        {
+        }
 
         /**
          * Whether the opening balance plus every entry is the closing balance: `'balanced'`,
@@ -137,7 +148,9 @@ namespace Lunarlight\Statement {
          *     unbalanced: array{difference: array{minor: int, currency: string}},
          * }
          */
-        public function check(): string|array {}
+        public function check(): string|array
+        {
+        }
     }
 
     /** A file that cannot be read. It says where, and never what. Only the extension makes one. */
@@ -146,6 +159,8 @@ namespace Lunarlight\Statement {
         /** The name of the refusal in every language, such as `malformed`. */
         public readonly string $kind;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
     }
 }

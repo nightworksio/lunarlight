@@ -82,19 +82,27 @@ namespace Lunarlight\Csv {
         /** The limit passed, in bytes, rows or cells: for each reason but NotText and Unclosed. */
         public readonly ?int $most;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): Reason {}
+        public function reason(): Reason
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /**
          * This refusal, explained as the problem `code`: what happened, what it means and what to do,
          * with the refusal's message as its detail.
          */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -104,43 +112,69 @@ namespace Lunarlight\Csv {
     final class Limits
     {
         /** The reading's own limits, which a file a person exported fits. */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /** @throws ValueError where it is below 0 */
-        public function bytes(int $bytes): self {}
+        public function bytes(int $bytes): self
+        {
+        }
 
         /** @throws ValueError where it is below 0 */
-        public function rows(int $rows): self {}
+        public function rows(int $rows): self
+        {
+        }
 
         /** @throws ValueError where it is below 0 */
-        public function rowBytes(int $bytes): self {}
+        public function rowBytes(int $bytes): self
+        {
+        }
 
         /** @throws ValueError where it is below 0 */
-        public function cells(int $cells): self {}
+        public function cells(int $cells): self
+        {
+        }
 
         /** @throws ValueError where it is below 0 */
-        public function fileCells(int $cells): self {}
+        public function fileCells(int $cells): self
+        {
+        }
 
         /** @throws ValueError where it is below 0 */
-        public function cellBytes(int $bytes): self {}
+        public function cellBytes(int $bytes): self
+        {
+        }
 
         /** The most bytes of a file. */
-        public function mostBytes(): int {}
+        public function mostBytes(): int
+        {
+        }
 
         /** The most rows. */
-        public function mostRows(): int {}
+        public function mostRows(): int
+        {
+        }
 
         /** The most bytes of a row. */
-        public function mostRowBytes(): int {}
+        public function mostRowBytes(): int
+        {
+        }
 
         /** The most cells of a row. */
-        public function mostCells(): int {}
+        public function mostCells(): int
+        {
+        }
 
         /** The most cells of the file. */
-        public function mostFileCells(): int {}
+        public function mostFileCells(): int
+        {
+        }
 
         /** The most bytes of a cell. */
-        public function mostCellBytes(): int {}
+        public function mostCellBytes(): int
+        {
+        }
     }
 
     /**
@@ -151,23 +185,33 @@ namespace Lunarlight\Csv {
     final class Reading
     {
         /** Within the reading's own limits, the delimiter found, and only UTF-8 and UTF-16 read. */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /** The same reading, within `limits`. */
-        public function limits(Limits $limits): self {}
+        public function limits(Limits $limits): self
+        {
+        }
 
         /** The same reading, cutting every row at `delimiter` rather than at the one found. */
-        public function delimiter(Delimiter $delimiter): self {}
+        public function delimiter(Delimiter $delimiter): self
+        {
+        }
 
         /** The same reading, with bytes that are not UTF-8 read as Windows-1252. */
-        public function windows1252(): self {}
+        public function windows1252(): self
+        {
+        }
 
         /**
          * The rows of the file `bytes` hold.
          *
          * @throws CsvError that says why the file is not read
          */
-        public function read(#[SensitiveParameter] string $bytes): Table {}
+        public function read(#[SensitiveParameter] string $bytes): Table
+        {
+        }
 
         /**
          * The text the file `bytes` hold is read as, before it is cut into rows, its byte order mark
@@ -175,14 +219,18 @@ namespace Lunarlight\Csv {
          *
          * @throws CsvError that says why the file is not read as text
          */
-        public function decode(#[SensitiveParameter] string $bytes): string {}
+        public function decode(#[SensitiveParameter] string $bytes): string
+        {
+        }
 
         /**
          * The rows of `text`, a file already read as text.
          *
          * @throws CsvError that says why the text is not read
          */
-        public function text(#[SensitiveParameter] string $text): Table {}
+        public function text(#[SensitiveParameter] string $text): Table
+        {
+        }
     }
 
     /**
@@ -205,7 +253,9 @@ namespace Lunarlight\Csv {
          *
          * @return list<Row>
          */
-        public function rows(): array {}
+        public function rows(): array
+        {
+        }
     }
 
     /** One row of a file, with the line it starts on. Only the extension makes one. */
@@ -219,17 +269,23 @@ namespace Lunarlight\Csv {
          *
          * @return list<string>
          */
-        public function cells(): array {}
+        public function cells(): array
+        {
+        }
 
         /**
          * The cell at `index`, from 0, or the empty text where the row is shorter.
          *
          * @throws ValueError where `index` is below 0
          */
-        public function cell(int $index): string {}
+        public function cell(int $index): string
+        {
+        }
 
         /** Whether no cell holds anything but whitespace. */
-        public function isBlank(): bool {}
+        public function isBlank(): bool
+        {
+        }
     }
 
     /**
@@ -243,13 +299,19 @@ namespace Lunarlight\Csv {
         public const string MARK = "\u{FEFF}";
 
         /** A writer that cuts at `,`. */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /** The same writer, cutting at `delimiter`. */
-        public function delimiter(Delimiter $delimiter): self {}
+        public function delimiter(Delimiter $delimiter): self
+        {
+        }
 
         /** `text` as one cell is written. */
-        public function cell(#[SensitiveParameter] string $text): string {}
+        public function cell(#[SensitiveParameter] string $text): string
+        {
+        }
 
         /**
          * `cells` as one row is written, its line end and all.
@@ -257,16 +319,22 @@ namespace Lunarlight\Csv {
          * @param array<string> $cells
          * @throws TypeError where a cell is no string
          */
-        public function row(#[SensitiveParameter] array $cells): string {}
+        public function row(#[SensitiveParameter] array $cells): string
+        {
+        }
     }
 
     /** The guard a written cell carries where a spreadsheet would run it as a formula. */
     final class Guard
     {
         /** `cell` as it is written: with a `'` before it where it starts with a formula's sign. */
-        public static function guarded(#[SensitiveParameter] string $cell): string {}
+        public static function guarded(#[SensitiveParameter] string $cell): string
+        {
+        }
 
         /** `cell` as a reader takes the guard off it where it finds one in a file. */
-        public static function unguarded(#[SensitiveParameter] string $cell): string {}
+        public static function unguarded(#[SensitiveParameter] string $cell): string
+        {
+        }
     }
 }

@@ -61,30 +61,42 @@ namespace Lunarlight\Json {
     final class RpcCall
     {
         /** A call of `method` in `version`, with no parameters and no id. */
-        public function __construct(RpcVersion $version, string $method) {}
+        public function __construct(RpcVersion $version, string $method)
+        {
+        }
 
         /**
          * The same call, with positional parameters.
          *
          * @param list<NewValue> $params
          */
-        public function withPositional(#[SensitiveParameter] array $params): self {}
+        public function withPositional(#[SensitiveParameter] array $params): self
+        {
+        }
 
         /**
          * The same call, with named parameters, each `[name, value]`.
          *
          * @param list<array{string, NewValue}> $params
          */
-        public function withNamed(#[SensitiveParameter] array $params): self {}
+        public function withNamed(#[SensitiveParameter] array $params): self
+        {
+        }
 
         /** The same call, with the id `id`. */
-        public function withId(string|JsonNumber|null $id): self {}
+        public function withId(string|JsonNumber|null $id): self
+        {
+        }
 
         /** Whether it is answered with nothing. */
-        public function isNotification(): bool {}
+        public function isNotification(): bool
+        {
+        }
 
         /** It written as compact JSON. */
-        public function compact(): string {}
+        public function compact(): string
+        {
+        }
     }
 
     /** An error a server answers with. */
@@ -109,34 +121,52 @@ namespace Lunarlight\Json {
         public readonly int $code;
 
         /** The error of `code`, saying `message`. */
-        public function __construct(int $code, string $message) {}
+        public function __construct(int $code, string $message)
+        {
+        }
 
         /** The error of a text that is no JSON, as the specification words it. */
-        public static function parseError(): self {}
+        public static function parseError(): self
+        {
+        }
 
         /** The error of a request that is no JSON-RPC request, as the specification words it. */
-        public static function invalidRequest(): self {}
+        public static function invalidRequest(): self
+        {
+        }
 
         /** The error of a method the server does not have, as the specification words it. */
-        public static function methodNotFound(): self {}
+        public static function methodNotFound(): self
+        {
+        }
 
         /** The error of parameters the method does not take, as the specification words it. */
-        public static function invalidParams(): self {}
+        public static function invalidParams(): self
+        {
+        }
 
         /** The error within the server, as the specification words it. */
-        public static function internalError(): self {}
+        public static function internalError(): self
+        {
+        }
 
         /** The same error, with `data`. */
-        public function withData(#[SensitiveParameter] NewValue $data): self {}
+        public function withData(#[SensitiveParameter] NewValue $data): self
+        {
+        }
 
         /** Its message. */
-        public function message(): string {}
+        public function message(): string
+        {
+        }
     }
 
     /** A reply a server writes. */
     final class RpcReply
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The reply to the call of `id`, with its result. */
         public static function result(
@@ -144,13 +174,18 @@ namespace Lunarlight\Json {
             string|JsonNumber|null $id,
             #[SensitiveParameter]
             NewValue $result,
-        ): self {}
+        ): self {
+        }
 
         /** The reply to the call of `id`, with an error. */
-        public static function error(RpcVersion $version, string|JsonNumber|null $id, RpcFailure $failure): self {}
+        public static function error(RpcVersion $version, string|JsonNumber|null $id, RpcFailure $failure): self
+        {
+        }
 
         /** It written as compact JSON. */
-        public function compact(): string {}
+        public function compact(): string
+        {
+        }
     }
 
     /** A call a server received. */
@@ -165,34 +200,52 @@ namespace Lunarlight\Json {
         /** Whether it is answered with nothing. */
         public readonly bool $notification;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Its parameters, where it has them. */
-        public function params(): ?Node {}
+        public function params(): ?Node
+        {
+        }
 
         /** Its id, or `null` where it has none, which {@see RpcRequest::hasId()} tells apart. */
-        public function id(): string|JsonNumber|null {}
+        public function id(): string|JsonNumber|null
+        {
+        }
 
         /** Whether it has an id, `null` among them. */
-        public function hasId(): bool {}
+        public function hasId(): bool
+        {
+        }
     }
 
     /** The error an answer holds. */
     final class RpcFault
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Its code, where it is an integer. */
-        public function code(): ?int {}
+        public function code(): ?int
+        {
+        }
 
         /** Its message, where it is a string. */
-        public function message(): ?string {}
+        public function message(): ?string
+        {
+        }
 
         /** Its data, where it has some. */
-        public function data(): ?Node {}
+        public function data(): ?Node
+        {
+        }
 
         /** The `error` value itself. */
-        public function node(): Node {}
+        public function node(): Node
+        {
+        }
     }
 
     /** What a client was answered. */
@@ -201,19 +254,29 @@ namespace Lunarlight\Json {
         /** The version it is written in. */
         public readonly RpcVersion $version;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Its id, or `null` where it has none, which {@see RpcAnswer::hasId()} tells apart. */
-        public function id(): string|JsonNumber|null {}
+        public function id(): string|JsonNumber|null
+        {
+        }
 
         /** Whether it has an id, `null` among them. */
-        public function hasId(): bool {}
+        public function hasId(): bool
+        {
+        }
 
         /** Its result, where it is a success. */
-        public function result(): ?Node {}
+        public function result(): ?Node
+        {
+        }
 
         /** Its fault, where it is an error. */
-        public function fault(): ?RpcFault {}
+        public function fault(): ?RpcFault
+        {
+        }
     }
 
     /**
@@ -231,25 +294,37 @@ namespace Lunarlight\Json {
         /** The version a reply is written in. */
         public readonly RpcVersion $version;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong, in `snake_case`. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /** Its id, or `null` where none was read, which {@see RpcInvalid::hasId()} tells apart. */
-        public function id(): string|JsonNumber|null {}
+        public function id(): string|JsonNumber|null
+        {
+        }
 
         /** Whether an id was read, `null` among them. */
-        public function hasId(): bool {}
+        public function hasId(): bool
+        {
+        }
 
         /** The reply a server answers it with, as compact JSON. */
-        public function reply(): string {}
+        public function reply(): string
+        {
+        }
 
         /**
          * This envelope, explained as the problem `code`: what happened, what it means and what to do,
          * with its flaw and where it is as the detail, never what it says.
          */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /** One envelope, or a batch of them, as they were written. */
@@ -258,28 +333,40 @@ namespace Lunarlight\Json {
         /** Whether the text is a batch. */
         public readonly bool $isBatch;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** @return list<RpcRequest|RpcAnswer|RpcInvalid> each envelope, in order */
-        public function items(): array {}
+        public function items(): array
+        {
+        }
     }
 
     /** What a server received and what a client was answered, and replies in one batch. */
     final class Rpc
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The requests `document` holds: one envelope or a batch of them. */
-        public static function requests(Document $document): RpcBatched {}
+        public static function requests(Document $document): RpcBatched
+        {
+        }
 
         /** The answers `document` holds: one envelope or a batch of them. */
-        public static function answers(Document $document): RpcBatched {}
+        public static function answers(Document $document): RpcBatched
+        {
+        }
 
         /**
          * The calls or replies `written` as one batch, or `null` for none.
          *
          * @param list<string> $written
          */
-        public static function batch(array $written): ?string {}
+        public static function batch(array $written): ?string
+        {
+        }
     }
 }

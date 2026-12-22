@@ -39,16 +39,22 @@ namespace Lunarlight\Http {
          *
          * @throws TemplateError naming what is wrong with it
          */
-        public function __construct(#[SensitiveParameter] string $text) {}
+        public function __construct(#[SensitiveParameter] string $text)
+        {
+        }
 
         /**
          * `value` as a segment writes it: each byte escaped but letters, digits and `-._~`, so a
          * value is never read as anything but itself.
          */
-        public static function encodeSegment(#[SensitiveParameter] string $value): string {}
+        public static function encodeSegment(#[SensitiveParameter] string $value): string
+        {
+        }
 
         /** Whether `value` can be a whole segment of a path: not empty, `.` or `..`. */
-        public static function isSegmentValue(#[SensitiveParameter] string $value): bool {}
+        public static function isSegmentValue(#[SensitiveParameter] string $value): bool
+        {
+        }
 
         /**
          * Each parameter's value as `path` writes it, by its name, or `null` where the path is none
@@ -56,7 +62,9 @@ namespace Lunarlight\Http {
          *
          * @return array<string, string>|null
          */
-        public function matches(#[SensitiveParameter] string $path): ?array {}
+        public function matches(#[SensitiveParameter] string $path): ?array
+        {
+        }
 
         /**
          * The path the template is with `values`, a value by each parameter's name, each written as
@@ -66,7 +74,9 @@ namespace Lunarlight\Http {
          * @throws FillError of `missing`, `unknown`, `empty` or `dot`, naming the parameter and
          *                   never its value, and a TypeError where a value is no text
          */
-        public function fill(#[SensitiveParameter] array $values): string {}
+        public function fill(#[SensitiveParameter] array $values): string
+        {
+        }
 
         /**
          * As `fill()`, the path put below `base`, a URL with no query and no fragment.
@@ -79,7 +89,8 @@ namespace Lunarlight\Http {
             string $base,
             #[SensitiveParameter]
             array $values,
-        ): string {}
+        ): string {
+        }
     }
 
     /** Why a text is no path template. */
@@ -125,15 +136,23 @@ namespace Lunarlight\Http {
         /** What is wrong. */
         public readonly TemplateFault $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): TemplateFault {}
+        public function reason(): TemplateFault
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 
     /** Why a path template is not filled. */
@@ -170,14 +189,22 @@ namespace Lunarlight\Http {
         /** The parameter the fault is of, or `null` for a base that holds a query or a fragment. */
         public readonly ?string $parameter;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): FillFault {}
+        public function reason(): FillFault
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 }

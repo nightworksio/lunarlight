@@ -10,7 +10,9 @@ use Psr\Clock\ClockInterface;
 /** A clock of PSR-20 that tells one instant until a test moves it to another. */
 final class Moving implements ClockInterface
 {
-    public function __construct(private DateTimeImmutable $at) {}
+    public function __construct(private DateTimeImmutable $at)
+    {
+    }
 
     /** A clock at the instant `$at` writes. */
     public static function at(string $at): self

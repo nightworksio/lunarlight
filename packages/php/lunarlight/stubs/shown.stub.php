@@ -40,7 +40,9 @@ namespace Lunarlight\Shown {
          * One value, such as a name or a path, with every control character and every character
          * that shows as nothing written as its escape, line feed and carriage return among them.
          */
-        public static function value(#[SensitiveParameter] string $value): string {}
+        public static function value(#[SensitiveParameter] string $value): string
+        {
+        }
 
         /**
          * Text of several lines, such as the output of a command, that keeps its lines and has
@@ -48,18 +50,24 @@ namespace Lunarlight\Shown {
          * escape. A carriage return before a line feed, or at the end of the text, belongs to the
          * line's ending; one anywhere else is escaped.
          */
-        public static function lines(#[SensitiveParameter] string $text): string {}
+        public static function lines(#[SensitiveParameter] string $text): string
+        {
+        }
 
         /**
          * Whether `character`, one character in UTF-8, is a format character of Unicode
          * ({@see Shown::FORMAT}): one that shows as nothing, or that shapes the characters after it.
          */
-        public static function isFormat(#[SensitiveParameter] string $character): bool {}
+        public static function isFormat(#[SensitiveParameter] string $character): bool
+        {
+        }
 
         /**
          * Whether `character`, one character in UTF-8, changes what a reader sees without a mark of
          * its own: a format character, or a line or paragraph separator.
          */
-        public static function isInvisible(#[SensitiveParameter] string $character): bool {}
+        public static function isInvisible(#[SensitiveParameter] string $character): bool
+        {
+        }
     }
 }

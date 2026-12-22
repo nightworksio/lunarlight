@@ -23,7 +23,9 @@ namespace Lunarlight\Ident {
          */
         public const int MOST_BYTES = 64;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * What is read as a space, wherever it stands: what a person types, what a paste from a cell
@@ -31,14 +33,18 @@ namespace Lunarlight\Ident {
          *
          * @return list<string>
          */
-        public static function spaces(): array {}
+        public static function spaces(): array
+        {
+        }
 
         /**
          * What a person writes between the groups of an identifier, beside a space.
          *
          * @return list<string>
          */
-        public static function separators(): array {}
+        public static function separators(): array
+        {
+        }
     }
 
     /**
@@ -49,25 +55,33 @@ namespace Lunarlight\Ident {
      */
     final class Sums
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * Whether `digits` are nine ASCII digits that pass the 11-test of a Dutch citizen service
          * number and of a company's RSIN. Nine zeros pass the sum, and are no number anyone is given.
          */
-        public static function elevenTest(#[SensitiveParameter] string $digits): bool {}
+        public static function elevenTest(#[SensitiveParameter] string $digits): bool
+        {
+        }
 
         /**
          * What is left modulo 97 of `characters` read as ISO 7064's MOD 97-10 reads them, a digit as
          * itself and a capital as the two digits of its place after the digits; null where one is
          * neither.
          */
-        public static function mod97And10(#[SensitiveParameter] string $characters): ?int {}
+        public static function mod97And10(#[SensitiveParameter] string $characters): ?int
+        {
+        }
 
         /**
          * Whether `day` of `month`, from 1 to 12, in `year` is a day of the Gregorian calendar, run
          * back past the year it was taken up in. A number below zero is of no day.
          */
-        public static function realDate(int $year, int $month, int $day): bool {}
+        public static function realDate(int $year, int $month, int $day): bool
+        {
+        }
     }
 }

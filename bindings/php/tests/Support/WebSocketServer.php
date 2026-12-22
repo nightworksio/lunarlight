@@ -14,7 +14,9 @@ use RuntimeException;
 final class WebSocketServer
 {
     /** @param resource $process */
-    private function __construct(private readonly mixed $process, public readonly int $port) {}
+    private function __construct(private readonly mixed $process, public readonly int $port)
+    {
+    }
 
     /** A server that does as `mode` says: `echo` or `silent`. */
     public static function started(string $mode): self

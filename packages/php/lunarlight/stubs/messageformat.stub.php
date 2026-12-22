@@ -19,12 +19,18 @@ namespace Lunarlight\MessageFormat {
     final class Number
     {
         /** @throws ValueError */
-        public function __construct(#[SensitiveParameter] string $text) {}
+        public function __construct(#[SensitiveParameter] string $text)
+        {
+        }
 
         /** @throws ValueError */
-        public static function of(#[SensitiveParameter] string $text): self {}
+        public static function of(#[SensitiveParameter] string $text): self
+        {
+        }
 
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 
     final class Message
@@ -36,20 +42,28 @@ namespace Lunarlight\MessageFormat {
         public const int MOST_DEPTH = 32;
 
         /** @throws Unreadable|ValueError */
-        public static function parse(#[SensitiveParameter] string $text, string $syntax = 'mf2'): self {}
+        public static function parse(#[SensitiveParameter] string $text, string $syntax = 'mf2'): self
+        {
+        }
 
         /** @return array<string, array{kinds: list<string>, start: int, end: int}> */
-        public function arguments(): array {}
+        public function arguments(): array
+        {
+        }
 
         /**
          * @return list<array{kind: string, name: string, start: int, end: int, meant: ?string}>
          *
          * @throws ValueError
          */
-        public function check(string $locale): array {}
+        public function check(string $locale): array
+        {
+        }
 
         /** @return list<array{kind: string, name: string, start: int, end: int, meant: ?string}> */
-        public function compare(Message $source): array {}
+        public function compare(Message $source): array
+        {
+        }
     }
 
     /**
@@ -119,7 +133,9 @@ namespace Lunarlight\MessageFormat {
         public readonly string $kind;
 
         /** @throws ValueError */
-        public function __construct(string $kind) {}
+        public function __construct(string $kind)
+        {
+        }
     }
 
     final class Formatter
@@ -138,7 +154,9 @@ namespace Lunarlight\MessageFormat {
          *
          * @throws ValueError|TypeError
          */
-        public function __construct(string $locale, ?bool $isolate = null, ?array $functions = null) {}
+        public function __construct(string $locale, ?bool $isolate = null, ?array $functions = null)
+        {
+        }
 
         /**
          * An argument that is a list of strings is a list, or an array of integer keys read in order.
@@ -147,33 +165,49 @@ namespace Lunarlight\MessageFormat {
          *
          * @throws ValueError|TypeError
          */
-        public function format(Message $message, #[SensitiveParameter] ?array $arguments = null): Formatted {}
+        public function format(Message $message, #[SensitiveParameter] ?array $arguments = null): Formatted
+        {
+        }
     }
 
     final class Formatted
     {
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
 
         /** @return list<string|array<string, mixed>> */
-        public function parts(): array {}
+        public function parts(): array
+        {
+        }
 
         /** @return list<array{kind: string, start: int, end: int}> */
-        public function errors(): array {}
+        public function errors(): array
+        {
+        }
     }
 
     final class PluralRules
     {
         /** @throws ValueError */
-        public static function cardinal(string $locale): self {}
+        public static function cardinal(string $locale): self
+        {
+        }
 
         /** @throws ValueError */
-        public static function ordinal(string $locale): self {}
+        public static function ordinal(string $locale): self
+        {
+        }
 
         /** @throws ValueError|TypeError */
-        public function category(#[SensitiveParameter] int|float|string|Number $number): string {}
+        public function category(#[SensitiveParameter] int|float|string|Number $number): string
+        {
+        }
 
         /** @return array<string, string> */
-        public function categories(): array {}
+        public function categories(): array
+        {
+        }
 
         /**
          * Its categories, each with CLDR's samples of the numbers it is for, by name, in the order of
@@ -181,7 +215,9 @@ namespace Lunarlight\MessageFormat {
          *
          * @return array<string, Samples>
          */
-        public function samples(): array {}
+        public function samples(): array
+        {
+        }
     }
 
     /** CLDR's samples of the numbers a plural category is for. Only the extension makes one. */
@@ -213,7 +249,9 @@ namespace Lunarlight\MessageFormat {
         public readonly string $last;
 
         /** The sample as CLDR writes it: the number, or a range as `first~last`. */
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 
     final class PluralForms
@@ -234,18 +272,28 @@ namespace Lunarlight\MessageFormat {
         public const int EVALUATED_DEPTH = 100;
 
         /** @throws Unreadable */
-        public static function parse(#[SensitiveParameter] string $value): self {}
+        public static function parse(#[SensitiveParameter] string $value): self
+        {
+        }
 
         /** @throws Unreadable */
-        public static function fromHeader(#[SensitiveParameter] string $header): ?self {}
+        public static function fromHeader(#[SensitiveParameter] string $header): ?self
+        {
+        }
 
-        public function nplurals(): int {}
+        public function nplurals(): int
+        {
+        }
 
         /** @throws Unevaluable|ValueError */
-        public function evaluate(string $count): string {}
+        public function evaluate(string $count): string
+        {
+        }
 
         /** @throws ValueError */
-        public function form(string $count): int {}
+        public function form(string $count): int
+        {
+        }
 
         /**
          * @return array{
@@ -257,9 +305,13 @@ namespace Lunarlight\MessageFormat {
          *
          * @throws ValueError
          */
-        public function categories(string $locale): array {}
+        public function categories(string $locale): array
+        {
+        }
 
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 
     /** A message that cannot be read. Its message names the first error. Only the extension makes one. */
@@ -268,7 +320,9 @@ namespace Lunarlight\MessageFormat {
         /** @var list<array{kind: string, start: int, end: int}> every error */
         public readonly array $errors;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
     }
 
     /** An expression of gettext that has no value for a count. Only the extension makes one. */
@@ -277,6 +331,8 @@ namespace Lunarlight\MessageFormat {
         /** `division_by_zero` or `too_deep`, the name it has in every language. */
         public readonly string $kind;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
     }
 }

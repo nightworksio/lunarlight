@@ -37,7 +37,9 @@ namespace Lunarlight\Http {
          * @param list<array{string, string|Secret|SecretText}>|null $headers
          * @throws TypeError where a member is not such a pair
          */
-        public function __construct(#[SensitiveParameter] ?array $headers = null) {}
+        public function __construct(#[SensitiveParameter] ?array $headers = null)
+        {
+        }
 
         /**
          * The headers of a message that came from elsewhere, as a client or a framework read them,
@@ -47,7 +49,9 @@ namespace Lunarlight\Http {
          * @param list<array{string, string}> $headers
          * @throws TypeError where a member is not a pair of texts of UTF-8
          */
-        public static function received(#[SensitiveParameter] array $headers): Headers {}
+        public static function received(#[SensitiveParameter] array $headers): Headers
+        {
+        }
 
         /**
          * As `received()`, each value the bytes it arrived as, each byte read as the character of
@@ -57,7 +61,9 @@ namespace Lunarlight\Http {
          * @param list<array{string, string}> $headers
          * @throws TypeError where a member is not a pair of a text and a string
          */
-        public static function receivedBytes(#[SensitiveParameter] array $headers): Headers {}
+        public static function receivedBytes(#[SensitiveParameter] array $headers): Headers
+        {
+        }
 
         /**
          * The same headers, with `name` after any of that name, where it can be written as one
@@ -71,7 +77,8 @@ namespace Lunarlight\Http {
             string $name,
             #[SensitiveParameter]
             string|Secret|SecretText $value,
-        ): Headers {}
+        ): Headers {
+        }
 
         /**
          * The same headers, with `name` set to `value` alone, in place of every value it held, and
@@ -81,34 +88,45 @@ namespace Lunarlight\Http {
             string $name,
             #[SensitiveParameter]
             string|Secret|SecretText $value,
-        ): Headers {}
+        ): Headers {
+        }
 
         /** The first value of `name`, in any case, or `null` where there is none. */
-        public function get(string $name): ?SecretText {}
+        public function get(string $name): ?SecretText
+        {
+        }
 
         /**
          * Every value of `name`, in any case, in order.
          *
          * @return list<SecretText>
          */
-        public function all(string $name): array {}
+        public function all(string $name): array
+        {
+        }
 
         /**
          * Each header as a pair of its name and its value, in order.
          *
          * @return list<array{string, SecretText}>
          */
-        public function pairs(): array {}
+        public function pairs(): array
+        {
+        }
 
         /** How many headers there are. */
-        public function count(): int {}
+        public function count(): int
+        {
+        }
 
         /**
          * Why these headers cannot be sent, as a `HeaderError`, or `null` where they can: the first
          * given that could not be written as one header, and otherwise the first held that cannot,
          * as one received may be.
          */
-        public function unsendable(): ?HeaderError {}
+        public function unsendable(): ?HeaderError
+        {
+        }
 
         /**
          * Why `name: value` cannot be written as one header, as a `HeaderError`, or `null` where it
@@ -121,7 +139,8 @@ namespace Lunarlight\Http {
             string $name,
             #[SensitiveParameter]
             string $value,
-        ): ?HeaderError {}
+        ): ?HeaderError {
+        }
 
         /**
          * Why a header received, `name: value`, is not a header of RFC 9110, as a `HeaderError`, or
@@ -133,13 +152,16 @@ namespace Lunarlight\Http {
             string $name,
             #[SensitiveParameter]
             string $value,
-        ): ?HeaderError {}
+        ): ?HeaderError {
+        }
 
         /**
          * Whether `text` is a token of RFC 9110, whole: what a header's name, a method and a
          * parameter's name are written as.
          */
-        public static function isToken(string $text): bool {}
+        public static function isToken(string $text): bool
+        {
+        }
 
         /**
          * What a dump shows of them: each name, and its value as it is shown, each secret in it
@@ -147,7 +169,9 @@ namespace Lunarlight\Http {
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** What part of a header cannot be written as one header. */
@@ -180,15 +204,23 @@ namespace Lunarlight\Http {
          */
         public readonly ?string $secret;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): HeaderKind {}
+        public function reason(): HeaderKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 
     /**
@@ -227,33 +259,43 @@ namespace Lunarlight\Http {
         /** The customary name it is or is under, as `customaryOf()` says. */
         public readonly ?string $customary;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `text`, where it is a host name.
          *
          * @throws HostNameError naming the first fault from the left and the byte it is at
          */
-        public static function of(#[SensitiveParameter] string $text): HostName {}
+        public static function of(#[SensitiveParameter] string $text): HostName
+        {
+        }
 
         /**
          * The name of IANA's registry of special-use domain names, or `internal`, that `name` is or
          * is under, in lower case, or `null`: such a name leads nowhere on the internet.
          */
-        public static function specialUseOf(string $name): ?string {}
+        public static function specialUseOf(string $name): ?string
+        {
+        }
 
         /**
          * The customary name of a local network, `lan` or `localdomain`, that `name` is or is
          * under, or `null`. A caller asks for these apart from the special-use names, as no
          * registry names them.
          */
-        public static function customaryOf(string $name): ?string {}
+        public static function customaryOf(string $name): ?string
+        {
+        }
 
         /**
          * Whether `other` names the same host: the same in lower case, with or without the root's
          * dot.
          */
-        public function same(HostName $other): bool {}
+        public function same(HostName $other): bool
+        {
+        }
     }
 
     /** Why a text is no host name. */
@@ -290,15 +332,23 @@ namespace Lunarlight\Http {
         /** The byte the fault is at, the first being 0. */
         public readonly int $at;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): HostNameFault {}
+        public function reason(): HostNameFault
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 
     /**
@@ -307,7 +357,9 @@ namespace Lunarlight\Http {
      */
     final class HttpDate
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The moment `text` names as an HTTP date, the form every sender writes (RFC 9110, section
@@ -315,13 +367,17 @@ namespace Lunarlight\Http {
          * has to be one, but is not held against the date: services copy examples that name the
          * wrong one.
          */
-        public static function read(string $text): ?DateTimeImmutable {}
+        public static function read(string $text): ?DateTimeImmutable
+        {
+        }
 
         /**
          * The moment `text` names as a date of RFC 5322, as mail and RSS write one, or `null` where
          * it names none.
          */
-        public static function mail(string $text): ?DateTimeImmutable {}
+        public static function mail(string $text): ?DateTimeImmutable
+        {
+        }
     }
 
     /**
@@ -339,16 +395,22 @@ namespace Lunarlight\Http {
         /** The scheme, as written. */
         public readonly string $scheme;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The credentials `value` writes, or `null` where it writes none. */
-        public static function parse(#[SensitiveParameter] string $value): ?Authorization {}
+        public static function parse(#[SensitiveParameter] string $value): ?Authorization
+        {
+        }
 
         /**
          * The credentials of the one `Authorization` of `headers`, or `null` where there is none,
          * more than one, or one that writes none.
          */
-        public static function read(Headers $headers): ?Authorization {}
+        public static function read(Headers $headers): ?Authorization
+        {
+        }
 
         /**
          * The `Basic` value of `user` and `password`, or `null` where the user holds a colon or
@@ -361,26 +423,37 @@ namespace Lunarlight\Http {
             string $user,
             #[SensitiveParameter]
             Secret $password,
-        ): ?SecretText {}
+        ): ?SecretText {
+        }
 
         /** Whether the scheme is `scheme`, in any case. */
-        public function is(string $scheme): bool {}
+        public function is(string $scheme): bool
+        {
+        }
 
         /** The token68, or `null` where the credentials are parameters. */
-        public function token68(): ?Secret {}
+        public function token68(): ?Secret
+        {
+        }
 
         /** The value of the parameter `name`, in any case, or `null`. */
-        public function parameter(string $name): ?Secret {}
+        public function parameter(string $name): ?Secret
+        {
+        }
 
         /**
          * Each parameter, its name in lower case and its value, in order.
          *
          * @return list<array{string, Secret}>
          */
-        public function parameters(): array {}
+        public function parameters(): array
+        {
+        }
 
         /** The token of a `Bearer`, or `null` for any other scheme. */
-        public function bearer(): ?Secret {}
+        public function bearer(): ?Secret
+        {
+        }
 
         /**
          * The user and the password of a `Basic`, or `null` for any other scheme, or one whose
@@ -388,7 +461,9 @@ namespace Lunarlight\Http {
          *
          * @return array{Secret, Secret}|null
          */
-        public function basic(): ?array {}
+        public function basic(): ?array
+        {
+        }
 
         /**
          * What a dump shows of them: the scheme and the names of the parameters, and nothing they
@@ -396,7 +471,9 @@ namespace Lunarlight\Http {
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -406,7 +483,9 @@ namespace Lunarlight\Http {
      */
     final class Credential
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `credential`, where a header can carry it as it is.
@@ -414,10 +493,14 @@ namespace Lunarlight\Http {
          * @throws CredentialError naming the fault and its byte, and a ValueError where the secret
          *                         is not UTF-8
          */
-        public static function of(#[SensitiveParameter] Secret $credential): Credential {}
+        public static function of(#[SensitiveParameter] Secret $credential): Credential
+        {
+        }
 
         /** The header value that is the credential alone, such as an API key's. */
-        public function value(): SecretText {}
+        public function value(): SecretText
+        {
+        }
 
         /**
          * The header value of the credential under `scheme`, such as `Bearer`: the scheme, a space
@@ -426,17 +509,23 @@ namespace Lunarlight\Http {
          * @throws ValueError where `scheme` is no token of RFC 9110, which no header reads as a
          *                    scheme
          */
-        public function under(string $scheme): SecretText {}
+        public function under(string $scheme): SecretText
+        {
+        }
 
         /** The credential, for the caller that sends it otherwise than in a header. */
-        public function secret(): Secret {}
+        public function secret(): Secret
+        {
+        }
 
         /**
          * What a dump shows of it: its redaction.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** Why a credential cannot be written into a header as it is. */
@@ -461,15 +550,23 @@ namespace Lunarlight\Http {
         /** The byte the fault is at, the first being 0. */
         public readonly int $at;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): CredentialKind {}
+        public function reason(): CredentialKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 
     /**
@@ -479,7 +576,9 @@ namespace Lunarlight\Http {
      */
     final class Percent
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `bytes` percent-encoded, each byte escaped but the unreserved characters of RFC 3986, or
@@ -493,16 +592,21 @@ namespace Lunarlight\Http {
             string $bytes,
             string $kept = '',
             bool $form = false,
-        ): string {}
+        ): string {
+        }
 
         /**
          * `bytes` as a form writes a value: letters, digits and `*-._` as they are, a space as `+`,
          * and every other byte escaped.
          */
-        public static function form(#[SensitiveParameter] string $bytes): string {}
+        public static function form(#[SensitiveParameter] string $bytes): string
+        {
+        }
 
         /** The bytes `text` decodes to, read leniently: a `%` that starts no escape is itself. */
-        public static function decode(#[SensitiveParameter] string $text): string {}
+        public static function decode(#[SensitiveParameter] string $text): string
+        {
+        }
 
         /**
          * The text `text` decodes to, read strictly.
@@ -511,7 +615,9 @@ namespace Lunarlight\Http {
          *                      bytes it decodes to are no UTF-8, at the byte of the text; it never
          *                      names the text
          */
-        public static function decodeText(#[SensitiveParameter] string $text): string {}
+        public static function decodeText(#[SensitiveParameter] string $text): string
+        {
+        }
     }
 
     /** Why a percent-encoded text does not mean one thing. */
@@ -536,15 +642,23 @@ namespace Lunarlight\Http {
         /** The byte the fault is at, the first being 0. */
         public readonly int $at;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): PercentKind {}
+        public function reason(): PercentKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 
     /** How a media type is read. */
@@ -613,25 +727,36 @@ namespace Lunarlight\Http {
         /** It as a `Content-Type` writes it. */
         public readonly string $written;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** `text` read strictly as a media type, or `null` where it is none. */
-        public static function parse(#[SensitiveParameter] string $text): ?MediaType {}
+        public static function parse(#[SensitiveParameter] string $text): ?MediaType
+        {
+        }
 
         /** `text` read as a media type as `reading` says, or `null` where it is none. */
         public static function read(
             #[SensitiveParameter]
             string $text,
             MediaReading $reading,
-        ): ?MediaType {}
+        ): ?MediaType {
+        }
 
         /** Whether it is JSON, by name or by its `+json` suffix. */
-        public function isJson(): bool {}
+        public function isJson(): bool
+        {
+        }
 
         /** Whether it is XML, by name or by its `+xml` suffix. */
-        public function isXml(): bool {}
+        public function isXml(): bool
+        {
+        }
 
         /** The value of the parameter `name`, in any case, or `null`. */
-        public function parameter(string $name): ?string {}
+        public function parameter(string $name): ?string
+        {
+        }
     }
 }

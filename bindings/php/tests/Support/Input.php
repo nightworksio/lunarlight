@@ -22,7 +22,9 @@ final class Input
     private array $within = [];
 
     /** @param array<string, mixed> $fields */
-    private function __construct(private readonly string $path, private readonly array $fields) {}
+    private function __construct(private readonly string $path, private readonly array $fields)
+    {
+    }
 
     /** @param string $path what it is called when it is not what a runner expects */
     public static function of(string $path, mixed $value): self

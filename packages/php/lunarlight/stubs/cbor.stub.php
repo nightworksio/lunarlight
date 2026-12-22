@@ -33,7 +33,9 @@ namespace Lunarlight\Cbor {
         case Trailing = 'trailing';
 
         /** What the reason means, as a sentence without its end. */
-        public function says(): string {}
+        public function says(): string
+        {
+        }
     }
 
     /** What an item is. */
@@ -65,13 +67,19 @@ namespace Lunarlight\Cbor {
          */
         public readonly ?int $at;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Why the bytes were refused. */
-        public function reason(): Reason {}
+        public function reason(): Reason
+        {
+        }
 
         /** Its reason's name, in `snake_case`, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
     }
 
     /**
@@ -90,14 +98,18 @@ namespace Lunarlight\Cbor {
         public const int MOST_ITEMS = 4096;
 
         /** @throws ValueError where a bound is below zero */
-        public function __construct(?int $bytes = null, ?int $depth = null, ?int $items = null) {}
+        public function __construct(?int $bytes = null, ?int $depth = null, ?int $items = null)
+        {
+        }
 
         /**
          * The same limits, reading at most `bytes` bytes.
          *
          * @throws ValueError where it is below zero
          */
-        public function bytes(int $bytes): self {}
+        public function bytes(int $bytes): self
+        {
+        }
 
         /**
          * The same limits, reading maps and arrays at most `depth` levels deep: the outermost is
@@ -105,7 +117,9 @@ namespace Lunarlight\Cbor {
          *
          * @throws ValueError where it is below zero
          */
-        public function depth(int $depth): self {}
+        public function depth(int $depth): self
+        {
+        }
 
         /**
          * The same limits, reading at most `items` items, the outermost among them, and each key
@@ -113,16 +127,24 @@ namespace Lunarlight\Cbor {
          *
          * @throws ValueError where it is below zero
          */
-        public function items(int $items): self {}
+        public function items(int $items): self
+        {
+        }
 
         /** The most bytes read. */
-        public function mostBytes(): int {}
+        public function mostBytes(): int
+        {
+        }
 
         /** The deepest maps and arrays are read. */
-        public function mostDepth(): int {}
+        public function mostDepth(): int
+        {
+        }
 
         /** The most items read. */
-        public function mostItems(): int {}
+        public function mostItems(): int
+        {
+        }
     }
 
     /** One CBOR item, read in CTAP2's canonical form within {@see Limits}. */
@@ -133,7 +155,9 @@ namespace Lunarlight\Cbor {
          *
          * @throws CborError why the bytes are not one item in canonical form within `limits`
          */
-        public static function read(#[SensitiveParameter] string $bytes, ?Limits $limits = null): self {}
+        public static function read(#[SensitiveParameter] string $bytes, ?Limits $limits = null): self
+        {
+        }
 
         /**
          * The item `bytes` begin with, whatever follows it, which {@see Document::length()} says
@@ -141,48 +165,72 @@ namespace Lunarlight\Cbor {
          *
          * @throws CborError why the bytes do not begin with an item in canonical form
          */
-        public static function readPrefix(#[SensitiveParameter] string $bytes, ?Limits $limits = null): self {}
+        public static function readPrefix(#[SensitiveParameter] string $bytes, ?Limits $limits = null): self
+        {
+        }
 
         /** The outermost item. */
-        public function root(): Item {}
+        public function root(): Item
+        {
+        }
 
         /** How many bytes the item is written in, from the first. */
-        public function length(): int {}
+        public function length(): int
+        {
+        }
     }
 
     /** One item of a {@see Document}: the outermost, or one a map or an array holds. */
     final class Item
     {
         /** What it is. */
-        public function shape(): Shape {}
+        public function shape(): Shape
+        {
+        }
 
         /** The bytes it is written in, head and all it holds, as they were handed over. */
-        public function raw(): string {}
+        public function raw(): string
+        {
+        }
 
         /** The integer it is, where it is one. */
-        public function integer(): ?Integer {}
+        public function integer(): ?Integer
+        {
+        }
 
         /** The bytes it is, where it is a string of bytes. */
-        public function bytes(): ?string {}
+        public function bytes(): ?string
+        {
+        }
 
         /** The text it is, where it is one. */
-        public function text(): ?string {}
+        public function text(): ?string
+        {
+        }
 
         /**
          * The items it holds, in order, where it is an array.
          *
          * @return ?list<Item>
          */
-        public function array(): ?array {}
+        public function array(): ?array
+        {
+        }
 
         /** Its keys and their values, where it is a map. */
-        public function map(): ?Entries {}
+        public function map(): ?Entries
+        {
+        }
 
         /** The boolean it is, where it is `false` or `true`. */
-        public function boolean(): ?bool {}
+        public function boolean(): ?bool
+        {
+        }
 
         /** Whether it is `null`. */
-        public function isNull(): bool {}
+        public function isNull(): bool
+        {
+        }
     }
 
     /**
@@ -197,16 +245,24 @@ namespace Lunarlight\Cbor {
          *
          * @return list<array{Item, Item}>
          */
-        public function pairs(): array {}
+        public function pairs(): array
+        {
+        }
 
         /** How many keys the map has. */
-        public function count(): int {}
+        public function count(): int
+        {
+        }
 
         /** The value of the key that is the integer `key`, where the map has one. */
-        public function integer(int $key): ?Item {}
+        public function integer(int $key): ?Item
+        {
+        }
 
         /** The value of the key that is the text `key`, where the map has one. */
-        public function text(#[SensitiveParameter] string $key): ?Item {}
+        public function text(#[SensitiveParameter] string $key): ?Item
+        {
+        }
     }
 
     /**
@@ -216,11 +272,17 @@ namespace Lunarlight\Cbor {
     final class Integer implements Stringable
     {
         /** Whether it is below zero. */
-        public function isNegative(): bool {}
+        public function isNegative(): bool
+        {
+        }
 
         /** The integer, where a PHP integer holds it, as every label and algorithm of COSE is held. */
-        public function toInt(): ?int {}
+        public function toInt(): ?int
+        {
+        }
 
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 }

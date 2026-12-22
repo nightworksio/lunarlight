@@ -24,7 +24,9 @@ namespace Lunarlight\Redact {
     {
         public const string KIND = 'too_many';
 
-        public function __construct() {}
+        public function __construct()
+        {
+        }
     }
 
     /** Why a redactor could not be made from the rules it was given. */
@@ -33,13 +35,21 @@ namespace Lunarlight\Redact {
         /** `marker`, `pattern` or `known`. */
         public readonly string $kind;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
-        public static function marker(string $marker): self {}
+        public static function marker(string $marker): self
+        {
+        }
 
-        public static function pattern(string $name, string $reason): self {}
+        public static function pattern(string $name, string $reason): self
+        {
+        }
 
-        public static function known(): self {}
+        public static function known(): self
+        {
+        }
     }
 
     /** Why a text is not {@see Checked}: the gate found a secret in it, and says neither which nor where. */
@@ -47,7 +57,9 @@ namespace Lunarlight\Redact {
     {
         public const string KIND = 'leak';
 
-        public function __construct() {}
+        public function __construct()
+        {
+        }
     }
 
     /** A text the gate found no secret in. Only a gate makes one. */
@@ -55,11 +67,17 @@ namespace Lunarlight\Redact {
     {
         public readonly string $text;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
 
-        public function jsonSerialize(): string {}
+        public function jsonSerialize(): string
+        {
+        }
     }
 
     /** A sum the characters of a value hold to, asked of what a shape's pattern finds. */
@@ -71,21 +89,37 @@ namespace Lunarlight\Redact {
 
     final class Keys
     {
-        public static function none(): self {}
+        public static function none(): self
+        {
+        }
 
-        public static function credentials(): self {}
+        public static function credentials(): self
+        {
+        }
 
-        public static function privateContent(): self {}
+        public static function privateContent(): self
+        {
+        }
 
-        public static function settings(): self {}
+        public static function settings(): self
+        {
+        }
 
-        public function named(string ...$names): self {}
+        public function named(string ...$names): self
+        {
+        }
 
-        public function holding(string ...$words): self {}
+        public function holding(string ...$words): self
+        {
+        }
 
-        public function ending(string ...$endings): self {}
+        public function ending(string ...$endings): self
+        {
+        }
 
-        public function and(self $others): self {}
+        public function and(self $others): self
+        {
+        }
     }
 
     final class Shape
@@ -97,22 +131,33 @@ namespace Lunarlight\Redact {
             string $pattern,
             ?string $proof = null,
             ?string $checksum = null,
-        ) {}
+        ) {
+        }
 
-        public static function segmentAfter(string $name, string $prefix): self {}
+        public static function segmentAfter(string $name, string $prefix): self
+        {
+        }
 
         /** @return list<self> */
-        public static function standard(): array {}
+        public static function standard(): array
+        {
+        }
     }
 
     final class Report implements Countable, JsonSerializable
     {
-        public function count(?string $rule = null): int {}
+        public function count(?string $rule = null): int
+        {
+        }
 
         /** @return array<string, int> */
-        public function toArray(): array {}
+        public function toArray(): array
+        {
+        }
 
-        public function jsonSerialize(): object {}
+        public function jsonSerialize(): object
+        {
+        }
     }
 
     /**
@@ -141,10 +186,13 @@ namespace Lunarlight\Redact {
             ?Keys $references = null,
             #[SensitiveParameter]
             ?array $handed = null,
-        ) {}
+        ) {
+        }
 
         /** @return array{marker: string, known: int, handed: int} */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** Removes credentials, by every rule it was made with at once. A dump shows its marker alone. */
@@ -157,31 +205,49 @@ namespace Lunarlight\Redact {
          *
          * @throws InvalidRule where a rule cannot be made
          */
-        public function __construct(?Rules $rules = null) {}
+        public function __construct(?Rules $rules = null)
+        {
+        }
 
-        public function text(#[SensitiveParameter] string $text, ?Report $report = null): string {}
+        public function text(#[SensitiveParameter] string $text, ?Report $report = null): string
+        {
+        }
 
         /** @return list<Secret> */
-        public function taken(#[SensitiveParameter] string $text): array {}
+        public function taken(#[SensitiveParameter] string $text): array
+        {
+        }
 
-        public function value(#[SensitiveParameter] mixed $value, ?Report $report = null): mixed {}
+        public function value(#[SensitiveParameter] mixed $value, ?Report $report = null): mixed
+        {
+        }
 
-        public function stream(int $longest_line = 65536): Stream {}
+        public function stream(int $longest_line = 65536): Stream
+        {
+        }
 
         /** @return array{marker: string} */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     final class Stream
     {
         public readonly Report $report;
 
-        public function push(#[SensitiveParameter] string $piece): string {}
+        public function push(#[SensitiveParameter] string $piece): string
+        {
+        }
 
-        public function finish(): string {}
+        public function finish(): string
+        {
+        }
 
         /** @return array{report: Report} */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -195,24 +261,36 @@ namespace Lunarlight\Redact {
          *
          * @throws InvalidRule
          */
-        public function __construct(#[SensitiveParameter] array $secrets) {}
+        public function __construct(#[SensitiveParameter] array $secrets)
+        {
+        }
 
         /** @return array{secrets: ?int} */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
 
-        public function finds(#[SensitiveParameter] string $text): bool {}
+        public function finds(#[SensitiveParameter] string $text): bool
+        {
+        }
 
         /** @throws Leak */
-        public function check(#[SensitiveParameter] string $text): Checked {}
+        public function check(#[SensitiveParameter] string $text): Checked
+        {
+        }
 
         /** @throws Leak */
-        public function redacted(Redactor $redactor, #[SensitiveParameter] string $text): Checked {}
+        public function redacted(Redactor $redactor, #[SensitiveParameter] string $text): Checked
+        {
+        }
     }
 
     final class Alike
     {
         /** @param list<int> $hex */
-        public function __construct(bool $uuids, array $hex, bool $moments) {}
+        public function __construct(bool $uuids, array $hex, bool $moments)
+        {
+        }
 
         /**
          * Where `taken` first differs from `held`, or null where they are alike.
@@ -224,7 +302,8 @@ namespace Lunarlight\Redact {
             mixed $held,
             #[SensitiveParameter]
             mixed $taken,
-        ): ?Difference {}
+        ): ?Difference {
+        }
     }
 
     /**
@@ -246,10 +325,14 @@ namespace Lunarlight\Redact {
         /** Where in the values: the text that holds a document, where the difference is inside one. */
         public readonly string $pointer;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Where they differ, in words: `the values differ at "/a", in the JSON it holds at "/b"`. */
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 
     /**
@@ -266,14 +349,20 @@ namespace Lunarlight\Redact {
         public const int MOST_WORD_BYTES = 15;
 
         /** Whether `$name` is plainly the name of a secret and no secret. Bytes not UTF-8 are none. */
-        public static function is(string $name): bool {}
+        public static function is(string $name): bool
+        {
+        }
     }
 
     final class Spelling
     {
-        public static function of(string $spelling, #[SensitiveParameter] string $value): string {}
+        public static function of(string $spelling, #[SensitiveParameter] string $value): string
+        {
+        }
 
         /** @return list<string> */
-        public static function spellings(#[SensitiveParameter] string $value, bool $either_case): array {}
+        public static function spellings(#[SensitiveParameter] string $value, bool $either_case): array
+        {
+        }
     }
 }

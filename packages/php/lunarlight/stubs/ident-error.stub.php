@@ -45,7 +45,9 @@ namespace Lunarlight\Ident {
         case National = 'national';
 
         /** What is wrong, without which identifier, in the crate's words. */
-        public function says(): string {}
+        public function says(): string
+        {
+        }
     }
 
     /** The identifiers the component reads, each by the name it has in every language. */
@@ -70,10 +72,14 @@ namespace Lunarlight\Ident {
         case Phone = 'phone';
 
         /** What one is called in a sentence: `an IBAN`, `a Dutch postcode`. */
-        public function says(): string {}
+        public function says(): string
+        {
+        }
 
         /** What one is called after "the": `IBAN`, `VAT number`. */
-        public function called(): string {}
+        public function called(): string
+        {
+        }
     }
 
     /**
@@ -91,18 +97,26 @@ namespace Lunarlight\Ident {
         /** What is wrong. */
         public readonly Reason $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): Reason {}
+        public function reason(): Reason
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /**
          * This refusal, explained as the problem `code`: what happened, what it means and what to do,
          * with the refusal's message as its detail.
          */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 }

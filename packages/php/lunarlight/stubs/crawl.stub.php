@@ -136,19 +136,27 @@ namespace Lunarlight\Crawl {
         /** The limit passed, for a sitemap too large, too deep or with too many entries. */
         public readonly ?int $limit;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): Reason {}
+        public function reason(): Reason
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /**
          * This refusal, explained as the problem `code`: what happened, what it means and what to do,
          * with its line as the detail.
          */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -167,19 +175,27 @@ namespace Lunarlight\Crawl {
         /** The most entries or bytes of a sitemap, for the other reasons. */
         public readonly ?int $limit;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): WriteReason {}
+        public function reason(): WriteReason
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /**
          * This refusal, explained as the problem `code`: what happened, what it means and what to do,
          * with the refusal's message as its detail.
          */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -215,79 +231,113 @@ namespace Lunarlight\Crawl {
         public const int MOST_ENTRIES = 50_000;
 
         /** The reader's own limits. */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /**
          * The same limits, reading at most `bytes` bytes of a robots.txt.
          *
          * @throws ValueError where `bytes` is below 0
          */
-        public function bytes(int $bytes): self {}
+        public function bytes(int $bytes): self
+        {
+        }
 
         /**
          * The same limits, reading at most `rules` rules of a robots.txt.
          *
          * @throws ValueError where `rules` is below 0
          */
-        public function rules(int $rules): self {}
+        public function rules(int $rules): self
+        {
+        }
 
         /**
          * The same limits, reading a rule only where its pattern is at most `bytes` long.
          *
          * @throws ValueError where `bytes` is below 0
          */
-        public function ruleBytes(int $bytes): self {}
+        public function ruleBytes(int $bytes): self
+        {
+        }
 
         /**
          * The same limits, reading a rule only where it has at most `wildcards` wildcards.
          *
          * @throws ValueError where `wildcards` is below 0
          */
-        public function wildcards(int $wildcards): self {}
+        public function wildcards(int $wildcards): self
+        {
+        }
 
         /**
          * The same limits, disallowing a path longer than `bytes`.
          *
          * @throws ValueError where `bytes` is below 0
          */
-        public function pathBytes(int $bytes): self {}
+        public function pathBytes(int $bytes): self
+        {
+        }
 
         /**
          * The same limits, a question taking at most `steps` steps of the matcher.
          *
          * @throws ValueError where `steps` is below 0
          */
-        public function steps(int $steps): self {}
+        public function steps(int $steps): self
+        {
+        }
 
         /**
          * The same limits, refusing a sitemap of more than `bytes` bytes.
          *
          * @throws ValueError where `bytes` is below 0
          */
-        public function sitemapBytes(int $bytes): self {}
+        public function sitemapBytes(int $bytes): self
+        {
+        }
 
         /**
          * The same limits, refusing a sitemap of more than `entries` entries.
          *
          * @throws ValueError where `entries` is below 0
          */
-        public function entries(int $entries): self {}
+        public function entries(int $entries): self
+        {
+        }
 
-        public function mostBytes(): int {}
+        public function mostBytes(): int
+        {
+        }
 
-        public function mostRules(): int {}
+        public function mostRules(): int
+        {
+        }
 
-        public function mostRuleBytes(): int {}
+        public function mostRuleBytes(): int
+        {
+        }
 
-        public function mostWildcards(): int {}
+        public function mostWildcards(): int
+        {
+        }
 
-        public function mostPathBytes(): int {}
+        public function mostPathBytes(): int
+        {
+        }
 
-        public function mostSteps(): int {}
+        public function mostSteps(): int
+        {
+        }
 
-        public function mostSitemapBytes(): int {}
+        public function mostSitemapBytes(): int
+        {
+        }
 
-        public function mostEntries(): int {}
+        public function mostEntries(): int
+        {
+        }
     }
 
     /** A rule of a group: a path it allows or disallows. Only the extension makes one. */
@@ -302,7 +352,9 @@ namespace Lunarlight\Crawl {
         /** The line of the file it is on, counted from 1. */
         public readonly int $line;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
     }
 
     /** What a robots.txt says of a path, and why. Only the extension makes one. */
@@ -316,7 +368,9 @@ namespace Lunarlight\Crawl {
         /** The rule that decided, for {@see By::Matched} alone. */
         public readonly ?Rule $rule;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
     }
 
     /** The rules of a robots.txt that apply to one crawler, from {@see Robots::agent()}. */
@@ -331,7 +385,9 @@ namespace Lunarlight\Crawl {
          */
         public readonly ?int $crawlDelay;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * What the rules say of `path`, the path of an address and its query, as the request asks
@@ -340,10 +396,14 @@ namespace Lunarlight\Crawl {
          * steps {@see Limits::mostSteps()} allows the question. A path is bytes, as a crawler lifts
          * it from a page, each piece that is not UTF-8 read as U+FFFD.
          */
-        public function check(string $path): Verdict {}
+        public function check(string $path): Verdict
+        {
+        }
 
         /** Whether the crawler may fetch `path`. */
-        public function allows(string $path): bool {}
+        public function allows(string $path): bool
+        {
+        }
     }
 
     /**
@@ -363,36 +423,50 @@ namespace Lunarlight\Crawl {
         /** How many rules were not read, each past a bound of the limits. */
         public readonly int $skipped;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The robots.txt `text`, the bytes it was fetched as, read within `limits`. A byte order mark
          * is passed over, and bytes that are not UTF-8 are read as U+FFFD.
          */
-        public static function read(string $text, ?Limits $limits = null): self {}
+        public static function read(string $text, ?Limits $limits = null): self
+        {
+        }
 
         /**
          * What the answer to `/robots.txt` says, by its `status` and its `text`: a 2xx is read, a 3xx
          * the caller did not follow to its end and a 4xx other than 429 are unavailable, and a 429, a
          * 5xx and any other number unreachable.
          */
-        public static function answered(int $status, string $text, ?Limits $limits = null): self {}
+        public static function answered(int $status, string $text, ?Limits $limits = null): self
+        {
+        }
 
         /** A robots.txt that got no answer at all: every path is disallowed. */
-        public static function unreachable(): self {}
+        public static function unreachable(): self
+        {
+        }
 
         /** A robots.txt there is none of: every path is allowed. */
-        public static function unavailable(): self {}
+        public static function unavailable(): self
+        {
+        }
 
         /**
          * The rules that apply to the crawler whose product token `agent` starts with, gathered as
          * `grouping` says, or as RFC 9309 gathers them where it says nothing. The token is bytes,
          * each piece that is not UTF-8 read as U+FFFD.
          */
-        public function agent(string $agent, ?Grouping $grouping = null): Agent {}
+        public function agent(string $agent, ?Grouping $grouping = null): Agent
+        {
+        }
 
         /** Whether the crawler `agent` may fetch `path`, the groups gathered as RFC 9309 gathers them. */
-        public function allows(string $agent, string $path): bool {}
+        public function allows(string $agent, string $path): bool
+        {
+        }
     }
 
     /**
@@ -415,16 +489,26 @@ namespace Lunarlight\Crawl {
         public readonly array $images;
 
         /** The entry of the address `loc`, which says nothing more. */
-        public function __construct(string $loc) {}
+        public function __construct(string $loc)
+        {
+        }
 
-        public function withLastmod(string $lastmod): self {}
+        public function withLastmod(string $lastmod): self
+        {
+        }
 
-        public function withChangefreq(string $changefreq): self {}
+        public function withChangefreq(string $changefreq): self
+        {
+        }
 
-        public function withPriority(string $priority): self {}
+        public function withPriority(string $priority): self
+        {
+        }
 
         /** The same entry, with the address of an image on its page after the ones it has. */
-        public function withImage(string $image): self {}
+        public function withImage(string $image): self
+        {
+        }
     }
 
     /**
@@ -441,7 +525,9 @@ namespace Lunarlight\Crawl {
         /** How many entries of the file had no address, and are none. */
         public readonly int $skipped;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The sitemap or sitemap index the bytes `bytes` are, read within `limits`, each element told
@@ -450,7 +536,9 @@ namespace Lunarlight\Crawl {
          * @throws SitemapError where the bytes are too many, not UTF-8 or not XML that is read, nest
          *                      too deep, are no sitemap, or hold more entries than the limits read
          */
-        public static function read(string $bytes, ?Limits $limits = null): self {}
+        public static function read(string $bytes, ?Limits $limits = null): self
+        {
+        }
 
         /**
          * A sitemap of the pages `entries`, to be written.
@@ -458,7 +546,9 @@ namespace Lunarlight\Crawl {
          * @param list<Entry> $entries
          * @throws TypeError where an entry is not an {@see Entry}
          */
-        public static function urls(array $entries): self {}
+        public static function urls(array $entries): self
+        {
+        }
 
         /**
          * A sitemap index of the sitemaps `entries`, to be written.
@@ -466,7 +556,9 @@ namespace Lunarlight\Crawl {
          * @param list<Entry> $entries
          * @throws TypeError where an entry is not an {@see Entry}
          */
-        public static function index(array $entries): self {}
+        public static function index(array $entries): self
+        {
+        }
 
         /**
          * It, written as the sitemap protocol writes it, each address once and every text escaped so
@@ -475,6 +567,8 @@ namespace Lunarlight\Crawl {
          * @throws WriteError where an entry holds a character no spelling makes XML, or the sitemap
          *                    would hold more entries or bytes than the protocol lets one hold
          */
-        public function write(): string {}
+        public function write(): string
+        {
+        }
     }
 }

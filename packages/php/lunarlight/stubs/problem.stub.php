@@ -77,7 +77,9 @@ namespace Lunarlight\Problem {
         /** When it stopped being raised, as a version or a date, or null while it is raised. */
         public readonly ?string $retired;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The code `code` in the index `index`, answered with `status`, titled `title`, explained by
@@ -95,13 +97,16 @@ namespace Lunarlight\Problem {
             string $index,
             ?Severity $severity = null,
             int $exit = 1,
-        ): self {}
+        ): self {
+        }
 
         /**
          * Whether what is declared about a code explains it: it can be written in a URL, its status is
          * an error's, and neither its title nor its docs are blank.
          */
-        public static function explained(string $code, int $status, string $title, string $docs): bool {}
+        public static function explained(string $code, int $status, string $title, string $docs): bool
+        {
+        }
 
         /**
          * The same code, saying it was retired in `when`, a version or a date: it stays in the
@@ -109,16 +114,24 @@ namespace Lunarlight\Problem {
          *
          * @throws ValueError where `when` is blank
          */
-        public function retiredIn(string $when): self {}
+        public function retiredIn(string $when): self
+        {
+        }
 
         /** Whether a process may exit with `exit` to say it ended on a problem: from 1 to 125. */
-        public static function exitsWith(int $exit): bool {}
+        public static function exitsWith(int $exit): bool
+        {
+        }
 
         /** Its place in the error index, which a problem document's `type` is. */
-        public function uri(): string {}
+        public function uri(): string
+        {
+        }
 
         /** The code alone. */
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 
     /**
@@ -161,10 +174,14 @@ namespace Lunarlight\Problem {
          *
          * @throws ValueError where `code` is retired, which nothing raises
          */
-        public function __construct(Code $code, string $what, string $means, string $todo) {}
+        public function __construct(Code $code, string $what, string $means, string $todo)
+        {
+        }
 
         /** The same problem with the technical `detail`, any credential in it withheld. */
-        public function withDetail(#[SensitiveParameter] string $detail): self {}
+        public function withDetail(#[SensitiveParameter] string $detail): self
+        {
+        }
 
         /**
          * The same problem, saying that asking again may succeed once `milliseconds` have passed,
@@ -172,22 +189,32 @@ namespace Lunarlight\Problem {
          *
          * @throws ValueError where it is below 0
          */
-        public function withRetryAfter(int $milliseconds): self {}
+        public function withRetryAfter(int $milliseconds): self
+        {
+        }
 
         /** The same problem, led to by `cause`. */
-        public function causedBy(Problem $cause): self {}
+        public function causedBy(Problem $cause): self
+        {
+        }
 
         /** The technical detail, any credential in it withheld, where it was given one. */
-        public function detail(): ?string {}
+        public function detail(): ?string
+        {
+        }
 
         /**
          * Its problem document (RFC 9457), as the text a surface answers a request with, the
          * technical detail left out.
          */
-        public function document(): string {}
+        public function document(): string
+        {
+        }
 
         /** The code and what happened, on one line, for a log. */
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 
     /** One problem, with how many times it happened. Only the extension makes one. */
@@ -202,7 +229,9 @@ namespace Lunarlight\Problem {
         /** How the count is said, `this happened 2 times`, or null where it happened once. */
         public readonly ?string $said;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `problems` with each that is the same as one before it, the same code and the same account
@@ -212,7 +241,9 @@ namespace Lunarlight\Problem {
          * @return list<Repeated>
          * @throws TypeError where one of them is no Problem
          */
-        public static function folded(array $problems): array {}
+        public static function folded(array $problems): array
+        {
+        }
     }
 
     /**
@@ -233,7 +264,9 @@ namespace Lunarlight\Problem {
          *
          * @throws ValueError where `attempts` is below 0 or past what 32 bits hold
          */
-        public function __construct(int $attempts = 3, ?Backoff $backoff = null) {}
+        public function __construct(int $attempts = 3, ?Backoff $backoff = null)
+        {
+        }
 
         /**
          * The wait in milliseconds before trying again after `attempt` attempts, moved by `draw`
@@ -241,14 +274,18 @@ namespace Lunarlight\Problem {
          *
          * @throws ValueError where `attempt` is below 0 or past 32 bits, or `draw` not from 0 to 65535
          */
-        public function again(int $attempt, ?int $draw = null): ?int {}
+        public function again(int $attempt, ?int $draw = null): ?int
+        {
+        }
 
         /**
          * How a failure reads after `attempts` attempts, or null after one.
          *
          * @throws ValueError where `attempts` is below 0 or past what 32 bits hold
          */
-        public function said(int $attempts): ?string {}
+        public function said(int $attempts): ?string
+        {
+        }
 
         /**
          * How a failure reads after `attempts` attempts, `still failing after 3 attempts`, or null
@@ -256,6 +293,8 @@ namespace Lunarlight\Problem {
          *
          * @throws ValueError where `attempts` is below 0 or past what 32 bits hold
          */
-        public static function stillFailing(int $attempts): ?string {}
+        public static function stillFailing(int $attempts): ?string
+        {
+        }
     }
 }
