@@ -1,11 +1,11 @@
 // The package in Cloudflare Workers: the module imported as a WebAssembly.Module, which the Worker's
 // bundler uploads beside the script, since a Worker compiles no module from bytes at run time.
 
-import * as glue from "./engines.js";
-import wasm from "./engines_bg.wasm";
-import { requireExports } from "./index.ts";
+import * as glue from './engines.js';
+import wasm from './engines_bg.wasm';
+import { requireExports } from './index.ts';
 
-export * from "./index.ts";
+export * from './index.ts';
 
 let started: Promise<void> | undefined;
 
