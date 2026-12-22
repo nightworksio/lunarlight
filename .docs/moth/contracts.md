@@ -152,6 +152,25 @@ assert_eq!(Carrier::bearer().header_name(), "authorization");
 On an application, `AppContract::guarded_by` says the same. Each client
 holds the credential its caller gives it, and none prints it.
 
+## A refusal
+
+An operation names the problems a caller acts on, each by its code and
+the status it is answered with, `4xx` or `5xx`:
+
+<!-- from: crates/lunarlight-moth-contract/src/operation.rs -->
+
+```rust
+let forget = Operation::delete("forget note", "/notes/{id}").refuses("NOTE_SHIPPED", 409);
+let contract = Contract::new().with(forget)?;
+let refusal = &contract.operations()[0].refusals()[0];
+assert_eq!((refusal.code(), refusal.status()), ("NOTE_SHIPPED", 409));
+```
+
+With the `problem` feature, `refuses_with` takes a declared `Code`. Each
+client tells a problem of a code its operation names from any other
+error: Rust's `Error::Refused`, and the `refusal` of the others'
+`ClientError`.
+
 ## Hold a release to its contract
 
 Keep the OpenAPI document you released. In CI, read it back with
