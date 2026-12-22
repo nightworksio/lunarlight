@@ -1,7 +1,8 @@
 // The ids a trace and a span are known by, drawn from the host's random bytes and written as W3C
 // Trace Context writes them.
 
-import { fromHex, hex, type Random } from '@nightworksio/lunarlight-bytes';
+import { type Random } from '@nightworksio/lunarlight-bytes';
+import { fromHex, hex } from '@nightworksio/lunarlight-encoding';
 
 /** Hexadecimal digits in lower case, and nothing else. */
 const LOWER_HEX = /^[0-9a-f]*$/u;

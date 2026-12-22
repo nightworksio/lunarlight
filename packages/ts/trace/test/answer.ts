@@ -2,7 +2,8 @@
 // crate's `tests/vectors.rs` describes it. Every text passes through a redactor of the rules that
 // ship.
 
-import { fromHex, hex, textOf } from '@nightworksio/lunarlight-bytes';
+import { textOf } from '@nightworksio/lunarlight-bytes';
+import { fromHex, hex } from '@nightworksio/lunarlight-encoding';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import type { HttpResponse } from '@nightworksio/lunarlight-http';
 import { Redactor } from '@nightworksio/lunarlight-redact';

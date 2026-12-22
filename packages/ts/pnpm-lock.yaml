@@ -968,6 +968,9 @@ importers:
       '@nightworksio/lunarlight-clock':
         specifier: workspace:^
         version: link:../clock
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
       '@nightworksio/lunarlight-http':
         specifier: workspace:^
         version: link:../http
