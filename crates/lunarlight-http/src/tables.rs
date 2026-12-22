@@ -13,6 +13,7 @@ use crate::host::{self, Fault as HostFault};
 use crate::jar::{self, JarKind, Scope};
 use crate::link::{self, LinkError};
 use crate::local::NotHereKind;
+use crate::multipart::{self, MultipartKind};
 use crate::percent::PercentKind;
 use crate::proxy::Forwarding;
 use crate::range::{self, ByteRangeKind, PartKind};
@@ -78,6 +79,7 @@ fn the_tables_are_the_constants() {
                 "XML": media::XML,
             },
             "METHODS": methods,
+            "MULTIPART": multipart(),
             "NEXT_PAGE": next_page(),
             "NOT_HERE_KINDS": not_here,
             "PERCENT_KINDS": percent,
@@ -183,6 +185,35 @@ fn link() -> Value {
         "MOST_BYTES": link::MOST_BYTES,
         "MOST_LINKS": link::MOST_LINKS,
         "MOST_PARAMETERS": link::MOST_PARAMETERS,
+    })
+}
+
+/// A form in parts: its media type, its bounds and why one is not read.
+fn multipart() -> Value {
+    let kinds = every!(MultipartKind:
+        TooLong,
+        Unopened,
+        Delimiter,
+        AfterClose,
+        TooMany,
+        HeaderTooLong,
+        Header,
+        Disposition,
+        NameTooLong,
+        PartTooLong,
+        Unclosed,
+        Repeated,
+    )
+    .map(MultipartKind::name);
+    json!({
+        "KINDS": kinds,
+        "MEDIA": multipart::MEDIA,
+        "MOST_BOUNDARY_BYTES": multipart::MOST_BOUNDARY_BYTES,
+        "MOST_BYTES": multipart::MOST_BYTES,
+        "MOST_HEADER_BYTES": multipart::MOST_HEADER_BYTES,
+        "MOST_NAME_BYTES": multipart::MOST_NAME_BYTES,
+        "MOST_PARTS": multipart::MOST_PARTS,
+        "MOST_PART_BYTES": multipart::MOST_PART_BYTES,
     })
 }
 

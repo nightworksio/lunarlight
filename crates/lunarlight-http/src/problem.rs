@@ -13,6 +13,7 @@ use crate::link::{LinkError, NextPageError};
 #[cfg(feature = "http")]
 mod converted;
 mod local;
+mod multipart;
 mod range;
 mod session;
 mod values;

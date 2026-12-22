@@ -87,6 +87,10 @@
 //!   read as the URL standard reads `application/x-www-form-urlencoded`
 //!   within bounds ([`form`]), each value a secret, and one value refused
 //!   where its name is given twice.
+//! - A form posted in parts, `multipart/form-data` ([`multipart`]): each
+//!   part a field's value or a file, read from a body within bounds as
+//!   RFC 7578 and RFC 2046 write one, a body they do not write refused by
+//!   its kind and its place, and a file's name held as a stranger's text.
 //! - A [`call`] to a JSON API: [`Request::json`] sends JSON and asks for
 //!   it, and [`Response::json_body`] hands the caller's JSON reader the
 //!   body of a success, or a [`CallError`] that quotes what a refusal said,
@@ -190,6 +194,7 @@ pub mod link;
 pub mod local;
 pub mod media;
 mod method;
+pub mod multipart;
 pub mod percent;
 pub mod poll;
 mod port;
@@ -236,6 +241,7 @@ pub use link::{Link, LinkError, NextPage, NextPageError, Untaken, WrittenLink};
 pub use local::{Listening, NotHere, NotHereKind};
 pub use media::{MediaReading, MediaType};
 pub use method::Method;
+pub use multipart::{Multipart, MultipartError, MultipartKind};
 pub use percent::{Kept, PercentError, PercentKind};
 pub use poll::{After, Cursor, Polled, ReadBack, Stamped, Validators};
 pub use port::{Boxed, DynHttp, Http};

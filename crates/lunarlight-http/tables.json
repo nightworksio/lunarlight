@@ -128,6 +128,29 @@
     "PATCH",
     "DELETE"
   ],
+  "MULTIPART": {
+    "KINDS": [
+      "too_long",
+      "unopened",
+      "delimiter",
+      "after_close",
+      "too_many",
+      "header_too_long",
+      "header",
+      "disposition",
+      "name_too_long",
+      "part_too_long",
+      "unclosed",
+      "repeated"
+    ],
+    "MEDIA": "multipart/form-data",
+    "MOST_BOUNDARY_BYTES": 70,
+    "MOST_BYTES": 33554432,
+    "MOST_HEADER_BYTES": 8192,
+    "MOST_NAME_BYTES": 256,
+    "MOST_PARTS": 1000,
+    "MOST_PART_BYTES": 33554432
+  },
   "NEXT_PAGE": {
     "KINDS": [
       "too_long",
