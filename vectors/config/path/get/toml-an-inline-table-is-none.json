@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/toml-an-inline-table-is-none",
+  "input": {
+    "format": "toml",
+    "text": "owner = { name = 'a', on = true }\n",
+    "path": [
+      "owner"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}
