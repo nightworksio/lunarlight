@@ -157,3 +157,38 @@ fn a_url_and_a_body_are_compared_by_what_they_say() {
         assert_eq!(same.matches(&recorded, &request), matches, "{body}");
     }
 }
+
+/// A query of `fields` fields, `q=a` the first of them.
+fn query_of(fields: usize) -> String {
+    format!("q=a{}", "&p".repeat(fields.saturating_sub(1)))
+}
+
+/// A query is read within a form's limits, and one that is not read is the
+/// same as none, the recorded one and the asked one alike.
+#[test]
+fn a_query_of_more_than_a_form_holds_is_the_same_as_none() {
+    let most = Limits::new().most_fields();
+    let url = |fields: usize| format!("https://api.example/s?{}", query_of(fields));
+    let request = |fields: usize| Request::new(Method::Get, url(fields).into());
+    let matching = Matching::default().query(&["q"]);
+    for (recorded, sent, matches) in [
+        (most, most, true),
+        (most, 1, true),
+        (1, most, true),
+        (most + 1, most + 1, false),
+        (most + 1, 1, false),
+        (1, most + 1, false),
+    ] {
+        assert_eq!(
+            matching.matches(&asked(&url(recorded)), &request(sent)),
+            matches,
+            "{recorded} recorded and {sent} sent"
+        );
+    }
+    let keyless = Matching::default().query(&[]);
+    assert!(keyless.matches(&asked(&url(1)), &request(most)));
+    assert!(!keyless.matches(&asked(&url(1)), &request(most + 1)));
+    let long = format!("https://api.example/s?q=a&p={}", "v".repeat(1024 * 1024));
+    let request = Request::new(Method::Get, long.clone().into());
+    assert!(!matching.matches(&asked(&long), &request));
+}
