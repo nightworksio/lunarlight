@@ -434,8 +434,29 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   read takes the object's size before its body, and refuses one larger
   than its bound unread. Its `put_absent` is a `put` whose `onlyIf`
   states `If-None-Match: *` as headers.
+- `files-forge` is `Files` over one branch of a repository on GitHub,
+  GitLab or Forgejo, through `forge`'s flows and any `Http`. Every call
+  reads the branch's head and then everything else at that commit.
+- A call that writes is one commit, which the forge takes only where the
+  branch holds what the call read; it reads again up to `MOST_TRIES` times.
+  A move of a directory or of an executable file is `Unsupported`.
+- A directory holds a marker file, `MARKER`, made with it or in the commit
+  that takes a file out of it, so it outlives its files. No listing names
+  a marker, and no link or submodule is followed, replaced or removed.
+- A `Stage` writes and removes several files as one commit, each with an
+  `Expect`: nothing there, or a file at a revision. Where the branch
+  differs, `Error::Conflict` names every such path, and nothing is written.
+- A handle reads its own writes where GitHub answers a branch late. It
+  keeps its last commit and `MOST_HEADS` heads answered before it,
+  overrules `MOST_OVERRULED` answers in a row, and believes any other head.
+  A commit is made from the head the call read at, by `forge`'s
+  `commit_files_from`, never from a second read of the branch.
+- GitLab compares a revision apart from its commit. So the branch holds
+  one guard file in `GUARD`, which every commit removes and makes anew: of
+  two commits from one head, GitLab takes one.
 - Vectors under `vectors/files/`. `testkit`'s `FakeFiles` and
   `files_conformance` hold the port's contract, and `files-std`,
   `ObjectFiles` over a store in memory, `files-s3` over a stand-in for
   S3 and `files-r2` over R2 inside workerd pass the suite; `files-s3`'s requests and answers are `aws`'s
-  vectors.
+  vectors. `files-forge` passes it over a stand-in for each forge, and its
+  requests and answers are `forge`'s vectors.

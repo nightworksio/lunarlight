@@ -121,6 +121,7 @@ See the
 | [`files-std`](../../crates/lunarlight-files-std/README.md) | `Files` | the host's file system |
 | [`files-s3`](../../crates/lunarlight-files-s3/README.md) | `Files` | S3, or any service that speaks its API |
 | [`files-r2`](../../crates/lunarlight-files-r2/README.md) | `Files` | a Cloudflare R2 bucket |
+| [`files-forge`](../../crates/lunarlight-files-forge/README.md) | `Files` | a branch on GitHub, GitLab or Forgejo |
 
 On Spin, the key-value store is opened by its name:
 
