@@ -23,6 +23,16 @@ fn an_id_of_other_digits_of_another_length_or_all_zero_is_none() {
     assert_eq!(TraceId::from_hex("4bf92f3577b34da6a3ce929d0e0e473"), None);
     assert_eq!(TraceId::from_hex("4bf92f3577b34da6a3ce929d0e0e47366"), None);
     assert_eq!(TraceId::from_hex("4bf92f3577b34da6a3ce929d0e0e47zz"), None);
+    // A whole byte short and a whole byte long, which are whole pairs.
+    assert_eq!(TraceId::from_hex("4bf92f3577b34da6a3ce929d0e0e47"), None);
+    assert_eq!(
+        TraceId::from_hex("4bf92f3577b34da6a3ce929d0e0e473600"),
+        None
+    );
+    assert_eq!(SpanId::from_hex("00f067aa0ba902"), None);
+    assert_eq!(SpanId::from_hex("00f067aa0ba902b700"), None);
+    assert_eq!(SpanId::from_hex("00F067AA0BA902B7"), None);
+    assert_eq!(TraceId::from_hex(""), None);
     assert_eq!(TraceId::from_hex(&"0".repeat(32)), None);
     assert_eq!(SpanId::from_hex(&"0".repeat(16)), None);
     assert_eq!(SpanId::from_hex("00f067aa0ba902b"), None);
