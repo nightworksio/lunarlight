@@ -1,0 +1,14 @@
+{
+  "component": "ci",
+  "case": "mask/lone-carriage-return",
+  "input": {
+    "secret": "one\rtwo"
+  },
+  "expect": {
+    "ok": [
+      "::add-mask::one%0Dtwo",
+      "::add-mask::one",
+      "::add-mask::two"
+    ]
+  }
+}
