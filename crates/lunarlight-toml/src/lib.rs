@@ -32,6 +32,11 @@
 //! - [`quoted`] writes a text as a basic string, and [`quote_into`] onto a
 //!   buffer: the one writer of a TOML string, which every edit writes
 //!   through. [`bare`] reads a value written without quotes.
+//! - [`spelt`] says what a value written without quotes is where it is
+//!   spelt as TOML spells one, a [`Spelt`]: a boolean, an integer, a
+//!   float, a date or a time. Reading leaves that spelling to the program
+//!   the file is for, and [`Toml::spelling`] holds every such value of a
+//!   file to it for a caller that is that program.
 //! - [`Error::refused`] reads a TOML reader's refusal of a program's own
 //!   settings, `toml`'s, `toml_edit`'s or the program's check of a value it
 //!   holds the span of, into the line, the column and the key path of the
@@ -136,6 +141,7 @@ use escape::unescaped;
 pub use file::Toml;
 pub use limits::Limits;
 pub use reason::Reason;
+pub use spelt::{Spelt, spelt};
 pub use value::{Value, quote_into, quoted};
 
 mod document;
@@ -147,6 +153,7 @@ mod lined;
 #[cfg(feature = "problem")]
 mod problem;
 mod reason;
+mod spelt;
 #[cfg(test)]
 mod tables;
 mod value;
