@@ -380,7 +380,6 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "base64",
             "ed25519-compact",
             "fixed_decimal",
-            "form_urlencoded",
             "hmac",
             "icu_calendar",
             "icu_datetime",
@@ -422,7 +421,6 @@ pub const ALLOWS: &[Allows<Layer>] = &[
         outside: &[
             "aho-corasick",
             "base64",
-            "form_urlencoded",
             "jiff",
             "serde",
             "serde_json",
