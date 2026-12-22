@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use lunarlight_crypto::CryptoError;
 use lunarlight_http::base::Fault;
-use lunarlight_http::{Answered, TooLong};
+use lunarlight_http::{ServiceAnswer, TooLong};
 use lunarlight_rand::RandomError;
 
 /// Why a request cannot be written, or an answer gives nothing to use.
@@ -97,7 +97,7 @@ pub struct Error {
     /// What the service answered: the status, the code it named a refusal
     /// by, the wait it asked for and the limit an answer too long was read
     /// within, as every client of a service holds them.
-    answered: Answered,
+    answered: ServiceAnswer,
     number: Option<u64>,
     crypto: Option<Box<CryptoError>>,
     fault: Option<Fault>,
@@ -109,7 +109,7 @@ impl Error {
     pub(crate) const fn new(reason: Reason) -> Self {
         Self {
             reason,
-            answered: Answered::NONE,
+            answered: ServiceAnswer::NONE,
             number: None,
             crypto: None,
             fault: None,
@@ -137,7 +137,7 @@ impl Error {
     /// A refusal, answered with `status` where it came in a response,
     /// named by `code` and `number`.
     pub(crate) fn refused(status: Option<u16>, code: Option<&str>, number: Option<u64>) -> Self {
-        let answered = status.map_or(Answered::NONE, Answered::of);
+        let answered = status.map_or(ServiceAnswer::NONE, ServiceAnswer::of);
         Self {
             answered: answered.coded(code),
             number,
@@ -148,7 +148,7 @@ impl Error {
     /// The service answered `status`, asking to wait `wait` where it said.
     pub(crate) fn busy(status: u16, wait: Option<Duration>) -> Self {
         Self {
-            answered: Answered::of(status).waiting(wait),
+            answered: ServiceAnswer::of(status).waiting(wait),
             ..Self::new(Reason::Busy)
         }
     }
@@ -255,10 +255,7 @@ impl From<TooLong> for Error {
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.reason.says())?;
-        if let Some(long) = self.answered.too_long() {
-            write!(f, "{}", long.clause())?;
-        }
+        write!(f, "{}{}", self.reason.says(), self.answered.clause())?;
         match (self.answered.code(), self.number) {
             (Some(code), Some(number)) => write!(f, ": {code} ({number})")?,
             (Some(code), None) => write!(f, ": {code}")?,
