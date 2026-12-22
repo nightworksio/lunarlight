@@ -19,9 +19,9 @@
 
 use std::collections::BTreeSet;
 use std::fmt;
-use std::fmt::Write as _;
 
 use lunarlight_crypto::x509::Certificate;
+use lunarlight_encoding::encode_hex;
 use serde_json::Value;
 
 use crate::error::{Error, Kind};
@@ -74,10 +74,7 @@ impl StatusList {
         if certificate.negative_serial() {
             serial.push('-');
         }
-        for byte in certificate.serial() {
-            // Writing to a `String` does not fail.
-            let _ = write!(serial, "{byte:02x}");
-        }
+        serial.push_str(&encode_hex(certificate.serial()));
         written(&serial).is_some_and(|serial| self.serials.contains(&serial))
     }
 

@@ -1,3 +1,5 @@
+use lunarlight_encoding::encode_base64;
+
 use super::*;
 use crate::testing::{configuration, root};
 
@@ -332,5 +334,5 @@ fn party_of(more: &str) -> RelyingParty {
 
 /// The bytes `hex` writes, in base64 with padding.
 fn standard(hex: &str) -> String {
-    STANDARD.encode(crate::testing::hex(hex))
+    encode_base64(&crate::testing::hex(hex))
 }

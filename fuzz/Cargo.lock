@@ -1377,11 +1377,11 @@ dependencies = [
 name = "lunarlight-webauthn"
 version = "0.0.0"
 dependencies = [
- "base64",
  "jiff",
  "lunarlight-bytes",
  "lunarlight-cbor",
  "lunarlight-crypto",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-idna",
  "lunarlight-named",

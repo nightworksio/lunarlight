@@ -15,10 +15,6 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# The roots of a format's attestations, certificates in DER in base64 with
-# padding, as a relying party's configuration lists them. Its base64url is
-# `lunarlight-crypto`'s.
-base64.workspace = true
 # The moment a challenge was issued, and the one it is checked at.
 jiff.workspace = true
 # The authenticator data and a TPM's structures, read from the front,
@@ -31,6 +27,10 @@ lunarlight-cbor.workspace = true
 # the hashes a TPM names its key and the ceremony with: SHA-1 for a TPM made
 # to sign with it, and SHA-256 to SHA-512.
 lunarlight-crypto.workspace = true
+# The roots of a format's attestations, certificates in DER in base64 with
+# padding, as a relying party's configuration lists them, and a revoked
+# certificate's serial in hexadecimal.
+lunarlight-encoding.workspace = true
 # An AAGUID written as the text of a UUID, and read back.
 lunarlight-http.workspace = true
 # The grammar a relying party's id is held to, which every component holds a

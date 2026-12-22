@@ -1,10 +1,9 @@
 //! The relying party: who asks for passkeys, on which pages, and what it
 //! takes from them.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use lunarlight_crypto::x509::Certificate;
 use lunarlight_crypto::{Algorithm, KeyKind};
+use lunarlight_encoding::decode_base64;
 use serde_json::{Map, Value};
 
 use crate::error::{Error, Kind};
@@ -512,9 +511,7 @@ fn roots(mut builder: Builder, value: &Value) -> Result<Builder, Error> {
 /// The root `written` writes, a certificate in DER in base64 with its
 /// padding, as every configuration writes one.
 pub(crate) fn root(written: &str) -> Result<Certificate, Error> {
-    let der = STANDARD
-        .decode(written)
-        .map_err(|_| Error::new(Kind::Roots))?;
+    let der = decode_base64(written).ok_or(Error::new(Kind::Roots))?;
     Certificate::read(&der).map_err(|_| Error::new(Kind::Roots))
 }
 
