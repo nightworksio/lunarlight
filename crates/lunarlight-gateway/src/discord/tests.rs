@@ -551,7 +551,7 @@ fn what_the_caller_sends_waits_for_the_session_and_keeps_to_the_rate_limit() {
     }
     let limited = session.send(at(30_000), 3, "{}").unwrap_err();
     assert_eq!(limited.kind(), "limited");
-    assert_eq!(limited.wait(), Some(Duration::from_secs(30)));
+    assert_eq!(limited.retry_after(), Some(Duration::from_secs(30)));
     assert!(
         session.send(at(60_001), 3, "{}").is_ok(),
         "the oldest left the window"
