@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{Answered, Credential};
+use lunarlight_http::{Credential, ServiceAnswer};
 use lunarlight_json::{Refusal, Refused};
 use lunarlight_secret::withheld::Quoted;
 
@@ -128,7 +128,7 @@ pub struct Error {
     code: Option<u16>,
     /// The status and the word of a refusal, and the wait of a send
     /// refused, as every client of a service holds them.
-    answered: Answered,
+    answered: ServiceAnswer,
 }
 
 impl Error {
@@ -138,7 +138,7 @@ impl Error {
             reason,
             at: None,
             code: None,
-            answered: Answered::NONE,
+            answered: ServiceAnswer::NONE,
         }
     }
 
@@ -162,7 +162,7 @@ impl Error {
     /// where it named it.
     pub(crate) fn refused(status: u16, said: Option<&str>) -> Self {
         Self {
-            answered: Answered::of(status).saying(said.map(Quoted::new)),
+            answered: ServiceAnswer::of(status).saying(said.map(Quoted::new)),
             ..Self::new(Reason::Refused)
         }
     }
@@ -171,7 +171,7 @@ impl Error {
     /// `wait`.
     pub(crate) fn limited(wait: Duration) -> Self {
         Self {
-            answered: Answered::NONE.waiting(Some(wait)),
+            answered: ServiceAnswer::NONE.waiting(Some(wait)),
             ..Self::new(Reason::Limited)
         }
     }
