@@ -105,7 +105,7 @@ impl ScriptedSql {
 /// The half of an answer that its statement asked for, as every database gives it.
 fn half((asked, answer): (Answers, Answer)) -> Answer {
     match asked {
-        Answers::Rows => Answer::rows(answer.rows),
+        Answers::Rows => Answer::named(answer.names, answer.rows),
         Answers::Changes => Answer::changed(answer.changed),
     }
 }
@@ -184,6 +184,20 @@ mod tests {
         assert_eq!(
             finished(sql.transaction(transaction())),
             Ok(vec![Answer::rows(both().rows), Answer::changed(1)])
+        );
+        // The names a test scripted are those of its rows, and of no count.
+        let named = || {
+            let mut named = Answer::named(["id"], vec![vec![7.into()]]);
+            named.changed = 1;
+            named
+        };
+        let sql = ScriptedSql::new(Dialect::Sqlite).answering([(READ, named()), (WRITE, named())]);
+        assert_eq!(
+            finished(sql.transaction(transaction())),
+            Ok(vec![
+                Answer::named(["id"], vec![vec![7.into()]]),
+                Answer::changed(1)
+            ])
         );
         sql.finish().unwrap();
     }
