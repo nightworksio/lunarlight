@@ -214,7 +214,7 @@ impl Error {
     /// or the reset of its rate limit, where its rate limit was reached and
     /// it said.
     #[must_use]
-    pub const fn wait(&self) -> Option<Duration> {
+    pub const fn retry_after(&self) -> Option<Duration> {
         self.wait
     }
 

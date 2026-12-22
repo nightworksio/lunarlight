@@ -43,7 +43,7 @@ fn what_the_registry_answered_follows_the_reason() {
     let error = Error::answered(Kind::RateLimited, 429, Some(Quoted::new("slow down")))
         .waiting(Some(Duration::from_secs(30)));
     assert_eq!(error.status(), Some(429));
-    assert_eq!(error.wait(), Some(Duration::from_secs(30)));
+    assert_eq!(error.retry_after(), Some(Duration::from_secs(30)));
     assert_eq!(error.said().map(Quoted::as_str), Some("slow down"));
     assert_eq!(
         error.to_string(),
@@ -61,7 +61,7 @@ fn what_the_registry_answered_follows_the_reason() {
         "the registry's answer is not what it should be"
     );
     assert_eq!(
-        (bare.status(), bare.origin(), bare.wait(), bare.said()),
+        (bare.status(), bare.origin(), bare.retry_after(), bare.said()),
         (None, None, None, None)
     );
 }
