@@ -204,7 +204,7 @@ function stepped(step: unknown): asserts step is number {
 function stepAt(millis: number): number | undefined {
     // A second is read as the crate reads one: its milliseconds cut toward zero.
     const seconds = Math.trunc(millis / 1000);
-    if (!(seconds >= 0)) {
+    if (Number.isNaN(seconds) || seconds < 0) {
         return undefined;
     }
     return Math.floor(seconds / TOTP_STEP) + 0;

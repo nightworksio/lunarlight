@@ -187,7 +187,8 @@ export class Keys {
             throw new TokenError('not_yet_valid');
         }
         const until = parts.expires + leeway;
-        if (!(now < until)) {
+        // A clock that reads no time reads no token as in its life.
+        if (Number.isNaN(now) || now >= until) {
             throw new TokenError('expired');
         }
         return new Claims(
