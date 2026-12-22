@@ -73,6 +73,8 @@ fn the_tables_are_the_constants() {
                 "HTML": media::HTML,
                 "JSON": media::JSON,
                 "MOST_BYTES": media::MOST_BYTES,
+                "MOST_NAME_BYTES": media::MOST_NAME_BYTES,
+                "MOST_PARAMETERS": media::MOST_PARAMETERS,
                 "OCTET_STREAM": media::OCTET_STREAM,
                 "PROBLEM": media::PROBLEM,
                 "TEXT": media::TEXT,

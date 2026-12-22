@@ -115,6 +115,8 @@
     "HTML": "text/html",
     "JSON": "application/json",
     "MOST_BYTES": 1024,
+    "MOST_NAME_BYTES": 127,
+    "MOST_PARAMETERS": 16,
     "OCTET_STREAM": "application/octet-stream",
     "PROBLEM": "application/problem+json",
     "TEXT": "text/plain",
