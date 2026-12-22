@@ -16,9 +16,9 @@ publish.workspace = true
 problem = ["lunarlight-native/problem", "lunarlight-egress/problem"]
 
 [dependencies]
-# A WebSocket's handshake key, and its answer, as RFC 6455 writes them.
-base64.workspace = true
 lunarlight-egress.workspace = true
+# A WebSocket's handshake key, and its answer, as RFC 6455 writes them.
+lunarlight-encoding.workspace = true
 lunarlight-http.workspace = true
 # The TLS a policy asks for, its proxies, why it cannot be kept, and the
 # system resolver, which every native adapter shares.

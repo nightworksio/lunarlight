@@ -11,8 +11,7 @@ use std::fmt;
 use std::io;
 use std::sync::Arc;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::encode_base64;
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_native::{Carrying, Head};
 use lunarlight_rand::Random;
@@ -63,7 +62,7 @@ fn accepted(key: &str) -> String {
     let mut hashed = Sha1::new();
     hashed.update(key.as_bytes());
     hashed.update(ACCEPTED.as_bytes());
-    STANDARD.encode(hashed.finalize())
+    encode_base64(&hashed.finalize())
 }
 
 /// The handshake's request: the protocol's own headers, the sub-protocols
@@ -152,7 +151,7 @@ pub(crate) async fn open(
     draws
         .fill(nonce.as_mut_slice())
         .map_err(|why| broken(why.to_string()))?;
-    let key = STANDARD.encode(nonce.as_slice());
+    let key = encode_base64(nonce.as_slice());
     let asked = request(handshake, &at, &key).map_err(refused)?;
     let mut wire = native.wire(&dial, carrying).await?;
     let written = async {

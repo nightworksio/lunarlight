@@ -5,7 +5,6 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 use std::time::Duration;
 
-use base64::Engine as _;
 use futures_util::{SinkExt as _, StreamExt as _};
 use lunarlight_egress::{Pin, Policy, Timeout};
 use lunarlight_egress_tokio::Native;
@@ -81,7 +80,7 @@ pub(crate) fn served() -> Served {
 /// `der` in PEM, under `label`, in one line of base64, which every reader
 /// of PEM takes.
 pub(crate) fn pem(label: &str, der: &[u8]) -> String {
-    let encoded = base64::engine::general_purpose::STANDARD.encode(der);
+    let encoded = lunarlight_encoding::encode_base64(der);
     format!("-----BEGIN {label}-----\n{encoded}\n-----END {label}-----\n")
 }
 

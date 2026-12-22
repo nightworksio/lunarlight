@@ -1485,8 +1485,8 @@ dependencies = [
 name = "lunarlight-egress-tokio"
 version = "0.0.0"
 dependencies = [
- "base64",
  "lunarlight-egress",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-native",
  "lunarlight-rand",
