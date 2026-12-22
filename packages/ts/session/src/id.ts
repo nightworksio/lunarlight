@@ -1,15 +1,8 @@
 // A session's id, which the browser holds, and the key it is kept under, which the store holds; and
 // the token its forms carry.
 
-import {
-    HOST_RANDOM,
-    type Random,
-    fromHex,
-    hex,
-    isLowerHex,
-    sha256,
-    utf8,
-} from '@nightworksio/lunarlight-bytes';
+import { HOST_RANDOM, type Random, isLowerHex, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { fromHex, hex } from '@nightworksio/lunarlight-encoding';
 import { base64url } from '@nightworksio/lunarlight-crypto';
 import { Secret, type SecretTextLike, inspectedAs, same } from '@nightworksio/lunarlight-secret';
 
