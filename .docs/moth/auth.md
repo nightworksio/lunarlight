@@ -111,6 +111,14 @@ async fn whoami(bearer: Bearer) -> String {
   `Sessions::rotate` does the same when a session's rights change.
 - **A session ends** once it is unused for its idle time, or older than
   its absolute lifetime.
+- **Every session of an account ends at once.** `Sessions::end_all`
+  ends them whichever browsers hold them, and `end_others` all but the
+  caller's, which it rotates. A session begun while they are ended is
+  ended too. It costs one more read of the store on each request that
+  carries a session.
+- **A bearer token outlives that** unless the application admits tokens
+  with `AppAuth::bearers_with`, which refuses one issued no later than
+  its subject's sessions were last ended, for one read of the store.
 - **What a flow needs is kept server-side.** A provider's state, PKCE
   verifier and nonce, and a passkey's challenge, are kept in the store
   under a random token, and answered once: a replayed answer finds
