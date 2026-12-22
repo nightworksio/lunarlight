@@ -537,13 +537,14 @@ pub(super) const ROWS: &[Component] = &[
     },
     // Its feature crates, each a part an application may leave out, built
     // for both wasm32 targets with no runtime. Each is held to an empty
-    // list until the box that builds it says what it takes: auth reads a
-    // request's headers and writes its answer's in the `http` crate's
-    // types, as the core does, and otel reads a request's `traceparent` so,
-    // hands each attribute to the redactor as a `serde_json` value, and
-    // reads a collector's answer as one.
+    // list until the box that builds it says what it takes: sql writes a
+    // page of rows through `serde`, as the core writes the answer it is
+    // the body of; auth reads a request's headers and writes its answer's
+    // in the `http` crate's types, as the core does, and otel reads a
+    // request's `traceparent` so, hands each attribute to the redactor as
+    // a `serde_json` value, and reads a collector's answer as one.
     Component {
-        outside: Some(&[]),
+        outside: Some(&["serde"]),
         ..core("lunarlight-moth-sql", Layer::MothFeatures)
     },
     Component {
