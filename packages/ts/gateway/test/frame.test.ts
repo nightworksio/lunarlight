@@ -221,6 +221,8 @@ describe('an error', () => {
         expect(new GatewayError('not_ready').message).toBe(
             'there is no connection ready to send on',
         );
+        expect(new GatewayError('not_ready').retryAfter).toBeUndefined();
+        expect(new GatewayError('limited', { retryAfter: 30 }).retryAfter).toBe(30);
     });
 });
 
