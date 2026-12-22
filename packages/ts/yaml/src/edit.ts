@@ -230,8 +230,11 @@ class Walker {
         const [depth, flow] = this.#slot();
         if (depth === undefined) {
             // A block scalar ends past the blank lines after it, which stay with it where a key is
-            // added after it: a block that keeps its last line breaks reads them as its own.
-            this.#ended(end);
+            // added after it: a block that keeps its last line breaks reads them as its own. The
+            // parser's goes on over the indentation of the line after them too, which is that
+            // line's.
+            const block = style === 'literal' || style === 'folded';
+            this.#ended(block ? unindented(this.#chars, end) : end);
             return undefined;
         }
         if (depth < this.#path.length) {
@@ -428,6 +431,20 @@ function trimmed(chars: readonly string[], end: number): number {
         at--;
     }
     return at;
+}
+
+/**
+ * `end` moved back over the indentation of its line, where something is written after it on that
+ * line: to the start of the line.
+ */
+function unindented(chars: readonly string[], end: number): number {
+    let at = end;
+    while (chars[at - 1] === ' ' || chars[at - 1] === '\t') {
+        at--;
+    }
+    const next = chars[end];
+    const written = next !== undefined && !BLANKS.includes(next);
+    return written && (chars[at - 1] === '\n' || chars[at - 1] === '\r') ? at : end;
 }
 
 /** The line end of the text's first line, or `\n` for a text of one line. */
