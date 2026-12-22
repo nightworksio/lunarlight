@@ -3152,9 +3152,9 @@ name = "lunarlight-redact"
 version = "0.0.0"
 dependencies = [
  "aho-corasick",
- "base64 0.23.1",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-ident",
  "lunarlight-json",

@@ -10,9 +10,7 @@
 use std::fmt;
 
 use aho_corasick::AhoCorasick;
-use base64::Engine as _;
-use base64::alphabet;
-use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
+use lunarlight_encoding::{decode_base64_lenient, hex_digit};
 use lunarlight_http::percent;
 use lunarlight_secret::Secret;
 use serde::{Serialize, Serializer};
@@ -224,7 +222,7 @@ pub(crate) fn hex(digits: &[u8]) -> Option<u32> {
         Some(
             number
                 .saturating_mul(16)
-                .saturating_add(char::from(*digit).to_digit(16)?),
+                .saturating_add(u32::from(hex_digit(*digit)?)),
         )
     })
 }
@@ -281,12 +279,6 @@ fn entity(text: &[u8]) -> Escaped<'_> {
 /// each: a run may start before the secret's own does, as after a `/`, and one
 /// of four places is where that begins a byte.
 fn from_base64(text: &[u8], shortest: usize, skip: usize) -> Vec<u8> {
-    const LENIENT: GeneralPurpose = GeneralPurpose::new(
-        &alphabet::STANDARD,
-        GeneralPurposeConfig::new()
-            .with_decode_allow_trailing_bits(true)
-            .with_decode_padding_mode(DecodePaddingMode::Indifferent),
-    );
     // A mail breaks its Base64 in lines, and a URL has signs of its own for it.
     let written = text.iter().filter(|byte| !matches!(byte, b'\r' | b'\n'));
     let written: Vec<u8> = written
@@ -304,7 +296,9 @@ fn from_base64(text: &[u8], shortest: usize, skip: usize) -> Vec<u8> {
             // One character is not enough for a byte.
             let whole = run.len().saturating_sub(usize::from(run.len() % 4 == 1));
             let run = run.get(..whole).unwrap_or_default();
-            LENIENT.decode(run).unwrap_or_default()
+            // Read with or without its padding, and with bits set past the
+            // last byte: nobody knows who wrote it.
+            decode_base64_lenient(run).unwrap_or_default()
         })
         .collect()
 }

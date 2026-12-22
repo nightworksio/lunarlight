@@ -1,5 +1,6 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD};
+use lunarlight_encoding::{
+    encode_base64, encode_base64_unpadded, encode_base64url, encode_base64url_padded,
+};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::exposed;
 
@@ -26,15 +27,18 @@ fn each_spelling_writes_the_value_as_its_carrier_does() {
         "Ab%2Fc%2Bd%3De%20f%22g*%7E%5C%0A%01%C3%A9"
     );
     assert_eq!(Spelling::Json.of(VALUE), "Ab/c+d=e f\\\"g*~\\\\\\n\\u0001é");
-    assert_eq!(Spelling::Base64.of(VALUE), STANDARD.encode(bytes));
+    assert_eq!(Spelling::Base64.of(VALUE), encode_base64(bytes));
     assert_eq!(
         Spelling::Base64Unpadded.of(VALUE),
-        STANDARD_NO_PAD.encode(bytes)
+        encode_base64_unpadded(bytes)
     );
-    assert_eq!(Spelling::Base64Url.of(VALUE), URL_SAFE.encode(bytes));
+    assert_eq!(
+        Spelling::Base64Url.of(VALUE),
+        encode_base64url_padded(bytes)
+    );
     assert_eq!(
         Spelling::Base64UrlUnpadded.of(VALUE),
-        URL_SAFE_NO_PAD.encode(bytes)
+        encode_base64url(bytes)
     );
     assert_eq!(Spelling::Url.of("-._~az09AZ"), "-._~az09AZ");
     assert_eq!(Spelling::Form.of("  -._*"), "++-._*");

@@ -6,8 +6,9 @@
 //! the ones a caller hands to [`Builder::known`](crate::Builder::known)
 //! beside the value.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD};
+use lunarlight_encoding::{
+    encode_base64, encode_base64_unpadded, encode_base64url, encode_base64url_padded,
+};
 use lunarlight_http::percent::{self, Kept};
 use lunarlight_secret::Secret;
 
@@ -86,10 +87,10 @@ impl Spelling {
             Self::Form => percent::form(bytes),
             Self::FormSpaced => percent::encode(bytes, Kept::FORM),
             Self::Json => json(value),
-            Self::Base64 => STANDARD.encode(bytes),
-            Self::Base64Unpadded => STANDARD_NO_PAD.encode(bytes),
-            Self::Base64Url => URL_SAFE.encode(bytes),
-            Self::Base64UrlUnpadded => URL_SAFE_NO_PAD.encode(bytes),
+            Self::Base64 => encode_base64(bytes),
+            Self::Base64Unpadded => encode_base64_unpadded(bytes),
+            Self::Base64Url => encode_base64url_padded(bytes),
+            Self::Base64UrlUnpadded => encode_base64url(bytes),
         }
     }
 }

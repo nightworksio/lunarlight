@@ -25,11 +25,12 @@ lunarlight-named.workspace = true
 # found number is held to before it is removed.
 lunarlight-ident.workspace = true
 aho-corasick.workspace = true
-# The spellings of a known value, and the gate's reading of a text.
-base64.workspace = true
 # The time a learned value is held until.
 jiff.workspace = true
 lunarlight-clock.workspace = true
+# The spellings of a known value in base64, and the gate's reading of a
+# text in it and in hexadecimal.
+lunarlight-encoding.workspace = true
 # A value's spelling in a URL and in a form, and a percent-encoded secret
 # read again, by http's one encoder and its lenient decoder.
 lunarlight-http.workspace = true

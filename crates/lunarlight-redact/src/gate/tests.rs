@@ -1,4 +1,4 @@
-use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+use lunarlight_encoding::{encode_base64, encode_base64url, encode_hex};
 use lunarlight_secret::Secret;
 
 use lunarlight_testkit::{escaping_secret as secret, kept_secrets, long_secret};
@@ -17,15 +17,9 @@ fn escaped(text: &str) -> String {
 #[test]
 fn a_secret_is_found_however_it_is_written() {
     let secret = secret();
-    let hex = |bytes: &str| -> String {
-        bytes
-            .bytes()
-            .flat_map(|byte| [byte >> 4, byte & 15])
-            .map(|half| char::from_digit(half.into(), 16).unwrap())
-            .collect()
-    };
+    let hex = |bytes: &str| encode_hex(bytes.as_bytes());
     let form = Spelling::Form.of(&secret);
-    let lines = STANDARD.encode(format!("a longer text with {secret} in it"));
+    let lines = encode_base64(format!("a longer text with {secret} in it").as_bytes());
     let (first, second) = lines.split_at(30);
     let xml = "hunt&#x2F;er&#43;2&amp;&quot;é &lt;&apos;\\\n=x";
     for text in [
@@ -34,15 +28,15 @@ fn a_secret_is_found_however_it_is_written() {
         escaped(&secret).replace('/', "\\/").replace('é', "\\u00E9"),
         form.clone(),
         form.replace('+', "%20").replace("%2B", "+"),
-        escaped(&STANDARD.encode(escaped(&secret))),
+        escaped(&encode_base64(escaped(&secret).as_bytes())),
         xml.to_owned(),
         xml.replace("&#x2F;", "&#X2f;").replace("=x", "=x&gt;"),
-        format!("/path/{}", URL_SAFE_NO_PAD.encode(&secret)),
-        format!("/pat/{}", URL_SAFE_NO_PAD.encode(&secret)),
-        format!("/pa/{}", URL_SAFE_NO_PAD.encode(&secret)),
-        format!("/p/{}", URL_SAFE_NO_PAD.encode(&secret)),
+        format!("/path/{}", encode_base64url(secret.as_bytes())),
+        format!("/pat/{}", encode_base64url(secret.as_bytes())),
+        format!("/pa/{}", encode_base64url(secret.as_bytes())),
+        format!("/p/{}", encode_base64url(secret.as_bytes())),
         format!("{first}\r\n{second}"),
-        format!("{}a", URL_SAFE_NO_PAD.encode(format!("{secret}."))),
+        format!("{}a", encode_base64url(format!("{secret}.").as_bytes())),
         hex(&secret),
         format!("a{}", hex(&secret).to_uppercase()),
     ] {
@@ -126,6 +120,6 @@ fn a_text_is_redacted_before_it_is_checked() {
         gate().redacted(&redactor, &text).unwrap().as_str(),
         "a [REDACTED] b"
     );
-    let encoded = format!("a {} b", STANDARD.encode(long_secret()));
+    let encoded = format!("a {} b", encode_base64(long_secret().as_bytes()));
     assert_eq!(gate().redacted(&redactor, &encoded), Err(Leak));
 }
