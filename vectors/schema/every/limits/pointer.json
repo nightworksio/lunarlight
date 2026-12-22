@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "every/limits/pointer",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"items\": {\"type\": \"string\"}}"
+      ]
+    ],
+    "limits": {
+      "work": 4
+    },
+    "value": "[1]",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/0",
+          "keyword": "type",
+          "document": "",
+          "at": "/items/type",
+          "span": [
+            1,
+            2
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

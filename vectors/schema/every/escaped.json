@@ -1,0 +1,31 @@
+{
+  "component": "schema",
+  "case": "every/escaped",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"additionalProperties\": false}"
+      ]
+    ],
+    "value": "{\"a/b~c\": 1}",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/a~1b~0c",
+          "keyword": "false",
+          "document": "",
+          "at": "/additionalProperties",
+          "span": [
+            10,
+            11
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

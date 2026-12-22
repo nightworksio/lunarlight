@@ -1,0 +1,31 @@
+{
+  "component": "schema",
+  "case": "every/dependent-schemas",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"dependentSchemas\": {\"a\": {\"required\": [\"b\"]}}}"
+      ]
+    ],
+    "value": "{\"a\": 1}",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/b",
+          "keyword": "required",
+          "document": "",
+          "at": "/dependentSchemas/a/required",
+          "span": [
+            0,
+            8
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

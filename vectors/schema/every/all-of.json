@@ -1,0 +1,41 @@
+{
+  "component": "schema",
+  "case": "every/all-of",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"allOf\": [{\"properties\": {\"a\": {\"type\": \"string\"}}}, {\"required\": [\"b\"]}]}"
+      ]
+    ],
+    "value": "{\"a\": 1}",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/a",
+          "keyword": "type",
+          "document": "",
+          "at": "/allOf/0/properties/a/type",
+          "span": [
+            6,
+            7
+          ]
+        },
+        {
+          "pointer": "/b",
+          "keyword": "required",
+          "document": "",
+          "at": "/allOf/1/required",
+          "span": [
+            0,
+            8
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

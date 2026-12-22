@@ -1,0 +1,32 @@
+{
+  "component": "schema",
+  "case": "every/format",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"ip\": {\"format\": \"ipv4\"}}}"
+      ]
+    ],
+    "value": "{\"ip\": \"x\"}",
+    "formats": true,
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/ip",
+          "keyword": "format",
+          "document": "",
+          "at": "/properties/ip/format",
+          "span": [
+            7,
+            10
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

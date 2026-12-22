@@ -1,0 +1,31 @@
+{
+  "component": "schema",
+  "case": "every/branch-then",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"if\": {\"properties\": {\"kind\": {\"const\": \"a\"}}}, \"then\": {\"required\": [\"x\"]}, \"else\": {\"required\": [\"y\"]}}"
+      ]
+    ],
+    "value": "{\"kind\": \"a\"}",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/x",
+          "keyword": "required",
+          "document": "",
+          "at": "/then/required",
+          "span": [
+            0,
+            13
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

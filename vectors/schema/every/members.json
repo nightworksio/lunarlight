@@ -1,0 +1,41 @@
+{
+  "component": "schema",
+  "case": "every/members",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"a\": {}}, \"patternProperties\": {\"^x\": {}}, \"additionalProperties\": false}"
+      ]
+    ],
+    "value": "{\"a\": 1, \"xa\": 1, \"b\": 1, \"c\": 2}",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/b",
+          "keyword": "false",
+          "document": "",
+          "at": "/additionalProperties",
+          "span": [
+            23,
+            24
+          ]
+        },
+        {
+          "pointer": "/c",
+          "keyword": "false",
+          "document": "",
+          "at": "/additionalProperties",
+          "span": [
+            31,
+            32
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "schema",
+  "case": "every/none-asked-of-a-value-that-holds",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"required\": [\"name\", \"email\"], \"properties\": {\"age\": {\"minimum\": 0}, \"name\": {\"type\": \"string\"}}}"
+      ]
+    ],
+    "value": "{\"name\": \"Ada\", \"email\": \"ada@example.org\"}",
+    "most": 0
+  },
+  "expect": {
+    "ok": {
+      "places": [],
+      "cut": false
+    }
+  }
+}

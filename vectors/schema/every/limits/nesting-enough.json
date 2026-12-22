@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "every/limits/nesting-enough",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"items\": {}}"
+      ]
+    ],
+    "limits": {
+      "nesting": 2
+    },
+    "value": "[1]",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [],
+      "cut": false
+    }
+  }
+}

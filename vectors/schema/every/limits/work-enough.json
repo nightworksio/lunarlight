@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "every/limits/work-enough",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"items\": {}}"
+      ]
+    ],
+    "limits": {
+      "work": 3
+    },
+    "value": "[1, 2]",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [],
+      "cut": false
+    }
+  }
+}

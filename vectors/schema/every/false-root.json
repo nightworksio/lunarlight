@@ -1,0 +1,31 @@
+{
+  "component": "schema",
+  "case": "every/false-root",
+  "input": {
+    "documents": [
+      [
+        "",
+        "false"
+      ]
+    ],
+    "value": "1",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "",
+          "keyword": "false",
+          "document": "",
+          "at": "",
+          "span": [
+            0,
+            1
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

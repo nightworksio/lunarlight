@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "every/value-not-json",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{}"
+      ]
+    ],
+    "value": "[1,",
+    "most": 16
+  },
+  "expect": {
+    "error": "json"
+  }
+}

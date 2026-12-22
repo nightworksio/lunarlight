@@ -1,0 +1,31 @@
+{
+  "component": "schema",
+  "case": "every/nested",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"list\": {\"items\": {\"properties\": {\"n\": {\"type\": \"number\"}}}}}}"
+      ]
+    ],
+    "value": "{\"list\": [{\"n\": 1}, {\"n\": \"x\"}]}",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/list/1/n",
+          "keyword": "type",
+          "document": "",
+          "at": "/properties/list/items/properties/n/type",
+          "span": [
+            26,
+            29
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

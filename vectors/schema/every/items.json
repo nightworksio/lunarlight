@@ -1,0 +1,41 @@
+{
+  "component": "schema",
+  "case": "every/items",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"prefixItems\": [{\"type\": \"string\"}, {\"type\": \"number\"}], \"items\": {\"type\": \"boolean\"}}"
+      ]
+    ],
+    "value": "[\"a\", \"b\", 1, true]",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/1",
+          "keyword": "type",
+          "document": "",
+          "at": "/prefixItems/1/type",
+          "span": [
+            6,
+            9
+          ]
+        },
+        {
+          "pointer": "/2",
+          "keyword": "type",
+          "document": "",
+          "at": "/items/type",
+          "span": [
+            11,
+            12
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

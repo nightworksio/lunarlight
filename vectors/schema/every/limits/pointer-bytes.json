@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "every/limits/pointer-bytes",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"additionalProperties\": false}"
+      ]
+    ],
+    "limits": {
+      "work": 6
+    },
+    "value": "{\"\u00e9\": 1}",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/\u00e9",
+          "keyword": "false",
+          "document": "",
+          "at": "/additionalProperties",
+          "span": [
+            7,
+            8
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

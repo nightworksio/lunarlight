@@ -1,0 +1,41 @@
+{
+  "component": "schema",
+  "case": "every/cut",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"required\": [\"name\", \"email\"], \"properties\": {\"age\": {\"minimum\": 0}, \"name\": {\"type\": \"string\"}}}"
+      ]
+    ],
+    "value": "{\"age\": -1}",
+    "most": 2
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/name",
+          "keyword": "required",
+          "document": "",
+          "at": "/required",
+          "span": [
+            0,
+            11
+          ]
+        },
+        {
+          "pointer": "/email",
+          "keyword": "required",
+          "document": "",
+          "at": "/required",
+          "span": [
+            0,
+            11
+          ]
+        }
+      ],
+      "cut": true
+    }
+  }
+}

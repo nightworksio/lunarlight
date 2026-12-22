@@ -1,0 +1,20 @@
+{
+  "component": "schema",
+  "case": "every/limits/pointer-under",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"items\": {\"type\": \"string\"}}"
+      ]
+    ],
+    "limits": {
+      "work": 3
+    },
+    "value": "[1]",
+    "most": 16
+  },
+  "expect": {
+    "error": "too_much"
+  }
+}

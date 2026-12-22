@@ -1,0 +1,31 @@
+{
+  "component": "schema",
+  "case": "every/items-past-the-prefix",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"prefixItems\": [{\"type\": \"string\"}]}"
+      ]
+    ],
+    "value": "[1, 2]",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/0",
+          "keyword": "type",
+          "document": "",
+          "at": "/prefixItems/0/type",
+          "span": [
+            1,
+            2
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

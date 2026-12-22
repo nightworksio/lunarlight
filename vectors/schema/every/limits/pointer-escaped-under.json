@@ -1,0 +1,20 @@
+{
+  "component": "schema",
+  "case": "every/limits/pointer-escaped-under",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"additionalProperties\": false}"
+      ]
+    ],
+    "limits": {
+      "work": 7
+    },
+    "value": "{\"a/b\": 1}",
+    "most": 16
+  },
+  "expect": {
+    "error": "too_much"
+  }
+}

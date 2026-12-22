@@ -1,0 +1,31 @@
+{
+  "component": "schema",
+  "case": "every/contains",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"contains\": {\"type\": \"string\"}, \"items\": {\"type\": \"number\"}}"
+      ]
+    ],
+    "value": "[1, \"a\", 2]",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/1",
+          "keyword": "type",
+          "document": "",
+          "at": "/items/type",
+          "span": [
+            4,
+            7
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "component": "schema",
+  "case": "every/counting",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"v\": {\"anyOf\": [{\"type\": \"string\"}, {\"type\": \"null\"}]}}}"
+      ]
+    ],
+    "value": "{\"v\": 1}",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/v",
+          "keyword": "anyOf",
+          "document": "",
+          "at": "/properties/v/anyOf",
+          "span": [
+            6,
+            7
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

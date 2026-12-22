@@ -1,0 +1,31 @@
+{
+  "component": "schema",
+  "case": "every/one-reason-a-place",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"minLength\": 5, \"allOf\": [{\"pattern\": \"^a\"}, {\"maxLength\": 0}]}"
+      ]
+    ],
+    "value": "\"b\"",
+    "most": 1
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "",
+          "keyword": "minLength",
+          "document": "",
+          "at": "/minLength",
+          "span": [
+            0,
+            3
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

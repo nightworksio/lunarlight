@@ -1,0 +1,31 @@
+{
+  "component": "schema",
+  "case": "every/reference",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$ref\": \"#/$defs/a\", \"$defs\": {\"a\": {\"properties\": {\"x\": {\"type\": \"string\"}}}}}"
+      ]
+    ],
+    "value": "{\"x\": 1}",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/x",
+          "keyword": "type",
+          "document": "",
+          "at": "/$defs/a/properties/x/type",
+          "span": [
+            6,
+            7
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

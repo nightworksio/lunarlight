@@ -1,0 +1,41 @@
+{
+  "component": "schema",
+  "case": "every/patterns",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"patternProperties\": {\"^x\": {\"type\": \"number\"}, \"a$\": {\"minLength\": 2}}}"
+      ]
+    ],
+    "value": "{\"xa\": \"s\", \"y\": \"s\", \"xb\": 1, \"ya\": \"s\"}",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/xa",
+          "keyword": "type",
+          "document": "",
+          "at": "/patternProperties/^x/type",
+          "span": [
+            7,
+            10
+          ]
+        },
+        {
+          "pointer": "/ya",
+          "keyword": "minLength",
+          "document": "",
+          "at": "/patternProperties/a$/minLength",
+          "span": [
+            37,
+            40
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

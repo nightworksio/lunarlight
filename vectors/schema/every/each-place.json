@@ -1,0 +1,51 @@
+{
+  "component": "schema",
+  "case": "every/each-place",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"required\": [\"name\", \"email\"], \"properties\": {\"age\": {\"minimum\": 0}, \"name\": {\"type\": \"string\"}}}"
+      ]
+    ],
+    "value": "{\"age\": -1}",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/name",
+          "keyword": "required",
+          "document": "",
+          "at": "/required",
+          "span": [
+            0,
+            11
+          ]
+        },
+        {
+          "pointer": "/email",
+          "keyword": "required",
+          "document": "",
+          "at": "/required",
+          "span": [
+            0,
+            11
+          ]
+        },
+        {
+          "pointer": "/age",
+          "keyword": "minimum",
+          "document": "",
+          "at": "/properties/age/minimum",
+          "span": [
+            8,
+            10
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

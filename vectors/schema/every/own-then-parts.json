@@ -1,0 +1,41 @@
+{
+  "component": "schema",
+  "case": "every/own-then-parts",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"minItems\": 3, \"items\": {\"type\": \"string\"}}"
+      ]
+    ],
+    "value": "[1]",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "",
+          "keyword": "minItems",
+          "document": "",
+          "at": "/minItems",
+          "span": [
+            0,
+            3
+          ]
+        },
+        {
+          "pointer": "/0",
+          "keyword": "type",
+          "document": "",
+          "at": "/items/type",
+          "span": [
+            1,
+            2
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "component": "schema",
+  "case": "every/key",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"propertyNames\": {\"maxLength\": 1}}"
+      ]
+    ],
+    "value": "{\"ab\": 1, \"c\": 2}",
+    "most": 16
+  },
+  "expect": {
+    "ok": {
+      "places": [
+        {
+          "pointer": "/ab",
+          "keyword": "maxLength",
+          "document": "",
+          "at": "/propertyNames/maxLength",
+          "span": [
+            1,
+            5
+          ]
+        }
+      ],
+      "cut": false
+    }
+  }
+}
