@@ -93,6 +93,11 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   fact at its place in the template. A comment of Blade's gives nothing but
   itself wherever it stands, and what PHP's own tokens say is a string or a
   comment ends no arguments.
+- The HTML of a Blade template and of a PHP file is read as a Vue
+  component's is: an element is a call whose arguments are its
+  attributes, the text between tags is output, and what a script or a
+  style sheet holds is no text. An attribute that PHP or an echo is in
+  joins its text with what the PHP gives.
 - One model for every language: calls with their callee, arguments and
   location; declarations, a function's with its parameters; attributes and
   decorators; string literals with their syntactic position; returns and
@@ -103,7 +108,7 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   The language's own syntax tree stays reachable for what the model leaves
   out.
 - Every comment, with its kind (line, block, doc, or markup: Blade's
-  `{{-- --}}` and a Vue component's `<!-- -->`), its text between its
+  `{{-- --}}` and HTML's `<!-- -->`), its text between its
   marks, its place, and the innermost declaration whose bytes hold it, so
   a tool can say which fact a comment sits on. PHP's come from its tokens,
   a script's and a Vue expression's from the parser, and Rust's, which the
