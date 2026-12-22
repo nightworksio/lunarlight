@@ -90,17 +90,24 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   feature: PHP, TypeScript/JavaScript and Rust. Blade templates are behind a
   feature too: a scanner of the crate's own finds their directives, echoes,
   components and text, and the PHP parser reads the PHP in them, with every
-  fact at its place in the template. A comment of Blade's gives nothing
-  wherever it stands, and what PHP's own tokens say is a string or a comment
-  ends no arguments.
+  fact at its place in the template. A comment of Blade's gives nothing but
+  itself wherever it stands, and what PHP's own tokens say is a string or a
+  comment ends no arguments.
 - One model for every language: calls with their callee, arguments and
   location; declarations, a function's with its parameters; attributes and
   decorators; string literals with their syntactic position; returns and
   throws; the names given values, each with where in the value a pattern
-  takes it from; imports. A value says what it is made of: the operands of
-  a concatenation in their order, the values a `?:`, a `??` or a `match`
-  chooses among, and which parameter of which function it is. The
-  language's own syntax tree stays reachable for what the model leaves out.
+  takes it from; imports; comments. A value says what it is made of: the
+  operands of a concatenation in their order, the values a `?:`, a `??` or
+  a `match` chooses among, and which parameter of which function it is.
+  The language's own syntax tree stays reachable for what the model leaves
+  out.
+- Every comment, with its kind (line, block, doc, or markup: Blade's
+  `{{-- --}}` and a Vue component's `<!-- -->`), its text between its
+  marks, its place, and the innermost declaration whose bytes hold it, so
+  a tool can say which fact a comment sits on. PHP's come from its tokens,
+  a script's and a Vue expression's from the parser, and Rust's, which the
+  parser lets go of, from a walk over the source.
 - Lookups over the facts of one source, each put in order once so that a
   lookup takes the logarithm of their number: the call a value is, the
   literals inside a value, the declarations around a fact from the
