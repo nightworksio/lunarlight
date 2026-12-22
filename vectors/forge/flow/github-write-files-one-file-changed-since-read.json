@@ -1,0 +1,60 @@
+{
+  "component": "forge",
+  "case": "flow/github-write-files-one-file-changed-since-read",
+  "input": {
+    "forge": "github",
+    "call": {
+      "write_files": {
+        "branch": "state",
+        "message": "Sync",
+        "files": [
+          {
+            "path": "a",
+            "hold": "new"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"r1\", \"size\": 1, \"content\": \"MQ==\"}"
+      },
+      {
+        "status": 409,
+        "headers": [],
+        "body": "{\"message\": \"a does not match r1\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "failed": {
+          "error": "conflict",
+          "path": "a",
+          "said": null,
+          "commits": []
+        }
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/a?ref=state",
+          "body": null
+        },
+        {
+          "method": "PUT",
+          "url": "https://api.github.com/repos/acme/app/contents/a",
+          "body": {
+            "message": "Sync",
+            "branch": "state",
+            "content": "bmV3",
+            "sha": "r1"
+          }
+        }
+      ]
+    }
+  }
+}

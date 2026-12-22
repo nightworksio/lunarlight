@@ -1,0 +1,91 @@
+{
+  "component": "forge",
+  "case": "flow/github-write-files-a-file-read-from-its-blob",
+  "input": {
+    "forge": "github",
+    "call": {
+      "write_files": {
+        "branch": "state",
+        "message": "Sync",
+        "files": [
+          {
+            "path": "d/a",
+            "hold": "new"
+          },
+          {
+            "path": "d/b",
+            "hold": "abc"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"b9\", \"size\": 3, \"content\": \"\", \"encoding\": \"none\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "old"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"b8\", \"size\": 3, \"content\": \"\", \"encoding\": \"none\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "abc"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"content\": {\"path\": \"d/a\"}, \"commit\": {\"sha\": \"c1\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commits": [
+          "c1"
+        ]
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/d/a?ref=state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/git/blobs/b9",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/d/b?ref=state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/git/blobs/b8",
+          "body": null
+        },
+        {
+          "method": "PUT",
+          "url": "https://api.github.com/repos/acme/app/contents/d/a",
+          "body": {
+            "message": "Sync",
+            "branch": "state",
+            "content": "bmV3",
+            "sha": "b9"
+          }
+        }
+      ]
+    }
+  }
+}

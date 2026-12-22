@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-write-files-on-a-branch-of-one-dot",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "write_files": {
+        "branch": ".",
+        "message": "Sync",
+        "files": [
+          {
+            "path": "a",
+            "hold": "1"
+          }
+        ]
+      }
+    },
+    "answers": []
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

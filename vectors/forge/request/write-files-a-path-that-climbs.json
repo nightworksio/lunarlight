@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/write-files-a-path-that-climbs",
+  "input": {
+    "forge": "github",
+    "call": {
+      "write_files": {
+        "branch": "state",
+        "message": "Sync",
+        "files": [
+          {
+            "path": "a/../b"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_path"
+  }
+}

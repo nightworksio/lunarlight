@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/write-files-a-blank-message",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "write_files": {
+        "branch": "state",
+        "message": " ",
+        "files": [
+          {
+            "path": "a"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-write-files-nothing-changed",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "write_files": {
+        "branch": "state",
+        "message": "Sync",
+        "files": [
+          {
+            "path": "a",
+            "hold": "1"
+          },
+          {
+            "path": "b"
+          },
+          {
+            "path": "c",
+            "remove": true
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"blob_id\": \"b\", \"last_commit_id\": \"r1\", \"size\": 1, \"encoding\": \"base64\", \"content\": \"MQ==\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"blob_id\": \"b\", \"last_commit_id\": \"r2\", \"size\": 1, \"encoding\": \"base64\", \"content\": \"Mg==\"}"
+      },
+      {
+        "status": 404,
+        "headers": [],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commits": []
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/files/a?ref=state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/files/b?ref=state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/files/c?ref=state",
+          "body": null
+        }
+      ]
+    }
+  }
+}

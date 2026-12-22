@@ -1,0 +1,144 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-write-files-commits-what-changed",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "write_files": {
+        "branch": "state",
+        "message": "Sync",
+        "files": [
+          {
+            "path": "same",
+            "hold": "1"
+          },
+          {
+            "path": "dir/changed",
+            "hold": "3"
+          },
+          {
+            "path": "made",
+            "hold": "new"
+          },
+          {
+            "path": "removed",
+            "remove": true
+          },
+          {
+            "path": "never",
+            "remove": true
+          },
+          {
+            "path": "left"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"blob_id\": \"b\", \"last_commit_id\": \"r1\", \"size\": 1, \"encoding\": \"base64\", \"content\": \"MQ==\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"blob_id\": \"b\", \"last_commit_id\": \"r2\", \"size\": 1, \"encoding\": \"base64\", \"content\": \"Mg==\"}"
+      },
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"404 File Not Found\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"blob_id\": \"b\", \"last_commit_id\": \"r4\", \"size\": 1, \"encoding\": \"base64\", \"content\": \"NA==\"}"
+      },
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"404 File Not Found\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"blob_id\": \"b\", \"last_commit_id\": \"r6\", \"size\": 1, \"encoding\": \"base64\", \"content\": \"Ng==\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"id\": \"c1\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commits": [
+          "c1"
+        ]
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/files/same?ref=state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/files/dir%2Fchanged?ref=state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/files/made?ref=state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/files/removed?ref=state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/files/never?ref=state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/files/left?ref=state",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits",
+          "body": {
+            "branch": "state",
+            "commit_message": "Sync",
+            "actions": [
+              {
+                "action": "update",
+                "file_path": "dir/changed",
+                "content": "Mw==",
+                "encoding": "base64",
+                "last_commit_id": "r2"
+              },
+              {
+                "action": "create",
+                "file_path": "made",
+                "content": "bmV3",
+                "encoding": "base64"
+              },
+              {
+                "action": "delete",
+                "file_path": "removed",
+                "last_commit_id": "r4"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

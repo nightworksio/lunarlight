@@ -1,0 +1,68 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-write-files-the-function-fails",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "write_files": {
+        "branch": "state",
+        "message": "Sync",
+        "files": [
+          {
+            "path": "a",
+            "hold": "1"
+          },
+          {
+            "path": "b",
+            "fail": "no template"
+          },
+          {
+            "path": "c",
+            "hold": "3"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"not found\"}"
+      },
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"not found\"}"
+      },
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"not found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "failed": {
+          "error": "wanted",
+          "path": "b",
+          "said": "no template",
+          "commits": []
+        }
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/contents/a?ref=state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/contents/b?ref=state",
+          "body": null
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "flow/github-write-files-on-a-branch-of-two-dots",
+  "input": {
+    "forge": "github",
+    "call": {
+      "write_files": {
+        "branch": "..",
+        "message": "Sync",
+        "files": [
+          {
+            "path": "a",
+            "hold": "1"
+          }
+        ]
+      }
+    },
+    "answers": []
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

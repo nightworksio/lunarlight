@@ -1,0 +1,81 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-write-files-made-and-removed",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "write_files": {
+        "branch": "state",
+        "message": "Sync",
+        "files": [
+          {
+            "path": "a",
+            "hold": "1"
+          },
+          {
+            "path": "b",
+            "remove": true
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"not found\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"r2\", \"size\": 1, \"content\": \"Mg==\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"files\": [], \"commit\": {\"sha\": \"c1\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commits": [
+          "c1"
+        ]
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/contents/a?ref=state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/contents/b?ref=state",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/contents",
+          "body": {
+            "branch": "state",
+            "message": "Sync",
+            "files": [
+              {
+                "operation": "create",
+                "path": "a",
+                "content": "MQ=="
+              },
+              {
+                "operation": "delete",
+                "path": "b",
+                "sha": "r2"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

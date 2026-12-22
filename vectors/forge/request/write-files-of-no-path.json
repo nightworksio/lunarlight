@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/write-files-of-no-path",
+  "input": {
+    "forge": "github",
+    "call": {
+      "write_files": {
+        "branch": "state",
+        "message": "Sync",
+        "files": []
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/write-files-on-no-branch",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "write_files": {
+        "branch": "",
+        "message": "Sync",
+        "files": [
+          {
+            "path": "a"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

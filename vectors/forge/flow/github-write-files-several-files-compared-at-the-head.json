@@ -1,0 +1,197 @@
+{
+  "component": "forge",
+  "case": "flow/github-write-files-several-files-compared-at-the-head",
+  "input": {
+    "forge": "github",
+    "call": {
+      "write_files": {
+        "branch": "state",
+        "message": "Sync",
+        "files": [
+          {
+            "path": "a",
+            "hold": "1"
+          },
+          {
+            "path": "b",
+            "hold": "2"
+          },
+          {
+            "path": "c",
+            "remove": true
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"Not Found\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"r1\", \"size\": 1, \"content\": \"MQ==\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"r2\", \"size\": 1, \"content\": \"Mw==\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"state\", \"commit\": {\"sha\": \"h1\", \"commit\": {\"tree\": {\"sha\": \"t1\"}}}}"
+      },
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"Not Found\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"r1\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"r2\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"b1\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"b2\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"t2\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"c2\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"ref\": \"refs/heads/state\", \"object\": {\"sha\": \"c2\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commits": [
+          "c2"
+        ]
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/a?ref=state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/b?ref=state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/c?ref=state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/branches/state",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/a?ref=h1",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/b?ref=h1",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/c?ref=h1",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/blobs",
+          "body": {
+            "content": "MQ==",
+            "encoding": "base64"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/blobs",
+          "body": {
+            "content": "Mg==",
+            "encoding": "base64"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/trees",
+          "body": {
+            "base_tree": "t1",
+            "tree": [
+              {
+                "path": "a",
+                "mode": "100644",
+                "type": "blob",
+                "sha": "b1"
+              },
+              {
+                "path": "b",
+                "mode": "100644",
+                "type": "blob",
+                "sha": "b2"
+              },
+              {
+                "path": "c",
+                "mode": "100644",
+                "type": "blob",
+                "sha": null
+              }
+            ]
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/commits",
+          "body": {
+            "message": "Sync",
+            "tree": "t2",
+            "parents": [
+              "h1"
+            ]
+          }
+        },
+        {
+          "method": "PATCH",
+          "url": "https://api.github.com/repos/acme/app/git/refs/heads/state",
+          "body": {
+            "sha": "c2",
+            "force": false
+          }
+        }
+      ]
+    }
+  }
+}
