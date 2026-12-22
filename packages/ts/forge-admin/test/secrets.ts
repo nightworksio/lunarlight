@@ -1,6 +1,6 @@
 // The calls of CI secrets, and of variables counted and dated.
 
-import { base64, fromBase64 } from '../../bytes/src/index.ts';
+import { base64, fromBase64 } from '../../encoding/src/index.ts';
 import type { Flow, Repository, Variable } from '../../forge/src/index.ts';
 import type { Calls } from '../../forge/test/calls.ts';
 import { counted, dated } from '../../forge/test/extra/core.ts';

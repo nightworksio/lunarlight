@@ -7,7 +7,7 @@
 // takes the value itself; and GitLab, which keeps no secrets apart from its variables, keeps one
 // as a masked variable.
 
-import { base64, fromBase64 } from '@nightworksio/lunarlight-bytes';
+import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 import {
     Acting,
     type Flow,
