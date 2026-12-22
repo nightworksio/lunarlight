@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-keeps-its-empty-lines-before-another-line-end",
+  "input": {
+    "text": "\r  <: |\n",
+    "path": [
+      "<"
+    ],
+    "value": "x\n\n"
+  },
+  "expect": {
+    "ok": "\r  <: |+\n    x\n\n"
+  }
+}

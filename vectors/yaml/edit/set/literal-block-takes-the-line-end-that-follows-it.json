@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-takes-the-line-end-that-follows-it",
+  "input": {
+    "text": "\r  <: |\n",
+    "path": [
+      "<"
+    ],
+    "value": "\n x\ty\n\nz\nw\n\n"
+  },
+  "expect": {
+    "ok": "\r  <: |2+\n\n     x\ty\n\n    z\n    w\n\n"
+  }
+}
