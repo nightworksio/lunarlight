@@ -7,7 +7,7 @@ use lunarlight_codegen::{Casing, Generator, Language, Opened, Place, Quote, Styl
 
 use crate::contract::Contract;
 use crate::error::{Error, Kind};
-use crate::operation::{Form, Operation, Piece, Refusal, pieces};
+use crate::operation::{Form, Held, Operation, Piece, Refusal, pieces};
 
 mod php;
 mod python;
@@ -361,6 +361,32 @@ impl<'c> Call<'c> {
         self.single()
             .filter(|single| single.form == Form::Events)
             .and_then(|single| single.answer.as_ref())
+    }
+
+    /// Where a client holds the file it answers with, where it answers
+    /// with one.
+    fn file(&self) -> Option<Held> {
+        match self.single()?.form {
+            Form::File(held) => Some(held),
+            Form::Json | Form::Events => None,
+        }
+    }
+
+    /// Whether a client hands its answer over unread: a stream of events,
+    /// or a file it streams.
+    fn streamed(&self) -> bool {
+        self.events().is_some() || self.file() == Some(Held::Stream)
+    }
+
+    /// The media type it accepts in its answer.
+    fn accept(&self) -> &'static str {
+        if self.events().is_some() {
+            "text/event-stream"
+        } else if self.file().is_some() {
+            "*/*"
+        } else {
+            "application/json"
+        }
     }
 
     /// Whether it answers with a body on any status.

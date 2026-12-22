@@ -35,19 +35,23 @@ fn each_client_hands_a_stream_of_events_over_unread_with_the_type_of_each_one() 
     );
     assert!(rust.contains("Err(answer_) => Err(refused_(answer_, &[Refusal::NotFollowed])),"));
     assert_eq!(rust.matches("impl<T: Transport> Client<T> {").count(), 1);
+    assert!(
+        rust.contains("fn header_(headers: &[(String, String)], name: &str) -> Option<String> {")
+    );
 
     let typescript = streaming_text(Language::TypeScript, "client.ts");
     assert!(typescript.contains("async followNotes(): Promise<Events<_types.Note>> {"));
     assert!(typescript.contains(r#"headers: { accept: "text/event-stream" },"#));
     assert!(typescript.contains(r#"return _events<_types.Note>(_answer, "Note");"#));
     assert!(typescript.contains("export interface Events<E> {"));
+    assert!(typescript.contains("function _fileName(headers: Headers): string | undefined {"));
 
     let php = streaming_text(Language::Php, "Client.php");
     assert!(php.contains("@return Events<\\Contract\\Types\\Note>"));
     assert!(php.contains("public function followNotes(): Events"));
     assert!(php.contains("[$_status, $_headers, $_body] = $this->transport->open('GET', $_target, ['accept' => 'text/event-stream'], null);"));
     assert!(php.contains(r"$_read = Json::read('\\Contract\\Types\\Note', $_data);"));
-    for path in ["Events.php", "Opened.php", "Streams.php"] {
+    for path in ["Events.php", "Headers.php", "Opened.php", "Streams.php"] {
         assert!(!streaming_text(Language::Php, path).is_empty(), "{path}");
     }
 
@@ -55,6 +59,7 @@ fn each_client_hands_a_stream_of_events_over_unread_with_the_type_of_each_one() 
     assert!(python.contains("def follow_notes(self) -> Events[_types.Note]:"));
     assert!(python.contains("return _events(self._transport, \"GET\", \"/notes/events\", None, _types.Note, refused=(Refusal.NOT_FOLLOWED,))"));
     assert!(python.contains("class Events[E]:"));
+    assert!(python.contains("def _header(headers: dict[str, str], name: str) -> str | None:"));
     let package = streaming_text(Language::Python, "__init__.py");
     assert!(package.contains("from .client import Events as Events\nfrom .client import Opened as Opened\nfrom .client import Refusal as Refusal\nfrom .client import Streams as Streams\n"));
 }
@@ -70,10 +75,109 @@ fn a_client_of_no_stream_writes_none_of_its_parts() {
         let text = text(&files, path);
         assert!(!text.contains("Streams"), "{}", language.name());
         assert!(!text.contains("Opened"), "{}", language.name());
+        assert!(!text.contains("Download"), "{}", language.name());
     }
     assert!(
         written(Language::Php)
             .iter()
             .all(|file| file.path != "Streams.php")
     );
+}
+
+/// The contract of notes, an operation that answers a file in memory, and
+/// one that streams it.
+fn filing() -> Contract {
+    [
+        Operation::get("export note", "/notes/{id}/export").answers_file(200, Held::Memory),
+        Operation::get("download note", "/notes/{id}/download").answers_file(200, Held::Stream),
+    ]
+    .into_iter()
+    .try_fold(notes(), Contract::with)
+    .unwrap()
+}
+
+#[test]
+fn each_client_answers_a_file_in_memory_or_hands_it_over_unread() {
+    let written = |language: Language| Client::new(language).files(&filing()).unwrap();
+    for language in [Language::Rust, Language::TypeScript, Language::Php] {
+        let wrong = unread(language, &written(language));
+        assert_eq!(wrong, Vec::<String>::new(), "{}", language.name());
+    }
+    let files = written(Language::Rust);
+    let rust = text(&files, "client.rs");
+    assert!(rust.contains(
+        "pub async fn export_note(&self, id: &str) -> Result<Download, Error<T::Error>> {"
+    ));
+    assert!(rust.contains("pub async fn download_note(&self, id: &str) -> Result<Opened<T::Stream>, Error<T::Error>> {"));
+    assert!(rust.contains("accept: \"*/*\","));
+    assert!(rust.contains("accept: \"application/json\","));
+    assert!(rust.contains("Ok(opened) => Ok(opened),"));
+    assert!(rust.contains("bytes: answer_.body,"));
+    assert!(rust.contains("pub struct Download {"));
+    assert!(rust.contains("fn file_name_(headers: &[(String, String)]) -> Option<String> {"));
+    assert!(!rust.contains("pub struct Events"));
+
+    let files = written(Language::TypeScript);
+    let typescript = text(&files, "client.ts");
+    assert!(typescript.contains("async exportNote(id: string): Promise<Download> {"));
+    assert!(typescript.contains("return await _download(_answer);"));
+    assert!(typescript.contains("async downloadNote(id: string): Promise<Opened> {"));
+    assert!(typescript.contains("return _opened(_answer);"));
+    assert!(typescript.contains(r#"headers: { accept: "*/*" },"#));
+    assert!(typescript.contains("function _fileName(headers: Headers): string | undefined {"));
+    assert!(!typescript.contains("export interface Events"));
+
+    let files = written(Language::Php);
+    let php = text(&files, "Client.php");
+    assert!(php.contains("public function exportNote(string $id): Download"));
+    assert!(php.contains("[$_status, $_answer, $_headers] = $this->transport->send('GET', $_target, ['accept' => '*/*'], null);"));
+    assert!(php.contains("return new Opened($_status, $_headers, $_body);"));
+    let paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
+    for path in ["Download.php", "Headers.php", "Opened.php", "Streams.php"] {
+        assert!(paths.contains(&path), "{path}");
+    }
+    assert!(!paths.contains(&"Events.php"));
+
+    let files = written(Language::Python);
+    let python = text(&files, "client.py");
+    assert!(python.contains("def export_note(self, id: str) -> Download:"));
+    assert!(python.contains(
+        r#"return _download(self._transport, "GET", "/notes/" + _segment(id) + "/export", None, None)"#
+    ));
+    assert!(python.contains("def download_note(self, id: str) -> Opened:"));
+    assert!(python.contains(
+        r#"return _open(self._transport, "GET", "/notes/" + _segment(id) + "/download", None, None)"#
+    ));
+    assert!(text(&files, "__init__.py").contains(
+        "from .client import Download as Download\nfrom .client import Opened as Opened\nfrom .client import Streams as Streams\n"
+    ));
+}
+
+#[test]
+fn a_client_of_a_file_in_memory_alone_writes_the_file_and_how_its_name_is_read() {
+    let contract = Contract::new()
+        .with(Operation::get("export note", "/notes/{id}/export").answers_file(200, Held::Memory))
+        .unwrap();
+    let written = |language: Language| Client::new(language).files(&contract).unwrap();
+    let files = written(Language::Rust);
+    let rust = text(&files, "client.rs");
+    assert!(rust.contains("pub struct Download {"));
+    assert!(
+        rust.contains("fn header_(headers: &[(String, String)], name: &str) -> Option<String> {")
+    );
+
+    let files = written(Language::TypeScript);
+    let typescript = text(&files, "client.ts");
+    assert!(typescript.contains("export interface Download {"));
+    assert!(typescript.contains("function _fileName(headers: Headers): string | undefined {"));
+
+    let files = written(Language::Python);
+    let python = text(&files, "client.py");
+    assert!(python.contains("class Download:"));
+    assert!(python.contains("def _header(headers: dict[str, str], name: str) -> str | None:"));
+
+    let files = written(Language::Php);
+    let paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
+    assert!(paths.contains(&"Download.php"));
+    assert!(paths.contains(&"Headers.php"));
 }

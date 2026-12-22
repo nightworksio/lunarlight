@@ -66,6 +66,14 @@ its model. It holds to these rules:
   the stream over unread through a transport that streams, typed by its
   events, and `diff` holds a body answered in another form to break a
   client.
+- An operation may answer with a file, as its one success, held in
+  memory or streamed as the contract chooses. OpenAPI writes it as
+  `application/octet-stream`, with `x-streamed` where a client streams
+  it. A client answers one in memory with its bytes, name and content
+  type, and hands a streamed one over as a stream of events is. `diff`
+  holds a file held otherwise to break a client.
+- Each request says the media type it accepts, and each answer a
+  transport hands back holds its headers.
 - Two names whose words, each in lower case, join to one text are one
   name, as camel case and PHP's methods read them.
 - A route's parameters keep one set of names across its operations, as
@@ -74,7 +82,8 @@ its model. It holds to these rules:
   with `204` or `205`, which carry none.
 
 The contract is written as an OpenAPI 3.1 document of paths, JSON bodies,
-each status of success (`text/event-stream` for a stream of events),
+each status of success (`text/event-stream` for a stream of events,
+`application/octet-stream` for a file),
 each status of a problem an operation names with its codes, an RFC 9457
 problem as every other answer, the credential as its one scheme of
 security, and the types as its components.

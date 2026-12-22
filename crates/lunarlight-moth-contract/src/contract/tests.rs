@@ -1,4 +1,5 @@
 use super::*;
+use crate::operation::Held;
 use crate::testing::{NewNote, Note, Notes, Shape, notes};
 use crate::typed::{Described, Typed};
 
@@ -510,4 +511,20 @@ fn a_refusal_of_no_error_s_status_no_word_or_a_code_described_otherwise_is_refus
         taken.operations().last().map(|it| it.refusals().len()),
         Some(3)
     );
+}
+
+#[test]
+fn a_file_answered_with_a_status_or_to_a_method_of_no_body_is_refused() {
+    let file = |method: Method, status: u16| {
+        Operation::new(method, "export", "/export").answers_file(status, Held::Memory)
+    };
+    assert_eq!(
+        refused(file(Method::Get, 204)),
+        (Kind::Body, "export".to_owned())
+    );
+    assert_eq!(
+        refused(file(Method::Head, 200)),
+        (Kind::Body, "export".to_owned())
+    );
+    assert!(notes().with(file(Method::Get, 200)).is_ok());
 }

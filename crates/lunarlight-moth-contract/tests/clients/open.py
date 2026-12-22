@@ -39,7 +39,8 @@ class Fake:
 
     def send(self, method, target, headers, body):
         self.sent.append(body)
-        return self.answers.pop(0)
+        status, answer = self.answers.pop(0)
+        return status, answer, {}
 
 
 fake = Fake(

@@ -229,7 +229,7 @@ impl Contract {
         if (unread && operation.body.is_some())
             || successes
                 .iter()
-                .any(|success| unanswered(success.status) && success.answer.is_some())
+                .any(|success| unanswered(success.status) && success.carries())
         {
             return Err(Error::new(Kind::Body, name));
         }

@@ -127,6 +127,28 @@ pub enum Form {
     /// which a client hands over unread to the code that reads it: how
     /// heartbeats and resuming are read is the caller's own.
     Events,
+    /// A file of any content type, of no type of the contract's, which a
+    /// client holds as [`Held`] says.
+    File(Held),
+}
+
+/// Where a client holds a file an operation answers with, as the contract
+/// chooses.
+///
+/// ```
+/// use lunarlight_moth_contract::{Form, Held, Operation};
+///
+/// let export = Operation::get("export note", "/notes/{id}/export").answers_file(200, Held::Memory);
+/// assert_eq!(export.successes()[0].form(), Form::File(Held::Memory));
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Held {
+    /// In memory: the client answers its bytes, with its name and its
+    /// content type.
+    Memory,
+    /// Unread: the client hands the stream over, as it hands a stream of
+    /// events, with its name and its content type.
+    Stream,
 }
 
 /// What an operation answers with on one status of success: a body of a
@@ -156,6 +178,11 @@ impl Success {
     #[must_use]
     pub const fn form(&self) -> Form {
         self.form
+    }
+
+    /// Whether it answers with a body: one of a type, or a file.
+    pub(crate) const fn carries(&self) -> bool {
+        self.answer.is_some() || matches!(self.form, Form::File(_))
     }
 }
 
@@ -454,7 +481,7 @@ impl Operation {
     /// The operation, answering `status` with a stream of server-sent
     /// events, each one's data JSON of `T`. A stream is its operation's one
     /// success: it takes the place of every other, and one told after it
-    /// takes its place.
+    /// takes its place, as a file's does.
     #[must_use]
     pub fn streams<T: Typed + ?Sized>(self, status: u16) -> Self {
         self.streams_with(status, &Described::of::<T>())
@@ -469,6 +496,14 @@ impl Operation {
         self.succeeds_as(status, Some(described.name.clone()), Form::Events)
     }
 
+    /// The operation, answering `status` with a file, which each client
+    /// holds as `held` says. A file is its operation's one success, as a
+    /// stream of events is.
+    #[must_use]
+    pub fn answers_file(self, status: u16, held: Held) -> Self {
+        self.succeeds_as(status, None, Form::File(held))
+    }
+
     /// The operation, answering `status` with `answer` as JSON, beside the
     /// other statuses it was told and in place of the one it had untold.
     pub(crate) fn succeeds(self, status: u16, answer: Option<String>) -> Self {
@@ -477,10 +512,10 @@ impl Operation {
 
     /// The operation, answering `status` with `answer` in `form`, beside
     /// the other statuses it was told and in place of the one it had
-    /// untold; a stream of events alone.
+    /// untold; a stream of events or a file alone.
     pub(crate) fn succeeds_as(mut self, status: u16, answer: Option<String>, form: Form) -> Self {
-        let streamed = |success: &Success| success.form == Form::Events;
-        if self.untold || form == Form::Events || self.successes.iter().any(streamed) {
+        let alone = |success: &Success| success.form != Form::Json;
+        if self.untold || form != Form::Json || self.successes.iter().any(alone) {
             self.successes.clear();
             self.untold = false;
         }

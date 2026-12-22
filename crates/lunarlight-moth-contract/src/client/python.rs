@@ -6,7 +6,7 @@ use lunarlight_codegen::{Casing, Language, Place, Writer};
 
 use super::{Call, HEADER, Piece, Source, literal, named};
 use crate::carrier::Carrier;
-use crate::operation::Refusal;
+use crate::operation::{Held, Refusal};
 
 /// What `client.py` holds before its operations: its imports, the
 /// transport, the error and the client's constructor.
@@ -27,8 +27,9 @@ class Transport(_typing.Protocol):
 
     def send(
         self, method: str, target: str, headers: dict[str, str], body: bytes | None
-    ) -> tuple[int, bytes]:
-        """Sends a request to the service, and answers its status and its body.
+    ) -> tuple[int, bytes, dict[str, str]]:
+        """Sends a request to the service, and answers its status, its body,
+        and its headers, each by its name in lower case.
 
         The method is in upper case, the target is the path and the query,
         which the transport joins to the service's address, and the body is
@@ -99,9 +100,9 @@ const GUARDED: &str = r#"    def __init__(self, transport: Transport, credential
 /// contract's client writes otherwise.
 const CONSTRUCTOR: &str = "    def __init__(self, transport: Transport)";
 
-/// What a client of an operation that streams its answer writes, after
-/// its client: the transport that streams one, the answer it hands over
-/// unread, and a stream of events.
+/// What a client of an operation that hands its answer over unread
+/// writes, after its client: the transport that streams one, and the
+/// answer.
 const STREAMED: &str = r#"@_typing.runtime_checkable
 class Streams(Transport, _typing.Protocol):
     """A transport that also hands over the body of an answer unread, for an
@@ -129,8 +130,43 @@ class Opened:
     body: object
     """Its body, as the transport streams it."""
 
+    @property
+    def content_type(self) -> str | None:
+        """Its content type, where the answer says it."""
+        return _header(self.headers, "content-type")
 
-class Events[E]:
+    @property
+    def file_name(self) -> str | None:
+        """The name of the file its body is, as its `content-disposition`
+        gives it, where it does."""
+        return _file_name(self.headers)
+
+
+def _open(
+    transport: Transport,
+    method: str,
+    target: str,
+    body: object,
+    hint: object,
+    credentialed: dict[str, str] | None = None,
+    refused: tuple[_enum.Enum, ...] = (),
+    accept: str = "*/*",
+) -> _typing.Any:
+    """Sends a request that asks for `accept`, and answers its answer, its
+    body unread; an error of its status, or of one of `refused` where its
+    problem says so, where it is not a success. `hint` is the type of
+    nothing it reads."""
+    if not isinstance(transport, Streams):
+        raise TypeError("the transport does not stream an answer")
+    headers, sent = _headed(accept, body, credentialed)
+    status, answered, stream = transport.open(method, target, headers, sent)
+    if not 200 <= status <= 299:
+        raise _failed(status, stream if isinstance(stream, bytes) else b"", refused)
+    return Opened(status, answered, stream)"#;
+
+/// What a client of an operation that answers with a stream of events
+/// writes, after its client.
+const EVENTS: &str = r#"class Events[E]:
     """A stream of server-sent events, each one's data JSON of `E`, handed
     over unread: how heartbeats and resuming are read is the caller's own."""
 
@@ -158,16 +194,70 @@ def _events(
     refused: tuple[_enum.Enum, ...] = (),
 ) -> _typing.Any:
     """Sends a request whose answer is a stream of events, each one's data
-    of `hint`, and answers the stream unread; an error of its status, or of
-    one of `refused` where its problem says so, where it is not a
-    success."""
-    if not isinstance(transport, Streams):
-        raise TypeError("the transport does not stream an answer")
-    headers, sent = _headed("text/event-stream", body, credentialed)
-    status, answered, stream = transport.open(method, target, headers, sent)
-    if not 200 <= status <= 299:
-        raise _failed(status, stream if isinstance(stream, bytes) else b"", refused)
-    return Events(Opened(status, answered, stream), hint)"#;
+    of `hint`, and answers the stream unread, as `_open` does."""
+    opened = _open(
+        transport, method, target, body, hint, credentialed, refused, "text/event-stream"
+    )
+    return Events(opened, hint)"#;
+
+/// What a client of an operation that answers with a file in memory
+/// writes, after its client.
+const DOWNLOAD: &str = r#"@_dataclasses.dataclass(frozen=True)
+class Download:
+    """A file the service answered with, held in memory."""
+
+    name: str | None
+    """Its name, as its `content-disposition` gives it, where it does."""
+    content_type: str | None
+    """Its content type, where the answer says it."""
+    bytes: bytes
+    """Its bytes."""
+
+
+def _download(
+    transport: Transport,
+    method: str,
+    target: str,
+    body: object,
+    hint: object,
+    credentialed: dict[str, str] | None = None,
+    refused: tuple[_enum.Enum, ...] = (),
+) -> _typing.Any:
+    """Sends a request whose answer is a file, and answers the file, read
+    whole. `hint` is the type of nothing it reads."""
+    _, answer, answered = _sent(
+        transport, method, target, body, credentialed, refused, "*/*"
+    )
+    return Download(_file_name(answered), _header(answered, "content-type"), answer)"#;
+
+/// What a client of an operation that answers with a file, or hands its
+/// answer over unread, writes, after its client: how it reads a header
+/// and the name of a file.
+const HEADERS: &str = r#"def _header(headers: dict[str, str], name: str) -> str | None:
+    """The value of the header `name` among `headers`, where one is there."""
+    return next((value for key, value in headers.items() if key.lower() == name), None)
+
+
+def _file_name(headers: dict[str, str]) -> str | None:
+    """The name of a file, as the header `content-disposition` among
+    `headers` gives it: `filename*`, in UTF-8 and escaped as RFC 8187
+    writes it, before `filename`."""
+    disposition = _header(headers, "content-disposition")
+    if disposition is None:
+        return None
+    parameters: dict[str, str] = {}
+    for part in disposition.split(";"):
+        name, equals, value = part.partition("=")
+        if equals:
+            parameters.setdefault(name.strip().lower(), value.strip())
+    charset, quotes, escaped = parameters.get("filename*", "").partition("''")
+    if quotes and charset.lower() == "utf-8":
+        try:
+            return _parse.unquote(escaped, errors="strict")
+        except UnicodeDecodeError:
+            pass
+    plain = parameters.get("filename")
+    return None if plain is None else plain.strip('"')"#;
 
 /// The member of `Refusal` of the code `code`, in upper case as Python
 /// names a constant.
@@ -263,16 +353,18 @@ def _sent(
     body: object,
     credentialed: dict[str, str] | None,
     refused: tuple[_enum.Enum, ...],
-) -> tuple[int, bytes]:
-    """Sends a request, of `body` as JSON where it is not None, and with the
-    header of a credential where it is `credentialed`, and answers the
-    status and the body of its answer, which is a success; an error of one
-    of `refused` where its problem says so."""
-    headers, sent = _headed("application/json", body, credentialed)
-    status, answer = transport.send(method, target, headers, sent)
+    accept: str = "application/json",
+) -> tuple[int, bytes, dict[str, str]]:
+    """Sends a request that asks for `accept`, of `body` as JSON where it is
+    not None, and with the header of a credential where it is
+    `credentialed`, and answers the status, the body and the headers of its
+    answer, which is a success; an error of one of `refused` where its
+    problem says so."""
+    headers, sent = _headed(accept, body, credentialed)
+    status, answer, answered = transport.send(method, target, headers, sent)
     if not 200 <= status <= 299:
         raise _failed(status, answer, refused)
-    return status, answer
+    return status, answer, answered
 
 def _answered(status: int, answer: bytes, hint: object) -> _typing.Any:
     """`answer` read as JSON of `hint`, or None where `hint` is None."""
@@ -309,7 +401,7 @@ def _call(
 ) -> _typing.Any:
     """Sends a request and answers the body of its answer, of any status of
     success, read as JSON of `hint`."""
-    status, answer = _sent(transport, method, target, body, credentialed, refused)
+    status, answer, _ = _sent(transport, method, target, body, credentialed, refused)
     return _answered(status, answer, hint)
 
 def _calls(
@@ -323,7 +415,7 @@ def _calls(
 ) -> _typing.Any:
     """Sends a request and answers the status of its answer and its body,
     read as JSON of the type `hints` gives the status, which names it."""
-    status, answer = _sent(transport, method, target, body, credentialed, refused)
+    status, answer, _ = _sent(transport, method, target, body, credentialed, refused)
     if status not in hints:
         raise _failed(status, answer, refused)
     return status, _answered(status, answer, hints[status])
@@ -483,10 +575,16 @@ pub(super) fn files(
     let mut package = Writer::new(Language::Python);
     package.comment(HEADER);
     package.blank();
-    let streamed = calls.iter().any(|call| call.events().is_some());
+    let streamed = calls.iter().any(Call::streamed);
     let mut exported = vec!["Client", "ClientError"];
+    if calls.iter().any(|call| call.file() == Some(Held::Memory)) {
+        exported.push("Download");
+    }
+    if calls.iter().any(|call| call.events().is_some()) {
+        exported.push("Events");
+    }
     if streamed {
-        exported.extend(["Events", "Opened"]);
+        exported.push("Opened");
     }
     if !refused.is_empty() {
         exported.push("Refusal");
@@ -514,8 +612,24 @@ pub(super) fn files(
         client.blank();
         client.blank();
     }
+    let mut written = Vec::new();
+    if calls.iter().any(Call::streamed) {
+        written.push(STREAMED);
+    }
     if calls.iter().any(|call| call.events().is_some()) {
-        client.line(STREAMED);
+        written.push(EVENTS);
+    }
+    if calls.iter().any(|call| call.file() == Some(Held::Memory)) {
+        written.push(DOWNLOAD);
+    }
+    if calls
+        .iter()
+        .any(|call| call.file().is_some() || call.streamed())
+    {
+        written.push(HEADERS);
+    }
+    for text in written {
+        client.line(text);
         client.blank();
         client.blank();
     }
@@ -576,6 +690,11 @@ fn answer_and_hint(call: &Call<'_>) -> (String, String) {
     if let Some((_, event)) = call.events() {
         return (format!("Events[_types.{event}]"), format!("_types.{event}"));
     }
+    match call.file() {
+        Some(Held::Memory) => return ("Download".to_owned(), "None".to_owned()),
+        Some(Held::Stream) => return ("Opened".to_owned(), "None".to_owned()),
+        None => {}
+    }
     if let Some(single) = call.single() {
         let typed = typed(single.answer.as_ref());
         return (typed.clone(), typed);
@@ -599,8 +718,10 @@ fn answer_and_hint(call: &Call<'_>) -> (String, String) {
     (each.join(" | "), format!("{{{}}}", hints.join(", ")))
 }
 
-/// Writes the method of `call`.
-fn operation(writer: &mut Writer, call: &Call<'_>) {
+/// The parameters of the method of `call`: the path's, and after `*`,
+/// which has each of the rest given by its name, the query's that are
+/// required, the body, and the query's that may be left out.
+fn parameters(call: &Call<'_>) -> Vec<String> {
     let operation = call.operation;
     let mut parameters: Vec<String> = vec![RECEIVER.to_owned()];
     parameters.extend(
@@ -630,6 +751,13 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
             .iter()
             .map(|name| typed(name, " | None = None")),
     );
+    parameters
+}
+
+/// Writes the method of `call`.
+fn operation(writer: &mut Writer, call: &Call<'_>) {
+    let operation = call.operation;
+    let parameters = parameters(call);
     let (answer, hint) = answer_and_hint(call);
     let name = named(
         Language::Python,
@@ -666,12 +794,17 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
     };
     let function = if call.events().is_some() {
         "_events"
+    } else if call.file() == Some(Held::Stream) {
+        "_open"
+    } else if call.file() == Some(Held::Memory) {
+        "_download"
     } else if call.single().is_some() {
         "_call"
     } else {
         "_calls"
     };
-    let answered = call.single().is_none_or(|single| single.answer.is_some());
+    let answered =
+        call.file().is_some() || call.single().is_none_or(|single| single.answer.is_some());
     let credentialed = if call.guarded {
         ", self._credentialed()"
     } else {
