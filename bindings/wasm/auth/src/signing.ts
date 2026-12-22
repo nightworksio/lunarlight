@@ -3,8 +3,4 @@
 // JWT and JWK make and check a signed JWT, such as an OpenID Connect id token under RS256, and
 // publish the key it is checked with.
 
-export {
-    publicOf,
-    sign,
-    verify,
-} from "@nightworksio/lunarlight-crypto-rustcrypto";
+export { publicOf, sign, verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
