@@ -11,7 +11,12 @@
 //! - the diagram of [`Spec::diagram`] names, on the line of each layer,
 //!   every crate the table places in it and no other, an adapter in the
 //!   `(+ …)` after its component, and a name such as `store-<backend>`
-//!   standing for every crate of its layer that starts so and is not named;
+//!   standing for every crate of its layer that starts so and is not named.
+//!   A mark such as `.1` gives the names after it that rank within the
+//!   layer, up to the next mark or the next layer's line, the names before
+//!   any mark are of rank 0, and each crate is named at the rank the table
+//!   gives it, a name such as `store-<backend>` standing for the crates of
+//!   the rank it is written at;
 //! - each `## ` heading of a layer's files starts with the layer's word
 //!   and names crates of that layer alone, every core crate of the layer in
 //!   one of them across its files, and an adapter only beside the crate it adapts. A heading
@@ -108,6 +113,8 @@ struct Crate {
     short: &'static str,
     /// Which of the parts it is on.
     part: usize,
+    /// Its rank within its layer.
+    rank: u8,
     /// Its role.
     role: Role,
     /// The words of the languages it has a package in, in their order.
@@ -176,6 +183,7 @@ pub fn findings<L: PartialEq>(
                 name: row.name,
                 short,
                 part,
+                rank: row.rank,
                 role: row.role,
                 packages: spec
                     .languages
@@ -306,6 +314,22 @@ fn listed(text: &str) -> Vec<&str> {
         .collect()
 }
 
+/// A name of the diagram: the number of its line, the name, and the rank
+/// it is written at.
+type Named<'t> = (usize, &'t str, u8);
+
+/// The rank a mark of the diagram gives the names after it: 1 for `.1`. A
+/// mark is a `.` and digits alone that make a rank; anything else is a
+/// name.
+fn mark(name: &str) -> Option<u8> {
+    let digits = name.strip_prefix('.')?;
+    if digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        digits.parse().ok()
+    } else {
+        None
+    }
+}
+
 /// Every way the diagram, the first fenced block of `lines`, differs from
 /// the table.
 fn diagram(known: &Known, file: &str, lines: &[(usize, &str)], heading: &str) -> Vec<String> {
@@ -322,8 +346,9 @@ fn diagram(known: &Known, file: &str, lines: &[(usize, &str)], heading: &str) ->
         )];
     }
     let mut found = Vec::new();
-    let mut named: Vec<Vec<(usize, &str)>> = vec![Vec::new(); known.labels.len()];
+    let mut named: Vec<Vec<Named>> = vec![Vec::new(); known.labels.len()];
     let mut current = None;
+    let mut rank = 0;
     for &&(number, line) in &block {
         let rest = if line.starts_with(char::is_whitespace) {
             Some(line)
@@ -332,6 +357,8 @@ fn diagram(known: &Known, file: &str, lines: &[(usize, &str)], heading: &str) ->
                 line.strip_prefix(label)
                     .is_some_and(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
             });
+            // A layer's line starts at the lowest rank again.
+            rank = 0;
             current.and_then(|at| line.get(known.labels.get(at)?.len()..))
         };
         let (Some(rest), Some(part)) = (rest, current.and_then(|at| named.get_mut(at))) else {
@@ -340,7 +367,12 @@ fn diagram(known: &Known, file: &str, lines: &[(usize, &str)], heading: &str) ->
             ));
             continue;
         };
-        part.extend(listed(rest).into_iter().map(|name| (number, name)));
+        for name in listed(rest) {
+            match mark(name) {
+                Some(marked) => rank = marked,
+                None => part.push((number, name, rank)),
+            }
+        }
     }
     for (at, names) in named.iter().enumerate() {
         found.extend(part_named(known, file, at, names));
@@ -349,8 +381,8 @@ fn diagram(known: &Known, file: &str, lines: &[(usize, &str)], heading: &str) ->
 }
 
 /// Every way the names of one part of the diagram differ from the crates the
-/// table places on it.
-fn part_named(known: &Known, file: &str, part: usize, names: &[(usize, &str)]) -> Vec<String> {
+/// table places on it, each at its rank.
+fn part_named(known: &Known, file: &str, part: usize, names: &[Named]) -> Vec<String> {
     let label = known.labels.get(part).copied().unwrap_or_default();
     let placed: Vec<&Crate> = known
         .crates
@@ -358,19 +390,29 @@ fn part_named(known: &Known, file: &str, part: usize, names: &[(usize, &str)]) -
         .filter(|placed| placed.part == part)
         .collect();
     let mut found = Vec::new();
-    for (index, &(number, name)) in names.iter().enumerate() {
-        if names.iter().take(index).any(|(_, before)| *before == name) {
+    for (index, &(number, name, rank)) in names.iter().enumerate() {
+        if names
+            .iter()
+            .take(index)
+            .any(|(_, before, _)| *before == name)
+        {
             found.push(format!("{file}:{number}: the diagram names `{name}` twice"));
         } else if !name.contains('<') {
-            if !placed.iter().any(|placed| placed.short == name) {
-                found.push(format!(
+            match placed.iter().find(|placed| placed.short == name) {
+                None => found.push(format!(
                     "{file}:{number}: the diagram names `{name}` in {label}, where the table places no such crate"
-                ));
+                )),
+                Some(there) if there.rank != rank => found.push(format!(
+                    "{file}:{number}: the diagram names `{name}` at rank {rank} of {label}, where the table places it at rank {}",
+                    there.rank
+                )),
+                Some(_) => {}
             }
         } else if let Some(stem) = stem(name) {
             if !placed.iter().any(|placed| {
                 placed.short.starts_with(stem)
-                    && !names.iter().any(|(_, other)| *other == placed.short)
+                    && placed.rank == rank
+                    && !names.iter().any(|(_, other, _)| *other == placed.short)
             }) {
                 found.push(format!(
                     "{file}:{number}: the diagram's `{name}` stands for no crate of {label} the line leaves out"
@@ -383,8 +425,10 @@ fn part_named(known: &Known, file: &str, part: usize, names: &[(usize, &str)]) -
         }
     }
     for placed in placed {
-        let covered = names.iter().any(|(_, name)| {
-            *name == placed.short || stem(name).is_some_and(|stem| placed.short.starts_with(stem))
+        let covered = names.iter().any(|&(_, name, rank)| {
+            name == placed.short
+                || (placed.rank == rank
+                    && stem(name).is_some_and(|stem| placed.short.starts_with(stem)))
         });
         if !covered {
             found.push(format!(
