@@ -607,11 +607,6 @@ function jobsOf(forge: Forge, body: string): readonly Job[] {
     return items(listed).map((node) => Job.read(forge, members(node)));
 }
 
-/** `jobs`, those that failed alone where `failed`. */
-function kept(jobs: readonly Job[], failed: boolean): readonly Job[] {
-    return failed ? jobs.filter((job) => job.state() === 'failed') : jobs;
-}
-
 /**
  * The listing of the jobs of the run `run` that `query` asks for, in the order the forge lists
  * them: Forgejo's read whole in one answer, which it does not page.
@@ -628,6 +623,9 @@ export function jobs(
     const forge = asked.forge();
     const size = String(pageSize(asked.api()));
     const [failed, retried] = query.asked();
+    // The jobs of a page that failed alone, where the query asks for those.
+    const kept = (all: readonly Job[]): readonly Job[] =>
+        failed ? all.filter((job) => job.state() === 'failed') : all;
     const api = asked.api();
     if (forge === 'forgejo') {
         if (retried) {
@@ -635,7 +633,7 @@ export function jobs(
         }
         const whole = (on: Forge, body: string): readonly [readonly Job[], number, 'last'] => {
             const all = jobsOf(on, body);
-            return [kept(all, failed), all.length, 'last'];
+            return [kept(all), all.length, 'last'];
         };
         return new Listing(api, `${asked.url()}/actions/runs/${named}/jobs`, whole);
     }
@@ -651,7 +649,7 @@ export function jobs(
     }
     const page = (on: Forge, body: string): readonly [readonly Job[], number] => {
         const all = jobsOf(on, body);
-        return [kept(all, failed), all.length];
+        return [kept(all), all.length];
     };
     return new Listing(api, asked.url() + tail, page);
 }
