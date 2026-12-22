@@ -27,7 +27,9 @@ pub enum Kind {
     /// operation of that route does, which `OpenAPI` takes as two paths
     /// that cannot be told apart.
     Parameter,
-    /// Two types of one name have two schemas.
+    /// Two types of one name have two schemas, or two problems an operation
+    /// refuses with are of one code and two statuses, or of two codes a
+    /// client writes alike.
     Conflict,
     /// A `$ref` names something but a type of the contract,
     /// `#/$defs/Name`.
@@ -106,7 +108,7 @@ impl fmt::Display for Kind {
             Self::Template => "the template is not a path template",
             Self::Status => "the status is not a success",
             Self::Parameter => "the parameter is named as another is, or as its route's is not",
-            Self::Conflict => "two types of one name have two schemas",
+            Self::Conflict => "two of one name, types or refusals, are described otherwise",
             Self::Reference => "the reference names no type of the contract",
             Self::Schema => "the schema is not one that reads as types",
             Self::Shape => "the type of a body or an answer is not an object",

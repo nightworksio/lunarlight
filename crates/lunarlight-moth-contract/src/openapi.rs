@@ -13,7 +13,8 @@
 //!   its `parameters`, those of its path and of its query, each a string,
 //!   its `requestBody` of `application/json`, and its `responses`: each
 //!   status it answers on success, with a body of `application/json` or
-//!   none, and `default`, an RFC 9457 problem of
+//!   none, each status of a problem it names, whose member `code` is one
+//!   of theirs, and `default`, an RFC 9457 problem of
 //!   `application/problem+json`, which Moth answers every error with;
 //! - `components.schemas`: each type under its name, its schema as it was
 //!   written, but each `$ref` to `#/$defs/Name` made one to
@@ -60,6 +61,9 @@ const JSON: &str = "application/json";
 /// The name of the one scheme of security a document writes, the
 /// contract's credential.
 const SCHEME: &str = "credential";
+
+/// The member of a problem that names its code.
+const CODE: &str = "code";
 
 /// The media type of every error's answer.
 const PROBLEM: &str = "application/problem+json";
@@ -110,7 +114,7 @@ impl Contract {
                     .collect()
             })
             .collect();
-        let placed: Vec<Vec<Refs>> = paths
+        let placed: Vec<Vec<Refs<'_>>> = paths
             .iter()
             .map(|(_, operations)| operations.iter().map(|operation| refs(operation)).collect())
             .collect();
@@ -172,7 +176,8 @@ impl Contract {
     /// holds more than its operations, or an operation in other parts than
     /// the ones written: a body or an answer
     /// of another media type, a parameter of a header or a cookie, a
-    /// response of a status that is not a success, or none that is; or a
+    /// response of a status that is not a success, or none that is, or of
+    /// an error's status but not of a problem that names its codes; or a
     /// requirement of security of another scheme than the one the document
     /// requires, of scopes, or of several schemes, or a scheme that is not a
     /// key in a header or a bearer token. The credential, the operations and
@@ -227,15 +232,27 @@ impl Contract {
 
 /// The places a type is named in an operation's document, written once
 /// for the operation's tree to borrow.
-struct Refs {
+struct Refs<'a> {
     body: Option<String>,
     /// Each status of success, and the place of the type answered on it.
     successes: Vec<(String, Option<String>)>,
+    /// Each status of a problem the operation names, and the codes of
+    /// those it answers with on it.
+    refused: Vec<(String, Vec<&'a str>)>,
 }
 
 /// The places `operation`'s types are named at in the document.
-fn refs(operation: &Operation) -> Refs {
+fn refs(operation: &Operation) -> Refs<'_> {
+    let mut refused: Vec<(String, Vec<&str>)> = Vec::new();
+    for refusal in &operation.refusals {
+        let status = refusal.status.to_string();
+        match refused.last_mut() {
+            Some((last, codes)) if *last == status => codes.push(&refusal.code),
+            _ => refused.push((status, vec![&refusal.code])),
+        }
+    }
     Refs {
+        refused,
         body: operation.body.as_deref().map(place),
         successes: operation
             .successes
@@ -268,7 +285,7 @@ fn component(place: &str) -> Option<String> {
 }
 
 /// `operation`, named `id`, as the object of a path's method.
-fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs) -> New<'a> {
+fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs<'a>) -> New<'a> {
     let mut members = vec![("operationId", New::String(id))];
     if let Some(doc) = &operation.doc {
         members.push(("description", New::String(doc)));
@@ -314,7 +331,12 @@ fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs) -> New<'a>
             (status.as_str(), answer)
         })
         .collect();
-    responses.push(("default", problem()));
+    responses.extend(
+        refs.refused
+            .iter()
+            .map(|(status, codes)| (status.as_str(), problem(codes))),
+    );
+    responses.push(("default", problem(&[])));
     members.push(("responses", New::Object(responses)));
     New::Object(members)
 }
@@ -370,10 +392,11 @@ fn schema(place: &str) -> New<'_> {
     New::Object(vec![("$ref", New::String(place))])
 }
 
-/// The answer to every error: a problem, as RFC 9457 writes its members.
-fn problem() -> New<'static> {
+/// The answer to an error: a problem, as RFC 9457 writes its members, of
+/// one of `codes` where it names any, in its member `code`.
+fn problem<'a>(codes: &[&'a str]) -> New<'a> {
     let string = || New::Object(vec![("type", New::String("string"))]);
-    let members = New::Object(vec![
+    let mut members = vec![
         ("type", string()),
         ("title", string()),
         (
@@ -382,7 +405,12 @@ fn problem() -> New<'static> {
         ),
         ("detail", string()),
         ("instance", string()),
-    ]);
+    ];
+    if !codes.is_empty() {
+        let named = codes.iter().copied().map(New::String).collect();
+        members.push((CODE, New::Object(vec![("enum", New::Array(named))])));
+    }
+    let members = New::Object(members);
     New::Object(vec![
         (
             "description",
@@ -458,10 +486,20 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
         )?);
     }
     let responses = item.get("responses".into()).ok_or_else(|| unread(item))?;
-    let successes: Vec<Node<'_>> = object(responses)?
-        .into_iter()
-        .filter(|response| response.name() != "default")
-        .collect();
+    let mut refused: Vec<(u16, Node<'_>)> = Vec::new();
+    let mut successes: Vec<Node<'_>> = Vec::new();
+    for response in object(responses)? {
+        match error(response.name()) {
+            Some(status) => refused.push((status, response)),
+            None if response.name() != "default" => successes.push(response),
+            None => {}
+        }
+    }
+    for (status, response) in refused {
+        for code in codes(response)? {
+            operation = operation.refuses(code, status);
+        }
+    }
     if successes.is_empty() {
         return Err(unread(responses));
     }
@@ -486,6 +524,35 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
         operation = operation.succeeds(status, answer);
     }
     Ok(operation)
+}
+
+/// The status of an error `key` of a response names, `4xx` or `5xx`.
+fn error(key: &str) -> Option<u16> {
+    key.parse::<u16>()
+        .ok()
+        .filter(|status| (400..=599).contains(status))
+}
+
+/// The code of each problem `response` answers with, as its member `code`
+/// names them; a response of anything else is not as a document is
+/// written.
+fn codes(response: Node<'_>) -> Result<Vec<&str>, Error> {
+    let codes = response
+        .get("content".into())
+        .and_then(|content| content.get(PROBLEM.into()))
+        .and_then(|problem| problem.get("schema".into()))
+        .and_then(|schema| schema.get("properties".into()))
+        .and_then(|properties| properties.get(CODE.into()))
+        .and_then(|code| code.get("enum".into()))
+        .ok_or_else(|| unread(response))?;
+    let Value::Array(array) = codes.value() else {
+        return Err(unread(codes));
+    };
+    let named: Vec<&str> = array.items().filter_map(|code| code.as_str()).collect();
+    if named.is_empty() || named.len() != array.items().count() {
+        return Err(unread(codes));
+    }
+    Ok(named)
 }
 
 /// The scheme of security the document `root` requires of each operation,

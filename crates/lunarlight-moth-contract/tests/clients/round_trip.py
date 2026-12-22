@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, sys.argv[1])
 
-from contract import Client, ClientError, types  # noqa: E402
+from contract import Client, ClientError, Refusal, types  # noqa: E402
 
 
 class Fake:
@@ -112,6 +112,31 @@ assert fake.sent[-1][1] == "/notes?tag=a%20b&tag=c", fake.sent[-1]
 client.find_notes(tag=[], not_=["d"])
 assert fake.sent[-1][1] == "/notes?not=d", fake.sent[-1]
 assert fake.sent[-1][2]["x-token"] == "s3cret", fake.sent[-1]
+
+refusing = Fake(
+    [
+        (409, b'{"title": "Taken", "code": "NOTE_TAKEN"}'),
+        (409, b'{"code": "NOTE_SHIPPED"}'),
+        (410, b'{"code": "NOTE_GONE"}'),
+        (206, b'{"code": "NOTE_SHIPPED"}'),
+        (500, b"not a problem"),
+    ]
+)
+refused = Client(refusing, "s3cret")
+for call, refusal, status in (
+    (lambda: refused.write_note(draft="no", body=types.NewNote(text="new")), Refusal.NOTE_TAKEN, 409),
+    (lambda: refused.write_note(draft="no", body=types.NewNote(text="new")), None, 409),
+    (lambda: refused.archive_note("a"), Refusal.NOTE_GONE, 410),
+    (lambda: refused.archive_note("a"), None, 206),
+    (lambda: refused.archive_note("a"), None, 500),
+):
+    try:
+        call()
+    except ClientError as error:
+        assert (error.refusal, error.status) == (refusal, status), (error.refusal, error.status)
+    else:
+        raise AssertionError(f"an answer of {status} was taken")
+assert Refusal.NOTE_SHIPPED.value == "NOTE_SHIPPED"
 
 unheld = Fake([(204, b""), (204, b"")])
 Client(unheld).archive_note("a")

@@ -85,3 +85,15 @@ fn a_breaking_contract_says_how_to_keep_its_clients() {
     );
     assert_eq!(problem.detail(), Some(breaking.to_string().as_str()));
 }
+
+#[test]
+fn an_operation_refuses_with_a_code_on_the_status_it_is_declared_with() {
+    let operation =
+        crate::Operation::delete("forget note", "/notes/{id}").refuses_with(UNDESCRIBED);
+    let refused: Vec<(&str, u16)> = operation
+        .refusals()
+        .iter()
+        .map(|refusal| (refusal.code(), refusal.status()))
+        .collect();
+    assert_eq!(refused, [("ACME-1", 500)]);
+}

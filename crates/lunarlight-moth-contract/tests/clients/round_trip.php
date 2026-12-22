@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 use Contract\Client;
 use Contract\ClientError;
+use Contract\Refusal;
 use Contract\Transport;
 use Contract\Types\NewNote;
 use Contract\Types\Note;
@@ -141,6 +142,30 @@ holds(end($fake->sent)[1] === '/notes?tag=a%20b&tag=c', 'find notes sent ' . end
 $client->findNotes([], ['d']);
 holds(end($fake->sent)[1] === '/notes?not=d', 'find notes sent ' . end($fake->sent)[1]);
 holds((end($fake->sent)[2]['x-token'] ?? '') === 's3cret', 'find notes sent no credential');
+
+$refusing = new Fake([
+    [409, '{"title": "Taken", "code": "NOTE_TAKEN"}'],
+    [409, '{"code": "NOTE_SHIPPED"}'],
+    [410, '{"code": "NOTE_GONE"}'],
+    [206, '{"code": "NOTE_SHIPPED"}'],
+    [500, 'not a problem'],
+]);
+$refused = new Client($refusing, 's3cret');
+foreach ([
+    [static fn () => $refused->writeNote('no', new NewNote('new')), Refusal::NoteTaken, 409],
+    [static fn () => $refused->writeNote('no', new NewNote('new')), null, 409],
+    [static fn () => $refused->archiveNote('a'), Refusal::NoteGone, 410],
+    [static fn () => $refused->archiveNote('a'), null, 206],
+    [static fn () => $refused->archiveNote('a'), null, 500],
+] as [$call, $refusal, $status]) {
+    try {
+        $call();
+        throw new RuntimeException("an answer of {$status} was taken");
+    } catch (ClientError $error) {
+        holds($error->refusal === $refusal && $error->status === $status, "the error of {$status} said {$error->status}");
+    }
+}
+holds(Refusal::NoteShipped->value === 'NOTE_SHIPPED', 'the refusal of NOTE_SHIPPED is named otherwise');
 
 $unheld = new Fake([[204, '']]);
 (new Client($unheld))->archiveNote('a');

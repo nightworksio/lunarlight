@@ -9,7 +9,7 @@ use lunarlight_schema::{Model, Schema};
 use crate::carrier::Carrier;
 use crate::error::{Error, Kind};
 use crate::keyword::identifiers;
-use crate::operation::{Method, Operation, folded, shape};
+use crate::operation::{Method, Operation, Refusal, folded, shape};
 use crate::typed::Types;
 
 /// Where a schema names another type of the contract: the `$defs` of the
@@ -110,7 +110,11 @@ impl Contract {
     /// written in place as an object of one member that is always there, no
     /// two of one member; and [`Kind::Body`] where it reads a body with
     /// `GET`, `HEAD` or `TRACE`, or answers with one to `HEAD` or on `204`
-    /// or `205`.
+    /// or `205`. A problem it [`refuses`](Operation::refuses) with is
+    /// [`Kind::Status`] where its status is not an error's, `4xx` or `5xx`,
+    /// [`Kind::Name`] where its code holds no word, and [`Kind::Conflict`]
+    /// where its code is written as another's of the contract is, `NOT_FOUND`
+    /// and `not-found`, or named with another status.
     pub fn with(self, operation: Operation) -> Result<Self, Error> {
         let mut contract = self.taking(&operation.types)?;
         let path = contract.check(&operation)?;
@@ -226,6 +230,7 @@ impl Contract {
         {
             return Err(Error::new(Kind::Body, name));
         }
+        self.refused(operation)?;
         let mut seen: Vec<String> = Vec::new();
         let names = template
             .parameters()
@@ -241,6 +246,37 @@ impl Contract {
             seen.push(called);
         }
         Ok(template)
+    }
+}
+
+impl Contract {
+    /// Refuses `operation` where a problem it names is not one each client
+    /// can tell apart beside those the contract names: its status is not an
+    /// error's, its code holds no word, or its code is written as another's
+    /// is, or named with another status.
+    fn refused(&self, operation: &Operation) -> Result<(), Error> {
+        let named = self
+            .operations
+            .iter()
+            .flat_map(|other| &other.refusals)
+            .chain(&operation.refusals);
+        for refusal in &operation.refusals {
+            if !(400..=599).contains(&refusal.status) {
+                return Err(Error::new(Kind::Status, &operation.name));
+            }
+            let called = folded(&refusal.code);
+            if called.is_empty() {
+                return Err(Error::new(Kind::Name, &refusal.code));
+            }
+            let clashes = |other: &&Refusal| {
+                folded(&other.code) == called
+                    && (other.code != refusal.code || other.status != refusal.status)
+            };
+            if named.clone().any(|other| clashes(&other)) {
+                return Err(Error::new(Kind::Conflict, &refusal.code));
+            }
+        }
+        Ok(())
     }
 }
 

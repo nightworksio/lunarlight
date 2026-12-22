@@ -7,6 +7,7 @@ use lunarlight_schema::{Constant, Model, Rest, Shape, Struct, Type};
 
 use super::{Call, HEADER, Piece, Source, literal, named};
 use crate::carrier::Carrier;
+use crate::operation::Refusal;
 
 /// What `client.ts` holds before its operations: the shape of `fetch` and
 /// the error.
@@ -79,16 +80,30 @@ export class Client {
     }"#;
 
 /// Writes what `client.ts` holds before its operations: the shape of
-/// `fetch`, the error, and the client's fields and constructor, of a
+/// `fetch`, the error, of a refusal among `refused` where the contract
+/// names any, and the client's fields and constructor, of a
 /// credential sent as `carrier` says where the contract has one; and
 /// leaves the client's class open.
-fn opening(writer: &mut Writer, carrier: Option<&Carrier>) {
+fn opening(writer: &mut Writer, carrier: Option<&Carrier>, refused: &[&Refusal]) {
+    let opening = if refused.is_empty() {
+        OPENING.to_owned()
+    } else {
+        let codes: Vec<String> = refused
+            .iter()
+            .map(|refusal| literal(Language::TypeScript, &refusal.code))
+            .collect();
+        let union = format!(
+            "{REFUSAL_DOC}\nexport type Refusal = {};\n\n{REFUSED_ERROR}",
+            codes.join(" | ")
+        );
+        OPENING.replace(CLIENT_ERROR, &union)
+    };
     let Some(carrier) = carrier else {
-        writer.line(OPENING);
+        writer.line(&opening);
         writer.indent();
         return;
     };
-    let (start, _) = OPENING.split_at(OPENING.find(CLASS).unwrap_or(OPENING.len()));
+    let (start, _) = opening.split_at(opening.find(CLASS).unwrap_or(opening.len()));
     writer.line(start.trim_end());
     writer.blank();
     writer.line(GUARDED);
@@ -111,6 +126,96 @@ fn opening(writer: &mut Writer, carrier: Option<&Carrier>) {
     writer.line(&format!("return {{ {key}: {value} }};"));
     writer.close("}");
 }
+
+/// What the function of `call` throws where the service does not answer
+/// with a success it names: an error of the refusal its problem says,
+/// where the operation names any, and of the status otherwise.
+fn failed(call: &Call<'_>) -> String {
+    let refusals = &call.operation.refusals;
+    if refusals.is_empty() {
+        return "throw new ClientError(_answer.status, await _answer.text());".to_owned();
+    }
+    let codes: Vec<String> = refusals
+        .iter()
+        .map(|refusal| literal(Language::TypeScript, &refusal.code))
+        .collect();
+    format!("throw await _refused(_answer, [{}]);", codes.join(", "))
+}
+
+/// The error of [`OPENING`], which a contract that names a refusal writes
+/// as [`REFUSED_ERROR`].
+const CLIENT_ERROR: &str = r#"/**
+ * An answer whose status is not a success, or whose body is not of its
+ * type, with its status and its body: a problem, as RFC 9457 writes one,
+ * where it is not a success.
+ */
+export class ClientError extends Error {
+  /** Its status. */
+  readonly status: number;
+  /** Its body. */
+  readonly body: string;
+
+  constructor(status: number, body: string, message = `the service answered ${status}`) {
+    super(message);
+    this.name = "ClientError";
+    this.status = status;
+    this.body = body;
+  }
+}"#;
+
+/// The doc of the union of every code of a refusal.
+const REFUSAL_DOC: &str = "/** Each problem an operation of the service names, by its code. */";
+
+/// The error of a contract that names a refusal, which holds the one its
+/// problem says.
+const REFUSED_ERROR: &str = r#"/**
+ * An answer whose status is not a success, or whose body is not of its
+ * type, with its status and its body: a problem, as RFC 9457 writes one,
+ * where it is not a success, and the refusal its `code` says, where the
+ * operation names it.
+ */
+export class ClientError extends Error {
+  /** Its status. */
+  readonly status: number;
+  /** Its body. */
+  readonly body: string;
+  /** The refusal its problem's `code` says, where the operation names it. */
+  readonly refusal: Refusal | undefined;
+
+  constructor(
+    status: number,
+    body: string,
+    message = `the service answered ${status}`,
+    refusal?: Refusal,
+  ) {
+    super(message);
+    this.name = "ClientError";
+    this.status = status;
+    this.body = body;
+    this.refusal = refusal;
+  }
+}"#;
+
+/// The function that tells a refusal an operation names from any other
+/// error.
+const REFUSED: &str = r#"/**
+ * The error of `answer`, which is not a success the operation names: of the
+ * refusal among `named` its problem's `code` says, where its status is an
+ * error's.
+ */
+async function _refused(answer: Response, named: readonly Refusal[]): Promise<ClientError> {
+  const body = await answer.text();
+  let code: unknown;
+  try {
+    code = (JSON.parse(body) as { code?: unknown }).code;
+  } catch {
+    code = undefined;
+  }
+  const refusal = answer.status >= 400 ? named.find((each) => each === code) : undefined;
+  return refusal === undefined
+    ? new ClientError(answer.status, body)
+    : new ClientError(answer.status, body, `the service refused the request: ${refusal}`, refusal);
+}"#;
 
 /// Where the client's class starts in [`OPENING`], which a guarded
 /// contract's client writes otherwise.
@@ -323,6 +428,7 @@ pub(super) fn files(
     opened: Option<&Opened<'_>>,
     untyped: bool,
     carrier: Option<&Carrier>,
+    refused: &[&Refusal],
 ) -> Vec<Source> {
     let said = |text: &str| {
         OPENED
@@ -336,7 +442,7 @@ pub(super) fn files(
     client.blank();
     client.line(r#"import type * as _types from "./types/index.js";"#);
     client.blank();
-    opening(&mut client, carrier);
+    opening(&mut client, carrier, refused);
     for call in calls {
         client.blank();
         operation(&mut client, call);
@@ -352,6 +458,10 @@ pub(super) fn files(
     if calls.iter().any(Call::queried) {
         client.blank();
         client.line(QUERY);
+    }
+    if !refused.is_empty() {
+        client.blank();
+        client.line(REFUSED);
     }
     if calls.iter().any(|call| call.operation.body.is_some()) {
         client.blank();
@@ -468,7 +578,7 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
     }
     writer.close("});");
     writer.open("if (!_answer.ok) {");
-    writer.line("throw new ClientError(_answer.status, await _answer.text());");
+    writer.line(&failed(call));
     writer.close("}");
     returned(writer, call);
     writer.close("}");
@@ -527,7 +637,7 @@ fn returned(writer: &mut Writer, call: &Call<'_>) {
     }
     writer.line("default:");
     writer.indent();
-    writer.line("throw new ClientError(_answer.status, await _answer.text());");
+    writer.line(&failed(call));
     writer.dedent();
     writer.close("}");
 }

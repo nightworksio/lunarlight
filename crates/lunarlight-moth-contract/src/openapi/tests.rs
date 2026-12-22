@@ -807,3 +807,91 @@ fn a_credential_of_a_header_no_client_sends_it_in_is_refused_as_it_is_read() {
     let error = Contract::read(&document.to_string()).unwrap_err();
     assert_eq!(error.reason(), Kind::Header);
 }
+
+/// A contract of an operation that refuses with problems of three codes on
+/// two statuses.
+fn refusing() -> Contract {
+    Contract::new()
+        .with(
+            Operation::delete("forgetNote", "/notes/{id}")
+                .refuses("NOTE_SHIPPED", 409)
+                .refuses("NOTE_GONE", 410)
+                .refuses("NOTE_LOCKED", 409),
+        )
+        .unwrap()
+}
+
+/// The document of [`refusing`], as JSON for a test to change.
+fn refusing_json() -> serde_json::Value {
+    serde_json::from_str(&refusing().openapi("Notes", "1.0.0")).unwrap()
+}
+
+#[test]
+fn each_status_of_a_refusal_is_written_as_a_problem_of_its_codes_and_read_back() {
+    let document = refusing_json();
+    let responses = &document["paths"]["/notes/{id}"]["delete"]["responses"];
+    let code = |status: &str| {
+        responses[status]["content"]["application/problem+json"]["schema"]["properties"]["code"]
+            .clone()
+    };
+    assert_eq!(
+        code("409"),
+        serde_json::json!({ "enum": ["NOTE_SHIPPED", "NOTE_LOCKED"] })
+    );
+    assert_eq!(code("410"), serde_json::json!({ "enum": ["NOTE_GONE"] }));
+    assert!(code("default").is_null());
+    assert_eq!(
+        responses["409"]["content"]["application/problem+json"]["schema"]["properties"]["title"],
+        serde_json::json!({ "type": "string" })
+    );
+    let written = refusing().openapi("Notes", "1.0.0");
+    assert_eq!(Contract::read(&written).unwrap(), refusing());
+}
+
+#[test]
+fn a_response_of_an_error_s_status_that_names_no_code_is_unread() {
+    let at = "/paths/~1notes~1{id}/delete/responses/409";
+    let code = format!("{at}/content/application~1problem+json/schema/properties/code/enum");
+    let refused = |change: &dyn Fn(&mut serde_json::Value), place: &str| {
+        let mut document = refusing_json();
+        change(&mut document["paths"]["/notes/{id}"]["delete"]["responses"]["409"]);
+        assert_eq!(
+            unread(&document.to_string()),
+            (Kind::Unread, place.to_owned()),
+            "{place}"
+        );
+    };
+    refused(
+        &|response| *response = serde_json::json!({ "description": "Gone." }),
+        at,
+    );
+    let enumerated = "/content/application~1problem+json/schema/properties/code/enum";
+    let set = |value: serde_json::Value| {
+        move |response: &mut serde_json::Value| {
+            *response.pointer_mut(enumerated).unwrap() = value.clone();
+        }
+    };
+    refused(&set(serde_json::json!("NOTE_SHIPPED")), &code);
+    refused(&set(serde_json::json!([])), &code);
+    refused(&set(serde_json::json!(["NOTE_SHIPPED", 3])), &code);
+    let mut document = refusing_json();
+    let responses = &mut document["paths"]["/notes/{id}"]["delete"]["responses"];
+    responses["399"] = responses["409"].clone();
+    assert_eq!(
+        unread(&document.to_string()),
+        (
+            Kind::Unread,
+            "/paths/~1notes~1{id}/delete/responses/399".to_owned()
+        )
+    );
+    let mut document = refusing_json();
+    let responses = &mut document["paths"]["/notes/{id}"]["delete"]["responses"];
+    responses["600"] = responses["409"].clone();
+    assert_eq!(
+        unread(&document.to_string()),
+        (
+            Kind::Unread,
+            "/paths/~1notes~1{id}/delete/responses/600".to_owned()
+        )
+    );
+}

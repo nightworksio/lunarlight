@@ -52,6 +52,9 @@ pub enum Error<E> {
     Status(Answer),
     /// A body was not written, or an answer not read, as JSON of its type.
     Json(::serde_json::Error),
+    /// The service refused the request with a problem of a code the
+    /// operation names, and its answer.
+    Refused(Refusal, Answer),
 }
 
 impl<E: ::std::fmt::Display> ::std::fmt::Display for Error<E> {
@@ -60,6 +63,7 @@ impl<E: ::std::fmt::Display> ::std::fmt::Display for Error<E> {
             Self::Transport(error) => write!(f, "the request was not sent: {error}"),
             Self::Status(answer) => write!(f, "the service answered {}", answer.status),
             Self::Json(error) => write!(f, "the body is not JSON of its type: {error}"),
+            Self::Refused(refusal, _) => write!(f, "the service refused the request: {}", refusal.code()),
         }
     }
 }
@@ -138,7 +142,7 @@ impl<T: Transport> Client<T> {
         };
         let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         if !(200..300).contains(&answer_.status) {
-            return Err(Error::Status(answer_));
+            return Err(refused_(answer_, &[Refusal::NoteTaken]));
         }
         ::serde_json::from_slice(&answer_.body).map_err(Error::Json)
     }
@@ -225,7 +229,7 @@ impl<T: Transport> Client<T> {
             200 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Ok).map_err(Error::Json),
             202 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Accepted).map_err(Error::Json),
             204 => Ok(ArchiveNoteAnswer::NoContent),
-            _ => Err(Error::Status(answer_)),
+            _ => Err(refused_(answer_, &[Refusal::NoteShipped, Refusal::NoteGone])),
         }
     }
 
@@ -259,6 +263,47 @@ pub enum ArchiveNoteAnswer {
     Accepted(super::types::Owner),
     /// Answered on `204`.
     NoContent,
+}
+
+/// Each problem an operation of the service names, by its code, which an
+/// [`Error::Refused`] holds.
+// A variant is named after its code, and the codes often share a first word.
+#[allow(clippy::enum_variant_names)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Refusal {
+    /// `NOTE_TAKEN`.
+    NoteTaken,
+    /// `NOTE_SHIPPED`.
+    NoteShipped,
+    /// `NOTE_GONE`.
+    NoteGone,
+}
+
+impl Refusal {
+    /// Its code, as the problem says it.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::NoteTaken => "NOTE_TAKEN",
+            Self::NoteShipped => "NOTE_SHIPPED",
+            Self::NoteGone => "NOTE_GONE",
+        }
+    }
+}
+
+/// The error of `answer`, which is not a success the operation names: the
+/// refusal among `named` its problem's `code` says, where its status is an
+/// error's, and its status otherwise.
+fn refused_<E>(answer: Answer, named: &[Refusal]) -> Error<E> {
+    let code = ::serde_json::from_slice::<::serde_json::Value>(&answer.body)
+        .ok()
+        .and_then(|problem| problem.get("code")?.as_str().map(str::to_owned));
+    let refusal = named
+        .iter()
+        .find(|refusal| answer.status >= 400 && code.as_deref() == Some(refusal.code()));
+    match refusal {
+        Some(refusal) => Error::Refused(*refusal, answer),
+        None => Error::Status(answer),
+    }
 }
 
 /// `value` as a path's segment or a query's value holds it as itself:

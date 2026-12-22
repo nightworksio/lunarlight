@@ -430,6 +430,9 @@ fn each_change_is_named() {
         (Change::QueryOptional, "query_optional"),
         (Change::QueryRepeated, "query_repeated"),
         (Change::QueryOnce, "query_once"),
+        (Change::RefusalAdded, "refusal_added"),
+        (Change::RefusalRemoved, "refusal_removed"),
+        (Change::RefusalStatus, "refusal_status"),
         (Change::CredentialAdded, "credential_added"),
         (Change::CredentialRemoved, "credential_removed"),
         (Change::CredentialChanged, "credential_changed"),
@@ -550,4 +553,21 @@ fn an_operation_breaks_a_client_where_it_comes_to_be_sent_with_the_credential() 
         changes(&contract([forget().public()]), &contract([forget()])),
         [(at, "guarded", false)]
     );
+}
+
+#[test]
+fn a_problem_named_coming_going_or_on_another_status_breaks_no_client() {
+    let forget = || Operation::delete("forget note", "/notes/{id}");
+    let before = contract([forget().refuses("SHIPPED", 409).refuses("GONE", 410)]);
+    let after = contract([forget().refuses("SHIPPED", 422).refuses("LOCKED", 423)]);
+    let at = |code: &str| format!("DELETE /notes/{{id}} !{code}");
+    assert_eq!(
+        changes(&before, &after),
+        [
+            (at("SHIPPED"), "refusal_status", false),
+            (at("GONE"), "refusal_removed", false),
+            (at("LOCKED"), "refusal_added", false),
+        ]
+    );
+    assert_eq!(changes(&before, &before.clone()), []);
 }

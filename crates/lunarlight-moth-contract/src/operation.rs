@@ -125,6 +125,39 @@ impl Success {
     }
 }
 
+/// A problem an operation may answer with, by its code, which each client
+/// tells apart from any other: a refusal a caller may meet and act on,
+/// such as a note that is shipped already.
+///
+/// ```
+/// use lunarlight_moth_contract::{Contract, Operation};
+///
+/// let forget = Operation::delete("forget note", "/notes/{id}").refuses("NOTE_SHIPPED", 409);
+/// let contract = Contract::new().with(forget)?;
+/// let refusal = &contract.operations()[0].refusals()[0];
+/// assert_eq!((refusal.code(), refusal.status()), ("NOTE_SHIPPED", 409));
+/// # Ok::<(), lunarlight_moth_contract::Error>(())
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refusal {
+    pub(crate) code: String,
+    pub(crate) status: u16,
+}
+
+impl Refusal {
+    /// Its code, as the problem's `code` member says it.
+    #[must_use]
+    pub fn code(&self) -> &str {
+        &self.code
+    }
+
+    /// The status it is answered with.
+    #[must_use]
+    pub const fn status(&self) -> u16 {
+        self.status
+    }
+}
+
 /// One route of the contract, as a client calls it: a name, a method and
 /// a path template, the parameters of its query, the type of its body, and
 /// what it answers on each status of success.
@@ -136,8 +169,9 @@ impl Success {
 /// [`answers_nothing`](Self::answers_nothing) says otherwise, and each of
 /// them adds a status it succeeds with, so an operation that runs a job may
 /// answer `200` with what it made and `202` with the job that makes it. Each
-/// error is answered as an RFC 9457 problem, as Moth answers every one, so
-/// the contract says nothing of them.
+/// error is answered as an RFC 9457 problem, as Moth answers every one;
+/// those a caller acts on are named by their code with
+/// [`refuses`](Self::refuses), which each client tells apart.
 ///
 /// ```
 /// use lunarlight_moth_contract::{Method, Operation, Typed};
@@ -178,6 +212,9 @@ pub struct Operation {
     /// Whether its successes are the `204` of nothing it has until it is
     /// told one, which the first it is told takes the place of.
     pub(crate) untold: bool,
+    /// Each problem it names, in the order of their statuses, and of their
+    /// naming within one.
+    pub(crate) refusals: Vec<Refusal>,
     /// Whether it is sent without the contract's credential.
     pub(crate) public: bool,
     pub(crate) types: Types,
@@ -205,6 +242,7 @@ impl Operation {
                 answer: None,
             }],
             untold: true,
+            refusals: Vec::new(),
             public: false,
             types: Types::default(),
             path: None,
@@ -249,6 +287,31 @@ impl Operation {
             doc: Some(text.to_owned()),
             ..self
         }
+    }
+
+    /// The operation, answering `status` with a problem of `code` where
+    /// it refuses a request as `code` says, in place of any refusal of that
+    /// code it named: one each client tells apart by its code from any
+    /// other error.
+    #[must_use]
+    pub fn refuses(mut self, code: &str, status: u16) -> Self {
+        self.refusals.retain(|named| named.code != code);
+        let at = self
+            .refusals
+            .partition_point(|named| named.status <= status);
+        let code = code.to_owned();
+        self.refusals.insert(at, Refusal { code, status });
+        self
+    }
+
+    /// The operation, refusing a request with a problem of `code`, on the
+    /// status the code is declared with, as [`refuses`](Self::refuses)
+    /// does.
+    #[cfg(feature = "problem")]
+    #[must_use]
+    pub fn refuses_with(self, code: lunarlight_problem::Code) -> Self {
+        let declared = code.declaration();
+        self.refuses(declared.code, declared.status)
     }
 
     /// The operation, sent without the credential of the contract's
@@ -391,6 +454,13 @@ impl Operation {
     #[must_use]
     pub fn successes(&self) -> &[Success] {
         &self.successes
+    }
+
+    /// Each problem it names, in the order of their statuses, and of their
+    /// naming within one.
+    #[must_use]
+    pub fn refusals(&self) -> &[Refusal] {
+        &self.refusals
     }
 
     /// Whether it is sent without the contract's credential.

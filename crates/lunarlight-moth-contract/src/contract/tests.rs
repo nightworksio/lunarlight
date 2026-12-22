@@ -462,3 +462,52 @@ fn a_body_whose_schema_is_made_as_the_program_runs_is_read() {
     let error = Contract::new().with(broken).unwrap_err();
     assert_eq!((error.reason(), error.at()), (Kind::Schema, "Draft"));
 }
+
+#[test]
+fn a_refusal_of_no_error_s_status_no_word_or_a_code_described_otherwise_is_refused() {
+    let forget = || Operation::delete("forget", "/forget/{id}");
+    assert_eq!(
+        refused(forget().refuses("SHIPPED", 399)),
+        (Kind::Status, "forget".to_owned())
+    );
+    assert_eq!(
+        refused(forget().refuses("SHIPPED", 600)),
+        (Kind::Status, "forget".to_owned())
+    );
+    assert_eq!(
+        refused(forget().refuses("__", 409)),
+        (Kind::Name, "__".to_owned())
+    );
+    assert_eq!(
+        refused(forget().refuses("NOT_FOUND", 404).refuses("not-found", 404)),
+        (Kind::Conflict, "NOT_FOUND".to_owned())
+    );
+    let shipped = notes()
+        .with(Operation::post("ship", "/ship").refuses("SHIPPED", 409))
+        .unwrap();
+    let again = shipped
+        .clone()
+        .with(forget().refuses("SHIPPED", 410))
+        .unwrap_err();
+    assert_eq!((again.reason(), again.at()), (Kind::Conflict, "SHIPPED"));
+    let written = shipped
+        .clone()
+        .with(forget().refuses("shipped", 409))
+        .unwrap_err();
+    assert_eq!(
+        (written.reason(), written.at()),
+        (Kind::Conflict, "shipped")
+    );
+    let taken = shipped
+        .with(
+            forget()
+                .refuses("SHIPPED", 409)
+                .refuses("GONE", 400)
+                .refuses("DOWN", 599),
+        )
+        .unwrap();
+    assert_eq!(
+        taken.operations().last().map(|it| it.refusals().len()),
+        Some(3)
+    );
+}
