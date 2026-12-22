@@ -470,14 +470,14 @@ in [L1 values](l1.md).
   of backticks one longer than the longest it holds, a space inside each
   where it starts or ends with a backtick or a space. Nothing in it is
   escaped, so it is for a reader of Markdown.
-- `Generator` writes the types of a client from `schema`'s model, a sideways
-  edge SPEC 2.2 lists: a file for each type, in the order of their paths,
-  each opening with a comment that says it is generated. The document's
-  type takes the root's name (`Root` by default), and a type written in
-  place takes one made from where it is (`PetOwner`, `PetTagsItem`,
-  `ShapeCircle`). `mod.rs` and `index.ts` are no type's file, and every
-  other name the generator keeps for itself starts with `_` and a letter,
-  which no name made from words does.
+- `Generator` writes the types of a client from `schema`'s model, a rank
+  below it in its own layer (SPEC 2.2): a file for each type, in the order
+  of their paths, each opening with a comment that says it is generated.
+  The document's type takes the root's name (`Root` by default), and a
+  type written in place takes one made from where it is (`PetOwner`,
+  `PetTagsItem`, `ShapeCircle`). `mod.rs` and `index.ts` are no type's
+  file, and every other name the generator keeps for itself starts with
+  `_` and a letter, which no name made from words does.
 - A named type keeps its name where every language writes a type by it, a
   capital and then letters, digits and `_` (`PanelArray_of_Downloader`),
   and takes one made of its words otherwise (`body-setup-answer` makes
