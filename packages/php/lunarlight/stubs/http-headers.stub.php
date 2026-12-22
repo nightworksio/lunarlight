@@ -705,6 +705,12 @@ namespace Lunarlight\Http {
         /** The most bytes of a field that is read. */
         public const int MOST_BYTES = 1024;
 
+        /** The most bytes of a type or a subtype (RFC 6838, section 4.2). */
+        public const int MOST_NAME_BYTES = 127;
+
+        /** The most parameters read on one media type. */
+        public const int MOST_PARAMETERS = 16;
+
         /** Its type and subtype, in lower case: `application/json`. */
         public readonly string $essence;
 
