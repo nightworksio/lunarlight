@@ -13,6 +13,7 @@ fn placed(
         name: short,
         short,
         part,
+        rank: 0,
         role,
         packages: packages.to_vec(),
         carried: carried.to_vec(),
