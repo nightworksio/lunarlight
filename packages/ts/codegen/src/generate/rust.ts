@@ -191,12 +191,23 @@ function functionOf(writer: Writer, doc: string, lines: readonly string[]): void
     }
 }
 
+/**
+ * Whether Rust warns of the type's name `name`: one the schema gives keeps a `_` it is written with
+ * between two other characters, which Rust takes in a type's name and warns of.
+ */
+export function warned(name: string): boolean {
+    return /[^_]_+[^_]/u.test(name);
+}
+
 function written(item: Item): [string, boolean] {
     const writer = new Writer('rust');
     writer.comment(HEADER);
     writer.blank();
     if (item.doc !== undefined) {
         writer.doc(prose(item.doc));
+    }
+    if (warned(item.name)) {
+        writer.line('#[allow(non_camel_case_types)]');
     }
     let some = false;
     const body = item.body;

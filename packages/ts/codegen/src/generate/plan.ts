@@ -2,8 +2,11 @@
 // them.
 //
 // Every type that is written gets a name of its own here, which the files of each language then
-// refer to it by: every named type of the model, under its name; the type of the document, under
-// the root's name, where the model gives it none; and every type written in place, under a name
+// refer to it by: every named type of the model, under its name, as it is where every language
+// writes a type by it, a capital and then letters, digits and `_` (`PanelArray_of_Downloader`),
+// and otherwise made of its words (`body-setup-answer` makes `BodySetupAnswer`); the type of the
+// document, under the root's name, where the model gives it none; and every type written in
+// place, under a name
 // made from where it is. A struct a field holds in place is named by its type and the field (`Pet`
 // and `owner` make `PetOwner`), an item of a list by `Item`, a value of a map by `Value`, an
 // element of a tuple by `Item` and its place from one, an option of a union by `Option` and its
@@ -11,8 +14,8 @@
 // type is where it is not null by `Value`. A union whose options written in place are each an
 // object of one member that is always there, no two of one member, as serde writes an enum tagged
 // by its variants' names, names each of those by its member instead (`Answer` and
-// `indexer-protocol` make `AnswerIndexerProtocol`). A closed set of strings is a type of its own too, and so
-// is each variant of a tagged union, as a struct of its fields.
+// `indexer-protocol` make `AnswerIndexerProtocol`). A closed set of strings is a type of its own
+// too, and so is each variant of a tagged union, as a struct of its fields.
 //
 // A name is unique among the types, in any case, and so is the file each is written to: one that is
 // taken is a `Collision`, and takes the first number from 2 that makes it free, so the names of the
@@ -261,6 +264,15 @@ export function names(planned: Planned, into: Item[]): void {
 }
 
 /**
+ * Whether `name`, a type's name in the model, is one every language writes a type by as it is: a
+ * capital, then letters, digits and `_`. A word a language keeps for itself is spelled as any
+ * type's name is (`List_` in PHP), and is the same word made of its words.
+ */
+function kept(name: string): boolean {
+    return /^[A-Z]\w*$/u.test(name);
+}
+
+/**
  * The stem of the file a language writes for itself, which no type's file may have. Python and PHP
  * write none of their own that a type's could be.
  */
@@ -311,14 +323,17 @@ class Planner {
         if (known !== undefined) {
             return known;
         }
-        const item = this.take(name, doc);
+        const item = this.take(name, doc, kept(name));
         this.#named.set(name, item);
         return item;
     }
 
-    /** A new item named after `text`, with `doc`, which is any value until it is read. */
-    take(text: string, doc: string | undefined): Taken {
-        const [name, stem] = this.free(text);
+    /**
+     * A new item named after `text`, as it is where `kept`, with `doc`, which is any value until it
+     * is read.
+     */
+    take(text: string, doc: string | undefined, kept = false): Taken {
+        const [name, stem] = this.free(text, kept);
         this.#names.set(lower(name), text);
         const body: Body = { kind: 'alias', type: { kind: 'any' } };
         const item: Taken = { name, stem, doc, body, open: false };
@@ -364,18 +379,20 @@ class Planner {
      * first number from 2 that frees both. A text with no letter, or one whose first word starts
      * with a digit, is named as a type, so that no name starts with the `_` a digit is given: that
      * name would be its file's stem too, and a Rust module or a Python field of the same name would
-     * hide it.
+     * hide it. A text `kept` is the name itself, and its number is written after it.
      */
-    free(text: string): [string, string] {
+    free(text: string, kept: boolean): [string, string] {
         const lettered = /^[^A-Za-z0-9]*[A-Za-z]/u.test(text) ? text : `type ${text}`;
-        const named = (said: string): [string, string] => {
-            const written = spelled(this.language, cased(said, 'pascal'), 'type');
+        const named = (number: number | undefined): [string, string] => {
+            const after = number === undefined ? '' : ` ${String(number)}`;
+            const said = kept ? text + after.trimStart() : cased(lettered + after, 'pascal');
+            const written = spelled(this.language, said, 'type');
             const name = this.#shapes ? unreserved(written) : written;
             return [name, stemOf(this.language, name)];
         };
         const taken = ([name, stem]: [string, string]): boolean =>
             this.#names.has(lower(name)) || stem === RESERVED_STEMS[this.language];
-        const first = named(lettered);
+        const first = named(undefined);
         if (!taken(first)) {
             return first;
         }
@@ -383,7 +400,7 @@ class Planner {
         const before = this.#names.get(lower(name));
         this.collisions.push({ name, within: undefined, first: before, second: text });
         for (let number = 2; ; number++) {
-            const next = named(`${lettered} ${String(number)}`);
+            const next = named(number);
             if (!taken(next)) {
                 return next;
             }

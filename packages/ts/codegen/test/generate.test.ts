@@ -7,7 +7,7 @@ import { describe, expect, test } from 'vitest';
 import type { Fields } from '../../tools/vectors.ts';
 import { kinds } from '../src/generate/open.ts';
 import { type Body, type Item, keyed, Plan, type Planned } from '../src/generate/plan.ts';
-import { prose } from '../src/generate/rust.ts';
+import { prose, warned } from '../src/generate/rust.ts';
 import { typescriptFiles } from '../src/generate/typescript.ts';
 import {
     Collided,
@@ -355,6 +355,20 @@ test('only options in place that are each an object of one member are known by i
     }
     // A type that may be null beside one written in place is no option of its own written in place.
     expect(keyed([{ kind: 'nullable', inner: named }, other])).toEqual([undefined, 'b']);
+});
+
+test('Rust warns of a name with a `_` between two other characters', () => {
+    const each: [string, boolean][] = [
+        ['PanelArray_of_Downloader', true],
+        ['A__B', true],
+        ['Pet', false],
+        ['Self_', false],
+        ['_Unset', false],
+        ['__A__', false],
+    ];
+    for (const [name, warns] of each) {
+        expect(warned(name), name).toBe(warns);
+    }
 });
 
 test('a type written in place is named by where it is', () => {
