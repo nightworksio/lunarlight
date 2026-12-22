@@ -23,13 +23,16 @@ the same bytes.
   `ini::Value` of the type Qt reads, text, a list, bytes, a geometry,
   no value or a binary stream kept as written; and it writes a value as
   Qt writes it.
-- `Toml` reads a TOML file's structure as a TOML reader does, a table
-  or a key defined twice refused among it, each value a `toml::Value`
-  of the types every language reads alike, a whole table among them,
-  which is written as a section of its own where a header can open it,
-  or in braces wherever it goes, `token = { secret = "NAME" }`, as a
+- `Toml` is `lunarlight-toml`'s file, which `toml` names whole: it
+  reads a TOML file's structure as a TOML reader does, a table or a key
+  defined twice refused among it, each value a `toml::Value` of the
+  types every language reads alike, a whole table among them, which is
+  written as a section of its own where a header can open it, or in
+  braces wherever it goes, `token = { secret = "NAME" }`, as a
   `toml::Value::Inline`. `sectioned` says which of the two the file
-  writes a table or an array of tables as.
+  writes a table or an array of tables as. It is read within these
+  `Limits`, and its refusal is a `toml::Error`, which `?` makes
+  this crate's `Error`.
 - `Php` reads a PHP file that returns an array, and never runs it:
   each value a `php::Value`, a string's text, an array, or any other
   expression, which is kept as written. One can be stepped past, taken
@@ -50,12 +53,13 @@ session, which mean what they mean there:
 
 A key that is missing is refused as `Kind::NoPath`, a step into a value
 of another kind as `Kind::Mismatch`, and a key added that is there as
-`Kind::KeyExists`. A PHP value that holds an expression is refused as
-`Kind::Php`. Every other byte stays as it was.
+`Kind::KeyExists`, each within a `Kind::Toml` where the file is
+TOML, under the same name. A PHP value that holds an expression is
+refused as `Kind::Php`. Every other byte stays as it was.
 
 - `path` reaches a value by a dotted path, `server.auth.token`, in a
   YAML, an INI, a `.env`, a TOML or a PHP file alike, through `Format`. YAML
-  is read and edited by `lunarlight-yaml`.
+  is read and edited by `lunarlight-yaml`, and TOML by `lunarlight-toml`.
 - `Regions` are blocks of another program's file that the caller
   writes and owns, between a line that opens one and a line that closes
   it, each naming the owner.
@@ -65,13 +69,14 @@ of another kind as `Kind::Mismatch`, and a key added that is there as
 - `Error::toml` reads a TOML reader's refusal of a program's own
   settings, `toml`'s, `toml_edit`'s or the program's check of a value it
   holds the span of, into the line, the column and the key path of the
-  setting it is at, and its message into a `toml::Reason`: so a program
-  that reads its settings from TOML says where they are wrong as this
-  crate says it of the files it edits. `Error::toml_setting` goes the
-  other way, for a setting the program refuses by a check of its own
-  after the reader took it: from its key path to the place it is
-  written. Each carries its reason's `fix`, a short
-  sentence that says how to put it right.
+  setting it is at, and its message into a `toml::Reason`, as
+  `lunarlight-toml` reads one: so a program that reads its settings
+  from TOML says where they are wrong as this crate says it of the
+  files it edits. `Error::toml_setting` goes the other way, for a
+  setting the program refuses by a check of its own after the reader
+  took it: from its key path to the place it is written. Each carries
+  its reason's `fix`, a short sentence that says how to
+  put it right.
 - `Limits` bound the bytes and the lines of a file a reader reads,
   and what a YAML file is read within.
 - An `Error` says what is wrong and, where the file is the reason,

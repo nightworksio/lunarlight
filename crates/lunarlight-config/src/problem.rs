@@ -3,7 +3,6 @@
 use lunarlight_problem::file::{self, Held, SPLIT, UNCHANGED, UNREAD};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::toml::Reason;
 use crate::{Error, Kind};
 
 /// What it means that a file passes a limit: as it is read, and as a
@@ -13,8 +12,10 @@ const LARGER: &str = file::larger(Held::ReadAndWritten);
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
-            // The YAML reader words its own refusals, an edit's among them.
+            // The YAML reader words its own refusals, an edit's among them,
+            // and so does the TOML reader.
             Kind::Yaml(kind) => return kind.explain(code).with_detail(&self.to_string()),
+            Kind::Toml(kind) => return kind.explain(code).with_detail(&self.to_string()),
             Kind::TooLarge { .. } | Kind::TooManyLines { .. } => (
                 "The file is larger than this application takes.",
                 LARGER,
@@ -65,7 +66,6 @@ impl Explain for Error {
                 UNCHANGED,
                 "Write the list's items as a list of text, or each under a key of its own.",
             ),
-            Kind::Toml(reason) => toml(reason),
             Kind::Php(reason) => php(reason),
             Kind::Unclosed => (
                 "A setting in the file opens a quote that nothing closes.",
@@ -75,37 +75,6 @@ impl Explain for Error {
         };
         Problem::new(code, what, means, todo).with_detail(&self.to_string())
     }
-}
-
-/// What a TOML reader's refusal means: the program read none of its
-/// settings, and the file's author fixes the one at the error's place, as
-/// the reason's own [`fix`](Reason::fix) says.
-const fn toml(reason: Reason) -> (&'static str, &'static str, &'static str) {
-    let what = match reason {
-        Reason::DuplicateKey => "A key is written twice in one table.",
-        Reason::UnknownField => "The file names a setting this application does not read.",
-        Reason::MissingField => "A setting this application needs is missing.",
-        Reason::DuplicateField => "A setting is given twice.",
-        Reason::InvalidType => "A setting's value is not of the type this application reads.",
-        Reason::InvalidValue => "A setting's value is not one this application takes.",
-        Reason::InvalidLength => "A setting holds more or fewer items than this application takes.",
-        Reason::UnknownVariant => {
-            "A setting's value is not one of the names this application takes."
-        }
-        Reason::Refused => "The file is not TOML as this application reads it.",
-        Reason::RefusedSetting => {
-            "This application refuses a setting in the file by a check of its own."
-        }
-    };
-    // The file was read, and the program's own check refuses what one
-    // setting says: none of them is taken while it does.
-    let means = match reason {
-        Reason::RefusedSetting => {
-            "The application takes none of the file's settings while one is refused."
-        }
-        _ => UNREAD,
-    };
-    (what, means, reason.fix())
 }
 
 /// What a refusal of a PHP file means: one that is not read is left as
@@ -172,18 +141,24 @@ mod tests {
                 .unwrap()
                 .put(None, "k", &Value::List(vec![Value::List(vec![])]))
                 .unwrap_err(),
-            Toml::read("", Limits::new())
-                .unwrap()
-                .set(&["a"], &toml::Value::Bool(true))
-                .unwrap_err(),
-            Toml::read("a = 1\n", Limits::new())
-                .unwrap()
-                .put(&["a", "b"], &toml::Value::Bool(true))
-                .unwrap_err(),
-            Toml::read("a = 1\n", Limits::new())
-                .unwrap()
-                .insert(&[] as &[&str], "a", &toml::Value::Bool(true))
-                .unwrap_err(),
+            Error::from(
+                Toml::read("", Limits::new())
+                    .unwrap()
+                    .set(&["a"], &toml::Value::Bool(true))
+                    .unwrap_err(),
+            ),
+            Error::from(
+                Toml::read("a = 1\n", Limits::new())
+                    .unwrap()
+                    .put(&["a", "b"], &toml::Value::Bool(true))
+                    .unwrap_err(),
+            ),
+            Error::from(
+                Toml::read("a = 1\n", Limits::new())
+                    .unwrap()
+                    .insert(&[] as &[&str], "a", &toml::Value::Bool(true))
+                    .unwrap_err(),
+            ),
         ];
         let said: Vec<(String, String)> = errors
             .iter()
@@ -235,6 +210,42 @@ mod tests {
                 ),
                 ("The file has that setting already.", UNCHANGED),
             ]
+        );
+    }
+
+    #[test]
+    fn a_path_a_file_has_no_setting_for_is_refused_as_that_file_s_own() {
+        let mut dotenv = Dotenv::read("A=1\n", Limits::new()).unwrap();
+        let mut php = crate::Php::read("<?php return ['a' => 1];", Limits::new()).unwrap();
+        let errors = [
+            dotenv.set("B", "1").unwrap_err(),
+            php.set(&["a", "b"], &crate::php::Value::Text("1".to_owned()))
+                .unwrap_err(),
+            dotenv.insert("A", "2").unwrap_err(),
+        ];
+        let said = errors.map(|error| {
+            let problem = error.explain(NOT_SET);
+            assert_eq!(problem.means(), UNCHANGED);
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            [problem.what(), problem.todo()].map(str::to_owned)
+        });
+        assert_eq!(
+            said,
+            [
+                [
+                    "The path names no setting the file has.",
+                    "Check the path against the file, or add the setting where it is missing.",
+                ],
+                [
+                    "The path goes through a setting of another kind than it names.",
+                    "Check each step of the path against what the file holds there.",
+                ],
+                [
+                    "The file has that setting already.",
+                    "Set the setting that is there, or add one of another name.",
+                ],
+            ]
+            .map(|row| row.map(str::to_owned))
         );
     }
 

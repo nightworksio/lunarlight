@@ -12,7 +12,7 @@ publish.workspace = true
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
-problem = ["dep:lunarlight-problem", "lunarlight-yaml/problem"]
+problem = ["dep:lunarlight-problem", "lunarlight-toml/problem", "lunarlight-yaml/problem"]
 
 [dependencies]
 # The digest a file marked as ours carries of the rest of it.
@@ -20,6 +20,9 @@ lunarlight-crypto.workspace = true
 # Where each line of a file is, and the line an error is on.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# A TOML file, read and edited with its comments and layout kept, and a
+# TOML reader's refusal read into the place of its setting.
+lunarlight-toml.workspace = true
 # A value at a path of a YAML file, read and set with the file's comments
 # and layout kept.
 lunarlight-yaml.workspace = true
@@ -33,9 +36,6 @@ php-rs-parser.workspace = true
 lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
-# The refusals a TOML reader and serde give, read where they are, and the
-# reader's own tables the key paths are checked against.
-toml = { workspace = true, features = ["serde"] }
 
 [lints]
 workspace = true

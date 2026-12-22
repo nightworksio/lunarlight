@@ -2,6 +2,7 @@
 //! and the column, and the key path of the setting it is about.
 
 use std::fmt;
+use std::ops::Range;
 
 use lunarlight_lines::{Ends, Lines, Place, Unit};
 
@@ -34,19 +35,16 @@ pub enum Kind {
     /// path that escapes neither `.` nor `\`, or a number of steps the
     /// format has no place for.
     Path,
-    /// A key the file, its section or its table does not have, or in a
-    /// TOML file an item past the end of an array or, for an edit that
-    /// needs a key of a table, the file's own table. In a TOML file it is
-    /// at the first byte that names the table or the array the path stops
-    /// in; in a `.env` or an INI file, what was asked is the reason.
+    /// A key the file, its section or its array does not have, or in a PHP
+    /// file an index past the last element of an array or, for an edit
+    /// that needs a key, the array the file returns. In a PHP file it is
+    /// at the first byte of the array the path stops in; in a `.env` or an
+    /// INI file, what was asked is the reason.
     NoPath,
-    /// In a TOML file, a path that steps into a value of another kind: a
-    /// key into what is no table, an index into what is no array, a value
-    /// that can only be a table, an item of an array of tables, or an index
-    /// among a table's members that TOML has no place for a key at. At the
-    /// first byte that names that value.
+    /// In a PHP file, a path that steps into a value that is no array, at
+    /// the first byte of that value.
     Mismatch,
-    /// A key added to the file, its section or its table, which has it
+    /// A key added to the file, its section or its array, which has it
     /// already, at the first byte of the key that is there.
     KeyExists,
     /// The marks of a region or of a file are not each one line that says
@@ -66,10 +64,12 @@ pub enum Kind {
     Unclosed,
     /// The YAML is refused, for the reason `lunarlight-yaml` names.
     Yaml(lunarlight_yaml::Kind),
-    /// A TOML reader refused the file, for the reason its message says, as
-    /// [`Error::toml`] reads it; or [`Toml`](crate::Toml) refuses one it
-    /// reads, as a TOML reader would.
-    Toml(crate::toml::Reason),
+    /// The TOML is refused, or an edit of it, for the reason
+    /// `lunarlight-toml` names: a file past its bounds, a path that names
+    /// nothing in it, or what a TOML reader or the program refuses it for,
+    /// a [`Refused`](lunarlight_toml::Kind::Refused), as [`Error::toml`]
+    /// and [`Error::toml_setting`] read one.
+    Toml(lunarlight_toml::Kind),
     /// [`Php`](crate::Php) refuses a file, or a value to write, for the
     /// reason it names.
     Php(crate::php::Reason),
@@ -78,8 +78,8 @@ pub enum Kind {
 impl Kind {
     /// The kind's name, in `snake_case`: what a caller logs and matches on,
     /// and what a vector expects. A refusal of the YAML is named as
-    /// `lunarlight-yaml` names it, and one of a TOML reader by its
-    /// [`Reason`](crate::toml::Reason).
+    /// `lunarlight-yaml` names it, and one of the TOML as `lunarlight-toml`
+    /// names it, a TOML reader's by its [`Reason`](crate::toml::Reason).
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -96,7 +96,7 @@ impl Kind {
             Self::Unclosed => "unclosed",
             Self::Nested => "nested",
             Self::Yaml(kind) => kind.name(),
-            Self::Toml(reason) => reason.name(),
+            Self::Toml(kind) => kind.name(),
             Self::Php(reason) => reason.name(),
         }
     }
@@ -120,7 +120,7 @@ impl fmt::Display for Kind {
             Self::Unclosed => f.write_str("a quote nothing closes would take the value written"),
             Self::Nested => f.write_str("a list within a list has no place in an INI file"),
             Self::Yaml(kind) => kind.fmt(f),
-            Self::Toml(reason) => reason.fmt(f),
+            Self::Toml(kind) => kind.fmt(f),
             Self::Php(reason) => reason.fmt(f),
         }
     }
@@ -180,6 +180,55 @@ impl Error {
         Self::placed(Kind::Yaml(error.reason()), text, Ends::All, error.at())
     }
 
+    /// A TOML reader's refusal of `text`, read at the byte its `span`
+    /// starts at into the line, the column and the key path of the setting
+    /// there, and its `message` into a [`Reason`](crate::toml::Reason), as
+    /// [`lunarlight_toml::Error::refused`] reads one: `Error::toml(text,
+    /// error.span(), error.message())` for a `toml` or a `toml_edit` error,
+    /// or a `Spanned` value's span for a program's own check.
+    ///
+    /// So a program that reads its settings from TOML says where they are
+    /// wrong as this crate says it of the files it edits, in one error.
+    ///
+    /// ```
+    /// use lunarlight_config::toml::{self, Reason};
+    /// use lunarlight_config::{Error, Kind};
+    ///
+    /// let text = "[server]\nport = \"eighty\"\n";
+    /// let error = Error::toml(text, Some(16..24), "invalid type: string \"eighty\", expected u16");
+    /// assert_eq!(error.reason(), Kind::Toml(toml::Kind::Refused(Reason::InvalidType)));
+    /// assert_eq!((error.line(), error.column()), (Some(2), Some(8)));
+    /// assert_eq!(error.path(), Some(["server".to_owned(), "port".to_owned()].as_slice()));
+    /// assert_eq!(error.to_string(), "line 2, column 8: a value is not of the type its setting takes");
+    /// ```
+    #[must_use]
+    pub fn toml(text: &str, span: Option<Range<usize>>, message: &str) -> Self {
+        lunarlight_toml::Error::refused(text, span, message).into()
+    }
+
+    /// A program's refusal of the setting at the key path `steps` of the
+    /// TOML `text`, by a check of its own after the reader took it, read at
+    /// the place the setting is written, as
+    /// [`lunarlight_toml::Error::setting`] places one:
+    /// [`Reason::RefusedSetting`](crate::toml::Reason::RefusedSetting),
+    /// about that setting, at its line and its column.
+    ///
+    /// ```
+    /// use lunarlight_config::Error;
+    ///
+    /// let text = "[server]\nport = 80\n\n[[vendor]]\nid = \"a\"\n[[vendor]]\nid = \"a\"\n";
+    /// let error = Error::toml_setting(text, &["vendor", "1", "id"]);
+    /// assert_eq!(error.kind(), "refused_setting");
+    /// assert_eq!(
+    ///     error.with_path().to_string(),
+    ///     "line 7, column 1, setting vendor.1.id: the program refuses the setting",
+    /// );
+    /// ```
+    #[must_use]
+    pub fn toml_setting<S: AsRef<str>>(text: &str, steps: &[S]) -> Self {
+        lunarlight_toml::Error::setting(text, steps).into()
+    }
+
     /// The same error, about the setting whose key path is `steps`, where
     /// it names none of its own: a setting at its place names itself first.
     pub(crate) fn about<S: AsRef<str>>(self, steps: &[S]) -> Self {
@@ -213,7 +262,7 @@ impl Error {
     #[must_use]
     pub const fn fix(&self) -> Option<&'static str> {
         match self.kind {
-            Kind::Toml(reason) => Some(reason.fix()),
+            Kind::Toml(kind) => kind.fix(),
             _ => None,
         }
     }
@@ -343,6 +392,23 @@ impl fmt::Debug for Error {
 
 impl std::error::Error for Error {}
 
+/// A refusal of `lunarlight-toml`, a file's or an edit's, with its place
+/// and the key path of its setting as that crate names them: so an edit
+/// of a [`Toml`](crate::Toml) ends in this crate's error with `?`.
+impl From<lunarlight_toml::Error> for Error {
+    fn from(error: lunarlight_toml::Error) -> Self {
+        Self {
+            kind: Kind::Toml(error.reason()),
+            place: error
+                .at()
+                .zip(error.line())
+                .map(|(at, line)| Place::at(at, line)),
+            column: error.column(),
+            path: error.path().map(<[String]>::to_vec),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -417,6 +483,18 @@ mod tests {
                 "no_path",
                 "the path names no value",
             ),
+            (
+                Kind::Toml(lunarlight_toml::Kind::KeyExists),
+                "key_exists",
+                "the table has that key already",
+            ),
+            (
+                Kind::Toml(lunarlight_toml::Kind::Refused(
+                    lunarlight_toml::Reason::DuplicateKey,
+                )),
+                "duplicate_key",
+                "a key is written twice",
+            ),
         ];
         for (kind, name, says) in kinds {
             assert_eq!(kind.name(), name);
@@ -453,6 +531,52 @@ mod tests {
         // What to do about an error of the files this crate edits is the
         // caller's to say: only a TOML reader's refusal carries a fix.
         assert_eq!((placed.fix(), asked.fix()), (None, None));
+    }
+
+    #[test]
+    fn a_refusal_of_the_toml_is_this_crate_s_with_its_place_and_its_path() {
+        let text = "[server]\nport = \"é\" # é\nport = 2\n";
+        let refused = lunarlight_toml::Toml::read(text, crate::Limits::new()).unwrap_err();
+        let error = Error::from(refused.clone());
+        assert_eq!(error.reason(), Kind::Toml(refused.reason()));
+        assert_eq!(error.kind(), "duplicate_key");
+        assert_eq!(
+            (error.at(), error.line(), error.column()),
+            (refused.at(), refused.line(), refused.column())
+        );
+        assert_eq!((error.at(), error.line()), (Some(26), Some(3)));
+        assert_eq!(error.path(), refused.path());
+        assert_eq!(error.to_string(), refused.to_string());
+        assert_eq!(
+            error.with_path().to_string(),
+            refused.with_path().to_string()
+        );
+        assert_eq!(error.fix(), refused.fix());
+        assert!(error.fix().is_some());
+        // One with no place and no path has neither here.
+        let unplaced = Error::toml("a = 1\n", None, "unknown field `b`");
+        assert_eq!(
+            (
+                unplaced.at(),
+                unplaced.line(),
+                unplaced.column(),
+                unplaced.path()
+            ),
+            (None, None, None, None)
+        );
+        assert_eq!(unplaced.kind(), "unknown_field");
+        // A path that names nothing carries no fix.
+        let mut file = lunarlight_toml::Toml::read("a = 1\n", crate::Limits::new()).unwrap();
+        let missing = Error::from(file.remove(&["b"]).unwrap_err());
+        assert_eq!(missing.reason(), Kind::Toml(lunarlight_toml::Kind::NoPath));
+        assert_eq!((missing.kind(), missing.fix()), ("no_path", None));
+        // A setting the program refuses is placed where it is written.
+        let setting = Error::toml_setting(text, &["server", "port"]);
+        assert_eq!(
+            (setting.kind(), setting.line()),
+            ("refused_setting", Some(2))
+        );
+        assert_eq!(setting.path().map(<[String]>::len), Some(2));
     }
 
     #[test]
