@@ -37,7 +37,17 @@ export {
 } from './host.ts';
 export { isList, JSON_DEPTH, jsonMembers, jsonObject, jsonTree } from './json.ts';
 export { Limits } from './limits.ts';
-export { bytesBefore, columnOf, indentAt, lineEnd, type Placed, placed, taken } from './lined.ts';
+export {
+    bytesBefore,
+    columnOf,
+    indentAt,
+    lineEnd,
+    type Placed,
+    placed,
+    taken,
+    withSetting,
+    type Worded,
+} from './lined.ts';
 export {
     asSecond,
     dateAt,
