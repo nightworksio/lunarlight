@@ -112,6 +112,8 @@
 //!   with its path, and what it holds as `content`, a text, or `base64`;
 //!   `commit_files_graphed` the same; `create_orphan_branch` and
 //!   `ensure_orphan_branch` the same, its `branch` the one it makes.
+//! - `commit_files_from` `{ "head", "change" }`: the commit the caller read
+//!   the branch at, and the change as `commit_files` takes one.
 //! - `write_files` `{ "branch", "message", "files" }`, each file `{ "path"
 //!   }` in the order it is read, with what the caller's function answers
 //!   for it: `hold`, a text it should hold; `remove: true`; `fail`, the

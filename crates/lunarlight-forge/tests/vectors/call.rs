@@ -178,6 +178,14 @@ impl Changing {
     }
 }
 
+/// A change written on the head the caller read the branch at.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Pinned {
+    head: String,
+    change: Changing,
+}
+
 /// A set of files written: the branch, the message, and what the caller's
 /// function answers for each path, in the order they are read.
 #[derive(Deserialize)]
@@ -285,6 +293,7 @@ pub(crate) enum Call {
     File(Placed),
     Texts(Vec<At>),
     CommitFiles(Changing),
+    CommitFilesFrom(Pinned),
     CommitFilesGraphed(Changing),
     CreateOrphanBranch(Changing),
     EnsureOrphanBranch(Changing),
@@ -637,6 +646,14 @@ fn files_flow(repository: &Repository, call: Call) -> Result<Made, Error> {
         }
         Call::CommitFiles(changing) => made(
             repository.commit_files(&changing.branch, &changing.change())?,
+            committed,
+        ),
+        Call::CommitFilesFrom(pinned) => made(
+            repository.commit_files_from(
+                &pinned.change.branch,
+                &pinned.change.change(),
+                &pinned.head,
+            )?,
             committed,
         ),
         Call::CommitFilesGraphed(changing) => made(

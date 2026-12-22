@@ -60,15 +60,16 @@ What is here:
   a write names to replace it, and `Committing` writes a `Change` of
   one file or several as one commit, each file made only where none is
   and replaced or removed only at the revision it names, which is the
-  compare-and-set, and on GitHub `CommittingGraphed` in two requests
-  of its GraphQL API whatever the files; a `Branch` read, or made from
-  a commit, or by `Orphaning` with no history, its first commit a
-  change of files each made where none is, which `Ensuring` makes only
-  where it is not there, removed, or on GitHub moved to a commit, forced
-  or only forward; a set of files written by `Writing`, which reads
-  each, asks the caller what is `Wanted` of it, and commits those that
-  change, each only where it is still as it was read, `MOST_CHANGED` a
-  commit; many files read in one GraphQL query by `ReadingTexts`, each
+  compare-and-set, from the head a caller read where it names one, and
+  on GitHub `CommittingGraphed` in two requests of its GraphQL API
+  whatever the files; a `Branch` read, or made from a commit, or by
+  `Orphaning` with no history, its first commit a change of files each
+  made where none is, which `Ensuring` makes only where it is not
+  there, removed, or on GitHub moved to a commit, forced or only
+  forward; a set of files written by `Writing`, which reads each, asks
+  the caller what is `Wanted` of it, and commits those that change,
+  each only where it is still as it was read, `MOST_CHANGED` a commit;
+  many files read in one GraphQL query by `ReadingTexts`, each
   `FileAt` a reference; and the `Entry`s of a tree, however deep, as
   a `List`.
 - What CI said: `Checking` lists a commit's `Check`s, GitHub's check

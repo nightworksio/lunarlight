@@ -618,3 +618,118 @@ fn a_file_carries_the_etag_it_was_answered_with() {
     .unwrap();
     assert_eq!(file.unwrap().etag(), Some("W/\"e1\""));
 }
+
+#[test]
+fn several_files_on_github_are_committed_from_the_head_the_caller_names() {
+    let flow = github()
+        .commit_files_from("main", &several(), "h 1")
+        .unwrap();
+    let (asked, found) = driven(
+        flow,
+        &[
+            (200, r#"{"sha":"h 1","tree":{"sha":"t1"}}"#),
+            (404, ""),
+            (200, r#"{"type":"file","sha":"r1"}"#),
+            (200, r#"{"type":"file","sha":"r2"}"#),
+            (201, r#"{"sha":"b1"}"#),
+            (201, r#"{"sha":"b2"}"#),
+            (201, r#"{"sha":"t2"}"#),
+            (201, r#"{"sha":"c2"}"#),
+            (200, r#"{"ref":"refs/heads/main","object":{"sha":"c2"}}"#),
+        ],
+    );
+    assert_eq!(found.unwrap().commit(), "c2");
+    let api = "https://api.github.com/repos/a/b";
+    // The branch is never read: the commit named is, for its tree, and
+    // each file is compared at it.
+    let read: Vec<(Method, String)> = asked
+        .iter()
+        .take(4)
+        .map(|(method, url, _)| (*method, url.clone()))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            (Method::Get, format!("{api}/git/commits/h%201")),
+            (Method::Get, format!("{api}/contents/a?ref=h%201")),
+            (Method::Get, format!("{api}/contents/d/b?ref=h%201")),
+            (Method::Get, format!("{api}/contents/c?ref=h%201")),
+        ]
+    );
+    assert_eq!(asked[6].2["base_tree"], "t1");
+    assert_eq!(asked[7].2["parents"], json!(["h 1"]));
+    assert_eq!(asked[8].2, json!({ "sha": "c2", "force": false }));
+    assert_eq!(asked.len(), 9);
+}
+
+#[test]
+fn a_branch_that_moved_on_from_the_head_named_or_a_head_that_is_not_there_is_refused() {
+    let named = || {
+        github()
+            .commit_files_from("main", &several(), "h1")
+            .unwrap()
+    };
+    let ladder = [
+        (200, r#"{"sha":"h1","tree":{"sha":"t1"}}"#),
+        (404, ""),
+        (200, r#"{"type":"file","sha":"r1"}"#),
+        (200, r#"{"type":"file","sha":"r2"}"#),
+        (201, r#"{"sha":"b1"}"#),
+        (201, r#"{"sha":"b2"}"#),
+        (201, r#"{"sha":"t2"}"#),
+        (201, r#"{"sha":"c2"}"#),
+        (422, r#"{"message":"Update is not a fast forward"}"#),
+    ];
+    let (_, moved) = driven(named(), &ladder);
+    assert_eq!(moved.unwrap_err().reason(), Kind::Conflict);
+    let (asked, gone) = driven(named(), &[(404, r#"{"message":"Not Found"}"#)]);
+    assert_eq!(gone.unwrap_err().reason(), Kind::Missing);
+    assert_eq!(asked.len(), 1);
+    let (_, unread) = driven(named(), &[(200, r#"{"sha":"h1"}"#)]);
+    assert_eq!(unread.unwrap_err().reason(), Kind::Malformed);
+    let (_, differs) = driven(
+        named(),
+        &[ladder[0], (200, r#"{"type":"file","sha":"r1"}"#)],
+    );
+    let differs = differs.unwrap_err();
+    assert_eq!(
+        (differs.reason(), differs.path()),
+        (Kind::Conflict, Some("a"))
+    );
+}
+
+#[test]
+fn a_head_is_named_only_for_githubs_commit_of_several_files() {
+    let one = Change::new("Sync").create("a", "1");
+    let unnamed = |repository: &Repository, change: &Change| {
+        shown(&first(repository.commit_files("main", change).unwrap()))
+    };
+    let named = |repository: &Repository, change: &Change| {
+        shown(&first(
+            repository.commit_files_from("main", change, "h1").unwrap(),
+        ))
+    };
+    // One file on GitHub, and any change on GitLab and Forgejo, is compared
+    // in the commit itself, and written as though no head were named.
+    assert_eq!(named(&github(), &one), unnamed(&github(), &one));
+    for repository in [gitlab(), forgejo()] {
+        assert_eq!(
+            named(&repository, &several()),
+            unnamed(&repository, &several())
+        );
+        assert_eq!(named(&repository, &one), unnamed(&repository, &one));
+    }
+    assert_ne!(named(&github(), &several()), unnamed(&github(), &several()));
+    // Started again, it reads the commit named again.
+    let mut flow = github()
+        .commit_files_from("main", &several(), "h1")
+        .unwrap();
+    let again = (shown(&flow.start()), shown(&flow.start()));
+    assert_eq!(again.0, again.1);
+    for head in ["", ".", ".."] {
+        let refused = github().commit_files_from("main", &one, head).unwrap_err();
+        assert_eq!(refused.reason(), Kind::BadName, "{head:?}");
+    }
+    let refused = github().commit_files_from("main", &Change::new("Sync"), "h1");
+    assert_eq!(refused.unwrap_err().reason(), Kind::Empty);
+}

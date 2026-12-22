@@ -557,6 +557,8 @@ enum Stage {
     Whole,
     /// The branch's head is read.
     Branch,
+    /// The commit the caller names as the head, read for its tree.
+    Pinned(String),
     /// The file of this index is compared with what it expects at the head.
     Compared(usize, Head),
     /// The commit is made on the head.
@@ -577,7 +579,15 @@ pub struct Committing {
     branch: String,
     change: Change,
     first: Request,
+    /// The commit the caller read the branch at, where it names one.
+    pinned: Option<String>,
     stage: Stage,
+}
+
+/// A commit, as GitHub's Git data API answers one: the tree it holds.
+#[derive(Deserialize)]
+struct HubPinned {
+    tree: HubSha,
 }
 
 impl Committing {
@@ -617,17 +627,21 @@ impl Flow for Committing {
     type Error = Error;
 
     fn start(&mut self) -> Request {
-        match (self.repository.forge(), self.change.files.len()) {
-            (Forge::GitHub, 2..) => {
-                self.stage = Stage::Branch;
-                let branch = encode_segment(&self.branch);
-                self.repository.get(&format!("/branches/{branch}"))
-            }
-            _ => {
-                self.stage = Stage::Whole;
-                self.first.clone()
-            }
+        let several = self.repository.forge() == Forge::GitHub && self.change.files.len() >= 2;
+        if !several {
+            self.stage = Stage::Whole;
+            return self.first.clone();
         }
+        // A commit never changes, so its tree is read as it is whatever
+        // GitHub answers of the branch meanwhile.
+        if let Some(head) = &self.pinned {
+            self.stage = Stage::Pinned(head.clone());
+            let head = encode_segment(head);
+            return self.repository.get(&format!("/git/commits/{head}"));
+        }
+        self.stage = Stage::Branch;
+        let branch = encode_segment(&self.branch);
+        self.repository.get(&format!("/branches/{branch}"))
     }
 
     /// # Errors
@@ -647,6 +661,14 @@ impl Flow for Committing {
                 let head = Head {
                     commit: branch.commit.sha,
                     tree: branch.commit.commit.tree.sha,
+                };
+                Ok(Step::Send(self.compare(0, head)))
+            }
+            Stage::Pinned(commit) => {
+                let pinned: HubPinned = json(written(forge, &response)?)?;
+                let head = Head {
+                    commit,
+                    tree: pinned.tree.sha,
                 };
                 Ok(Step::Send(self.compare(0, head)))
             }
@@ -740,8 +762,43 @@ impl Repository {
             repository: self.clone(),
             branch: branch.to_owned(),
             change: change.clone(),
+            pinned: None,
             stage: Stage::Whole,
         })
+    }
+
+    /// The flow that writes `change` on `branch` as one commit made on
+    /// `head`, the commit the caller read the branch at, as
+    /// [`commit_files`](Self::commit_files) writes one.
+    ///
+    /// GitHub may answer a read of a branch with the head it had before a
+    /// write it has just taken. A commit of several files that started
+    /// from that answer would compare its files at a commit the caller
+    /// did not read, and be refused. So the caller that knows the head
+    /// names it: the commit's tree is read from the commit itself, which
+    /// never changes, each file is compared at it, and the branch is moved
+    /// on only where it is still at it. A branch that moved on from `head`
+    /// is a [`Kind::Conflict`], as one that moved on while it was written.
+    ///
+    /// Only GitHub's commit of several files starts from a head: every
+    /// other write compares its files in the commit itself, and is written
+    /// as [`commit_files`](Self::commit_files) writes it, whatever `head`
+    /// names.
+    ///
+    /// # Errors
+    ///
+    /// As [`commit_files`](Self::commit_files), and [`Kind::BadName`]
+    /// where `head` is empty, `.` or `..`, or longer than is read.
+    pub fn commit_files_from(
+        &self,
+        branch: &str,
+        change: &Change,
+        head: &str,
+    ) -> Result<Committing, Error> {
+        segment(head)?;
+        let mut flow = self.commit_files(branch, change)?;
+        flow.pinned = Some(head.to_owned());
+        Ok(flow)
     }
 
     /// The one request that writes `change` on `branch`, where the forge
