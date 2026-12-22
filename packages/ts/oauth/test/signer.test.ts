@@ -1,4 +1,5 @@
-import { fromLenientBase64, lossy } from '@nightworksio/lunarlight-bytes';
+import { lossy } from '@nightworksio/lunarlight-bytes';
+import { fromBase64url } from '@nightworksio/lunarlight-encoding';
 import { ALGORITHMS, type Algorithm, KeyError, jwsNameOf } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -199,7 +200,7 @@ describe('an assertion', () => {
     const at = new Date('2027-01-15T08:00:00.900Z');
     const made = Assertion.of('app', 'app', 'https://login.example/token', at, 300);
     const decoded = (part: string | undefined) =>
-        lossy(fromLenientBase64((part ?? '').replaceAll('-', '+').replaceAll('_', '/')));
+        lossy(fromBase64url(part ?? '') ?? new Uint8Array());
 
     test('is written in one order, with no space', () => {
         const [header, claims] = made
