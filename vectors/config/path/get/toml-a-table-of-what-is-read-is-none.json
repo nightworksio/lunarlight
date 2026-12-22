@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/toml-a-table-of-what-is-read-is-none",
+  "input": {
+    "format": "toml",
+    "text": "[server]\nport = 80\nname = 'a'\n",
+    "path": [
+      "server"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}
