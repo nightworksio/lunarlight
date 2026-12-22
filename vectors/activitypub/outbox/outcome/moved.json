@@ -12,8 +12,8 @@
   },
   "expect": {
     "ok": {
-      "after": null,
       "outcome": "refused",
+      "retry_after": null,
       "status": 301
     }
   }
