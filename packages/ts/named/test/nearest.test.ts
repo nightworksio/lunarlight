@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { Budget, edits, nearest } from '../src/index.ts';
+import { Budget, edits, nearest, within } from '../src/index.ts';
 
 test("the standard budget is the Rust crate's", () => {
     expect(tables('named')['STANDARD_BUDGET']).toEqual({
@@ -152,4 +152,49 @@ test('a known name whose length alone is past the budget is passed over uncounte
 
 test('a count stops at the first row whose every cell is past the budget', () => {
     expect(nearest('a'.repeat(1 << 16), ['b'.repeat(1 << 16)], Budget.of(0, 0))).toBeUndefined();
+});
+
+test('a count within a small bound takes no more than the cells near the diagonal', () => {
+    const long = Array.from('ab'.repeat(50_000));
+    const changed = [...long.slice(0, 70_000), 'c', ...long.slice(70_001), 'd'];
+    expect(within(long, changed, 2)).toBe(2);
+    expect(within(long, changed, 1)).toBeUndefined();
+});
+
+test('a count within a bound answers as the whole count does', () => {
+    const texts = ['', 'a', 'b', 'ab', 'ba', 'abc', 'cab', 'acb', 'bca', 'aab', 'abab', 'baba'];
+    for (const one of texts) {
+        for (const other of texts) {
+            const whole = edits(one, other);
+            for (let most = 0; most <= 4; most += 1) {
+                expect(
+                    within(Array.from(one), Array.from(other), most),
+                    `${one} ${other} ${most}`,
+                ).toBe(whole <= most ? whole : undefined);
+            }
+        }
+    }
+});
+
+// Each of these would count some billions of cells, which no test waits for.
+test('two texts whose lengths alone are too far apart are answered uncounted', () => {
+    const one = Array.from({ length: 1 << 20 }, () => 'a');
+    const other = Array.from({ length: (1 << 20) + 2001 }, () => 'a');
+    expect(within(one, other, 2000)).toBeUndefined();
+});
+
+/**
+ * `length` letters of `a` and `b`, each as a generator of random numbers from `seed` picks it, so
+ * that two such are as far apart compared as they are with each letter taken for the other.
+ */
+function coinTosses(seed: number, length: number): string[] {
+    let state = seed;
+    return Array.from({ length }, () => {
+        state = (Math.imul(state, 1_103_515_245) + 12_345) | 0;
+        return state < 0 ? 'a' : 'b';
+    });
+}
+
+test('a count within a bound stops at the first row whose every cell is past it', () => {
+    expect(within(coinTosses(1, 1 << 20), coinTosses(2, 1 << 20), 1 << 11)).toBeUndefined();
 });

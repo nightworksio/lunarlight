@@ -8,7 +8,8 @@
  * - {@link nearest}, the known name fewest edits from a misspelt one within a {@link Budget}, each
  *   counted in characters, ASCII's letters alone compared without their case, of equals one the
  *   misspelt name begins winning, and then the first listed.
- * - {@link edits}, the Levenshtein distance of two texts, in characters.
+ * - {@link edits}, the Levenshtein distance of two texts, in characters, and {@link within}, the
+ *   distance of two texts already split into characters where it is at most a bound.
  */
 
-export { Budget, edits, nearest } from './nearest.ts';
+export { Budget, edits, nearest, within } from './nearest.ts';
