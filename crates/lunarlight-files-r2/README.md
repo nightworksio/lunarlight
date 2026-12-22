@@ -16,7 +16,8 @@ object larger than the read's bound is refused unread. A write is one
 
 A file made only where none is is one `put` whose `onlyIf` states
 `If-None-Match: *`, which R2 decides in the one call and answers with
-nothing where an object is there. When a file was last changed is when
+nothing where an object is there. A directory made is its marker, put
+the same way. When a file was last changed is when
 R2 says its object was uploaded. A move and a listing are refused as
 unsupported, as `ObjectFiles` says why.
 
