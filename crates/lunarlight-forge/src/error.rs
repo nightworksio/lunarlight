@@ -4,7 +4,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_crypto::CryptoError;
-use lunarlight_http::{Credential, HttpError, TooLong, UnansweredKind};
+use lunarlight_http::{Answered, Credential, HttpError, TooLong, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 /// What went wrong.
@@ -182,12 +182,11 @@ impl fmt::Display for Kind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     kind: Kind,
-    status: Option<u16>,
+    /// What the forge answered, or why nothing did: the status, the wait,
+    /// what it said, the limit an answer too long was read within and the
+    /// client's account, as every client of a service holds them.
+    answered: Answered,
     origin: Option<String>,
-    wait: Option<Duration>,
-    said: Option<Box<Quoted>>,
-    long: Option<TooLong>,
-    unanswered: Option<Box<HttpError>>,
     crypto: Option<Box<CryptoError>>,
 }
 
@@ -196,12 +195,8 @@ impl Error {
     pub(crate) const fn new(kind: Kind) -> Self {
         Self {
             kind,
-            status: None,
+            answered: Answered::NONE,
             origin: None,
-            wait: None,
-            said: None,
-            long: None,
-            unanswered: None,
             crypto: None,
         }
     }
@@ -210,15 +205,17 @@ impl Error {
     /// `said` where it said anything.
     pub(crate) fn answered(kind: Kind, status: u16, said: Option<Quoted>) -> Self {
         Self {
-            status: Some(status),
-            said: said.map(Box::new),
+            answered: Answered::of(status).saying(said),
             ..Self::new(kind)
         }
     }
 
     /// The same error, saying how long the forge asked to be left alone.
     pub(crate) fn waiting(self, wait: Option<Duration>) -> Self {
-        Self { wait, ..self }
+        Self {
+            answered: self.answered.waiting(wait),
+            ..self
+        }
     }
 
     /// An error of `kind`, at `origin`: a scheme, a host and any port.
@@ -234,7 +231,7 @@ impl Error {
     pub fn unanswered(error: HttpError) -> Self {
         let kind = Kind::Unanswered(error.unanswered());
         Self {
-            unanswered: Some(Box::new(error)),
+            answered: Answered::unanswered(error),
             ..Self::new(kind)
         }
     }
@@ -264,7 +261,7 @@ impl Error {
     /// part of the reason.
     #[must_use]
     pub const fn status(&self) -> Option<u16> {
-        self.status
+        self.answered.status()
     }
 
     /// The origin a listing's next page led to, where that is the reason.
@@ -278,15 +275,15 @@ impl Error {
     /// said.
     #[must_use]
     pub const fn retry_after(&self) -> Option<Duration> {
-        self.wait
+        self.answered.retry_after()
     }
 
     /// The most bytes of an answer that were read, where it was longer:
     /// the limit that held as the client read it, which may be less than
     /// the request asked for where an egress policy reads less.
     #[must_use]
-    pub const fn most(&self) -> Option<usize> {
-        TooLong::most_of(self.long)
+    pub fn most(&self) -> Option<usize> {
+        self.answered.most()
     }
 
     /// What the forge said of a refusal, with anything that reads as a
@@ -294,13 +291,13 @@ impl Error {
     /// pull request for the branch is open already.
     #[must_use]
     pub fn said(&self) -> Option<&Quoted> {
-        self.said.as_deref()
+        self.answered.said()
     }
 
     /// The client's account of why nothing answered, where nothing did.
     #[must_use]
     pub fn unanswered_by(&self) -> Option<&HttpError> {
-        self.unanswered.as_deref()
+        self.answered.unanswered_by()
     }
 
     /// The signer's account of why an app's JWT was not signed, where it
@@ -316,7 +313,7 @@ impl Error {
 impl From<TooLong> for Error {
     fn from(long: TooLong) -> Self {
         Self {
-            long: Some(long),
+            answered: long.into(),
             ..Self::new(Kind::TooLong)
         }
     }
@@ -334,26 +331,26 @@ impl From<HttpError> for Error {
 /// the wait and what the forge said, where there are any.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(error) = &self.unanswered {
+        if let Some(error) = self.answered.unanswered_by() {
             return write!(f, "{}: {error}", self.kind);
         }
         if let Some(error) = &self.crypto {
             return write!(f, "{}: {error}", self.kind);
         }
         fmt::Display::fmt(&self.kind, f)?;
-        if let Some(long) = self.long {
+        if let Some(long) = self.answered.too_long() {
             write!(f, "{}", long.clause())?;
         }
-        if let Some(status) = self.status {
+        if let Some(status) = self.answered.status() {
             write!(f, " ({status})")?;
         }
         if let Some(origin) = &self.origin {
             write!(f, " at {origin}")?;
         }
-        if let Some(wait) = self.wait {
+        if let Some(wait) = self.answered.retry_after() {
             write!(f, "; it resets in {}s", wait.as_secs())?;
         }
-        if let Some(said) = &self.said {
+        if let Some(said) = self.answered.said() {
             write!(f, ": {said}")?;
         }
         Ok(())
@@ -434,7 +431,12 @@ mod tests {
             "the title, the comment, the message, the branch, the change, the app's issuer or the batch is empty"
         );
         assert_eq!(
-            (bare.status(), bare.origin(), bare.retry_after(), bare.said()),
+            (
+                bare.status(),
+                bare.origin(),
+                bare.retry_after(),
+                bare.said()
+            ),
             (None, None, None, None)
         );
     }
