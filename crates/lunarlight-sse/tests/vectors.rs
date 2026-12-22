@@ -43,8 +43,7 @@
 mod runner {
     use std::time::Duration;
 
-    use base64::Engine;
-    use base64::engine::general_purpose::STANDARD;
+    use lunarlight_encoding::decode_base64;
     use lunarlight_sse::{Frame, Limits, Parser, Reconnect};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
@@ -132,7 +131,7 @@ mod runner {
         let input: Stream = serde_json::from_value(input).unwrap();
         let bytes = match (input.text, input.bytes) {
             (Some(text), None) => text.into_bytes(),
-            (None, Some(encoded)) => STANDARD.decode(encoded).unwrap(),
+            (None, Some(encoded)) => decode_base64(&encoded).unwrap(),
             _ => panic!("{case}: give `stream` or `stream_base64`"),
         };
         let limits = input.limits.map_or_else(Limits::default, |bounds| {

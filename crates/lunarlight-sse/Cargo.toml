@@ -20,10 +20,10 @@ lunarlight-http.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 
 [dev-dependencies]
+# A vector's stream that is not UTF-8, written as base64.
+lunarlight-encoding.workspace = true
 # Every vector answered, and every wrong answer named at once.
 lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
-# A vector's stream that is not UTF-8, written as base64.
-base64.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
