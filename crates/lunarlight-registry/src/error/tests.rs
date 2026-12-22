@@ -61,7 +61,12 @@ fn what_the_registry_answered_follows_the_reason() {
         "the registry's answer is not what it should be"
     );
     assert_eq!(
-        (bare.status(), bare.origin(), bare.retry_after(), bare.said()),
+        (
+            bare.status(),
+            bare.origin(),
+            bare.retry_after(),
+            bare.said()
+        ),
         (None, None, None, None)
     );
 }
