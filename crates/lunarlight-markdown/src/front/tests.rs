@@ -245,7 +245,8 @@ fn front_matter_larger_or_deeper_than_the_limits_is_refused() {
         ("---\na: b\n---\n", 0, 4),
         ("+++\na = [[1]]\n+++\n", 2, 9),
         ("+++\na = [{ b = 1 }]\n+++\n", 2, 9),
-        ("+++\n[a.b]\nc = 1\n+++\n", 2, 4),
+        // A table a header opens is where its key names it.
+        ("+++\n[a.b]\nc = 1\n+++\n", 2, 7),
         ("+++\na = { b = 1 }\n+++\n", 1, 8),
         ("+++\n+++\n", 0, 4),
     ] {
