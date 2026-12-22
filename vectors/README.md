@@ -126,7 +126,7 @@ names which a key takes:
   ±2⁵³, such as 2⁵³ or 2⁶³ themselves, only to ask that a number past what
   a component takes is refused. A number with a fraction or an
   exponent is the double its JSON text reads as, in an answer where a
-  component's shape names one (`activitypub`'s `after`, in seconds) or
+  component's shape names one (`activitypub`'s `retry_after`, in seconds) or
   where an input's number is handed back as it was given (`redact`'s
   `value` cases). Where an answer holds an integer beyond that bound or a
   float whose text matters, its component writes it as a tagged string, as
