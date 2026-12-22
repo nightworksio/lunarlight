@@ -66,7 +66,6 @@ base = [
   "rand",
   "secret",
   "shown",
-  "slack",
   "unicode",
   "units",
 ]
@@ -93,8 +92,10 @@ values = [
   "yaml",
 ]
 engines = [
+  "activitypub",
   "aws",
   "browser",
+  "chat",
   "ci",
   "codeowners",
   "config",
@@ -117,6 +118,7 @@ engines = [
   "registry",
   "session",
   "signature",
+  "slack",
   "statement",
   "token",
   "translate",
@@ -125,8 +127,6 @@ engines = [
   "webpush",
 ]
 edges = [
-  "activitypub",
-  "chat",
   "egress",
   "files",
   "pace",

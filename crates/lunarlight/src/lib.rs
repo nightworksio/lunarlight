@@ -109,9 +109,6 @@ pub use lunarlight_secret as secret;
 #[cfg(feature = "shown")]
 pub use lunarlight_shown as shown;
 
-#[cfg(feature = "slack")]
-pub use lunarlight_slack as slack;
-
 #[cfg(feature = "unicode")]
 pub use lunarlight_unicode as unicode;
 
@@ -178,11 +175,17 @@ pub use lunarlight_xml as xml;
 #[cfg(feature = "yaml")]
 pub use lunarlight_yaml as yaml;
 
+#[cfg(feature = "activitypub")]
+pub use lunarlight_activitypub as activitypub;
+
 #[cfg(feature = "aws")]
 pub use lunarlight_aws as aws;
 
 #[cfg(feature = "browser")]
 pub use lunarlight_browser as browser;
+
+#[cfg(feature = "chat")]
+pub use lunarlight_chat as chat;
 
 #[cfg(feature = "ci")]
 pub use lunarlight_ci as ci;
@@ -250,6 +253,9 @@ pub use lunarlight_session as session;
 #[cfg(feature = "signature")]
 pub use lunarlight_signature as signature;
 
+#[cfg(feature = "slack")]
+pub use lunarlight_slack as slack;
+
 #[cfg(feature = "statement")]
 pub use lunarlight_statement as statement;
 
@@ -267,12 +273,6 @@ pub use lunarlight_webhook as webhook;
 
 #[cfg(feature = "webpush")]
 pub use lunarlight_webpush as webpush;
-
-#[cfg(feature = "activitypub")]
-pub use lunarlight_activitypub as activitypub;
-
-#[cfg(feature = "chat")]
-pub use lunarlight_chat as chat;
 
 #[cfg(feature = "egress")]
 pub use lunarlight_egress as egress;
