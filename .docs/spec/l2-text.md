@@ -81,6 +81,11 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   a concatenation in their order, the values a `?:`, a `??` or a `match`
   chooses among, and which parameter of which function it is. The
   language's own syntax tree stays reachable for what the model leaves out.
+- Lookups over the facts of one source, each put in order once so that a
+  lookup takes the logarithm of their number: the call a value is, the
+  literals inside a value, the declarations around a fact from the
+  innermost out, and the last binding of a name before a call in the
+  innermost declaration around it that has one.
 - A fact's `Location` holds its byte range and a `lines::Position` whose
   column counts characters, and `doctor`'s `Location` is made from it.
 - Fast enough to run over a whole large application on every commit: a full
