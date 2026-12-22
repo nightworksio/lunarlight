@@ -127,7 +127,7 @@ export function unescapedKey(written: string): string {
             return '/';
         }
         const digits = escape.slice(escape.length === 6 ? 2 : 1);
-        return String.fromCharCode(Number.parseInt(digits, 16));
+        return String.fromCodePoint(Number.parseInt(digits, 16));
     });
     return wellFormed(out);
 }
@@ -246,7 +246,7 @@ function escape(raw: string, at: number, next: string): [string, number] {
         digit = digitOf(raw.charAt(at), radix);
     }
     // `\x` with no digit after it gives nothing.
-    return [digits > 0 ? String.fromCharCode(value) : '', at];
+    return [digits > 0 ? String.fromCodePoint(value) : '', at];
 }
 
 /**
@@ -445,7 +445,7 @@ function escapedString(text: string): string {
 
 /** The text whose characters are `bytes`, each the character of its code, as Qt takes a byte array's bytes. */
 function latin1(bytes: Uint8Array): string {
-    return bytes.reduce((text, byte) => text + String.fromCharCode(byte), '');
+    return bytes.reduce((text, byte) => text + String.fromCodePoint(byte), '');
 }
 
 /** `text` with each unpaired surrogate read as U+FFFD. */

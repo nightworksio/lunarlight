@@ -93,10 +93,12 @@ export function missingKey(message: string): string | undefined {
 }
 
 /** The bytes a TOML reader's lexer ends a bare key and any other word at. */
-const TOKEN_ENDS = new Set(Array.from('.=,[]{} \t#\r\n', (character) => character.charCodeAt(0)));
+const TOKEN_ENDS = new Set(
+    Array.from('.=,[]{} \t#\r\n', (character) => Number(character.codePointAt(0))),
+);
 
 const [QUOTE, APOSTROPHE, BACKSLASH, DOT, EQUALS, COMMA, NEWLINE, SPACE, TAB, HASH, RETURN] =
-    Array.from('"\'\\.=,\n \t#\r', (character) => character.charCodeAt(0)) as [
+    Array.from('"\'\\.=,\n \t#\r', (character) => Number(character.codePointAt(0))) as [
         number,
         number,
         number,
