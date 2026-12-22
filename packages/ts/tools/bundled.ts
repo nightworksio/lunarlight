@@ -23,7 +23,7 @@ interface Worker {
     dispose(): Promise<void>;
 }
 
-type Checks = Readonly<Record<string, () => Promise<void>>>;
+type Checks = Readonly<Record<string, () => Promise<void> | void>>;
 
 const [bundle, flag, miniflare] = process.argv.slice(2);
 if (bundle === undefined || !/^[a-z]+$/.test(bundle)) {

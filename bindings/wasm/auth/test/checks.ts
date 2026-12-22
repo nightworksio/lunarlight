@@ -12,6 +12,12 @@ const { bytes, clock, crypto, requireModule, secret, session, signing, token, we
 const AT = new Date(Date.UTC(2026, 0, 2, 3, 4, 5));
 const stopped = new clock.StoppedClock(AT);
 
+/** The names `of` holds, in the order of their code units, a space between them. */
+const namesOf = (of: object): string =>
+    Object.keys(of)
+        .sort((one, other) => (one < other ? -1 : Number(one > other)))
+        .join(' ');
+
 /** Throws `what` where `held` is not so. */
 function holds(held: boolean, what: string): void {
     if (!held) {
@@ -29,7 +35,7 @@ const seeded = (): auth.crypto.PrivateKey =>
 /** `key`'s PKCS#8 as PEM, which webhook reads a sender's key from. */
 function pemOf(key: auth.crypto.PrivateKey): auth.secret.Secret {
     const der = key.exposePkcs8();
-    const body = btoa(String.fromCharCode(...der));
+    const body = btoa(String.fromCodePoint(...der));
     der.fill(0);
     return new secret.Secret(
         `-----BEGIN PRIVATE KEY-----\n${body}\n-----END PRIVATE KEY-----`,
@@ -38,16 +44,16 @@ function pemOf(key: auth.crypto.PrivateKey): auth.secret.Secret {
 }
 
 /** Each check by what it shows; one that throws has failed, and says why. */
-export const checks: Readonly<Record<string, () => Promise<void>>> = {
-    async 'it exports what its README names'() {
-        const names = Object.keys(auth).sort().join(' ');
+export const checks: Readonly<Record<string, () => Promise<void> | void>> = {
+    'it exports what its README names'() {
+        const names = namesOf(auth);
         holds(
             names ===
                 'ENGINES ModuleRequired bytes clock crypto requireExports requireModule secret session signing token webauthn webhook whyNot',
             `it exports ${names}`,
         );
         holds(
-            Object.keys(signing).sort().join(' ') === 'publicOf sign verify',
+            namesOf(signing) === 'publicOf sign verify',
             `signing holds ${Object.keys(signing).join(' ')}`,
         );
     },
@@ -61,7 +67,7 @@ export const checks: Readonly<Record<string, () => Promise<void>>> = {
         );
     },
 
-    async "a session's id is kept by its key, and a request of the site's own is told apart"() {
+    "a session's id is kept by its key, and a request of the site's own is told apart"() {
         const id = session.SessionId.draw();
         const key = id.key().toString();
         holds(key.startsWith('sha256:'), `the key is written ${key.slice(0, 7)}`);
@@ -129,7 +135,7 @@ export const checks: Readonly<Record<string, () => Promise<void>>> = {
         holds(token.Totp.draw().base32().expose().length >= 32, 'a drawn secret is short');
     },
 
-    async 'a passkey registration is begun'() {
+    'a passkey registration is begun'() {
         const party = webauthn.RelyingParty.of({
             id: 'example.org',
             name: 'Example',
@@ -158,7 +164,7 @@ export const checks: Readonly<Record<string, () => Promise<void>>> = {
         const key = seeded();
         const half = (await signing.publicOf(key)).material();
         holds(half.kind === 'ed25519', 'the public half is no Ed25519 key');
-        const raw = half.kind === 'ed25519' ? btoa(String.fromCharCode(...half.key)) : '';
+        const raw = half.kind === 'ed25519' ? btoa(String.fromCodePoint(...half.key)) : '';
         const body = bytes.utf8('{"asked":"a thing"}');
         const headers = await webhook.sign(
             'standard_webhooks_asymmetric',
