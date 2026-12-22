@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_http::{HttpError, TooLong, UnansweredKind};
+use lunarlight_http::{Answered, HttpError, TooLong, UnansweredKind};
 
 /// What went wrong.
 ///
@@ -190,10 +190,11 @@ impl fmt::Display for Kind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     kind: Kind,
-    status: Option<u16>,
-    long: Option<TooLong>,
+    /// What was answered, or why nothing was: the status, the limit an
+    /// answer too long was read within and the client's account, as every
+    /// client of a service holds them.
+    answered: Answered,
     origin: Option<String>,
-    unanswered: Option<HttpError>,
 }
 
 impl Error {
@@ -201,17 +202,15 @@ impl Error {
     pub(crate) const fn new(kind: Kind) -> Self {
         Self {
             kind,
-            status: None,
-            long: None,
+            answered: Answered::NONE,
             origin: None,
-            unanswered: None,
         }
     }
 
     /// An error of `kind`, the registry having answered `status`.
     pub(crate) fn answered(kind: Kind, status: u16) -> Self {
         Self {
-            status: Some(status),
+            answered: Answered::of(status),
             ..Self::new(kind)
         }
     }
@@ -235,7 +234,7 @@ impl Error {
     pub fn unanswered(error: HttpError) -> Self {
         let kind = Kind::Unanswered(error.unanswered());
         Self {
-            unanswered: Some(error),
+            answered: Answered::unanswered(error),
             ..Self::new(kind)
         }
     }
@@ -257,7 +256,7 @@ impl Error {
     /// it answered one that is part of the reason.
     #[must_use]
     pub const fn status(&self) -> Option<u16> {
-        self.status
+        self.answered.status()
     }
 
     /// The most bytes of a body that were read, where it was longer: the
@@ -265,8 +264,8 @@ impl Error {
     /// limits read the manifest, which may be less than the request asked
     /// for where an egress policy reads less.
     #[must_use]
-    pub const fn most(&self) -> Option<usize> {
-        TooLong::most_of(self.long)
+    pub fn most(&self) -> Option<usize> {
+        self.answered.most()
     }
 
     /// The origin a redirect, a page, an upload or a token service led to,
@@ -280,8 +279,8 @@ impl Error {
 
     /// The client's account of why nothing answered, where nothing did.
     #[must_use]
-    pub const fn unanswered_by(&self) -> Option<&HttpError> {
-        self.unanswered.as_ref()
+    pub fn unanswered_by(&self) -> Option<&HttpError> {
+        self.answered.unanswered_by()
     }
 }
 
@@ -299,7 +298,7 @@ impl From<HttpError> for Error {
 impl From<TooLong> for Error {
     fn from(long: TooLong) -> Self {
         Self {
-            long: Some(long),
+            answered: long.into(),
             ..Self::new(Kind::TooLong)
         }
     }
@@ -307,14 +306,14 @@ impl From<TooLong> for Error {
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(error) = &self.unanswered {
+        if let Some(error) = self.answered.unanswered_by() {
             return write!(f, "{}: {error}", self.kind);
         }
         fmt::Display::fmt(&self.kind, f)?;
-        if let Some(long) = self.long {
+        if let Some(long) = self.answered.too_long() {
             write!(f, "{}", long.clause())?;
         }
-        if let Some(status) = self.status {
+        if let Some(status) = self.answered.status() {
             write!(f, " ({status})")?;
         }
         if let Some(origin) = &self.origin {
