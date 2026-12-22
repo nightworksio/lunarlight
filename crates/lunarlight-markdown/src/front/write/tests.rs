@@ -56,12 +56,23 @@ fn a_value_is_written_in_its_style_first_and_between_double_quotes_last() {
 }
 
 #[test]
-fn between_double_quotes_every_character_is_written_or_escaped() {
+fn between_double_quotes_a_text_is_written_as_toml_writes_a_string() {
+    let basic = inline(Style::Basic);
     assert_eq!(
-        double("\"\\\n\t\r\u{7f}\u{85}é", false),
-        "\"\\\"\\\\\\n\\t\\r\\u007F\\u0085é\""
+        candidates("\"\\\n\t\r\u{8}\u{c}\u{7f}\u{85}é", &basic),
+        ["\"\\\"\\\\\\n\\t\\r\\b\\f\\u007F\u{85}é\""]
     );
-    assert_eq!(double("a\nb", true), "\"a\nb\"");
+    assert_eq!(between("a\"\tb"), "a\\\"\\tb");
+    assert_eq!(between(""), "");
+    // A line end between `"""` stays, and one before it is escaped.
+    let multiline = Layout::Multiline {
+        style: Style::MultilineBasic,
+        open: "",
+    };
+    assert_eq!(
+        candidates("a\r\nb\n", &multiline),
+        ["\"\"\"a\\r\nb\n\"\"\"", "\"a\\r\\nb\\n\""]
+    );
 }
 
 #[test]
