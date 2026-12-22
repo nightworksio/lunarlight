@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/after-wide-characters",
+  "input": {
+    "text": "é = 1\n€ = 2\n😀 = 3",
+    "ends": "all",
+    "ranges": [[7, 15], [15, 23]]
+  },
+  "expect": {
+    "ok": "é = 1"
+  }
+}
