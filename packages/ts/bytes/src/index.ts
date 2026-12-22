@@ -4,7 +4,7 @@
  * text is hexadecimal in lower case alone, a number in hexadecimal with capitals, JSON as
  * serde_json reads it and a list told from any other value, a count, a whole number within
  * bounds, the less of two counts, the bounds a reader's limits hold and those of Rust's 64-bit integers, the moments a timestamp
- * holds, an instant to the nanosecond, a structure's bytes read big-endian, a UUID as text, a
+ * holds, an instant to the nanosecond, a structure's bytes read big-endian, a
  * source of random bytes with the draw a wait is spread by, an XML document read an event at a
  * time, a fixed count of numbers read by their place, the words of 32 and 64 bits a hash or a
  * cipher written by hand turns, a host name as DNS writes it in ASCII, and a label written in
@@ -97,7 +97,6 @@ export {
     wellFormed,
     widthOf,
 } from './text.ts';
-export { uuidBytes, uuidText } from './uuid.ts';
 export { halves, turned32, turned64 } from './words.ts';
 export {
     type Attribute as XmlAttribute,

@@ -24,8 +24,5 @@
   "scripts": {
     "build": "tsc -p .",
     "vectors": "vitest run --root .. bytes/test/vectors.test.ts"
-  },
-  "dependencies": {
-    "@nightworksio/lunarlight-encoding": "workspace:^"
   }
 }
