@@ -3,8 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 // The packages a run is limited to, space separated, which CI names for what a push reaches
-// (.github/scripts/affected.py): their tests, and their source held to the floor. Without it, every
-// package and the tools.
+// (.github/scripts/affected.py): their tests, and their source held to the floor. The tools' tests
+// run either way, since they hold the source of every package to the repository's rules, which a
+// change to one package can break. Without it, every package and the tools.
 const only = process.env.LUNARLIGHT_PACKAGES?.split(' ').filter((name) => name !== '');
 
 export default defineConfig({
@@ -25,8 +26,8 @@ export default defineConfig({
     test: {
         // A busy machine is no failure. A test that never ends still is one.
         testTimeout: 120_000,
-        include: only?.map((name) => `${name}/test/**/*.test.ts`) ?? [
-            '*/test/**/*.test.ts',
+        include: [
+            ...(only?.map((name) => `${name}/test/**/*.test.ts`) ?? ['*/test/**/*.test.ts']),
             'tools/*.test.ts',
         ],
         coverage: {
