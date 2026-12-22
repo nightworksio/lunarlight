@@ -40,8 +40,8 @@ const answers = [
 const sent = [];
 async function fetch(input, init) {
   sent.push([init.method, input, init.headers, init.body]);
-  const [status, body] = answers.shift();
-  return new Response(body === "" ? null : body, { status });
+  const [status, body, headers] = answers.shift();
+  return new Response(body === "" ? null : body, { status, headers });
 }
 const client = new Client("https://service.test/", fetch, "s3cret");
 const { inspect } = await import("node:util");
@@ -155,5 +155,30 @@ for (const [status, refusal] of [[410, "NOTE_GONE"], [404, undefined]]) {
     return true;
   });
 }
+
+answers.push(
+  [
+    200,
+    "a note",
+    {
+      "content-type": "text/plain",
+      "content-disposition": "attachment; filename=\"plain.txt\"; filename*=UTF-8''n%C3%B6te.txt",
+    },
+  ],
+  [200, "a stream", { "content-type": "text/plain", "content-disposition": 'attachment; filename="plain.txt"' }],
+  [404, ""],
+);
+const download = await client.exportNote("n");
+assert.deepEqual(
+  [download.name, download.contentType, new TextDecoder().decode(download.bytes)],
+  ["n\u00f6te.txt", "text/plain", "a note"],
+);
+assert.equal(sent.at(-1)[2].accept, "*/*");
+const opened = await client.downloadNote("n");
+assert.deepEqual(
+  [opened.fileName, opened.contentType, await new Response(opened.body).text()],
+  ["plain.txt", "text/plain", "a stream"],
+);
+await assert.rejects(client.exportNote("n"), (error) => error instanceof ClientError && error.status === 404);
 
 console.log("it conforms");

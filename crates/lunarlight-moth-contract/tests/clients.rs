@@ -10,7 +10,7 @@ use std::sync::{Mutex, PoisonError};
 
 use lunarlight_json::New;
 use lunarlight_moth_contract::{
-    Carrier, Client, Contract, Described, Error, Language, Operation, Typed, Types,
+    Carrier, Client, Contract, Described, Error, Held, Language, Operation, Typed, Types,
 };
 use lunarlight_testkit::answered;
 
@@ -91,7 +91,8 @@ impl Typed for Shape {
 
 /// The contract the round trips call: one operation of each kind, each
 /// but a public one sent with a credential in a header of its own, two
-/// that name the problems they refuse with, and one that streams events.
+/// that name the problems they refuse with, one that streams events, and
+/// two that answer a file, in memory and streamed.
 fn notes() -> Result<Contract, Error> {
     [
         Operation::get("show note", "/notes/{id}")
@@ -118,6 +119,8 @@ fn notes() -> Result<Contract, Error> {
         Operation::get("follow note", "/notes/{id}/events")
             .streams::<Note>(200)
             .refuses("NOTE_GONE", 410),
+        Operation::get("export note", "/notes/{id}/export").answers_file(200, Held::Memory),
+        Operation::get("download note", "/notes/{id}/download").answers_file(200, Held::Stream),
     ]
     .into_iter()
     .try_fold(Contract::new(), Contract::with)?
@@ -391,7 +394,7 @@ impl rust::Streams for Fake {
         let opened = if (200..300).contains(&answer.status) {
             Ok(rust::Opened {
                 status: answer.status,
-                headers: vec![("content-type".to_owned(), "text/event-stream".to_owned())],
+                headers: answer.headers,
                 body: answer.body,
             })
         } else {
@@ -405,6 +408,7 @@ impl rust::Streams for Fake {
 fn the_rust_client_sends_its_requests_and_reads_its_answers() {
     let answer = |status: u16, body: &str| Answer {
         status,
+        headers: Vec::new(),
         body: body.as_bytes().to_vec(),
     };
     let note = r#"{"text": "hi", "created-at": "2026-12-14", "owner": {"id": "o 1", "pinned": {"text": "p"}}, "tags": ["a"], "meta": {"n": 2}}"#;
@@ -498,6 +502,7 @@ fn the_rust_client_sends_its_requests_and_reads_its_answers() {
 fn refused(body: &[u8]) -> rust::Answer {
     rust::Answer {
         status: 422,
+        headers: Vec::new(),
         body: body.to_vec(),
     }
 }
@@ -544,6 +549,7 @@ fn the_rust_client_reads_the_places_a_422_names() {
 fn the_rust_client_reads_an_answer_by_the_status_it_was_answered_on() {
     let answer = |status: u16, body: &str| Answer {
         status,
+        headers: Vec::new(),
         body: body.as_bytes().to_vec(),
     };
     let client = client(vec![
@@ -589,6 +595,7 @@ fn the_rust_client_reads_an_answer_by_the_status_it_was_answered_on() {
 fn the_rust_client_writes_each_text_of_a_repeated_query_as_a_pair() {
     let found = Answer {
         status: 200,
+        headers: Vec::new(),
         body: br#"{"text": "found"}"#.to_vec(),
     };
     let client = client(vec![found.clone(), found]);
@@ -606,6 +613,7 @@ fn the_rust_client_writes_each_text_of_a_repeated_query_as_a_pair() {
 fn the_rust_client_sends_its_credential_on_each_operation_but_a_public_one() {
     let nothing = || Answer {
         status: 204,
+        headers: Vec::new(),
         body: Vec::new(),
     };
     let client = client(vec![nothing(), nothing()]);
@@ -638,6 +646,7 @@ fn the_rust_client_sends_its_credential_on_each_operation_but_a_public_one() {
 fn the_rust_client_tells_a_refusal_its_operation_names_from_any_other_error() {
     let answer = |status: u16, body: &str| Answer {
         status,
+        headers: Vec::new(),
         body: body.as_bytes().to_vec(),
     };
     let client = client(vec![
@@ -706,14 +715,17 @@ fn the_rust_client_hands_a_stream_of_events_over_unread() {
     let client = client(vec![
         Answer {
             status: 200,
+            headers: Vec::new(),
             body: stream.clone(),
         },
         Answer {
             status: 410,
+            headers: Vec::new(),
             body: br#"{"code": "NOTE_GONE"}"#.to_vec(),
         },
         Answer {
             status: 404,
+            headers: Vec::new(),
             body: Vec::new(),
         },
     ]);
@@ -741,4 +753,67 @@ fn the_rust_client_hands_a_stream_of_events_over_unread() {
         matches!(&missing, Err(rust::Error::Status(answer)) if answer.status == 404),
         "{missing:?}"
     );
+}
+
+#[test]
+fn the_rust_client_answers_a_file_in_memory_or_hands_it_over_unread() {
+    let file = |disposition: &str| Answer {
+        status: 200,
+        headers: vec![
+            ("Content-Type".to_owned(), "text/plain".to_owned()),
+            ("content-disposition".to_owned(), disposition.to_owned()),
+        ],
+        body: b"a note".to_vec(),
+    };
+    let client = client(vec![
+        file(r#"attachment; filename="plain.txt"; filename*=UTF-8''n%C3%B6te.txt"#),
+        file(r#"attachment; filename="plain.txt""#),
+        file("attachment; filename*=latin-1''x.txt; filename=bare.txt"),
+        file("attachment; filename*=UTF-8''%FF.txt"),
+        file("attachment; filename*=UTF-8''%F"),
+        Answer {
+            status: 404,
+            headers: Vec::new(),
+            body: Vec::new(),
+        },
+        file("inline"),
+    ]);
+    let held = answered(client.export_note("n")).unwrap();
+    assert_eq!(
+        held.ok(),
+        Some(rust::Download {
+            name: Some("n\u{f6}te.txt".to_owned()),
+            content_type: Some("text/plain".to_owned()),
+            bytes: b"a note".to_vec(),
+        })
+    );
+    let named = |client: &rust::Client<Fake>| {
+        answered(client.export_note("n"))
+            .ok()
+            .and_then(Result::ok)
+            .and_then(|file| file.name)
+    };
+    assert_eq!(named(&client).as_deref(), Some("plain.txt"));
+    assert_eq!(named(&client).as_deref(), Some("bare.txt"));
+    assert_eq!(named(&client), None);
+    assert_eq!(named(&client), None);
+    let missing = answered(client.export_note("n")).unwrap();
+    assert!(
+        matches!(&missing, Err(rust::Error::Status(answer)) if answer.status == 404),
+        "{missing:?}"
+    );
+    let opened = answered(client.download_note("n")).unwrap().unwrap();
+    assert_eq!(
+        (opened.file_name(), opened.content_type(), opened.body),
+        (None, Some("text/plain".to_owned()), b"a note".to_vec())
+    );
+    let sent = client
+        .transport
+        .sent
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .map(|request| request.accept)
+        .collect::<Vec<_>>();
+    assert_eq!(sent, ["*/*"; 7]);
 }
