@@ -126,6 +126,13 @@ P9.96 and P9.100. Before P10.18: P9.97.
       says whether there are more; `Operation::checked` describes it,
       OpenAPI and `diff` take it, and each client reads it. A feature
       crate's refusal carries members of its problem document.
+- [ ] **P10.28 Forms, uploads, redirects and files.** (M) `Form<T>` over
+      `http`'s form reader and `Multipart` over its reader of
+      `multipart/form-data` (RFC 7578), bounded and with vectors, a fuzz
+      target and the PHP and TypeScript twins; a `Redirect` that leads to
+      a path of the application's own or to a listed origin alone; and a
+      `File` with its type, its name as RFC 8187 writes it, `nosniff`
+      and one range through `http`'s `range`.
 
 ## Adoption
 

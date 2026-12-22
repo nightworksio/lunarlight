@@ -135,6 +135,9 @@ answered: `moth-queue` keeps the consumers of its queues so, and
 - Routes in groups, under a shared prefix and guards, and middleware of
   the application's own, asked before a handler runs, are in
   [Moth's requests](moth-requests.md).
+- A page's forms, a redirect and a file a handler answers with are there
+  too: [forms](moth-requests.md#forms) and
+  [redirects and files](moth-requests.md#redirects-and-files).
 - The router is a tree of segments in which each node is the child of
   one alone, so a search visits each node once at most: it takes no more
   steps than twice the nodes of the table, whatever the path, and none

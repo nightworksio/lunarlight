@@ -95,6 +95,10 @@ assert_eq!(response.body(), b"Buy milk");
   native process, and its first test.
 - [Routing and handlers](routing.md): routes, extractors, answers,
   refusals, the pipeline, guards, health and the audit log.
+- [Forms and uploads](forms.md): a form's fields read into a type, and
+  a form in parts with its files.
+- [Redirects and files](redirects-and-files.md): a redirect that leads
+  only where the application chose, and a file with its name and ranges.
 - [The hosts](hosts.md): tokio, Workers, Spin, Fastly and Lambda.
 - [Auth](auth.md): sessions, CSRF, bearer tokens, sign-in and passkeys.
 - [Queues](queues.md), [workflows](workflows.md) and [SQL](sql.md).

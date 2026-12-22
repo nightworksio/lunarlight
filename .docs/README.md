@@ -171,7 +171,7 @@ links each layer's page:
 | [l4.md](spec/l4.md) | L4, proof |
 | [moth.md](spec/moth.md) | Moth, the framework above the kit |
 | [moth-hosts.md](spec/moth-hosts.md) | Moth's hosts |
-| [moth-requests.md](spec/moth-requests.md) | Moth's groups and middleware |
+| [moth-requests.md](spec/moth-requests.md) | Moth's groups, middleware, forms, redirects and files |
 
 [vectors/README.md](../vectors/README.md) is the contract every
 implementation passes.

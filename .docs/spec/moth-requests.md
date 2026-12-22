@@ -2,7 +2,8 @@
 
 Part of [Moth's specification](moth.md), which says what an application
 is made of and what every request passes through; this part says what an
-application adds to that of its own: routes in groups, and middleware.
+application adds to that of its own: routes in groups, middleware, a
+page's forms, and the redirects and files a handler answers with.
 
 ## Groups
 
@@ -99,6 +100,45 @@ and in the application's own problem alike.
 
 A member is for whoever sent the request. The refusal's line in the
 log, its `Debug` and its `Display` hold none.
+
+## Forms
+
+A `Form` body is taken from a request whose one `Content-Type` is
+`application/x-www-form-urlencoded`, read strictly through `http`'s
+form reader within its bounds, and then into the application's type: a
+number from its digits, a list from every value of a name, an `Option`
+none where a field is sent empty.
+
+A `Multipart` body is taken from one whose `Content-Type` is
+`multipart/form-data` and names one boundary, read through `http`'s
+reader of RFC 7578 within the limits the application sets beside its
+body's. A file's name is a stranger's text, and is one segment of a
+path only through `safe_name`.
+
+Each refuses as a feature crate's refusal does: `form` (400, and 413
+past a bound), `form_unfit` (422), which names the field where the
+application's type names it, and `multipart` (400, and 413 past a bound
+of the body's or a part's bytes).
+
+## Redirects and files
+
+A `Redirect` answers `303`, or `302`, `307` or `308` by name, with its
+place in `Location`. The place is a path that starts with one `/`, or an
+`http` or `https` URL at an origin the application's `Destinations`
+list.
+
+A `\`, a space, a control character, a character past ASCII, a path that
+starts with `//`, a login and an origin not listed are each refused as
+the redirect is made, as `redirect` (400), so none is sent.
+
+A `File` answers bytes with their media type, their length and
+`X-Content-Type-Options: nosniff`, and its name as RFC 6266 writes one:
+a `filename*` as RFC 8187 encodes it beside a `filename` of ASCII. One
+that cannot be made is refused as `file` (500).
+
+A handler that takes `Ranged` answers one range of a `GET` through
+`http`'s `range`, `206` or `416`. Several ranges, one that cannot be
+read and a request with an `If-Range` are answered the whole.
 
 ## On every host
 
