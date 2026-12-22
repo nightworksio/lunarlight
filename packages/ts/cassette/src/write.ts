@@ -1,4 +1,5 @@
-import { base64, textOf } from '@nightworksio/lunarlight-bytes';
+import { textOf } from '@nightworksio/lunarlight-bytes';
+import { base64 } from '@nightworksio/lunarlight-encoding';
 
 import { type Body, pieces } from './body.ts';
 import type { Exchange, Header, Recording } from './cassette.ts';

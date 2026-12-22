@@ -1,4 +1,5 @@
-import { base64, textOf } from '@nightworksio/lunarlight-bytes';
+import { textOf } from '@nightworksio/lunarlight-bytes';
+import { base64 } from '@nightworksio/lunarlight-encoding';
 import { type Shape, segmentAfter, shapes } from '@nightworksio/lunarlight-redact';
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';

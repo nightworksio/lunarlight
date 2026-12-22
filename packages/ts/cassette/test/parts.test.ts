@@ -1,14 +1,10 @@
+import { lossy, lower, same, sameAscii, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     base64,
+    base64Unpadded,
     fromBase64,
     fromLenientBase64,
-    lossy,
-    lower,
-    same,
-    sameAscii,
-    textOf,
-    utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-encoding';
 
 import { expect, test } from 'vitest';
 
@@ -63,14 +59,14 @@ test('bytes are UTF-8, Base64 and a form as every writer writes them', () => {
         expect(base64(utf8(text))).toBe(encoded);
         expect(fromBase64(encoded)).toEqual(utf8(text));
     }
-    expect(base64(utf8('f'), false)).toBe('Zg');
+    expect(base64Unpadded(utf8('f'))).toBe('Zg');
     for (const wrong of ['Zg', 'Zh==', 'Zg=', 'Z===', 'Zm9v Zg==', 'Zg==Zg==', '====', 'Zm-v']) {
         expect(fromBase64(wrong), wrong).toBeUndefined();
     }
     expect(fromLenientBase64('Zh')).toEqual(utf8('f'));
     expect(fromLenientBase64('Zg==')).toEqual(utf8('f'));
-    expect(fromLenientBase64('Z')).toEqual(new Uint8Array());
-    expect(fromLenientBase64('Z!g')).toEqual(utf8('f'));
+    expect(fromLenientBase64('Z')).toBeUndefined();
+    expect(fromLenientBase64('Z!g')).toBeUndefined();
 });
 
 test('a name ignores the case of ASCII alone', () => {

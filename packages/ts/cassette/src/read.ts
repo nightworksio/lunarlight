@@ -1,12 +1,12 @@
 import {
     counts,
-    fromBase64,
     jsonMembers,
     longerThan,
     lower,
     numbered,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
+import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { hasLogin, malformed } from '@nightworksio/lunarlight-http';
 import { nearest } from '@nightworksio/lunarlight-named';
 
