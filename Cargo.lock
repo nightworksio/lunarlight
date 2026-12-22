@@ -2726,12 +2726,12 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-testkit",
+ "lunarlight-toml",
  "lunarlight-xml",
  "lunarlight-yaml",
  "markdown",
  "serde",
  "serde_json",
- "toml",
  "unicode-segmentation",
 ]
 
