@@ -230,6 +230,12 @@ describe('a key put', () => {
             ['-\r a: \r  k: >\r b: 1\r', ['0', 'a', 'new'], '-\r a: \r  k: >\r  new: 1\r b: 1\r'],
             // White space that ends the text is no line a key follows on.
             ['a:\n  k: |+\n    x\n   ', ['a', 'new'], 'a:\n  k: |+\n    x\n  new: 1\n'],
+            // Nor is a line whose indentation a tab follows: the parser ends the block before it.
+            [
+                'a:\n  k: |\n    x\n  \t# c\nb: 1\n',
+                ['a', 'new'],
+                'a:\n  k: |\n    x\n  \t# c\n  new: 1\nb: 1\n',
+            ],
         ];
         for (const [text, path, written] of cases) {
             expect(put(text, path, 1n)).toBe(written);

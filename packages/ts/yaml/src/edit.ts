@@ -233,8 +233,7 @@ class Walker {
             // added after it: a block that keeps its last line breaks reads them as its own. The
             // parser's goes on over the indentation of the line after them too, which is that
             // line's.
-            const block = style === 'literal' || style === 'folded';
-            this.#ended(block ? unindented(this.#chars, end) : end);
+            this.#ended(unindented(this.#chars, end));
             return undefined;
         }
         if (depth < this.#path.length) {
@@ -434,17 +433,21 @@ function trimmed(chars: readonly string[], end: number): number {
 }
 
 /**
- * `end` moved back over the indentation of its line, where something is written after it on that
- * line: to the start of the line.
+ * A scalar's `end` moved back over the indentation of its line, where something is written after
+ * it on that line: to the start of the line.
+ *
+ * Spaces before a scalar's end are always the indentation of a line: only a block scalar's span
+ * runs on past its last character, over line breaks and onto the next line's indentation, which is
+ * spaces alone. Every other scalar, an empty one too, ends on a character of its own, and stays
+ * where it is.
  */
 function unindented(chars: readonly string[], end: number): number {
     let at = end;
-    while (chars[at - 1] === ' ' || chars[at - 1] === '\t') {
+    while (chars[at - 1] === ' ') {
         at--;
     }
     const next = chars[end];
-    const written = next !== undefined && !BLANKS.includes(next);
-    return written && (chars[at - 1] === '\n' || chars[at - 1] === '\r') ? at : end;
+    return next !== undefined && !BLANKS.includes(next) ? at : end;
 }
 
 /** The line end of the text's first line, or `\n` for a text of one line. */
