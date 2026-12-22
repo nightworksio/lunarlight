@@ -68,6 +68,7 @@ values = [
   "codegen",
   "crypto",
   "csv",
+  "directive",
   "gitconfig",
   "http",
   "ident",
@@ -169,6 +170,7 @@ crypto-rustcrypto = [
 ]
 crypto-native = ["dep:lunarlight-crypto-native"]
 crypto-webcrypto = ["dep:lunarlight-crypto-webcrypto"]
+directive = ["dep:lunarlight-directive"]
 doctor = ["dep:lunarlight-doctor", "lunarlight-doctor/ci"]
 egress = ["dep:lunarlight-egress"]
 egress-fetch = ["dep:lunarlight-egress-fetch"]
@@ -355,6 +357,7 @@ lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-csv = { workspace = true, optional = true }
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true }
 lunarlight-crypto-webcrypto = { workspace = true, optional = true }
+lunarlight-directive = { workspace = true, optional = true }
 lunarlight-doctor = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-egress-fetch = { workspace = true, optional = true }

@@ -118,6 +118,9 @@ pub use lunarlight_crypto as crypto;
 #[cfg(feature = "csv")]
 pub use lunarlight_csv as csv;
 
+#[cfg(feature = "directive")]
+pub use lunarlight_directive as directive;
+
 #[cfg(feature = "gitconfig")]
 pub use lunarlight_gitconfig as gitconfig;
 

@@ -232,7 +232,7 @@ L0 base      secret · clock · rand · lines · glob · port · shown · backof
              named · ip · cbor · units · slack · bytes · calendar · idna
 L1 values    http · socket · problem · locale · xml · json · yaml · sse
              version · codegen · schedule · csv · ident · gitconfig · url
-             schema · trace · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
+             schema · trace · directive · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws (+ aws-lambda) · feed · signature · oauth · codeowners · hls · ci · oci
              mail · gateway · forge · config · llm (+ llm-workers, llm-spin) · token · webpush
@@ -365,8 +365,8 @@ Each layer's components are described in a file of their own:
   form](.docs/spec/l1-formats.md), and [keys, signatures and sealed
   values](.docs/spec/l1-crypto.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
-  `ident`, `gitconfig`, `schema`, `url`, `trace`, `crypto`, `crypto-rustcrypto`,
-  `crypto-native` and `crypto-webcrypto`.
+  `ident`, `gitconfig`, `schema`, `url`, `trace`, `directive`, `crypto`,
+  `crypto-rustcrypto`, `crypto-native` and `crypto-webcrypto`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to
   services](.docs/spec/l2-services.md), [those that read the
   web](.docs/spec/l2-web.md), [those that read what people
@@ -828,6 +828,9 @@ binding, package, vector and tool lives.
   `gitconfig_read` (any text read as a git config within its limits and a
   small one, every setting reached again by its name, every include put
   in its place and a remote's URL read for where it points),
+  `directive_read` (any text read as a directive for any tool, and any
+  comments resolved, each reach within the file's lines and every region
+  ended at most once),
   `ical_read` (any bytes read as calendars within their limits, every
   calendar, event and free/busy answer written back and read as itself, a
   refusal on a line the bytes have, and a year's occurrences, alarms and
