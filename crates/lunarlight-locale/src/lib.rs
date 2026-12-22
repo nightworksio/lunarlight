@@ -64,3 +64,6 @@ pub use range::{Range, filter, lookup};
 pub use registry::is_iso_639_1;
 pub use spelling::Spelling;
 pub use tag::Tag;
+
+#[cfg(test)]
+mod tables;
