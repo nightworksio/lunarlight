@@ -160,6 +160,9 @@ pub use lunarlight_sse as sse;
 #[cfg(feature = "tar")]
 pub use lunarlight_tar as tar;
 
+#[cfg(feature = "toml")]
+pub use lunarlight_toml as toml;
+
 #[cfg(feature = "trace")]
 pub use lunarlight_trace as trace;
 

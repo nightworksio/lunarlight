@@ -134,6 +134,9 @@ pub(super) const ROWS: &[Component] = &[
     at(1, core("lunarlight-json", Layer::Values)),
     // `yaml` converts its error in the same way, behind the same feature.
     at(1, core("lunarlight-yaml", Layer::Values)),
+    // A TOML file read and edited in place, and its string writer.
+    // `toml` converts its error in the same way, behind the same feature.
+    at(1, core("lunarlight-toml", Layer::Values)),
     Component {
         // `crypto` converts its errors in the same way, behind the same
         // feature. Its vectors are answered through its pure-Rust adapter,
@@ -275,7 +278,8 @@ pub(super) const ROWS: &[Component] = &[
     core("lunarlight-forge", Layer::Engines),
     // Files other programs own, edited a value at a time: `.env` and INI
     // files, regions and a marker of whose a file is, and a value at a
-    // dotted path in YAML through `yaml`'s edits.
+    // dotted path in YAML through `yaml`'s edits and in TOML through
+    // `toml`'s.
     core("lunarlight-config", Layer::Engines),
     // Requests to language models that answer within a JSON schema, and
     // their answers read, over `http`'s request and response, `json`'s

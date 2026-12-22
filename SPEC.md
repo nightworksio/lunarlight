@@ -234,8 +234,8 @@ L0 base      .0 lines · glob · port · backoff · named · ip · cbor · bytes
              .1 clock · rand · shown · units · idna
              .2 secret
 L1 values    .0 problem
-             .1 http · locale · xml · json · yaml · version · schedule · csv
-                ident · gitconfig · tar · gzip · url · crypto
+             .1 http · locale · xml · json · yaml · toml · version · schedule
+                csv · ident · gitconfig · tar · gzip · url · crypto
              .2 socket · sse · schema · trace · crypto-rustcrypto
              .3 codegen · crypto-native · crypto-webcrypto
 L2 engines   .0 slack · redact · webhook · statement · messageformat · facts
@@ -381,8 +381,8 @@ Each layer's components are described in a file of their own:
   form](.docs/spec/l1-formats.md), [those that read an
   archive](.docs/spec/l1-archives.md), and [keys, signatures and sealed
   values](.docs/spec/l1-crypto.md): `http`, `socket`, `problem`, `locale`,
-  `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
-  `ident`, `gitconfig`, `schema`, `url`, `trace`, `tar`, `gzip`, `crypto`, `crypto-rustcrypto`,
+  `xml`, `json`, `yaml`, `toml`, `sse`, `version`, `codegen`, `schedule`,
+  `csv`, `ident`, `gitconfig`, `schema`, `url`, `trace`, `tar`, `gzip`, `crypto`, `crypto-rustcrypto`,
   `crypto-native` and `crypto-webcrypto`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to
   services](.docs/spec/l2-services.md), [to clouds and
@@ -453,6 +453,7 @@ there, so no credential is written into the JSON either way.
 | `codegen` | package | yes | no | no | no | no | Names, literals and lines written a few at a time by a generator that runs once for each build, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has, and a generator reads a schema's documents through `schema` inside it, which PHP is given no classes of. |
 | `schedule` | package | yes | no | no | no | no | A schedule or a window is read once from a configuration and asked a few times for each job or each message held back, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has, and the zones are read from the time zone database it carries, so every machine reads the same rules. |
 | `yaml` | package | yes | no | no | no | no | Text a person wrote, read once or edited a value at a time, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `toml` | package | no | no | no | no | no | Text read where the application is: a manifest or a settings file a person wrote, read once or edited a value at a time, and a string written into one. The package answers the vectors with its own code, and no binding carries it. |
 | `sse` | package | yes | no | no | no | no | An event stream is read a chunk at a time as it arrives, and an event written once for each message a server sends, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `socket` | package | yes | no | no | no | no | A frame is read a chunk at a time as it arrives, and written once for each message sent, which crossing into a binding costs more than; a Worker's `WebSocket` is the host's, and the package is the values a server that frames its own bytes takes. In PHP the extension is the one implementation, as it is of every component PHP has, and it carries what its socket receives besides (ADR-0013). The ports are Rust's alone. |
 | `ip` | package | yes | no | no | no | no | Addresses and ranges, a few bytes read for each request or each entry of a list, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |

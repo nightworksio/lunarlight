@@ -174,8 +174,12 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   reads as no text, such as `12` or one written as nothing, is no field.
   `Options::yaml_quoting` says which readers a text set in YAML is quoted
   for, those of YAML 1.1 where a site's generator reads it.
-  TOML is written in the field's own style, and a value that cannot be
-  written so that it reads back as itself is refused.
+  TOML is read by `lunarlight-toml`, so front matter whose structure it
+  refuses is refused, as is a number, a date or a time that is not spelt
+  as TOML spells one, where it is written. A new value is written in the
+  field's own style, between double quotes as that crate writes a string,
+  and a value that cannot be written so that it reads back as itself is
+  refused.
 - `links` finds every link and image of a document, for a tool that holds
   a translation to the links of its source: its kind (`inline`, a `full`,
   `collapsed` or `shortcut` reference, an `autolink` between angle

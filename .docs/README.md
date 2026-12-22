@@ -56,6 +56,7 @@ the areas.
 - [`crypto`](components/crypto.md#crypto) and three adapters: signatures,
   keys, JWS, X.509, password hashes.
 - [`json`](components/formats.md#json), [`yaml`](components/formats.md#yaml),
+  [`toml`](components/formats.md#toml),
   [`xml`](components/formats.md#xml), [`csv`](components/formats.md#csv),
   [`gitconfig`](components/formats.md#gitconfig),
   [`tar`](components/formats.md#tar),

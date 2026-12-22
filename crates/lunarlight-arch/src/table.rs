@@ -32,9 +32,9 @@ pub enum Layer {
     /// `idna`; and above those `secret`.
     Base,
     /// L1: `problem`, which names none of the layer; a rank above it
-    /// `http`, `locale`, `xml`, `json`, `yaml`, `crypto`, `version`,
-    /// `schedule`, `csv`, `ident`, `gitconfig`, `tar`, `gzip` and `url`;
-    /// above them `socket`, `sse`, `schema`, `trace` and
+    /// `http`, `locale`, `xml`, `json`, `yaml`, `toml`, `crypto`,
+    /// `version`, `schedule`, `csv`, `ident`, `gitconfig`, `tar`, `gzip`
+    /// and `url`; above them `socket`, `sse`, `schema`, `trace` and
     /// `crypto-rustcrypto`, the adapter of `crypto`; and above those
     /// `codegen` and the adapters `crypto-native` and `crypto-webcrypto`.
     Values,
@@ -445,7 +445,6 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "sha1",
             "sha2",
             "syn",
-            "toml",
             "unicode-segmentation",
             "zeroize",
         ],

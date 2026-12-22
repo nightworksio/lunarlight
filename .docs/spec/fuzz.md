@@ -132,11 +132,13 @@ this is what each of them holds:
 - `forge_read`: any answer to any of a forge's calls.
 - `forge_event`: any headers and body read as a forge's delivery within its
   limits, a push listing no more commits than are read.
-- `config_edit`: a `.env`, an INI and a TOML file read back as themselves, a
-  value set read back with every other setting as it was, a TOML value renamed
-  and taken out, a region put and taken out, a marked file the caller's until
-  a byte of it changes, and any byte of any text read as where a TOML reader
-  refused it.
+- `config_edit`: a `.env`, an INI and a PHP file read back as themselves, a
+  value set read back with every other setting as it was, a region put and
+  taken out, and a marked file the caller's until a byte of it changes.
+- `toml_edit`: a TOML file read back as itself, a value put read back with
+  every other setting as it was, a value renamed and taken out, every value
+  where the file says it is written, any text written as a string that reads
+  back, and any byte of any text read as where a TOML reader refused it.
 - Two of `llm`: `llm_read`, any answer of each provider with any status,
   anything a host's binding hands back or throws, and any decision of
   TypeSafe's, an answer that meets its schema or its questions or a refusal of

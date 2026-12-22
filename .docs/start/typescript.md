@@ -67,8 +67,8 @@ and sized.
   `webauthn`, `session`, `webpush`.
 - Webhooks and HTTP: `webhook`, `http`, `url`, `ip`, `sse`, `socket`,
   `oauth`.
-- Formats: `json`, `yaml`, `csv`, `cbor`, `schema`, `codegen`, `config`,
-  `units`, `bytes`.
+- Formats: `json`, `yaml`, `toml`, `csv`, `cbor`, `schema`, `codegen`,
+  `config`, `units`, `bytes`.
 - Text: `locale`, `messageformat`, `lines`, `glob`, `named`.
 - Time: `clock`, `backoff`, `pace`, `calendar`, `schedule`, `ical`.
 - Data and the web: `statement`, `ident`, `crawl`, `jsonld`, `hls`,
