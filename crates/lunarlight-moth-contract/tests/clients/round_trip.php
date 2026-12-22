@@ -7,7 +7,9 @@ declare(strict_types=1);
 
 use Contract\Client;
 use Contract\ClientError;
+use Contract\Events;
 use Contract\Refusal;
+use Contract\Streams;
 use Contract\Transport;
 use Contract\Types\NewNote;
 use Contract\Types\Note;
@@ -25,7 +27,7 @@ spl_autoload_register(static function (string $class) use ($directory): void {
 });
 
 /** A transport that keeps what it is sent and answers in turn. */
-final class Fake implements Transport
+final class Fake implements Streams
 {
     /** @var list<array{string, string, array<string, string>, ?string}> */
     public array $sent = [];
@@ -39,6 +41,12 @@ final class Fake implements Transport
     {
         $this->sent[] = [$method, $target, $headers, $body];
         return array_shift($this->answers);
+    }
+
+    public function open(string $method, string $target, array $headers, ?string $body): array
+    {
+        [$status, $answer] = $this->send($method, $target, $headers, $body);
+        return [$status, ['content-type' => 'text/event-stream'], $answer];
     }
 }
 
@@ -170,5 +178,30 @@ holds(Refusal::NoteShipped->value === 'NOTE_SHIPPED', 'the refusal of NOTE_SHIPP
 $unheld = new Fake([[204, '']]);
 (new Client($unheld))->archiveNote('a');
 holds(!isset($unheld->sent[0][2]['x-token']), 'a client of no credential sent one');
+
+$streaming = new Fake([[200, "data: {\"text\": \"a\"}\n\n"], [410, '{"code": "NOTE_GONE"}'], [404, '']]);
+$streamed = new Client($streaming, 's3cret');
+$events = $streamed->followNote('n 1');
+holds($events instanceof Events, 'a stream was not handed over');
+holds($events->opened->status === 200 && $events->opened->body === "data: {\"text\": \"a\"}\n\n", 'the stream was not handed over unread');
+holds($events->opened->headers === ['content-type' => 'text/event-stream'], 'the headers of the stream were not handed over');
+[$method, $target, $headers, $body] = $streaming->sent[0];
+holds([$method, $target, $body] === ['GET', '/notes/n%201/events', null], "the stream was asked for at {$target}");
+holds($headers === ['accept' => 'text/event-stream', 'x-token' => 's3cret'], 'the stream was asked for with other headers');
+holds($events->read('{"text": "a"}') == new Note('a'), 'an event was not read as its type');
+try {
+    $events->read('{"text": 3}');
+    throw new RuntimeException('an event not of its type was read');
+} catch (ClientError $error) {
+    holds($error->getMessage() === 'the event is not of its type', $error->getMessage());
+}
+foreach ([[410, Refusal::NoteGone], [404, null]] as [$status, $refusal]) {
+    try {
+        $streamed->followNote('n');
+        throw new RuntimeException("an answer of {$status} was taken");
+    } catch (ClientError $error) {
+        holds($error->status === $status && $error->refusal === $refusal, "the error of {$status} said {$error->status}");
+    }
+}
 
 echo "it conforms\n";

@@ -47,6 +47,11 @@
 //! [`Operation::refuses`], by their code and status. Each client tells one
 //! its operation names from any other error by the problem's `code`.
 //!
+//! An operation may answer with a stream of server-sent events, each one's
+//! data JSON of a type, with [`Operation::streams`]. Each client hands the
+//! stream over unread, typed by its events: heartbeats and resuming are
+//! read by the caller's own code.
+//!
 //! # What is here
 //!
 //! - [`Contract`]: the operations, and every type they name read as one
@@ -159,5 +164,5 @@ pub use lunarlight_codegen::Language;
 /// How a type changed, as `lunarlight-schema` compares two: what a
 /// [`Change::Type`] holds.
 pub use lunarlight_schema::What;
-pub use operation::{Method, Operation, Query, Refusal, Success};
+pub use operation::{Form, Method, Operation, Query, Refusal, Success};
 pub use typed::{Described, Typed, Types};

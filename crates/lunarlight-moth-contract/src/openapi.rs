@@ -12,7 +12,8 @@
 //!   `security` of none where it is public,
 //!   its `parameters`, those of its path and of its query, each a string,
 //!   its `requestBody` of `application/json`, and its `responses`: each
-//!   status it answers on success, with a body of `application/json` or
+//!   status it answers on success, with a body of `application/json`, a
+//!   stream of `text/event-stream` whose schema is each event's data, or
 //!   none, each status of a problem it names, whose member `code` is one
 //!   of theirs, and `default`, an RFC 9457 problem of
 //!   `application/problem+json`, which Moth answers every error with;
@@ -40,7 +41,7 @@ use crate::carrier::Carrier;
 use crate::contract::{Contract, DEFS};
 use crate::error::{Error, Kind};
 use crate::moved::{moved, tree};
-use crate::operation::{Method, Operation, Query};
+use crate::operation::{Form, Method, Operation, Query};
 use crate::typed::Types;
 
 /// The version of `OpenAPI` the document is written in.
@@ -57,6 +58,9 @@ const COMPONENTS: &str = "#/components/schemas/";
 
 /// The media type of every body.
 const JSON: &str = "application/json";
+
+/// The media type of a stream of server-sent events.
+const EVENTS: &str = "text/event-stream";
 
 /// The name of the one scheme of security a document writes, the
 /// contract's credential.
@@ -234,8 +238,9 @@ impl Contract {
 /// for the operation's tree to borrow.
 struct Refs<'a> {
     body: Option<String>,
-    /// Each status of success, and the place of the type answered on it.
-    successes: Vec<(String, Option<String>)>,
+    /// Each status of success, and the place of the type answered on it,
+    /// in its media type.
+    successes: Vec<(String, Option<String>, &'static str)>,
     /// Each status of a problem the operation names, and the codes of
     /// those it answers with on it.
     refused: Vec<(String, Vec<&'a str>)>,
@@ -258,9 +263,14 @@ fn refs(operation: &Operation) -> Refs<'_> {
             .successes
             .iter()
             .map(|success| {
+                let media = match success.form {
+                    Form::Json => JSON,
+                    Form::Events => EVENTS,
+                };
                 (
                     success.status.to_string(),
                     success.answer.as_deref().map(place),
+                    media,
                 )
             })
             .collect(),
@@ -320,11 +330,11 @@ fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs<'a>) -> New
     let mut responses: Vec<(&str, New<'a>)> = refs
         .successes
         .iter()
-        .map(|(status, answer)| {
+        .map(|(status, answer, media)| {
             let answer = match answer {
                 Some(answer) => New::Object(vec![
                     ("description", New::String("The answer.")),
-                    ("content", content(JSON, schema(answer))),
+                    ("content", content(media, schema(answer))),
                 ]),
                 None => New::Object(vec![("description", New::String("No content."))]),
             };
@@ -511,17 +521,28 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
             .ok()
             .filter(|status| (200..=299).contains(status))
             .ok_or_else(|| unread(response))?;
-        let answer = if response.get("content".into()).is_some() {
+        let (answer, form) = if response.get("content".into()).is_some() {
             let base = if several {
                 format!("{name} answer {status}")
             } else {
                 format!("{name} answer")
             };
-            Some(named(response, false, &mut operation.types, &base)?)
+            let (answer, media) = carried(response, false, &mut operation.types, &base)?;
+            let form = if media.name() == EVENTS {
+                Form::Events
+            } else {
+                Form::Json
+            };
+            // A stream is its operation's one success, so one beside
+            // another is not as a document is written.
+            if several && form == Form::Events {
+                return Err(unread(media));
+            }
+            (Some(answer), form)
         } else {
-            None
+            (None, Form::Json)
         };
-        operation = operation.succeeds(status, answer);
+        operation = operation.succeeds_as(status, answer, form);
     }
     Ok(operation)
 }
@@ -629,11 +650,27 @@ fn list(parameter: Node<'_>) -> Result<bool, Error> {
     }
 }
 
-/// The name of the type of the body of `node`, of `application/json`; where
-/// `required`, the body must say it is. A type that is a `$ref` to a
-/// component is that one, and one written in place is added to `types`,
-/// named after `base`.
+/// The name of the type of the body of `node`, of `application/json`, as
+/// [`carried`] reads it.
 fn named(node: Node<'_>, required: bool, types: &mut Types, base: &str) -> Result<String, Error> {
+    let (name, media) = carried(node, required, types, base)?;
+    if media.name() == JSON {
+        Ok(name)
+    } else {
+        Err(unread(media))
+    }
+}
+
+/// The name of the type of the body of `node`, of `application/json` or
+/// `text/event-stream`, and the node of its media type; where `required`,
+/// the body must say it is. A type that is a `$ref` to a component is that
+/// one, and one written in place is added to `types`, named after `base`.
+fn carried<'n>(
+    node: Node<'n>,
+    required: bool,
+    types: &mut Types,
+    base: &str,
+) -> Result<(String, Node<'n>), Error> {
     if required
         && !matches!(
             node.get("required".into()).map(|it| it.value()),
@@ -649,19 +686,21 @@ fn named(node: Node<'_>, required: bool, types: &mut Types, base: &str) -> Resul
     };
     let schema = json
         .get("schema".into())
-        .filter(|_| json.name() == JSON)
+        .filter(|_| json.name() == JSON || json.name() == EVENTS)
         .ok_or_else(|| unread(*json))?;
     let members = object(schema)?;
     if let [reference] = members.as_slice()
         && reference.name() == "$ref"
         && let Some(place) = reference.as_str()
     {
-        return component(place).ok_or_else(|| unread(*json));
+        return component(place)
+            .map(|name| (name, *json))
+            .ok_or_else(|| unread(*json));
     }
     let name = Casing::Pascal.of(base);
     let moved = moving(schema, COMPONENTS, DEFS);
     types.insert(&name, &tree(schema, &moved).compact());
-    Ok(name)
+    Ok((name, *json))
 }
 
 #[cfg(test)]

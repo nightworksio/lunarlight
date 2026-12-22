@@ -103,12 +103,39 @@ impl Query {
     }
 }
 
+/// How an operation's body of a type is answered.
+///
+/// ```
+/// use lunarlight_moth_contract::{Form, Operation, Typed};
+///
+/// struct Note;
+///
+/// impl Typed for Note {
+///     const NAME: &str = "Note";
+///     const SCHEMA: &str = r#"{"type": "object", "properties": {"text": {"type": "string"}}}"#;
+/// }
+///
+/// let follow = Operation::get("follow notes", "/notes/events").streams::<Note>(200);
+/// let success = &follow.successes()[0];
+/// assert_eq!((success.answer(), success.form()), (Some("Note"), Form::Events));
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Form {
+    /// JSON of the type, which a client reads whole.
+    Json,
+    /// A stream of server-sent events, each one's data JSON of the type,
+    /// which a client hands over unread to the code that reads it: how
+    /// heartbeats and resuming are read is the caller's own.
+    Events,
+}
+
 /// What an operation answers with on one status of success: a body of a
-/// type, or nothing.
+/// type, in its form, or nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Success {
     pub(crate) status: u16,
     pub(crate) answer: Option<String>,
+    pub(crate) form: Form,
 }
 
 impl Success {
@@ -122,6 +149,13 @@ impl Success {
     #[must_use]
     pub fn answer(&self) -> Option<&str> {
         self.answer.as_deref()
+    }
+
+    /// How it answers with its body: [`Form::Json`] where it answers with
+    /// none.
+    #[must_use]
+    pub const fn form(&self) -> Form {
+        self.form
     }
 }
 
@@ -240,6 +274,7 @@ impl Operation {
             successes: vec![Success {
                 status: 204,
                 answer: None,
+                form: Form::Json,
             }],
             untold: true,
             refusals: Vec::new(),
@@ -391,14 +426,44 @@ impl Operation {
         self.succeeds(status, None)
     }
 
-    /// The operation, answering `status` with `answer`, beside the other
-    /// statuses it was told and in place of the one it had untold.
-    pub(crate) fn succeeds(mut self, status: u16, answer: Option<String>) -> Self {
-        if self.untold {
+    /// The operation, answering `status` with a stream of server-sent
+    /// events, each one's data JSON of `T`. A stream is its operation's one
+    /// success: it takes the place of every other, and one told after it
+    /// takes its place.
+    #[must_use]
+    pub fn streams<T: Typed + ?Sized>(self, status: u16) -> Self {
+        self.streams_with(status, &Described::of::<T>())
+    }
+
+    /// The operation, answering `status` with a stream of server-sent
+    /// events, each one's data JSON of `described`, whose schema is made
+    /// when the program runs, as [`streams`](Self::streams) does.
+    #[must_use]
+    pub fn streams_with(mut self, status: u16, described: &Described) -> Self {
+        self.types.extend(&described.types);
+        self.succeeds_as(status, Some(described.name.clone()), Form::Events)
+    }
+
+    /// The operation, answering `status` with `answer` as JSON, beside the
+    /// other statuses it was told and in place of the one it had untold.
+    pub(crate) fn succeeds(self, status: u16, answer: Option<String>) -> Self {
+        self.succeeds_as(status, answer, Form::Json)
+    }
+
+    /// The operation, answering `status` with `answer` in `form`, beside
+    /// the other statuses it was told and in place of the one it had
+    /// untold; a stream of events alone.
+    pub(crate) fn succeeds_as(mut self, status: u16, answer: Option<String>, form: Form) -> Self {
+        let streamed = |success: &Success| success.form == Form::Events;
+        if self.untold || form == Form::Events || self.successes.iter().any(streamed) {
             self.successes.clear();
             self.untold = false;
         }
-        let success = Success { status, answer };
+        let success = Success {
+            status,
+            answer,
+            form,
+        };
         match self
             .successes
             .binary_search_by_key(&status, |success| success.status)

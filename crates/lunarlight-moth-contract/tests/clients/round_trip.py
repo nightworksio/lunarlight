@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, sys.argv[1])
 
-from contract import Client, ClientError, Refusal, types  # noqa: E402
+from contract import Client, ClientError, Events, Refusal, types  # noqa: E402
 
 
 class Fake:
@@ -19,6 +19,10 @@ class Fake:
     def send(self, method, target, headers, body):
         self.sent.append((method, target, headers, body))
         return self.answers.pop(0)
+
+    def open(self, method, target, headers, body):
+        status, answer = self.send(method, target, headers, body)
+        return status, {"content-type": "text/event-stream"}, answer
 
 
 NOTE = {
@@ -141,5 +145,31 @@ assert Refusal.NOTE_SHIPPED.value == "NOTE_SHIPPED"
 unheld = Fake([(204, b""), (204, b"")])
 Client(unheld).archive_note("a")
 assert "x-token" not in unheld.sent[0][2], unheld.sent[0]
+
+streaming = Fake(
+    [(200, b'data: {"text": "a"}\n\n'), (410, b'{"code": "NOTE_GONE"}'), (404, b"")]
+)
+streamed = Client(streaming, "s3cret")
+events = streamed.follow_note("n 1")
+assert isinstance(events, Events), events
+assert (events.opened.status, events.opened.body) == (200, b'data: {"text": "a"}\n\n'), events.opened
+assert events.opened.headers == {"content-type": "text/event-stream"}, events.opened
+method, target, headers, body = streaming.sent[0]
+assert (method, target, body) == ("GET", "/notes/n%201/events", None), streaming.sent[0]
+assert headers == {"accept": "text/event-stream", "x-token": "s3cret"}, headers
+assert events.read('{"text": "a"}') == types.Note(text="a"), events.read('{"text": "a"}')
+try:
+    events.read('{"text": 3}')
+except ClientError as error:
+    assert str(error) == "the event is not of its type", error
+else:
+    raise AssertionError("an event not of its type was read")
+for status, refusal in ((410, Refusal.NOTE_GONE), (404, None)):
+    try:
+        streamed.follow_note("n")
+    except ClientError as error:
+        assert (error.status, error.refusal) == (status, refusal), (error.status, error.refusal)
+    else:
+        raise AssertionError(f"an answer of {status} was taken")
 
 print("it conforms")

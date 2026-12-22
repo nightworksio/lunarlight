@@ -99,6 +99,48 @@ const JSON_SAID: &str =
 /// What the error says of a refusal.
 const REFUSED_SAID: &str = r#"            Self::Refused(refusal, _) => write!(f, "the service refused the request: {}", refusal.code()),"#;
 
+/// What a client of an operation that streams its answer writes: the
+/// answer it hands over unread, the transport that streams one, and a
+/// stream of events.
+const STREAMS: &str = r"/// An answer whose body the transport hands over unread, as it streams it.
+#[derive(Debug)]
+pub struct Opened<S> {
+    /// Its status, a success.
+    pub status: u16,
+    /// Each of its headers, by its name in lower case.
+    pub headers: Vec<(String, String)>,
+    /// Its body, as the transport streams it.
+    pub body: S,
+}
+
+/// What a transport that streams answers with: the answer of a success,
+/// its body unread, or any other read whole.
+pub type Opening<S> = Result<Opened<S>, Answer>;
+
+/// A transport that also hands over the body of an answer unread, for an
+/// operation that streams it: it asks for `text/event-stream`.
+pub trait Streams: Transport {
+    /// The body of an answer, as the transport streams it.
+    type Stream;
+
+    /// Sends `request`, and answers a success with its body unread, and
+    /// any other answer with its body read whole.
+    fn open(
+        &self,
+        request: Request,
+    ) -> impl ::std::future::Future<Output = Result<Opening<Self::Stream>, Self::Error>> + Send;
+}
+
+/// A stream of server-sent events, each one's data JSON of `E`, which
+/// `serde_json` reads, handed over unread: how heartbeats and resuming are
+/// read is the caller's own.
+#[derive(Debug)]
+pub struct Events<S, E> {
+    /// The answer, whose body is the stream.
+    pub opened: Opened<S>,
+    event: ::std::marker::PhantomData<fn() -> E>,
+}";
+
 /// The function that tells a refusal an operation names from any other
 /// error.
 const REFUSED: &str = r#"/// The error of `answer`, which is not a success the operation names: the
@@ -397,6 +439,10 @@ impl ::serde::ser::SerializeStructVariant for FiniteBody {
 /// What each operation's doc says of its errors.
 const ERRORS: &str = "# Errors\n\n[`Error`] where the request was not sent, the service did not answer with a success, or a body was not JSON of its type.";
 
+/// What the doc of an operation that streams its answer says of its
+/// errors.
+const ERRORS_OF_A_STREAM: &str = "# Errors\n\n[`Error`] where the request was not sent, or the service did not answer with a success.";
+
 /// What the doc of an operation of several successes says of its errors.
 const ERRORS_OF_SEVERAL: &str = "# Errors\n\n[`Error`] where the request was not sent, the service did not answer with a success the operation names, or a body was not JSON of its type.";
 
@@ -440,10 +486,19 @@ pub(super) fn files(
         .any(|call| call.queried() || !call.path.is_empty());
     let queried = calls.iter().any(Call::queried);
     let sent = calls.iter().any(|call| call.operation.body.is_some());
-    if !calls.is_empty() {
+    let (streamed, read): (Vec<&Call<'_>>, Vec<&Call<'_>>) =
+        calls.iter().partition(|call| call.events().is_some());
+    if !streamed.is_empty() {
         client.blank();
-        client.open("impl<T: Transport> Client<T> {");
-        for (index, call) in calls.iter().enumerate() {
+        client.line(STREAMS);
+    }
+    for (bound, calls) in [("Transport", read), ("Streams", streamed)] {
+        if calls.is_empty() {
+            continue;
+        }
+        client.blank();
+        client.open(&format!("impl<T: {bound}> Client<T> {{"));
+        for (index, call) in calls.into_iter().enumerate() {
             if index > 0 {
                 client.blank();
             }
@@ -639,7 +694,9 @@ fn answers(writer: &mut Writer, call: &Call<'_>) {
 fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
     let operation = call.operation;
     let single = call.single();
-    let errors = if single.is_some() {
+    let errors = if call.events().is_some() {
+        ERRORS_OF_A_STREAM
+    } else if single.is_some() {
         ERRORS
     } else {
         ERRORS_OF_SEVERAL
@@ -663,15 +720,14 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
         parameters.push(format!("body: &super::types::{body}"));
     }
     parameters.extend(call.optional.iter().map(|name| typed(name, "Option<&str>")));
-    let answer = single.map_or_else(
-        || answers_name(call),
-        |single| {
-            single.answer.as_ref().map_or_else(
-                || "()".to_owned(),
-                |(_, answer)| format!("super::types::{answer}"),
-            )
-        },
-    );
+    let answer = match (call.events(), single) {
+        (Some((_, event)), _) => format!("Events<T::Stream, super::types::{event}>"),
+        (None, Some(single)) => single.answer.as_ref().map_or_else(
+            || "()".to_owned(),
+            |(_, answer)| format!("super::types::{answer}"),
+        ),
+        (None, None) => answers_name(call),
+    };
     let name = named(
         Language::Rust,
         &operation.name,
@@ -732,27 +788,43 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
     } else {
         "0"
     };
-    writer.line(&format!(
-        "let answer_ = self.{transport}.send(request_).await.map_err(Error::Transport)?;"
-    ));
-    returned(writer, call);
+    if call.events().is_some() {
+        writer.line(&format!(
+            "let opened_ = self.{transport}.open(request_).await.map_err(Error::Transport)?;"
+        ));
+        writer.open("match opened_ {");
+        writer.line("Ok(opened) => Ok(Events { opened, event: ::std::marker::PhantomData }),");
+        writer.line(&format!("Err(answer_) => Err({}),", failed(call)));
+        writer.close("}");
+    } else {
+        writer.line(&format!(
+            "let answer_ = self.{transport}.send(request_).await.map_err(Error::Transport)?;"
+        ));
+        returned(writer, call);
+    }
     writer.close("}");
+}
+
+/// The error of `answer_`, an answer of `call` that is not a success it
+/// names: of the refusal its problem says, where the operation names any,
+/// and of its status otherwise.
+fn failed(call: &Call<'_>) -> String {
+    let refusals = &call.operation.refusals;
+    if refusals.is_empty() {
+        return "Error::Status(answer_)".to_owned();
+    }
+    let named: Vec<String> = refusals
+        .iter()
+        .map(|refusal| format!("Refusal::{}", refusal_variant(&refusal.code)))
+        .collect();
+    format!("refused_(answer_, &[{}])", named.join(", "))
 }
 
 /// Writes what the function of `call` returns, from `answer_`: its body as
 /// the type it answers with on any success where it has one, and the
 /// variant of the status it answered on where it has several.
 fn returned(writer: &mut Writer, call: &Call<'_>) {
-    let refusals = &call.operation.refusals;
-    let failed = if refusals.is_empty() {
-        "Error::Status(answer_)".to_owned()
-    } else {
-        let named: Vec<String> = refusals
-            .iter()
-            .map(|refusal| format!("Refusal::{}", refusal_variant(&refusal.code)))
-            .collect();
-        format!("refused_(answer_, &[{}])", named.join(", "))
-    };
+    let failed = failed(call);
     if let Some(single) = call.single() {
         writer.open("if !(200..300).contains(&answer_.status) {");
         writer.line(&format!("return Err({failed});"));

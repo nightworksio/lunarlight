@@ -74,6 +74,54 @@ const GUARDED: &str = r#"    def __init__(self, transport: Transport, credential
 /// contract's client writes otherwise.
 const CONSTRUCTOR: &str = "    def __init__(self, transport: Transport)";
 
+/// What a client of an operation that streams its answer writes, after
+/// its client: the transport that streams one, the answer it hands over
+/// unread, and a stream of events.
+const STREAMED: &str = r#"@_typing.runtime_checkable
+class Streams(Transport, _typing.Protocol):
+    """A transport that also hands over the body of an answer unread, for an
+    operation that streams it."""
+
+    def open(
+        self, method: str, target: str, headers: dict[str, str], body: bytes | None
+    ) -> tuple[int, dict[str, str], object]:
+        """Sends a request to the service, as `send` does, and answers its
+        status, its headers, each by its name in lower case, and its body:
+        unread where the status is a success, and read whole as bytes
+        otherwise."""
+        ...
+
+
+@_dataclasses.dataclass(frozen=True)
+class Opened:
+    """An answer whose body the transport hands over unread, as it streams
+    it."""
+
+    status: int
+    """Its status, a success."""
+    headers: dict[str, str]
+    """Each of its headers, by its name in lower case."""
+    body: object
+    """Its body, as the transport streams it."""
+
+
+class Events[E]:
+    """A stream of server-sent events, each one's data JSON of `E`, handed
+    over unread: how heartbeats and resuming are read is the caller's own."""
+
+    def __init__(self, opened: Opened, hint: object) -> None:
+        self.opened = opened
+        self._hint = hint
+
+    def read(self, data: str) -> E:
+        """The data of one event, read as JSON of its type."""
+        try:
+            return _read(self._hint, _json.loads(data))
+        except (ValueError, _Unfit) as error:
+            raise ClientError(
+                self.opened.status, data.encode(), "the event is not of its type"
+            ) from error"#;
+
 /// The member of `Refusal` of the code `code`, in upper case as Python
 /// names a constant.
 fn refusal_member(code: &str) -> String {
@@ -173,13 +221,7 @@ def _sent(
     header of a credential where it is `credentialed`, and answers the
     status and the body of its answer, which is a success; an error of one
     of `refused` where its problem says so."""
-    headers = {"accept": "application/json", **(credentialed or {})}
-    sent = None
-    if body is not None:
-        headers["content-type"] = "application/json"
-        sent = _json.dumps(
-            _written(body), ensure_ascii=False, allow_nan=False, separators=(",", ":")
-        ).encode()
+    headers, sent = _headed("application/json", body, credentialed)
     status, answer = transport.send(method, target, headers, sent)
     if not 200 <= status <= 299:
         raise _failed(status, answer, refused)
@@ -193,6 +235,42 @@ def _answered(status: int, answer: bytes, hint: object) -> _typing.Any:
         return _read(hint, _json.loads(answer))
     except (ValueError, _Unfit) as error:
         raise ClientError(status, answer, "the answer is not of its type") from error
+
+def _headed(
+    accept: str, body: object, credentialed: dict[str, str] | None
+) -> tuple[dict[str, str], bytes | None]:
+    """The headers of a request that asks for `accept`, with the header of a
+    credential where it is `credentialed`, and its body, `body` as JSON
+    where it is not None."""
+    headers = {"accept": accept, **(credentialed or {})}
+    sent = None
+    if body is not None:
+        headers["content-type"] = "application/json"
+        sent = _json.dumps(
+            _written(body), ensure_ascii=False, allow_nan=False, separators=(",", ":")
+        ).encode()
+    return headers, sent
+
+def _events(
+    transport: Transport,
+    method: str,
+    target: str,
+    body: object,
+    hint: object,
+    credentialed: dict[str, str] | None = None,
+    refused: tuple[_enum.Enum, ...] = (),
+) -> _typing.Any:
+    """Sends a request whose answer is a stream of events, each one's data
+    of `hint`, and answers the stream unread; an error of its status, or of
+    one of `refused` where its problem says so, where it is not a
+    success."""
+    if not isinstance(transport, Streams):
+        raise TypeError("the transport does not stream an answer")
+    headers, sent = _headed("text/event-stream", body, credentialed)
+    status, answered, stream = transport.open(method, target, headers, sent)
+    if not 200 <= status <= 299:
+        raise _failed(status, stream if isinstance(stream, bytes) else b"", refused)
+    return Events(Opened(status, answered, stream), hint)
 
 def _call(
     transport: Transport,
@@ -379,9 +457,16 @@ pub(super) fn files(
     let mut package = Writer::new(Language::Python);
     package.comment(HEADER);
     package.blank();
+    let streamed = calls.iter().any(|call| call.events().is_some());
     let mut exported = vec!["Client", "ClientError"];
+    if streamed {
+        exported.extend(["Events", "Opened"]);
+    }
     if !refused.is_empty() {
         exported.push("Refusal");
+    }
+    if streamed {
+        exported.push("Streams");
     }
     exported.push("Transport");
     for name in exported {
@@ -400,6 +485,11 @@ pub(super) fn files(
     client.blank();
     if !refused.is_empty() {
         refusals(&mut client, refused);
+        client.blank();
+        client.blank();
+    }
+    if calls.iter().any(|call| call.events().is_some()) {
+        client.line(STREAMED);
         client.blank();
         client.blank();
     }
@@ -457,6 +547,9 @@ fn answer_and_hint(call: &Call<'_>) -> (String, String) {
             |(_, answer)| format!("_types.{answer}"),
         )
     };
+    if let Some((_, event)) = call.events() {
+        return (format!("Events[_types.{event}]"), format!("_types.{event}"));
+    }
     if let Some(single) = call.single() {
         let typed = typed(single.answer.as_ref());
         return (typed.clone(), typed);
@@ -545,7 +638,9 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
     } else {
         "None"
     };
-    let function = if call.single().is_some() {
+    let function = if call.events().is_some() {
+        "_events"
+    } else if call.single().is_some() {
         "_call"
     } else {
         "_calls"

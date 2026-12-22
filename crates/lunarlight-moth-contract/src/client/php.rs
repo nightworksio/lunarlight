@@ -9,6 +9,8 @@ use super::{Call, HEADER, Piece, Source, literal, named};
 use crate::carrier::Carrier;
 use crate::operation::Refusal;
 
+mod streamed;
+
 /// `Transport.php`, after its namespace.
 const TRANSPORT: &str = r"/** What sends a request to the service and receives its answer: the caller's HTTP client. */
 interface Transport
@@ -649,6 +651,17 @@ pub(super) fn files(
         refusals(&mut refusal, refused);
         files.push(("Refusal.php", refusal));
     }
+    if calls.iter().any(|call| call.events().is_some()) {
+        for (path, text) in [
+            ("Events.php", streamed::EVENTS),
+            ("Opened.php", streamed::OPENED),
+            ("Streams.php", streamed::STREAMS),
+        ] {
+            let mut file = head();
+            file.line(text);
+            files.push((path, file));
+        }
+    }
     files
         .into_iter()
         .map(|(path, writer)| Source {
@@ -799,6 +812,7 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
     }
     parameters.extend(call.optional.iter().map(|name| typed(name, false)));
     let answer = match single {
+        _ if call.events().is_some() => "Events".to_owned(),
         Some(single) => single
             .answer
             .as_ref()
@@ -827,6 +841,11 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
         target.push(format!("Json::query([{}])", pairs.join(", ")));
     }
     writer.line(&format!("$_target = {};", target.join(" . ")));
+    let accept = if call.events().is_some() {
+        "'accept' => 'text/event-stream'"
+    } else {
+        "'accept' => 'application/json'"
+    };
     let (headers, body) = match &operation.body {
         Some(body) => {
             writer.line(&format!(
@@ -834,20 +853,51 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
                 literal(Language::Php, &class(body))
             ));
             (
-                "['accept' => 'application/json', 'content-type' => 'application/json']",
+                format!("[{accept}, 'content-type' => 'application/json']"),
                 "$_body",
             )
         }
-        None => ("['accept' => 'application/json']", "null"),
+        None => (format!("[{accept}]"), "null"),
     };
     let headers = if call.guarded {
         format!("{headers} + $this->_credentialed()")
     } else {
-        headers.to_owned()
+        headers
     };
+    let method = literal(Language::Php, operation.method.as_str());
+    if let Some((name, _)) = call.events() {
+        writer.open("if (!$this->transport instanceof Streams) {");
+        writer.line("throw new \\LogicException('the transport does not stream an answer');");
+        writer.close("}");
+        writer.line(&format!(
+            "[$_status, $_headers, $_body] = $this->transport->open({method}, $_target, {headers}, {body});"
+        ));
+        writer.open("if ($_status < 200 || $_status > 299) {");
+        writer.line("$_answer = is_string($_body) ? $_body : '';");
+        writer.line(&failed(call));
+        writer.close("}");
+        writer.open(
+            "return new Events(new Opened($_status, $_headers, $_body), static function (string $_data) use ($_status) {",
+        );
+        let class = class(name);
+        writer.line(&format!(
+            "$_read = Json::read({}, $_data);",
+            literal(Language::Php, &class)
+        ));
+        let each: Vec<String> = class
+            .split('|')
+            .map(|class| format!("$_read instanceof {class}"))
+            .collect();
+        writer.open(&format!("if (!({})) {{", each.join(" || ")));
+        writer.line("throw new ClientError($_status, $_data, 'the event is not of its type');");
+        writer.close("}");
+        writer.line("return $_read;");
+        writer.close("});");
+        writer.close("}");
+        return;
+    }
     writer.line(&format!(
-        "[$_status, $_answer] = $this->transport->send({}, $_target, {headers}, {body});",
-        literal(Language::Php, operation.method.as_str())
+        "[$_status, $_answer] = $this->transport->send({method}, $_target, {headers}, {body});"
     ));
     writer.open("if ($_status < 200 || $_status > 299) {");
     writer.line(&failed(call));
@@ -870,6 +920,9 @@ fn class(name: &str, namespace: &str, model: Option<&Model>) -> String {
 /// several successes, as phpstan reads it, and what it throws.
 fn tags(call: &Call<'_>, class: &impl Fn(&str) -> String) -> String {
     let throws = "@throws ClientError";
+    if let Some((name, _)) = call.events() {
+        return format!("@return Events<{}>\n{throws}", class(name));
+    }
     if call.single().is_some() {
         return throws.to_owned();
     }

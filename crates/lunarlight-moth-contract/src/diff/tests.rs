@@ -433,6 +433,7 @@ fn each_change_is_named() {
         (Change::RefusalAdded, "refusal_added"),
         (Change::RefusalRemoved, "refusal_removed"),
         (Change::RefusalStatus, "refusal_status"),
+        (Change::FormChanged, "form_changed"),
         (Change::CredentialAdded, "credential_added"),
         (Change::CredentialRemoved, "credential_removed"),
         (Change::CredentialChanged, "credential_changed"),
@@ -570,4 +571,37 @@ fn a_problem_named_coming_going_or_on_another_status_breaks_no_client() {
         ]
     );
     assert_eq!(changes(&before, &before.clone()), []);
+}
+
+#[test]
+fn an_answer_in_another_form_breaks_a_client() {
+    let show = || Operation::get("show note", "/notes/{id}");
+    let json = contract([show().answers::<Note>(200)]);
+    let streamed = contract([show().streams::<Note>(200)]);
+    let at = "GET /notes/{id} answer".to_owned();
+    assert_eq!(
+        changes(&json, &streamed),
+        [(at.clone(), "form_changed", true)]
+    );
+    let other = contract([show().streams::<NewNote>(200)]);
+    let retyped = changes(&json, &other);
+    assert!(
+        retyped.contains(&(at.clone(), "form_changed", true)),
+        "{retyped:?}"
+    );
+    assert!(
+        retyped.contains(&(at, "answer_retyped", true)),
+        "{retyped:?}"
+    );
+    assert_eq!(changes(&streamed, &streamed.clone()), []);
+    let several = contract([show().answers::<Note>(200).answers_nothing(202)]);
+    let found = changes(&several, &streamed);
+    assert!(
+        found.contains(&(
+            "GET /notes/{id} answer 200".to_owned(),
+            "form_changed",
+            true
+        )),
+        "{found:?}"
+    );
 }
