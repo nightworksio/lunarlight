@@ -86,7 +86,7 @@ function find(bytes: Uint8Array, byte: number, from: number): number | undefined
  * an ASCII byte as itself, and any other as no ASCII character.
  */
 const written = (bytes: Uint8Array, at: number, length: number): string =>
-    String.fromCharCode(...bytes.subarray(at, at + length));
+    String.fromCodePoint(...bytes.subarray(at, at + length));
 
 /** Whether `prefix`, ASCII, is written at `at`, whatever its case. */
 export const starts = (bytes: Uint8Array, at: number, prefix: string): boolean =>
@@ -183,7 +183,7 @@ function closing(bytes: Uint8Array, at: number): Token {
 
 /** The first `text`, ASCII, at or after `from`, or nothing. */
 function findText(bytes: Uint8Array, text: string, from: number): number | undefined {
-    const first = text.charCodeAt(0);
+    const first = Number(text.codePointAt(0));
     for (let at = bytes.indexOf(first, from); at !== -1; at = bytes.indexOf(first, at + 1)) {
         if (startsExactly(bytes, at, text)) {
             return at;
