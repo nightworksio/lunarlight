@@ -1,0 +1,40 @@
+{
+  "component": "redact",
+  "case": "learned/a-carriage-return-and-a-newline-end-one-line-of-a-kept-value",
+  "input": {
+    "learned": {
+      "shortest": 8
+    },
+    "steps": [
+      {
+        "keep": {
+          "name": "KEY",
+          "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3\r\ntok_Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9"
+        }
+      },
+      {
+        "text": "a: tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3 b: tok_Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9."
+      },
+      {
+        "text": "whole: tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3\r\ntok_Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "text": "a: [REDACTED] b: [REDACTED].",
+        "report": {
+          "known:KEY": 2
+        }
+      },
+      {
+        "text": "whole: [REDACTED]",
+        "report": {
+          "known:KEY": 1
+        }
+      }
+    ]
+  }
+}
