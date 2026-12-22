@@ -1,0 +1,105 @@
+# lunarlight-files-forge
+
+Layer 3, edges, adapter: the files port over one branch of a repository
+on GitHub, GitLab or Forgejo.
+
+`BranchFiles` is a `Files` whose root is a
+branch, or a directory of one, written through `lunarlight-forge`'s
+requests and sent by any `Http`. So a tool
+that already has a token for a repository keeps its files there, in the
+open and in its history, with no disk and no bucket beside it.
+
+A write is a commit, so a branch keeps what is written seldom. Every
+call is a few requests, a forge limits how often a token may ask, and a
+branch that every push runs CI on runs it for each write.
+
+## One commit read, one commit written
+
+Every call first reads the commit the branch is at, and then
+everything else at that commit: what a directory holds, what a file
+holds, when a path last changed. So a call decides by one state of the
+branch, never by parts of two.
+
+A call that writes makes one commit, of every file it changes, and the
+forge takes it only where the branch still holds what the call read.
+Where it does not, the call reads again, up to `MOST_TRIES` times.
+Nothing is done in two commits that a failure between could leave half
+done.
+
+What a forge has no one commit for is refused as
+`FilesErrorKind::Unsupported`: a move of a directory, which would
+leave behind a file written into it meanwhile, and a move of an
+executable file, which a forge would write back as a plain one.
+
+## Directories
+
+Git keeps no directory that holds no file. A directory made through
+the port holds a marker, a file named `MARKER`, and a removal or a
+move that takes a file out of a directory makes the marker in the same
+commit. So a directory outlives its files, as it does on a disk.
+
+A listing leaves the markers out, and no path may name one. Nothing is
+followed: git holds a symbolic link as a file of its own kind, and a
+call that meets one, or a submodule, is refused.
+
+## Several files as one commit
+
+The port writes one file a call. A `Stage` gathers several files to
+write and remove, each with what the branch is expected to hold there,
+an `Expect`: nothing, or a file at the revision a `Held` read gave.
+
+It is committed as one commit or not at all. Where the branch holds
+other than expected, it is refused as an `Error::Conflict` that names
+every file that differs.
+
+## A handle reads its own writes
+
+GitHub may answer a read of a branch with the head it had before a
+write it has just taken. A handle that believed it would read its own
+write as not made.
+
+So a handle keeps the commit its last write made, and at most
+`MOST_HEADS` heads it was answered before that write. An answer that
+names one of those heads is from before the write, and the handle
+reads at its own commit instead. Its next commit is made from that
+commit too, never from a second read of the branch.
+
+An answer that names any other head is newer: it is believed, and
+everything kept is forgotten. At most `MOST_OVERRULED` answers in a
+row are overruled, and the next is believed whatever it names.
+
+A commit's id is never another commit's, so a file written back as it
+was does not mislead the rule. A branch set back by force to a head the
+handle saw does, until that bound is reached or the caller says
+`BranchFiles::forget`. What is kept is the handle's alone, and is
+gone with it.
+
+## GitLab's guard
+
+GitHub and Forgejo compare what a write expects in the commit itself.
+GitLab compares the revision a write names apart from the commit it
+then makes, so a write landing between the two would be taken over.
+
+GitLab does refuse a commit that removes a file that is not there, or
+makes one that is. So on GitLab the branch holds one guard: a file in
+the directory `GUARD` at its root, named after the commit it was made
+on. Every commit removes the guard it read and makes its own, so of
+two commits that read one guard, one alone is taken.
+
+The guard holds among the handles that write through it. A push by
+hand that leaves the guard as it is, landing between GitLab's compare
+and its commit, is still taken over.
+
+## Credentials
+
+The token is `lunarlight-forge`'s to hold, as a secret. What a file
+holds may be one, and is handed back as bytes that this crate never
+prints: a `Held` and a `Stage` show it by its length alone, and a
+refusal quotes the forge through `lunarlight_secret::withheld::Quoted`.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

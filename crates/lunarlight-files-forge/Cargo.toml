@@ -1,0 +1,31 @@
+[package]
+name = "lunarlight-files-forge"
+description = "The files port over one branch of a repository on GitHub, GitLab or Forgejo, through any HTTP client"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The port, its paths and its refusals.
+lunarlight-files.workspace = true
+# Each forge's requests and answers: a branch, a directory, a file, a change
+# written as one commit, and the last commit that changed a path.
+lunarlight-forge.workspace = true
+# The client every request is sent through.
+lunarlight-http.workspace = true
+
+[dev-dependencies]
+# What the forges in the tests write a file's bytes as.
+base64.workspace = true
+# The suite every implementation of the files port passes, and a future
+# polled by hand.
+lunarlight-testkit = { workspace = true, features = ["files", "http"] }
+# The answers of the forges the tests' stand-in writes.
+serde_json.workspace = true
+
+[lints]
+workspace = true

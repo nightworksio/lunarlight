@@ -99,6 +99,7 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_check_and_
             "lunarlight-files-std",
             "lunarlight-files-s3",
             "lunarlight-files-r2",
+            "lunarlight-files-forge",
             "lunarlight-arch",
         ]
     );

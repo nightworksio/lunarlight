@@ -345,3 +345,6 @@ pub use lunarlight_files_s3 as files_s3;
 
 #[cfg(feature = "files-r2")]
 pub use lunarlight_files_r2 as files_r2;
+
+#[cfg(feature = "files-forge")]
+pub use lunarlight_files_forge as files_forge;

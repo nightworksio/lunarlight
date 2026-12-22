@@ -313,7 +313,7 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   address is read from a `Secret` and never quoted: why one names no
   database is told by its name alone.
 
-## L3 `lunarlight-files` (+ `lunarlight-files-std`, `lunarlight-files-s3`, `lunarlight-files-r2`) (Rust only)
+## L3 `lunarlight-files` (+ `lunarlight-files-std`, `lunarlight-files-s3`, `lunarlight-files-r2`, `lunarlight-files-forge`) (Rust only)
 
 - `Below` is a path checked to name a file below its directory: relative,
   parted by `/`, climbing through no `..` as `glob`'s `stays_below` says,

@@ -1724,6 +1724,7 @@ dependencies = [
  "lunarlight-facts",
  "lunarlight-feed",
  "lunarlight-files",
+ "lunarlight-files-forge",
  "lunarlight-files-r2",
  "lunarlight-files-s3",
  "lunarlight-files-std",
@@ -2373,6 +2374,18 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-files-forge"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "lunarlight-files",
+ "lunarlight-forge",
+ "lunarlight-http",
+ "lunarlight-testkit",
  "serde_json",
 ]
 

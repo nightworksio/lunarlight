@@ -10,6 +10,7 @@
     "egress-spin": "egress",
     "egress-tokio": "egress",
     "egress-workers": "egress",
+    "files-forge": "files",
     "files-r2": "files",
     "files-s3": "files",
     "files-std": "files",

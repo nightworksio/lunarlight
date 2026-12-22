@@ -43,6 +43,7 @@ default = [
   "files-std",
   "files-s3",
   "files-r2",
+  "files-forge",
 ]
 # A layer turns on its core crates. The layers below come in only as those
 # crates name them, and an adapter only by its own feature.
@@ -187,6 +188,7 @@ files = ["dep:lunarlight-files"]
 files-std = ["dep:lunarlight-files-std"]
 files-s3 = ["dep:lunarlight-files-s3"]
 files-r2 = ["dep:lunarlight-files-r2"]
+files-forge = ["dep:lunarlight-files-forge"]
 gateway = ["dep:lunarlight-gateway"]
 gitconfig = ["dep:lunarlight-gitconfig"]
 gzip = ["dep:lunarlight-gzip"]
@@ -376,6 +378,7 @@ lunarlight-files = { workspace = true, optional = true }
 lunarlight-files-std = { workspace = true, optional = true }
 lunarlight-files-s3 = { workspace = true, optional = true }
 lunarlight-files-r2 = { workspace = true, optional = true }
+lunarlight-files-forge = { workspace = true, optional = true }
 lunarlight-gateway = { workspace = true, optional = true }
 lunarlight-gitconfig = { workspace = true, optional = true }
 lunarlight-gzip = { workspace = true, optional = true }
