@@ -23,6 +23,7 @@ use lunarlight_secret::{Secret, SecretError, SecretText, Secrets};
 use crate::error::RuleError;
 use crate::gate::Gate;
 use crate::redactor::{Builder, Redactor};
+use crate::rules::breaks;
 use crate::spelling::spellings;
 
 /// Every value learned while the process runs, shared by every clone.
@@ -404,9 +405,17 @@ impl Learned {
 }
 
 /// `secret`, and each of its lines where it has more than one, by its name.
+///
+/// A line ends where the rules end one, at [`breaks`]: a `\n` or a `\r`,
+/// the lone `\r` of a value written with classic Mac OS line ends
+/// included. A value is found in a text line by line, so a line of it that
+/// a text may write alone is held alone. The empty line between the two
+/// bytes of a `\r\n`, and the one after a last line end, are blank, and no
+/// blank value is held.
 fn parts(secret: &Secret<String>) -> Vec<Secret<String>> {
     let value = secret.expose();
-    let lines = value.lines().filter(|line| *line != value);
+    let ends = |character: char| u8::try_from(character).is_ok_and(breaks);
+    let lines = value.split(ends).filter(|line| *line != value);
     std::iter::once(value.as_str())
         .chain(lines)
         .map(|part| secret.derived(part))

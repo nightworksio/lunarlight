@@ -69,6 +69,61 @@ fn a_kept_secret_and_each_of_its_lines_are_removed() {
 }
 
 #[test]
+fn each_line_of_a_kept_secret_is_removed_whatever_ends_its_lines() {
+    let [first, second, third, fourth] = ["aB3", "Zq9", "Kx7", "Mv2"].map(token);
+    for (ends, name) in [
+        (["\r", "\r", "\r"], "a lone carriage return"),
+        (["\r\n", "\r\n", "\r\n"], "a carriage return and a newline"),
+        (["\r", "\r\n", "\n"], "each of them"),
+        (["\n\r", "\r\r", "\n\n"], "two in a row"),
+    ] {
+        let learned = learned(8);
+        let [one, two, three] = ends;
+        let value = format!("{first}{one}{second}{two}{third}{three}{fourth}{one}");
+        learned.keep(&Secret::named("KEY", value.as_str()));
+        let (said, report) = redacted(
+            &learned,
+            &format!("a: {first} b: {second} c: {third} d: {fourth}."),
+        );
+        assert_eq!(
+            said, "a: [REDACTED] b: [REDACTED] c: [REDACTED] d: [REDACTED].",
+            "{name}"
+        );
+        assert_eq!(report.count("known:KEY"), 4, "{name}");
+        assert_eq!(
+            text(&learned, &format!("whole: {value}")),
+            "whole: [REDACTED]",
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn the_parts_of_a_secret_are_it_and_each_of_its_lines_by_its_name() {
+    let shown = |value: &str| -> Vec<String> {
+        parts(&Secret::named("KEY", value))
+            .iter()
+            .map(|part| part.expose().clone())
+            .collect()
+    };
+    assert_eq!(shown("one"), ["one"]);
+    assert_eq!(shown("a\rb"), ["a\rb", "a", "b"]);
+    assert_eq!(shown("a\nb"), ["a\nb", "a", "b"]);
+    assert_eq!(shown("a\r\nb"), ["a\r\nb", "a", "", "b"]);
+    assert_eq!(
+        shown("a\rb\r\nc\nd"),
+        ["a\rb\r\nc\nd", "a", "b", "", "c", "d"]
+    );
+    assert_eq!(shown("a\n"), ["a\n", "a", ""]);
+    assert_eq!(shown("\u{2028}a\u{85}b"), ["\u{2028}a\u{85}b"]);
+    assert!(
+        parts(&Secret::named("KEY", "a\rb"))
+            .iter()
+            .all(|part| part.name() == Some("KEY"))
+    );
+}
+
+#[test]
 fn a_value_shorter_than_the_shortest_is_left_and_a_lower_shortest_removes_it() {
     let pin = ["4", "7", "1", "9", "2", "6"].concat();
     let line = format!("the pin {pin} is shown");
