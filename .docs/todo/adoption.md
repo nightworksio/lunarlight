@@ -418,3 +418,13 @@ which is taken when; each box earns its place by P8's rule.
       leaves the tally, for a caller that keeps its window in a record of
       its own with compare-and-set; and `Window::starting(Starts::AtFirst)`
       for windows that start at a subject's first request. Rust only.
+- [ ] **P9.130 `files`: a file made only where nothing stands, a move,
+      a directory made, the looks and a listing.** (agent:
+      `lunarlight-extractor`, M) Six calls on the `Files` port: `create`,
+      `rename`, `exists`, `make_directory`, `list` and `modified`, in
+      `files-std`, `ObjectFiles`, `files-s3`, `files-r2`, `moth-tokio`
+      and testkit's fakes and suite. The owner's choices: the six are on
+      the port and the open file of a name made new is `files-std`'s
+      alone (`Directory::create_open`); a bucket refuses what it has no
+      one step for as `FilesErrorKind::Unsupported`, a move and a listing
+      among it, and never does it in several. Rust only, as the crate is.

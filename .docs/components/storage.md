@@ -83,7 +83,14 @@ assert_eq!(Below::with("CON.txt", Names::Portable).unwrap_err().kind(), "unporta
 ```
 
 `Files` is the port, and `Kept` the mode a write gives its file, such
-as `Kept::OWNER`. See the
+as `Kept::OWNER`.
+
+Beside a read, a write and a removal, the port makes a file only where
+nothing stands, moves, makes a directory, looks and lists. What a
+backend cannot do in one step it refuses as unsupported: a bucket moves
+and lists nothing.
+
+See the
 [crate README](../../crates/lunarlight-files/README.md) and
 [the spec](../spec/l3-storage.md).
 

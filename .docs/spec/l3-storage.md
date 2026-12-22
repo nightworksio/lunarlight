@@ -327,14 +327,30 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   directories it makes on the way, exactly, and whether each of them must
   be the writer's own. `Kept::OWNER` is a file only its owner reads, `0600`
   in directories of the writer's own.
+- The port also makes a file only where nothing stands (`create`), moves
+  a file or a directory only to a name nothing stands at (`rename`),
+  makes a directory, tells whether something stands at a path and when
+  it was last changed, and lists a directory: sorted, within the
+  caller's bound, each name an `Entry` with its `EntryKind`, nothing in
+  it followed. `Place` is the root or a `Below`, for the listing of the
+  root.
+- A file made new and a move are one step each: of two callers at once
+  one wins, and neither loses a file. What an implementation has no one
+  step for it refuses as `FilesErrorKind::Unsupported` and never does in
+  several.
 - `Objects` is the port of a store of whole objects by key, a bucket,
-  which has no directories: a read within a bound, a look, a write whole
-  and a removal. `ObjectFiles` keeps `Files` in one: a file is the object
+  which has no directories: a read within a bound, a look, a write whole,
+  a removal, a put only where the key holds nothing (`put_absent`), which
+  the store decides in one step, and when an object was last put.
+  `ObjectFiles` keeps `Files` in one: a file is the object
   of its path, and a directory a marker, an empty object of its path and
   a `/`, made on the way where `Kept` says so and left by a removal, so a
   directory outlives its files and a file and a directory of one name
   are kept apart, as on a disk. A store has no links, modes or owners,
-  so a `Kept`'s modes and ownership mean nothing there.
+  so a `Kept`'s modes and ownership mean nothing there. A file made new
+  and a directory made are each that one put. A move is refused as
+  unsupported, since a store copies and then deletes, and so is a
+  listing, since `Objects` asks for one key at a time.
 - `files-std` is the port over a directory of the host. On Unix every
   step below its root is opened through the handle of the one above it,
   with `O_NOFOLLOW`, so a link put on the way, even between two steps, is
@@ -346,16 +362,29 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   flag that refuses a link on the way, so there each step is looked at
   first, a mode is not set and `Kept::OWNER`'s ownership is not asked;
   the crate says so.
+- In `files-std` a file made new is written whole under a hidden name
+  and given its name by a step that refuses to replace: a rename that
+  does so on Linux, Android and Apple's systems, and a hard link on
+  another Unix, on Windows and on WASI. A move is that rename, and is
+  refused as unsupported where the platform or the file system has
+  none. What is moved is looked at before and after, and put back where
+  something else was swapped in between. `Directory::create_open` hands
+  back the open file of a name made new, for a caller that writes it as
+  it goes; that file stands at its name before it is whole.
 - `files-s3` is `Objects` over a bucket of S3's, or of any service that
   speaks its API, R2's among them, through any `Http`, each request one of
   `aws`'s `s3` signed under S3's rules, so `S3Files` keeps the port in a
   bucket on any host that sends requests. A bucket is reached in its
   region's partition or at an endpoint the caller or the variables the AWS
-  SDKs read name.
+  SDKs read name. Its `put_absent` is a `PUT` with `If-None-Match: *`,
+  never sent again where it went unanswered, and
+  `S3Objects::without_conditional_put` refuses it, with nothing sent, for
+  a service that does not know the header.
 - `files-r2` is `Objects` over the binding a Worker has to an R2 bucket,
   on `wasm32-unknown-unknown` alone, so `R2Files` keeps the port in it. A
   read takes the object's size before its body, and refuses one larger
-  than its bound unread.
+  than its bound unread. Its `put_absent` is a `put` whose `onlyIf`
+  states `If-None-Match: *` as headers.
 - Vectors under `vectors/files/`. `testkit`'s `FakeFiles` and
   `files_conformance` hold the port's contract, and `files-std`,
   `ObjectFiles` over a store in memory, `files-s3` over a stand-in for
