@@ -154,8 +154,7 @@ impl Client {
 
 #[cfg(test)]
 mod tests {
-    use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
+    use lunarlight_encoding::encode_base64;
 
     use super::*;
 
@@ -185,7 +184,7 @@ mod tests {
                 .unwrap()
                 .expose()
                 .as_str(),
-            format!("Basic {}", STANDARD.encode("a%3Ab:c+d"))
+            format!("Basic {}", encode_base64(b"a%3Ab:c+d"))
         );
         // Written with RFC 3986's unreserved characters where the body is.
         assert_eq!(
@@ -195,7 +194,7 @@ mod tests {
                 .unwrap()
                 .expose()
                 .as_str(),
-            format!("Basic {}", STANDARD.encode("a%3Ab:c%20d"))
+            format!("Basic {}", encode_base64(b"a%3Ab:c%20d"))
         );
         // A control character is carried too, encoded: none is dropped.
         let controlled = Client::basic("a\tb", secret("c\r\nd\u{7f}"));
@@ -206,7 +205,7 @@ mod tests {
                 .unwrap()
                 .expose()
                 .as_str(),
-            format!("Basic {}", STANDARD.encode("a%09b:c%0D%0Ad%7F"))
+            format!("Basic {}", encode_base64(b"a%09b:c%0D%0Ad%7F"))
         );
     }
 
@@ -295,7 +294,7 @@ mod tests {
                 .authorization(Encoding::Form, Secrets::Emptied)
                 .map(|header| header.map(|value| value.expose().to_string()))
         };
-        let written = format!("Basic {}", STANDARD.encode("a%3Ab:"));
+        let written = format!("Basic {}", encode_base64(b"a%3Ab:"));
         for given in ["s", ""] {
             assert_eq!(
                 shown(&Client::basic("a:b", secret(given))),

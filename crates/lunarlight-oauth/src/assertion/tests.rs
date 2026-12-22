@@ -1,7 +1,6 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lunarlight_crypto::{CryptoError, Jwk};
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_encoding::{decode_base64url, encode_base64url};
 use lunarlight_testkit::FakeRandom;
 use serde_json::{Value, json};
 
@@ -18,7 +17,7 @@ fn at(seconds: i64) -> Timestamp {
 }
 
 fn decoded(part: &str) -> Value {
-    serde_json::from_slice(&URL_SAFE_NO_PAD.decode(part).unwrap()).unwrap()
+    serde_json::from_slice(&decode_base64url(part).unwrap()).unwrap()
 }
 
 fn client(issued: Timestamp) -> Assertion {
@@ -44,10 +43,7 @@ fn a_service_account_asserts_its_claims_for_an_hour() {
     .claim("scope", "https://www.example.com/auth/mail.send");
     let input = assertion.signing_input(Algorithm::RsaPkcs1Sha256).unwrap();
     let (header, claims) = input.split_once('.').unwrap();
-    assert_eq!(
-        header,
-        URL_SAFE_NO_PAD.encode(r#"{"alg":"RS256","typ":"JWT"}"#)
-    );
+    assert_eq!(header, encode_base64url(br#"{"alg":"RS256","typ":"JWT"}"#));
     assert_eq!(
         decoded(claims),
         json!({
@@ -71,11 +67,11 @@ fn the_claims_are_written_in_one_order_with_no_space() {
         .unwrap();
     let (header, claims) = input.split_once('.').unwrap();
     assert_eq!(
-        String::from_utf8(URL_SAFE_NO_PAD.decode(header).unwrap()).unwrap(),
+        String::from_utf8(decode_base64url(header).unwrap()).unwrap(),
         r#"{"alg":"HS256","typ":"JWT","kid":"2026-01"}"#
     );
     assert_eq!(
-        String::from_utf8(URL_SAFE_NO_PAD.decode(claims).unwrap()).unwrap(),
+        String::from_utf8(decode_base64url(claims).unwrap()).unwrap(),
         r#"{"iss":"app","sub":"app","aud":"https://server.example.com/token","iat":1300819380,"exp":1300819680,"jti":"id-1","b":"two","a":"one"}"#
     );
 }
@@ -87,7 +83,7 @@ fn a_string_is_escaped_as_json_stringify_escapes_it() {
         .signing_input(Algorithm::HmacSha256)
         .unwrap();
     let (_, claims) = input.split_once('.').unwrap();
-    let written = String::from_utf8(URL_SAFE_NO_PAD.decode(claims).unwrap()).unwrap();
+    let written = String::from_utf8(decode_base64url(claims).unwrap()).unwrap();
     assert!(
         written.ends_with(",\"s\":\"a\\\"b\\\\c/d\\b\\t\\n\\f\\r\\u0001\\u001f é😀\u{7f}\"}"),
         "{written}"
@@ -200,7 +196,7 @@ fn the_claims_are_written_in_the_order_a_caller_names() {
     let written = |assertion: &Assertion| {
         let input = assertion.signing_input(Algorithm::RsaPkcs1Sha256).unwrap();
         let (_, claims) = input.split_once('.').unwrap();
-        String::from_utf8(URL_SAFE_NO_PAD.decode(claims).unwrap()).unwrap()
+        String::from_utf8(decode_base64url(claims).unwrap()).unwrap()
     };
     assert_eq!(
         written(

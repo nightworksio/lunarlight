@@ -1,5 +1,4 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::encode_base64;
 use lunarlight_http::Method;
 use lunarlight_http::base::Fault;
 use lunarlight_testkit::exchange::header;
@@ -430,7 +429,7 @@ fn a_body_is_written_with_rfc_3986_s_unreserved_characters_where_asked() {
         .unwrap();
     assert_eq!(
         header(&basic, "Authorization"),
-        Some(format!("Basic {}", STANDARD.encode("a%20b:c~d")))
+        Some(format!("Basic {}", encode_base64(b"a%20b:c~d")))
     );
 }
 
@@ -536,7 +535,7 @@ fn a_refreshing_request_is_previewed_with_its_token_and_secret_left_empty() {
     assert_eq!(preview.headers(), sent);
     // Sent in HTTP Basic, the secret is left empty beside the client's id.
     let basic = previewed(&grant, endpoint, &rfc_client());
-    let password = format!("Basic {}", STANDARD.encode("s6BhdRkqt3:"));
+    let password = format!("Basic {}", encode_base64(b"s6BhdRkqt3:"));
     let last = basic.headers().last().cloned();
     assert_eq!(last, Some(("Authorization".to_owned(), password)));
     assert_eq!(basic.body(), "grant_type=refresh_token&refresh_token=");

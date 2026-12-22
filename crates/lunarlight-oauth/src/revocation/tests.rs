@@ -1,7 +1,6 @@
 use std::time::Duration;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::encode_base64;
 use lunarlight_http::{Headers, Method};
 use lunarlight_testkit::exchange::header;
 
@@ -89,7 +88,7 @@ fn a_revocation_takes_a_grant_s_settings() {
     assert_eq!(header(&request, "User-Agent").as_deref(), Some("app/2"));
     assert_eq!(
         header(&request, "Authorization"),
-        Some(format!("Basic {}", STANDARD.encode("a%3Ab:c%20d")))
+        Some(format!("Basic {}", encode_base64(b"a%3Ab:c%20d")))
     );
     let plain = "http://oauth.internal/revoke";
     let revocation = Revocation::new(secret("t"));
@@ -150,7 +149,7 @@ fn a_revocation_is_previewed_with_its_token_and_the_client_s_secret_left_empty()
         preview.headers().last(),
         Some(&(
             "Authorization".to_owned(),
-            format!("Basic {}", STANDARD.encode("s6BhdRkqt3:"))
+            format!("Basic {}", encode_base64(b"s6BhdRkqt3:"))
         ))
     );
     let empty = Revocation::new(secret(""))

@@ -43,10 +43,10 @@ sha2.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
-# A JWT's parts and the client's Basic credentials read back.
-base64.workspace = true
 # The published keys an assertion is signed with in the tests.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519", "rsa"] }
+# A JWT's parts and the client's Basic credentials read back.
+lunarlight-encoding.workspace = true
 # Every vector answered, and every wrong answer named at once, a clock that
 # stands still, random bytes the tests chose, the header a request
 # carries, and the constants the twins read written into `tables.json`.
