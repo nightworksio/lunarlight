@@ -767,6 +767,10 @@ jobs:
       - run: cargo machete --with-metadata .
 
   # lychee.toml turns hidden files on and holds the accepted status codes.
+  # A slow host that leaves a runner without an answer says nothing about
+  # the change, so the hosts lychee.toml names as slow are left out of the
+  # first pass and checked alone by the second, where a timeout passes and
+  # a link that is wrong, a 404 or a 410, still fails.
   links:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -777,6 +781,12 @@ jobs:
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           args: --no-progress --config lychee.toml .
+          fail: true
+          failIfEmpty: true
+      - name: slow hosts
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --no-progress --config lychee.toml --accept-timeouts --exclude '.' --include '^https://firstdonoharm\.dev/' .
           fail: true
           failIfEmpty: true
 

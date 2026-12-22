@@ -202,9 +202,12 @@ docs:
 typos:
     typos
 
-# Every link in the Markdown. It asks the network.
+# Every link in the Markdown. It asks the network. The second pass checks
+# the hosts lychee.toml names as slow, where a timeout passes and a wrong
+# link still fails.
 links:
     lychee --no-progress --config lychee.toml .
+    lychee --no-progress --config lychee.toml --accept-timeouts --exclude '.' --include '^https://firstdonoharm\.dev/' .
 
 # The rules are in .markdownlint.jsonc. The licence is another body's legal
 # text and is not read, and neither is what git ignores.

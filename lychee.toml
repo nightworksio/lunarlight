@@ -9,6 +9,9 @@ hidden = true
 exclude_path = [".git", "target", "LICENSE.md", 'vectors/statement/camt/xml-[^/]*\.xml$']
 
 exclude_loopback = true
+# A host is given half a minute to answer, and is asked three times more,
+# after a longer wait each time, before its link is held to be broken.
+timeout = 30
 max_retries = 3
 retry_wait_time = 3
 
@@ -19,10 +22,26 @@ retry_wait_time = 3
 # A link that is wrong answers 404 or 410, and those still fail.
 accept = ["200", "206", "429", "500..=599"]
 
+# A link that times out fails as a wrong one does: `accept_timeouts` is
+# for every host at once, so it is not set here, and a host that is gone
+# without an answer is still found.
+
 # Links no runner can check, each with why. The link stays in the docs, and
 # a reader's browser opens it.
 #   opensource.org        its host answers a GitHub runner 403 for its pages,
 #                         which it serves a browser
 #   docs.plugandpay.nl    its host's Cloudflare answers any client but a
 #                         browser 403, on every page
-exclude = ['^https://opensource\.org/', '^https://docs\.plugandpay\.nl/']
+#
+# Links to a host that is slow, each with why. They are left out here and
+# checked by the pass after this one, in `just links` and in the `links`
+# job, which reads this file with `--accept-timeouts` and these alone as its
+# `--include`: there a timeout passes, and a 404 or a 410 still fails.
+# .github/scripts/test_links.py holds the two lists to each other.
+#   firstdonoharm.dev     the licence's text, in NOTICE.md: its host often
+#                         leaves a GitHub runner without an answer
+exclude = [
+    '^https://opensource\.org/',
+    '^https://docs\.plugandpay\.nl/',
+    '^https://firstdonoharm\.dev/',
+]
