@@ -76,8 +76,8 @@ const GUARDED: &str = r#"    def __init__(self, transport: Transport, credential
 const CONSTRUCTOR: &str = "    def __init__(self, transport: Transport)";
 
 /// What a client of an operation that hands its answer over unread
-/// writes, after its client: the transport that streams one, and the
-/// answer.
+/// writes, after its client: the transport that streams one, the answer,
+/// and how one is asked for.
 const STREAMED: &str = r#"@_typing.runtime_checkable
 class Streams(Transport, _typing.Protocol):
     """A transport that also hands over the body of an answer unread, for an
@@ -114,10 +114,33 @@ class Opened:
     def file_name(self) -> str | None:
         """The name of the file its body is, as its `content-disposition`
         gives it, where it does."""
-        return _file_name(self.headers)"#;
+        return _file_name(self.headers)
+
+
+def _open(
+    transport: Transport,
+    method: str,
+    target: str,
+    body: object,
+    hint: object,
+    credentialed: dict[str, str] | None = None,
+    refused: tuple[_enum.Enum, ...] = (),
+    accept: str = "*/*",
+) -> _typing.Any:
+    """Sends a request that asks for `accept`, and answers its answer, its
+    body unread; an error of its status, or of one of `refused` where its
+    problem says so, where it is not a success. `hint` is the type of
+    nothing it reads."""
+    if not isinstance(transport, Streams):
+        raise TypeError("the transport does not stream an answer")
+    headers, sent = _headed(accept, body, credentialed)
+    status, answered, stream = transport.open(method, target, headers, sent)
+    if not 200 <= status <= 299:
+        raise _failed(status, stream if isinstance(stream, bytes) else b"", refused)
+    return Opened(status, answered, stream)"#;
 
 /// What a client of an operation that answers with a stream of events
-/// writes, after its client.
+/// writes, after its client: the stream, and how one is asked for.
 const EVENTS: &str = r#"class Events[E]:
     """A stream of server-sent events, each one's data JSON of `E`, handed
     over unread: how heartbeats and resuming are read is the caller's own."""
@@ -133,7 +156,24 @@ const EVENTS: &str = r#"class Events[E]:
         except (ValueError, _Unfit) as error:
             raise ClientError(
                 self.opened.status, data.encode(), "the event is not of its type"
-            ) from error"#;
+            ) from error
+
+
+def _events(
+    transport: Transport,
+    method: str,
+    target: str,
+    body: object,
+    hint: object,
+    credentialed: dict[str, str] | None = None,
+    refused: tuple[_enum.Enum, ...] = (),
+) -> _typing.Any:
+    """Sends a request whose answer is a stream of events, each one's data
+    of `hint`, and answers the stream unread, as `_open` does."""
+    opened = _open(
+        transport, method, target, body, hint, credentialed, refused, "text/event-stream"
+    )
+    return Events(opened, hint)"#;
 
 /// What a client of an operation that answers with a file in memory
 /// writes, after its client.
@@ -313,44 +353,6 @@ def _headed(
             _written(body), ensure_ascii=False, allow_nan=False, separators=(",", ":")
         ).encode()
     return headers, sent
-
-def _open(
-    transport: Transport,
-    method: str,
-    target: str,
-    body: object,
-    hint: object,
-    credentialed: dict[str, str] | None = None,
-    refused: tuple[_enum.Enum, ...] = (),
-    accept: str = "*/*",
-) -> _typing.Any:
-    """Sends a request that asks for `accept`, and answers its answer, its
-    body unread; an error of its status, or of one of `refused` where its
-    problem says so, where it is not a success. `hint` is the type of
-    nothing it reads."""
-    if not isinstance(transport, Streams):
-        raise TypeError("the transport does not stream an answer")
-    headers, sent = _headed(accept, body, credentialed)
-    status, answered, stream = transport.open(method, target, headers, sent)
-    if not 200 <= status <= 299:
-        raise _failed(status, stream if isinstance(stream, bytes) else b"", refused)
-    return Opened(status, answered, stream)
-
-def _events(
-    transport: Transport,
-    method: str,
-    target: str,
-    body: object,
-    hint: object,
-    credentialed: dict[str, str] | None = None,
-    refused: tuple[_enum.Enum, ...] = (),
-) -> _typing.Any:
-    """Sends a request whose answer is a stream of events, each one's data
-    of `hint`, and answers the stream unread, as `_open` does."""
-    opened = _open(
-        transport, method, target, body, hint, credentialed, refused, "text/event-stream"
-    )
-    return Events(opened, hint)
 
 def _download(
     transport: Transport,
