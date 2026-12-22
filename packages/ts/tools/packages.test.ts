@@ -1,14 +1,16 @@
-// A package needs only the components below it (AGENTS.md, rule 1), as its `package.json` says.
+// A package needs only the components placed below it (AGENTS.md, rule 1), as its `package.json`
+// says.
 //
-// Each package's dependencies are judged against the table that places every component in its
-// layer, as the architecture crate's test writes it into its `tables.json` for the packages: the
-// layers in order, the layer of each component, the component each adapter carries out, and the
-// components of its own layer each component may need. A package may need a component in a lower
-// layer or one of those, and the packages that are no component and have no crate, which every
-// package may need, at the version of the workspace. An adapter is in the layer of the component it
-// carries out, and needs that component, and so does a package that holds one family of a
-// component's calls, which has no crate of its own either. Nothing from outside Lunarlight is
-// needed when a package runs: what it is built and tested with is the root's.
+// Each package's dependencies are judged against the table that places every component, as the
+// architecture crate's test writes it into its `tables.json` for the packages: the layers in
+// order, the layer of each component, the component each adapter carries out, and the rank of each
+// within its layer. A package may need a component of a lower layer, or of its own layer at a lower
+// rank, and the packages that are no component and have no crate, which every package may need, at
+// the version of the workspace. An adapter is in the layer of the component it carries out, at a
+// rank above it, and so it may need that component. So is a package that holds one family of a
+// component's calls, which has no crate of its own and stands one rank above the component.
+// Nothing from outside Lunarlight is needed when a package runs: what it is built and tested with
+// is the root's.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -28,7 +30,7 @@ const BELOW_EVERY_LAYER = ['bytes', 'handoff'];
 /**
  * The packages that each hold one family of a component's calls, by the package, with the component:
  * its crate is one, and its package is cut so that a caller takes only the calls it makes. Each is
- * placed as an adapter of its component is, in its layer, and needs it.
+ * placed as an adapter of its component is, in its layer and a rank above it, and needs it.
  */
 const FAMILIES: Readonly<Record<string, string>> = {
     'forge-admin': 'forge',
@@ -53,30 +55,54 @@ interface Table {
     readonly COMPONENTS: Readonly<Record<string, string>>;
     /** The component each runtime adapter carries out, by the adapter. */
     readonly ADAPTERS: Readonly<Record<string, string>>;
-    /** The components of its own layer each component may need, by the component. */
-    readonly SIBLINGS: Readonly<Record<string, readonly string[]>>;
+    /** The rank of each component and each adapter within its layer, lowest first. */
+    readonly RANKS: Readonly<Record<string, number>>;
 }
 
+/** Where a component stands: its layer and its rank within it, each lower for what is lower. */
+interface Place {
+    readonly layer: number;
+    readonly rank: number;
+}
+
+/** Below every layer, where the packages that are no component stand. */
+const BELOW: Place = { layer: -1, rank: 0 };
+
+/** The lowest place a component has, which a package of no row is judged from: it needs nothing. */
+const LOWEST: Place = { layer: 0, rank: 0 };
+
+/** Above every layer, where a name of no row stands: nothing may need it. */
+const ABOVE: Place = { layer: Number.MAX_SAFE_INTEGER, rank: 0 };
+
 /**
- * The layer of each component, as a number that is lower for a lower layer. An adapter is in the
- * layer of the component it carries out.
+ * The place of each component. An adapter is in the layer of the component it carries out, at the
+ * rank the table gives it, and one the table gives none stands one rank above its component.
  */
-export function layers(table: Omit<Table, 'SIBLINGS'>): Map<string, number> {
-    const placed = new Map<string, number>(
+export function places(table: Table): Map<string, Place> {
+    const placed = new Map<string, Place>(
         Object.entries(table.COMPONENTS).map(([name, layer]) => [
             name,
-            table.LAYERS.indexOf(layer),
+            { layer: table.LAYERS.indexOf(layer), rank: table.RANKS[name] ?? 0 },
         ]),
     );
     for (const [adapter, component] of Object.entries(table.ADAPTERS)) {
-        placed.set(adapter, placed.get(component) ?? Number.MAX_SAFE_INTEGER);
+        const carried = placed.get(component) ?? ABOVE;
+        placed.set(adapter, {
+            layer: carried.layer,
+            rank: table.RANKS[adapter] ?? carried.rank + 1,
+        });
     }
     return placed;
 }
 
+/** Whether `one` stands below `other`: in a lower layer, or in its layer at a lower rank. */
+export function below(one: Place, other: Place): boolean {
+    return one.layer < other.layer || (one.layer === other.layer && one.rank < other.rank);
+}
+
 const read = tables('arch') as unknown as Table;
 const table: Table = { ...read, ADAPTERS: { ...read.ADAPTERS, ...FAMILIES } };
-const placed = layers(table);
+const placed = places(table);
 const adapted = new Map(Object.entries(table.ADAPTERS));
 
 /** Why the package of `component` may not need `needed` at `version`, or nothing where it may. */
@@ -85,22 +111,12 @@ export function refusal(component: string, needed: string, version: unknown): st
     if (name === undefined) {
         return 'a package needs nothing from outside Lunarlight when it runs';
     }
-    const moves =
-        version === WORKSPACE ? undefined : 'a component moves with the one that needs it';
-    if (adapted.get(component) === name) {
-        return moves;
+    const to = BELOW_EVERY_LAYER.includes(name) ? BELOW : (placed.get(name) ?? ABOVE);
+    const from = BELOW_EVERY_LAYER.includes(component) ? BELOW : (placed.get(component) ?? LOWEST);
+    if (!below(to, from)) {
+        return `${name} is not placed below ${component}`;
     }
-    const layer = (of: string) =>
-        BELOW_EVERY_LAYER.includes(of) ? -1 : (placed.get(of) ?? Number.MAX_SAFE_INTEGER);
-    // A component of its own layer is needed only where the table lists it beside the component.
-    const sibling = table.SIBLINGS[component]?.includes(name) === true;
-    if (
-        !sibling &&
-        layer(name) >= (BELOW_EVERY_LAYER.includes(component) ? -1 : (placed.get(component) ?? 0))
-    ) {
-        return `${name} is not in a layer below ${component}`;
-    }
-    return moves;
+    return version === WORKSPACE ? undefined : 'a component moves with the one that needs it';
 }
 
 /** The `package.json` of the package of `component`. */
@@ -111,17 +127,23 @@ function manifest(component: string): Record<string, unknown> {
     >;
 }
 
-test('the table is read with every component in its layer, lowest first', () => {
-    expect(placed.get('secret')).toBe(0);
-    expect(placed.get('port')).toBe(0);
-    expect(placed.get('http')).toBe(1);
-    expect(placed.get('problem')).toBe(1);
-    expect(placed.get('redact')).toBe(2);
-    expect(placed.get('activitypub')).toBe(3);
-    expect(placed.get('cassette')).toBe(4);
-    expect(placed.get('testkit')).toBe(4);
-    expect(placed.get('crypto-rustcrypto')).toBe(1);
-    expect(placed.get('store-fastly-kv')).toBe(3);
+test('the table is read with every component in its layer and at its rank', () => {
+    expect(placed.get('port')).toEqual({ layer: 0, rank: 0 });
+    expect(placed.get('secret')).toEqual({ layer: 0, rank: 1 });
+    expect(placed.get('problem')).toEqual({ layer: 1, rank: 0 });
+    expect(placed.get('http')).toEqual({ layer: 1, rank: 1 });
+    expect(placed.get('slack')).toEqual({ layer: 2, rank: 0 });
+    expect(placed.get('redact')).toEqual({ layer: 2, rank: 0 });
+    expect(placed.get('activitypub')).toEqual({ layer: 2, rank: 1 });
+    expect(placed.get('chat')).toEqual({ layer: 2, rank: 2 });
+    expect(placed.get('cassette')).toEqual({ layer: 4, rank: 0 });
+    expect(placed.get('testkit')).toEqual({ layer: 4, rank: 0 });
+    expect(placed.get('crypto')).toEqual({ layer: 1, rank: 1 });
+    expect(placed.get('crypto-rustcrypto')).toEqual({ layer: 1, rank: 2 });
+    expect(placed.get('store-fastly-kv')).toEqual({ layer: 3, rank: 1 });
+    expect(placed.get('store-d1')).toEqual({ layer: 3, rank: 2 });
+    expect(placed.get('forge')).toEqual({ layer: 2, rank: 0 });
+    expect(placed.get('forge-pulls')).toEqual({ layer: 2, rank: 1 });
     expect(adapted.get('crypto-rustcrypto')).toBe('crypto');
     expect(adapted.get('store-d1')).toBe('store');
     expect(adapted.get('egress-reqwest')).toBe('egress');
@@ -130,18 +152,45 @@ test('the table is read with every component in its layer, lowest first', () => 
     }
 });
 
-test('an adapter of a component without a row is placed above every layer', () => {
+test('a component is placed by its layer and its rank, and an adapter by its component', () => {
     const table = {
         LAYERS: ['Low', 'High'],
         COMPONENTS: { a: 'High', b: 'Low' },
-        ADAPTERS: { c: 'gone' },
+        ADAPTERS: { c: 'gone', d: 'a', e: 'a', f: 'b' },
+        RANKS: { a: 2, d: 5, f: 0 },
     };
-    expect([...layers(table)]).toEqual([
-        ['a', 1],
-        ['b', 0],
-        ['c', Number.MAX_SAFE_INTEGER],
+    expect([...places(table)]).toEqual([
+        // The rank the table gives it.
+        ['a', { layer: 1, rank: 2 }],
+        // The lowest rank where the table gives none.
+        ['b', { layer: 0, rank: 0 }],
+        // An adapter of a component without a row is above every layer.
+        ['c', { layer: Number.MAX_SAFE_INTEGER, rank: 1 }],
+        // An adapter is in its component's layer at the rank the table gives it,
+        ['d', { layer: 1, rank: 5 }],
+        // and one rank above its component where the table gives it none,
+        ['e', { layer: 1, rank: 3 }],
+        // which a rank of 0 is not.
+        ['f', { layer: 0, rank: 0 }],
     ]);
-    expect([...layers({ LAYERS: [], COMPONENTS: {}, ADAPTERS: {} })]).toEqual([]);
+    expect([...places({ LAYERS: [], COMPONENTS: {}, ADAPTERS: {}, RANKS: {} })]).toEqual([]);
+});
+
+const order: readonly [string, Place, Place, boolean][] = [
+    ['a lower layer at the same rank', { layer: 1, rank: 1 }, { layer: 2, rank: 1 }, true],
+    ['a lower layer at a higher rank', { layer: 1, rank: 3 }, { layer: 2, rank: 0 }, true],
+    ['a lower layer at a lower rank', { layer: 1, rank: 0 }, { layer: 2, rank: 3 }, true],
+    ['its own layer at a lower rank', { layer: 2, rank: 0 }, { layer: 2, rank: 1 }, true],
+    ['its own layer at the same rank', { layer: 2, rank: 1 }, { layer: 2, rank: 1 }, false],
+    ['its own layer at a higher rank', { layer: 2, rank: 2 }, { layer: 2, rank: 1 }, false],
+    ['a higher layer at a lower rank', { layer: 3, rank: 0 }, { layer: 2, rank: 1 }, false],
+    ['a higher layer at the same rank', { layer: 3, rank: 1 }, { layer: 2, rank: 1 }, false],
+    ['a higher layer at a higher rank', { layer: 3, rank: 2 }, { layer: 2, rank: 1 }, false],
+];
+
+// A layer comes before a rank: a rank orders the components of one layer alone.
+test.each(order)('%s is below or it is not', (_, one, other, lower) => {
+    expect(below(one, other)).toBe(lower);
 });
 
 test.each(components)('the package of %s needs only the components below it', (component) => {
@@ -174,18 +223,46 @@ const requirements: readonly [string, string, string, unknown, string | undefine
         undefined,
     ],
     [
-        'a component of its own layer the table lists beside it',
+        'a component of its own layer at a lower rank',
         'units',
         '@nightworksio/lunarlight-named',
         WORKSPACE,
         undefined,
     ],
     [
-        'a component of its own layer the table does not list beside it',
+        'a component of its own layer at a higher rank',
         'named',
         '@nightworksio/lunarlight-units',
         WORKSPACE,
-        'units is not in a layer below named',
+        'units is not placed below named',
+    ],
+    [
+        'a component of its own layer at its own rank, above the lowest',
+        'secret',
+        '@nightworksio/lunarlight-clock',
+        WORKSPACE,
+        'clock is not placed below secret',
+    ],
+    [
+        'a component of a lower layer at a higher rank',
+        'redact',
+        '@nightworksio/lunarlight-codegen',
+        WORKSPACE,
+        undefined,
+    ],
+    [
+        'a component of a higher layer at a lower rank',
+        'chat',
+        '@nightworksio/lunarlight-egress',
+        WORKSPACE,
+        'egress is not placed below chat',
+    ],
+    [
+        'another version of a component of its own layer at a lower rank',
+        'units',
+        '@nightworksio/lunarlight-named',
+        '^0.1.0',
+        'a component moves with the one that needs it',
     ],
     ['what the packages share', 'secret', '@nightworksio/lunarlight-bytes', WORKSPACE, undefined],
     [
@@ -207,21 +284,21 @@ const requirements: readonly [string, string, string, unknown, string | undefine
         'bytes',
         '@nightworksio/lunarlight-secret',
         WORKSPACE,
-        'secret is not in a layer below bytes',
+        'secret is not placed below bytes',
     ],
     [
         'nor one another',
         'bytes',
         '@nightworksio/lunarlight-handoff',
         WORKSPACE,
-        'handoff is not in a layer below bytes',
+        'handoff is not placed below bytes',
     ],
     [
         'nor itself',
         'handoff',
         '@nightworksio/lunarlight-handoff',
         WORKSPACE,
-        'handoff is not in a layer below handoff',
+        'handoff is not placed below handoff',
     ],
     [
         'another version of a component',
@@ -231,18 +308,18 @@ const requirements: readonly [string, string, string, unknown, string | undefine
         'a component moves with the one that needs it',
     ],
     [
-        'a component in its own layer',
+        'a component of its own layer at its own rank',
         'cassette',
         '@nightworksio/lunarlight-doctor',
         WORKSPACE,
-        'doctor is not in a layer below cassette',
+        'doctor is not placed below cassette',
     ],
     [
         'a component in a higher layer',
         'redact',
         '@nightworksio/lunarlight-cassette',
         WORKSPACE,
-        'cassette is not in a layer below redact',
+        'cassette is not placed below redact',
     ],
     [
         'the component an adapter carries out',
@@ -263,7 +340,21 @@ const requirements: readonly [string, string, string, unknown, string | undefine
         'crypto',
         '@nightworksio/lunarlight-crypto-rustcrypto',
         WORKSPACE,
-        'crypto-rustcrypto is not in a layer below crypto',
+        'crypto-rustcrypto is not placed below crypto',
+    ],
+    [
+        'the glue an adapter shares, a rank below it',
+        'store-d1',
+        '@nightworksio/lunarlight-store-js',
+        WORKSPACE,
+        undefined,
+    ],
+    [
+        'an adapter the glue is shared by, a rank above it',
+        'store-js',
+        '@nightworksio/lunarlight-store-d1',
+        WORKSPACE,
+        'store-d1 is not placed below store-js',
     ],
     [
         'another version of the component an adapter carries out',
@@ -280,25 +371,60 @@ const requirements: readonly [string, string, string, unknown, string | undefine
         undefined,
     ],
     [
-        'a family of the calls of a component in its own layer',
+        'a family of the calls of a component, from that component',
+        'forge',
+        '@nightworksio/lunarlight-forge-pulls',
+        WORKSPACE,
+        'forge-pulls is not placed below forge',
+    ],
+    [
+        'another family of the calls of its component',
+        'forge-pulls',
+        '@nightworksio/lunarlight-forge-ci',
+        WORKSPACE,
+        'forge-ci is not placed below forge-pulls',
+    ],
+    [
+        'a family of the calls of a component at its own rank',
         'gateway',
         '@nightworksio/lunarlight-forge-pulls',
         WORKSPACE,
-        'forge-pulls is not in a layer below gateway',
+        'forge-pulls is not placed below gateway',
+    ],
+    [
+        'a family of the calls of a component at a lower rank',
+        'chat',
+        '@nightworksio/lunarlight-forge-pulls',
+        WORKSPACE,
+        undefined,
+    ],
+    [
+        'anything, for a package of no row',
+        'tools',
+        '@nightworksio/lunarlight-port',
+        WORKSPACE,
+        'port is not placed below tools',
+    ],
+    [
+        'what the packages share, for a package of no row',
+        'tools',
+        '@nightworksio/lunarlight-bytes',
+        WORKSPACE,
+        undefined,
     ],
     [
         'what no layer places',
         'cassette',
         '@nightworksio/lunarlight-tools',
         WORKSPACE,
-        'tools is not in a layer below cassette',
+        'tools is not placed below cassette',
     ],
     [
         'the module, which the caller hands over',
         'redact',
         '@nightworksio/lunarlight-wasm',
         WORKSPACE,
-        'wasm is not in a layer below redact',
+        'wasm is not placed below redact',
     ],
     [
         'a library',
