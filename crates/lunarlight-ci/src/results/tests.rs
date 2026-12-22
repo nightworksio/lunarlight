@@ -483,8 +483,15 @@ fn a_refusal_keeps_its_status_and_what_was_said_withheld() {
             .to_string()
             .starts_with("the results service refused the request with 401: ")
     );
-    // A refusal's status and words are the error's own: nothing is beneath.
-    assert!(std::error::Error::source(&error).is_none());
+    // The call's refusal is beneath, and no client's account of a silence.
+    let beneath = std::error::Error::source(&error);
+    assert!(beneath.is_some());
+    assert_eq!(
+        beneath
+            .and_then(|beneath| beneath.downcast_ref::<CallError>())
+            .map(CallError::status),
+        Some(401)
+    );
     assert_eq!(error.unanswered_by(), None);
     let long = answer(200, &"x".repeat(10)).within(4);
     let refused = read_finalized(&long).unwrap_err();
