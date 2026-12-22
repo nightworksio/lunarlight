@@ -309,7 +309,7 @@ export class Breaker {
             case 'answered':
                 return Breaker.CLOSED;
             case 'untold':
-                return this.#givenBack(trial);
+                return trial ? this.#givenBack() : this;
             case 'throttled': {
                 const named = outcome.after;
                 const pause =
@@ -361,7 +361,7 @@ export class Breaker {
             return this;
         }
         if (target !== undefined && target.get() === this.#target?.get()) {
-            return this.#givenBack(trial);
+            return trial ? this.#givenBack() : this;
         }
         const failures = Math.min(this.#failures + 1, MOST_FAILURES);
         if (!trial && failures < Math.max(trip.failures, 1)) {
@@ -370,11 +370,9 @@ export class Breaker {
         return this.#opened(at, trip.pause.wait(this.#trips, drawn), trial, failures, target);
     }
 
-    /** The same breaker, letting the next request go as the trial where `trial` held it. */
-    #givenBack(trial: boolean): Breaker {
-        return trial
-            ? new Breaker(this.#failures, this.#trips, this.#openUntil, undefined, this.#target)
-            : this;
+    /** The same breaker, the hold of its trial given back: the next request goes as the trial. */
+    #givenBack(): Breaker {
+        return new Breaker(this.#failures, this.#trips, this.#openUntil, undefined, this.#target);
     }
 
     /**

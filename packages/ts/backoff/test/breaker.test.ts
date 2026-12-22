@@ -82,6 +82,22 @@ test('a trial holds the breaker alone until it is answered or its hold runs out'
     expect(breaker.admit(new Trip(2, trip.pause, 0), 10_000).until).toBe(10_001);
 });
 
+test('a trial untold, or failed about the target the breaker opened on, gives its hold back', () => {
+    const trial = opened().admit(trip, 10_000);
+    const outcomes: Outcome[] = [{ kind: 'untold' }, failedAbout('b')];
+    for (const outcome of outcomes) {
+        const back = trial.breaker.settle(trip, trial, outcome, 11_000);
+        expect(back).not.toBe(trial.breaker);
+        expect([back.failures, back.trips]).toEqual([2, 1]);
+        expect([back.openUntil, back.trialUntil]).toEqual([10_000, undefined]);
+        expect(back.target?.get()).toBe(Target.of('b').get());
+    }
+    // A request that was no trial held nothing, and gives nothing back.
+    const counted = asked(Breaker.CLOSED, 0, failedAbout('a'));
+    expect(asked(counted, 0, failedAbout('a'))).toBe(counted);
+    expect(asked(counted, 0, { kind: 'untold' })).toBe(counted);
+});
+
 test('a closed breaker counts failures about another target, and nothing else', () => {
     let breaker = Breaker.CLOSED;
     for (let i = 0; i < 5; i++) {
