@@ -1,6 +1,8 @@
 //! The contract: each operation, and the types they read and answer with,
 //! read as one schema of types.
 
+use std::collections::BTreeSet;
+
 use lunarlight_codegen::{Language, objects};
 use lunarlight_http::PathTemplate;
 use lunarlight_json::{New, Options, parse};
@@ -187,6 +189,22 @@ impl Contract {
             self.model = Some(model(&self.types)?);
         }
         Ok(self)
+    }
+
+    /// The contract without each type `gone` names: one that none of its
+    /// operations and none of its other types names. Its model is read
+    /// again where a type is gone, and is none where no type is left.
+    pub(crate) fn without(mut self, gone: &BTreeSet<String>) -> Self {
+        let held = self.types.len();
+        self.types.retain(|(name, _)| !gone.contains(name));
+        if self.types.len() != held {
+            self.model = if self.types.is_empty() {
+                None
+            } else {
+                model(&self.types).ok()
+            };
+        }
+        self
     }
 
     /// Refuses `operation` where its names, its template or its status are
