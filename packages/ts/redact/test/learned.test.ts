@@ -100,10 +100,27 @@ test('a value past its time is let go, and counts toward no crowd', () => {
     expect(learned.crowded()).toBeUndefined();
 });
 
-test('each line of a value is held, as Rust reads its lines', () => {
+test('each line of a value is held, whatever ends its lines', () => {
+    for (const value of [
+        'first\rsecond\rthird',
+        'first\r\nsecond\r\nthird',
+        'first\r\nsecond\rthird\n',
+        'first\n\rsecond\r\rthird\n\n',
+    ]) {
+        const learned = new Learned(1);
+        learned.keep(new Secret(value));
+        const redactor = learned.redactor();
+        expect(redactor.text('first|second|third|x'), value).toBe(
+            '[REDACTED]|[REDACTED]|[REDACTED]|x',
+        );
+        expect(redactor.text(`whole: ${value}`), value).toBe('whole: [REDACTED]');
+    }
+});
+
+test('no other character ends a line of a value', () => {
     const learned = new Learned(1);
-    learned.keep(new Secret('first\r\nsecond\rthird\n'));
-    expect(learned.redactor().text('first|second\rthird|x')).toBe('[REDACTED]|[REDACTED]|x');
+    learned.keep(new Secret('first\u2028second\u0085third'));
+    expect(learned.redactor().text('first|second|third')).toBe('first|second|third');
 });
 
 test('a secret that carries its expiry is held a margin past it, kept or sent', () => {

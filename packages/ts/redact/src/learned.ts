@@ -349,10 +349,13 @@ function after(from: number, by: number): number {
 /**
  * `secret`, and each of its lines, derived from it. A value of one line is its own line, given twice,
  * and a value held twice is held once.
+ *
+ * A line ends where the rules end one: at a `\n` or a `\r`, the lone `\r` of a value written with
+ * classic Mac OS line ends included. A value is found in a text line by line, so a line of it that
+ * a text may write alone is held alone. The empty line between the two of a `\r\n`, and the one
+ * after a last line end, are blank, and no blank value is held.
  */
 function parts(secret: Secret): Secret[] {
     const value = secret.expose();
-    // As Rust's `lines` reads them: a `\r` ends a line only before a `\n`. The empty line after a
-    // last `\n` is blank, and no blank value is held.
-    return [value, ...value.split(/\r?\n/)].map((part) => secret.derived(part));
+    return [value, ...value.split(/[\n\r]/)].map((part) => secret.derived(part));
 }
