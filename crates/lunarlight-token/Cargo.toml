@@ -15,8 +15,6 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# A kept hash is written in lowercase hex, and read back only so.
-base16ct.workspace = true
 jiff.workspace = true
 lunarlight-clock.workspace = true
 # A token is signed and checked through the ports, so the library that
@@ -25,6 +23,8 @@ lunarlight-clock.workspace = true
 # signature are written in crypto's base64url, the one spelling it reads
 # back.
 lunarlight-crypto.workspace = true
+# A kept hash is written in lowercase hex, and read back only so.
+lunarlight-encoding.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand.workspace = true
 # The token is a secret, and the one comparison in constant time is a

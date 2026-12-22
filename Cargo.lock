@@ -3517,11 +3517,11 @@ dependencies = [
 name = "lunarlight-token"
 version = "0.0.0"
 dependencies = [
- "base16ct",
  "jiff",
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
+ "lunarlight-encoding",
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",

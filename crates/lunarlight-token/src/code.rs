@@ -16,6 +16,7 @@
 use std::fmt;
 
 use lunarlight_crypto::{DIGEST_LENGTH, Hash as Digested, SharedKey, hmac, hmac_holds};
+use lunarlight_encoding::{decode_hex_lower_into, encode_hex};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 
@@ -306,7 +307,7 @@ impl KeptCode {
         written
             .strip_prefix(KEPT_PREFIX)
             .filter(|hex| hex.len() == 2 * DIGEST_LENGTH)
-            .and_then(|hex| base16ct::lower::decode(hex, &mut tag).ok())
+            .and_then(|hex| decode_hex_lower_into(hex, &mut tag))
             .ok_or(Error::new(Kind::BadKept))?;
         Ok(Self(tag))
     }
@@ -322,7 +323,7 @@ impl PartialEq for KeptCode {
 impl fmt::Display for KeptCode {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(KEPT_PREFIX)?;
-        f.write_str(&base16ct::lower::encode_string(&self.0))
+        f.write_str(&encode_hex(&self.0))
     }
 }
 

@@ -3,6 +3,7 @@
 use std::fmt;
 
 use lunarlight_crypto::{DIGEST_LENGTH, Digest};
+use lunarlight_encoding::decode_hex_lower_into;
 
 use crate::error::{Error, Kind};
 
@@ -40,7 +41,7 @@ impl Hash {
         written
             .strip_prefix(HASH_PREFIX)
             .filter(|hex| hex.len() == 2 * DIGEST_LENGTH)
-            .and_then(|hex| base16ct::lower::decode(hex, &mut digest).ok())
+            .and_then(|hex| decode_hex_lower_into(hex, &mut digest))
             .ok_or(Error::new(Kind::BadHash))?;
         Ok(Self(Digest::from_bytes(digest)))
     }
