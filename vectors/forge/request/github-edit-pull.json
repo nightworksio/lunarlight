@@ -1,0 +1,32 @@
+{
+  "component": "forge",
+  "case": "request/github-edit-pull",
+  "input": {
+    "forge": "github",
+    "call": {
+      "edit_pull": {
+        "number": 5,
+        "title": "Bump",
+        "body": "",
+        "base": "release/1"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PATCH",
+      "url": "https://api.github.com/repos/acme/app/pulls/5",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "title": "Bump",
+        "body": "",
+        "base": "release/1"
+      }
+    }
+  }
+}

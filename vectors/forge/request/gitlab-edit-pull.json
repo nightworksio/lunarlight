@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-edit-pull",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "edit_pull": {
+        "number": 5,
+        "body": "Why",
+        "base": "release/1"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "description": "Why",
+        "target_branch": "release/1"
+      }
+    }
+  }
+}

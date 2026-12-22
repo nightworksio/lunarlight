@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-close-pull",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "close_pull": 5
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "state_event": "close"
+      }
+    }
+  }
+}

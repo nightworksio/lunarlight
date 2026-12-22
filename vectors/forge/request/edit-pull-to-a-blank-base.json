@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/edit-pull-to-a-blank-base",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "edit_pull": {
+        "number": 5,
+        "title": "Bump",
+        "base": " "
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

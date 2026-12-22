@@ -1,0 +1,31 @@
+{
+  "component": "forge",
+  "case": "pages/github-pulls-from-a-head-not-a-fork-s",
+  "input": {
+    "forge": "github",
+    "call": {
+      "pulls_from": {
+        "which": "open",
+        "head": "feature/x"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"number\": 4, \"title\": \"t\", \"body\": null, \"state\": \"open\", \"html_url\": \"u\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-04T00:00:00Z\", \"base\": {\"ref\": \"main\", \"repo\": {\"full_name\": \"acme/app\"}}, \"head\": {\"ref\": \"feature/x\", \"repo\": {\"full_name\": \"Acme/App\"}}}, {\"number\": 3, \"title\": \"t\", \"body\": null, \"state\": \"open\", \"html_url\": \"u\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-03T00:00:00Z\", \"base\": {\"ref\": \"main\", \"repo\": {\"full_name\": \"acme/app\"}}, \"head\": {\"ref\": \"feature/y\", \"repo\": {\"full_name\": \"acme/app\"}}}, {\"number\": 2, \"title\": \"t\", \"body\": null, \"state\": \"open\", \"html_url\": \"u\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"base\": {\"ref\": \"main\", \"repo\": {\"full_name\": \"acme/app\"}}, \"head\": {\"ref\": \"feature/x\", \"repo\": {\"full_name\": \"other/app\"}}}, {\"number\": 1, \"title\": \"t\", \"body\": null, \"state\": \"open\", \"html_url\": \"u\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-01T00:00:00Z\", \"base\": {\"ref\": \"main\", \"repo\": {\"full_name\": \"acme/app\"}}, \"head\": {\"ref\": \"feature/x\"}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        4,
+        1
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/pulls?state=open&head=acme:feature%2Fx&sort=updated&direction=desc&per_page=100"
+      ]
+    }
+  }
+}

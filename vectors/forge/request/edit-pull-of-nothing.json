@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/edit-pull-of-nothing",
+  "input": {
+    "forge": "github",
+    "call": {
+      "edit_pull": {
+        "number": 5
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

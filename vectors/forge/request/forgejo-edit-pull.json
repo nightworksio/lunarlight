@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-edit-pull",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "edit_pull": {
+        "number": 5,
+        "title": "Bump"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PATCH",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/pulls/5",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "title": "Bump"
+      }
+    }
+  }
+}

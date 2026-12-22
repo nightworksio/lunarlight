@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-pulls-from-a-head",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "pulls_from": {
+        "which": "open",
+        "head": "feature/x"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests?state=opened&source_branch=feature%2Fx&order_by=updated_at&sort=desc&per_page=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/close-pull-past-most-number",
+  "input": {
+    "forge": "github",
+    "call": {
+      "close_pull": 9007199254740992
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

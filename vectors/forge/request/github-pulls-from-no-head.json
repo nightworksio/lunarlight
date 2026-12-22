@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/github-pulls-from-no-head",
+  "input": {
+    "forge": "github",
+    "call": {
+      "pulls_from": {
+        "which": "open",
+        "head": ""
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}
