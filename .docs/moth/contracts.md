@@ -93,6 +93,23 @@ impl Typed for Note {
 }
 ```
 
+## A credential
+
+A contract guarded by a credential has each operation sent with it, but
+one marked `public()`, such as signing in. It goes in a header of its own
+or as a bearer token, as its `Carrier` says:
+
+<!-- from: crates/lunarlight-moth-contract/src/carrier.rs -->
+
+```rust
+let contract = Contract::new().guarded_by(Carrier::header("X-Token"))?;
+assert_eq!(contract.carrier(), Some(&Carrier::header("x-token")));
+assert_eq!(Carrier::bearer().header_name(), "authorization");
+```
+
+On an application, `AppContract::guarded_by` says the same. Each client
+holds the credential its caller gives it, and none prints it.
+
 ## Hold a release to its contract
 
 Keep the OpenAPI document you released. In CI, read it back with
