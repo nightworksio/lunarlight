@@ -23,14 +23,13 @@ use std::fmt;
 use lunarlight_crypto::jws::Compact;
 use lunarlight_http::percent::{self, Kept};
 use lunarlight_http::{
-    Base, CallError, Credential, Flow, HttpError, MediaReading, Method, Plain, Request, Response,
-    Step, media,
+    Answered, Base, CallError, Credential, Flow, HttpError, MediaReading, Method, Plain, Request,
+    Response, Step, media,
 };
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
-use crate::answered::Answered;
 use crate::job::{Ci, Variables};
 
 /// The most bytes an ID token is read in. A CI's token is a JWT of a
@@ -499,7 +498,7 @@ pub enum IdTokenKind {
     Unreadable,
     /// The token is not meant for the audience asked.
     Audience,
-    /// Nothing answered the request, as [`IdTokenError::http`] says.
+    /// Nothing answered the request, as [`IdTokenError::unanswered_by`] says.
     Unreachable,
 }
 
@@ -554,7 +553,7 @@ impl IdTokenError {
             _ => IdTokenKind::Refused,
         };
         Self {
-            answered: Answered::called(call),
+            answered: Answered::from(call),
             ..Self::new(kind, Some(ci))
         }
     }
@@ -579,7 +578,7 @@ impl IdTokenError {
 
     /// The status the CI answered with, where it answered.
     #[must_use]
-    pub fn status(&self) -> Option<u16> {
+    pub const fn status(&self) -> Option<u16> {
         self.answered.status()
     }
 
@@ -589,10 +588,10 @@ impl IdTokenError {
         self.answered.said()
     }
 
-    /// Why nothing answered, where nothing did.
+    /// The client's account of why nothing answered, where nothing did.
     #[must_use]
-    pub const fn http(&self) -> Option<&HttpError> {
-        self.answered.http.as_ref()
+    pub fn unanswered_by(&self) -> Option<&HttpError> {
+        self.answered.unanswered_by()
     }
 
     /// The most bytes of an answer too long that were read: the limit that
@@ -670,11 +669,15 @@ impl fmt::Display for IdTokenError {
                 }
                 Ok(())
             }
-            IdTokenKind::TooLong => write!(
-                f,
-                "{ci} answered the request for an ID token with more than is read{}",
-                self.answered.clause()
-            ),
+            IdTokenKind::TooLong => {
+                write!(
+                    f,
+                    "{ci} answered the request for an ID token with more than is read"
+                )?;
+                self.answered
+                    .too_long()
+                    .map_or(Ok(()), |long| write!(f, "{}", long.clause()))
+            }
             IdTokenKind::Unanswered => {
                 write!(f, "{ci} answered the request for an ID token with no token")
             }
@@ -688,7 +691,7 @@ impl fmt::Display for IdTokenError {
                     "the ID token from {ci} is not meant for the audience asked"
                 )
             }
-            IdTokenKind::Unreachable => match &self.answered.http {
+            IdTokenKind::Unreachable => match self.answered.unanswered_by() {
                 Some(http) => write!(f, "the request for an ID token went unanswered: {http}"),
                 None => f.write_str("the request for an ID token went unanswered"),
             },
