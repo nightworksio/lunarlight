@@ -1,6 +1,7 @@
 // A token kept as the SHA-256 of itself.
 
-import { hex, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { hex } from '@nightworksio/lunarlight-encoding';
 import { Secret, inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { HASH_PREFIX } from './bounds.ts';

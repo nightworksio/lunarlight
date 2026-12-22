@@ -4,13 +4,12 @@
 import {
     type Bytes,
     type Random,
-    fromHex,
-    hex,
     isLowerHex,
     longerThan,
     utf8,
     wellFormed,
 } from '@nightworksio/lunarlight-bytes';
+import { fromHex, hex } from '@nightworksio/lunarlight-encoding';
 import type { SharedKey } from '@nightworksio/lunarlight-crypto';
 import { hmac, hmacHolds } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { Secret, inspectedAs, inspectedAsRedacted, same } from '@nightworksio/lunarlight-secret';
