@@ -49,10 +49,19 @@ it, names for the log.
   from the caller's own number, refuses `no_session` otherwise, and
   begins the caller's session again under the new one. An epoch kept as
   nothing that is one, or at the last number, is a `setting`, and admits
-  nobody. The second never moves back. A bearer token is held to it only
-  by `bearers_with`: one issued in that second or before is
-  `bearer_ended` (401, challenged as an invalid token), and one that
-  names no subject is asked nothing.
+  nobody. The second never moves back.
+- **Bearer tokens ended with them.** `AppAuth::bearers` holds a token
+  that is taken to its subject's epoch: one issued in the second the
+  sessions were last ended, or before it, is `bearer_ended` (401,
+  challenged as an invalid token). An equal second is refused, since
+  nothing says which came first. One that names no subject is asked
+  nothing, and a store that does not answer admits no token it was to
+  be asked of. The token's second is read by the minter's clock and
+  the ending's by the application's: a minter behind by some seconds
+  has its tokens refused that long after an ending, and one ahead has
+  a token of that long before an ending taken.
+  `AppAuth::bearers_outliving_resets` admits tokens without the store,
+  each until it expires, for tokens of no account with a password.
 - **Requests from another site.** A request of any method but `GET`,
   `HEAD`, `OPTIONS` and `TRACE` passes where its `Sec-Fetch-Site` is
   `same-origin` or `none`, and else where its `Origin` is one of the
