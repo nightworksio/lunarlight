@@ -479,7 +479,10 @@ impl Tree {
 
 const ROWS: &[Row<u8>] = &[
     Row::new("pre-a", 0, Role::Core),
-    Row::new("pre-b", 0, Role::Core),
+    Row {
+        rank: 1,
+        ..Row::new("pre-b", 0, Role::Core)
+    },
     Row::new("pre-ext", 2, Role::Host),
     Row::new("pre-wasm", 2, Role::Host),
     Row::new("tool", 9, Role::Tooling),
@@ -528,7 +531,7 @@ fn the_specification_is_read_from_the_tree_and_judged_whole() {
     let tree = Tree::new("whole");
     tree.write(
         "SPEC.md",
-        "## 2\n### 2.2 Layers\n```\nL0 base a · b\nbindings ext · wasm\n```\n### 2.3 Bindings\n| Component | Go | TypeScript | `ext` |\n|-|-|-|-|\n| `a` | package | no | yes |\n",
+        "## 2\n### 2.2 Layers\n```\nL0 base a .1 b\nbindings ext · wasm\n```\n### 2.3 Bindings\n| Component | Go | TypeScript | `ext` |\n|-|-|-|-|\n| `a` | package | no | yes |\n",
     );
     tree.write(
         "l0.md",
@@ -582,7 +585,7 @@ fn the_page_that_sums_the_components_up_is_read_from_the_tree_with_its_layers() 
     let tree = Tree::new("overview");
     tree.write(
         "SPEC.md",
-        "### 2.2 Layers\n```\nL0 base a · b\nbindings ext · wasm\n```\n### 2.3 Bindings\n| Component | Go | TypeScript | `ext` |\n|-|-|-|-|\n| `a` | package | no | yes |\n",
+        "### 2.2 Layers\n```\nL0 base a .1 b\nbindings ext · wasm\n```\n### 2.3 Bindings\n| Component | Go | TypeScript | `ext` |\n|-|-|-|-|\n| `a` | package | no | yes |\n",
     );
     tree.write(
         "l0.md",

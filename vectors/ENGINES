@@ -1,3 +1,4 @@
+lunarlight-slack
 lunarlight-redact
 lunarlight-webhook
 lunarlight-statement
@@ -28,3 +29,5 @@ lunarlight-session
 lunarlight-registry
 lunarlight-crawl
 lunarlight-jsonld
+lunarlight-activitypub
+lunarlight-chat

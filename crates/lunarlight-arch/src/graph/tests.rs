@@ -121,8 +121,8 @@ fn a_crate_of_the_same_layer_may_not_be_named() {
 }
 
 #[test]
-fn an_adapter_may_name_the_component_it_adapts_and_no_other_sibling() {
-    let adapter = "lunarlight-egress-reqwest";
+fn an_adapter_names_what_it_adapts_and_no_adapter_of_its_own_rank() {
+    let adapter = "lunarlight-egress-fetch";
     let workspace = with(adapter, dependency("lunarlight-egress", Kind::Normal));
     assert_eq!(violations(&TABLE, &workspace), []);
     let workspace = with(adapter, dependency("lunarlight-egress-spin", Kind::Normal));
@@ -135,6 +135,48 @@ fn an_adapter_may_name_the_component_it_adapts_and_no_other_sibling() {
         violations(&TABLE, &workspace),
         [sideways("lunarlight-egress", adapter)]
     );
+}
+
+#[test]
+fn a_crate_names_the_lower_ranks_of_its_own_layer_and_none_above() {
+    for (from, to) in [
+        ("lunarlight-secret", "lunarlight-port"),
+        ("lunarlight-units", "lunarlight-named"),
+        ("lunarlight-socket", "lunarlight-http"),
+        ("lunarlight-codegen", "lunarlight-schema"),
+        ("lunarlight-codegen", "lunarlight-json"),
+        ("lunarlight-gateway", "lunarlight-slack"),
+        ("lunarlight-chat", "lunarlight-gateway"),
+        ("lunarlight-chat", "lunarlight-markdown"),
+        ("lunarlight-activitypub", "lunarlight-signature"),
+        ("lunarlight-native", "lunarlight-egress"),
+        ("lunarlight-egress-reqwest", "lunarlight-native"),
+        ("lunarlight-store-d1", "lunarlight-store-js"),
+        ("lunarlight-php", "lunarlight-bridge"),
+    ] {
+        let workspace = with(from, dependency(to, Kind::Normal));
+        assert_eq!(violations(&TABLE, &workspace), [], "{from} -> {to}");
+        let workspace = with(to, dependency(from, Kind::Dev));
+        assert_eq!(
+            violations(&TABLE, &workspace),
+            [sideways(to, from)],
+            "{to} -> {from}"
+        );
+    }
+    for (from, to) in [
+        ("lunarlight-secret", "lunarlight-clock"),
+        ("lunarlight-socket", "lunarlight-sse"),
+        ("lunarlight-gateway", "lunarlight-activitypub"),
+        ("lunarlight-egress-reqwest", "lunarlight-egress-tokio"),
+        ("lunarlight-php", "lunarlight-wasm"),
+    ] {
+        let workspace = with(from, dependency(to, Kind::Normal));
+        assert_eq!(
+            violations(&TABLE, &workspace),
+            [sideways(from, to)],
+            "{from} -> {to}"
+        );
+    }
 }
 
 #[test]

@@ -27,14 +27,14 @@
     "store-sqlite": "store"
   },
   "COMPONENTS": {
-    "activitypub": "Edges",
+    "activitypub": "Engines",
     "aws": "Engines",
     "backoff": "Base",
     "bytes": "Base",
     "calendar": "Base",
     "cassette": "Proof",
     "cbor": "Base",
-    "chat": "Edges",
+    "chat": "Engines",
     "ci": "Engines",
     "clock": "Base",
     "codegen": "Values",
@@ -81,7 +81,7 @@
     "session": "Engines",
     "shown": "Base",
     "signature": "Engines",
-    "slack": "Base",
+    "slack": "Engines",
     "socket": "Values",
     "sse": "Values",
     "statement": "Engines",
@@ -110,79 +110,101 @@
     "Tools",
     "Tooling"
   ],
-  "SIBLINGS": {
-    "clock": [
-      "port"
-    ],
-    "codegen": [
-      "problem",
-      "schema"
-    ],
-    "crypto": [
-      "problem"
-    ],
-    "csv": [
-      "problem"
-    ],
-    "gitconfig": [
-      "problem"
-    ],
-    "http": [
-      "problem"
-    ],
-    "ident": [
-      "problem"
-    ],
-    "json": [
-      "problem"
-    ],
-    "locale": [
-      "problem"
-    ],
-    "rand": [
-      "port"
-    ],
-    "schedule": [
-      "problem"
-    ],
-    "schema": [
-      "problem",
-      "json",
-      "http"
-    ],
-    "secret": [
-      "port"
-    ],
-    "shown": [
-      "lines"
-    ],
-    "socket": [
-      "problem",
-      "http"
-    ],
-    "sse": [
-      "problem",
-      "http"
-    ],
-    "trace": [
-      "problem",
-      "http",
-      "json"
-    ],
-    "units": [
-      "named"
-    ],
-    "url": [
-      "problem"
-    ],
-    "version": [
-      "problem"
-    ],
-    "xml": [
-      "problem"
-    ],
-    "yaml": [
-      "problem"
-    ]
+  "RANKS": {
+    "activitypub": 1,
+    "aws": 0,
+    "aws-lambda": 1,
+    "backoff": 0,
+    "bytes": 0,
+    "calendar": 0,
+    "cassette": 0,
+    "cbor": 0,
+    "chat": 2,
+    "ci": 0,
+    "clock": 1,
+    "codegen": 3,
+    "codeowners": 0,
+    "config": 0,
+    "crawl": 0,
+    "crypto": 1,
+    "crypto-native": 3,
+    "crypto-rustcrypto": 2,
+    "crypto-webcrypto": 3,
+    "csv": 1,
+    "doctor": 0,
+    "egress": 0,
+    "egress-fastly": 1,
+    "egress-fetch": 1,
+    "egress-reqwest": 2,
+    "egress-spin": 1,
+    "egress-tokio": 2,
+    "egress-workers": 1,
+    "facts": 0,
+    "feed": 0,
+    "files": 0,
+    "files-r2": 1,
+    "files-s3": 1,
+    "files-std": 1,
+    "forge": 0,
+    "gateway": 1,
+    "gitconfig": 1,
+    "glob": 0,
+    "hls": 0,
+    "http": 1,
+    "ical": 0,
+    "ident": 1,
+    "idna": 0,
+    "ip": 0,
+    "json": 1,
+    "jsonld": 0,
+    "lines": 0,
+    "llm": 0,
+    "llm-spin": 1,
+    "llm-workers": 1,
+    "locale": 1,
+    "mail": 0,
+    "markdown": 0,
+    "messageformat": 0,
+    "named": 0,
+    "oauth": 0,
+    "oci": 0,
+    "pace": 0,
+    "port": 0,
+    "problem": 0,
+    "rand": 1,
+    "redact": 0,
+    "registry": 0,
+    "schedule": 1,
+    "schema": 2,
+    "secret": 1,
+    "session": 0,
+    "shown": 1,
+    "signature": 0,
+    "slack": 0,
+    "socket": 2,
+    "sse": 2,
+    "statement": 0,
+    "store": 0,
+    "store-d1": 2,
+    "store-deno-kv": 2,
+    "store-durable-object": 2,
+    "store-dynamodb": 1,
+    "store-fastly-kv": 1,
+    "store-forge": 1,
+    "store-js": 1,
+    "store-postgres": 2,
+    "store-spin": 1,
+    "store-sqlite": 1,
+    "testkit": 0,
+    "token": 0,
+    "trace": 2,
+    "units": 1,
+    "url": 1,
+    "version": 1,
+    "webauthn": 0,
+    "webhook": 0,
+    "webpush": 0,
+    "xml": 1,
+    "yaml": 1
   }
 }

@@ -64,6 +64,11 @@ fn every_open_finding_is_still_found() {
         .map(ToString::to_string)
         .collect();
     found.extend(
+        graph::ranks(&TABLE, &workspace)
+            .iter()
+            .map(ToString::to_string),
+    );
+    found.extend(
         source::findings(&TABLE, &workspace)
             .expect("every source can be read")
             .iter()
@@ -118,6 +123,18 @@ fn the_dependency_graph_keeps_its_rules() {
         .map(ToString::to_string)
         .collect();
     held("the dependency graph breaks a rule", &broken);
+}
+
+/// SPEC 2.2: a crate's rank within its layer is the one its dependencies
+/// give it, 0 where it names none of its layer and else one above the
+/// highest rank it names there.
+#[test]
+fn every_rank_is_the_one_its_crate_s_dependencies_give_it() {
+    let broken: Vec<String> = graph::ranks(&TABLE, &workspace())
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    held("a crate's rank is not what it names", &broken);
 }
 
 /// AGENTS.md rules 3 and 5: no suppressed lint, no way to stop the process
