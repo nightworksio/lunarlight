@@ -17,12 +17,14 @@
 //! of a resource as one space. The placeholders of a text compared with
 //! themselves differ in nothing, and compared with those of another text of
 //! the same syntax give each mismatch a place within the text it is about.
+//! Read leniently, the text gives marks in its order, none overlapping
+//! another, each within it on the boundaries of its characters.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_messageformat::placeholder::{
-    MismatchKind, Placeholder, PlaceholderError, PlaceholderKind, Style, compare,
+    MismatchKind, Placeholder, PlaceholderError, PlaceholderKind, Style, compare, lenient,
 };
 
 fuzz_target!(|data: &[u8]| {
@@ -33,6 +35,13 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let style = Style::ALL[usize::from(*first) % Style::ALL.len()];
+    let mut end = 0;
+    for mark in lenient(text) {
+        let span = mark.span();
+        assert!(end <= span.start && span.start < span.end, "{mark:?}");
+        assert!(text.get(span.clone()).is_some(), "{mark:?}");
+        end = span.end;
+    }
     let Some(found) = read(text, style.find(text)) else {
         return;
     };
