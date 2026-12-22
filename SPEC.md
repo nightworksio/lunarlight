@@ -918,6 +918,9 @@ binding, package, vector and tool lives.
   meets its schema or its questions or a refusal of what came back, and
   `llm_schema`, any JSON as a schema, written again as itself, and any
   answer checked against one it took),
+  `translate_read` (any answer of each translation service with any
+  status, a translation of each text with its kept parts as written or a
+  refusal of what came back, and any answer to a glossary's request),
   `schema_check` (any text read as a JSON Schema, refused only for what a
   schema can be and at a place of it, any value held to one it took and
   found off it at a keyword it has within the value's bytes, the same

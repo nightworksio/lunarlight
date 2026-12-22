@@ -956,6 +956,7 @@ dependencies = [
  "lunarlight-statement",
  "lunarlight-testkit",
  "lunarlight-token",
+ "lunarlight-translate",
  "lunarlight-units",
  "lunarlight-url",
  "lunarlight-version",
@@ -1324,6 +1325,19 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-rand",
  "lunarlight-secret",
+]
+
+[[package]]
+name = "lunarlight-translate"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-locale",
+ "lunarlight-named",
+ "lunarlight-secret",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
