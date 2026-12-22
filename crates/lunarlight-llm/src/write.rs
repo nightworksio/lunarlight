@@ -1,8 +1,7 @@
 //! What every provider's request is written with: the request itself, the
 //! key in its header, an image's bytes, and the parts read back.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::encode_base64;
 use lunarlight_http::{Method, Request};
 use lunarlight_secret::SecretText;
 use serde::de::DeserializeOwned;
@@ -48,7 +47,7 @@ pub(crate) fn post(
 
 /// An image's bytes in base64, as every provider takes them in JSON.
 pub(crate) fn base64(image: &Image) -> String {
-    STANDARD.encode(image.bytes())
+    encode_base64(image.bytes())
 }
 
 /// An image as a `data:` URL, as `OpenAI`'s APIs take one.

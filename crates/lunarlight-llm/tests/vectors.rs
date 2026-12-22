@@ -4,8 +4,7 @@
 
 #[cfg(test)]
 mod runner {
-    use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
+    use lunarlight_encoding::decode_base64;
     use lunarlight_http::{Headers, Response};
     use lunarlight_llm::{
         Api, Ask, ChatFormat, Decision, Error, Image, ImageType, Judgement, Limits, Message,
@@ -160,7 +159,7 @@ mod runner {
 
     fn image(kind: &str, base64: &str) -> Image {
         let kind = ImageType::named(kind).unwrap();
-        Image::new(kind, STANDARD.decode(base64).unwrap())
+        Image::new(kind, decode_base64(base64).unwrap())
     }
 
     fn questions(polled: Polled) -> Questions {

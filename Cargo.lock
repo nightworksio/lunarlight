@@ -2604,7 +2604,7 @@ dependencies = [
 name = "lunarlight-llm"
 version = "0.0.0"
 dependencies = [
- "base64 0.23.1",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-named",

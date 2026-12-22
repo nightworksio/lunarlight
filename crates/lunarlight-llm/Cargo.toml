@@ -17,7 +17,7 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # An image a message carries is sent as base64, the one way every provider
 # takes its bytes in JSON.
-base64.workspace = true
+lunarlight-encoding.workspace = true
 lunarlight-http.workspace = true
 # Every answer is read whole by the bounded reader first, so its size and
 # its depth are bounded before anything recurses over it, and an answer with
