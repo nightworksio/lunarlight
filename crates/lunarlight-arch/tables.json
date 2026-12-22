@@ -66,6 +66,7 @@
     "locale": "Values",
     "mail": "Engines",
     "markdown": "Engines",
+    "merge": "Values",
     "messageformat": "Engines",
     "named": "Base",
     "oauth": "Engines",

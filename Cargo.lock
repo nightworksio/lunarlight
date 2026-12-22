@@ -1746,6 +1746,7 @@ dependencies = [
  "lunarlight-locale",
  "lunarlight-mail",
  "lunarlight-markdown",
+ "lunarlight-merge",
  "lunarlight-messageformat",
  "lunarlight-named",
  "lunarlight-oauth",

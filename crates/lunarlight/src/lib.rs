@@ -136,6 +136,9 @@ pub use lunarlight_json as json;
 #[cfg(feature = "locale")]
 pub use lunarlight_locale as locale;
 
+#[cfg(feature = "merge")]
+pub use lunarlight_merge as merge;
+
 #[cfg(feature = "problem")]
 pub use lunarlight_problem as problem;
 

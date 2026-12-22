@@ -59,6 +59,8 @@ the areas.
   match.
 - [`directive`](components/code.md#directive): a tool's directives in
   comments and the lines each covers.
+- [`merge`](components/text.md#merge): two maps or two texts merged over
+  what both started from.
 - [`schedule`](components/time.md#schedule): cron and quiet hours in a
   time zone.
 - [`ident`](components/money.md#ident): IBAN, VAT, phone and more.

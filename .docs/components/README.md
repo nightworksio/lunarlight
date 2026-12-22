@@ -18,7 +18,7 @@ in it.
 | [Outbound requests](egress.md) | `egress` and its adapters · `pace` · `native` |
 | [Time, chance and waiting](time.md) | `clock` · `rand` · `port` · `backoff` · `calendar` · `schedule` · `ical` |
 | [Formats](formats.md) | `json` · `yaml` · `xml` · `csv` · `config` · `gitconfig` · `schema` · `codegen` · `cbor` · `units` · `bytes` |
-| [Languages, messages and text](text.md) | `locale` · `messageformat` · `markdown` · `lines` · `glob` · `named` |
+| [Languages, messages and text](text.md) | `locale` · `messageformat` · `markdown` · `lines` · `merge` · `glob` · `named` |
 | [Bank statements and identifiers](money.md) | `statement` · `ident` |
 | [Reading the web](web.md) | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` |
 | [Talking to services](services.md) | `oauth` · `aws` · `aws-lambda` · `llm` · `mail` · `chat` · `slack` · `gateway` · `forge` · `registry` · `oci` |

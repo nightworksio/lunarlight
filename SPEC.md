@@ -232,7 +232,7 @@ L0 base      secret · clock · rand · lines · glob · port · shown · backof
              named · ip · cbor · units · slack · bytes · calendar · idna
 L1 values    http · socket · problem · locale · xml · json · yaml · sse
              version · codegen · schedule · csv · ident · gitconfig · url
-             schema · trace · directive · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
+             schema · trace · directive · merge · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws (+ aws-lambda) · feed · signature · oauth · codeowners · hls · ci · oci
              mail · gateway · forge · config · llm (+ llm-workers, llm-spin) · token · webpush
@@ -365,8 +365,8 @@ Each layer's components are described in a file of their own:
   form](.docs/spec/l1-formats.md), and [keys, signatures and sealed
   values](.docs/spec/l1-crypto.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
-  `ident`, `gitconfig`, `schema`, `url`, `trace`, `directive`, `crypto`,
-  `crypto-rustcrypto`, `crypto-native` and `crypto-webcrypto`.
+  `ident`, `gitconfig`, `schema`, `url`, `trace`, `directive`, `merge`,
+  `crypto`, `crypto-rustcrypto`, `crypto-native` and `crypto-webcrypto`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to
   services](.docs/spec/l2-services.md), [those that read the
   web](.docs/spec/l2-web.md), [those that read what people
@@ -446,6 +446,7 @@ there, so no credential is written into the JSON either way.
 | `calendar` | package | no | no | no | no | no | A date is three numbers, counted once for each date read, checked or stepped through, which crossing into a binding costs more than. |
 | `units` | package | yes | no | no | no | no | A size, a length of time or a rate is a number and a unit, a few bytes read or written for each limit or each figure shown, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `csv` | package | yes | no | no | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `merge` | package | yes | no | no | no | no | Two maps or two texts merged over what both started from, a few kilobytes settled key by key or line by line, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `schema` | package | no | no | no | no | no | A contract read once and many values checked against it, each a few kilobytes, which crossing into a binding costs more than; a generator reads the types in its own language. |
 | `url` | package | no | no | no | no | no | A URL is read once for each request or link, a few hundred bytes, which crossing into a binding costs more than; and the platform's own `URL` reads by the same standard, so the package reads through it and carries no parser. |
 | `ident` | package | yes | no | no | no | no | An identifier is a few dozen characters a form or a file hands over, read once for each field, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
@@ -519,7 +520,7 @@ it.
   `backoff`, `glob`, `ip`, `units`, `redact`, `webhook`, `statement`,
   `locale`, `messageformat`, `csv`, `http`, `ident`, `json`, `problem`,
   `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crypto-rustcrypto`,
-  `crawl`, `jsonld`) and the parts of one (`webhook-sign`), with one per
+  `crawl`, `jsonld`, `merge`) and the parts of one (`webhook-sign`), with one per
   layer (`base`, `values`, `engines`) that turns on the core components of
   that layer it carries; the adapter `crypto-rustcrypto` is in none. The
   default is all of them. PHP ^8.4.
@@ -825,6 +826,10 @@ binding, package, vector and tool lives.
   the text the bytes in the encoding it names and each refusal at a byte
   within them), `csv_read` (any bytes read with each of `csv`'s choices,
   every table written back and read as itself, its guards taken off),
+  `merge_laws` (any three maps and any three texts merged, each merge
+  held to the laws of one: a thing over itself is itself, a change one
+  side alone makes survives, and the sides swapped swap the sides of
+  its conflicts),
   `gitconfig_read` (any text read as a git config within its limits and a
   small one, every setting reached again by its name, every include put
   in its place and a remote's URL read for where it points),

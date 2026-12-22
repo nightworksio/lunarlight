@@ -134,6 +134,10 @@ pub(super) const ROWS: &[Component] = &[
         siblings: &[PROBLEM],
         ..core("lunarlight-csv", Layer::Values)
     },
+    // Two maps merged by their keys and two texts by their lines, over what
+    // both started from. A text is cut into its lines by `lines`, in the
+    // layer below, and it names nothing else.
+    core("lunarlight-merge", Layer::Values),
     // A URL read as the WHATWG URL Standard reads one, its host through
     // `idna`, in the layer below, and its login held as `secret` holds a
     // credential. It converts its error behind the same feature, and names
