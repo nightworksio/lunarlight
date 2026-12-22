@@ -1,0 +1,18 @@
+{
+  "component": "forge",
+  "case": "request/texts-at-no-reference",
+  "input": {
+    "forge": "github",
+    "call": {
+      "texts": [
+        {
+          "reference": "",
+          "path": "a"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

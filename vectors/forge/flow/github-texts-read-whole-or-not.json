@@ -1,0 +1,73 @@
+{
+  "component": "forge",
+  "case": "flow/github-texts-read-whole-or-not",
+  "input": {
+    "forge": "github",
+    "call": {
+      "texts": [
+        {
+          "reference": "state",
+          "path": "a"
+        },
+        {
+          "reference": "state",
+          "path": "b"
+        },
+        {
+          "reference": "state",
+          "path": "c"
+        },
+        {
+          "reference": "state",
+          "path": "d"
+        },
+        {
+          "reference": "state",
+          "path": "e"
+        },
+        {
+          "reference": "state",
+          "path": "f"
+        }
+      ]
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"f0\": {\"text\": \"héllo\", \"isBinary\": false, \"isTruncated\": false, \"byteSize\": 6}, \"f1\": {\"text\": \"bin\", \"isBinary\": true, \"isTruncated\": false, \"byteSize\": 3}, \"f2\": {\"text\": \"cut\", \"isBinary\": false, \"isTruncated\": true, \"byteSize\": 3}, \"f3\": {\"text\": \"short\", \"isBinary\": false, \"isTruncated\": false, \"byteSize\": 9}, \"f4\": {}, \"f5\": null}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "aMOpbGxv",
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($owner: String!, $name: String!, $f0: String!, $f1: String!, $f2: String!, $f3: String!, $f4: String!, $f5: String!) { repository(owner: $owner, name: $name) { f0: object(expression: $f0) { ... on Blob { text isBinary isTruncated byteSize } } f1: object(expression: $f1) { ... on Blob { text isBinary isTruncated byteSize } } f2: object(expression: $f2) { ... on Blob { text isBinary isTruncated byteSize } } f3: object(expression: $f3) { ... on Blob { text isBinary isTruncated byteSize } } f4: object(expression: $f4) { ... on Blob { text isBinary isTruncated byteSize } } f5: object(expression: $f5) { ... on Blob { text isBinary isTruncated byteSize } } } }",
+            "variables": {
+              "owner": "acme",
+              "name": "app",
+              "f0": "state:a",
+              "f1": "state:b",
+              "f2": "state:c",
+              "f3": "state:d",
+              "f4": "state:e",
+              "f5": "state:f"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

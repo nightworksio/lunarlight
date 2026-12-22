@@ -1,0 +1,30 @@
+{
+  "component": "forge",
+  "case": "flow/github-texts-declined",
+  "input": {
+    "forge": "github",
+    "call": {
+      "texts": [
+        {
+          "reference": "state",
+          "path": "a/value"
+        },
+        {
+          "reference": "state",
+          "path": "b/value"
+        }
+      ]
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": null, \"errors\": [{\"message\": \"Could not resolve to a Repository\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "declined",
+    "said": "Could not resolve to a Repository"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "forge",
+  "case": "request/texts-of-a-path-of-dots",
+  "input": {
+    "forge": "github",
+    "call": {
+      "texts": [
+        {
+          "reference": "s",
+          "path": "a/../b"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_path"
+  }
+}

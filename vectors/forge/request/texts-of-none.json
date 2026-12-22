@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/texts-of-none",
+  "input": {
+    "forge": "github",
+    "call": {
+      "texts": []
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

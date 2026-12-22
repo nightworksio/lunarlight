@@ -1,0 +1,418 @@
+{
+  "component": "forge",
+  "case": "request/texts-of-too-many",
+  "input": {
+    "forge": "github",
+    "call": {
+      "texts": [
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        },
+        {
+          "reference": "s",
+          "path": "a"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-texts-each-size-read-as-a-whole-number",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "texts": [
+        {
+          "reference": "state",
+          "path": "a"
+        },
+        {
+          "reference": "state",
+          "path": "b"
+        },
+        {
+          "reference": "state",
+          "path": "c"
+        },
+        {
+          "reference": "state",
+          "path": "d"
+        },
+        {
+          "reference": "state",
+          "path": "e"
+        },
+        {
+          "reference": "state",
+          "path": "f"
+        },
+        {
+          "reference": "state",
+          "path": "g"
+        },
+        {
+          "reference": "state",
+          "path": "a"
+        }
+      ]
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"project\": {\"repository\": {\"blobs\": {\"nodes\": [{\"path\": \"a\", \"rawTextBlob\": \"one\", \"size\": \"+3\"}, {\"path\": \"b\", \"rawTextBlob\": \"\", \"size\": \"\"}, {\"path\": \"c\", \"rawTextBlob\": \"two\", \"size\": \"3a\"}, {\"path\": \"d\", \"rawTextBlob\": \"six\", \"size\": 3.0}, {\"path\": \"e\", \"rawTextBlob\": \"ten\", \"size\": -3}, {\"path\": \"f\", \"rawTextBlob\": \"\", \"size\": 0}, {\"path\": 7, \"rawTextBlob\": \"g\", \"size\": 1}]}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "b25l",
+        null,
+        null,
+        null,
+        null,
+        "",
+        null,
+        null
+      ],
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://gitlab.com/api/graphql",
+          "body": {
+            "query": "query($path: ID!, $ref: String!, $paths: [String!]!) { project(fullPath: $path) { repository { blobs(ref: $ref, paths: $paths, first: 100) { nodes { path rawTextBlob size } } } } }",
+            "variables": {
+              "path": "acme/app",
+              "ref": "state",
+              "paths": [
+                "a",
+                "b",
+                "c",
+                "d",
+                "e",
+                "f",
+                "g",
+                "a"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

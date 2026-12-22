@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-texts-at-two-references",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "texts": [
+        {
+          "reference": "state",
+          "path": "a/value"
+        },
+        {
+          "reference": "c0ffee",
+          "path": "b/value"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

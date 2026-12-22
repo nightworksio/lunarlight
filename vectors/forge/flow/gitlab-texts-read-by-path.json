@@ -1,0 +1,51 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-texts-read-by-path",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "texts": [
+        {
+          "reference": "state",
+          "path": "a/value"
+        },
+        {
+          "reference": "state",
+          "path": "b/value"
+        }
+      ]
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"project\": {\"repository\": {\"blobs\": {\"nodes\": [{\"path\": \"b/value\", \"rawTextBlob\": \"two\", \"size\": \"3\"}, {\"path\": \"a/value\", \"rawTextBlob\": \"one\", \"size\": 4}]}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        null,
+        "dHdv"
+      ],
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://gitlab.com/api/graphql",
+          "body": {
+            "query": "query($path: ID!, $ref: String!, $paths: [String!]!) { project(fullPath: $path) { repository { blobs(ref: $ref, paths: $paths, first: 100) { nodes { path rawTextBlob size } } } } }",
+            "variables": {
+              "path": "acme/app",
+              "ref": "state",
+              "paths": [
+                "a/value",
+                "b/value"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

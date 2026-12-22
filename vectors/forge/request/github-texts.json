@@ -1,0 +1,40 @@
+{
+  "component": "forge",
+  "case": "request/github-texts",
+  "input": {
+    "forge": "github",
+    "call": {
+      "texts": [
+        {
+          "reference": "state",
+          "path": "a/value"
+        },
+        {
+          "reference": "c0ffee",
+          "path": "b/value"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.github.com/graphql",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "query": "query($owner: String!, $name: String!, $f0: String!, $f1: String!) { repository(owner: $owner, name: $name) { f0: object(expression: $f0) { ... on Blob { text isBinary isTruncated byteSize } } f1: object(expression: $f1) { ... on Blob { text isBinary isTruncated byteSize } } } }",
+        "variables": {
+          "owner": "acme",
+          "name": "app",
+          "f0": "state:a/value",
+          "f1": "c0ffee:b/value"
+        }
+      }
+    }
+  }
+}

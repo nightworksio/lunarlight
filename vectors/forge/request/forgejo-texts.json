@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-texts",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "texts": [
+        {
+          "reference": "state",
+          "path": "a/value"
+        },
+        {
+          "reference": "state",
+          "path": "b/value"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-texts-of-a-numbered-project",
+  "input": {
+    "forge": "gitlab",
+    "project": 42,
+    "call": {
+      "texts": [
+        {
+          "reference": "state",
+          "path": "a/value"
+        },
+        {
+          "reference": "state",
+          "path": "b/value"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
