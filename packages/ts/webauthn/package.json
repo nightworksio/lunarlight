@@ -30,6 +30,7 @@
     "@nightworksio/lunarlight-cbor": "workspace:^",
     "@nightworksio/lunarlight-crypto": "workspace:^",
     "@nightworksio/lunarlight-crypto-rustcrypto": "workspace:^",
+    "@nightworksio/lunarlight-encoding": "workspace:^",
     "@nightworksio/lunarlight-handoff": "workspace:^",
     "@nightworksio/lunarlight-problem": "workspace:^"
   }

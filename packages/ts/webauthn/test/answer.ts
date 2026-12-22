@@ -1,7 +1,7 @@
 // What this package answers for a vector of `vectors/webauthn/`, here and inside workerd, as the
 // Rust crate's `tests/vectors.rs` describes it.
 
-import { hex } from '@nightworksio/lunarlight-bytes';
+import { hex } from '@nightworksio/lunarlight-encoding';
 import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
 
 import { type Fields, drawing, fields, list, text } from '../../tools/vectors.ts';

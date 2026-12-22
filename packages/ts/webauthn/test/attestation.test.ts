@@ -1,6 +1,6 @@
 // What the attestation vectors do not reach: the readers of each format's structures, byte by
 // byte, the roots a relying party is given, and the refusals a certificate or a chain passes on.
-import { base64, hex } from '@nightworksio/lunarlight-bytes';
+import { base64, hex } from '@nightworksio/lunarlight-encoding';
 import { Document } from '@nightworksio/lunarlight-cbor';
 import { PublicKey, der, x509 } from '@nightworksio/lunarlight-crypto';
 import { describe, expect, test } from 'vitest';
