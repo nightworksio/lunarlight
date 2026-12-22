@@ -87,6 +87,7 @@ values = [
   "socket",
   "sse",
   "tar",
+  "toml",
   "trace",
   "url",
   "version",
@@ -309,6 +310,7 @@ problem = [
   "lunarlight-store?/problem",
   "lunarlight-tar?/problem",
   "lunarlight-token?/problem",
+  "lunarlight-toml?/problem",
   "lunarlight-trace?/problem",
   "lunarlight-translate?/problem",
   "lunarlight-url?/problem",
@@ -352,6 +354,7 @@ store-sqlite = ["dep:lunarlight-store-sqlite"]
 tar = ["dep:lunarlight-tar"]
 store-sqlite-dialect = ["dep:lunarlight-store-sqlite-dialect"]
 token = ["dep:lunarlight-token"]
+toml = ["dep:lunarlight-toml"]
 trace = ["dep:lunarlight-trace"]
 translate = ["dep:lunarlight-translate"]
 unicode = ["dep:lunarlight-unicode"]
@@ -458,6 +461,7 @@ lunarlight-store-spin = { workspace = true, optional = true }
 lunarlight-tar = { workspace = true, optional = true }
 lunarlight-store-sqlite-dialect = { workspace = true, optional = true }
 lunarlight-token = { workspace = true, optional = true }
+lunarlight-toml = { workspace = true, optional = true }
 lunarlight-trace = { workspace = true, optional = true }
 lunarlight-translate = { workspace = true, optional = true }
 lunarlight-unicode = { workspace = true, optional = true }

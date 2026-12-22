@@ -9,6 +9,7 @@ never what.
 |---|---|---|---|---|
 | [`json`](#json) | JSON read with spans, edited in place, canonical, JSON Pointer, JSON-RPC | yes | yes | yes |
 | [`yaml`](#yaml) | YAML read with spans and edited in place, alias bombs refused | yes | yes | yes |
+| [`toml`](#toml) | TOML read with spans and edited in place, and its strings written one way | yes | | yes |
 | [`xml`](#xml) | XML and HTML read with spans, escaped one way | yes | | |
 | [`csv`](#csv) | CSV read and written, with the spreadsheet guard | yes | yes | yes |
 | [`config`](#config) | `.env`, INI, TOML and PHP arrays edited in place, regions of others' files | yes | | yes |
@@ -93,6 +94,37 @@ expect(set(KEPT, other, "http://it's:1")).toContain("base_url: 'http://it''s:1'\
 
 See the [crate README](../../crates/lunarlight-yaml/README.md),
 [the spec](../spec/l1-formats.md) and [`vectors/yaml`](../../vectors/yaml).
+
+## `toml`
+
+A TOML file another program owns, changed a value at a time with its
+comments and its layout kept. It says where each value is written, and
+writes a string one way.
+
+<!-- from: crates/lunarlight-toml/src/lib.rs -->
+
+```rust
+use lunarlight_toml::{Error, Kind, Limits, Reason, Toml, Value};
+
+let mut manifest = Toml::read("[package]\nversion = \"1.0.0\" # bumped by CI\n", Limits::new())?;
+manifest.set(&["package", "version"], &Value::Text("1.1.0".to_owned()))?;
+manifest.put(&["tool", "app", "strict"], &Value::Bool(true))?;
+assert_eq!(
+    manifest.text(),
+    "[package]\nversion = \"1.1.0\" # bumped by CI\n\n[tool.app]\nstrict = true\n",
+);
+```
+
+<!-- from: packages/ts/toml/test/crate.test.ts -->
+
+```ts
+const file = Toml.read(FILE);
+file.set(['title'], Value.text('abc'));
+expect(file.span(['title'])).toEqual({ start: 8, end: 13 });
+```
+
+See the [crate README](../../crates/lunarlight-toml/README.md),
+[the spec](../spec/l1-formats.md) and [`vectors/toml`](../../vectors/toml).
 
 ## `xml`
 

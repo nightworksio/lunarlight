@@ -875,6 +875,12 @@ in follow-ups, it adds to that item and does not replace it.
       `trimmedEnd` and `cut` three times each, `shownAsJson` in json and
       oauth, gateway's `counted`, and the tests' `number`, `kind`, `thrown`
       and `canonical`. Each removed copy takes its line out of the list.
+- [ ] **Q13.18 The TypeScript editors take lines out in bytes.** (agent:
+      `lunarlight-bindings`, S) `lines`' `without` takes ranges of a text's
+      UTF-8 out, as the crate's does, and config's and toml's packages take
+      theirs out with `bytes`' `taken`, in UTF-16 units and with `\n`
+      alone ending a line. Change: both packages call `without`, and
+      `taken` leaves `bytes`.
 - [x] **Q13.16 Alike, and kept apart on purpose.** (S) One `Forge`, in
       `gitconfig`, which `codeowners` and `forge` re-export, in place of
       the two enums with a note each (133253ab2; the owner agreed on

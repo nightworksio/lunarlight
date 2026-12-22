@@ -33,3 +33,35 @@ crates/lunarlight-http/src/link.rs:LinkError::kind
 # for it.
 crates/lunarlight-http/src/idempotency.rs:IdempotencyKeyKind::name
 crates/lunarlight-moth-queue/src/name.rs:MisnamedKind::name
+
+# Kept apart: config and toml each take a key path as anything that reads
+# as text, and read it as the steps their own walk takes. It is one line
+# over the caller's path, and no answer about a text that a crate below
+# them could hold.
+crates/lunarlight-config/src/path.rs:steps
+crates/lunarlight-toml/src/file.rs:steps
+
+# Kept apart: config's and toml's errors each say where a file is refused,
+# by its line, its column and the key path of its setting, in the same
+# words, and neither writes that path where it is printed. Each names
+# kinds of its own, config's a refusal of YAML's lines and of the formats
+# toml does not read among them, and toml, below config, holds no error
+# for it: so neither error is the other's.
+crates/lunarlight-config/src/error.rs:Error::about
+crates/lunarlight-toml/src/error.rs:Error::about
+crates/lunarlight-config/src/error.rs:<WithPath as Display>::fmt
+crates/lunarlight-toml/src/error.rs:<WithPath as Display>::fmt
+crates/lunarlight-config/src/error.rs:<Error as Display>::fmt
+crates/lunarlight-toml/src/error.rs:<Error as Display>::fmt
+crates/lunarlight-config/src/error.rs:<Error as Debug>::fmt
+crates/lunarlight-toml/src/error.rs:<Error as Debug>::fmt
+
+# Kept apart: config's and toml's vector runners each answer a refusal of
+# their own crate's error, by the same fields, and read a path a vector
+# writes as a list of steps. A runner answers for the one crate it is in.
+crates/lunarlight-config/tests/vectors.rs:runner::answered
+crates/lunarlight-toml/tests/vectors.rs:runner::answered
+crates/lunarlight-config/tests/vectors.rs:runner::refused
+crates/lunarlight-toml/tests/vectors.rs:runner::refused
+crates/lunarlight-config/tests/vectors.rs:runner::steps
+crates/lunarlight-toml/tests/vectors.rs:runner::steps
