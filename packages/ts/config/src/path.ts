@@ -118,12 +118,25 @@ function ofToml<T>(run: () => T): T {
     }
 }
 
-/** The TOML value at `path` as text, as it is said or its number or flag written; a list is none. */
+/**
+ * The TOML value at `path` as text, as it is said or its number or flag written; a list and a
+ * table, in braces or not, are none.
+ */
 function gotToml(text: string, path: readonly string[], limits: Limits): string | undefined {
     const value = ofToml(() => Toml.read(text, limits).get(path));
-    return value === undefined || value.kind === 'list'
-        ? undefined
-        : (value.said() ?? String(value.number() ?? value.flag()));
+    if (value === undefined) {
+        return undefined;
+    }
+    switch (value.kind) {
+        case 'text':
+            return value.said();
+        case 'integer':
+            return String(value.number());
+        case 'bool':
+            return String(value.flag());
+        default:
+            return undefined;
+    }
 }
 
 /**
