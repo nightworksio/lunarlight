@@ -439,7 +439,7 @@ mod tests {
     #[test]
     fn a_rate_limit_says_when_it_resets() {
         let error = refused(Forge::GitLab, &response(429, &[("retry-after", "30")], ""));
-        assert_eq!(error.wait(), Some(Duration::from_secs(30)));
+        assert_eq!(error.retry_after(), Some(Duration::from_secs(30)));
         let error = refused(
             Forge::GitHub,
             &response(
@@ -452,9 +452,9 @@ mod tests {
                 "",
             ),
         );
-        assert_eq!(error.wait(), Some(Duration::from_secs(60)));
+        assert_eq!(error.retry_after(), Some(Duration::from_secs(60)));
         assert_eq!(
-            refused(Forge::Forgejo, &response(429, &[], "")).wait(),
+            refused(Forge::Forgejo, &response(429, &[], "")).retry_after(),
             None
         );
     }
