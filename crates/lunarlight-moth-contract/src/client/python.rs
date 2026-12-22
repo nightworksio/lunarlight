@@ -176,7 +176,7 @@ def _events(
     return Events(opened, hint)"#;
 
 /// What a client of an operation that answers with a file in memory
-/// writes, after its client.
+/// writes, after its client: the file, and how one is asked for.
 const DOWNLOAD: &str = r#"@_dataclasses.dataclass(frozen=True)
 class Download:
     """A file the service answered with, held in memory."""
@@ -186,7 +186,24 @@ class Download:
     content_type: str | None
     """Its content type, where the answer says it."""
     bytes: bytes
-    """Its bytes.""""#;
+    """Its bytes."""
+
+
+def _download(
+    transport: Transport,
+    method: str,
+    target: str,
+    body: object,
+    hint: object,
+    credentialed: dict[str, str] | None = None,
+    refused: tuple[_enum.Enum, ...] = (),
+) -> _typing.Any:
+    """Sends a request whose answer is a file, and answers the file, read
+    whole. `hint` is the type of nothing it reads."""
+    _, answer, answered = _sent(
+        transport, method, target, body, credentialed, refused, "*/*"
+    )
+    return Download(_file_name(answered), _header(answered, "content-type"), answer)"#;
 
 /// What a client of an operation that answers with a file, or hands its
 /// answer over unread, writes, after its client: how it reads a header
@@ -353,22 +370,6 @@ def _headed(
             _written(body), ensure_ascii=False, allow_nan=False, separators=(",", ":")
         ).encode()
     return headers, sent
-
-def _download(
-    transport: Transport,
-    method: str,
-    target: str,
-    body: object,
-    hint: object,
-    credentialed: dict[str, str] | None = None,
-    refused: tuple[_enum.Enum, ...] = (),
-) -> _typing.Any:
-    """Sends a request whose answer is a file, and answers the file, read
-    whole. `hint` is the type of nothing it reads."""
-    _, answer, answered = _sent(
-        transport, method, target, body, credentialed, refused, "*/*"
-    )
-    return Download(_file_name(answered), _header(answered, "content-type"), answer)
 
 def _call(
     transport: Transport,
