@@ -155,6 +155,15 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
+    ignore:
+      # TypeScript 7 is the native compiler, and its package has no compiler
+      # API to import. typescript-eslint asks for a TypeScript under 6.1,
+      # Stryker's checker calls that API, and so do the tools' tests and
+      # codegen's, which read a program through it. It goes when
+      # typescript-eslint and @stryker-mutator/typescript-checker take 7 and
+      # those tests read a program some other way.
+      - dependency-name: typescript
+        versions: ['>=7.0.0']
     groups:
       ts:
         patterns: ['*']
