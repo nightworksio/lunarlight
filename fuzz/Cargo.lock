@@ -864,6 +864,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-directive"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-egress"
 version = "0.0.0"
 dependencies = [
@@ -938,6 +942,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-csv",
+ "lunarlight-directive",
  "lunarlight-egress",
  "lunarlight-feed",
  "lunarlight-forge",
