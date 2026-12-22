@@ -25,11 +25,13 @@ import { type Fields, fields, list, number, text } from '../../tools/vectors.ts'
 import type { Answer } from '../../tools/vectors.ts';
 import {
     Details,
+    Ensured,
     Image,
     ImageTag,
     IssueCounts,
     type RawRead,
     createOrphanBranch,
+    ensureOrphanBranch,
     details,
     directory,
     fileAt,
@@ -196,6 +198,8 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
         }
         case 'create_orphan_branch':
             return createOrphanBranch(asked, ...changing(value));
+        case 'ensure_orphan_branch':
+            return ensureOrphanBranch(asked, ...changing(value));
         default:
             throw new TypeError('the family names no such call');
     }
@@ -213,6 +217,12 @@ function issuesIn(asked: Repository, read: Fields): Flow<unknown> {
 
 /** What this family's calls found, as a vector writes it, or nothing where it is none of theirs. */
 function familyWritten(found: unknown): unknown {
+    if (found instanceof Ensured) {
+        const branch = found.branch();
+        return branch === undefined
+            ? { made: written(found.committed()) }
+            : { there: written(branch) };
+    }
     if (found instanceof Details) {
         return detailsWritten(found);
     }

@@ -12,12 +12,17 @@
 // `CreateFileOptions` of https://codeberg.org/api/swagger). Each makes the branch with its first
 // commit only in a repository that has none, which its repository says it is: GitLab's project by
 // `empty_repo` (https://docs.gitlab.com/api/projects/) and Forgejo's repository by `empty`.
+//
+// A caller that makes its branch on its first write ensures it: the branch is read, and made where
+// it is not, a make refused as another's taken for the branch there where a second read finds it.
 
 import {
+    type Branch,
     type Change,
     type Committed,
     type Flow,
     ForgeError,
+    type Get,
     type HttpRequest,
     type HttpResponse,
     type Repository,
@@ -156,4 +161,150 @@ export function createOrphanBranch(
     change: Change,
 ): Orphaning {
     return new Orphaning(repository, name, change);
+}
+
+/** What an {@link Ensuring} came to: the branch, where it was there, or the first commit it made. */
+export class Ensured {
+    readonly #branch: Branch | undefined;
+    readonly #committed: Committed | undefined;
+
+    private constructor(branch: Branch | undefined, committed: Committed | undefined) {
+        this.#branch = branch;
+        this.#committed = committed;
+    }
+
+    /**
+     * The branch there: before the flow asked, or made by another between the flow's read of it and
+     * its own make.
+     *
+     * @internal
+     */
+    static there(branch: Branch): Ensured {
+        return new Ensured(branch, undefined);
+    }
+
+    /**
+     * The branch the flow made, with its first commit.
+     *
+     * @internal
+     */
+    static made(committed: Committed): Ensured {
+        return new Ensured(undefined, committed);
+    }
+
+    /** What was done, as each language writes it: `there` or `made`. */
+    name(): 'there' | 'made' {
+        return this.#branch === undefined ? 'made' : 'there';
+    }
+
+    /** The branch, where it was there. */
+    branch(): Branch | undefined {
+        return this.#branch;
+    }
+
+    /** The first commit of the branch the flow made, where it made it. */
+    committed(): Committed | undefined {
+        return this.#committed;
+    }
+}
+
+/**
+ * Where a branch ensured stands: read to know it is there, made where it was not, or read again
+ * where its make was refused as one another may have made first.
+ */
+type Ensure = 'read' | 'make' | 'again';
+
+/**
+ * The flow that makes sure a branch with no history is there: it reads the branch, and makes it as
+ * {@link Orphaning} does where it is not, for a caller that keeps what it writes on a branch of its
+ * own and makes the branch on its first write.
+ *
+ * Of two flows that make one branch, one alone makes it, and the other is refused: GitHub refuses
+ * its reference as a `conflict`, and GitLab and Forgejo, which make a branch with no history only in
+ * a repository that holds no commit, refuse it as `unsupported` once the other's first commit is
+ * there, or as a conflict where it writes a file the other made. Either is taken for the branch
+ * there where a second read of it finds it.
+ */
+export class Ensuring implements Flow<Ensured> {
+    readonly #read: Get<Branch>;
+    readonly #make: Orphaning;
+    #stage: Ensure = 'read';
+    // The refusal of the make, which the flow refuses with where the second read finds no branch.
+    #refused!: ForgeError;
+
+    /**
+     * @throws {ForgeError} as {@link createOrphanBranch} does
+     *
+     * @internal
+     */
+    constructor(repository: Repository, name: string, change: Change) {
+        this.#make = new Orphaning(repository, name, change);
+        this.#read = repository.branch(name);
+    }
+
+    start(): HttpRequest {
+        this.#stage = 'read';
+        return this.#read.start();
+    }
+
+    /**
+     * @throws {ForgeError} as {@link Orphaning} does, but for a `conflict` or `unsupported` where a
+     *   second read finds the branch there. GitHub may answer a read of a branch just made as
+     *   though it were not there, so a conflict refused there may pass once the branch is read.
+     */
+    answer(response: HttpResponse): Step<Ensured> {
+        switch (this.#stage) {
+            case 'read': {
+                const branch = this.#read.found(response);
+                if (branch !== undefined) {
+                    return { act: 'done', found: Ensured.there(branch) };
+                }
+                this.#stage = 'make';
+                return { act: 'send', request: this.#make.start() };
+            }
+            case 'make':
+                return this.#made(response);
+            default: {
+                const branch = this.#read.found(response);
+                if (branch === undefined) {
+                    throw this.#refused;
+                }
+                return { act: 'done', found: Ensured.there(branch) };
+            }
+        }
+    }
+
+    /** What the flow finds, each request sent by `send`, as `run` of the http package finds it. */
+    run(send: Send): Promise<Ensured> {
+        return run(this, send);
+    }
+
+    /** The step after `response` to a request of the make. */
+    #made(response: HttpResponse): Step<Ensured> {
+        let step: Step<Committed>;
+        try {
+            step = this.#make.answer(response);
+        } catch (error) {
+            if (
+                error instanceof ForgeError &&
+                (error.kind === 'conflict' || error.kind === 'unsupported')
+            ) {
+                this.#refused = error;
+                this.#stage = 'again';
+                return { act: 'send', request: this.#read.start() };
+            }
+            throw error;
+        }
+        return step.act === 'send' ? step : { act: 'done', found: Ensured.made(step.found) };
+    }
+}
+
+/**
+ * The flow that makes sure the branch `name` of `repository` is there: it reads it, and where it is
+ * not, makes it with no history, its first commit `change`, as {@link createOrphanBranch} makes one.
+ *
+ * @throws {ForgeError} as {@link createOrphanBranch} does
+ */
+export function ensureOrphanBranch(repository: Repository, name: string, change: Change): Ensuring {
+    return new Ensuring(repository, name, change);
 }

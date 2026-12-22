@@ -177,8 +177,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // and for a run, its failed jobs or one job started again.
     'forge-ci': 4_200,
     // Raised for a branch made with no history, its first commit through GitHub's Git data API or
-    // in an empty repository through GitLab's and Forgejo's.
-    'forge-contents': 4_400,
+    // in an empty repository through GitLab's and Forgejo's, and one ensured, made only where a
+    // read finds none.
+    'forge-contents': 4_900,
     // A webhook delivery named by its headers and its push, release, pull request, run or issue read
     // from its body; the items it holds and their readers are `forge`'s.
     'forge-events': 4_200,

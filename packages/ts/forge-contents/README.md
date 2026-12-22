@@ -10,7 +10,8 @@ GitHub's, GitLab's and Forgejo's repository contents past what
 - a GitLab project's container images and their tags;
 - one directory with each entry's size, a file at any reference with its
   `ETag`, and a file's bytes alone, asked again only for a change;
-- a branch made with no history, its first commit a change of files.
+- a branch made with no history, its first commit a change of files, and
+  one ensured: read, and made only where it is not there.
 
 Each call is a free function of the `Repository`, `Owner` or `Listing` of
 `@nightworksio/lunarlight-forge`, and a flow of that package's kind: nothing

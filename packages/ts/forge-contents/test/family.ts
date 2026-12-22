@@ -41,6 +41,7 @@ export const contents: Family = {
         'raw',
         'file_at',
         'create_orphan_branch',
+        'ensure_orphan_branch',
     ],
     done: true,
 };
