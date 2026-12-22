@@ -54,6 +54,10 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   holds a translation's to its source's; it is Rust alone. `android` reads
   a string resource with its escapes and quotes, and `android_text` the text
   they give, for a caller that has read them.
+- `placeholder::lenient` reads a text of no known syntax for every span
+  any of them reads, and its tags, refusing nothing, with overlaps settled
+  by the first and then the longest and each syntax bounded in its
+  refusals.
 - In PHP the extension's classes answer as the crate does. A TypeScript
   package answers the same; the module does not carry it, so in TypeScript
   the package is the engine on its own.
