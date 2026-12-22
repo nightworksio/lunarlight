@@ -1,0 +1,22 @@
+{
+  "component": "merge",
+  "case": "text/conflict/the-whole-text",
+  "input": {
+    "base": "a\n",
+    "ours": "b\n",
+    "theirs": "c\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "base": "a\n",
+          "ours": "b\n",
+          "theirs": "c\n"
+        }
+      ],
+      "written": "<<<<<<< ours\nb\n=======\nc\n>>>>>>> theirs\n"
+    }
+  }
+}

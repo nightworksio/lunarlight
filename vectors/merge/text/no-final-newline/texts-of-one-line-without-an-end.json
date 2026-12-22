@@ -1,0 +1,22 @@
+{
+  "component": "merge",
+  "case": "text/no-final-newline/texts-of-one-line-without-an-end",
+  "input": {
+    "base": "a",
+    "ours": "ours",
+    "theirs": "theirs"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "base": "a",
+          "ours": "ours",
+          "theirs": "theirs"
+        }
+      ],
+      "written": "<<<<<<< ours\nours\n=======\ntheirs\n>>>>>>> theirs\n"
+    }
+  }
+}

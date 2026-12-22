@@ -1,0 +1,25 @@
+{
+  "component": "merge",
+  "case": "text/conflict/a-run-of-changes-that-touch",
+  "input": {
+    "base": "a\nb\nc\nd\ne\nf\n",
+    "ours": "A\nb\nC\nd\nE\nf\n",
+    "theirs": "a\nB\nc\nD\ne\nf\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "base": "a\nb\nc\nd\ne\n",
+          "ours": "A\nb\nC\nd\nE\n",
+          "theirs": "a\nB\nc\nD\ne\n"
+        },
+        {
+          "clean": "f\n"
+        }
+      ],
+      "written": "<<<<<<< ours\nA\nb\nC\nd\nE\n=======\na\nB\nc\nD\ne\n>>>>>>> theirs\nf\n"
+    }
+  }
+}

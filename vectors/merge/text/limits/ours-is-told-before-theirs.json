@@ -1,0 +1,16 @@
+{
+  "component": "merge",
+  "case": "text/limits/ours-is-told-before-theirs",
+  "input": {
+    "base": "1\n2\n3\n",
+    "ours": "X\nY\nZ\n",
+    "theirs": "",
+    "limits": {
+      "edits": 2
+    }
+  },
+  "expect": {
+    "error": "too_many_edits",
+    "version": "ours"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "merge",
+  "case": "text/line-ends/a-lone-carriage-return-ends-no-line",
+  "input": {
+    "base": "a\rb\nc\n",
+    "ours": "a\rB\nc\n",
+    "theirs": "a\rb\nc\rd\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "base": "a\rb\nc\n",
+          "ours": "a\rB\nc\n",
+          "theirs": "a\rb\nc\rd\n"
+        }
+      ],
+      "written": "<<<<<<< ours\na\rB\nc\n=======\na\rb\nc\rd\n>>>>>>> theirs\n"
+    }
+  }
+}

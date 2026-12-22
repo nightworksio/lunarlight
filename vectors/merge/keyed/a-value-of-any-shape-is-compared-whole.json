@@ -1,0 +1,79 @@
+{
+  "component": "merge",
+  "case": "keyed/a-value-of-any-shape-is-compared-whole",
+  "input": {
+    "base": {
+      "list": [
+        1,
+        2,
+        3
+      ],
+      "nested": {
+        "a": [
+          true,
+          "x"
+        ],
+        "b": 2
+      },
+      "number": 1,
+      "text": "1",
+      "truth": true
+    },
+    "ours": {
+      "list": [
+        1,
+        2,
+        3
+      ],
+      "nested": {
+        "b": 2,
+        "a": [
+          true,
+          "x"
+        ]
+      },
+      "number": 2,
+      "text": "1",
+      "truth": false
+    },
+    "theirs": {
+      "list": [
+        3,
+        2,
+        1
+      ],
+      "nested": {
+        "a": [
+          true,
+          "x"
+        ],
+        "b": 2
+      },
+      "number": 1,
+      "text": "one",
+      "truth": false
+    }
+  },
+  "expect": {
+    "ok": {
+      "merged": {
+        "list": [
+          3,
+          2,
+          1
+        ],
+        "nested": {
+          "b": 2,
+          "a": [
+            true,
+            "x"
+          ]
+        },
+        "number": 2,
+        "text": "one",
+        "truth": false
+      },
+      "conflicts": []
+    }
+  }
+}

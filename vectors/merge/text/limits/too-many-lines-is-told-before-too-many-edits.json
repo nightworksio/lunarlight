@@ -1,0 +1,17 @@
+{
+  "component": "merge",
+  "case": "text/limits/too-many-lines-is-told-before-too-many-edits",
+  "input": {
+    "base": "a\n",
+    "ours": "b\n",
+    "theirs": "c\nd\n",
+    "limits": {
+      "lines": 1,
+      "edits": 0
+    }
+  },
+  "expect": {
+    "error": "too_many_lines",
+    "version": "theirs"
+  }
+}

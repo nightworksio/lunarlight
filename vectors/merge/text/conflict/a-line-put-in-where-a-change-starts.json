@@ -1,0 +1,28 @@
+{
+  "component": "merge",
+  "case": "text/conflict/a-line-put-in-where-a-change-starts",
+  "input": {
+    "base": "a\nb\nc\n",
+    "ours": "a\nB\nc\n",
+    "theirs": "a\nnew\nb\nc\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "a\n"
+        },
+        {
+          "base": "b\n",
+          "ours": "B\n",
+          "theirs": "new\nb\n"
+        },
+        {
+          "clean": "c\n"
+        }
+      ],
+      "written": "a\n<<<<<<< ours\nB\n=======\nnew\nb\n>>>>>>> theirs\nc\n"
+    }
+  }
+}

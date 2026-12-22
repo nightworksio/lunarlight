@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/unicode-lines",
+  "input": {
+    "base": "één\ntwee\n日本\n",
+    "ours": "één\ntwee\n日本語\n",
+    "theirs": "een\ntwee\n日本\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "een\ntwee\n日本語\n"
+        }
+      ],
+      "written": "een\ntwee\n日本語\n"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/no-final-newline/kept-where-neither-changes-it",
+  "input": {
+    "base": "a\nb",
+    "ours": "A\nb",
+    "theirs": "a\nb"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "A\nb"
+        }
+      ],
+      "written": "A\nb"
+    }
+  }
+}

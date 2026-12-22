@@ -1,0 +1,33 @@
+{
+  "component": "merge",
+  "case": "text/conflict/ours-deletes-what-theirs-changes",
+  "input": {
+    "base": "a\nb\nc\n",
+    "ours": "a\nc\n",
+    "theirs": "a\nB\nc\n",
+    "markers": {
+      "ours": "ours",
+      "theirs": "theirs",
+      "base": "base"
+    }
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "a\n"
+        },
+        {
+          "base": "b\n",
+          "ours": "",
+          "theirs": "B\n"
+        },
+        {
+          "clean": "c\n"
+        }
+      ],
+      "written": "a\n<<<<<<< ours\n||||||| base\nb\n=======\nB\n>>>>>>> theirs\nc\n"
+    }
+  }
+}

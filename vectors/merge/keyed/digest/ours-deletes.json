@@ -1,0 +1,26 @@
+{
+  "component": "merge",
+  "case": "keyed/digest/ours-deletes",
+  "input": {
+    "base": {
+      "a": "v1",
+      "b": "v1"
+    },
+    "ours": {
+      "b": "v1 kept"
+    },
+    "theirs": {
+      "a": "v1 old",
+      "b": "v1 kept"
+    },
+    "judge": "digest"
+  },
+  "expect": {
+    "ok": {
+      "merged": {
+        "b": "v1 kept"
+      },
+      "conflicts": []
+    }
+  }
+}

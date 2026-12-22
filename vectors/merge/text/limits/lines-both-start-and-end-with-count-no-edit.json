@@ -1,0 +1,23 @@
+{
+  "component": "merge",
+  "case": "text/limits/lines-both-start-and-end-with-count-no-edit",
+  "input": {
+    "base": "a\nb\nc\nd\ne\n",
+    "ours": "a\nb\nX\nd\ne\n",
+    "theirs": "a\nb\nc\nd\ne\n",
+    "limits": {
+      "edits": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "a\nb\nX\nd\ne\n"
+        }
+      ],
+      "written": "a\nb\nX\nd\ne\n"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "component": "merge",
+  "case": "text/line-ends/crlf-conflict-has-crlf-markers",
+  "input": {
+    "base": "a\r\nb\r\nc\r\n",
+    "ours": "a\r\nours\r\nc\r\n",
+    "theirs": "a\r\ntheirs\r\nc\r\n",
+    "markers": {
+      "ours": "ours",
+      "theirs": "theirs",
+      "base": "base"
+    }
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "a\r\n"
+        },
+        {
+          "base": "b\r\n",
+          "ours": "ours\r\n",
+          "theirs": "theirs\r\n"
+        },
+        {
+          "clean": "c\r\n"
+        }
+      ],
+      "written": "a\r\n<<<<<<< ours\r\nours\r\n||||||| base\r\nb\r\n=======\r\ntheirs\r\n>>>>>>> theirs\r\nc\r\n"
+    }
+  }
+}
