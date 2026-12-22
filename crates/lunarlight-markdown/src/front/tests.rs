@@ -217,6 +217,13 @@ fn front_matter_not_in_its_language_is_refused_where_it_goes_wrong() {
         ("---\ntitle: [\n---\n", 12, 2),
         ("+++\ntitle = \n+++\n", 12, 2),
         ("+++\n= 1\n+++\n", 4, 2),
+        // A value written without quotes is spelt as TOML spells one.
+        ("+++\nn = 012\n+++\n", 8, 2),
+        ("+++\ntitle = 'a'\nd = 1979-13-01\n+++\n", 20, 3),
+        ("+++\nlist = [1, 2.]\n+++\n", 15, 2),
+        ("+++\n[hero]\nat = 07:32:00Z\n+++\n", 16, 3),
+        // One spelt as none is refused before what nests too deep is.
+        ("+++\na = { b = { c = 1__0 } }\n+++\n", 20, 2),
         // The parser counts characters, and the place is in bytes.
         ("---\né: [\n---\n", 9, 2),
     ] {
