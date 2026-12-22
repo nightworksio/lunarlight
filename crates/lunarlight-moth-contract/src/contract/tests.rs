@@ -528,3 +528,46 @@ fn a_file_answered_with_a_status_or_to_a_method_of_no_body_is_refused() {
     );
     assert!(notes().with(file(Method::Get, 200)).is_ok());
 }
+
+#[test]
+fn a_body_or_an_answer_is_a_list_of_objects_and_of_nothing_else() {
+    let names = |contract: &Contract| -> Vec<String> {
+        contract.types().map(|(name, _)| name.to_owned()).collect()
+    };
+    let list = Operation::get("list notes", "/all").answers_list::<Note>(200);
+    let contract = Contract::new().with(list).unwrap();
+    assert_eq!(names(&contract), ["Note", "Owner"]);
+    assert!(contract.operations()[0].successes()[0].is_list());
+    assert!(!contract.operations()[0].body_is_list());
+
+    let replace = Operation::put("replace notes", "/all").body_list::<NewNote>();
+    let contract = Contract::new().with(replace).unwrap();
+    assert_eq!(names(&contract), ["NewNote"]);
+    assert!(contract.operations()[0].body_is_list());
+    assert!(!contract.operations()[0].successes()[0].is_list());
+
+    // Each item is an object, or one of a few.
+    let drawn = notes()
+        .with(Operation::put("draw all", "/all").body_list::<Shape>())
+        .unwrap();
+    assert!(drawn.operations().last().unwrap().body_is_list());
+
+    // A list of lists, or of texts, is one of no object.
+    assert_eq!(
+        refused(Operation::get("list", "/list").answers_list::<Notes>(200)),
+        (Kind::Shape, "Notes".to_owned())
+    );
+    assert_eq!(
+        refused(Operation::post("list", "/list").body_list::<Text>()),
+        (Kind::Shape, "Text".to_owned())
+    );
+    // A list is a body, which `204` carries none of.
+    assert_eq!(
+        refused(Operation::get("list", "/list").answers_list::<Note>(204)),
+        (Kind::Body, "list".to_owned())
+    );
+    assert_eq!(
+        refused(Operation::get("list", "/list").body_list::<NewNote>()),
+        (Kind::Body, "list".to_owned())
+    );
+}

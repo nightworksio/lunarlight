@@ -280,3 +280,81 @@ fn a_file_is_its_operation_s_one_success_held_as_the_contract_chooses() {
     let after = streamed.answers::<Note>(200);
     assert_eq!(succeeded(&after), [(200, Some("Note"), Form::Json)]);
 }
+
+/// What `operation` succeeds with, by status, type and whether it is a
+/// list of it.
+fn listed(operation: &Operation) -> Vec<(u16, Option<&str>, bool)> {
+    operation
+        .successes()
+        .iter()
+        .map(|success| (success.status(), success.answer(), success.is_list()))
+        .collect()
+}
+
+#[test]
+fn an_answer_is_one_value_of_its_type_or_a_list_of_it() {
+    let list = Operation::get("list notes", "/notes");
+    let one = list.answers::<Note>(200);
+    assert_eq!(listed(&one), [(200, Some("Note"), false)]);
+    let many = one.answers_list::<Note>(200);
+    assert_eq!(listed(&many), [(200, Some("Note"), true)]);
+    assert_eq!(many.successes()[0].form(), Form::Json);
+    // One value told again takes the list's place.
+    let again = many.clone().answers::<Owner>(200);
+    assert_eq!(listed(&again), [(200, Some("Owner"), false)]);
+    let beside = many
+        .answers_nothing(202)
+        .answers_list_with(203, &Described::of::<NewNote>());
+    assert_eq!(
+        listed(&beside),
+        [
+            (200, Some("Note"), true),
+            (202, None, false),
+            (203, Some("NewNote"), true)
+        ]
+    );
+    let held: Vec<&str> = beside
+        .types
+        .held
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .collect();
+    assert_eq!(held, ["Note", "Owner", "NewNote"]);
+    // A stream and a file are each of one value.
+    let streamed = beside.streams::<Note>(200);
+    assert_eq!(listed(&streamed), [(200, Some("Note"), false)]);
+}
+
+#[test]
+fn a_body_is_one_value_of_its_type_or_a_list_of_it() {
+    let write = Operation::post("write notes", "/notes");
+    assert_eq!((write.body_type(), write.body_is_list()), (None, false));
+    let one = write.body::<NewNote>();
+    assert_eq!(
+        (one.body_type(), one.body_is_list()),
+        (Some("NewNote"), false)
+    );
+    let many = one.body_list::<Note>();
+    assert_eq!(
+        (many.body_type(), many.body_is_list()),
+        (Some("Note"), true)
+    );
+    let held: Vec<&str> = many
+        .types
+        .held
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .collect();
+    assert_eq!(held, ["NewNote", "Note", "Owner"]);
+    // One value told again takes the list's place.
+    let again = many.body::<Owner>();
+    assert_eq!(
+        (again.body_type(), again.body_is_list()),
+        (Some("Owner"), false)
+    );
+    let with = again.body_list_with(&Described::of::<NewNote>());
+    assert_eq!(
+        (with.body_type(), with.body_is_list()),
+        (Some("NewNote"), true)
+    );
+}

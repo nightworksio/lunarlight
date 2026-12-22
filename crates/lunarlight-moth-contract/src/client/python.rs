@@ -4,7 +4,7 @@
 
 use lunarlight_codegen::{Casing, Language, Place, Writer};
 
-use super::{Call, HEADER, Piece, Source, literal, named};
+use super::{Answered, Call, HEADER, Piece, Source, literal, named};
 use crate::carrier::Carrier;
 use crate::operation::{Held, Refusal};
 
@@ -681,11 +681,10 @@ fn variable(name: &str) -> String {
 /// reads it by: the type of its one success, or a tuple of the status and
 /// the body of each of several, and the type of each by its status.
 fn answer_and_hint(call: &Call<'_>) -> (String, String) {
-    let typed = |answer: Option<&(&str, String)>| {
-        answer.map_or_else(
-            || "None".to_owned(),
-            |(_, answer)| format!("_types.{answer}"),
-        )
+    let typed = |answered: &Answered<'_>| match &answered.answer {
+        Some((_, answer)) if answered.listed => format!("list[_types.{answer}]"),
+        Some((_, answer)) => format!("_types.{answer}"),
+        None => "None".to_owned(),
     };
     if let Some((_, event)) = call.events() {
         return (format!("Events[_types.{event}]"), format!("_types.{event}"));
@@ -696,7 +695,7 @@ fn answer_and_hint(call: &Call<'_>) -> (String, String) {
         None => {}
     }
     if let Some(single) = call.single() {
-        let typed = typed(single.answer.as_ref());
+        let typed = typed(single);
         return (typed.clone(), typed);
     }
     let each: Vec<String> = call
@@ -706,14 +705,14 @@ fn answer_and_hint(call: &Call<'_>) -> (String, String) {
             format!(
                 "tuple[_typing.Literal[{}], {}]",
                 answered.status,
-                typed(answered.answer.as_ref())
+                typed(answered)
             )
         })
         .collect();
     let hints: Vec<String> = call
         .answers
         .iter()
-        .map(|answered| format!("{}: {}", answered.status, typed(answered.answer.as_ref())))
+        .map(|answered| format!("{}: {}", answered.status, typed(answered)))
         .collect();
     (each.join(" | "), format!("{{{}}}", hints.join(", ")))
 }
@@ -744,7 +743,11 @@ fn parameters(call: &Call<'_>) -> Vec<String> {
     };
     parameters.extend(call.required.iter().map(|name| typed(name, "")));
     if let Some(body) = &call.body {
-        parameters.push(format!("body: _types.{body}"));
+        parameters.push(if call.body_listed {
+            format!("body: list[_types.{body}]")
+        } else {
+            format!("body: _types.{body}")
+        });
     }
     parameters.extend(
         call.optional

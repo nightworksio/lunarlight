@@ -20,6 +20,10 @@
 //! - an answer it reads coming to be nothing breaks it, as does an answer
 //!   of another type, on one status of success; an answer coming where
 //!   there was none does not;
+//! - a body or an answer of one value coming to be a list of its type
+//!   breaks it, as does a list coming to be one value: it writes and reads
+//!   the other. The type of each item of a list is compared as the type of
+//!   one value is;
 //! - a parameter of the query coming to be required breaks it, whether new
 //!   or given before as one that may be left out; one taken out does not;
 //!   one given once coming to be repeated does not, as one value is a list
@@ -65,12 +69,19 @@ pub enum Change {
     BodyRemoved,
     /// An operation reads a body of another type.
     BodyRetyped,
+    /// An operation reads a list of its body's type where it read one
+    /// value of it, or one value where it read a list.
+    BodyListChanged,
     /// An operation answers with a body where it answered with none.
     AnswerAdded,
     /// An operation answers with no body where it answered with one.
     AnswerRemoved,
     /// An operation answers with a body of another type.
     AnswerRetyped,
+    /// An operation answers with a list of its answer's type where it
+    /// answered with one value of it, or with one value where it answered
+    /// with a list.
+    AnswerListChanged,
     /// An operation answers in another form: JSON read whole, a stream of
     /// events, or a file held in memory or streamed.
     FormChanged,
@@ -137,9 +148,11 @@ impl Change {
             Self::BodyAdded => "body_added",
             Self::BodyRemoved => "body_removed",
             Self::BodyRetyped => "body_retyped",
+            Self::BodyListChanged => "body_list_changed",
             Self::AnswerAdded => "answer_added",
             Self::AnswerRemoved => "answer_removed",
             Self::AnswerRetyped => "answer_retyped",
+            Self::AnswerListChanged => "answer_list_changed",
             Self::FormChanged => "form_changed",
             Self::StatusChanged => "status_changed",
             Self::StatusAdded => "status_added",
@@ -331,6 +344,34 @@ fn same(was: &Operation, now: &Operation) -> bool {
     was.method == now.method && was.route() == now.route()
 }
 
+/// Each change of the body `was` reads to the one `now` does, one
+/// operation at `at`: whether it reads one, of which type, one value or a
+/// list, and whether it is checked.
+fn sent(at: &str, was: &Operation, now: &Operation, push: &mut impl FnMut(String, Change, bool)) {
+    let body = format!("{at} body");
+    match (&was.body, &now.body) {
+        (None, Some(_)) => push(body, Change::BodyAdded, true),
+        (Some(_), None) => push(body, Change::BodyRemoved, false),
+        (Some(one), Some(other)) => {
+            if was.body_carried != now.body_carried {
+                push(body.clone(), Change::BodyListChanged, true);
+            }
+            if one != other {
+                push(body, Change::BodyRetyped, true);
+            }
+        }
+        (None, None) => {}
+    }
+    if was.checked != now.checked {
+        let (change, breaks) = if now.checked {
+            (Change::Checked, false)
+        } else {
+            (Change::Unchecked, true)
+        };
+        push(format!("{at} body"), change, breaks);
+    }
+}
+
 /// Each change from `was` to `now`, one operation, at `at`.
 fn operation(
     at: &str,
@@ -341,21 +382,7 @@ fn operation(
     if folded(&was.name) != folded(&now.name) {
         push(at.to_owned(), Change::Renamed, false);
     }
-    let body = format!("{at} body");
-    match (&was.body, &now.body) {
-        (None, Some(_)) => push(body, Change::BodyAdded, true),
-        (Some(_), None) => push(body, Change::BodyRemoved, false),
-        (Some(one), Some(other)) if one != other => push(body, Change::BodyRetyped, true),
-        _ => {}
-    }
-    if was.checked != now.checked {
-        let (change, breaks) = if now.checked {
-            (Change::Checked, false)
-        } else {
-            (Change::Unchecked, true)
-        };
-        push(format!("{at} body"), change, breaks);
-    }
+    sent(at, was, now, push);
     if let ([one], [other]) = (was.successes.as_slice(), now.successes.as_slice()) {
         let answer = format!("{at} answer");
         if one.status != other.status {
@@ -457,8 +484,15 @@ fn answered(at: String, was: &Success, now: &Success, push: &mut impl FnMut(Stri
     match (was.answer(), now.answer()) {
         (None, Some(_)) => push(at, Change::AnswerAdded, false),
         (Some(_), None) => push(at, Change::AnswerRemoved, true),
-        (Some(one), Some(other)) if one != other => push(at, Change::AnswerRetyped, true),
-        _ => {}
+        (Some(one), Some(other)) => {
+            if was.listed != now.listed {
+                push(at.clone(), Change::AnswerListChanged, true);
+            }
+            if one != other {
+                push(at, Change::AnswerRetyped, true);
+            }
+        }
+        (None, None) => {}
     }
 }
 

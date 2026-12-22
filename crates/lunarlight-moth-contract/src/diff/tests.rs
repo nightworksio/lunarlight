@@ -422,6 +422,8 @@ fn each_change_is_named() {
         (Change::AnswerAdded, "answer_added"),
         (Change::AnswerRemoved, "answer_removed"),
         (Change::AnswerRetyped, "answer_retyped"),
+        (Change::BodyListChanged, "body_list_changed"),
+        (Change::AnswerListChanged, "answer_list_changed"),
         (Change::StatusChanged, "status_changed"),
         (Change::StatusAdded, "status_added"),
         (Change::StatusRemoved, "status_removed"),
@@ -641,4 +643,135 @@ fn a_file_held_otherwise_or_where_nothing_was_breaks_a_client() {
     );
     assert_eq!(changes(&nothing, &held), [(at, "form_changed", true)]);
     assert_eq!(changes(&held, &held.clone()), []);
+}
+
+/// Whether `changes` holds a change of `name`.
+fn has(changes: &[(String, &'static str, bool)], name: &str) -> bool {
+    changes.iter().any(|(_, named, _)| *named == name)
+}
+
+#[test]
+fn an_answer_of_one_value_coming_to_be_a_list_or_a_list_one_value_breaks_a_client() {
+    let list = || Operation::get("list notes", "/notes");
+    let one = contract([list().answers::<Note>(200)]);
+    let many = contract([list().answers_list::<Note>(200)]);
+    let at = "GET /notes answer";
+    assert_eq!(
+        changes(&one, &many),
+        [change(at, "answer_list_changed", true)]
+    );
+    assert_eq!(
+        changes(&many, &one),
+        [change(at, "answer_list_changed", true)]
+    );
+    assert_eq!(changes(&many, &many.clone()), []);
+
+    // A list of another type is of another type, and a list as it was.
+    let other = contract([list().answers_list::<Other>(200)]);
+    let retyped = changes(&many, &other);
+    assert!(
+        retyped.contains(&change(at, "answer_retyped", true)),
+        "{retyped:?}"
+    );
+    assert!(!has(&retyped, "answer_list_changed"), "{retyped:?}");
+    let both = changes(&one, &other);
+    assert!(
+        both.contains(&change(at, "answer_list_changed", true)),
+        "{both:?}"
+    );
+    assert!(
+        both.contains(&change(at, "answer_retyped", true)),
+        "{both:?}"
+    );
+
+    // A list that comes or goes whole is an answer that does.
+    let nothing = contract([list().answers_nothing(200)]);
+    let added = changes(&nothing, &many);
+    assert!(
+        added.contains(&change(at, "answer_added", false)),
+        "{added:?}"
+    );
+    assert!(!has(&added, "answer_list_changed"), "{added:?}");
+    let removed = changes(&many, &nothing);
+    assert!(
+        removed.contains(&change(at, "answer_removed", true)),
+        "{removed:?}"
+    );
+    assert!(!has(&removed, "answer_list_changed"), "{removed:?}");
+
+    // Among several successes it is at its status.
+    let several = contract([list().answers::<Note>(200).answers_nothing(202)]);
+    let listing = contract([list().answers_list::<Note>(200).answers_nothing(202)]);
+    assert_eq!(
+        changes(&several, &listing),
+        [change("GET /notes answer 200", "answer_list_changed", true)]
+    );
+}
+
+#[test]
+fn a_body_of_one_value_coming_to_be_a_list_or_a_list_one_value_breaks_a_client() {
+    let write = || Operation::post("write notes", "/notes");
+    let one = contract([write().body::<NewNote>()]);
+    let many = contract([write().body_list::<NewNote>()]);
+    let at = "POST /notes body";
+    assert_eq!(
+        changes(&one, &many),
+        [change(at, "body_list_changed", true)]
+    );
+    assert_eq!(
+        changes(&many, &one),
+        [change(at, "body_list_changed", true)]
+    );
+    assert_eq!(changes(&many, &many.clone()), []);
+
+    let other = contract([write().body_list::<Other>()]);
+    let retyped = changes(&many, &other);
+    assert!(
+        retyped.contains(&change(at, "body_retyped", true)),
+        "{retyped:?}"
+    );
+    assert!(!has(&retyped, "body_list_changed"), "{retyped:?}");
+    let both = changes(&one, &other);
+    assert!(
+        both.contains(&change(at, "body_list_changed", true)),
+        "{both:?}"
+    );
+    assert!(both.contains(&change(at, "body_retyped", true)), "{both:?}");
+
+    let nothing = contract([write()]);
+    let added = changes(&nothing, &many);
+    assert!(added.contains(&change(at, "body_added", true)), "{added:?}");
+    assert!(!has(&added, "body_list_changed"), "{added:?}");
+    let removed = changes(&many, &nothing);
+    assert!(
+        removed.contains(&change(at, "body_removed", false)),
+        "{removed:?}"
+    );
+    assert!(!has(&removed, "body_list_changed"), "{removed:?}");
+}
+
+#[test]
+fn the_type_of_each_item_of_a_list_changes_as_the_type_of_one_value_does() {
+    let sent = contract([Operation::post("count", "/pages").body_list::<Page>()]);
+    let sent_less = contract([Operation::post("count", "/pages").body_list::<PageLess>()]);
+    let sent_more = contract([Operation::post("count", "/pages").body_list::<PageMore>()]);
+    assert_eq!(
+        changes(&sent, &sent_less),
+        [change("Page.size", "now_optional", false)]
+    );
+    assert_eq!(
+        changes(&sent, &sent_more),
+        [change("Page.at", "added", true)]
+    );
+    let read = contract([Operation::get("count", "/pages").answers_list::<Page>(200)]);
+    let read_less = contract([Operation::get("count", "/pages").answers_list::<PageLess>(200)]);
+    let read_more = contract([Operation::get("count", "/pages").answers_list::<PageMore>(200)]);
+    assert_eq!(
+        changes(&read, &read_less),
+        [change("Page.size", "now_optional", true)]
+    );
+    assert_eq!(
+        changes(&read, &read_more),
+        [change("Page.at", "added", false)]
+    );
 }

@@ -8,11 +8,6 @@ fn of(name: &str) -> String {
     )
 }
 
-/// The names of the types of `contract`.
-fn types(contract: &Contract) -> Vec<&str> {
-    contract.types().map(|(name, _)| name).collect()
-}
-
 #[test]
 fn a_type_whose_schema_does_not_read_is_left_out_with_each_type_that_names_it() {
     let components = r##"{"schemas": {

@@ -611,13 +611,24 @@ fn answers(writer: &mut Writer, call: &Call<'_>) {
     for answered in &call.answers {
         writer.doc(&format!("Answered on `{}`.", answered.status));
         let variant = variant(answered);
-        let line = match &answered.answer {
-            Some((_, answer)) => format!("{variant}(super::types::{answer}),"),
+        let line = match answer_type(answered) {
+            Some(answer) => format!("{variant}({answer}),"),
             None => format!("{variant},"),
         };
         writer.line(&line);
     }
     writer.close("}");
+}
+
+/// The type of the body `answered` answers with, where it answers with
+/// one of a type: the type, or a `Vec` of it where it answers with a list.
+fn answer_type(answered: &Answered<'_>) -> Option<String> {
+    let (_, answer) = answered.answer.as_ref()?;
+    Some(if answered.listed {
+        format!("Vec<super::types::{answer}>")
+    } else {
+        format!("super::types::{answer}")
+    })
 }
 
 /// Writes the target of the request of `call`: its path, each parameter
@@ -713,17 +724,18 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
         .map(|name| typed(name, "&str"))
         .collect();
     if let Some(body) = &call.body {
-        parameters.push(format!("body: &super::types::{body}"));
+        parameters.push(if call.body_listed {
+            format!("body: &[super::types::{body}]")
+        } else {
+            format!("body: &super::types::{body}")
+        });
     }
     parameters.extend(call.optional.iter().map(|name| typed(name, "Option<&str>")));
     let answer = match (call.events(), single) {
         (Some((_, event)), _) => format!("Events<T::Stream, super::types::{event}>"),
         _ if call.file() == Some(Held::Stream) => "Opened<T::Stream>".to_owned(),
         _ if call.file() == Some(Held::Memory) => "Download".to_owned(),
-        (None, Some(single)) => single.answer.as_ref().map_or_else(
-            || "()".to_owned(),
-            |(_, answer)| format!("super::types::{answer}"),
-        ),
+        (None, Some(single)) => answer_type(single).unwrap_or_else(|| "()".to_owned()),
         (None, None) => answers_name(call),
     };
     let name = named(

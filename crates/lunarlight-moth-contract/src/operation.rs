@@ -132,6 +132,27 @@ pub enum Form {
     File(Held),
 }
 
+/// How many values of its type a body is: one, or a list of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Carried {
+    /// One value.
+    One,
+    /// A list, each item a value.
+    List,
+}
+
+impl Carried {
+    /// A list where `listed`, and one value where not.
+    pub(crate) const fn of(listed: bool) -> Self {
+        if listed { Self::List } else { Self::One }
+    }
+
+    /// Whether it is a list.
+    pub(crate) const fn is_list(self) -> bool {
+        matches!(self, Self::List)
+    }
+}
+
 /// Where a client holds a file an operation answers with, as the contract
 /// chooses.
 ///
@@ -152,12 +173,30 @@ pub enum Held {
 }
 
 /// What an operation answers with on one status of success: a body of a
-/// type, in its form, or nothing.
+/// type or a list of it, in its form, or nothing.
+///
+/// ```
+/// use lunarlight_moth_contract::{Operation, Typed};
+///
+/// struct Note;
+///
+/// impl Typed for Note {
+///     const NAME: &str = "Note";
+///     const SCHEMA: &str = r#"{"type": "object", "properties": {"text": {"type": "string"}}}"#;
+/// }
+///
+/// let list = Operation::get("list notes", "/notes").answers_list::<Note>(200);
+/// let success = &list.successes()[0];
+/// assert_eq!((success.answer(), success.is_list()), (Some("Note"), true));
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Success {
     pub(crate) status: u16,
     pub(crate) answer: Option<String>,
     pub(crate) form: Form,
+    /// Whether its body is a list, each item of its type, and not one
+    /// value of it.
+    pub(crate) listed: bool,
 }
 
 impl Success {
@@ -167,7 +206,9 @@ impl Success {
         self.status
     }
 
-    /// The name of the type it answers with, where it answers with a body.
+    /// The name of the type it answers with, where it answers with a body
+    /// of a type: the type of each item, where it
+    /// [`is_list`](Self::is_list).
     #[must_use]
     pub fn answer(&self) -> Option<&str> {
         self.answer.as_deref()
@@ -178,6 +219,24 @@ impl Success {
     #[must_use]
     pub const fn form(&self) -> Form {
         self.form
+    }
+
+    /// Whether it answers with a list, each item of its type, and not
+    /// with one value of it.
+    #[must_use]
+    pub const fn is_list(&self) -> bool {
+        self.listed
+    }
+
+    /// One on `status`, of one value of `answer` in `form`, or of nothing
+    /// where `answer` is none.
+    pub(crate) const fn new(status: u16, answer: Option<String>, form: Form) -> Self {
+        Self {
+            status,
+            answer,
+            form,
+            listed: false,
+        }
     }
 
     /// Whether it answers with a body: one of a type, or a file.
@@ -223,6 +282,11 @@ impl Refusal {
 /// a path template, the parameters of its query, the type of its body, and
 /// what it answers on each status of success.
 ///
+/// A body and an answer are each an object or one of a few, or a list of
+/// them, which [`body_list`](Self::body_list) and
+/// [`answers_list`](Self::answers_list) say: the type named is each
+/// item's.
+///
 /// It is built in one expression and checked as a whole where it is
 /// added, by [`Contract::with`](crate::Contract::with) or
 /// [`AppContract::describe`](crate::AppContract::describe). Its answer is
@@ -267,6 +331,9 @@ pub struct Operation {
     pub(crate) doc: Option<String>,
     pub(crate) query: Vec<Query>,
     pub(crate) body: Option<String>,
+    /// Whether its body is one value of the type `body` names, or a
+    /// list, each item of it.
+    pub(crate) body_carried: Carried,
     /// What it answers with on each status of success, in the order of
     /// their statuses, never empty.
     pub(crate) successes: Vec<Success>,
@@ -301,11 +368,8 @@ impl Operation {
             doc: None,
             query: Vec::new(),
             body: None,
-            successes: vec![Success {
-                status: 204,
-                answer: None,
-                form: Form::Json,
-            }],
+            body_carried: Carried::One,
+            successes: vec![Success::new(204, None, Form::Json)],
             untold: true,
             refusals: Vec::new(),
             public: false,
@@ -451,6 +515,25 @@ impl Operation {
     pub fn body_with(mut self, described: &Described) -> Self {
         self.types.extend(&described.types);
         self.body = Some(described.name.clone());
+        self.body_carried = Carried::One;
+        self
+    }
+
+    /// The operation, reading a JSON body that is a list, each item of
+    /// `T`, which every request sends, empty where it has none.
+    #[must_use]
+    pub fn body_list<T: Typed + ?Sized>(self) -> Self {
+        self.body_list_with(&Described::of::<T>())
+    }
+
+    /// The operation, reading a JSON body that is a list, each item of
+    /// `described`, whose schema is made when the program runs, as
+    /// [`body_list`](Self::body_list) does.
+    #[must_use]
+    pub fn body_list_with(mut self, described: &Described) -> Self {
+        self.types.extend(&described.types);
+        self.body = Some(described.name.clone());
+        self.body_carried = Carried::List;
         self
     }
 
@@ -468,14 +551,35 @@ impl Operation {
     #[must_use]
     pub fn answers_with(mut self, status: u16, described: &Described) -> Self {
         self.types.extend(&described.types);
-        self.succeeds(status, Some(described.name.clone()))
+        let answer = Some(described.name.clone());
+        self.succeeding(Success::new(status, answer, Form::Json))
+    }
+
+    /// The operation, answering `status` with a JSON body that is a list,
+    /// each item of `T`, as [`answers`](Self::answers) does.
+    #[must_use]
+    pub fn answers_list<T: Typed + ?Sized>(self, status: u16) -> Self {
+        self.answers_list_with(status, &Described::of::<T>())
+    }
+
+    /// The operation, answering `status` with a JSON body that is a list,
+    /// each item of `described`, whose schema is made when the program
+    /// runs, as [`answers`](Self::answers) does.
+    #[must_use]
+    pub fn answers_list_with(mut self, status: u16, described: &Described) -> Self {
+        self.types.extend(&described.types);
+        let answer = Some(described.name.clone());
+        self.succeeding(Success {
+            listed: true,
+            ..Success::new(status, answer, Form::Json)
+        })
     }
 
     /// The operation, answering `status` with nothing, as
     /// [`answers`](Self::answers) does.
     #[must_use]
     pub fn answers_nothing(self, status: u16) -> Self {
-        self.succeeds(status, None)
+        self.succeeding(Success::new(status, None, Form::Json))
     }
 
     /// The operation, answering `status` with a stream of server-sent
@@ -493,7 +597,8 @@ impl Operation {
     #[must_use]
     pub fn streams_with(mut self, status: u16, described: &Described) -> Self {
         self.types.extend(&described.types);
-        self.succeeds_as(status, Some(described.name.clone()), Form::Events)
+        let answer = Some(described.name.clone());
+        self.succeeding(Success::new(status, answer, Form::Events))
     }
 
     /// The operation, answering `status` with a file, which each client
@@ -501,29 +606,19 @@ impl Operation {
     /// stream of events is.
     #[must_use]
     pub fn answers_file(self, status: u16, held: Held) -> Self {
-        self.succeeds_as(status, None, Form::File(held))
+        self.succeeding(Success::new(status, None, Form::File(held)))
     }
 
-    /// The operation, answering `status` with `answer` as JSON, beside the
-    /// other statuses it was told and in place of the one it had untold.
-    pub(crate) fn succeeds(self, status: u16, answer: Option<String>) -> Self {
-        self.succeeds_as(status, answer, Form::Json)
-    }
-
-    /// The operation, answering `status` with `answer` in `form`, beside
-    /// the other statuses it was told and in place of the one it had
-    /// untold; a stream of events or a file alone.
-    pub(crate) fn succeeds_as(mut self, status: u16, answer: Option<String>, form: Form) -> Self {
+    /// The operation, succeeding as `success` says, beside the other
+    /// statuses it was told and in place of the one it had untold; a
+    /// stream of events or a file alone.
+    pub(crate) fn succeeding(mut self, success: Success) -> Self {
         let alone = |success: &Success| success.form != Form::Json;
-        if self.untold || form != Form::Json || self.successes.iter().any(alone) {
+        if self.untold || success.form != Form::Json || self.successes.iter().any(alone) {
             self.successes.clear();
             self.untold = false;
         }
-        let success = Success {
-            status,
-            answer,
-            form,
-        };
+        let status = success.status;
         match self
             .successes
             .binary_search_by_key(&status, |success| success.status)
@@ -568,10 +663,18 @@ impl Operation {
         &self.query
     }
 
-    /// The name of the type of its body, where it reads one.
+    /// The name of the type of its body, where it reads one: the type of
+    /// each item, where its [`body_is_list`](Self::body_is_list).
     #[must_use]
     pub fn body_type(&self) -> Option<&str> {
         self.body.as_deref()
+    }
+
+    /// Whether its body is a list, each item of its type, and not one
+    /// value of it.
+    #[must_use]
+    pub const fn body_is_list(&self) -> bool {
+        self.body_carried.is_list()
     }
 
     /// What it answers with on each status of success, in the order of

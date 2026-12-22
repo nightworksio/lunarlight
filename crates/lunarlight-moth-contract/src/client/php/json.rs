@@ -40,6 +40,42 @@ pub(super) const JSON_BODY: &str = r#"    ];
     }
 
     /**
+     * The list `json` reads as, each item of `type` as `read` reads one, or
+     * null where it is no list of them.
+     *
+     * @return list<object>|null
+     */
+    public static function readList(string $type, string $json): ?array
+    {
+        $at = 0;
+        try {
+            $value = json_decode($json, false, 512, \JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return null;
+        }
+        [$fits, $read] = self::value(['list', self::union($type, $at, '')], $value);
+        return $fits ? $read : null;
+    }
+
+    /**
+     * `values`, a list each of `type`, as `write` writes one, as JSON.
+     *
+     * @param array<mixed> $values
+     * @throws \JsonException
+     * @throws \TypeError where it is no list, or holds what is not of `type`.
+     */
+    public static function writeList(string $type, array $values): string
+    {
+        $at = 0;
+        $item = self::union($type, $at, '');
+        if (!array_is_list($values) || !array_all($values, fn (mixed $value): bool => self::holds($item, $value))) {
+            throw new \TypeError('the body is not a list of its type');
+        }
+        $flags = \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_PRESERVE_ZERO_FRACTION;
+        return json_encode(self::out(['list', $item], $values), $flags);
+    }
+
+    /**
      * The query of each value of `pairs` that is given, each a pair of its own.
      *
      * @param list<array{string, string|list<string>|null}> $pairs

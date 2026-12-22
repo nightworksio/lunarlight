@@ -35,6 +35,11 @@
 //! Each client names one after the union and that member (`SetBody` and
 //! `font-size` make `SetBodyFontSize`).
 //!
+//! A body or an answer may be a list of such objects too, as a route that
+//! lists answers: [`Operation::body_list`] and [`Operation::answers_list`]
+//! name the type of each item, and each client takes and answers a list of
+//! it.
+//!
 //! [`AppContract::describe`] holds the description to a route the
 //! application has, and keeps it in the application's [`Contract`].
 //!
@@ -66,7 +71,8 @@
 //!   parameter one every language can write and none two names fold to
 //!   alike, each type's name kept and written by each client as
 //!   `lunarlight-codegen` names it, each type a schema names in
-//!   it, each body and answer an object, which can gain a field without
+//!   it, each body and answer an object or a list of objects, each of
+//!   which can gain a field without
 //!   breaking a client, one route named by one set of parameters, and no
 //!   body where its method or its status carries none.
 //! - [`Contract::openapi`] writes it as an `OpenAPI` 3.1 document, and
