@@ -157,14 +157,14 @@ fn an_inbox_s_answer_says_whether_to_deliver_again() {
     for status in [408, 425, 500, 503] {
         assert_eq!(
             answer(status, Headers::new()),
-            Outcome::Later { after: None },
+            Outcome::Later { retry_after: None },
             "{status}"
         );
     }
     assert_eq!(
         answer(429, Headers::received([("Retry-After", "30")])),
         Outcome::Later {
-            after: Some(Duration::from_secs(30))
+            retry_after: Some(Duration::from_secs(30))
         }
     );
     for status in [400, 401, 403, 404, 422, 302] {
