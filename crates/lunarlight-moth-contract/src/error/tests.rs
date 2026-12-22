@@ -37,7 +37,7 @@ fn each_kind_has_its_name_and_its_sentence() {
             "the template is not a path template",
             "the status is not a success",
             "the parameter is named as another is, or as its route's is not",
-            "two types of one name have two schemas",
+            "two of one name, types or refusals, are described otherwise",
             "the reference names no type of the contract",
             "the schema is not one that reads as types",
             "the type of a body or an answer is not an object",

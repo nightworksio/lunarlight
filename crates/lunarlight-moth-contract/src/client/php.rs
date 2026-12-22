@@ -7,6 +7,7 @@ use lunarlight_schema::Model;
 
 use super::{Call, HEADER, Piece, Source, literal, named};
 use crate::carrier::Carrier;
+use crate::operation::Refusal;
 
 /// `Transport.php`, after its namespace.
 const TRANSPORT: &str = r"/** What sends a request to the service and receives its answer: the caller's HTTP client. */
@@ -24,7 +25,46 @@ interface Transport
     public function send(string $method, string $target, array $headers, ?string $body): array;
 }";
 
-/// `ClientError.php`, after its namespace.
+/// `ClientError.php` of a contract that names a refusal, after its
+/// namespace and up to [`INVALID_READER`]: the error holds the refusal its
+/// problem says.
+const REFUSED_ERROR: &str = r"/**
+ * An answer whose status is not a success, or whose body is not of its
+ * type, with its status and its body: a problem, as RFC 9457 writes one,
+ * where it is not a success, and the refusal its `code` says, where the
+ * operation names it.
+ */
+final class ClientError extends \RuntimeException
+{
+    public function __construct(
+        public readonly int $status,
+        public readonly string $body,
+        string $message,
+        public readonly ?Refusal $refusal = null,
+    ) {
+        parent::__construct($message);
+    }
+
+    /**
+     * The error of an answer that is not a success the operation names: of
+     * the refusal among `$named` its problem's `code` says, where its status
+     * is an error's.
+     *
+     * @param list<Refusal> $named
+     */
+    public static function refused(int $status, string $body, array $named): self
+    {
+        $problem = json_decode($body, true);
+        $code = is_array($problem) ? ($problem['code'] ?? null) : null;
+        foreach ($named as $refusal) {
+            if ($status >= 400 && $refusal->value === $code) {
+                return new self($status, $body, sprintf('the service refused the request: %s', $refusal->value), $refusal);
+            }
+        }
+        return new self($status, $body, sprintf('the service answered %d', $status));
+    }";
+
+/// `ClientError.php`, after its namespace and up to [`INVALID_READER`].
 const CLIENT_ERROR: &str = r"/**
  * An answer whose status is not a success, or whose body is not of its
  * type, with its status and its body: a problem, as RFC 9457 writes one,
@@ -38,9 +78,10 @@ final class ClientError extends \RuntimeException
         string $message,
     ) {
         parent::__construct($message);
-    }
+    }";
 
-    /**
+/// What ends `ClientError.php`: the reader of the places a `422` names.
+const INVALID_READER: &str = r"    /**
      * The places of the request's body that are off its type, where the
      * answer's body is a problem that names them in `errors` and
      * `errors_cut`, and null where it is not: each place its JSON Pointer
@@ -590,6 +631,7 @@ pub(super) fn files(
     open: bool,
     model: Option<&Model>,
     carrier: Option<&Carrier>,
+    refused: &[&Refusal],
 ) -> Vec<Source> {
     let head = || {
         let mut writer = Writer::new(Language::Php);
@@ -606,7 +648,13 @@ pub(super) fn files(
     let mut transport = head();
     transport.line(TRANSPORT);
     let mut error = head();
-    error.line(CLIENT_ERROR);
+    error.line(if refused.is_empty() {
+        CLIENT_ERROR
+    } else {
+        REFUSED_ERROR
+    });
+    error.blank();
+    error.line(INVALID_READER);
     let mut json = head();
     json.doc(JSON_DOC);
     json.line(JSON_OPENING);
@@ -629,18 +677,24 @@ pub(super) fn files(
         operation(&mut client, call, namespace, model);
     }
     client.close("}");
-    [
+    let mut files = vec![
         ("Client.php", client),
         ("ClientError.php", error),
         ("Json.php", json),
         ("Transport.php", transport),
-    ]
-    .into_iter()
-    .map(|(path, writer)| Source {
-        path: path.to_owned(),
-        text: writer.finish(),
-    })
-    .collect()
+    ];
+    if !refused.is_empty() {
+        let mut refusal = head();
+        refusals(&mut refusal, refused);
+        files.push(("Refusal.php", refusal));
+    }
+    files
+        .into_iter()
+        .map(|(path, writer)| Source {
+            path: path.to_owned(),
+            text: writer.finish(),
+        })
+        .collect()
 }
 
 /// Writes the client's class up to its operations: its constructor, and
@@ -702,6 +756,44 @@ const DEBUG_INFO: &str = r"    /**
             'credential' => $this->credential === null ? null : '[REDACTED]',
         ];
     }";
+
+/// What the method of `call` throws where the service does not answer with
+/// a success it names: an error of the refusal its problem says, where the
+/// operation names any, and of the status otherwise.
+fn failed(call: &Call<'_>) -> String {
+    let refusals = &call.operation.refusals;
+    if refusals.is_empty() {
+        return "throw new ClientError($_status, $_answer, sprintf('the service answered %d', $_status));".to_owned();
+    }
+    let named: Vec<String> = refusals
+        .iter()
+        .map(|refusal| format!("Refusal::{}", refusal_case(&refusal.code)))
+        .collect();
+    format!(
+        "throw ClientError::refused($_status, $_answer, [{}]);",
+        named.join(", ")
+    )
+}
+
+/// The case of `Refusal` of the code `code`.
+fn refusal_case(code: &str) -> String {
+    named(Language::Php, code, Casing::Pascal, Place::Member)
+}
+
+/// Writes `Refusal.php`'s enum: a case for each of `refused`, of its code.
+fn refusals(writer: &mut Writer, refused: &[&Refusal]) {
+    writer.doc("Each problem an operation of the service names, by its code.");
+    writer.line("enum Refusal: string");
+    writer.open("{");
+    for refusal in refused {
+        writer.line(&format!(
+            "case {} = {};",
+            refusal_case(&refusal.code),
+            literal(Language::Php, &refusal.code)
+        ));
+    }
+    writer.close("}");
+}
 
 /// A name of the contract as a PHP variable, after its `$`.
 fn variable(name: &str) -> String {
@@ -797,9 +889,7 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
         literal(Language::Php, operation.method.as_str())
     ));
     writer.open("if ($_status < 200 || $_status > 299) {");
-    writer.line(
-        "throw new ClientError($_status, $_answer, sprintf('the service answered %d', $_status));",
-    );
+    writer.line(&failed(call));
     writer.close("}");
     returned(writer, call, &class);
     writer.close("}");
@@ -873,7 +963,5 @@ fn returned(writer: &mut Writer, call: &Call<'_>, class: &impl Fn(&str) -> Strin
         writer.line(&format!("return ['status' => {status}, 'body' => {body}];"));
         writer.close("}");
     }
-    writer.line(
-        "throw new ClientError($_status, $_answer, sprintf('the service answered %d', $_status));",
-    );
+    writer.line(&failed(call));
 }

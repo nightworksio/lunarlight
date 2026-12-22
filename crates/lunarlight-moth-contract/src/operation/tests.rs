@@ -194,3 +194,41 @@ fn an_operation_is_sent_with_the_credential_until_it_is_said_to_be_public() {
     assert!(!sent.is_public());
     assert!(sent.public().is_public());
 }
+
+/// What `operation` refuses with, by code and status.
+fn refused(operation: &Operation) -> Vec<(&str, u16)> {
+    operation
+        .refusals()
+        .iter()
+        .map(|refusal| (refusal.code(), refusal.status()))
+        .collect()
+}
+
+#[test]
+fn each_refusal_is_held_in_the_order_of_its_status_and_a_code_told_again_as_it_was_told_last() {
+    let operation = Operation::delete("forget note", "/notes/{id}")
+        .refuses("GONE", 410)
+        .refuses("SHIPPED", 409)
+        .refuses("LOCKED", 409)
+        .refuses("ARCHIVED", 410);
+    assert_eq!(
+        refused(&operation),
+        [
+            ("SHIPPED", 409),
+            ("LOCKED", 409),
+            ("GONE", 410),
+            ("ARCHIVED", 410)
+        ]
+    );
+    let operation = operation.refuses("SHIPPED", 422);
+    assert_eq!(
+        refused(&operation),
+        [
+            ("LOCKED", 409),
+            ("GONE", 410),
+            ("ARCHIVED", 410),
+            ("SHIPPED", 422)
+        ]
+    );
+    assert_eq!(refused(&Operation::get("a", "/")), []);
+}

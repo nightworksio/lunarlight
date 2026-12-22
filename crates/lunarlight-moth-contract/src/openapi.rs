@@ -13,7 +13,8 @@
 //!   its `parameters`, those of its path and of its query, each a string,
 //!   its `requestBody` of `application/json`, and its `responses`: each
 //!   status it answers on success, with a body of `application/json` or
-//!   none, `422` where its body is checked, a problem that names each
+//!   none, each status of a problem it names, whose member `code` is one
+//!   of theirs, `422` where its body is checked, a problem that names each
 //!   place the body is off its type in `errors`, and `default`, an RFC
 //!   9457 problem of `application/problem+json`, which Moth answers every
 //!   error with;
@@ -64,12 +65,19 @@ const JSON: &str = "application/json";
 /// contract's credential.
 const SCHEME: &str = "credential";
 
+/// The member of a problem that names its code.
+const CODE: &str = "code";
+
 /// The media type of every error's answer.
 const PROBLEM: &str = "application/problem+json";
 
 /// The status a body that is off its type is answered with, as the key of
 /// its response.
 const INVALID: &str = "422";
+
+/// The same status as a number, which orders it among the statuses of the
+/// problems an operation names.
+const UNPROCESSABLE: u16 = 422;
 
 impl Contract {
     /// The contract as an `OpenAPI` 3.1 document, titled `title` at
@@ -117,7 +125,7 @@ impl Contract {
                     .collect()
             })
             .collect();
-        let placed: Vec<Vec<Refs>> = paths
+        let placed: Vec<Vec<Refs<'_>>> = paths
             .iter()
             .map(|(_, operations)| operations.iter().map(|operation| refs(operation)).collect())
             .collect();
@@ -179,8 +187,9 @@ impl Contract {
     /// holds more than its operations, or an operation in other parts than
     /// the ones written: a body or an answer
     /// of another media type, a parameter of a header or a cookie, a
-    /// response of a status that is neither a success nor the `422` of a
-    /// body that is checked, or none that is a success; or a
+    /// response of a status that is not a success, or none that is, or of
+    /// an error's status but neither of a problem that names its codes nor
+    /// the `422` of a body that is checked; or a
     /// requirement of security of another scheme than the one the document
     /// requires, of scopes, or of several schemes, or a scheme that is not a
     /// key in a header or a bearer token. The credential, the operations and
@@ -235,15 +244,39 @@ impl Contract {
 
 /// The places a type is named in an operation's document, written once
 /// for the operation's tree to borrow.
-struct Refs {
+struct Refs<'a> {
     body: Option<String>,
     /// Each status of success, and the place of the type answered on it.
     successes: Vec<(String, Option<String>)>,
+    /// Each status of a problem the operation names, and the codes of
+    /// those it answers with on it.
+    refused: Vec<(String, Vec<&'a str>)>,
 }
 
 /// The places `operation`'s types are named at in the document.
-fn refs(operation: &Operation) -> Refs {
+fn refs(operation: &Operation) -> Refs<'_> {
+    let mut refused: Vec<(u16, Vec<&str>)> = Vec::new();
+    for refusal in &operation.refusals {
+        match refused.last_mut() {
+            Some((last, codes)) if *last == refusal.status => codes.push(&refusal.code),
+            _ => refused.push((refusal.status, vec![&refusal.code])),
+        }
+    }
+    // The answer to a checked body is one response with the problems the
+    // operation names on its status, and one of no code where it names
+    // none there.
+    if operation.checked {
+        let at = refused.partition_point(|(status, _)| *status < UNPROCESSABLE);
+        if refused.get(at).map(|(status, _)| *status) != Some(UNPROCESSABLE) {
+            refused.insert(at, (UNPROCESSABLE, Vec::new()));
+        }
+    }
+    let refused = refused
+        .into_iter()
+        .map(|(status, codes)| (status.to_string(), codes))
+        .collect();
     Refs {
+        refused,
         body: operation.body.as_deref().map(place),
         successes: operation
             .successes
@@ -276,7 +309,7 @@ fn component(place: &str) -> Option<String> {
 }
 
 /// `operation`, named `id`, as the object of a path's method.
-fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs) -> New<'a> {
+fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs<'a>) -> New<'a> {
     let mut members = vec![("operationId", New::String(id))];
     if let Some(doc) = &operation.doc {
         members.push(("description", New::String(doc)));
@@ -322,10 +355,15 @@ fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs) -> New<'a>
             (status.as_str(), answer)
         })
         .collect();
-    if operation.checked {
-        responses.push((INVALID, invalid()));
-    }
-    responses.push(("default", problem()));
+    responses.extend(refs.refused.iter().map(|(status, codes)| {
+        let answer = if operation.checked && status == INVALID {
+            invalid(codes)
+        } else {
+            problem(codes)
+        };
+        (status.as_str(), answer)
+    }));
+    responses.push(("default", problem(&[])));
     members.push(("responses", New::Object(responses)));
     New::Object(members)
 }
@@ -382,28 +420,34 @@ fn schema(place: &str) -> New<'_> {
 }
 
 /// A schema of the type `name` alone.
-fn of_type(name: &'static str) -> New<'static> {
+fn of_type<'a>(name: &'static str) -> New<'a> {
     New::Object(vec![("type", New::String(name))])
 }
 
-/// The members of a problem, as RFC 9457 writes them.
-fn problem_members() -> Vec<(&'static str, New<'static>)> {
-    vec![
+/// The members of a problem, as RFC 9457 writes them, and `code`, one of
+/// `codes`, where it names any.
+fn problem_members<'a>(codes: &[&'a str]) -> Vec<(&'static str, New<'a>)> {
+    let mut members = vec![
         ("type", of_type("string")),
         ("title", of_type("string")),
         ("status", of_type("integer")),
         ("detail", of_type("string")),
         ("instance", of_type("string")),
-    ]
+    ];
+    if !codes.is_empty() {
+        let named = codes.iter().copied().map(New::String).collect();
+        members.push((CODE, New::Object(vec![("enum", New::Array(named))])));
+    }
+    members
 }
 
 /// A response of `description`, a problem of the members `members`, of
 /// which `required` are always there.
-fn problem_of(
+fn problem_of<'a>(
     description: &'static str,
-    members: Vec<(&'static str, New<'static>)>,
+    members: Vec<(&'static str, New<'a>)>,
     required: &[&'static str],
-) -> New<'static> {
+) -> New<'a> {
     let mut schema = vec![
         ("type", New::String("object")),
         ("properties", New::Object(members)),
@@ -418,17 +462,23 @@ fn problem_of(
     ])
 }
 
-/// The answer to every error: a problem, as RFC 9457 writes its members.
-fn problem() -> New<'static> {
-    problem_of("A problem, as RFC 9457 writes one.", problem_members(), &[])
+/// The answer to an error: a problem, as RFC 9457 writes its members, of
+/// one of `codes` where it names any, in its member `code`.
+fn problem<'a>(codes: &[&'a str]) -> New<'a> {
+    problem_of(
+        "A problem, as RFC 9457 writes one.",
+        problem_members(codes),
+        &[],
+    )
 }
 
 /// The answer to a body that is off its type: a problem that names each
 /// place it is off, as [`Valid`](crate::Valid) answers one. `errors` holds
 /// each place, the JSON Pointer of it in the body and the keyword of the
 /// type's schema it does not meet, and `errors_cut` whether there are more
-/// places than it holds.
-fn invalid() -> New<'static> {
+/// places than it holds. Both are always there, but where the status is
+/// one of a problem of `codes` too, which holds neither.
+fn invalid<'a>(codes: &[&'a str]) -> New<'a> {
     let place = New::Object(vec![
         ("type", New::String("object")),
         (
@@ -443,16 +493,21 @@ fn invalid() -> New<'static> {
             New::Array(vec![New::String(POINTER), New::String(REASON)]),
         ),
     ]);
-    let mut members = problem_members();
+    let mut members = problem_members(codes);
     members.push((
         ERRORS,
         New::Object(vec![("type", New::String("array")), ("items", place)]),
     ));
     members.push((ERRORS_CUT, of_type("boolean")));
+    let required: &[&'static str] = if codes.is_empty() {
+        &[ERRORS, ERRORS_CUT]
+    } else {
+        &[]
+    };
     problem_of(
         "The body is off its type: a problem that names each place it is.",
         members,
-        &[ERRORS, ERRORS_CUT],
+        required,
     )
 }
 
@@ -513,17 +568,7 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
         )?);
     }
     let responses = item.get("responses".into()).ok_or_else(|| unread(item))?;
-    let mut successes = Vec::new();
-    for response in object(responses)? {
-        match response.name() {
-            "default" => {}
-            // The places a body is off are read back by the member that
-            // holds them, and a `422` of anything else is no part of a
-            // contract.
-            INVALID if checks(response) => operation.checked = true,
-            _ => successes.push(response),
-        }
-    }
+    let (mut operation, successes) = refusing(operation, responses)?;
     if successes.is_empty() {
         return Err(unread(responses));
     }
@@ -550,16 +595,83 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
     Ok(operation)
 }
 
+/// `operation`, refusing as each response of an error's status among
+/// `responses` says, and the responses of any other status but `default`,
+/// which are read as its successes.
+fn refusing(
+    mut operation: Operation,
+    responses: Node<'_>,
+) -> Result<(Operation, Vec<Node<'_>>), Error> {
+    let mut successes = Vec::new();
+    for response in object(responses)? {
+        let name = response.name();
+        if name == "default" {
+            continue;
+        }
+        let Some(status) = error(name) else {
+            successes.push(response);
+            continue;
+        };
+        // The places a body is off are read back by the member that
+        // holds them, and the codes of the problems it names by theirs.
+        // A response of an error's status with neither is no part of a
+        // contract.
+        if name == INVALID && checks(response) {
+            operation.checked = true;
+            if coded(response).is_none() {
+                continue;
+            }
+        }
+        for code in codes(response)? {
+            operation = operation.refuses(code, status);
+        }
+    }
+    Ok((operation, successes))
+}
+
+/// The members of the problem `response` answers with, where it is one.
+fn members(response: Node<'_>) -> Option<Node<'_>> {
+    response
+        .get("content".into())
+        .and_then(|content| content.get(PROBLEM.into()))
+        .and_then(|media| media.get("schema".into()))
+        .and_then(|schema| schema.get("properties".into()))
+}
+
 /// Whether `response` is the answer to a body that is off its type, as
 /// this crate writes it: a problem with the member that holds each place.
 fn checks(response: Node<'_>) -> bool {
-    let schema = response
-        .get("content".into())
-        .and_then(|content| content.get(PROBLEM.into()))
-        .and_then(|media| media.get("schema".into()));
-    schema
-        .and_then(|schema| schema.get("properties".into()))
-        .is_some_and(|members| members.get(ERRORS.into()).is_some())
+    members(response).is_some_and(|members| members.get(ERRORS.into()).is_some())
+}
+
+/// The codes the problem `response` answers with is one of, where its
+/// member `code` names any.
+fn coded(response: Node<'_>) -> Option<Node<'_>> {
+    members(response)
+        .and_then(|members| members.get(CODE.into()))
+        .and_then(|code| code.get("enum".into()))
+}
+
+/// The status of an error `key` of a response names, `4xx` or `5xx`.
+fn error(key: &str) -> Option<u16> {
+    key.parse::<u16>()
+        .ok()
+        .filter(|status| (400..=599).contains(status))
+}
+
+/// The code of each problem `response` answers with, as its member `code`
+/// names them; a response of anything else is not as a document is
+/// written.
+fn codes(response: Node<'_>) -> Result<Vec<&str>, Error> {
+    let codes = coded(response).ok_or_else(|| unread(response))?;
+    let Value::Array(array) = codes.value() else {
+        return Err(unread(codes));
+    };
+    let named: Vec<&str> = array.items().filter_map(|code| code.as_str()).collect();
+    if named.is_empty() || named.len() != array.items().count() {
+        return Err(unread(codes));
+    }
+    Ok(named)
 }
 
 /// The scheme of security the document `root` requires of each operation,

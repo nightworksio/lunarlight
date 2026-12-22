@@ -90,7 +90,8 @@ impl Typed for Shape {
 }
 
 /// The contract the round trips call: one operation of each kind, each
-/// but a public one sent with a credential in a header of its own.
+/// but a public one sent with a credential in a header of its own, and two
+/// that name the problems they refuse with.
 fn notes() -> Result<Contract, Error> {
     [
         Operation::get("show note", "/notes/{id}")
@@ -99,14 +100,17 @@ fn notes() -> Result<Contract, Error> {
         Operation::post("write note", "/notes")
             .body::<NewNote>()
             .query("draft", true)
-            .answers::<Note>(201),
+            .answers::<Note>(201)
+            .refuses("NOTE_TAKEN", 409),
         Operation::delete("forget note", "/notes/{id}").public(),
         Operation::put("draw", "/shapes/{name}:draw").body::<Shape>(),
         Operation::get("show shape", "/shapes/{name}").answers::<Shape>(200),
         Operation::post("archive note", "/notes/{id}/archive")
             .answers::<Note>(200)
             .answers::<Owner>(202)
-            .answers_nothing(204),
+            .answers_nothing(204)
+            .refuses("NOTE_SHIPPED", 409)
+            .refuses("NOTE_GONE", 410),
         Operation::get("find notes", "/notes")
             .query_repeated("tag", true)
             .query_repeated("not", false)
@@ -597,4 +601,70 @@ fn the_rust_client_sends_its_credential_on_each_operation_but_a_public_one() {
         .unwrap()
         .unwrap();
     assert_eq!(unheld.transport.sent.lock().unwrap()[0].credential, None);
+}
+
+#[test]
+fn the_rust_client_tells_a_refusal_its_operation_names_from_any_other_error() {
+    let answer = |status: u16, body: &str| Answer {
+        status,
+        body: body.as_bytes().to_vec(),
+    };
+    let client = client(vec![
+        answer(409, r#"{"title": "Taken", "code": "NOTE_TAKEN"}"#),
+        answer(409, r#"{"title": "Shipped", "code": "NOTE_SHIPPED"}"#),
+        answer(410, r#"{"code": "NOTE_GONE"}"#),
+        answer(409, r#"{"code": "NOTE_GONE"}"#),
+        answer(206, r#"{"code": "NOTE_SHIPPED"}"#),
+        answer(500, "not a problem"),
+    ]);
+    let new = types::NewNote {
+        text: "new".to_owned(),
+    };
+    let taken = answered(client.write_note("no", &new)).unwrap();
+    assert!(
+        matches!(&taken, Err(rust::Error::Refused(rust::Refusal::NoteTaken, answer)) if answer.status == 409),
+        "{taken:?}"
+    );
+    let said = taken.err().map(|error| error.to_string());
+    assert_eq!(
+        said.as_deref(),
+        Some("the service refused the request: NOTE_TAKEN")
+    );
+    let unnamed = answered(client.write_note("no", &new)).unwrap();
+    assert!(
+        matches!(&unnamed, Err(rust::Error::Status(answer)) if answer.status == 409),
+        "{unnamed:?}"
+    );
+    let gone = answered(client.archive_note("a")).unwrap();
+    assert!(
+        matches!(gone, Err(rust::Error::Refused(rust::Refusal::NoteGone, _))),
+        "{gone:?}"
+    );
+    let otherwise = answered(client.archive_note("a")).unwrap();
+    assert!(
+        matches!(
+            otherwise,
+            Err(rust::Error::Refused(rust::Refusal::NoteGone, _))
+        ),
+        "{otherwise:?}"
+    );
+    let success = answered(client.archive_note("a")).unwrap();
+    assert!(
+        matches!(&success, Err(rust::Error::Status(answer)) if answer.status == 206),
+        "{success:?}"
+    );
+    let broken = answered(client.archive_note("a")).unwrap();
+    assert!(
+        matches!(&broken, Err(rust::Error::Status(answer)) if answer.status == 500),
+        "{broken:?}"
+    );
+    let codes: Vec<&str> = [
+        rust::Refusal::NoteTaken,
+        rust::Refusal::NoteShipped,
+        rust::Refusal::NoteGone,
+    ]
+    .into_iter()
+    .map(rust::Refusal::code)
+    .collect();
+    assert_eq!(codes, ["NOTE_TAKEN", "NOTE_SHIPPED", "NOTE_GONE"]);
 }

@@ -24,6 +24,9 @@
 //!   or given before as one that may be left out; one taken out does not;
 //!   one given once coming to be repeated does not, as one value is a list
 //!   of one, and one repeated coming to be given once does;
+//! - a problem an operation names coming, going or answered on another
+//!   status breaks none, as a client takes one it does not name as any
+//!   other error;
 //! - a credential coming to be required breaks it, as does one sent in
 //!   another header or as a bearer token where it was not; one no longer
 //!   required does not. An operation coming to be sent with it breaks it
@@ -90,6 +93,12 @@ pub enum Change {
     /// A parameter of a query given as many times as it has texts is given
     /// once.
     QueryOnce,
+    /// An operation names a problem it refuses with that it did not.
+    RefusalAdded,
+    /// An operation does not name a problem it refuses with that it did.
+    RefusalRemoved,
+    /// A problem an operation names is answered with another status.
+    RefusalStatus,
     /// The contract requires a credential where it required none.
     CredentialAdded,
     /// The contract requires no credential where it required one.
@@ -137,6 +146,9 @@ impl Change {
             Self::QueryOptional => "query_optional",
             Self::QueryRepeated => "query_repeated",
             Self::QueryOnce => "query_once",
+            Self::RefusalAdded => "refusal_added",
+            Self::RefusalRemoved => "refusal_removed",
+            Self::RefusalStatus => "refusal_status",
             Self::CredentialAdded => "credential_added",
             Self::CredentialRemoved => "credential_removed",
             Self::CredentialChanged => "credential_changed",
@@ -152,11 +164,12 @@ impl Change {
 /// One change, where it is, and whether it breaks a client.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Difference {
-    /// Where it is: `credential`, the contract's; an operation as its method and template,
-    /// `GET /notes/{id}`, with ` body`, ` answer`, ` answer 202` (an answer
-    /// on a status where the operation has several successes, before or
-    /// after) or ` ?name` after it for a part of it; or a place within a type, as `lunarlight-schema`
-    /// writes one, `Note.text`.
+    /// Where it is: `credential`, the contract's; an operation as its
+    /// method and template, `GET /notes/{id}`, with ` body`, ` answer`,
+    /// ` answer 202` (an answer on a status where the operation has
+    /// several successes, before or after), ` ?name` or ` !CODE` (a
+    /// problem it names) after it for a part of it; or a place within a
+    /// type, as `lunarlight-schema` writes one, `Note.text`.
     pub at: String,
     /// What changed.
     pub change: Change,
@@ -390,6 +403,34 @@ fn operation(
         if !was.query.iter().any(|other| other.name == query.name) {
             let place = format!("{at} ?{}", query.name);
             push(place, Change::QueryAdded, query.required);
+        }
+    }
+    refusals(at, was, now, push);
+}
+
+/// Each change of the problems `was` names to those `now` does, one
+/// operation at `at`. A client that meets a problem of a code it does not
+/// name takes it as any other error, so none breaks it.
+fn refusals(
+    at: &str,
+    was: &Operation,
+    now: &Operation,
+    push: &mut impl FnMut(String, Change, bool),
+) {
+    for refusal in &was.refusals {
+        let place = format!("{at} !{}", refusal.code);
+        match now.refusals.iter().find(|other| other.code == refusal.code) {
+            None => push(place, Change::RefusalRemoved, false),
+            Some(other) if other.status != refusal.status => {
+                push(place, Change::RefusalStatus, false);
+            }
+            Some(_) => {}
+        }
+    }
+    for refusal in &now.refusals {
+        if !was.refusals.iter().any(|other| other.code == refusal.code) {
+            let place = format!("{at} !{}", refusal.code);
+            push(place, Change::RefusalAdded, false);
         }
     }
 }

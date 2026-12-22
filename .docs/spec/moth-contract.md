@@ -55,6 +55,11 @@ its model. It holds to these rules:
   one. Each client holds the credential its caller gives it and never
   prints it. `diff` holds a credential newly required or sent otherwise,
   and an operation no longer public, to break a client.
+- An operation may name the problems it refuses with, each by its code
+  and status, `4xx` or `5xx`. Each client tells one of a code its
+  operation names from any other error by the problem's `code`, and
+  takes any other as before. One code keeps one status across the
+  contract, and `diff` holds none of these changes to break a client.
 - Two names whose words, each in lower case, join to one text are one
   name, as camel case and PHP's methods read them.
 - A route's parameters keep one set of names across its operations, as
@@ -63,7 +68,8 @@ its model. It holds to these rules:
   with `204` or `205`, which carry none.
 
 The contract is written as an OpenAPI 3.1 document of paths, JSON bodies,
-each status of success, an RFC 9457 problem as every other answer, the
+each status of success, each status of a problem an operation names
+with its codes, an RFC 9457 problem as every other answer, the
 credential as its one scheme of security, and the types as its
 components. It reads back the documents it writes, so
 the contract released is kept as that file.
