@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/last-commit-of-a-path-that-climbs",
+  "input": {
+    "forge": "github",
+    "call": {
+      "last_commit": {
+        "reference": "main",
+        "path": "state/../secret"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_path"
+  }
+}

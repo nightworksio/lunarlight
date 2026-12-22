@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-last-commit",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "last_commit": {
+        "reference": "feature/a b&c",
+        "path": "state/a b.json"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits?per_page=1&ref_name=feature%2Fa+b%26c&path=state%2Fa+b.json",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

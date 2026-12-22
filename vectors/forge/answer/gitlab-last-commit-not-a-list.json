@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-last-commit-not-a-list",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "last_commit": {
+        "reference": "main",
+        "path": "state/a.json"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

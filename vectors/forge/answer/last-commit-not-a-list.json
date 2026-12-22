@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/last-commit-not-a-list",
+  "input": {
+    "forge": "github",
+    "call": {
+      "last_commit": {
+        "reference": "main",
+        "path": "state/a.json"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"sha\": \"abc123\", \"html_url\": \"https://github.com/acme/app/commit/abc123\", \"commit\": {\"message\": \"Fix it\\n\\nLonger.\", \"author\": {\"name\": \"Ada\", \"email\": \"ada@example.com\", \"date\": \"2026-01-01T00:00:00Z\"}, \"committer\": {\"name\": \"GitHub\", \"email\": \"noreply@github.com\", \"date\": \"2026-01-01T00:01:00Z\"}}, \"author\": {\"login\": \"ada\", \"type\": \"User\"}, \"committer\": null, \"parents\": [{\"sha\": \"p1\"}, {\"sha\": \"p2\"}]}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

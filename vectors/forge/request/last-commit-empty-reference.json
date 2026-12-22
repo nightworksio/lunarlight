@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/last-commit-empty-reference",
+  "input": {
+    "forge": "github",
+    "call": {
+      "last_commit": {
+        "reference": "",
+        "path": "state/a"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

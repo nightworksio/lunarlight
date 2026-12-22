@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-last-commit",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "last_commit": {
+        "reference": "feature/a b&c",
+        "path": "state/a b.json"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/commits?limit=1&stat=false&verification=false&files=false&sha=feature%2Fa+b%26c&path=state%2Fa+b.json",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

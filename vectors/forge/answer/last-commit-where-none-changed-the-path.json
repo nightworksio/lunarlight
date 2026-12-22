@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/last-commit-where-none-changed-the-path",
+  "input": {
+    "forge": "github",
+    "call": {
+      "last_commit": {
+        "reference": "main",
+        "path": "state/a.json"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "[]"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/last-commit-of-no-path-and-no-reference",
+  "input": {
+    "forge": "github",
+    "call": {
+      "last_commit": {
+        "reference": "",
+        "path": ""
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_path"
+  }
+}

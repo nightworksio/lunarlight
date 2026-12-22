@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/last-commit-not-found",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "last_commit": {
+        "reference": "main",
+        "path": "state/a.json"
+      }
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"The target couldn't be found.\"}"
+  },
+  "expect": {
+    "ok": null
+  }
+}
