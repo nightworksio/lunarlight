@@ -311,7 +311,7 @@ export class ClientError extends Error {
 
 /// The function that tells a refusal an operation names from any other
 /// error.
-const REFUSED: &str = r#"/**
+const REFUSED: &str = r"/**
  * The error of `answer`, which is not a success the operation names: of the
  * refusal among `named` its problem's `code` says, where its status is an
  * error's.
@@ -328,7 +328,7 @@ async function _refused(answer: Response, named: readonly Refusal[]): Promise<Cl
   return refusal === undefined
     ? new ClientError(answer.status, body)
     : new ClientError(answer.status, body, `the service refused the request: ${refusal}`, refusal);
-}"#;
+}";
 
 /// Where the client's class starts in [`OPENING`], which a guarded
 /// contract's client writes otherwise.
