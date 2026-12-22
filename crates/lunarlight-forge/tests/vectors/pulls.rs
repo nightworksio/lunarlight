@@ -9,8 +9,9 @@
 //! written, are said beside it, as the head of `vectors.rs` says them of
 //! the calls it names. An account here is written `{ "login", "bot", "id"
 //! }`, `id` its number or `null`, and every listing finds its items
-//! written whole among the `found` of `pages/…`, but `pulls_into`, which
-//! finds the number of each, as `pulls` does, and which a poll reads back.
+//! written whole among the `found` of `pages/…`, but `pulls_into` and
+//! `pulls_from`, which find the number of each, as `pulls` does, and which
+//! a poll reads back.
 //!
 //! - `pull_detailed`: a number. A pull request is written as `pull` writes
 //!   one, its `author` and `merged_by` as accounts here, with `{
@@ -21,7 +22,8 @@
 //!   "locked" }` beside, `reviewers` accounts, `head_pipeline` `{ "id",
 //!   "sha", "status" }` or `null` and `base_visibility` a visibility's
 //!   name or `null`.
-//! - `pulls_into` `{ "which", "base" }`, `which` as `pulls` takes it.
+//! - `pulls_into` `{ "which", "base" }` and `pulls_from` `{ "which",
+//!   "head" }`, `which` as `pulls` takes it.
 //! - `reviews`: a pull request's number. A review is written `{ "id",
 //!   "author", "state", "said", "commit", "association", "official",
 //!   "dismissed", "submitted" }`.
@@ -74,6 +76,13 @@ use crate::rest::{owner_named, queue_entry, which_named};
 struct Into {
     which: Option<String>,
     base: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Headed {
+    which: Option<String>,
+    head: String,
 }
 
 #[derive(Deserialize)]
@@ -167,6 +176,12 @@ pub(crate) fn flow(
             let asked: Into = read(value);
             repository
                 .pulls_into(which_named(asked.which.as_deref()), &asked.base)
+                .map(|list| polled(list, |p: &PullRequest| json!(p.number())))
+        }
+        "pulls_from" => {
+            let asked: Headed = read(value);
+            repository
+                .pulls_from(which_named(asked.which.as_deref()), &asked.head)
                 .map(|list| polled(list, |p: &PullRequest| json!(p.number())))
         }
         "reviews" => repository

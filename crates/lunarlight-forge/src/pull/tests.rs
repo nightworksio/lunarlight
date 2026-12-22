@@ -309,3 +309,128 @@ fn forgejo_s_pull_requests_into_another_base_are_weighed_and_passed_over() {
         Kind::Malformed
     );
 }
+
+#[test]
+fn pull_requests_from_one_head_are_asked_of_each_forge_as_it_can() {
+    let url = |api: Api, which: Which| {
+        let repository = api.repository("a.b/c").unwrap();
+        shown(&repository.pulls_from(which, "feature/1 x").unwrap().start()).0
+    };
+    assert_eq!(
+        url(Api::github(), Which::Open),
+        "https://api.github.com/repos/a.b/c/pulls?state=open&head=a.b:feature%2F1+x&sort=updated&direction=desc&per_page=100"
+    );
+    assert_eq!(
+        url(Api::gitlab(), Which::All),
+        "https://gitlab.com/api/v4/projects/a.b%2Fc/merge_requests?state=all&source_branch=feature%2F1+x&order_by=updated_at&sort=desc&per_page=100"
+    );
+    assert_eq!(
+        url(Api::codeberg(), Which::Open),
+        "https://codeberg.org/api/v1/repos/a.b/c/pulls?state=open&sort=recentupdate&limit=50"
+    );
+    let github = Api::github().repository("a/b").unwrap();
+    let long = "b".repeat(crate::MOST_NAME + 1);
+    for head in ["", long.as_str()] {
+        let refused = github.pulls_from(Which::Open, head).unwrap_err();
+        assert_eq!(refused.reason(), Kind::BadName);
+    }
+}
+
+#[test]
+fn a_pull_request_from_another_head_or_a_fork_is_weighed_and_passed_over() {
+    let pull = |number: u64, head: &str, from: &str| {
+        format!(
+            r#"{{"number": {number}, "title": "t", "html_url": "u", "state": "open",
+              "created_at": "2026-01-01T00:00:00Z", "base": {{"ref": "main", "repo": {{"full_name": "a/b"}}}},
+              "head": {{"ref": "{head}", "repo": {{"full_name": "{from}"}}}}}}"#
+        )
+    };
+    let body = format!(
+        "[{}, {}, {}, {}]",
+        pull(4, "x", "A/B"),
+        pull(3, "y", "a/b"),
+        pull(2, "x", "c/b"),
+        r#"{"number": 1, "title": "t", "html_url": "u", "state": "open", "created_at": "2026-01-01T00:00:00Z", "head": {"ref": "x"}}"#
+    );
+    for forge in [Forge::GitHub, Forge::Forgejo] {
+        let (items, listed, _) = split(from_head(forge, "x", body.as_bytes()).unwrap());
+        let numbers: Vec<_> = items.iter().map(PullRequest::number).collect();
+        assert_eq!((numbers, listed), (vec![4, 1], 4));
+    }
+    let lab = r#"[
+      {"iid": 2, "title": "t", "web_url": "u", "state": "opened", "created_at": "2026-01-01T00:00:00Z",
+       "source_branch": "x", "target_branch": "main", "source_project_id": 7, "target_project_id": 8},
+      {"iid": 1, "title": "t", "web_url": "u", "state": "opened", "created_at": "2026-01-01T00:00:00Z",
+       "source_branch": "x", "target_branch": "main", "source_project_id": 8, "target_project_id": 8}
+    ]"#;
+    let (items, _, _) = split(from_head(Forge::GitLab, "x", lab.as_bytes()).unwrap());
+    assert_eq!(
+        items.iter().map(PullRequest::number).collect::<Vec<_>>(),
+        [1]
+    );
+}
+
+#[test]
+fn a_pull_request_is_edited_and_closed_as_each_forge_takes_it() {
+    let asked = |api: Api, flow: fn(&Repository) -> Result<Create<PullRequest>, Error>| {
+        let repository = api.repository("a/b").unwrap();
+        let request = flow(&repository).unwrap().start();
+        let (url, body) = shown(&request);
+        (request.method, url, body)
+    };
+    let edit = PullEdit::new().title("T").body("").base("dev");
+    let edited = |repository: &Repository| {
+        repository.edit_pull(5, &PullEdit::new().title("T").body("").base("dev"))
+    };
+    assert_eq!(
+        asked(Api::github(), edited),
+        (
+            Method::Patch,
+            "https://api.github.com/repos/a/b/pulls/5".to_owned(),
+            json!({ "title": "T", "body": "", "base": "dev" })
+        )
+    );
+    assert_eq!(
+        asked(Api::gitlab(), edited),
+        (
+            Method::Put,
+            "https://gitlab.com/api/v4/projects/a%2Fb/merge_requests/5".to_owned(),
+            json!({ "title": "T", "description": "", "target_branch": "dev" })
+        )
+    );
+    let closed = |repository: &Repository| repository.close_pull(5);
+    assert_eq!(
+        asked(Api::codeberg(), closed).2,
+        json!({ "state": "closed" })
+    );
+    assert_eq!(
+        asked(Api::gitlab(), closed).2,
+        json!({ "state_event": "close" })
+    );
+    let github = Api::github().repository("a/b").unwrap();
+    let body_alone = github
+        .edit_pull(5, &PullEdit::new().body("b"))
+        .unwrap()
+        .start();
+    assert_eq!(shown(&body_alone).1, json!({ "body": "b" }));
+    for nothing in [
+        PullEdit::new(),
+        PullEdit::new().title(" "),
+        PullEdit::new().base(""),
+        edit.clone().base("\t"),
+    ] {
+        let refused = github.edit_pull(5, &nothing).unwrap_err();
+        assert_eq!(refused.reason(), Kind::Empty, "{nothing:?}");
+    }
+    let past = crate::MOST_NUMBER + 1;
+    assert_eq!(
+        github.edit_pull(past, &edit).unwrap_err().reason(),
+        Kind::BadName
+    );
+    assert_eq!(github.close_pull(past).unwrap_err().reason(), Kind::BadName);
+    let answered = found(
+        github.close_pull(12).unwrap(),
+        response(200, &[], GITHUB_PULL),
+    );
+    assert_eq!(answered.unwrap().number(), 12);
+}

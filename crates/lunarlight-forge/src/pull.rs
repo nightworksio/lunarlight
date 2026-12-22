@@ -5,7 +5,7 @@ use jiff::Timestamp;
 use lunarlight_http::Method;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Deserializer};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::account::{Account, HubLabel, HubUser, LabUser};
 use crate::answer::{Counted, at, at_any, json, number};
@@ -191,6 +191,45 @@ impl NewPull {
     #[must_use]
     pub const fn draft(mut self) -> Self {
         self.draft = true;
+        self
+    }
+}
+
+/// What a pull request is changed to: its title, its text and the branch
+/// it is into, each left as it is where the edit names none.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PullEdit {
+    title: Option<String>,
+    body: Option<String>,
+    base: Option<String>,
+}
+
+impl PullEdit {
+    /// An edit that changes nothing yet.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The same edit, which titles the pull request `text`.
+    #[must_use]
+    pub fn title(mut self, text: &str) -> Self {
+        self.title = Some(text.to_owned());
+        self
+    }
+
+    /// The same edit, which gives the pull request `text`, empty for none.
+    #[must_use]
+    pub fn body(mut self, text: &str) -> Self {
+        self.body = Some(text.to_owned());
+        self
+    }
+
+    /// The same edit, which has the pull request merge into the branch
+    /// `name`.
+    #[must_use]
+    pub fn base(mut self, name: &str) -> Self {
+        self.base = Some(name.to_owned());
         self
     }
 }
@@ -472,6 +511,23 @@ fn into_base(forge: Forge, base: &str, body: &[u8]) -> Result<Vec<Weighed<PullRe
         .collect())
 }
 
+/// Every pull request one page of `forge`'s lists, each weighed as a poll
+/// does, with the pull request where it is from the branch `head` of the
+/// repository itself: GitHub's `head` and GitLab's `source_branch` narrow
+/// what is listed, and Forgejo names no head to ask for. A fork's pull
+/// request from a branch of the same name is weighed and passed over here
+/// on every forge.
+fn from_head(forge: Forge, head: &str, body: &[u8]) -> Result<Vec<Weighed<PullRequest>>, Error> {
+    Ok(page(forge, body)?
+        .into_iter()
+        .map(|(stamp, pull)| {
+            let ours =
+                |pull: &PullRequest| pull.head() == Some(head) && pull.detail.fork != Some(true);
+            (stamp, pull.filter(ours))
+        })
+        .collect())
+}
+
 /// The pull request `forge` answered with.
 pub(crate) fn one(forge: Forge, body: &[u8]) -> Result<Option<PullRequest>, Error> {
     match forge {
@@ -544,6 +600,45 @@ impl Repository {
         })
     }
 
+    /// The flow that lists the pull requests `which` names from the branch
+    /// `head` of the repository itself, the most recently changed first:
+    /// asked of GitHub by its `head`, the repository's owner and the
+    /// branch, and of GitLab by its `source_branch`. Forgejo names no head
+    /// to ask for, so every page of its pull requests is read, as
+    /// [`pulls_into`](Self::pulls_into) reads them. A fork's pull request
+    /// from a branch of the same name is passed over on every forge, where
+    /// the forge says it is a fork's.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where `head` is empty or longer than
+    /// [`MOST_NAME`](crate::MOST_NAME).
+    pub fn pulls_from(&self, which: Which, head: &str) -> Result<List<PullRequest>, Error> {
+        let named = queried(head)?;
+        let forge = self.forge();
+        let size = self.api().read_within().page_on(forge);
+        let state = which.state(forge == Forge::GitLab);
+        let tail = match forge {
+            Forge::GitHub => {
+                let owner = self.path().split('/').next().unwrap_or_default();
+                let owner = lunarlight_http::percent::form(owner.as_bytes());
+                format!(
+                    "/pulls?state={state}&head={owner}:{named}&sort=updated&direction=desc&per_page={size}"
+                )
+            }
+            Forge::GitLab => format!(
+                "/merge_requests?state={state}&source_branch={named}&order_by=updated_at&sort=desc&per_page={size}"
+            ),
+            Forge::Forgejo => format!("/pulls?state={state}&sort=recentupdate&limit={size}"),
+        };
+        Ok(List::of_stamped_below(
+            self.api(),
+            self.below(&tail),
+            from_head,
+            head,
+        ))
+    }
+
     /// The flow that reads the pull request `number`: it, or nothing where
     /// there is none.
     ///
@@ -597,6 +692,64 @@ impl Repository {
             body.insert("draft".to_owned(), Value::from(pull.draft));
         }
         let request = self.send(Method::Post, tail, &Value::Object(body));
+        Ok(Create::new(forge, request, one))
+    }
+
+    /// The flow that changes the pull request `number` as `edit` says, and
+    /// reads it as it was changed.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Empty`] where `edit` changes nothing, or names a blank title
+    /// or base; and [`Kind::BadName`] where `number` is larger than
+    /// [`MOST_NUMBER`](crate::MOST_NUMBER).
+    pub fn edit_pull(&self, number: u64, edit: &PullEdit) -> Result<Create<PullRequest>, Error> {
+        let mut named = [&edit.title, &edit.base].into_iter().flatten();
+        if edit == &PullEdit::default() || named.any(|text| blank(text)) {
+            return Err(Error::new(Kind::Empty));
+        }
+        let gitlab = self.forge() == Forge::GitLab;
+        let mut body = Map::new();
+        let parts = [
+            ("title", &edit.title),
+            (if gitlab { "description" } else { "body" }, &edit.body),
+            (if gitlab { "target_branch" } else { "base" }, &edit.base),
+        ];
+        for (name, part) in parts {
+            if let Some(text) = part {
+                body.insert(name.to_owned(), Value::from(text.as_str()));
+            }
+        }
+        self.pull_changed(number, &Value::Object(body))
+    }
+
+    /// The flow that closes the pull request `number` without merging it,
+    /// and reads it as it was closed.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where `number` is larger than
+    /// [`MOST_NUMBER`](crate::MOST_NUMBER).
+    pub fn close_pull(&self, number: u64) -> Result<Create<PullRequest>, Error> {
+        let body = match self.forge() {
+            Forge::GitLab => json!({ "state_event": "close" }),
+            Forge::GitHub | Forge::Forgejo => json!({ "state": "closed" }),
+        };
+        self.pull_changed(number, &body)
+    }
+
+    /// The flow that sends `body` to change the pull request `number`:
+    /// GitLab's `PUT` of a merge request, and GitHub's and Forgejo's
+    /// `PATCH` of a pull request.
+    fn pull_changed(&self, number: u64, body: &Value) -> Result<Create<PullRequest>, Error> {
+        let number = numbered(number)?;
+        let forge = self.forge();
+        let request = match forge {
+            Forge::GitLab => self.send(Method::Put, &format!("/merge_requests/{number}"), body),
+            Forge::GitHub | Forge::Forgejo => {
+                self.send(Method::Patch, &format!("/pulls/{number}"), body)
+            }
+        };
         Ok(Create::new(forge, request, one))
     }
 }

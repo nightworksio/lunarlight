@@ -42,7 +42,8 @@
 //! - The flows a repository starts: [`List`] of [`Issue`]s, [`PullRequest`]s,
 //!   [`Commit`]s and [`Release`]s, page by page, as [`Listed`]; [`Get`] of
 //!   one of them; and [`Create`], which opens a [`NewIssue`] or a
-//!   [`NewPull`], publishes a [`NewRelease`], or writes a [`Comment`].
+//!   [`NewPull`], changes a pull request by a [`PullEdit`] or closes it,
+//!   publishes a [`NewRelease`], or writes a [`Comment`].
 //! - A listing a service polls: [`List::read_back`] makes a [`Poll`] of
 //!   any [`Pollable`] listing, of issues, pull requests, commits,
 //!   releases, an owner's activity or a repository's alerts, which reads
@@ -346,7 +347,7 @@ pub use owner::{Owner, OwnerKind};
 pub use package::Package;
 pub use permission::{AccessLevel, GITLAB_ACCESS_LEVELS, Permission, TokenInfo};
 pub use poll::{Every, Judged, Poll, Pollable};
-pub use pull::{NewPull, PullRequest};
+pub use pull::{NewPull, PullEdit, PullRequest};
 pub use query::{
     Answered, GRAPHQL_MOST_FIRST, GRAPHQL_MOST_NODES, GRAPHQL_RATE_LIMIT_FIELD, PathPart, Querying,
     RateLimit, Unresolved, graphql_first,

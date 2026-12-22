@@ -43,7 +43,8 @@ What is here:
 - The flows a repository starts: `List` of `Issue`s, `PullRequest`s,
   `Commit`s and `Release`s, page by page, as `Listed`; `Get` of
   one of them; and `Create`, which opens a `NewIssue` or a
-  `NewPull`, publishes a `NewRelease`, or writes a `Comment`.
+  `NewPull`, changes a pull request by a `PullEdit` or closes it,
+  publishes a `NewRelease`, or writes a `Comment`.
 - A listing a service polls: `List::read_back` makes a `Poll` of
   any `Pollable` listing, of issues, pull requests, commits,
   releases, an owner's activity or a repository's alerts, which reads

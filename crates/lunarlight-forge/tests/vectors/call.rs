@@ -12,7 +12,8 @@ use jiff::Timestamp;
 use lunarlight_encoding::decode_base64;
 use lunarlight_forge::{
     Change, Commit, Cursor, Error, Flow, Issue, Judged, Keeping, List, Listed, NewIssue, NewPull,
-    NewRelease, On, Pollable, Polled, PullRequest, Release, Repository, Revision, Step, Which,
+    NewRelease, On, Pollable, Polled, PullEdit, PullRequest, Release, Repository, Revision, Step,
+    Which,
 };
 use lunarlight_http::{Request, Response};
 use lunarlight_testkit::exchange;
@@ -67,6 +68,31 @@ pub(crate) struct Commented {
 pub(crate) struct Placed {
     branch: String,
     path: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Edited {
+    number: u64,
+    title: Option<String>,
+    body: Option<String>,
+    base: Option<String>,
+}
+
+impl Edited {
+    fn edit(&self) -> PullEdit {
+        let mut edit = PullEdit::new();
+        if let Some(title) = &self.title {
+            edit = edit.title(title);
+        }
+        if let Some(body) = &self.body {
+            edit = edit.body(body);
+        }
+        if let Some(base) = &self.base {
+            edit = edit.base(base);
+        }
+        edit
+    }
 }
 
 #[derive(Deserialize)]
@@ -163,6 +189,8 @@ pub(crate) enum Call {
     Release(String),
     OpenIssue(Opened),
     OpenPull(Opened),
+    EditPull(Edited),
+    ClosePull(u64),
     Publish(Opened),
     CommentOnIssue(Commented),
     CommentOnPull(Commented),
@@ -477,6 +505,8 @@ pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Made, Error> {
             }
             made(repository.open_pull(&pull_asked)?, pull)
         }
+        Call::EditPull(edited) => made(repository.edit_pull(edited.number, &edited.edit())?, pull),
+        Call::ClosePull(number) => made(repository.close_pull(number)?, pull),
         Call::Publish(opened) => made(repository.publish(&new_release(&opened))?, release),
         Call::CommentOnIssue(said) => made(
             repository.comment_on_issue(said.number, &said.body)?,
