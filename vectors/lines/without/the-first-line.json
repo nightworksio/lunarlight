@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/the-first-line",
+  "input": {
+    "text": "a\nb\nc",
+    "ends": "all",
+    "ranges": [[0, 2]]
+  },
+  "expect": {
+    "ok": "b\nc"
+  }
+}

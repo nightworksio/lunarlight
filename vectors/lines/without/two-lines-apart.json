@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/two-lines-apart",
+  "input": {
+    "text": "a\nb\nc\nd\n",
+    "ends": "all",
+    "ranges": [[0, 2], [4, 6]]
+  },
+  "expect": {
+    "ok": "b\nd\n"
+  }
+}
