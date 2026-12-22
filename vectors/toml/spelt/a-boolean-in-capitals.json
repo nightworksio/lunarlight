@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-boolean-in-capitals",
+  "input": {
+    "text": "FALSE"
+  },
+  "expect": {
+    "ok": null
+  }
+}

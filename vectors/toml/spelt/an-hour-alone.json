@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-hour-alone",
+  "input": {
+    "text": "07"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/two-zeros",
+  "input": {
+    "text": "00"
+  },
+  "expect": {
+    "ok": null
+  }
+}

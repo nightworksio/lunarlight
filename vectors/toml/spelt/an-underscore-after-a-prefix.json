@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-underscore-after-a-prefix",
+  "input": {
+    "text": "0x_1"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-time-with-an-offset",
+  "input": {
+    "text": "07:32:00Z"
+  },
+  "expect": {
+    "ok": null
+  }
+}

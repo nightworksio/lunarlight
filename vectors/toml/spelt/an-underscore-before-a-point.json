@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-underscore-before-a-point",
+  "input": {
+    "text": "1_.5"
+  },
+  "expect": {
+    "ok": null
+  }
+}

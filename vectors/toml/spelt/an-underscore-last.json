@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-underscore-last",
+  "input": {
+    "text": "1_"
+  },
+  "expect": {
+    "ok": null
+  }
+}

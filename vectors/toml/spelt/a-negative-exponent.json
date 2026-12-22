@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-negative-exponent",
+  "input": {
+    "text": "-2E-2"
+  },
+  "expect": {
+    "ok": "float"
+  }
+}

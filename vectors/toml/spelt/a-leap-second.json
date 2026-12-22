@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-leap-second",
+  "input": {
+    "text": "1990-12-31T23:59:60Z"
+  },
+  "expect": {
+    "ok": "offset_date_time"
+  }
+}

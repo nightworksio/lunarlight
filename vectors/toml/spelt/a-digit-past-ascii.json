@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-digit-past-ascii",
+  "input": {
+    "text": "١٢"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-point-before-an-exponent",
+  "input": {
+    "text": "3.e+20"
+  },
+  "expect": {
+    "ok": null
+  }
+}

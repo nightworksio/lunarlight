@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/the-last-day-of-a-year",
+  "input": {
+    "text": "9999-12-31"
+  },
+  "expect": {
+    "ok": "local_date"
+  }
+}

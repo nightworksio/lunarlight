@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-offset-without-its-colon",
+  "input": {
+    "text": "1979-05-27T07:32:00-0700"
+  },
+  "expect": {
+    "ok": null
+  }
+}

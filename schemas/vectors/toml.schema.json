@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:read/|get/|keys/|len/|span/|set/|put/|insert/|insert_at/|remove/|rename/|push/|clear/|splice/|comment/|sectioned/|quoted/|bare/|refused/|setting/|where/)"
+      "pattern": "^(?:read/|get/|keys/|len/|span/|set/|put/|insert/|insert_at/|remove/|rename/|push/|clear/|splice/|comment/|sectioned/|quoted/|bare/|spelt/|spelling/|refused/|setting/|where/)"
     },
     "component": {
       "const": "toml"

@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-sign-alone",
+  "input": {
+    "text": "-"
+  },
+  "expect": {
+    "ok": null
+  }
+}
