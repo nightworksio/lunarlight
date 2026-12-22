@@ -9,7 +9,7 @@ OpenID Connect sign-in, and passkeys.
 |---|---|---|
 | `Sessions` | a session in a `__Host-session` cookie, kept in the store under the SHA-256 of its id | `session`, `store`, `http` |
 | `Csrf` | a request that changes something comes from your own pages | `session`, `http` |
-| `Bearers` | bearer tokens made for a purpose under your keys, checked without the store | `token` |
+| `Bearers` | bearer tokens made for a purpose under your keys, each held to its subject's sessions | `token`, `store` |
 | `Passwords` | sign-in by an address and a password, a reset and a verification by a link | `crypto`'s password hashes, `token`, `store`'s limits |
 | `Provider` | sign-in by OAuth and OpenID Connect, and a device's sign-in (RFC 8628) | `oauth`, `webhook`'s ID tokens |
 | `Passkeys` | registration and sign-in by passkey | `webauthn` |
@@ -32,14 +32,17 @@ extractors:
 
 ```rust
 let key = SharedKey::new(Secret::named("API_KEY", vec![7; 32]))?;
-let clock = FakeClock::default();
+let (kv, clock) = (Arc::new(FakeKv::default()), FakeClock::default());
+let sessions = Sessions::new().idle(Duration::from_mins(10));
 let app = App::new(())
     .bearers(
         Bearers::new(Keys::new().hmac("api-1", key)?, "api"),
         RustCrypto::new(Undrawn),
         clock.clone(),
+        sessions.clone(),
+        Arc::clone(&kv),
     )
-    .sessions(Sessions::new().idle(Duration::from_secs(600)), FakeKv::default(), clock)
+    .sessions(sessions, kv, clock)
     .get("/me", |bearer: Bearer| async move {
         bearer.subject().unwrap_or_default().to_owned()
     })?;
@@ -66,7 +69,8 @@ fn signing(env: &Env, db: &Arc<D1>) -> Result<(Bearers, Sessions, SessionKv), Bo
 
 ```rust
 let laid = Arc::clone(kv);
-app.bearers(bearers, RustCrypto::new(Undrawn), SystemClock)
+let (verifier, held) = (RustCrypto::new(Undrawn), sessions.clone());
+app.bearers(bearers, verifier, SystemClock, held, Arc::clone(kv))
     .sessions(sessions, Arc::clone(kv), SystemClock)
     .starting("sessions", async move { laid.lay_out().await })
     .post("/sign-in/{subject}", sign_in)?
@@ -395,8 +399,8 @@ for ended in [&laptop, &phone] {
 They are ended before the password is kept and again once it is, so a
 session begun under the old password between the two is ended too.
 
-A bearer token of the account is held to the same where the application
-admits it through `AppAuth::bearers_with`.
+A bearer token of the account, issued in the second of the reset or
+before it, is refused `bearer_ended` from then on.
 
 A `Sender` that hands the notice to a queue and answers at once keeps
 the time of an answer from saying what the answer does not.
@@ -423,9 +427,19 @@ the time of an answer from saying what the answer does not.
   caller's, which it rotates. A session begun while they are ended is
   ended too. It costs one more read of the store on each request that
   carries a session.
-- **A bearer token outlives that** unless the application admits tokens
-  with `AppAuth::bearers_with`, which refuses one issued no later than
-  its subject's sessions were last ended, for one read of the store.
+- **A bearer token ends with them.** `AppAuth::bearers` refuses one
+  issued in the second its subject's sessions were last ended, or
+  before it, for one read of the store on each request that carries a
+  token.
+- **A token that outlives a reset is asked for by name.**
+  `AppAuth::bearers_outliving_resets` reads no store, and takes a token
+  until it expires. It is for an operator's or another service's
+  tokens, of no account with a password.
+- **Keep the minter's clock in step.** The token's second is the
+  minter's and the ending's is yours. A minter that is behind has its
+  new tokens refused for that long after a reset. One that is ahead has
+  a token minted that long before a reset taken. A token minted in the
+  second of the reset is refused: mint one a second later.
 - **What a flow needs is kept server-side.** A provider's state, PKCE
   verifier and nonce, and a passkey's challenge, are kept in the store
   under a random token, and answered once: a replayed answer finds
