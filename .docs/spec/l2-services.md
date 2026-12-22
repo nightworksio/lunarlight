@@ -461,10 +461,13 @@ whose work is another service's requests and answers; the others are in
   GitLab project may be named by its number.
 - A repository lists issues, pull requests, commits and releases page by
   page, gets one of them, opens an issue or a pull request, edits or
-  closes a pull request, publishes a release and writes a comment. `keep_comment` keeps one comment up to
-  date by a marker it carries, and takes it only where its author wrote
-  it, the login given compared in any ASCII case: a marker in anyone
-  else's comment is passed over, and a comment is made. Forgejo labels an
+  closes a pull request, publishes a release and writes a comment.
+  `keep_comment` keeps one comment up to date by a marker it carries, and
+  takes it only where its author wrote it, the login given compared in any
+  ASCII case: a marker in anyone else's comment is passed over, and a
+  comment is made. `keep_pull` keeps the pull request of a branch alike,
+  and makes none beside another open one of the branch: that is a
+  conflict. Neither makes one where the listing stops at its limits. Forgejo labels an
   issue by id, and a GitLab release says whether it is upcoming. A forge
   that has no word for something says nothing of it, and a request it has
   no way to take is refused before it is sent.
