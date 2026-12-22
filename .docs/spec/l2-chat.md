@@ -1,0 +1,302 @@
+# Lunarlight — specification, L2 engines that speak to chats
+
+Part of [SPEC.md](../../SPEC.md), whose section 2.2 places every layer
+and says what a component of each may use. These are the engines of a
+chat: what Slack means by its error codes, and a post to a chat with what
+the chat sends back. The session a bot keeps open with a chat is
+`gateway`'s, in [L2 engines that speak to services](l2-services.md); the
+others are in [L2 engines](l2.md).
+
+## L2 `lunarlight-slack` (Rust only)
+
+- What Slack's Web API means by the error codes it answers with, listed
+  once for every component that reads them: `gateway`, which stops a
+  Socket Mode session on a refused token, and `chat`, which says why a
+  post was refused. `Refusal::of(code)` reads a code into `Token` (the
+  token is refused, or what it may do does not cover the call: asking
+  again with it is refused again), `RateLimited`, `Gone` (the webhook,
+  the channel or the workspace), `TooLarge` or `Down`, and a code Slack
+  lists under none of them into nothing, which leaves the status to go
+  by. A code is compared as Slack writes it, case included.
+- `is_code` says whether a word is written as Slack writes a code, one
+  to `MOST_CODE` (64) lower-case ASCII letters and `_`, so a caller
+  quotes a code in its own error and never what else a body held.
+- `API` is where the Web API is, `https://slack.com/api`, with no `/` at
+  its end: `chat` posts at `{API}/chat.postMessage` and `gateway` asks
+  for a connection at `{API}/apps.connections.open`, each from this one
+  spelling.
+- No dependencies. Vectors under `vectors/slack/` (`refusal/` and
+  `code/`); `gateway`'s TypeScript package holds its list of a refused
+  token's codes and its `API` to `gateway`'s `tables.json`, which
+  writes this crate's.
+
+## L2 `lunarlight-chat` (Rust only)
+
+- A webhook's URL is its credential: the request written from it keeps
+  the hosts the URL is bound to, through `http`'s `base::led_from`. An
+  ntfy topic bound to hosts holds the request whose body names it.
+- A request shows a webhook's URL by its origin; a `sealed` target's
+  shows nothing of it, where the host says too much, as a Teams
+  workflow's names its region and environment.
+- A target is made before it has its credential, since how a post is cut
+  depends on neither. A Teams webhook with no URL
+  (`teams_webhook_unaddressed`) cuts and reads, writes no request
+  (`bad_url`), and is `addressed` by what sends. A Teams bot not signed
+  in (`teams_bot_unsigned`) writes each request with no `Authorization`,
+  which its caller adds, or is `signed` with its token; `signed` gives
+  any target but a webhook another token, and `addressed` any webhook
+  another URL.
+- A post to Slack, Discord, Microsoft Teams, a Matrix room, a Mastodon
+  account, an ntfy topic or a Gotify server, written as the request each
+  vendor takes within its limits, and its answer read; nothing is sent,
+  read from a clock or fetched. A `Post`
+  is a title of one line, a text in Markdown and the link it leads to,
+  with the colour and the time Discord shows, and each `Mention` of a
+  person or a group it pings, by the vendor's id. A `Target` is a vendor and
+  how it is reached: Slack's, Discord's or a Teams Workflows incoming
+  webhook, Slack's Web API or a Discord bot posting to a channel, a Teams
+  bot posting to a conversation, a Matrix room, a Mastodon account with
+  its `Statuses`, an ntfy topic, whose name is a secret, or a Gotify
+  application, each notice of the last two with the priority the target
+  gives. A Teams bot's `Cloud` names where it signs in, through `oauth`'s
+  client credentials grant, where it posts and who vouches for what Teams
+  posts to it.
+- The text is written in the vendor's markup through `markdown`'s chat
+  profiles, so nothing in the title or the text mentions anyone or leads
+  where it does not show. The crate stands two ranks above the engines
+  that use none: it reads a Discord interaction from `gateway`'s session,
+  and `gateway` reads `slack`'s codes. Only a post's own mentions ping,
+  at most 100, each written by the crate in the vendor's form: Slack's `<@U…>` and `<!subteam^S…>`,
+  Discord's `<@…>` and `<@&…>` with `allowed_mentions` naming exactly
+  those, Matrix pills with `m.mentions`, Teams' `<at>` with its entities;
+  Matrix and Teams mention people alone and Mastodon no one, and a
+  mention of another shape is refused. Every sigil in the text is broken
+  from what follows but on Slack, whose sections are sent `verbatim`, so
+  that it reads no plain `@here` or `#general` as a mention.
+- `cut` shortens the title between
+  graphemes with `…`, and cuts the text into a `Thread` of messages, each
+  measured as it is sent, with the longest id the vendor gives in its
+  place: Slack's 150 characters of a title and 3000 of a section, Discord's
+  4096 characters of an embed's description and 2000 of a message's
+  content, Teams' 28,000 bytes of a request, 57,344 bytes of a Matrix
+  event's content (65,536 for the event, less 8,192 for what the
+  homeserver writes around it), and Mastodon's 500 graphemes of a status,
+  its warning with it, each web address counted as 23 and the post's own
+  link as the more of its length and 23. Each is the vendor's until the
+  caller's `Limits` sets another, as vendors change theirs; a post is cut
+  into ten messages at most unless the limits say otherwise.
+- `cut_with` cuts a post with a profile the caller gives, started from
+  the vendor's own, for a bullet, task marks, a rule, headings or marks of
+  its own. The limits stay the target's. A profile is held to the
+  vendor's by `Profile::held_to`, and refused (`bad_profile`) where it
+  is not, so that no profile makes a post mention anyone or lead where
+  it does not show:
+  - it escapes, writes links and HTML, and shows a link's target as the
+    vendor's does, breaks every sigil and keeps every mention's link as
+    text that the vendor's does, and fences no code where the vendor's
+    fences none, as unfenced code is escaped and fenced code is not;
+  - its marks are written unescaped, so each is the vendor's own or a
+    safe one: around emphasis, strong or struck text or a heading, one
+    or two of the same `*`, `_` or `~`; a bullet, a task's mark or a
+    rule of spaces, `-`, `*`, `+`, `_`, `=`, `.`, `,`, `;`, `?`, `^`,
+    `%` and the signs outside ASCII such a mark is drawn with (dashes,
+    bullets, arrows, mathematical operators such as `≈`, box drawing,
+    shapes, dingbats, miscellaneous symbols and emoji, none of which any
+    Unicode normalisation folds into ASCII), none of them a sigil.
+    Headings of hashes hold only where the vendor's are hashes at least
+    as deep, as a target that reads no headings shows the `#`.
+- A message after the first continues the text: a reply in the first's
+  thread on Slack's Web API and on Matrix, a reply to the one before it on
+  Mastodon, and the next message elsewhere. A `single` target keeps the
+  first message alone, its text ended with `…` where the rest was cut
+  off, measured with the `…` in it. A Matrix message is sent under
+  a transaction id, a Mastodon status under an `Idempotency-Key` and a
+  Discord bot's message under a nonce, each drawn from the post's key and
+  the message's place, so that one sent twice is taken once; or under a
+  key the caller gives each message, a Discord nonce being a digest where
+  the key is longer than 25 characters.
+- A Discord target may post into a forum, each post a thread of its own
+  named by its title, cut to 100 characters, or as the caller names it;
+  a bot starts the thread and may say when it is archived, a webhook
+  names it, and a Discord message after the first goes into the thread
+  the answer to the first names. A webhook's edit of a message that
+  carries buttons asks Discord to keep them (`with_components`). A
+  Teams bot may reply in its first message's thread through
+  `replyChains`, a Microsoft preview. A Slack target of an app installed
+  across an Enterprise Grid organization names the workspace it posts in,
+  and every Web API request names it as `team_id`.
+- A post's first message may carry buttons, links or actions, on Slack,
+  Discord and Teams; a vendor that shows none refuses them rather than
+  posting without them. It may end with a footer after its mentions,
+  never cut. Mentions the first message has no room for are pinged in
+  messages of mentions alone after the text, each pinging exactly its
+  own; a Discord message pings at most 100 users and 100 roles.
+- A link button's address is of any length, and its target holds it to
+  the vendor's own: 512 characters on Discord, 3000 on Slack, and on
+  Teams what the card's bytes leave it. One past it is a `bad_button`
+  that says how long it is and how long it may be.
+- An action's id is one word of any script: 1 to 255 characters, none a
+  control character or white space. Its target holds it to the vendor's
+  own length, Discord's 100 characters of a `custom_id`; Slack's 255 of
+  an `action_id` is the longest, and holds on Teams and Matrix, which
+  name none. A press names the id as it was written.
+- The limits cap how many mentions the first message pings
+  (`first_mentions`) and each message of mentions alone (`rest_mentions`),
+  whatever its room holds; none is dropped. A `single` target naming
+  more than its first may ping, and a post that leaves mentions where no
+  message of mentions alone may ping any, is `too_many_mentions`.
+- What is `too_narrow` says how long what does not fit is and how long
+  it may be, as the vendor counts that bound: the title, a field of the
+  vendor's, a mention alone, or the whole message. A piece of the text
+  wider than its room says none.
+- Lenient limits post a text however it reads: a piece no message holds
+  is cut, and Markdown that is not read is posted as itself, saying why;
+  the title, the link, the mentions and the footer are never cut. Slack's
+  mrkdwn has no escape, so a text Slack is sent as itself may still show
+  its markup.
+- `read` reads an answer into `Posted`, with the message's id where the
+  vendor gives one, or into an `Error` whose kind tells a rate limit with
+  the wait the answer asks for, a refused credential, a webhook or a
+  channel that is gone, a message too large, a vendor that is down and
+  any other refusal apart, with the vendor's own code for it, and with
+  the status and headers read as `lunarlight-http`'s `Refusal` reads them
+  where it names none; a wait in Discord's or Matrix's body is read as
+  json's `Node::duration` reads it.
+  An error keeps the vendor's own sentence for why, withheld and cut as
+  any excerpt is and never in its `Display`, and the scopes Slack says a
+  token lacks.
+  A webhook's
+  URL and every token is a `Secret`: a request shows a webhook's origin
+  alone, and an error quotes what a vendor said only as an excerpt with
+  every credential withheld. Behind the `problem` feature an error
+  explains itself as a `Problem`.
+- A message posted is acted on, each `Act` one request: `edit` makes it
+  say the post as it reads now, `delete` deletes it, `pin` and `unpin`
+  pin it to its channel, and `read_act` reads the answer, where a message
+  already as asked is done, and a delete answered 410 on any vendor. An
+  id or a place of `.` or `..` is refused, as a path reads either as a
+  step. A Matrix room's `Pins` are read, changed and written whole. A Matrix edit is sent under a transaction id drawn from
+  the post's key, the message's place, the event it replaces and what it
+  says, so that each different edit is a transaction of its own, or under
+  the caller's own key, its fallback shortened to fit.
+- A Matrix room's pinned events that are not read whole are refused,
+  never read as none: not JSON, a member named twice, `pinned` no list
+  or an entry no text. A room has none only where its list names none,
+  or Matrix answers `404` with `M_NOT_FOUND`. A redaction goes under a
+  transaction id drawn from its event, or under the caller's own key.
+- A Discord message is read back with the thread it is in: a forum
+  post's, or the one it was sent into; a thread opened under a message
+  has the message's id, and the message stays in its channel. A Discord
+  bot may crosspost a message, and open, rename, archive and lock the
+  thread of one; a forum post is pinned by its thread's flags; a message
+  in a thread is edited and deleted in it; one crossposted, or with a
+  thread, already is done.
+- A note says one line about a message posted, as one message cut and
+  ended with `…`, pinging no one: in its thread (Slack, a Discord bot,
+  Matrix, a Teams bot, Mastodon), in its thread and its channel (Slack),
+  or quoting it (a Discord bot, Matrix). A Slack or Matrix reply is noted
+  under its thread's root; a Teams reply chain opens none of its own.
+- A line already written is said as it is written, by the one call: by
+  a Discord bot in Discord's markup, in the thread or as a reply, and to
+  a Matrix room as the notice a note is, a plain body with its HTML
+  beside it, in the message's thread or quoting it.
+- Such a line is never read as Markdown, never cut and pings no one. It
+  is refused with its sizes where it is longer than a message may be,
+  and a Discord line with HTML is refused, as Discord shows none.
+- A Discord application's commands typed as text are registered over all
+  it had, in one server or in every one; a server's roles are given,
+  taken, listed and made.
+- A post carries a marker where its target reads its history back: in a
+  Slack message's metadata, a Matrix event's content, or as the fragment
+  of a Discord bot's or a Mastodon post's link, under a name the
+  application chooses. `whoami` asks who the target posts as, and
+  `history` asks for the channel's messages page by page, newest first,
+  which `read_history` reads into the account's own, each with its marker,
+  whether it is pinned and the thread it replies in. A page that cannot be
+  read is refused rather than read as one that holds nothing. A post may
+  carry a route beside its marker, written only where the marker is, and
+  a target may let the marker replace a link's own fragment.
+- A page of a Matrix room's history asks for 15 events: as many as the
+  4 MiB read hold where each is as long as an event may be, with its
+  newest edit and its thread's latest event beside it. It names the next
+  page for as long as the homeserver names an end, a page of no events
+  among them, and none where it ends at the token it starts at.
+- A Discord webhook reads no history and marks nothing, unless it is
+  asked to mark its links: a bot that reads the channel then finds the
+  webhook's posts under the webhook's own id, by the marker on each link.
+- A message found says its route, whether Discord crossposted it, whether
+  the vendor wrote it rather than someone, and the thread opened from it;
+  a Slack message is pinned only where it is pinned to the target's
+  channel. One message posted is read back by its id, and nothing is found
+  for one deleted, redacted, or another's; the replies in its thread are
+  read back page by page, it left out; the link to it is asked of Slack
+  apart (`chat.getPermalink`). The messages pinned in a channel are read
+  back page by page, and a Discord forum's pinned posts from its server's
+  active threads.
+- A Slack account names the scopes its token was granted and whether its
+  app is installed across an organization, and a Slack channel says
+  whether it is private, archived, and shared beyond its workspace or
+  organization. A Discord bot asks its channel which server it is in,
+  none for a direct message's. The permissions it holds in its channel are
+  resolved from the server's roles and the channel's overwrites in the
+  order Discord's permissions page gives; a bot timed out keeps only
+  seeing the channel and reading its history until the timeout is over.
+- What a chat sends in is read by an `Inbox` once `webhook` has vouched
+  for the delivery, so nothing a forged one says is believed: a Slack,
+  Discord or Matrix delivery verified under the scheme the inbox names,
+  as `Verified::scheme` names it, or a Teams activity's token that
+  `Inbox::check_token` checked under the Bot Framework's rules, with the
+  keys endorsed for Teams, issued by the inbox's cloud for its bot, and
+  its `serviceurl` claim, in lower case as the Bot Connector writes it,
+  the activity's own `serviceUrl`. A delivery verified under another
+  scheme, or a token checked under other rules, is not read.
+  It is read into a `Command` or a `Press`, with where it was given, by
+  whom, and the `Reply` its answer goes through, and the body it is
+  answered with at once is written too. `Target::answer` writes the answer
+  in the service's markup, cut to fit: through a Slack response URL or a
+  Discord interaction's webhook, with no token, as a Matrix notice in reply
+  under a transaction id drawn from the command, or as a reply to the
+  Teams activity, the bot's token going to its own service origin alone.
+  An answer is held to the target's `Limits` as a post is, a Teams answer
+  measured in bytes of UTF-16, and cut however it reads where the limits
+  are lenient.
+- A command and a press name where they were given, where the service
+  says: the workspace (a Slack team, a Discord server, a Teams tenant),
+  the Enterprise Grid organization, the channel a thread lies under, the
+  member's roles in a Discord server, the member's directory id in Teams,
+  and the interaction's own id; a command also names the message it
+  replies to, the thread it is in and when it was given.
+- A Discord member typing into an option that completes is answered at
+  once with at most 25 choices, each value of its option's type, and an
+  interaction the bot's own Gateway session received is read from
+  `gateway`'s own `Dispatch` alone, which nothing but a session reading a
+  frame makes, and answered through its callback. A press of a Teams
+  card's button may be refused with Teams' own error, which the presser
+  is shown.
+- A Matrix answer seen by the asker alone opens a thread under the
+  command, a Teams answer is an Adaptive Card, and a Slack answer
+  replaces no message. An answer may carry buttons under its last
+  message, as a post does; Matrix, which shows none, carries a link as a
+  line and one action's id on each message, which a reply to it presses.
+- Where no homeserver pushes to an application service, a Matrix room is
+  read through the bot's own sync; the first sync gives no command, as
+  each message it carries was given before anything listened.
+- A Matrix bot may sync every room it is joined to, and each command
+  says the room it was given in. Its first sync asks for no message. Its
+  inbox knows its user by id, or by the localpart an application service
+  is registered under, and passes over every user of that localpart
+  until it learns the whole id.
+- A Matrix answer may be parts already written, each a body with its
+  HTML beside it, sent where an answer in Markdown goes and under its
+  transaction ids, to a reply read or made of the room, event and thread
+  kept. Each part is held to a message's bound, and an answer to five
+  parts.
+- A command given in reply to a Matrix bot's answer presses the action
+  that answer carries, once the answer is read back from the room. It is
+  believed only where the inbox's own user sent it, by its whole id; one
+  gone, redacted, another's or without an action presses nothing. Which
+  words press is the caller's to say.
+- The id read back is held to what a button may be given there, by the
+  one rule: every id a Matrix answer carries presses, and a member that
+  is no such id presses nothing.
+- Vectors under `vectors/chat/`, from each vendor's pages and answers.
