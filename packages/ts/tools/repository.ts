@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 /**
  * The directory of the repository: the one above the packages that holds the vectors. It is a
- * module of its own, so a tool that needs only the place, such as the auth build, loads no
+ * module of its own, so a tool that needs only the place, such as the build of a bundle, loads no
  * package's source and needs none of them built.
  */
 export const repository: string = above(join(import.meta.dirname, '..'));
