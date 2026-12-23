@@ -408,11 +408,51 @@ pub fn graphql_endpoint(base: &str, version: &str) -> String {
 /// ```
 #[must_use]
 pub fn led(url: &str, name: &str) -> SecretText {
+    shown(url, |rest| Secret::named(name, rest))
+}
+
+/// `url`, a URL written from the secret `source`, shown as [`led`] shows
+/// one, with what is held bound to the hosts `source` is bound to.
+///
+/// A URL that is itself a credential, as an incoming webhook's is, is held
+/// as one secret, and is shown by its origin where a request is written
+/// from it. What is held of it stays bound as the secret was, so a request
+/// to the URL is held to those hosts, and so is one to a URL made from it,
+/// such as the same webhook with a path or a query added.
+///
+/// ```
+/// use lunarlight_http::base::{LED, led_from};
+/// use lunarlight_secret::Secret;
+///
+/// let hook: Secret<String> = Secret::named("HOOK_URL", "https://hooks.example/T/s3cr3t");
+/// let hook = hook.only_to(["hooks.example"])?;
+/// let shown = led_from(&hook, hook.expose(), LED);
+/// assert_eq!(
+///     shown.redacted(),
+///     "https://hooks.example[REDACTED:a URL the service led to]"
+/// );
+/// assert_eq!(shown.bound().as_ref(), hook.bound());
+/// # Ok::<(), lunarlight_secret::BoundError>(())
+/// ```
+#[must_use]
+pub fn led_from(source: &Secret<String>, url: &str, name: &str) -> SecretText {
+    shown(url, |rest| {
+        let held: Secret<String> = Secret::named(name, rest);
+        match source.bound() {
+            Some(bound) => held.bound_to(bound.clone()),
+            None => held,
+        }
+    })
+}
+
+/// `url` shown by its origin, where it begins with it as [`origin_of`]
+/// writes it, with the rest as `held` holds it, or all of it held.
+fn shown(url: &str, held: impl Fn(&str) -> Secret<String>) -> SecretText {
     let shown = origin_of(url).and_then(|origin| {
         let rest = url.strip_prefix(&origin)?;
-        Some(SecretText::plain(origin).and_secret(Secret::named(name, rest)))
+        Some(SecretText::plain(origin).and_secret(held(rest)))
     });
-    shown.unwrap_or_else(|| SecretText::secret(Secret::named(name, url)))
+    shown.unwrap_or_else(|| SecretText::secret(held(url)))
 }
 
 /// What the secret part of a URL a service led to is named where the

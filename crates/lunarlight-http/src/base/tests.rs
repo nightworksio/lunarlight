@@ -560,3 +560,31 @@ fn graphql_is_asked_where_the_rest_api_s_version_would_be() {
         assert_eq!(graphql_endpoint(base, version), graphql, "{base} {version}");
     }
 }
+
+/// What is held of a URL written from a secret is bound as the secret was,
+/// whether its origin is shown or all of it is held.
+#[test]
+fn a_url_written_from_a_bound_secret_stays_bound() {
+    let hook: Secret<String> = Secret::named("HOOK_URL", "https://hooks.example/T/x");
+    let hook = hook.only_to(["hooks.example"]).unwrap();
+    let shown = led_from(&hook, hook.expose(), LED);
+    assert_eq!(shown, {
+        let held: Secret<String> = Secret::named(LED, "/T/x");
+        let held = held.only_to(["hooks.example"]).unwrap();
+        SecretText::plain("https://hooks.example").and_secret(held)
+    });
+    let added = led_from(&hook, "https://hooks.example/T/x/messages/1", LED);
+    assert_eq!(added.bound().as_ref(), hook.bound());
+    assert_eq!(
+        added.redacted(),
+        led("https://hooks.example/T/x/messages/1", LED).redacted()
+    );
+    let whole = led_from(&hook, "HTTPS://hooks.example/T/x", LED);
+    assert_eq!(whole.redacted(), "[REDACTED:a URL the service led to]");
+    assert_eq!(whole.bound().as_ref(), hook.bound());
+    // From a secret bound to nothing it is what `led` writes.
+    let free: Secret<String> = Secret::named("HOOK_URL", "https://hooks.example/T/x");
+    for url in ["https://hooks.example/T/x", "HTTPS://hooks.example/T/x"] {
+        assert_eq!(led_from(&free, url, LED), led(url, LED), "{url}");
+    }
+}
