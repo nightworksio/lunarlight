@@ -42,7 +42,7 @@ export class Subscription {
         try {
             const point = AgreementPublicKey.fromBase64url(unpadded(p256dh));
             const bare = unpadded(auth.expose());
-            const secret = AuthSecret.fromBase64url(new Secret(bare, auth.name));
+            const secret = AuthSecret.fromBase64url(auth.derived(bare));
             return new Subscription(read, new Keys(point, secret));
         } catch (error) {
             throw error instanceof KeyError ? new WebPushError('keys', { key: error }) : error;
