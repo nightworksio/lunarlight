@@ -1,0 +1,75 @@
+{
+  "component": "codegen",
+  "case": "scope/python/both-calls",
+  "input": {
+    "language": "python",
+    "place": "member",
+    "steps": [
+      {
+        "reported": {
+          "text": "id",
+          "casing": "snake",
+          "source": "reported"
+        }
+      },
+      {
+        "numbered": {
+          "name": "id",
+          "casing": "snake",
+          "source": "numbered"
+        }
+      },
+      {
+        "reported": {
+          "text": "id 2",
+          "casing": "snake",
+          "source": "again"
+        }
+      },
+      {
+        "numbered": {
+          "name": "id",
+          "casing": "snake",
+          "source": "third"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "id",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "id_2",
+            "wanted": "id",
+            "first": "reported"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "id_2",
+            "source": "again",
+            "first": "numbered",
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "id_3",
+            "wanted": "id",
+            "first": "reported"
+          }
+        }
+      ]
+    }
+  }
+}

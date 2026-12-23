@@ -1,0 +1,78 @@
+{
+  "component": "codegen",
+  "case": "scope/typescript/reported-reserved-type",
+  "input": {
+    "language": "typescript",
+    "place": "type",
+    "steps": [
+      {
+        "reported": {
+          "text": "string",
+          "casing": "pascal",
+          "source": "the first"
+        }
+      },
+      {
+        "reported": {
+          "text": "string",
+          "casing": "snake",
+          "source": "the second"
+        }
+      },
+      {
+        "reported": {
+          "text": "string",
+          "casing": "screaming_snake",
+          "source": "the third"
+        }
+      },
+      {
+        "reported": {
+          "text": "STRING",
+          "casing": "pascal",
+          "source": "the fourth"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "String",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "reserved",
+            "name": "string",
+            "source": "the second",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "STRING",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "String",
+            "source": "the fourth",
+            "first": "the first",
+            "most": null,
+            "held": null
+          }
+        }
+      ]
+    }
+  }
+}

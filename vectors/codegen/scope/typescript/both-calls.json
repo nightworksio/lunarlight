@@ -1,0 +1,75 @@
+{
+  "component": "codegen",
+  "case": "scope/typescript/both-calls",
+  "input": {
+    "language": "typescript",
+    "place": "member",
+    "steps": [
+      {
+        "reported": {
+          "text": "id",
+          "casing": "camel",
+          "source": "reported"
+        }
+      },
+      {
+        "numbered": {
+          "name": "id",
+          "casing": "camel",
+          "source": "numbered"
+        }
+      },
+      {
+        "reported": {
+          "text": "id 2",
+          "casing": "camel",
+          "source": "again"
+        }
+      },
+      {
+        "numbered": {
+          "name": "id",
+          "casing": "camel",
+          "source": "third"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "id",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "id2",
+            "wanted": "id",
+            "first": "reported"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "id2",
+            "source": "again",
+            "first": "numbered",
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "id3",
+            "wanted": "id",
+            "first": "reported"
+          }
+        }
+      ]
+    }
+  }
+}

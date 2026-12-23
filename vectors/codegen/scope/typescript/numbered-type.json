@@ -1,0 +1,128 @@
+{
+  "component": "codegen",
+  "case": "scope/typescript/numbered-type",
+  "input": {
+    "language": "typescript",
+    "place": "type",
+    "steps": [
+      {
+        "numbered": {
+          "name": "UserId",
+          "casing": "pascal",
+          "source": "user-id"
+        }
+      },
+      {
+        "numbered": {
+          "name": "UserId",
+          "casing": "pascal",
+          "source": "userId"
+        }
+      },
+      {
+        "numbered": {
+          "name": "XY",
+          "casing": "pascal",
+          "source": "x y"
+        }
+      },
+      {
+        "numbered": {
+          "name": "XY",
+          "casing": "pascal",
+          "source": "x-y"
+        }
+      },
+      {
+        "numbered": {
+          "name": "V1",
+          "casing": "pascal",
+          "source": "v1"
+        }
+      },
+      {
+        "numbered": {
+          "name": "V1",
+          "casing": "pascal",
+          "source": "V1"
+        }
+      },
+      {
+        "numbered": {
+          "name": "USER_ID",
+          "casing": "screaming_snake",
+          "source": "user id"
+        }
+      },
+      {
+        "numbered": {
+          "name": "USER_ID",
+          "casing": "screaming_snake",
+          "source": "user.id"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "UserId",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "UserId2",
+            "wanted": "UserId",
+            "first": "user-id"
+          }
+        },
+        {
+          "named": {
+            "name": "XY",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "XY2",
+            "wanted": "XY",
+            "first": "x y"
+          }
+        },
+        {
+          "named": {
+            "name": "V1",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "V1_2",
+            "wanted": "V1",
+            "first": "v1"
+          }
+        },
+        {
+          "named": {
+            "name": "USER_ID",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "USER_ID_2",
+            "wanted": "USER_ID",
+            "first": "user id"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "component": "codegen",
+  "case": "scope/php/reported-malformed",
+  "input": {
+    "language": "php",
+    "place": "variable",
+    "steps": [
+      {
+        "reported": {
+          "text": "user-id",
+          "casing": "kebab",
+          "source": "user-id"
+        }
+      },
+      {
+        "reported": {
+          "text": "user",
+          "casing": "kebab",
+          "source": "one word in kebab"
+        }
+      },
+      {
+        "reported": {
+          "text": "2fa",
+          "casing": "camel",
+          "source": "2fa"
+        }
+      },
+      {
+        "reported": {
+          "text": "2 fa",
+          "casing": "camel",
+          "source": "2 fa"
+        }
+      },
+      {
+        "reported": {
+          "text": "$user",
+          "casing": "camel",
+          "source": "$user"
+        }
+      },
+      {
+        "reported": {
+          "text": "r#type",
+          "casing": "camel",
+          "source": "r#type"
+        }
+      },
+      {
+        "reported": {
+          "text": "user\n",
+          "casing": "camel",
+          "source": "user\n"
+        }
+      },
+      {
+        "reported": {
+          "text": "_user9",
+          "casing": "camel",
+          "source": "_user9"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "user-id",
+            "source": "user-id",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "user",
+            "source": "one word in kebab",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "2fa",
+            "source": "2fa",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "2Fa",
+            "source": "2 fa",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "user",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "rType",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "user",
+            "source": "user\n",
+            "first": "$user",
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "user9",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

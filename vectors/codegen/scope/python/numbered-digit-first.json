@@ -1,0 +1,58 @@
+{
+  "component": "codegen",
+  "case": "scope/python/numbered-digit-first",
+  "input": {
+    "language": "python",
+    "place": "member",
+    "steps": [
+      {
+        "numbered": {
+          "name": "2fa",
+          "casing": "snake",
+          "source": "2fa"
+        }
+      },
+      {
+        "numbered": {
+          "name": "2fa",
+          "casing": "snake",
+          "source": "2FA"
+        }
+      },
+      {
+        "numbered": {
+          "name": "_2fa",
+          "casing": "snake",
+          "source": "_2fa"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "_2fa",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "_2fa_2",
+            "wanted": "_2fa",
+            "first": "2fa"
+          }
+        },
+        {
+          "named": {
+            "name": "_2fa_3",
+            "wanted": "_2fa",
+            "first": "2fa"
+          }
+        }
+      ]
+    }
+  }
+}

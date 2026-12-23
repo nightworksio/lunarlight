@@ -1,0 +1,31 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/names-cased-apart",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Owner\": {\"type\": \"object\", \"properties\": {\"userId\": {\"type\": \"string\"}, \"userid\": {\"type\": \"string\"}}}, \"Mode\": {\"enum\": [\"userId\", \"userid\"]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Mode } from \"./mode.js\";\nexport type { Owner } from \"./owner.js\";\n"
+        },
+        {
+          "path": "mode.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type Mode = \"userId\" | \"userid\";\n"
+        },
+        {
+          "path": "owner.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface Owner {\n  userId?: string;\n  userid?: string;\n}\n"
+        }
+      ]
+    }
+  }
+}

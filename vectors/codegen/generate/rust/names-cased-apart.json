@@ -1,0 +1,31 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/names-cased-apart",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Owner\": {\"type\": \"object\", \"properties\": {\"userId\": {\"type\": \"string\"}, \"userid\": {\"type\": \"string\"}}}, \"Mode\": {\"enum\": [\"userId\", \"userid\"]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod mode;\nmod owner;\n\npub use self::mode::Mode;\npub use self::owner::Owner;\n"
+        },
+        {
+          "path": "mode.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::marker::Copy,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub enum Mode {\n    #[serde(rename = \"userId\")]\n    UserId,\n    #[serde(rename = \"userid\")]\n    Userid,\n}\n"
+        },
+        {
+          "path": "owner.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct Owner {\n    #[serde(rename = \"userId\")]\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub user_id: ::std::option::Option<::std::string::String>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub userid: ::std::option::Option<::std::string::String>,\n}\n"
+        }
+      ]
+    }
+  }
+}

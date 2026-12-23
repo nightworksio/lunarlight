@@ -1,0 +1,58 @@
+{
+  "component": "codegen",
+  "case": "scope/typescript/case-function",
+  "input": {
+    "language": "typescript",
+    "place": "function",
+    "steps": [
+      {
+        "reported": {
+          "text": "get name",
+          "casing": "camel",
+          "source": "get name"
+        }
+      },
+      {
+        "reported": {
+          "text": "getname",
+          "casing": "camel",
+          "source": "getname"
+        }
+      },
+      {
+        "numbered": {
+          "name": "GETNAME",
+          "casing": "camel",
+          "source": "GETNAME"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "getName",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "getname",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "GETNAME",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

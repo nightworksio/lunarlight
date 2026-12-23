@@ -1,0 +1,58 @@
+{
+  "component": "codegen",
+  "case": "scope/php/numbered-reserved",
+  "input": {
+    "language": "php",
+    "place": "variable",
+    "steps": [
+      {
+        "numbered": {
+          "name": "this",
+          "casing": "camel",
+          "source": "the first"
+        }
+      },
+      {
+        "numbered": {
+          "name": "this",
+          "casing": "camel",
+          "source": "the second"
+        }
+      },
+      {
+        "numbered": {
+          "name": "this",
+          "casing": "camel",
+          "source": "the third"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "this_",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "this2",
+            "wanted": "this_",
+            "first": "the first"
+          }
+        },
+        {
+          "named": {
+            "name": "this3",
+            "wanted": "this_",
+            "first": "the first"
+          }
+        }
+      ]
+    }
+  }
+}

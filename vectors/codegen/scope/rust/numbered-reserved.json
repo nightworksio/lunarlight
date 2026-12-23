@@ -1,0 +1,58 @@
+{
+  "component": "codegen",
+  "case": "scope/rust/numbered-reserved",
+  "input": {
+    "language": "rust",
+    "place": "member",
+    "steps": [
+      {
+        "numbered": {
+          "name": "type",
+          "casing": "snake",
+          "source": "the first"
+        }
+      },
+      {
+        "numbered": {
+          "name": "type",
+          "casing": "snake",
+          "source": "the second"
+        }
+      },
+      {
+        "numbered": {
+          "name": "type",
+          "casing": "snake",
+          "source": "the third"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "r#type",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "type_2",
+            "wanted": "r#type",
+            "first": "the first"
+          }
+        },
+        {
+          "named": {
+            "name": "type_3",
+            "wanted": "r#type",
+            "first": "the first"
+          }
+        }
+      ]
+    }
+  }
+}

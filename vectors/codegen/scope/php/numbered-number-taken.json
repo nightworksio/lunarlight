@@ -1,0 +1,72 @@
+{
+  "component": "codegen",
+  "case": "scope/php/numbered-number-taken",
+  "input": {
+    "language": "php",
+    "place": "type",
+    "steps": [
+      {
+        "numbered": {
+          "name": "Pet2",
+          "casing": "pascal",
+          "source": "pet 2"
+        }
+      },
+      {
+        "numbered": {
+          "name": "Pet",
+          "casing": "pascal",
+          "source": "pet"
+        }
+      },
+      {
+        "numbered": {
+          "name": "Pet",
+          "casing": "pascal",
+          "source": "PET"
+        }
+      },
+      {
+        "numbered": {
+          "name": "Pet",
+          "casing": "pascal",
+          "source": "p-e-t"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "Pet2",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "Pet",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "Pet3",
+            "wanted": "Pet",
+            "first": "pet"
+          }
+        },
+        {
+          "named": {
+            "name": "Pet4",
+            "wanted": "Pet",
+            "first": "pet"
+          }
+        }
+      ]
+    }
+  }
+}

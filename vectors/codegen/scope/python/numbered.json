@@ -1,0 +1,86 @@
+{
+  "component": "codegen",
+  "case": "scope/python/numbered",
+  "input": {
+    "language": "python",
+    "place": "member",
+    "steps": [
+      {
+        "numbered": {
+          "name": "user_id",
+          "casing": "snake",
+          "source": "user-id"
+        }
+      },
+      {
+        "numbered": {
+          "name": "user_id",
+          "casing": "snake",
+          "source": "userId"
+        }
+      },
+      {
+        "numbered": {
+          "name": "user_id",
+          "casing": "snake",
+          "source": "USER_ID"
+        }
+      },
+      {
+        "numbered": {
+          "name": "v1",
+          "casing": "snake",
+          "source": "v1"
+        }
+      },
+      {
+        "numbered": {
+          "name": "v1",
+          "casing": "snake",
+          "source": "V1"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "user_id",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "user_id_2",
+            "wanted": "user_id",
+            "first": "user-id"
+          }
+        },
+        {
+          "named": {
+            "name": "user_id_3",
+            "wanted": "user_id",
+            "first": "user-id"
+          }
+        },
+        {
+          "named": {
+            "name": "v1",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "v1_2",
+            "wanted": "v1",
+            "first": "v1"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "component": "codegen",
+  "case": "scope/php/reported-reserved-type",
+  "input": {
+    "language": "php",
+    "place": "type",
+    "steps": [
+      {
+        "reported": {
+          "text": "List",
+          "casing": "pascal",
+          "source": "the first"
+        }
+      },
+      {
+        "reported": {
+          "text": "List",
+          "casing": "snake",
+          "source": "the second"
+        }
+      },
+      {
+        "reported": {
+          "text": "List",
+          "casing": "screaming_snake",
+          "source": "the third"
+        }
+      },
+      {
+        "reported": {
+          "text": "LIST",
+          "casing": "pascal",
+          "source": "the fourth"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "unnamed": {
+            "kind": "reserved",
+            "name": "List",
+            "source": "the first",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "reserved",
+            "name": "list",
+            "source": "the second",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "reserved",
+            "name": "LIST",
+            "source": "the third",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "reserved",
+            "name": "List",
+            "source": "the fourth",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "component": "codegen",
+  "case": "scope/rust/numbered-reserved-type",
+  "input": {
+    "language": "rust",
+    "place": "type",
+    "steps": [
+      {
+        "numbered": {
+          "name": "Self",
+          "casing": "pascal",
+          "source": "the first"
+        }
+      },
+      {
+        "numbered": {
+          "name": "Self",
+          "casing": "pascal",
+          "source": "the second"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "Self_",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "Self2",
+            "wanted": "Self_",
+            "first": "the first"
+          }
+        }
+      ]
+    }
+  }
+}

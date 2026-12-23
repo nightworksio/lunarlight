@@ -1,0 +1,95 @@
+{
+  "component": "codegen",
+  "case": "scope/php/reported-taken",
+  "input": {
+    "language": "php",
+    "place": "variable",
+    "steps": [
+      {
+        "reported": {
+          "text": "user-id",
+          "casing": "camel",
+          "source": "user-id"
+        }
+      },
+      {
+        "reported": {
+          "text": "userId",
+          "casing": "camel",
+          "source": "userId"
+        }
+      },
+      {
+        "reported": {
+          "text": "USER_ID",
+          "casing": "camel",
+          "source": "USER_ID"
+        }
+      },
+      {
+        "reported": {
+          "text": "other",
+          "casing": "camel",
+          "source": "other"
+        }
+      },
+      {
+        "reported": {
+          "text": "user.id",
+          "casing": "camel",
+          "source": "user.id"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "userId",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "userId",
+            "source": "userId",
+            "first": "user-id",
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "userId",
+            "source": "USER_ID",
+            "first": "user-id",
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "other",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "userId",
+            "source": "user.id",
+            "first": "user-id",
+            "most": null,
+            "held": null
+          }
+        }
+      ]
+    }
+  }
+}

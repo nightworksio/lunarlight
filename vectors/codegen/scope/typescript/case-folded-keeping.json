@@ -1,0 +1,65 @@
+{
+  "component": "codegen",
+  "case": "scope/typescript/case-folded-keeping",
+  "input": {
+    "language": "typescript",
+    "place": "type",
+    "folded": true,
+    "keeping": [
+      "Helper"
+    ],
+    "steps": [
+      {
+        "numbered": {
+          "name": "HELPER",
+          "casing": "pascal",
+          "source": "HELPER"
+        }
+      },
+      {
+        "reported": {
+          "text": "helper",
+          "casing": "snake",
+          "source": "helper"
+        }
+      },
+      {
+        "reported": {
+          "text": "helpers",
+          "casing": "pascal",
+          "source": "helpers"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "HELPER_",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "reserved",
+            "name": "helper",
+            "source": "helper",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "Helpers",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

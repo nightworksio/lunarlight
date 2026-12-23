@@ -1,0 +1,47 @@
+{
+  "component": "codegen",
+  "case": "scope/php/reported-reserved",
+  "input": {
+    "language": "php",
+    "place": "variable",
+    "steps": [
+      {
+        "reported": {
+          "text": "this",
+          "casing": "camel",
+          "source": "the first"
+        }
+      },
+      {
+        "reported": {
+          "text": "thisx",
+          "casing": "camel",
+          "source": "the second"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "unnamed": {
+            "kind": "reserved",
+            "name": "this",
+            "source": "the first",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "thisx",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

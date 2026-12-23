@@ -1,0 +1,130 @@
+{
+  "component": "codegen",
+  "case": "scope/typescript/bound-names",
+  "input": {
+    "language": "typescript",
+    "place": "member",
+    "names": 2,
+    "steps": [
+      {
+        "numbered": {
+          "name": "a",
+          "casing": "camel",
+          "source": "a"
+        }
+      },
+      {
+        "reported": {
+          "text": "a",
+          "casing": "camel",
+          "source": "again"
+        }
+      },
+      {
+        "reported": {
+          "text": "b",
+          "casing": "camel",
+          "source": "b"
+        }
+      },
+      {
+        "numbered": {
+          "name": "c",
+          "casing": "camel",
+          "source": "c"
+        }
+      },
+      {
+        "reported": {
+          "text": "d",
+          "casing": "camel",
+          "source": "d"
+        }
+      },
+      {
+        "reported": {
+          "text": "b",
+          "casing": "camel",
+          "source": "taken before full"
+        }
+      },
+      {
+        "reported": {
+          "text": "",
+          "casing": "camel",
+          "source": "empty before full"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "a",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "a",
+            "source": "again",
+            "first": "a",
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "b",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "full",
+            "name": null,
+            "source": "c",
+            "first": null,
+            "most": 2,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "full",
+            "name": null,
+            "source": "d",
+            "first": null,
+            "most": 2,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "b",
+            "source": "taken before full",
+            "first": "b",
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "empty",
+            "name": null,
+            "source": "empty before full",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        }
+      ]
+    }
+  }
+}

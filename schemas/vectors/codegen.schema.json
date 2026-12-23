@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:words/|casing/|reserved/|unreserved/|identifier/|literal/|writer/|generate/)"
+      "pattern": "^(?:words/|casing/|reserved/|unreserved/|identifier/|literal/|scope/|writer/|generate/)"
     },
     "component": {
       "const": "codegen"

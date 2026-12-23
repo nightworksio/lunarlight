@@ -1,0 +1,98 @@
+{
+  "component": "codegen",
+  "case": "scope/rust/reported-empty",
+  "input": {
+    "language": "rust",
+    "place": "member",
+    "steps": [
+      {
+        "reported": {
+          "text": "--",
+          "casing": "snake",
+          "source": "--"
+        }
+      },
+      {
+        "reported": {
+          "text": "",
+          "casing": "snake",
+          "source": ""
+        }
+      },
+      {
+        "reported": {
+          "text": "\u2026 \u2013",
+          "casing": "snake",
+          "source": "beyond ASCII"
+        }
+      },
+      {
+        "numbered": {
+          "name": "",
+          "casing": "snake",
+          "source": "+"
+        }
+      },
+      {
+        "reported": {
+          "text": "a",
+          "casing": "snake",
+          "source": "after"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "unnamed": {
+            "kind": "empty",
+            "name": null,
+            "source": "--",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "empty",
+            "name": null,
+            "source": "",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "empty",
+            "name": null,
+            "source": "beyond ASCII",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "empty",
+            "name": null,
+            "source": "+",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "a",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

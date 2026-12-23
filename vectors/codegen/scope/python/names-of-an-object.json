@@ -1,0 +1,114 @@
+{
+  "component": "codegen",
+  "case": "scope/python/names-of-an-object",
+  "input": {
+    "language": "python",
+    "place": "member",
+    "steps": [
+      {
+        "numbered": {
+          "name": "__proto__",
+          "casing": "snake",
+          "source": "__proto__"
+        }
+      },
+      {
+        "numbered": {
+          "name": "constructor",
+          "casing": "snake",
+          "source": "constructor"
+        }
+      },
+      {
+        "numbered": {
+          "name": "toString",
+          "casing": "snake",
+          "source": "toString"
+        }
+      },
+      {
+        "reported": {
+          "text": "hasOwnProperty",
+          "casing": "snake",
+          "source": "hasOwnProperty"
+        }
+      },
+      {
+        "reported": {
+          "text": "valueOf",
+          "casing": "snake",
+          "source": "valueOf"
+        }
+      },
+      {
+        "numbered": {
+          "name": "__proto__",
+          "casing": "snake",
+          "source": "again"
+        }
+      },
+      {
+        "reported": {
+          "text": "toString",
+          "casing": "snake",
+          "source": "again"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "__proto__",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "constructor",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "toString",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "has_own_property",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "value_of",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "__proto___2",
+            "wanted": "__proto__",
+            "first": "__proto__"
+          }
+        },
+        {
+          "named": {
+            "name": "to_string",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

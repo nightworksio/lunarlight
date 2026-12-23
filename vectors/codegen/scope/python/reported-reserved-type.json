@@ -1,0 +1,78 @@
+{
+  "component": "codegen",
+  "case": "scope/python/reported-reserved-type",
+  "input": {
+    "language": "python",
+    "place": "type",
+    "steps": [
+      {
+        "reported": {
+          "text": "None",
+          "casing": "pascal",
+          "source": "the first"
+        }
+      },
+      {
+        "reported": {
+          "text": "None",
+          "casing": "snake",
+          "source": "the second"
+        }
+      },
+      {
+        "reported": {
+          "text": "None",
+          "casing": "screaming_snake",
+          "source": "the third"
+        }
+      },
+      {
+        "reported": {
+          "text": "NONE",
+          "casing": "pascal",
+          "source": "the fourth"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "unnamed": {
+            "kind": "reserved",
+            "name": "None",
+            "source": "the first",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "none",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "NONE",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "reserved",
+            "name": "None",
+            "source": "the fourth",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        }
+      ]
+    }
+  }
+}

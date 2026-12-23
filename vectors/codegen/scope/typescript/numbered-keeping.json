@@ -1,0 +1,107 @@
+{
+  "component": "codegen",
+  "case": "scope/typescript/numbered-keeping",
+  "input": {
+    "language": "typescript",
+    "place": "member",
+    "keeping": [
+      "list",
+      "helper"
+    ],
+    "steps": [
+      {
+        "numbered": {
+          "name": "list",
+          "casing": "camel",
+          "source": "list"
+        }
+      },
+      {
+        "numbered": {
+          "name": "list",
+          "casing": "camel",
+          "source": "List"
+        }
+      },
+      {
+        "numbered": {
+          "name": "helper",
+          "casing": "camel",
+          "source": "helper"
+        }
+      },
+      {
+        "numbered": {
+          "name": "lists",
+          "casing": "camel",
+          "source": "lists"
+        }
+      },
+      {
+        "reported": {
+          "text": "helper",
+          "casing": "camel",
+          "source": "Helper"
+        }
+      },
+      {
+        "reported": {
+          "text": "Helper",
+          "casing": "pascal",
+          "source": "HELPER"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "list_",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "list2",
+            "wanted": "list_",
+            "first": "list"
+          }
+        },
+        {
+          "named": {
+            "name": "helper_",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "lists",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "reserved",
+            "name": "helper",
+            "source": "Helper",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "Helper",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

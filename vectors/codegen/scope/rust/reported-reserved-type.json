@@ -1,0 +1,81 @@
+{
+  "component": "codegen",
+  "case": "scope/rust/reported-reserved-type",
+  "input": {
+    "language": "rust",
+    "place": "type",
+    "steps": [
+      {
+        "reported": {
+          "text": "Self",
+          "casing": "pascal",
+          "source": "the first"
+        }
+      },
+      {
+        "reported": {
+          "text": "Self",
+          "casing": "snake",
+          "source": "the second"
+        }
+      },
+      {
+        "reported": {
+          "text": "Self",
+          "casing": "screaming_snake",
+          "source": "the third"
+        }
+      },
+      {
+        "reported": {
+          "text": "SELF",
+          "casing": "pascal",
+          "source": "the fourth"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "unnamed": {
+            "kind": "reserved",
+            "name": "Self",
+            "source": "the first",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "reserved",
+            "name": "self",
+            "source": "the second",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "SELF",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "reserved",
+            "name": "Self",
+            "source": "the fourth",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        }
+      ]
+    }
+  }
+}
