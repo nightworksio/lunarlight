@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/inert-table",
+  "input": {
+    "language": "rust",
+    "inert": "a | b\n--|--\n:-|-:\n|c|d|\n: e"
+  },
+  "expect": {
+    "ok": {
+      "text": "a \\| b\n\\--\\|--\n\\:-\\|-:\n\\|c\\|d\\|\n\\: e",
+      "doc": "/// a \\| b\n/// \\--\\|--\n/// \\:-\\|-:\n/// \\|c\\|d\\|\n/// \\: e\n"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/php/span-plain",
+  "input": {
+    "language": "php",
+    "span": "user.name"
+  },
+  "expect": {
+    "ok": {
+      "text": "`user.name`",
+      "doc": "/** `user.name` */\n"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/python/inert-space-of-another-kind",
+  "input": {
+    "language": "python",
+    "inert": "\u00a0# a\n\u3000    b\u3000\n\u2003- c"
+  },
+  "expect": {
+    "ok": {
+      "text": "\u00a0# a\n\u3000    b\u3000\n\u2003- c",
+      "doc": "\"\"\"\\xa0# a\n\\u3000    b\\u3000\n\\u2003- c\n\"\"\"\n"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/inert-line-break-kept-open",
+  "input": {
+    "language": "rust",
+    "inert": "a  \nb\\\nc\t\n  d"
+  },
+  "expect": {
+    "ok": {
+      "text": "a\nb\\\\\nc\nd",
+      "doc": "/// a\n/// b\\\\\n/// c\n/// d\n"
+    }
+  }
+}

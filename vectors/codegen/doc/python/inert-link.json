@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/python/inert-link",
+  "input": {
+    "language": "python",
+    "inert": "[a](javascript:b) ![c](https://a.example/c.png) <https://a.example> [d]\n\n[d]: https://a.example \"d\"\n[^1]: a note"
+  },
+  "expect": {
+    "ok": {
+      "text": "\\[a\\](javascript:b) !\\[c\\](https\\://a.example/c.png) &lt;https\\://a.example&gt; \\[d\\]\n\n\\[d\\]: https\\://a.example \"d\"\n\\[^1\\]: a note",
+      "doc": "\"\"\"\\\\[a\\\\](javascript:b) !\\\\[c\\\\](https\\\\://a.example/c.png) &lt;https\\\\://a.example&gt; \\\\[d\\\\]\n\n\\\\[d\\\\]: https\\\\://a.example \"d\"\n\\\\[^1\\\\]: a note\n\"\"\"\n"
+    }
+  }
+}

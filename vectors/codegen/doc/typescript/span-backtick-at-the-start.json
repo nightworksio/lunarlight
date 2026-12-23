@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/typescript/span-backtick-at-the-start",
+  "input": {
+    "language": "typescript",
+    "span": "`a"
+  },
+  "expect": {
+    "ok": {
+      "text": "`` `a ``",
+      "doc": "/** `` `a `` */\n"
+    }
+  }
+}

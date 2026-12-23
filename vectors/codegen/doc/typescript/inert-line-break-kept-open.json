@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/typescript/inert-line-break-kept-open",
+  "input": {
+    "language": "typescript",
+    "inert": "a  \nb\\\nc\t\n  d"
+  },
+  "expect": {
+    "ok": {
+      "text": "a\nb\\\\\nc\nd",
+      "doc": "/**\n * a\n * b\\\\\n * c\n * d\n */\n"
+    }
+  }
+}

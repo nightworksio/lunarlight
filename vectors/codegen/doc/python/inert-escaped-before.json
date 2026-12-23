@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/python/inert-escaped-before",
+  "input": {
+    "language": "python",
+    "inert": "\\*a\\* \\\\ \\[b] \\@c &amp;lt; \\"
+  },
+  "expect": {
+    "ok": {
+      "text": "\\\\\\*a\\\\\\* \\\\\\\\ \\\\\\[b\\] \\\\\\@c &amp;amp;lt; \\\\",
+      "doc": "\"\"\"\\\\\\\\\\\\*a\\\\\\\\\\\\* \\\\\\\\\\\\\\\\ \\\\\\\\\\\\[b\\\\] \\\\\\\\\\\\@c &amp;amp;lt; \\\\\\\\\"\"\"\n"
+    }
+  }
+}

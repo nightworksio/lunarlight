@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/python/inert-fence-of-tildes",
+  "input": {
+    "language": "python",
+    "inert": "A pet.\n\n~~~\nstd::process::exit(1);\n~~~\n\n~~~~ rust\nexit(2);\n~~~~"
+  },
+  "expect": {
+    "ok": {
+      "text": "A pet.\n\n\\~\\~\\~\nstd::process::exit(1);\n\\~\\~\\~\n\n\\~\\~\\~\\~ rust\nexit(2);\n\\~\\~\\~\\~",
+      "doc": "\"\"\"A pet.\n\n\\\\~\\\\~\\\\~\nstd::process::exit(1);\n\\\\~\\\\~\\\\~\n\n\\\\~\\\\~\\\\~\\\\~ rust\nexit(2);\n\\\\~\\\\~\\\\~\\\\~\n\"\"\"\n"
+    }
+  }
+}

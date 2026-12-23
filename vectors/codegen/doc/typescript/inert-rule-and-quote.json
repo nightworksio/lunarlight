@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/typescript/inert-rule-and-quote",
+  "input": {
+    "language": "typescript",
+    "inert": "---\n***\n___\n- - -\n> a\n>> b\n= c"
+  },
+  "expect": {
+    "ok": {
+      "text": "\\---\n\\*\\*\\*\n\\_\\_\\_\n\\- - -\n&gt; a\n&gt;&gt; b\n\\= c",
+      "doc": "/**\n * \\---\n * \\*\\*\\*\n * \\_\\_\\_\n * \\- - -\n * &gt; a\n * &gt;&gt; b\n * \\= c\n */\n"
+    }
+  }
+}

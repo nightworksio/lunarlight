@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/php/span-backticks",
+  "input": {
+    "language": "php",
+    "span": "a``b`c```d"
+  },
+  "expect": {
+    "ok": {
+      "text": "````a``b`c```d````",
+      "doc": "/** ````a``b`c```d```` */\n"
+    }
+  }
+}

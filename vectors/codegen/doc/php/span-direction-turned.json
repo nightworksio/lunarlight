@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/php/span-direction-turned",
+  "input": {
+    "language": "php",
+    "span": "a\u202eb\u2066c\u2028d\u0085e"
+  },
+  "expect": {
+    "ok": {
+      "text": "`a\u202eb\u2066c\u2028d\u0085e`",
+      "doc": "/** `a\\u{202e}b\\u{2066}c\\u{2028}d\\u{85}e` */\n"
+    }
+  }
+}

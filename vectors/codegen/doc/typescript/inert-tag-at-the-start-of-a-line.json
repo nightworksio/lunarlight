@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/typescript/inert-tag-at-the-start-of-a-line",
+  "input": {
+    "language": "typescript",
+    "inert": "@var int\n@psalm-type A = B\n  @phpstan-type C = D\n@deprecated\n@internal @api"
+  },
+  "expect": {
+    "ok": {
+      "text": "\\@var int\n\\@psalm-type A = B\n\\@phpstan-type C = D\n\\@deprecated\n\\@internal \\@api",
+      "doc": "/**\n * \\@var int\n * \\@psalm-type A = B\n * \\@phpstan-type C = D\n * \\@deprecated\n * \\@internal \\@api\n */\n"
+    }
+  }
+}

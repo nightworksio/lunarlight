@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/typescript/inert-quotes-closed",
+  "input": {
+    "language": "typescript",
+    "inert": "It says \"\"\" here and ends with \"\nexit() \"\"\" \"\"\"\"\n''' \""
+  },
+  "expect": {
+    "ok": {
+      "text": "It says \"\"\" here and ends with \"\nexit() \"\"\" \"\"\"\"\n''' \"",
+      "doc": "/**\n * It says \"\"\" here and ends with \"\n * exit() \"\"\" \"\"\"\"\n * ''' \"\n */\n"
+    }
+  }
+}

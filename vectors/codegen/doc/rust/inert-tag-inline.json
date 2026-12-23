@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/inert-tag-inline",
+  "input": {
+    "language": "rust",
+    "inert": "{@inheritdoc} {@link https://a.example|a} {@see A::b()} { @link a}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\\@inheritdoc} {\\@link https\\://a.example\\|a} {\\@see A::b()} { \\@link a}",
+      "doc": "/// {\\@inheritdoc} {\\@link https\\://a.example\\|a} {\\@see A::b()} { \\@link a}\n"
+    }
+  }
+}

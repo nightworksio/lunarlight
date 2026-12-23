@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/python/span-marks-kept",
+  "input": {
+    "language": "python",
+    "span": "<b>*a*</b> @var [x](y) {@link z} \\ &amp;"
+  },
+  "expect": {
+    "ok": {
+      "text": "`<b>*a*</b> @var [x](y) {@link z} \\ &amp;`",
+      "doc": "\"\"\"`<b>*a*</b> @var [x](y) {@link z} \\\\ &amp;`\"\"\"\n"
+    }
+  }
+}

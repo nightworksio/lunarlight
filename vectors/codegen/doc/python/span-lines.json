@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/python/span-lines",
+  "input": {
+    "language": "python",
+    "span": "a\nb\r\nc\rd\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "`a b c d`",
+      "doc": "\"\"\"`a b c d`\"\"\"\n"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/python/span-empty",
+  "input": {
+    "language": "python",
+    "span": ""
+  },
+  "expect": {
+    "ok": {
+      "text": "` `",
+      "doc": "\"\"\"` `\"\"\"\n"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/span-empty",
+  "input": {
+    "language": "rust",
+    "span": ""
+  },
+  "expect": {
+    "ok": {
+      "text": "` `",
+      "doc": "/// ` `\n"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/typescript/span-plain",
+  "input": {
+    "language": "typescript",
+    "span": "user.name"
+  },
+  "expect": {
+    "ok": {
+      "text": "`user.name`",
+      "doc": "/** `user.name` */\n"
+    }
+  }
+}

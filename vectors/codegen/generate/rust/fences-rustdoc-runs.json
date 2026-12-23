@@ -19,7 +19,7 @@
         },
         {
           "path": "pet.rs",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n/// A pet.\n///\n///    ```text\n/// {}\n///    ```\n///\n/// ```text\n/// {}\n/// ```\n///\n/// ```text\n/// {}\n/// ```\n///\n/// ~~~ `a`\n/// ```\n/// ~~~\npub type Pet = ::std::string::String;\n"
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n/// A pet.\n///\n/// \\`\\`\\`\n/// {}\n/// \\`\\`\\`\n///\n/// \\`\\`\\`edition2021\n/// {}\n/// \\`\\`\\`\n///\n/// \\`\\`\\`ignore-wasm32\n/// {}\n/// \\`\\`\\`\n///\n/// \\~\\~\\~ \\`a\\`\n/// \\`\\`\\`\n/// \\~\\~\\~\npub type Pet = ::std::string::String;\n"
         }
       ]
     }

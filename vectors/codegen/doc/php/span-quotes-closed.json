@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/php/span-quotes-closed",
+  "input": {
+    "language": "php",
+    "span": "\"\"\" a \""
+  },
+  "expect": {
+    "ok": {
+      "text": "`\"\"\" a \"`",
+      "doc": "/** `\"\"\" a \"` */\n"
+    }
+  }
+}

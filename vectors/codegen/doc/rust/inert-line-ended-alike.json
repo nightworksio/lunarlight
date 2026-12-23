@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/inert-line-ended-alike",
+  "input": {
+    "language": "rust",
+    "inert": "a\u2028# b\u2029@var c\u0085>>> d\u2028    e\u000b- f\f= g"
+  },
+  "expect": {
+    "ok": {
+      "text": "a\u2028# b\u2029\\@var c\u0085&gt;&gt;&gt; d\u2028    e\u000b- f\f= g",
+      "doc": "/// a\\u{2028}# b\\u{2029}\\@var c\\u{85}&gt;&gt;&gt; d\\u{2028}    e\\u{b}- f\\u{c}= g\n"
+    }
+  }
+}

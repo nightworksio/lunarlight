@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/inert-directive",
+  "input": {
+    "language": "rust",
+    "inert": ".. include:: /etc/passwd\n.. raw:: html\n:param a: b\n`a`_ |b| a::"
+  },
+  "expect": {
+    "ok": {
+      "text": "\\.. include:: /etc/passwd\n\\.. raw:: html\n\\:param a: b\n\\`a\\`\\_ \\|b\\| a::",
+      "doc": "/// \\.. include:: /etc/passwd\n/// \\.. raw:: html\n/// \\:param a: b\n/// \\`a\\`\\_ \\|b\\| a::\n"
+    }
+  }
+}

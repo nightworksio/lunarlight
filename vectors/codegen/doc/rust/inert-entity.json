@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/inert-entity",
+  "input": {
+    "language": "rust",
+    "inert": "&lt;b&gt; &#x202e; &#8238; &amp; &copy; R&D"
+  },
+  "expect": {
+    "ok": {
+      "text": "&amp;lt;b&amp;gt; &amp;#x202e; &amp;#8238; &amp;amp; &amp;copy; R&amp;D",
+      "doc": "/// &amp;lt;b&amp;gt; &amp;#x202e; &amp;#8238; &amp;amp; &amp;copy; R&amp;D\n"
+    }
+  }
+}

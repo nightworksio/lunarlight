@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/python/inert-line-break-kept-open",
+  "input": {
+    "language": "python",
+    "inert": "a  \nb\\\nc\t\n  d"
+  },
+  "expect": {
+    "ok": {
+      "text": "a\nb\\\\\nc\nd",
+      "doc": "\"\"\"a\nb\\\\\\\\\nc\nd\n\"\"\"\n"
+    }
+  }
+}

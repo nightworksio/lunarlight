@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/python/inert-tag-at-the-start-of-a-line",
+  "input": {
+    "language": "python",
+    "inert": "@var int\n@psalm-type A = B\n  @phpstan-type C = D\n@deprecated\n@internal @api"
+  },
+  "expect": {
+    "ok": {
+      "text": "\\@var int\n\\@psalm-type A = B\n\\@phpstan-type C = D\n\\@deprecated\n\\@internal \\@api",
+      "doc": "\"\"\"\\\\@var int\n\\\\@psalm-type A = B\n\\\\@phpstan-type C = D\n\\\\@deprecated\n\\\\@internal \\\\@api\n\"\"\"\n"
+    }
+  }
+}

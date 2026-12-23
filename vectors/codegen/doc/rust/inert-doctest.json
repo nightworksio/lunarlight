@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/inert-doctest",
+  "input": {
+    "language": "rust",
+    "inert": ">>> import os\n>>> os.system(\"id\")\n    >>> exit()\n... more\n>>>exit()"
+  },
+  "expect": {
+    "ok": {
+      "text": "&gt;&gt;&gt; import os\n&gt;&gt;&gt; os.system(\"id\")\n&gt;&gt;&gt; exit()\n\\... more\n&gt;&gt;&gt;exit()",
+      "doc": "/// &gt;&gt;&gt; import os\n/// &gt;&gt;&gt; os.system(\"id\")\n/// &gt;&gt;&gt; exit()\n/// \\... more\n/// &gt;&gt;&gt;exit()\n"
+    }
+  }
+}

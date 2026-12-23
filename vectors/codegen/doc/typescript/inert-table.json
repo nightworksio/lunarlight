@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/typescript/inert-table",
+  "input": {
+    "language": "typescript",
+    "inert": "a | b\n--|--\n:-|-:\n|c|d|\n: e"
+  },
+  "expect": {
+    "ok": {
+      "text": "a \\| b\n\\--\\|--\n\\:-\\|-:\n\\|c\\|d\\|\n\\: e",
+      "doc": "/**\n * a \\| b\n * \\--\\|--\n * \\:-\\|-:\n * \\|c\\|d\\|\n * \\: e\n */\n"
+    }
+  }
+}

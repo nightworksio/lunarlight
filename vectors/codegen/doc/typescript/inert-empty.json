@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/typescript/inert-empty",
+  "input": {
+    "language": "typescript",
+    "inert": ""
+  },
+  "expect": {
+    "ok": {
+      "text": "",
+      "doc": "/** */\n"
+    }
+  }
+}

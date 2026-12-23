@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/typescript/span-empty",
+  "input": {
+    "language": "typescript",
+    "span": ""
+  },
+  "expect": {
+    "ok": {
+      "text": "` `",
+      "doc": "/** ` ` */\n"
+    }
+  }
+}

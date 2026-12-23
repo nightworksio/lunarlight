@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/inert-list",
+  "input": {
+    "language": "rust",
+    "inert": "- a\n+ b\n* c\n1. d\n2) e\n   - f\n1234567890. g\n- [ ] h\n3.14 is not\n) nor this\na1. nor b"
+  },
+  "expect": {
+    "ok": {
+      "text": "\\- a\n\\+ b\n\\* c\n1\\. d\n2\\) e\n\\- f\n1234567890\\. g\n\\- \\[ \\] h\n3\\.14 is not\n) nor this\na1. nor b",
+      "doc": "/// \\- a\n/// \\+ b\n/// \\* c\n/// 1\\. d\n/// 2\\) e\n/// \\- f\n/// 1234567890\\. g\n/// \\- \\[ \\] h\n/// 3\\.14 is not\n/// ) nor this\n/// a1. nor b\n"
+    }
+  }
+}

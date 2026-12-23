@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/php/inert-direction-turned",
+  "input": {
+    "language": "php",
+    "inert": "a\u202ab\u202bc\u202cd\u202de\u202ef\u2066g\u2067h\u2068i\u2069j"
+  },
+  "expect": {
+    "ok": {
+      "text": "a\u202ab\u202bc\u202cd\u202de\u202ef\u2066g\u2067h\u2068i\u2069j",
+      "doc": "/** a\\u{202a}b\\u{202b}c\\u{202c}d\\u{202d}e\\u{202e}f\\u{2066}g\\u{2067}h\\u{2068}i\\u{2069}j */\n"
+    }
+  }
+}

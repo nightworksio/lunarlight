@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/inert-tag-in-a-line",
+  "input": {
+    "language": "rust",
+    "inert": "A pet. @var int and a@b.example @"
+  },
+  "expect": {
+    "ok": {
+      "text": "A pet. \\@var int and a\\@b.example \\@",
+      "doc": "/// A pet. \\@var int and a\\@b.example \\@\n"
+    }
+  }
+}

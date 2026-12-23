@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/span-comment-closed",
+  "input": {
+    "language": "rust",
+    "span": "a */ b"
+  },
+  "expect": {
+    "ok": {
+      "text": "`a */ b`",
+      "doc": "/// `a */ b`\n"
+    }
+  }
+}

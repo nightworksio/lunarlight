@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/typescript/span-backticks",
+  "input": {
+    "language": "typescript",
+    "span": "a``b`c```d"
+  },
+  "expect": {
+    "ok": {
+      "text": "````a``b`c```d````",
+      "doc": "/** ````a``b`c```d```` */\n"
+    }
+  }
+}

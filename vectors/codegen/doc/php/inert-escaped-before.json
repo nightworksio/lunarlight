@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/php/inert-escaped-before",
+  "input": {
+    "language": "php",
+    "inert": "\\*a\\* \\\\ \\[b] \\@c &amp;lt; \\"
+  },
+  "expect": {
+    "ok": {
+      "text": "\\\\\\*a\\\\\\* \\\\\\\\ \\\\\\[b\\] \\\\\\@c &amp;amp;lt; \\\\",
+      "doc": "/** \\\\\\*a\\\\\\* \\\\\\\\ \\\\\\[b\\] \\\\\\@c &amp;amp;lt; \\\\ */\n"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/python/span-plain",
+  "input": {
+    "language": "python",
+    "span": "user.name"
+  },
+  "expect": {
+    "ok": {
+      "text": "`user.name`",
+      "doc": "\"\"\"`user.name`\"\"\"\n"
+    }
+  }
+}

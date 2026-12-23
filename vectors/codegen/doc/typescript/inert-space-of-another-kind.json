@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/typescript/inert-space-of-another-kind",
+  "input": {
+    "language": "typescript",
+    "inert": "\u00a0# a\n\u3000    b\u3000\n\u2003- c"
+  },
+  "expect": {
+    "ok": {
+      "text": "\u00a0# a\n\u3000    b\u3000\n\u2003- c",
+      "doc": "/**\n * \\xa0# a\n * \\u3000    b\\u3000\n * \\u2003- c\n */\n"
+    }
+  }
+}

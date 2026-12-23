@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/inert-address",
+  "input": {
+    "language": "rust",
+    "inert": "https://a.example/b http://a.example ftp://a www.a.example WWW.A.EXAMPLE a:/b a: /b ww.a wwww.a"
+  },
+  "expect": {
+    "ok": {
+      "text": "https\\://a.example/b http\\://a.example ftp\\://a www\\.a.example WWW\\.A.EXAMPLE a\\:/b a: /b ww.a wwww\\.a",
+      "doc": "/// https\\://a.example/b http\\://a.example ftp\\://a www\\.a.example WWW\\.A.EXAMPLE a\\:/b a: /b ww.a wwww\\.a\n"
+    }
+  }
+}

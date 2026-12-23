@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/python/inert-empty",
+  "input": {
+    "language": "python",
+    "inert": ""
+  },
+  "expect": {
+    "ok": {
+      "text": "",
+      "doc": "\"\"\"\"\"\"\n"
+    }
+  }
+}

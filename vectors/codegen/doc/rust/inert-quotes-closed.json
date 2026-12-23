@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/inert-quotes-closed",
+  "input": {
+    "language": "rust",
+    "inert": "It says \"\"\" here and ends with \"\nexit() \"\"\" \"\"\"\"\n''' \""
+  },
+  "expect": {
+    "ok": {
+      "text": "It says \"\"\" here and ends with \"\nexit() \"\"\" \"\"\"\"\n''' \"",
+      "doc": "/// It says \"\"\" here and ends with \"\n/// exit() \"\"\" \"\"\"\"\n/// ''' \"\n"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/typescript/inert-quote-at-the-end",
+  "input": {
+    "language": "typescript",
+    "inert": "It ends with \""
+  },
+  "expect": {
+    "ok": {
+      "text": "It ends with \"",
+      "doc": "/** It ends with \" */\n"
+    }
+  }
+}

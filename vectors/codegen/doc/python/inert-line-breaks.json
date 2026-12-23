@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/python/inert-line-breaks",
+  "input": {
+    "language": "python",
+    "inert": "a\nb\r\nc\rd\n\ne\n\n\nf\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "a\nb\nc\nd\n\ne\n\n\nf",
+      "doc": "\"\"\"a\nb\nc\nd\n\ne\n\n\nf\n\"\"\"\n"
+    }
+  }
+}

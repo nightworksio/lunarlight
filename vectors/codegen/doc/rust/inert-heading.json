@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/inert-heading",
+  "input": {
+    "language": "rust",
+    "inert": "# a\n## b\n   ### c\n#d\na # b\nTitle\n===\nTitle\n---"
+  },
+  "expect": {
+    "ok": {
+      "text": "\\# a\n\\## b\n\\### c\n\\#d\na # b\nTitle\n\\===\nTitle\n\\---",
+      "doc": "/// \\# a\n/// \\## b\n/// \\### c\n/// \\#d\n/// a # b\n/// Title\n/// \\===\n/// Title\n/// \\---\n"
+    }
+  }
+}

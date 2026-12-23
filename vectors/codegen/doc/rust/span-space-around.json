@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/span-space-around",
+  "input": {
+    "language": "rust",
+    "span": " a "
+  },
+  "expect": {
+    "ok": {
+      "text": "`  a  `",
+      "doc": "/// `  a  `\n"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/python/inert-plain",
+  "input": {
+    "language": "python",
+    "inert": "Hello {name}, it's \"5 (five)\" % done; 3 - 2 = 1 + 0! a/b? #1 $x ^ a.b: c"
+  },
+  "expect": {
+    "ok": {
+      "text": "Hello {name}, it's \"5 (five)\" % done; 3 - 2 = 1 + 0! a/b? #1 $x ^ a.b: c",
+      "doc": "\"\"\"Hello {name}, it's \"5 (five)\" % done; 3 - 2 = 1 + 0! a/b? #1 $x ^ a.b: c\"\"\"\n"
+    }
+  }
+}

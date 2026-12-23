@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/python/span-space-around",
+  "input": {
+    "language": "python",
+    "span": " a "
+  },
+  "expect": {
+    "ok": {
+      "text": "`  a  `",
+      "doc": "\"\"\"`  a  `\"\"\"\n"
+    }
+  }
+}

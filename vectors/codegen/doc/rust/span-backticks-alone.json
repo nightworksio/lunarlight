@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/span-backticks-alone",
+  "input": {
+    "language": "rust",
+    "span": "``"
+  },
+  "expect": {
+    "ok": {
+      "text": "``` `` ```",
+      "doc": "/// ``` `` ```\n"
+    }
+  }
+}

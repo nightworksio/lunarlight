@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/inert-link-to-an-item",
+  "input": {
+    "language": "rust",
+    "inert": "See [`std::process::exit`], [exit], [exit][std::process::exit] and [`a`](b).\n[exit]: std::process::exit"
+  },
+  "expect": {
+    "ok": {
+      "text": "See \\[\\`std::process::exit\\`\\], \\[exit\\], \\[exit\\]\\[std::process::exit\\] and \\[\\`a\\`\\](b).\n\\[exit\\]: std::process::exit",
+      "doc": "/// See \\[\\`std::process::exit\\`\\], \\[exit\\], \\[exit\\]\\[std::process::exit\\] and \\[\\`a\\`\\](b).\n/// \\[exit\\]: std::process::exit\n"
+    }
+  }
+}

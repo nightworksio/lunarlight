@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/inert-quote-at-the-end",
+  "input": {
+    "language": "rust",
+    "inert": "It ends with \""
+  },
+  "expect": {
+    "ok": {
+      "text": "It ends with \"",
+      "doc": "/// It ends with \"\n"
+    }
+  }
+}

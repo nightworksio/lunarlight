@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/php/inert-comment-closed",
+  "input": {
+    "language": "php",
+    "inert": "It says */ here.\n*/ class A {} /**\n/* and **/"
+  },
+  "expect": {
+    "ok": {
+      "text": "It says \\*/ here.\n\\*/ class A {} /\\*\\*\n/\\* and \\*\\*/",
+      "doc": "/**\n * It says \\*\\/ here.\n * \\*\\/ class A {} /\\*\\*\n * /\\* and \\*\\*\\/\n */\n"
+    }
+  }
+}

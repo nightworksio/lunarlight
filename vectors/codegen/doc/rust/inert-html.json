@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/inert-html",
+  "input": {
+    "language": "rust",
+    "inert": "<script>alert(1)</script> <img src=x onerror=y> <a href=\"javascript:b\">a</a>\n<!-- hidden -->\n<div>\n</div> a<b"
+  },
+  "expect": {
+    "ok": {
+      "text": "&lt;script&gt;alert(1)&lt;/script&gt; &lt;img src=x onerror=y&gt; &lt;a href=\"javascript:b\"&gt;a&lt;/a&gt;\n&lt;!-- hidden --&gt;\n&lt;div&gt;\n&lt;/div&gt; a&lt;b",
+      "doc": "/// &lt;script&gt;alert(1)&lt;/script&gt; &lt;img src=x onerror=y&gt; &lt;a href=\"javascript:b\"&gt;a&lt;/a&gt;\n/// &lt;!-- hidden --&gt;\n/// &lt;div&gt;\n/// &lt;/div&gt; a&lt;b\n"
+    }
+  }
+}

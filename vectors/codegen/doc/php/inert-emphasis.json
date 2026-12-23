@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/php/inert-emphasis",
+  "input": {
+    "language": "php",
+    "inert": "*a* **b** _c_ __d__ ~~e~~ `f` ``g`` snake_case 2*3"
+  },
+  "expect": {
+    "ok": {
+      "text": "\\*a\\* \\*\\*b\\*\\* \\_c\\_ \\_\\_d\\_\\_ \\~\\~e\\~\\~ \\`f\\` \\`\\`g\\`\\` snake\\_case 2\\*3",
+      "doc": "/** \\*a\\* \\*\\*b\\*\\* \\_c\\_ \\_\\_d\\_\\_ \\~\\~e\\~\\~ \\`f\\` \\`\\`g\\`\\` snake\\_case 2\\*3 */\n"
+    }
+  }
+}

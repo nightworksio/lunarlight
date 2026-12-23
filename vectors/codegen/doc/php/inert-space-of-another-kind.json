@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/php/inert-space-of-another-kind",
+  "input": {
+    "language": "php",
+    "inert": "\u00a0# a\n\u3000    b\u3000\n\u2003- c"
+  },
+  "expect": {
+    "ok": {
+      "text": "\u00a0# a\n\u3000    b\u3000\n\u2003- c",
+      "doc": "/**\n * \\u{a0}# a\n * \\u{3000}    b\\u{3000}\n * \\u{2003}- c\n */\n"
+    }
+  }
+}

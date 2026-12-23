@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/php/span-backtick-at-the-start",
+  "input": {
+    "language": "php",
+    "span": "`a"
+  },
+  "expect": {
+    "ok": {
+      "text": "`` `a ``",
+      "doc": "/** `` `a `` */\n"
+    }
+  }
+}

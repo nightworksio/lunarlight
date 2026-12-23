@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/php/inert-beyond-ascii",
+  "input": {
+    "language": "php",
+    "inert": "gr\u00f6\u00dfer \u2014 \u65e5\u672c\u8a9e \ud83c\udf89"
+  },
+  "expect": {
+    "ok": {
+      "text": "gr\u00f6\u00dfer \u2014 \u65e5\u672c\u8a9e \ud83c\udf89",
+      "doc": "/** gr\u00f6\u00dfer \u2014 \u65e5\u672c\u8a9e \ud83c\udf89 */\n"
+    }
+  }
+}

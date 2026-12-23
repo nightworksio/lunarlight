@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/php/inert-heading",
+  "input": {
+    "language": "php",
+    "inert": "# a\n## b\n   ### c\n#d\na # b\nTitle\n===\nTitle\n---"
+  },
+  "expect": {
+    "ok": {
+      "text": "\\# a\n\\## b\n\\### c\n\\#d\na # b\nTitle\n\\===\nTitle\n\\---",
+      "doc": "/**\n * \\# a\n * \\## b\n * \\### c\n * \\#d\n * a # b\n * Title\n * \\===\n * Title\n * \\---\n */\n"
+    }
+  }
+}

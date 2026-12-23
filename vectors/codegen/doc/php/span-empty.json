@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/php/span-empty",
+  "input": {
+    "language": "php",
+    "span": ""
+  },
+  "expect": {
+    "ok": {
+      "text": "` `",
+      "doc": "/** ` ` */\n"
+    }
+  }
+}

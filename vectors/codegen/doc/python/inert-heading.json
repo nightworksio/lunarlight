@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/python/inert-heading",
+  "input": {
+    "language": "python",
+    "inert": "# a\n## b\n   ### c\n#d\na # b\nTitle\n===\nTitle\n---"
+  },
+  "expect": {
+    "ok": {
+      "text": "\\# a\n\\## b\n\\### c\n\\#d\na # b\nTitle\n\\===\nTitle\n\\---",
+      "doc": "\"\"\"\\\\# a\n\\\\## b\n\\\\### c\n\\\\#d\na # b\nTitle\n\\\\===\nTitle\n\\\\---\n\"\"\"\n"
+    }
+  }
+}

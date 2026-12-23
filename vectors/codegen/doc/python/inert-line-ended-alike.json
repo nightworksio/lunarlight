@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/python/inert-line-ended-alike",
+  "input": {
+    "language": "python",
+    "inert": "a\u2028# b\u2029@var c\u0085>>> d\u2028    e\u000b- f\f= g"
+  },
+  "expect": {
+    "ok": {
+      "text": "a\u2028# b\u2029\\@var c\u0085&gt;&gt;&gt; d\u2028    e\u000b- f\f= g",
+      "doc": "\"\"\"a\\u2028# b\\u2029\\\\@var c\\x85&gt;&gt;&gt; d\\u2028    e\\x0b- f\\x0c= g\"\"\"\n"
+    }
+  }
+}

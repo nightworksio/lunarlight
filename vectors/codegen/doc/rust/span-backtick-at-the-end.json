@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "doc/rust/span-backtick-at-the-end",
+  "input": {
+    "language": "rust",
+    "span": "a`"
+  },
+  "expect": {
+    "ok": {
+      "text": "`` a` ``",
+      "doc": "/// `` a` ``\n"
+    }
+  }
+}

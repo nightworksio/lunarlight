@@ -1,0 +1,27 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/block-tildes-with-a-mark-in-their-info",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Pet\": {\"type\": \"string\", \"description\": \"~~~a`\\n```\\n~~~\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod pet;\n\npub use self::pet::Pet;\n"
+        },
+        {
+          "path": "pet.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n/// \\~\\~\\~a\\`\n/// \\`\\`\\`\n/// \\~\\~\\~\npub type Pet = ::std::string::String;\n"
+        }
+      ]
+    }
+  }
+}

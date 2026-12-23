@@ -1,0 +1,27 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/block-fence-of-tildes",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Pet\": {\"type\": \"string\", \"description\": \"~~~\\nstd::process::exit(1);\\n~~~\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod pet;\n\npub use self::pet::Pet;\n"
+        },
+        {
+          "path": "pet.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n/// \\~\\~\\~\n/// std::process::exit(1);\n/// \\~\\~\\~\npub type Pet = ::std::string::String;\n"
+        }
+      ]
+    }
+  }
+}
