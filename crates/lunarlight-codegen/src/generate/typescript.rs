@@ -14,6 +14,7 @@ use super::plan::{Body, Fields, Item, Plan, Planned, Remaining};
 use super::{File, HEADER};
 use crate::language::Language;
 use crate::literal::Style;
+use crate::property::property;
 use crate::writer::Writer;
 
 /// The files of `plan`: one for each type, and `index.ts`.
@@ -298,19 +299,9 @@ fn constant(value: &Constant) -> String {
     }
 }
 
-/// A property's name: as it is where it is an identifier, and otherwise as
-/// a string literal.
+/// A property's name, quoted as Prettier writes one where it is.
 fn key(name: &str) -> String {
-    let mut characters = name.chars();
-    let identifier = characters
-        .next()
-        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_' || first == '$')
-        && characters.all(|next| next.is_ascii_alphanumeric() || next == '_' || next == '$');
-    if identifier {
-        name.to_owned()
-    } else {
-        literal(name)
-    }
+    property(name, Style::default())
 }
 
 /// `text` as a TypeScript string literal, in double quotes as Prettier

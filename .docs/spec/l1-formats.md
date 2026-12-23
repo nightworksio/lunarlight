@@ -413,6 +413,20 @@ in [L1 values](l1.md).
   ends nothing early: no `*/`, no PHP `?>`, no line separator, and no
   coding declaration on Python's first two lines. It uses `shown`, in the
   layer below. The TypeScript package answers `vectors/codegen/`.
+- `property` writes a property's name as TypeScript and JavaScript read
+  one in an object, an interface, a type or a class. A name of ASCII
+  letters, digits, `_` and `$` that no digit starts is bare, a word the
+  language keeps among them, since a property is named by any
+  `IdentifierName`. Any other is a string literal in the style asked for.
+- A name beyond ASCII is quoted, since the letters a compiler reads bare
+  change with its version of Unicode. A name of digits is quoted too: bare
+  it is a number, which names the property its value is spelled as, so
+  `1.0` would name `1`.
+- `__proto__`, `constructor` and `prototype` are computed names,
+  `["__proto__"]`. In an object literal `__proto__: v` sets the prototype
+  whether or not the name is quoted (ECMAScript, Annex B.3.1), and in a
+  class `constructor` is the constructor either way. The generator names
+  the members of an interface through `property`.
 - `inert` writes a text from anywhere for a doc comment, so that what reads
   one besides the language takes it for plain text. A line loses the spaces
   and tabs around it. `` \ ` * _ [ ] | ~ @ `` are each written after a
@@ -556,7 +570,8 @@ in [L1 values](l1.md).
   its case (`Language::Rust->identifier()`, `Casing::Snake->of()`,
   `Casing::words()`), a `Style` and an `Indent`, a `Writer` whose calls
   each answer the writer itself, so they chain, with `Writer::inert()` and
-  `Writer::span()` for what a doc comment is handed, and a `Generator` of a
+  `Writer::span()` for what a doc comment is handed and
+  `Writer::property()` for a property's name, and a `Generator` of a
   `Language` whose `files()` and `kept()` take the schema's documents and
   read them through `schema` inside the extension. `kept()` hands each
   `File` to a callable grammar, and a file it does not read back is an

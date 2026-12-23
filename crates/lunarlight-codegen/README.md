@@ -31,6 +31,9 @@ They are written once here, for `Language::Rust`,
   ASCII that a name would leave out.
 - `Language::literal`: a string literal that reads back as exactly its
   text, in a `Style` where the language leaves a choice.
+- `property`: a property's name as TypeScript writes one, bare where
+  that is the same name and quoted where it is not, and `__proto__`
+  where it is a name and nothing else.
 - `Writer`: lines indented by an `Indent`, with doc comments and
   comments in the form of each language, which nothing in their text
   can end early.
