@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import { textsOf } from '../../tools/texts.ts';
-import { ESCAPED, NAMED, START } from '../src/doc.ts';
+import { blockless, ESCAPED, NAMED, START } from '../src/doc.ts';
 import { HalfCharacter, inert, type Language, span, Writer } from '../src/index.ts';
 
 /** `text` as `language` writes it in a doc comment. */
@@ -295,4 +295,54 @@ test('no line of an inert text opens a block of code', () => {
             .some((line) => opening.test(line)),
     );
     expect(opened).toEqual([]);
+});
+
+/**
+ * What Markdown opens a block of code with: three of a fence's marks in a row, a tab, or four
+ * spaces in a row.
+ */
+const BLOCKED = /```|~~~|\t| {4}/u;
+
+test("three of a fence's marks in a row are each written after a backslash", () => {
+    expect(blockless('```')).toBe('\\`\\`\\`');
+    expect(blockless('~~~')).toBe('\\~\\~\\~');
+    expect(blockless('`````')).toBe('\\`\\`\\`\\`\\`');
+    expect(blockless('a```rust b~~~~c')).toBe('a\\`\\`\\`rust b\\~\\~\\~\\~c');
+    // Fewer are a span of code or text struck out, and stay.
+    expect(blockless('`a` ``b`` ~~c~~')).toBe('`a` ``b`` ~~c~~');
+    // Three that are not one mark in a row open nothing.
+    expect(blockless('``~ `~` ~~`')).toBe('``~ `~` ~~`');
+    // No other character is counted, however many stand in a row.
+    expect(blockless('aaaa **** ---- >>>> \n\n\n\n')).toBe('aaaa **** ---- >>>> \n\n\n\n');
+});
+
+test('no line is left indented as a block of code', () => {
+    expect(blockless('a\tb')).toBe('a b');
+    expect(blockless('\ta')).toBe(' a');
+    expect(blockless('   a')).toBe('   a');
+    expect(blockless('    a')).toBe('   a');
+    expect(blockless('         a')).toBe('   a');
+    expect(blockless('a    b  c')).toBe('a   b  c');
+    // A tab reaches the column four spaces do, alone or among them.
+    expect(blockless('  \t a')).toBe('   a');
+    expect(blockless('\t\t\t\ta')).toBe('   a');
+    expect(blockless('-\t\ta')).toBe('-  a');
+    // Each line is cut for itself, and its end stays.
+    expect(blockless('    a\r\n     b\r\tc\n')).toBe('   a\r\n   b\r c\n');
+    expect(blockless('')).toBe('');
+});
+
+test('nothing of a text made blockless opens a block of code', () => {
+    const all = textsOf([' ', '\t', '\n', '`', '~', 'a'], 6);
+    expect(all).toHaveLength(55_987);
+    // A text that opens none is written as it is, and so is what was written of one that does.
+    const wrong = all.filter((text) => {
+        const written = blockless(text);
+        return (
+            BLOCKED.test(written) ||
+            (written === text) === BLOCKED.test(text) ||
+            blockless(written) !== written
+        );
+    });
+    expect(wrong).toEqual([]);
 });

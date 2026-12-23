@@ -34,7 +34,7 @@ import { lower } from '@nightworksio/lunarlight-bytes';
 import type { Constant, Model, Shape, Struct, Type } from '@nightworksio/lunarlight-schema';
 
 import { type Casing, cased } from '../casing.ts';
-import { inert } from '../doc.ts';
+import { blockless, inert } from '../doc.ts';
 import type { Language } from '../escape.ts';
 import { type Place, spelled } from '../reserved.ts';
 import { Roll } from '../scope.ts';
@@ -52,6 +52,8 @@ export interface Asked {
     readonly open: boolean;
     /** As phpstan's types of the arrays `json_decode` gives. */
     readonly shapes: boolean;
+    /** Each description as the Markdown its schema has, and not as plain text. */
+    readonly live: boolean;
 }
 
 /** A type to write: its name, the stem of the file it is written to, its doc and what it is. */
@@ -162,12 +164,15 @@ export class Plan {
      * `asked`.
      */
     static of(model: Model, language: Language, root: string, asked: Asked): Plan {
-        const planner = new Planner(language, asked.shapes);
+        const planner = new Planner(language, asked.shapes, asked.live);
         const defined = model
             .definitions()
             .map(
                 (definition) =>
-                    [definition, planner.named(definition.name, said(definition.doc))] as const,
+                    [
+                        definition,
+                        planner.named(definition.name, planner.said(definition.doc)),
+                    ] as const,
             );
         // A document of `$defs` alone says nothing of its own value, and is its named types.
         const entry = model.entry();
@@ -308,12 +313,30 @@ class Planner {
     readonly collisions: Collision[] = [];
     /** Whether a name is one of phpstan's types and not a class. */
     readonly #shapes: boolean;
+    /** Whether a description is the Markdown its schema has. */
+    readonly #live: boolean;
     readonly #names = new Map<string, string>();
     readonly #named = new Map<string, Taken>();
 
-    constructor(language: Language, shapes: boolean) {
+    constructor(language: Language, shapes: boolean, live: boolean) {
         this.language = language;
         this.#shapes = shapes;
+        this.#live = live;
+    }
+
+    /**
+     * A description as it is handed to the writer of a doc comment, which keeps the comment whole
+     * whatever this hands it: plain text to whatever reads one, or the Markdown its schema has, in
+     * Rust with no block of code, since rustdoc runs one as a test, whoever wrote it.
+     */
+    said(doc: string | undefined): string | undefined {
+        if (doc === undefined) {
+            return undefined;
+        }
+        if (!this.#live) {
+            return inert(doc);
+        }
+        return this.language === 'rust' ? blockless(doc) : doc;
     }
 
     /**
@@ -428,7 +451,7 @@ class Planner {
                 const called = new Members(this.language, 'type');
                 const variants: Choice[] = [];
                 for (const variant of shape.variants) {
-                    const taken = this.take(`${name} ${variant.value}`, said(variant.doc));
+                    const taken = this.take(`${name} ${variant.value}`, this.said(variant.doc));
                     // The field the tag is is named first, so that a field is named alike in
                     // every language, Rust's enum holding the tag all the same.
                     const members = this.members();
@@ -490,7 +513,7 @@ class Planner {
                 name,
                 type: this.planned(field.type, `${base} ${field.name}`),
                 required: field.required,
-                doc: said(field.doc),
+                doc: this.said(field.doc),
             };
         });
         return { fields: written, rest: this.remaining(fields, members, base) };
@@ -682,11 +705,6 @@ export interface Name {
     readonly name: string;
     /** The name that was wanted and the text that has it, where it was taken. */
     readonly wanted: readonly [string, string] | undefined;
-}
-
-/** A description as a doc comment holds it: plain text to whatever reads one. */
-function said(doc: string | undefined): string | undefined {
-    return doc === undefined ? undefined : inert(doc);
 }
 
 /** The place a field's name stands in. */

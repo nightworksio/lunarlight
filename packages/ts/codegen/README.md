@@ -81,6 +81,11 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
 - With `{ shapes: true }` PHP is one file, `Shapes.php`, whose interface
   carries a `@phpstan-type` for each type, as the array `json_decode` makes of
   its JSON, for a client that builds no object.
+- A description is written through `inert`. With `{ liveMarkdown: true }` it
+  is written as its schema has it, for a schema the caller vouches for: a
+  line from `@` is a tag, and a block of code is one again, but in Rust:
+  there a fence's marks are written as text and no line stays indented,
+  so `cargo test` runs none.
 
 ```ts
 import { Schema } from '@nightworksio/lunarlight-schema';

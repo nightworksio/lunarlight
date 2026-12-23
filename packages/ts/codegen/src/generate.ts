@@ -56,6 +56,21 @@ export interface Options {
      * languages write what they do without it.
      */
     readonly shapes?: boolean;
+    /**
+     * Whether each description is written as its schema has it, for a caller who vouches for the
+     * schema: its Markdown is read as Markdown, and is not written through `inert`. What that gives
+     * up is what `inert` holds off, but for a test of the crate the types are in. A fenced block of
+     * a description, and one indented by four spaces, is a block of code, but in Rust: rustdoc runs
+     * one as a test, so there the marks of a fence are written as text and the indentation is cut
+     * short, and `cargo test` finds none. In Python a line after `>>>` is one `doctest` runs; a
+     * line that starts with `@` is a tag to PHPDoc, JSDoc and TSDoc; a link is shown as a link, and
+     * HTML as HTML. So a schema from anywhere is never written so.
+     *
+     * The comment itself stays the generator's: a `*\/`, a `"""`, a character that ends a line, a
+     * control character and one that changes the direction of text are written as the writer's `doc`
+     * writes them, and no description ends its comment or hides what follows it.
+     */
+    readonly liveMarkdown?: boolean;
 }
 
 /** A file that a language's grammar did not read back, and what it said of it. */
@@ -90,6 +105,7 @@ export class Generator {
     readonly #numbered: boolean;
     readonly #open: boolean;
     readonly #shapes: boolean;
+    readonly #live: boolean;
 
     constructor(language: Language, options: Options = {}) {
         this.language = language;
@@ -97,6 +113,7 @@ export class Generator {
         this.#numbered = options.numbered ?? false;
         this.#open = options.open ?? false;
         this.#shapes = language === 'php' && (options.shapes ?? false);
+        this.#live = options.liveMarkdown ?? false;
         const segments = (options.namespace ?? '')
             .split('\\')
             .flatMap((segment) => identifier('php', segment, 'pascal', 'type') ?? []);
@@ -109,7 +126,7 @@ export class Generator {
      * @throws Collided where the language writes two names of the model alike, with every such two
      */
     files(model: Model): File[] {
-        const asked = { open: this.#open, shapes: this.#shapes };
+        const asked = { open: this.#open, shapes: this.#shapes, live: this.#live };
         const plan = Plan.of(model, this.language, this.#root, asked);
         if (!this.#numbered && plan.collisions.length > 0) {
             throw new Collided(plan.collisions);

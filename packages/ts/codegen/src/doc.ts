@@ -127,3 +127,26 @@ export function span(text: string): string {
     const pad = !/^ *$/.test(code) && /^[` ]|[` ]$/.test(code) ? ' ' : '';
     return fence + pad + code + pad + fence;
 }
+
+/**
+ * `text`, Markdown that is kept, written so that it holds no block of code, for the doc comment of
+ * a language whose tools run one.
+ *
+ * Rustdoc compiles and runs every block of code it reads as Rust, as a test of the crate the
+ * comment is in, and it reads one as Rust unless the block names another language. Markdown opens
+ * a block in two ways: with a fence, three or more `` ` `` or `~` in a row, and with a line
+ * indented by four columns, which a tab reaches too. Either can stand in a quote or in an item of
+ * a list, and a text that follows Markdown's rules less closely than rustdoc's reader does cannot
+ * say where each starts and ends. So none is left to find: each `` ` `` and `~` of three or more in
+ * a row is written after a backslash, a tab as a space, and four spaces or more in a row as three.
+ *
+ * What a block held is read as the text around it, and everything else of the Markdown stays.
+ *
+ * @internal
+ */
+export function blockless(text: string): string {
+    return text
+        .replaceAll('\t', ' ')
+        .replaceAll(/ {4,}/gu, '   ')
+        .replaceAll(/`{3,}|~{3,}/gu, (run) => run.replaceAll(/[`~]/gu, String.raw`\$&`));
+}

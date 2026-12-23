@@ -116,6 +116,7 @@ export function answer(input: Fields): unknown {
                     'collisions',
                     'open',
                     'shapes',
+                    'live_markdown',
                 ]),
             );
         default:
@@ -144,6 +145,7 @@ function told({ collisions, ...input }: Fields): unknown {
 /** The files a generator writes for the schema `input` names. */
 function generated(input: Fields): unknown[] {
     const { language: spoken, documents, entry, root, namespace, numbered, open, shapes } = input;
+    const live = input['live_markdown'];
     const given = list(documents).map((pair): readonly [string, string] => {
         const [name, said] = list(pair);
         return [text(name), text(said)];
@@ -156,6 +158,7 @@ function generated(input: Fields): unknown[] {
         ...(numbered === undefined ? {} : { numbered: numbered === true }),
         ...(open === undefined ? {} : { open: open === true }),
         ...(shapes === undefined ? {} : { shapes: shapes === true }),
+        ...(live === undefined ? {} : { liveMarkdown: live === true }),
     });
     return generator.files(model).map((file) => ({ path: file.path, text: file.text }));
 }

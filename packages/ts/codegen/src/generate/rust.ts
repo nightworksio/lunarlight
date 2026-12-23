@@ -6,7 +6,8 @@
 // from the root of its crate, so that no type of the model hides the one meant. A field that holds
 // the struct it is in by value, itself or through others, is boxed; an alias that names itself is a
 // struct of one field, read as that field. A description is written as plain text, so that
-// rustdoc runs no example in it as a test, and links nothing in it.
+// rustdoc runs no example in it as a test, and links nothing in it. Where its Markdown is kept
+// instead, it is handed over with no block of code in it.
 
 import { byBytes } from '@nightworksio/lunarlight-bytes';
 
