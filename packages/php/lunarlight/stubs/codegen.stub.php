@@ -505,4 +505,163 @@ namespace Lunarlight\Codegen {
         {
         }
     }
+    /**
+     * The names of one scope of generated code, the constants of a class or the fields of a struct:
+     * no two of them are one name. A name that is taken is numbered ({@see Scope::numbered()}) or
+     * refused with why ({@see Scope::reported()}), as each call asks. The first is handed a name its
+     * caller cased, and the second a text that it cases itself.
+     *
+     * A name is ASCII letters, digits and `_`, as no two languages take the same names beyond them.
+     * Two names differ as the language tells them apart in the place: by every byte, but in PHP's
+     * types and functions. A scope does not nest: the names an inner one must stay clear of are
+     * handed to {@see Scope::keeping()}.
+     */
+    final class Scope
+    {
+        /** How many names a scope holds where nothing else is asked for. */
+        public const int NAMES = 1024;
+
+        /** How many bytes a name is at most where nothing else is asked for. */
+        public const int LENGTH = 255;
+
+        /** The language its names are of. */
+        public readonly Language $language;
+
+        /** The place its names stand in. */
+        public readonly Place $place;
+
+        /** Whether two names that differ in the case of ASCII alone are one. */
+        public readonly bool $folds;
+
+        /** A scope of the names of `place` in `language`. */
+        public function __construct(Language $language, Place $place)
+        {
+        }
+
+        /**
+         * A scope in which two names that differ in the case of ASCII alone are one, also where the
+         * language tells them apart: for PHP's methods, and for names that files are named after, on a
+         * disk that folds case.
+         */
+        public static function folded(Language $language, Place $place): self
+        {
+        }
+
+        /**
+         * This scope, with `names` kept for the caller beside the words the language keeps: what the
+         * generated code names for itself, or the names of a scope around this one. One is numbered
+         * with `_` after it, and reported as reserved.
+         *
+         * @param list<string> $names
+         */
+        public function keeping(array $names): self
+        {
+        }
+
+        /**
+         * This scope, holding `names` names and a name of `length` bytes at most.
+         *
+         * @throws ValueError where a bound is below zero
+         */
+        public function bounded(int $names, int $length): self
+        {
+        }
+
+        /**
+         * Takes the name that `name` gives, which `source` is cased as in `casing`: written with `_`
+         * before a digit it starts with and clear of the words that are kept, as
+         * {@see Language::identifier()} writes one, and with the first number from 2 that frees it
+         * where it is taken, a word after it as `casing` joins one (`user_id_2`, `userId2`).
+         *
+         * @throws Unnamed of kind `empty`, `malformed`, `full` or `long`, and nothing is taken then
+         */
+        public function numbered(
+            #[SensitiveParameter]
+            string $name,
+            Casing $casing,
+            #[SensitiveParameter]
+            string $source,
+        ): Named {
+        }
+
+        /**
+         * Takes the name that `text` is in `casing`, for `source`, as it is: nothing is numbered and
+         * nothing respelled. The text is cased here, so `a.b` and `a_b` are one name in snake case, and
+         * the second is refused with the first's source beside its own.
+         *
+         * @throws Unnamed of the first kind that holds: `malformed` with the character it `held`, for
+         *                 a text that holds a letter, a number or a combining mark beyond ASCII,
+         *                 then `empty`, `malformed`, `long`, `reserved`, `taken` or `full`. Nothing
+         *                 is taken then: the scope is as it was
+         */
+        public function reported(
+            #[SensitiveParameter]
+            string $text,
+            Casing $casing,
+            #[SensitiveParameter]
+            string $source,
+        ): Named {
+        }
+    }
+
+    /** A name a {@see Scope} took, and what it yielded to where it was numbered. */
+    final class Named
+    {
+        /** The name that was taken. */
+        public readonly string $name;
+
+        /** The name it would have had, where another source had it, and null where it has no number. */
+        public readonly ?string $wanted;
+
+        /** The source that has the name this one wanted. */
+        public readonly ?string $first;
+
+        private function __construct()
+        {
+        }
+    }
+
+    /**
+     * A source a {@see Scope} gives no name, and why, by its kind: `empty` (the text gives a name of
+     * nothing), `taken` (another source has the name), `reserved` (a word the language or the caller
+     * keeps), `malformed` (no name in every language, or a text that holds a character beyond ASCII
+     * a name would leave out), `long` or `full` (over a bound of the scope).
+     */
+    final class Unnamed extends RuntimeException implements Explain
+    {
+        /** The name that is not taken, as it was handed over or would be written, where there is one. */
+        public readonly ?string $name;
+
+        /** The source that is given no name. */
+        public readonly string $source;
+
+        /** The source that has the name, where the name is taken. */
+        public readonly ?string $first;
+
+        /** The bound the name or the scope is over, where it is over one. */
+        public readonly ?int $most;
+
+        /**
+         * The first character of a reported text that a name would leave out, where that is why it
+         * is malformed: a letter, a number or a combining mark beyond ASCII.
+         */
+        public readonly ?string $held;
+
+        private function __construct()
+        {
+        }
+
+        /** Its kind, the same in every language. */
+        public function kind(): string
+        {
+        }
+
+        /**
+         * This refusal, explained as the problem `code`: what happened, what it means and what to do,
+         * with its message as the detail.
+         */
+        public function explain(Code $code): Problem
+        {
+        }
+    }
 }

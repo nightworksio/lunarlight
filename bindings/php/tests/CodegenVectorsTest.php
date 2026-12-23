@@ -13,7 +13,9 @@ use Lunarlight\Codegen\Indent;
 use Lunarlight\Codegen\Language;
 use Lunarlight\Codegen\Place;
 use Lunarlight\Codegen\Quote;
+use Lunarlight\Codegen\Scope;
 use Lunarlight\Codegen\Style;
+use Lunarlight\Codegen\Unnamed;
 use Lunarlight\Codegen\Writer;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\VectorsTestCase;
@@ -53,6 +55,7 @@ final class CodegenVectorsTest extends VectorsTestCase
             str_starts_with($case, 'unreserved/') => self::unreserved($input),
             str_starts_with($case, 'identifier/') => self::identifier($input),
             str_starts_with($case, 'literal/') => self::literal($input),
+            str_starts_with($case, 'scope/') => self::scoped($input),
             str_starts_with($case, 'writer/') => self::written($input),
             default => throw new RuntimeException("no kind of case {$case}"),
         }];
@@ -118,6 +121,52 @@ final class CodegenVectorsTest extends VectorsTestCase
         $style = new Style()->prefer(Quote::from($quote ?? 'double'))->ascii($ascii ?? false);
 
         return ['literal' => $language->literal($text, $style)];
+    }
+
+    /**
+     * What a scope answers each of its steps: the name it takes, or why it takes none.
+     *
+     * @return array{answers: list<array<string, array<string, mixed>>>}
+     */
+    private static function scoped(Input $input): array
+    {
+        $language = self::language($input);
+        $place = self::place($input);
+        $scope = $input->any('folded') === true ? Scope::folded($language, $place) : new Scope($language, $place);
+        if ($input->has('keeping')) {
+            $scope = $scope->keeping($input->texts('keeping'));
+        }
+        $scope = $scope->bounded(
+            $input->has('names') ? $input->number('names') : Scope::NAMES,
+            $input->has('length') ? $input->number('length') : Scope::LENGTH,
+        );
+        $answers = [];
+        foreach ($input->objects('steps') as $step) {
+            try {
+                $numbered = $step->has('numbered');
+                $asked = $step->object($numbered ? 'numbered' : 'reported');
+                $casing = Casing::from($asked->text('casing'));
+                $named = $numbered
+                    ? $scope->numbered($asked->text('name'), $casing, $asked->text('source'))
+                    : $scope->reported($asked->text('text'), $casing, $asked->text('source'));
+                $answers[] = ['named' => [
+                    'name' => $named->name,
+                    'wanted' => $named->wanted,
+                    'first' => $named->first,
+                ]];
+            } catch (Unnamed $unnamed) {
+                $answers[] = ['unnamed' => [
+                    'kind' => $unnamed->kind(),
+                    'name' => $unnamed->name,
+                    'source' => $unnamed->source,
+                    'first' => $unnamed->first,
+                    'most' => $unnamed->most,
+                    'held' => $unnamed->held,
+                ]];
+            }
+        }
+
+        return ['answers' => $answers];
     }
 
     /** @return array{text: string} */

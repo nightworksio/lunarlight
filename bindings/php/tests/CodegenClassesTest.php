@@ -15,9 +15,12 @@ use Lunarlight\Codegen\File;
 use Lunarlight\Codegen\Generator;
 use Lunarlight\Codegen\Indent;
 use Lunarlight\Codegen\Language;
+use Lunarlight\Codegen\Named;
 use Lunarlight\Codegen\Place;
 use Lunarlight\Codegen\Quote;
+use Lunarlight\Codegen\Scope;
 use Lunarlight\Codegen\Style;
+use Lunarlight\Codegen\Unnamed;
 use Lunarlight\Codegen\Unread;
 use Lunarlight\Codegen\Writer;
 use Lunarlight\Problem\Code;
@@ -34,7 +37,8 @@ use ValueError;
 
 /**
  * The classes of `Lunarlight\Codegen\`, for what the vectors do not ask: the crate's tables, a
- * writer's calls chained and its depth, an indent and a style made and changed, a generator's
+ * writer's calls chained and its depth, an indent and a style made and changed, a scope changed
+ * and what it refuses a name with, a generator's
  * documents and grammar, what a file not read back holds and explains, what is refused before the
  * crate is asked, and that only the extension makes a file, an indent or a refusal.
  */
@@ -83,6 +87,304 @@ final class CodegenClassesTest extends TestCase
         }
         ksort($indents, SORT_STRING);
         self::assertSame($tables['INDENTS'], $indents);
+    }
+
+    public function testTheWordsEachLanguageKeepsAreTheCrates(): void
+    {
+        $kept = [];
+        foreach (Language::cases() as $language) {
+            $words = [];
+            foreach (Place::cases() as $place) {
+                $words[$place->value] = $language->reserved($place);
+            }
+            ksort($words, SORT_STRING);
+            $kept[$language->value] = $words;
+        }
+        ksort($kept, SORT_STRING);
+
+        self::assertSame(Tables::of('codegen')['RESERVED'], $kept);
+    }
+
+    public function testWhatAScopeHoldsAndWhereItFoldsCaseAreTheCrates(): void
+    {
+        $languages = self::sorted(array_map(static fn(Language $one): string => $one->value, Language::cases()));
+        $places = self::sorted(array_map(static fn(Place $one): string => $one->value, Place::cases()));
+        $folded = [];
+        foreach ($languages as $language) {
+            foreach ($places as $place) {
+                if (new Scope(Language::from($language), Place::from($place))->folds) {
+                    $folded[] = [$language, $place];
+                }
+                self::assertTrue(Scope::folded(Language::from($language), Place::from($place))->folds);
+            }
+        }
+
+        self::assertSame(
+            ['FOLDED' => $folded, 'LENGTH' => Scope::LENGTH, 'NAMES' => Scope::NAMES],
+            Tables::of('codegen')['SCOPE'],
+        );
+    }
+
+    public function testAScopeSaysWhatItIsOfAndShowsNoNameItHolds(): void
+    {
+        $scope = new Scope(Language::Php, Place::Member);
+        $scope->reported('pet name', Casing::Camel, 'pet name');
+
+        self::assertSame(
+            ['language' => Language::Php, 'place' => Place::Member, 'folds' => false],
+            get_object_vars($scope),
+        );
+        self::assertSame(
+            ['language' => Language::Rust, 'place' => Place::Type, 'folds' => true],
+            get_object_vars(Scope::folded(Language::Rust, Place::Type)),
+        );
+    }
+
+    public function testAScopeChangedIsANewOneThatHoldsTheNamesItHad(): void
+    {
+        $scope = new Scope(Language::Python, Place::Member);
+        $scope->reported('list', Casing::Snake, 'list');
+        $keeping = $scope->keeping(['dict']);
+        $bounded = $keeping->bounded(1, 5);
+
+        self::assertNotSame($scope, $keeping);
+        self::assertNotSame($keeping, $bounded);
+        // The first keeps nothing and has its own bounds, whatever was asked of the others.
+        self::assertSame('dict', $scope->numbered('dict', Casing::Snake, 'dict')->name);
+        self::assertSame('dict_', $keeping->numbered('dict', Casing::Snake, 'dict')->name);
+        self::assertSame('a_long_name', $keeping->numbered('a_long_name', Casing::Snake, 'a long name')->name);
+        // Each holds the name the first had when it was made.
+        self::assertSame('list_2', $keeping->numbered('list', Casing::Snake, 'List')->name);
+        $full = self::thrown(static fn(): Named => $bounded->numbered('other', Casing::Snake, 'other'));
+        self::assertInstanceOf(Unnamed::class, $full);
+        self::assertSame(['full', 1], [$full->kind(), $full->most]);
+    }
+
+    public function testANameNumberedSaysWhatItYieldedTo(): void
+    {
+        $scope = new Scope(Language::Rust, Place::Member);
+        $first = $scope->numbered('user_id', Casing::Snake, 'user-id');
+        $second = $scope->numbered('user_id', Casing::Snake, 'userId');
+
+        self::assertSame(['name' => 'user_id', 'wanted' => null, 'first' => null], get_object_vars($first));
+        self::assertSame(
+            ['name' => 'user_id_2', 'wanted' => 'user_id', 'first' => 'user-id'],
+            get_object_vars($second),
+        );
+    }
+
+    public function testATextReportedIsCasedAndAnswersItsName(): void
+    {
+        $scope = new Scope(Language::Rust, Place::Member);
+        $named = $scope->reported('user-id', Casing::Snake, 'user-id');
+
+        // A name that is reported yielded to none.
+        self::assertSame(['name' => 'user_id', 'wanted' => null, 'first' => null], get_object_vars($named));
+        self::assertSame('UserId', $scope->reported('user id', Casing::Pascal, 'user id')->name);
+    }
+
+    /** @return array<string, array{Language, Place, Casing, string}> */
+    public static function keyed(): array
+    {
+        return [
+            'a function of Rust' => [Language::Rust, Place::Function, Casing::Snake, 'a_b'],
+            'a variable of Rust' => [Language::Rust, Place::Variable, Casing::Snake, 'a_b'],
+            'a constant of PHP' => [Language::Php, Place::Member, Casing::ScreamingSnake, 'A_B'],
+        ];
+    }
+
+    #[DataProvider('keyed')]
+    public function testTwoSpellingsOfOneKeyClashWhereAKeyIsNamed(
+        Language $language,
+        Place $place,
+        Casing $casing,
+        string $name,
+    ): void {
+        $scope = new Scope($language, $place);
+        self::assertSame($name, $scope->reported('a.b', $casing, 'a.b')->name);
+        $refused = self::thrown(static fn(): Named => $scope->reported('a_b', $casing, 'a_b'));
+
+        self::assertInstanceOf(Unnamed::class, $refused);
+        self::assertSame(['taken', $name, 'a.b', 'a_b'], [
+            $refused->kind(),
+            $refused->name,
+            $refused->first,
+            $refused->source,
+        ]);
+    }
+
+    public function testACallThatIsRefusedLeavesTheScopeAsItWas(): void
+    {
+        $scope = new Scope(Language::Php, Place::Member)->bounded(2, 5);
+        $scope->reported('a.b', Casing::ScreamingSnake, 'a.b');
+        $kinds = [];
+        foreach (['...', '2.b', 'class', 'a.b.c.d', 'a_b'] as $text) {
+            $refused = self::thrown(static fn(): Named => $scope->reported($text, Casing::ScreamingSnake, $text));
+            self::assertInstanceOf(Unnamed::class, $refused);
+            $kinds[] = $refused->kind();
+        }
+
+        self::assertSame(['empty', 'malformed', 'reserved', 'long', 'taken'], $kinds);
+        // The first still has its name, and there is room for one more and no more.
+        $again = self::thrown(static fn(): Named => $scope->reported('A B', Casing::ScreamingSnake, 'again'));
+        self::assertInstanceOf(Unnamed::class, $again);
+        self::assertSame('a.b', $again->first);
+        self::assertSame('C_D', $scope->reported('c.d', Casing::ScreamingSnake, 'c.d')->name);
+        $full = self::thrown(static fn(): Named => $scope->reported('e', Casing::ScreamingSnake, 'e'));
+        self::assertInstanceOf(Unnamed::class, $full);
+        self::assertSame(['full', 2], [$full->kind(), $full->most]);
+    }
+
+    /** @return array<string, array{Closure(Scope): void, string, ?string, string, ?string, ?int, string}> */
+    public static function unnamed(): array
+    {
+        return [
+            'a name of nothing' => [
+                static function (Scope $scope): void {
+                    $scope->reported('--', Casing::Snake, '--');
+                },
+                'empty', null, '--', null, null, '`--` gives no name',
+            ],
+            'a name that is taken' => [
+                static function (Scope $scope): void {
+                    $scope->reported('TAKEN', Casing::Pascal, 'TAKEN');
+                },
+                'taken', 'Taken', 'TAKEN', 'taken', null, '`Taken` names both `taken` and `TAKEN`',
+            ],
+            'a word that is kept' => [
+                static function (Scope $scope): void {
+                    $scope->reported('Type', Casing::Snake, 'Type');
+                },
+                'reserved', 'type', 'Type', null, null, '`type`, which names `Type`, is a word that is kept',
+            ],
+            'what is no name' => [
+                static function (Scope $scope): void {
+                    $scope->numbered('a-b', Casing::Snake, 'a b');
+                },
+                'malformed', 'a-b', 'a b', null, null, '`a-b`, which names `a b`, is no name',
+            ],
+            'a name too long' => [
+                static function (Scope $scope): void {
+                    $scope->reported('abcdefghi', Casing::Snake, 'a b c');
+                },
+                'long', 'abcdefghi', 'a b c', null, 8, 'the name of `a b c` is longer than 8 bytes',
+            ],
+            'a name too many' => [
+                static function (Scope $scope): void {
+                    $scope->numbered('more', Casing::Snake, 'More');
+                },
+                'full', null, 'More', null, 1, '`More` is one name more than the 1 a scope holds',
+            ],
+        ];
+    }
+
+    /** @param Closure(Scope): void $call */
+    #[DataProvider('unnamed')]
+    public function testASourceGivenNoNameSaysWhyByItsKind(
+        Closure $call,
+        string $kind,
+        ?string $name,
+        string $source,
+        ?string $first,
+        ?int $most,
+        string $message,
+    ): void {
+        $scope = new Scope(Language::Rust, Place::Member)->bounded(1, 8);
+        $scope->reported('taken', Casing::Pascal, 'taken');
+        $refused = self::thrown(static function () use ($call, $scope): void {
+            $call($scope);
+        });
+
+        self::assertInstanceOf(Unnamed::class, $refused);
+        self::assertSame(RuntimeException::class, get_parent_class($refused));
+        self::assertSame($kind, $refused->kind());
+        self::assertSame($message, $refused->getMessage());
+        self::assertSame(
+            ['name' => $name, 'source' => $source, 'first' => $first, 'most' => $most],
+            array_intersect_key(get_object_vars($refused), ['name' => 0, 'source' => 0, 'first' => 0, 'most' => 0]),
+        );
+    }
+
+    public function testATextThatHoldsWhatANameWouldLoseIsRefusedWithTheFirstOfThem(): void
+    {
+        $scope = new Scope(Language::Rust, Place::Member);
+        $said = [];
+        $texts = [
+            "caf\u{e9}" => "\u{e9}",
+            "\u{438}\u{43c}\u{44f}" => "\u{438}",
+            "cafe\u{301}" => "\u{301}",
+            "a \u{661}" => "\u{661}",
+            "a\u{1d400}" => "\u{1d400}",
+            "a\u{2026}\u{431}\u{e9}" => "\u{431}",
+        ];
+        foreach ($texts as $text => $held) {
+            $refused = self::thrown(static fn(): Named => $scope->reported($text, Casing::Snake, 'said'));
+            self::assertInstanceOf(Unnamed::class, $refused);
+            self::assertSame(
+                ['malformed', $text, 'said', $held],
+                [$refused->kind(), $refused->name, $refused->source, $refused->held],
+            );
+            $said[] = $refused->getMessage();
+        }
+        self::assertSame(
+            "`caf\u{e9}`, which names `said`, holds `\u{e9}` (U+00E9), which no name can hold",
+            $said[0],
+        );
+        self::assertSame(
+            "`a\u{1d400}`, which names `said`, holds `\u{1d400}` (U+1D400), which no name can hold",
+            $said[4],
+        );
+
+        // What ends a word beyond ASCII ends one, and nothing was taken for a text refused.
+        self::assertSame('it_s_done', $scope->reported("It\u{2019}s done\u{2026}", Casing::Snake, 'a')->name);
+        self::assertSame('a_b', $scope->reported("a\u{a0}\u{2013} b", Casing::Snake, 'b')->name);
+        self::assertSame('caf', $scope->reported('caf', Casing::Snake, 'c')->name);
+
+        // Any other refusal names no character, a malformed one among them.
+        $numbered = self::thrown(static fn(): Named => $scope->numbered("caf\u{e9}", Casing::Snake, 'd'));
+        self::assertInstanceOf(Unnamed::class, $numbered);
+        self::assertSame(['malformed', null], [$numbered->kind(), $numbered->held]);
+        $taken = self::thrown(static fn(): Named => $scope->reported('caf', Casing::Snake, 'e'));
+        self::assertInstanceOf(Unnamed::class, $taken);
+        self::assertSame(['taken', null], [$taken->kind(), $taken->held]);
+    }
+
+    public function testASourceGivenNoNameExplainsItselfAsTheCrateDoes(): void
+    {
+        $code = Code::declare('ACME_E0023', 500, 'Not named', 'Rename it.', 'https://acme.example/errors');
+        $refused = self::thrown(
+            static fn(): Named => new Scope(Language::Php, Place::Type)->numbered('', Casing::Pascal, 'list'),
+        );
+        self::assertInstanceOf(Explain::class, $refused);
+        $problem = $refused->explain($code);
+
+        self::assertSame(
+            ['ACME_E0023', 'A text cannot be given a name.', $refused->getMessage()],
+            [$problem->code->code, $problem->what, $problem->detail()],
+        );
+    }
+
+    /** @return array<string, array{int, int, int}> */
+    public static function noBound(): array
+    {
+        return ['no names' => [-1, 255, -1], 'no length' => [1024, -1, -1], 'neither' => [-2, -3, -2]];
+    }
+
+    #[DataProvider('noBound')]
+    public function testABoundBelowZeroIsAValueError(int $names, int $length, int $named): void
+    {
+        $this->expectException(ValueError::class);
+        $this->expectExceptionMessage("a bound is a whole number from 0, not {$named}");
+        new Scope(Language::Rust, Place::Type)->bounded($names, $length);
+    }
+
+    public function testAScopeBoundedToNoNamesTakesNone(): void
+    {
+        $scope = new Scope(Language::Rust, Place::Type)->bounded(0, 0);
+        $refused = self::thrown(static fn(): Named => $scope->numbered('A', Casing::Pascal, 'a'));
+
+        self::assertInstanceOf(Unnamed::class, $refused);
+        self::assertSame(['full', 0], [$refused->kind(), $refused->most]);
     }
 
     public function testAGeneratorNamesWhatItIsAskedNothingOfAsTheCrateDoes(): void
@@ -470,6 +772,10 @@ final class CodegenClassesTest extends TestCase
                 ['' => self::OBJECT],
                 static fn(): string => 'no',
             )),
+            Named::class => new Scope(Language::Php, Place::Type)->numbered('Pet', Casing::Pascal, 'pet'),
+            Unnamed::class => self::thrown(
+                static fn(): Named => new Scope(Language::Php, Place::Type)->numbered('', Casing::Pascal, 'pet'),
+            ),
         ];
         $scope = self::class;
         foreach (array_keys($made) as $class) {
