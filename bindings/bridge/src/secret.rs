@@ -136,7 +136,7 @@ impl Secret {
     pub(crate) fn text(&self) -> Result<lunarlight_secret::Secret<String>, Failure> {
         let value = std::str::from_utf8(self.expose())
             .map_err(|_| Failure::new(Failure::REQUEST, "a secret held in a text is not UTF-8"))?;
-        let text = lunarlight_secret::Secret::named_if(self.name(), value);
+        let text: lunarlight_secret::Secret<String> = self.0.derived(value);
         Ok(match self.0.expires() {
             Some(expires) => text.with_expires(expires),
             None => text,
