@@ -1,4 +1,5 @@
-import { expired, inspectedAsRedacted, instant, redaction, same } from './secret.ts';
+import { Bound, Carried, type Misdirected, sameBound } from './bound.ts';
+import { expired, inspectedAsRedacted, instant, redaction, same, Secret } from './secret.ts';
 
 /**
  * A secret that is bytes rather than text, such as a key, with the name its configuration gives
@@ -10,11 +11,16 @@ import { expired, inspectedAsRedacted, instant, redaction, same } from './secret
  * out when they are exposed, so neither the caller that handed them over nor the one they are
  * exposed to can change what it holds. The bytes leave through {@link SecretBytes.expose} and
  * nothing else.
+ *
+ * Bound to hosts ({@link SecretBytes.boundTo}), it keeps them through every copy and through
+ * every value made from it, as a `Secret` does.
  */
 export class SecretBytes {
     readonly #value: Uint8Array<ArrayBuffer>;
     /** When it expires, in milliseconds since 1970, where it is issued for a time. */
     #expires: number | undefined;
+    /** The hosts it may be sent to, where it is bound to any. */
+    #bound: Bound | undefined;
     /**
      * The name the configuration gives it, where it has one. It is shown wherever the bytes would
      * be, so it is never a part of the secret itself.
@@ -42,15 +48,85 @@ export class SecretBytes {
     }
 
     /**
+     * The bytes `value`, made from the text secret `source`, such as the bytes its text writes in
+     * base64: a secret of the same name, bound to the hosts `source` is bound to.
+     */
+    static derivedFrom(source: Secret, value: Uint8Array): SecretBytes {
+        const made = new SecretBytes(value, source.name);
+        made.#bound = source.bound;
+        return made;
+    }
+
+    /**
      * The same secret, good until `at` and not from then on, as {@link Secret.withExpires} makes
      * one: when it expires is no secret, and the bytes are shown by its name alone.
      *
      * @throws {RangeError} where `at` is an Invalid Date, which is no instant
      */
     withExpires(at: Date): SecretBytes {
-        const held = new SecretBytes(this.#value, this.name);
+        const held = this.derived(this.#value);
         held.#expires = instant(at);
         return held;
+    }
+
+    /**
+     * The same secret, sent to `hosts` alone and over `https` alone, as {@link Secret.onlyTo}
+     * binds a text.
+     *
+     * @throws {BoundError} where an entry is not a host on its own, naming its place and never the
+     * entry
+     */
+    onlyTo(hosts: Iterable<string>): SecretBytes {
+        return this.boundTo(Bound.of(hosts));
+    }
+
+    /**
+     * The same secret, sent only where `bound` lets it go, and only where what it was bound to
+     * before lets it go too: a binding is narrowed, and nothing widens it or takes it off.
+     */
+    boundTo(bound: Bound): SecretBytes {
+        const held = this.derived(this.#value);
+        held.#expires = this.#expires;
+        held.#bound = this.#bound === undefined ? bound : this.#bound.narrowed(bound);
+        return held;
+    }
+
+    /** The hosts it may be sent to, where it is bound to any. A secret bound to none may be sent anywhere. */
+    get bound(): Bound | undefined {
+        return this.#bound;
+    }
+
+    /**
+     * A secret whose bytes are a copy of `value`, made from this one: it keeps this secret's name
+     * and the hosts it is bound to, and not when it expires.
+     */
+    derived(value: Uint8Array): SecretBytes {
+        const made = new SecretBytes(value, this.name);
+        made.#bound = this.#bound;
+        return made;
+    }
+
+    /**
+     * A text secret holding `value`, made from this one, such as the PEM block its bytes are
+     * written in: it keeps this secret's name and the hosts it is bound to.
+     */
+    derivedText(value: string): Secret {
+        const made = new Secret(value, this.name);
+        return this.#bound === undefined ? made : made.boundTo(this.#bound);
+    }
+
+    /** Its name and its hosts, without its bytes, or nothing where it is bound to no hosts. */
+    carried(): Carried | undefined {
+        return Carried.of(this.name, this.#bound);
+    }
+
+    /**
+     * Why it may not be sent to `host` over `https`, where `secure` says so, or over plain `http`,
+     * or nothing where it may, as {@link Secret.misdirected} answers for a text. It names the
+     * secret and the host, and never the bytes.
+     */
+    misdirected(host: string | undefined, secure: boolean): Misdirected | undefined {
+        return this.#bound?.judged(this.name, host, secure);
     }
 
     /** When it stops being good, where it is issued for a time. */
@@ -85,13 +161,14 @@ export class SecretBytes {
     }
 
     /**
-     * Whether `other` has the same name, the same expiry and the same bytes. Every byte is compared
+     * Whether `other` has the same name, the same expiry, the same hosts and the same bytes. Every byte is compared
      * whatever the first difference, so the time taken says nothing of where they differ.
      */
     sameAs(other: SecretBytes): boolean {
         return (
             this.name === other.name &&
             this.#expires === other.#expires &&
+            sameBound(this.#bound, other.#bound) &&
             same(this.#value, other.#value)
         );
     }
@@ -139,6 +216,11 @@ export abstract class HoldsSecret {
     /** The name of the secret it was read from, where it has one. */
     name(): string | undefined {
         return this.#secret.name;
+    }
+
+    /** The hosts the secret it was read from is bound to, where it is bound to any. */
+    bound(): Bound | undefined {
+        return this.#secret.bound;
     }
 
     /** How it is shown wherever its bytes would be: the redaction of the secret it was read from. */

@@ -49,10 +49,14 @@ await connect(url.expose()); // the one place the password is written out
 - A `SecretBytes` is a secret that is bytes, such as a key, shown as a
   `Secret` is. Its bytes are copied in when it is made and out by `expose()`,
   so nothing outside it changes what it holds.
+- A `SecretBytes` is bound to hosts as a `Secret` is, with the same
+  `onlyTo`, `boundTo`, `bound`, `derived`, `carried` and `misdirected`.
+  `derivedText` and `SecretBytes.derivedFrom` make a text from bytes and
+  bytes from a text, and keep the name and the hosts.
 - `HoldsSecret` is what a value made from secret bytes extends, as every key
   of `@nightworksio/lunarlight-crypto` does: it is shown as the secret it
   holds, and its bytes leave only through a method of its own whose name
-  starts with `expose`.
+  starts with `expose`. Its `bound()` is the hosts that secret is bound to.
 - `REDACTED` is the marker. One spelling for the whole of Lunarlight, so a scan
   for `REDACTED_PREFIX`, `[REDACTED`, finds every place a value was taken out.
   `redaction(name)` is what a secret of that name shows, for a redactor that
