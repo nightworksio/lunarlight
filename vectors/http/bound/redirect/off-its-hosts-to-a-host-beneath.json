@@ -1,0 +1,30 @@
+{
+  "component": "http",
+  "case": "bound/redirect/off-its-hosts-to-a-host-beneath",
+  "input": {
+    "url": "https://api.example/v1",
+    "to": "https://cdn.api.example/v1",
+    "value": "not-a-real-key",
+    "carried": [
+      {
+        "name": "API_KEY",
+        "hosts": [
+          "api.example"
+        ],
+        "plain": false,
+        "in": "bearer"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": {
+        "kind": "unlisted",
+        "secret": "API_KEY",
+        "host": "cdn.api.example"
+      },
+      "unsendable": null,
+      "printed": false
+    }
+  }
+}

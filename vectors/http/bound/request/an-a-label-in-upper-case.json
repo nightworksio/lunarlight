@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "bound/request/an-a-label-in-upper-case",
+  "input": {
+    "url": "https://XN--BCHER-KVA.example/v1",
+    "value": "not-a-real-key",
+    "carried": [
+      {
+        "name": "API_KEY",
+        "hosts": [
+          "xn--bcher-kva.example"
+        ],
+        "plain": false,
+        "in": "bearer"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": null,
+      "unsendable": null,
+      "printed": false
+    }
+  }
+}

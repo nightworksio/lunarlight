@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "bound/request/in-a-header-to-another-host",
+  "input": {
+    "url": "https://evil.example/v1",
+    "value": "not-a-real-key",
+    "carried": [
+      {
+        "name": "API_KEY",
+        "hosts": [
+          "api.example"
+        ],
+        "plain": false,
+        "in": "header"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": {
+        "kind": "unlisted",
+        "secret": "API_KEY",
+        "host": "evil.example"
+      },
+      "unsendable": "refused",
+      "printed": false
+    }
+  }
+}

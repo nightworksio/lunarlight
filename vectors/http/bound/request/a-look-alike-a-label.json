@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "bound/request/a-look-alike-a-label",
+  "input": {
+    "url": "https://xn--pi-6kc.example/v1",
+    "value": "not-a-real-key",
+    "carried": [
+      {
+        "name": "API_KEY",
+        "hosts": [
+          "api.example"
+        ],
+        "plain": false,
+        "in": "bearer"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": {
+        "kind": "unlisted",
+        "secret": "API_KEY",
+        "host": "xn--pi-6kc.example"
+      },
+      "unsendable": "refused",
+      "printed": false
+    }
+  }
+}

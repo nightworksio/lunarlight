@@ -1,0 +1,30 @@
+{
+  "component": "http",
+  "case": "bound/redirect/to-plain-http",
+  "input": {
+    "url": "https://api.example/v1",
+    "to": "http://api.example/v1",
+    "value": "not-a-real-key",
+    "carried": [
+      {
+        "name": "API_KEY",
+        "hosts": [
+          "api.example"
+        ],
+        "plain": false,
+        "in": "bearer"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": {
+        "kind": "plain",
+        "secret": "API_KEY",
+        "host": "api.example"
+      },
+      "unsendable": null,
+      "printed": false
+    }
+  }
+}

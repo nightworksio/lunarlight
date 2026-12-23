@@ -1,0 +1,26 @@
+{
+  "component": "http",
+  "case": "bound/request/one-of-several-hosts",
+  "input": {
+    "url": "https://eu.api.example/v1",
+    "value": "not-a-real-key",
+    "carried": [
+      {
+        "name": "API_KEY",
+        "hosts": [
+          "api.example",
+          "eu.api.example"
+        ],
+        "plain": false,
+        "in": "bearer"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": null,
+      "unsendable": null,
+      "printed": false
+    }
+  }
+}

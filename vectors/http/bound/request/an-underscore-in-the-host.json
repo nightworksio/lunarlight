@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "bound/request/an-underscore-in-the-host",
+  "input": {
+    "url": "https://a_b.example/v1",
+    "value": "not-a-real-key",
+    "carried": [
+      {
+        "name": "API_KEY",
+        "hosts": [
+          "api.example"
+        ],
+        "plain": false,
+        "in": "bearer"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": {
+        "kind": "hostless",
+        "secret": "API_KEY",
+        "host": null
+      },
+      "unsendable": "refused",
+      "printed": false
+    }
+  }
+}

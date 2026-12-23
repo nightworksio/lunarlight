@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "bound/request/in-a-body-to-its-host",
+  "input": {
+    "url": "https://api.example/v1",
+    "value": "not-a-real-key",
+    "carried": [
+      {
+        "name": "API_KEY",
+        "hosts": [
+          "api.example"
+        ],
+        "plain": false,
+        "in": "body"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": null,
+      "unsendable": null,
+      "printed": false
+    }
+  }
+}

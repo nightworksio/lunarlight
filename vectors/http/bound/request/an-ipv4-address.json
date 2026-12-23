@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "bound/request/an-ipv4-address",
+  "input": {
+    "url": "https://192.88.99.10/v1",
+    "value": "not-a-real-key",
+    "carried": [
+      {
+        "name": "API_KEY",
+        "hosts": [
+          "192.88.99.10"
+        ],
+        "plain": false,
+        "in": "bearer"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": null,
+      "unsendable": null,
+      "printed": false
+    }
+  }
+}

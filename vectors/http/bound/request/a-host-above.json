@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "bound/request/a-host-above",
+  "input": {
+    "url": "https://example/v1",
+    "value": "not-a-real-key",
+    "carried": [
+      {
+        "name": "API_KEY",
+        "hosts": [
+          "api.example"
+        ],
+        "plain": false,
+        "in": "bearer"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": {
+        "kind": "unlisted",
+        "secret": "API_KEY",
+        "host": "example"
+      },
+      "unsendable": "refused",
+      "printed": false
+    }
+  }
+}
