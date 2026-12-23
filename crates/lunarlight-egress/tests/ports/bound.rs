@@ -135,6 +135,27 @@ fn a_bound_secret_is_not_sent_to_another_host_and_nothing_leaves() {
     assert!(shown.contains("in the secret API_KEY"), "{shown}");
 }
 
+/// A name the secret may not go to is not looked up, on the first request
+/// or on a redirect.
+#[test]
+fn a_host_a_secret_may_not_go_to_is_not_looked_up() {
+    let client = Led::default();
+    let resolver = resolver();
+    let egress = Egress::new(&client, &resolver, Policy::STANDARD);
+    let request = get("https://evil.out-there/blob").bearer(&token(&["api.out-there"]));
+    let answer = answered(egress.send(request)).unwrap();
+    assert_eq!(misdirected(&answer).2, Some("evil.out-there"));
+    assert!(resolver.asked().is_empty(), "{:?}", resolver.asked());
+
+    let client = Led::through(&[CDN]);
+    let resolver = self::resolver();
+    let egress = Egress::new(&client, &resolver, following(3));
+    let request = get(API).bearer(&token(&["api.out-there"]));
+    let answer = answered(egress.send(request)).unwrap();
+    assert_eq!(misdirected(&answer).2, Some("cdn.out-there"));
+    assert_eq!(resolver.asked(), ["api.out-there"]);
+}
+
 #[test]
 fn a_bound_secret_is_not_sent_in_the_clear() {
     let client = Led::default();

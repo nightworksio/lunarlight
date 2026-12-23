@@ -97,20 +97,24 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
     /// time, at most the policy's, or none, and a client that keeps its
     /// connections keeps them for it.
     ///
-    /// A request the policy lets through is still not sent where it
-    /// carries a secret bound to other hosts than its URL's, or bound to
-    /// `https` and sent in the clear: it is asked of the URL as the policy
-    /// spelled it, by `Request::misdirected`, the rule every client asks
-    /// before it sends, so the two cannot answer differently.
+    /// A request that carries a secret bound to other hosts than its
+    /// URL's, or bound to `https` and sent in the clear, is refused before
+    /// anything is looked up, so a name a secret may not go to is not even
+    /// asked for. It is asked of the URL as the policy spells it, by
+    /// `Request::misdirected_to`, the rule every client asks before it
+    /// sends, so the two cannot answer differently. A URL that cannot be
+    /// read is refused as the policy refuses it, and nothing is looked up
+    /// for it either.
     async fn allowed(&self, request: Request) -> Result<Request, HttpError> {
         let url = request.url.clone();
+        let spelled = Destination::of(&url).map(|destination| destination.spelled(url.clone()));
+        if let Some(refusal) = spelled.ok().and_then(|to| request.misdirected_to(&to)) {
+            return Err(HttpError::misdirecting(&url, refusal));
+        }
         let began = self.resolver.now();
         let judged = self.in_time(self.judged(request)).await;
         let judged = judged.ok_or_else(|| connect::unopened(&url))?;
         let judged = judged.map_err(|why| HttpError::new(why.unanswered(), &url, why))?;
-        if let Some(refusal) = judged.misdirected() {
-            return Err(HttpError::misdirecting(&url, refusal));
-        }
         let whole = self.policy.connect.get();
         let connect = match judged.addresses {
             Some(_) => {
@@ -213,11 +217,9 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
             // off the hosts a secret of the request is bound to, and not
             // followed without the secret: the secret's owner said where
             // the request may go, and a service that sends it elsewhere is
-            // not one to follow quietly. Asked of the request as it was
-            // sent, before its headers are left behind for another origin.
-            if let Some(refusal) = request.misdirected_to(&next.url) {
-                return Err(HttpError::misdirecting(&next.url, refusal));
-            }
+            // not one to follow quietly. The request it leads to is held
+            // to what this one carried, so it is refused as any request
+            // is, before its name is looked up.
             request = self
                 .allowed(Request {
                     connect: asked,

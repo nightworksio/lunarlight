@@ -62,10 +62,11 @@
 //!   `query`, after `?key=`; sent through the standard policy following
 //!   at most `redirects` of them, to a client that checks nothing and
 //!   answers with a redirect to each URL of `moved` in turn and then with
-//!   `200`. `expect` is `{ "ok": { "sent", "status", "refused",
+//!   `200`. `expect` is `{ "ok": { "sent", "asked", "status", "refused",
 //!   "printed" } }`: `sent` is each request that left, `{ "url",
 //!   "carried" }`, its URL and whether the value was in it or in a header
-//!   of it; `status` is the status of the answer, or `null` where there
+//!   of it; `asked` is each name the resolver was asked for, in order,
+//!   which a host the secret may not go to is never among; `status` is the status of the answer, or `null` where there
 //!   is none; `refused` is `null`, or `{ "kind", "secret", "host" }` where
 //!   the request or a redirect of it was refused for the secret, as
 //!   `HttpError::misdirected` tells it, the kind `hostless`, `unlisted` or
@@ -394,7 +395,8 @@ mod runner {
             redirects: given.redirects,
             ..Policy::STANDARD
         };
-        let egress = Egress::new(&led, resolver(given.names), policy);
+        let names = resolver(given.names);
+        let egress = Egress::new(&led, &names, policy);
         let answer = answered(egress.send(request)).unwrap();
         let mut shown = format!("{answer:?} {answer:#?}");
         let refused = answer.as_ref().err().map(|why| {
@@ -424,6 +426,7 @@ mod runner {
             .collect();
         json!({ "ok": {
             "sent": sent,
+            "asked": names.asked(),
             "status": answer.ok().map(|answer| answer.status),
             "refused": refused,
             "printed": shown.contains(value),
