@@ -423,6 +423,62 @@ final class CodegenClassesTest extends TestCase
         );
     }
 
+    public function testTheMarksATextLosesItsMeaningByAreTheCrates(): void
+    {
+        // Each character of ASCII that prints, by what becomes of it within a line and at its start.
+        $escaped = [];
+        $named = [];
+        $start = [];
+        foreach (range(0x21, 0x7E) as $code) {
+            $mark = chr($code);
+            $within = Writer::inert("a{$mark}b");
+            if ($within === "a\\{$mark}b") {
+                $escaped[] = $mark;
+            } elseif ($within !== "a{$mark}b") {
+                $named[$mark] = substr($within, 1, -1);
+            } elseif (Writer::inert("{$mark}a\n  {$mark} a {$mark}") === "\\{$mark}a\n\\{$mark} a {$mark}") {
+                $start[] = $mark;
+            }
+        }
+        $table = Tables::of('codegen')['INERT'] ?? null;
+
+        self::assertIsArray($table);
+        self::assertSame(['ESCAPED', 'NAMED', 'START'], array_keys($table));
+        self::assertEqualsCanonicalizing($table['ESCAPED'], $escaped);
+        self::assertSame($table['NAMED'], $named);
+        self::assertEqualsCanonicalizing($table['START'], $start);
+    }
+
+    public function testATextMadeInertIsNoTagNoTestAndNoMarkdownInADocComment(): void
+    {
+        $text = "A pet.\n\n    exit(1);\n@psalm-type A = B\n{@inheritdoc} */\n>>> exit(2)\n"
+            . '1. [a](b) https://a.example www.a.example';
+        $inert = "A pet.\n\nexit(1);\n\\@psalm-type A = B\n{\\@inheritdoc} \\*/\n&gt;&gt;&gt; exit(2)\n"
+            . '1\\. \\[a\\](b) https\\://a.example www\\.a.example';
+
+        self::assertSame($inert, Writer::inert($text));
+        self::assertSame(
+            "/**\n * A pet.\n *\n * exit(1);\n * \\@psalm-type A = B\n * {\\@inheritdoc} \\*\\/\n"
+                . " * &gt;&gt;&gt; exit(2)\n"
+                . " * 1\\. \\[a\\](b) https\\://a.example www\\.a.example\n */\n",
+            new Writer(Language::Php)->doc(Writer::inert($text))->text(),
+        );
+        self::assertSame('', Writer::inert(''));
+    }
+
+    public function testASpanIsCodeItsOwnBackticksDoNotEnd(): void
+    {
+        self::assertSame('`user.name`', Writer::span('user.name'));
+        self::assertSame('``a`b``', Writer::span('a`b'));
+        self::assertSame('`` `a` ``', Writer::span('`a`'));
+        self::assertSame('`a b`', Writer::span("a\nb"));
+        self::assertSame('` `', Writer::span(''));
+        self::assertSame(
+            "/** The key ``a*\\/`b``. */\n",
+            new Writer(Language::Php)->doc('The key ' . Writer::span('a*/`b') . '.')->text(),
+        );
+    }
+
     public function testAWriterCountsItsDepthAndNoLessThanNone(): void
     {
         $writer = new Writer(Language::Rust);

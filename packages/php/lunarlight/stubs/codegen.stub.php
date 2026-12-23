@@ -224,7 +224,8 @@ namespace Lunarlight\Codegen {
      * A doc comment or a comment holds text from anywhere, and nothing in it can end the comment early
      * or hide in it: `*\/` in a block, `?>` in a PHP comment, a line separator, or a coding
      * declaration in Python's first two lines. Each call that writes or indents answers the writer
-     * itself, so calls chain.
+     * itself, so calls chain. What reads a doc comment besides the language, Markdown, a tag or a test
+     * runner, takes a text as plain text where it is written by {@see Writer::inert()} first.
      */
     final class Writer
     {
@@ -278,6 +279,29 @@ namespace Lunarlight\Codegen {
 
         /** Writes `text` as a comment, a line of comment for each of its lines. */
         public function comment(#[SensitiveParameter] string $text): static
+        {
+        }
+
+        /**
+         * `text` written so that whatever reads a doc comment takes it for plain text, a line for each
+         * of its lines, to be handed to {@see Writer::doc()}. A line loses the spaces and tabs around
+         * it; `` \ ` * _ [ ] | ~ @ `` are each written after a backslash, and `&`, `<` and `>` as the
+         * entity that names each; a `#`, `+`, `-`, `=`, `:` or `.` that starts a line, the `.` or `)`
+         * after the digits that start one, the `:` before a `/` and the `.` after `www` are written
+         * after a backslash too. So rustdoc and `doctest` run no block of it, no tag of PHPDoc, JSDoc or
+         * TSDoc is read in it, and it shows no link and no HTML.
+         */
+        public static function inert(#[SensitiveParameter] string $text): string
+        {
+        }
+
+        /**
+         * `text` as Markdown's inline code, which nothing in it ends: between runs of backticks one
+         * longer than the longest it holds, on one line, with a space inside each run where it starts
+         * or ends with a backtick or a space. Nothing in it is escaped, so a reader that knows no
+         * Markdown is handed {@see Writer::inert()} text instead.
+         */
+        public static function span(#[SensitiveParameter] string $text): string
         {
         }
 

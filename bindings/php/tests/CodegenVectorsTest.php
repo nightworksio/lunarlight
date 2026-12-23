@@ -55,6 +55,7 @@ final class CodegenVectorsTest extends VectorsTestCase
             str_starts_with($case, 'unreserved/') => self::unreserved($input),
             str_starts_with($case, 'identifier/') => self::identifier($input),
             str_starts_with($case, 'literal/') => self::literal($input),
+            str_starts_with($case, 'doc/') => self::documented($input),
             str_starts_with($case, 'scope/') => self::scoped($input),
             str_starts_with($case, 'writer/') => self::written($input),
             default => throw new RuntimeException("no kind of case {$case}"),
@@ -167,6 +168,21 @@ final class CodegenVectorsTest extends VectorsTestCase
         }
 
         return ['answers' => $answers];
+    }
+
+    /**
+     * A text as `inert` or as `span` writes it, whichever the input asks for, and the doc comment its
+     * language's writer makes of that.
+     *
+     * @return array{text: string, doc: string}
+     */
+    private static function documented(Input $input): array
+    {
+        $said = $input->has('inert')
+            ? Writer::inert($input->text('inert'))
+            : Writer::span($input->text('span'));
+
+        return ['text' => $said, 'doc' => new Writer(self::language($input))->doc($said)->text()];
     }
 
     /** @return array{text: string} */

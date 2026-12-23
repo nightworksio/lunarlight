@@ -207,6 +207,22 @@ impl Writer {
         Ok(self_)
     }
 
+    /// `text` written so that whatever reads a doc comment takes it for
+    /// plain text, a line for each of its lines, to be handed to `doc()`:
+    /// no block rustdoc or `doctest` runs, no tag, no link and no HTML.
+    #[php(sensitive(text))]
+    pub fn inert(text: &str) -> String {
+        lunarlight_codegen::inert(text)
+    }
+
+    /// `text` as Markdown's inline code, which nothing in it ends: between
+    /// runs of backticks one longer than the longest it holds, on one
+    /// line.
+    #[php(sensitive(text))]
+    pub fn span(text: &str) -> String {
+        lunarlight_codegen::span(text)
+    }
+
     /// How many levels the next line is indented.
     pub fn depth(&self) -> usize {
         self.0.depth()
