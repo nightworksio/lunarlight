@@ -96,6 +96,15 @@ describe('a Discord session', () => {
         expect(greeted?.act === 'send' && greeted.frame.toString()).toContain('"token":[REDACTED]');
     });
 
+    test('writes a bound token into its frame bound to the same hosts', () => {
+        const token = Secret.named('BOT', 'tok').onlyTo(['gateway.discord.gg']);
+        const session = new discord.Session(token, identify, undefined, none);
+        session.start(at(0));
+        const [greeted] = session.received(at(0), '{"op":10,"d":{}}');
+        const frame = greeted?.act === 'send' ? greeted.frame : undefined;
+        expect(frame?.bound()?.hosts().map(String)).toEqual(['gateway.discord.gg']);
+    });
+
     test('keeps a named token named where it redacts it', () => {
         const session = new discord.Session(Secret.named('BOT', 'tok'), identify, undefined, none);
         session.start(at(0));
