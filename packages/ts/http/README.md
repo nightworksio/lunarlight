@@ -270,6 +270,8 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   the value. `HttpError.misdirecting` makes one of a refusal.
 - `sealedFrom(request, text)` writes a `SecretText` out as a sealed body and
   keeps each bound secret's name and hosts in the request's `carries`.
+  A body that is itself a bound `Secret` holds the request to its hosts
+  the same way.
   Basic credentials are bound as their password is, and
   `ledFrom(secret, url, name)` shows a URL written from a bound secret by its
   origin, as `led` does, and keeps it bound.
