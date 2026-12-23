@@ -240,6 +240,18 @@ test('a message with inline parts is held to its bound before it is encoded', ()
     expect(() => message.written(length - 1)).toThrow(MailError);
 });
 
+test('a sign-in written from a bound credential is bound to the credential’s hosts', () => {
+    const password = Secret.named('PASSWORD', 'hunter2').onlyTo(['smtp.example']);
+    for (const line of [
+        Auth.plain('user', password).first(),
+        Auth.xoauth2('user', password).first(),
+        Auth.login('user', password).passwordLine(),
+    ]) {
+        expect(line.bound()?.hosts().map(String)).toEqual(['smtp.example']);
+    }
+    expect(Auth.login('user', Secret.of('hunter2')).passwordLine().bound()).toBeUndefined();
+});
+
 test('no sign-in shows its credential', () => {
     const password = Secret.named('PASSWORD', 'hunter2');
     for (const auth of [
