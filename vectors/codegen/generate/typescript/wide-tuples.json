@@ -1,0 +1,28 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/wide-tuples",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"pair\": {\"type\": \"array\", \"prefixItems\": [{\"type\": \"number\"}, {\"type\": \"string\"}, {\"type\": \"string\"}, {\"type\": \"string\"}]}, \"one\": {\"type\": \"array\", \"prefixItems\": [{\"type\": \"boolean\"}]}}, \"required\": [\"pair\"]}"
+      ]
+    ],
+    "root": "Point"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Point } from \"./point.js\";\n"
+        },
+        {
+          "path": "point.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface Point {\n  pair: [number, string, string, string];\n  one?: [boolean];\n}\n"
+        }
+      ]
+    }
+  }
+}
