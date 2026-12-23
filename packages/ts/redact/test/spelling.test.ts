@@ -1,7 +1,7 @@
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
-import { SPELLINGS, spelled, spellings } from '../src/index.ts';
+import { SPELLINGS, spelled, spellings, spellingsInEitherCase } from '../src/index.ts';
 
 test('every spelling has a name, in the order they are answered in', () => {
     expect(SPELLINGS.map((spelling) => spelled('a b~*', spelling))).toEqual([
@@ -28,4 +28,16 @@ test('each spelling carries the name of the secret', () => {
         '[REDACTED:TOKEN]',
         '[REDACTED:TOKEN]',
     ]);
+});
+
+test('each spelling is bound to the hosts the secret is bound to', () => {
+    const bound = new Secret('a b', 'TOKEN').onlyTo(['api.example']);
+    const spelt = [...spellings(bound), ...spellingsInEitherCase(bound)];
+    expect(spelt.length).toBeGreaterThan(4);
+    for (const one of spelt) {
+        expect(one.bound?.hosts().map(String)).toEqual(['api.example']);
+    }
+    expect(spellings(new Secret('a b', 'TOKEN')).map((one) => one.bound)).toEqual(
+        Array.from({ length: 4 }, () => undefined),
+    );
 });
