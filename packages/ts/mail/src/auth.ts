@@ -2,7 +2,7 @@
 // secret in every line that carries it.
 
 import { base64, utf8 } from '@nightworksio/lunarlight-bytes';
-import { inspectedAs, Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { inspectedAs, type Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { MailError } from './error.ts';
 
@@ -96,9 +96,9 @@ export class Auth {
         return { mechanism: this.mechanism, username: this.username, credential: this.#credential };
     }
 
-    /** A secret holding `value` in base64, named as the credential is. */
+    /** A secret holding `value` in base64, derived from the credential: named and bound as it is. */
     #encoded(value: string): Secret {
-        return new Secret(base64(utf8(value)), this.#credential.name);
+        return this.#credential.derived(base64(utf8(value)));
     }
 }
 
