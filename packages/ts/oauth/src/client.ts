@@ -1,7 +1,7 @@
 // The client a token is asked for by, and how it proves it is that client.
 
 import { Authorization } from '@nightworksio/lunarlight-http';
-import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import type { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { Failure } from './failure.ts';
 import { type Encoding, Form, type Secrets, encoded } from './form.ts';
@@ -104,7 +104,9 @@ export class Client {
                 ? undefined
                 : Authorization.basicHeader(
                       encoded(this.id, encoding),
-                      Secret.of(encoded(password, encoding)),
+                      // The encoded secret is derived from the client's, so the header is
+                      // bound to the hosts the secret is.
+                      proof.secret.derived(encoded(password, encoding)),
                   );
         if (header === undefined) {
             throw new Failure('bad_setting');

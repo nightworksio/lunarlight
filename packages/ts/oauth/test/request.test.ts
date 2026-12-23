@@ -111,6 +111,15 @@ describe('a client', () => {
             'client_id=app&client_secret=s',
         );
         expect(Client.basic('app', secret).form().written('form')).toBe('');
+        const held = Client.basic(
+            'app',
+            Secret.named('CLIENT_SECRET', 's').onlyTo(['login.example']),
+        );
+        for (const secrets of ['sent', 'emptied'] as const) {
+            const header = held.authorization('form', secrets);
+            expect(header?.bound()?.hosts().map(String), secrets).toEqual(['login.example']);
+        }
+        expect(Client.basic('app', secret).authorization('form', 'sent')?.bound()).toBeUndefined();
         expect(
             Client.basic('a:p p', Secret.of('s é')).authorization('form', 'sent')?.expose(),
         ).toBe(`Basic ${btoa('a%3Ap+p:s+%C3%A9')}`);
