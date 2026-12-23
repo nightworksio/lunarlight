@@ -30,6 +30,7 @@
   "expect": {
     "ok": {
       "sent": [],
+      "asked": [],
       "status": null,
       "refused": {
         "kind": "unlisted",

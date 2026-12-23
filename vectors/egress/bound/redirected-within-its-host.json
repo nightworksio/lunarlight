@@ -41,6 +41,10 @@
           "carried": true
         }
       ],
+      "asked": [
+        "api.out-there",
+        "api.out-there"
+      ],
       "status": 200,
       "refused": null,
       "printed": false
