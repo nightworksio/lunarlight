@@ -56,6 +56,9 @@ They are written once here, for `Language::Rust`,
   `Collided`,
   and `Generator::kept` keeps no file the language's own grammar does
   not read back.
+- The Rust is written as rustfmt writes it and the TypeScript as
+  Prettier does, each with its defaults: `cargo fmt --check` and
+  `prettier --check` pass over the files, however long a schema's names.
 
 The answers are in `vectors/codegen/`, for every implementation that
 reads them, and the TypeScript package gives the same.

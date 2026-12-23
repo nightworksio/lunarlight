@@ -342,6 +342,16 @@ assert_eq!(property("1", style), "\"1\"");
 assert_eq!(property("__proto__", style), "[\"__proto__\"]");
 ```
 
+A `Generator` writes Rust as rustfmt writes it and TypeScript as
+Prettier writes it, each with its defaults, so a formatter's `--check`
+passes over the files with no second pass. A name as long as a schema
+makes it breaks its line where the formatter would.
+
+Two marks say where a formatter is told to leave a line. The `impl`
+that reads an open enum in Rust is `#[rustfmt::skip]`. A TypeScript
+member or alias nested deeper than the generator lays out, or named
+beyond ASCII, is under `// prettier-ignore`.
+
 `inert` writes a stranger's text for a doc comment, where Markdown, a tag
 or a test runner would read more in it than its characters. `span`
 writes one as inline code.
