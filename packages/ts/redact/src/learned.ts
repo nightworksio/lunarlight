@@ -11,7 +11,7 @@
 
 import { EARLIEST_TIMESTAMP_MILLIS, LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
-import { Secret, type SecretText } from '@nightworksio/lunarlight-secret';
+import type { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { isBlank } from './bytes.ts';
 import type { Options } from './engine.ts';
@@ -347,12 +347,12 @@ function after(from: number, by: number): number {
 }
 
 /**
- * `secret`, and each of its lines, by its name. A value of one line is its own line, given twice,
+ * `secret`, and each of its lines, derived from it. A value of one line is its own line, given twice,
  * and a value held twice is held once.
  */
 function parts(secret: Secret): Secret[] {
     const value = secret.expose();
     // As Rust's `lines` reads them: a `\r` ends a line only before a `\n`. The empty line after a
     // last `\n` is blank, and no blank value is held.
-    return [value, ...value.split(/\r?\n/)].map((part) => new Secret(part, secret.name));
+    return [value, ...value.split(/\r?\n/)].map((part) => secret.derived(part));
 }

@@ -7,7 +7,7 @@
 // Where the wasm module is in use, the module spells a value, unless it holds half of a pair of
 // surrogates.
 
-import { Secret } from '@nightworksio/lunarlight-secret';
+import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { isBlank } from './bytes.ts';
 import { texts, written } from './spelled.ts';
@@ -85,7 +85,7 @@ function each(secret: Secret, eitherCase: boolean): Secret[] {
     const spelled =
         (wellFormed(value) ? spellingsBy(value, eitherCase) : undefined) ??
         (isBlank(value) ? [] : texts(value, eitherCase));
-    return spelled.map((text) => new Secret(text, secret.name));
+    return spelled.map((text) => secret.derived(text));
 }
 
 /**
