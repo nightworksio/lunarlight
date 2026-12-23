@@ -497,6 +497,26 @@ namespace Lunarlight\Codegen {
         }
 
         /**
+         * This generator, writing each description as its schema has it, for a caller who vouches
+         * for the schema: its Markdown is read as Markdown, and is not written through
+         * {@see Writer::inert()}. What that gives up is what `inert()` holds off, but for a test of
+         * the crate the types are in. A fenced block of a description, and one indented by four
+         * spaces, is a block of code, but in Rust: rustdoc runs one as a test, so there the marks of
+         * a fence are written as text and the indentation is cut short, and `cargo test` finds none.
+         * In Python a line after `>>>` is one `doctest` runs; a line that starts with `@` is a tag
+         * to PHPDoc, JSDoc and TSDoc; a link is shown as a link, and HTML as HTML. So a schema from
+         * anywhere is never written so.
+         *
+         * The comment itself stays the generator's: a `*\/`, a `"""`, a character that ends a line, a
+         * control character and one that changes the direction of text are written as
+         * {@see Writer::doc()} writes them, and no description ends its comment or hides what follows
+         * it.
+         */
+        public function liveMarkdown(): self
+        {
+        }
+
+        /**
          * The files of the types of the schema `documents` hold, each its name and its text, read from
          * the one `entry` names, or from the first, in the order of their paths. A name PHP keeps as
          * an integer key is read as its digits.

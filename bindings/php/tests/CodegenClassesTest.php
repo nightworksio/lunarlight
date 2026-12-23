@@ -574,6 +574,29 @@ final class CodegenClassesTest extends TestCase
         self::assertStringContainsString("@phpstan-type Owner array{\n *     a: string,\n * }", $files[0]->text());
     }
 
+    public function testADescriptionIsPlainTextUnlessTheGeneratorIsAskedForItsMarkdown(): void
+    {
+        $description = 'A **pet**.\n\n```\nexit(1);\n```\n@var int */';
+        $documents = ['' => '{"$defs": {"Pet": {"type": "string", "description": "' . $description . '"}}}'];
+        $generator = new Generator(Language::Rust);
+        $live = $generator->liveMarkdown();
+
+        self::assertNotSame($generator, $live);
+        self::assertSame(Language::Rust, $live->language);
+        $plain = $generator->files($documents)[1]->text();
+        self::assertStringContainsString("/// A \\*\\*pet\\*\\*.\n", $plain);
+        self::assertStringNotContainsString('```', $plain);
+        // The block is text to rustdoc, which would run it as a test, and the rest is Markdown.
+        self::assertStringContainsString(
+            "/// A **pet**.\n///\n/// \\`\\`\\`\n/// exit(1);\n/// \\`\\`\\`\n/// @var int */\n",
+            $live->files($documents)[1]->text(),
+        );
+        // The comment is closed by the generator alone.
+        $typed = new Generator(Language::TypeScript)->liveMarkdown()->files($documents);
+        self::assertSame(['index.ts', 'pet.ts'], self::paths($typed));
+        self::assertStringContainsString(" * ```\n * @var int *\\/\n */\n", $typed[1]->text());
+    }
+
     public function testAGeneratorReadsFromTheFirstDocumentOrTheOneItIsToldToStartAt(): void
     {
         $documents = [

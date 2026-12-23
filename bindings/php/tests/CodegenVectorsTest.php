@@ -258,6 +258,9 @@ final class CodegenVectorsTest extends VectorsTestCase
         if (self::asked($input, 'shapes')) {
             $generator = $generator->shapes();
         }
+        if (self::asked($input, 'live_markdown')) {
+            $generator = $generator->liveMarkdown();
+        }
         try {
             $kept = $generator->kept($documents, self::grammar($generator->language), $entry);
         } catch (Collided $collided) {

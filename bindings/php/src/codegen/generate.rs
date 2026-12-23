@@ -94,6 +94,18 @@ impl Generator {
         }
     }
 
+    /// This generator, writing each description as its schema has it and
+    /// not as plain text, as `lunarlight-codegen`'s `live_markdown` says it:
+    /// for a caller who vouches for the schema, since a line from `@` is
+    /// then a tag and a link a link. In Rust a description still holds no
+    /// block of code, so no test of it is run.
+    pub fn live_markdown(&self) -> Self {
+        Self {
+            language: self.language,
+            generator: self.generator.clone().live_markdown(),
+        }
+    }
+
     /// The files of the types of the schema `documents` hold, each a name
     /// and its text, read from the one `entry` names, or from the first,
     /// in the order of their paths. A name PHP keeps as an integer key is
