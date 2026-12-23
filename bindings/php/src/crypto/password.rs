@@ -459,8 +459,9 @@ impl PasswordHash {
     ///
     /// As `hashing()`.
     pub fn written(&self) -> Result<Secret, PhpException> {
-        let written = self.held()?.written();
-        Ok(Secret::made(written.expose().as_bytes(), written.name()))
+        // A hash is no copy of the password, and the crate gives it no
+        // name and no hosts of the password's; it is handed over as made.
+        Ok(Secret::of_text(&self.held()?.written()))
     }
 
     /// Whether `other` is the same hash, made the same way of the same salt,

@@ -37,14 +37,21 @@ impl Secret {
         })
     }
 
-    /// The secret of a text, as PHP holds one, with its expiry.
-    pub(crate) fn object(secret: &lunarlight_secret::Secret<String>) -> Zval {
+    /// A secret the crate made, whose value is text, as PHP holds one: with
+    /// the name, the hosts and the expiry the crate gave it. Whether what
+    /// is made from a key goes where the key goes is the crate's to say,
+    /// so the glue hands its answer over whole and names nothing again.
+    pub(crate) fn of_text(secret: &lunarlight_secret::Secret<String>) -> Self {
         let made: lunarlight_secret::Secret<Vec<u8>> = secret.derived(secret.expose().as_bytes());
-        let made = match secret.expires() {
+        Self(match secret.expires() {
             Some(expires) => made.with_expires(expires),
             None => made,
-        };
-        let mut object = ZendClassObject::new(Self(made));
+        })
+    }
+
+    /// The secret of a text, as an object of PHP's, with its expiry.
+    pub(crate) fn object(secret: &lunarlight_secret::Secret<String>) -> Zval {
+        let mut object = ZendClassObject::new(Self::of_text(secret));
         // The value takes a reference of its own, and the box lets go of
         // the one it held as it drops.
         let mut held = Zval::new();

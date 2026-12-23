@@ -182,7 +182,9 @@ impl AgreementPrivateKey {
         let agreed = RustCrypto::verifying()
             .agreed(&self.0, &with.0)
             .map_err(|error| CryptoError::thrown(error, None))?;
-        Ok(Secret::made(agreed.expose(), agreed.name()))
+        // What the crate made, held as bytes of any length: a shared secret
+        // is another secret than the key, and the crate says what it keeps.
+        Ok(Secret(agreed.derived(agreed.expose().as_slice())))
     }
 
     /// What the push message `sealed` holds, for the browser whose private

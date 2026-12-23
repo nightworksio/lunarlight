@@ -65,12 +65,11 @@ impl Pem {
     }
 
     /// The `PRIVATE KEY` block of the PKCS#8 key of any algorithm `der`
-    /// holds, in a secret of the same name: it is never a string, so
-    /// nothing prints it.
+    /// holds, in a secret of the same name, bound to the hosts `der` is
+    /// bound to: it is never a string, so nothing prints it.
     #[php(sensitive(der))]
     pub fn armour_private(der: &Secret) -> Secret {
-        let block = pem::armour_private(&der.0);
-        Secret::made(block.expose().as_bytes(), block.name())
+        Secret::of_text(&pem::armour_private(&der.0))
     }
 
     /// The label, as the `BEGIN` and `END` lines write it.

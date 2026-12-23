@@ -218,7 +218,8 @@ impl Pkcs12 {
             |drawn| RustCrypto::new(drawn).bundled(certificate, key, &asked),
             BundleError::thrown,
         )?;
-        Ok(Secret::made(bundle.expose(), bundle.name()))
+        // The bundle as the crate made it, its name and any hosts with it.
+        Ok(Secret(bundle))
     }
 }
 

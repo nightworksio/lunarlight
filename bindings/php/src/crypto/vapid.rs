@@ -285,7 +285,9 @@ impl Vapid {
             let refused = lunarlight_crypto::CryptoError::Refused { name: None };
             at_once(vapid::token(&AwsLc::new(drawn), key, claims), refused)
         })?;
-        Ok(Secret::made(token.expose().as_bytes(), token.name()))
+        // A token is signed with the key and is no spelling of it: it is
+        // handed over as the crate made it.
+        Ok(Secret::of_text(&token))
     }
 
     /// The `Authorization` value of `token` and `key`: `vapid t=`, the

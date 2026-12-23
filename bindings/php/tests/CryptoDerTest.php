@@ -204,6 +204,14 @@ final class CryptoDerTest extends TestCase
         self::assertSame([null, $block->expose()], [$unnamed->name, $unnamed->expose()]);
     }
 
+    public function testAnArmouredKeyGoesWhereItsKeyMay(): void
+    {
+        $block = Pem::armourPrivate(new Secret('pkcs8', 'SIGNING_KEY')->onlyTo(['sign.example']));
+        self::assertSame(['sign.example'], $block->bound()?->hosts);
+        self::assertSame('SIGNING_KEY', $block->misdirected('evil.example', true)?->secret);
+        self::assertNull(Pem::armourPrivate(new Secret('pkcs8', 'SIGNING_KEY'))->bound());
+    }
+
     public function testNothingHereIsSerialised(): void
     {
         $made = [
