@@ -11,6 +11,7 @@ import {
     flat,
     IGNORE,
     ignored,
+    number,
     type Stated,
     statement,
     type Type,
@@ -146,6 +147,48 @@ test('a tuple is broken an element to a line where Prettier breaks within none',
 
 test('a union that fits a line is laid out as Prettier writes it', () => {
     expect(wrong('either', (one) => either(one.lead, one.held))).toEqual([]);
+});
+
+test('a number is written as Prettier writes one', () => {
+    const numbers: readonly (readonly [string, string])[] = [
+        ['0', '0'],
+        ['5', '5'],
+        ['-5', '-5'],
+        ['100', '100'],
+        // The zeros after a fraction go, but the one a fraction of nothing keeps.
+        ['2.50', '2.5'],
+        ['-1.50', '-1.5'],
+        ['10.010', '10.01'],
+        ['1.0', '1.0'],
+        ['1.00', '1.0'],
+        ['-0.0', '-0.0'],
+        // An exponent is in lower case, with no `+` and no zeros before it.
+        ['1E10', '1e10'],
+        ['1e+10', '1e10'],
+        ['1e05', '1e5'],
+        ['1e-05', '1e-5'],
+        ['1.5E-007', '1.5e-7'],
+        ['12.3400e+03', '12.34e3'],
+        ['1.0e5', '1.0e5'],
+        ['120e1', '120e1'],
+        ['1e100', '1e100'],
+        // An exponent of nothing is not written.
+        ['1e0', '1'],
+        ['1e-0', '1'],
+        ['1E+00', '1'],
+        ['3.5e00', '3.5'],
+        ['1.20e0', '1.2'],
+    ];
+    for (const [written, said] of numbers) {
+        expect([written, number(written)]).toEqual([written, said]);
+    }
+});
+
+test('a number constant is one Prettier leaves', () => {
+    const numbers = '[2.50, 1E10, -1.50, 1.0, 1e-05, 3e00, "x"]';
+    const schema = `{"$defs": {"Holder": {"type": "object", "required": ["size"],
+        "properties": {"size": {"enum": ${numbers}}}}}}`;
+    expect(written(schema)).toContain('  size: 2.5 | 1e10 | -1.5 | 1.0 | 1e-5 | 3 | "x";\n');
 });
 
 test('a type is written on one line', () => {
