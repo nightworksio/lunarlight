@@ -359,11 +359,24 @@ impl Session {
             .credentials_given()
             .and_then(Credentials::name)
             .unwrap_or(TOKEN);
+        let bound = self
+            .registry
+            .credentials_given()
+            .and_then(Credentials::bound);
         let token = [issued.token, issued.access_token]
             .into_iter()
             .flatten()
             .find(|token| !token.is_empty())
-            .and_then(|token| Credential::new(Secret::named(name, token)).ok())
+            .and_then(|token| {
+                // A token is issued for the credentials it was asked with,
+                // so it goes where they may go and nowhere else.
+                let token: Secret<String> = Secret::named(name, token);
+                Credential::new(match bound {
+                    Some(bound) => token.bound_to(bound),
+                    None => token,
+                })
+                .ok()
+            })
             .ok_or_else(|| Error::new(Kind::NoToken))?;
         self.authorization = Some(token.under("Bearer"));
         self.narrow = false;

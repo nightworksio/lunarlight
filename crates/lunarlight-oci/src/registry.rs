@@ -9,7 +9,7 @@ use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_http::base::origin_of;
 use lunarlight_http::{Authorization, Base, MediaReading, Plain};
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_secret::{Bound, Secret, SecretText};
 
 use crate::error::{Error, Kind};
 use crate::manifest::MOST_MANIFEST;
@@ -384,6 +384,12 @@ impl Answering {
 /// that holds a `:`, or either that holds a control character, cannot be
 /// carried by HTTP Basic and is refused there, so that no request of a
 /// registry given credentials goes out without them.
+///
+/// A password bound to hosts, as `lunarlight_secret` binds one, is sent to
+/// those hosts alone, and so is a token issued for it. A registry's token
+/// service is often on another host than the registry, and is asked with
+/// the credentials: its host is one the password is bound to, beside the
+/// registry's, or the request to it is one no client sends.
 #[derive(Debug, Clone)]
 pub struct Credentials {
     username: String,
@@ -422,6 +428,12 @@ impl Credentials {
     /// a token issued for the credentials is named by.
     pub(crate) fn name(&self) -> Option<&str> {
         self.basic.secrets().find_map(Secret::name)
+    }
+
+    /// The hosts the password was bound to, which the encoded pair keeps,
+    /// and a token issued for the credentials is bound to.
+    pub(crate) fn bound(&self) -> Option<Bound> {
+        self.basic.bound()
     }
 }
 

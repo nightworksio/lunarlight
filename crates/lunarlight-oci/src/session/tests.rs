@@ -637,3 +637,74 @@ fn a_scope_added_is_asked_for_beside_the_session_s_and_renews_a_narrower_token()
         "https://registry.example/token?scope=repository%3Aacme%2Fapp%3Apull%2Cpush&scope=repository%3Aacme%2Fbase%3Apull&scope=repository%3Aacme%2Fother%3Apull"
     );
 }
+
+/// A password named `REGISTRY_PASSWORD`, bound to `hosts`.
+fn bound_password(hosts: &[&str]) -> Secret<String> {
+    let password: Secret<String> = Secret::named("REGISTRY_PASSWORD", "pw".to_owned());
+    password.only_to(hosts).unwrap()
+}
+
+/// The token is issued for the credentials, so it is bound as they are,
+/// and goes with later requests to the hosts they may go to alone.
+#[test]
+fn a_token_is_bound_to_the_hosts_the_password_it_was_issued_for_is() {
+    let password = bound_password(&["registry.example"]);
+    let bound = registry().credentials(Credentials::new("robot", &password).unwrap());
+    let mut session = Session::pull(&bound, "acme/app").unwrap();
+    let mut flow = session.manifest("v1").unwrap();
+    flow.start();
+    let token = sent(flow.answer(challenged(CHALLENGE)).unwrap());
+    assert_eq!(token.misdirected(), None);
+    let again = sent(
+        flow.answer(response(200, &[], r#"{"token":"t0k"}"#))
+            .unwrap(),
+    );
+    let authorization = again.headers.get("authorization").unwrap();
+    assert_eq!(authorization.expose().as_str(), "Bearer t0k");
+    assert_eq!(authorization.bound().as_ref(), password.bound());
+    assert_eq!(again.misdirected(), None);
+    let elsewhere = SecretText::plain("https://registry.evil.example/v2/");
+    let refused = again.misdirected_to(&elsewhere).unwrap();
+    assert_eq!(refused.secret(), Some("REGISTRY_PASSWORD"));
+    assert_eq!(refused.host(), Some("registry.evil.example"));
+}
+
+/// A token service on another host is asked with the credentials, so its
+/// host is one the password is bound to, or the request is not sent.
+#[test]
+fn a_token_service_on_another_host_is_one_the_password_is_bound_to() {
+    let elsewhere = r#"Bearer realm="https://auth.example/token",service="registry.example""#;
+    let asked = |hosts: &[&str]| {
+        let credentials = Credentials::new("robot", &bound_password(hosts)).unwrap();
+        let trusting = registry().trusting(["https://auth.example"]).unwrap();
+        let mut session = Session::pull(&trusting.credentials(credentials), "acme/app").unwrap();
+        let mut flow = session.manifest("v1").unwrap();
+        flow.start();
+        sent(flow.answer(challenged(elsewhere)).unwrap())
+    };
+    let unlisted = asked(&["registry.example"]);
+    let refused = unlisted.misdirected().unwrap();
+    assert_eq!(refused.kind(), "unlisted");
+    assert_eq!(refused.secret(), Some("REGISTRY_PASSWORD"));
+    assert_eq!(refused.host(), Some("auth.example"));
+    assert!(unlisted.unsendable().is_some());
+
+    let listed = asked(&["registry.example", "auth.example"]);
+    assert_eq!(listed.misdirected(), None);
+}
+
+/// A password bound to nothing leaves its token bound to nothing.
+#[test]
+fn a_token_issued_for_a_password_bound_to_nothing_is_bound_to_nothing() {
+    let password = Secret::named("REGISTRY_PASSWORD", "pw".to_owned());
+    let named = registry().credentials(Credentials::new("robot", &password).unwrap());
+    let mut session = Session::pull(&named, "acme/app").unwrap();
+    let mut flow = session.manifest("v1").unwrap();
+    flow.start();
+    sent(flow.answer(challenged(CHALLENGE)).unwrap());
+    let again = sent(
+        flow.answer(response(200, &[], r#"{"token":"t0k"}"#))
+            .unwrap(),
+    );
+    assert_eq!(again.headers.get("authorization").unwrap().bound(), None);
+}
