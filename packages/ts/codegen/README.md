@@ -51,6 +51,11 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
   ASCII too with `{ ascii: true }`. The quote is the preferred one unless the
   other needs fewer escapes; PHP's single quotes give way where a character
   needs an escape.
+- `property` writes a property's name as TypeScript reads one: bare where it
+  is ASCII letters, digits, `_` and `$` that no digit starts, a kept word
+  among them, and otherwise a string literal. A name of digits is quoted,
+  since bare it is a number, and `__proto__`, `constructor` and `prototype`
+  are computed, `["__proto__"]`, where each is a name and nothing else.
 - `Writer` indents lines by the language's own indent or the one given, and
   writes doc comments and comments in each language's form, which nothing in
   their text can end early: `*/` in a block, `?>` in a PHP comment, a line

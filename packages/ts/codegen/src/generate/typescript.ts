@@ -9,6 +9,7 @@ import { byBytes } from '@nightworksio/lunarlight-bytes';
 import type { Constant } from '@nightworksio/lunarlight-schema';
 
 import { literal } from '../literal.ts';
+import { property } from '../property.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
 import { type Body, type Fields, type Item, type Plan, type Planned, refers } from './plan.ts';
@@ -286,9 +287,9 @@ function constant(value: Constant): string {
     }
 }
 
-/** A property's name: as it is where it is an identifier, and otherwise as a string literal. */
+/** A property's name, quoted as Prettier writes one where it is. */
 function key(name: string): string {
-    return /^[A-Za-z_$][A-Za-z0-9_$]*$/u.test(name) ? name : quoted(name);
+    return property(name);
 }
 
 /** `text` as a TypeScript string literal, in double quotes as Prettier writes one. */
