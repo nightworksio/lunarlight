@@ -39,13 +39,15 @@ MANIFEST = "Cargo.toml"
 STANDALONE = "standalone/"
 
 # The crates whose tests a job runs against a backend, a runtime or a
-# platform of its own, by the suite. test_affected.py holds each to the job.
+# platform of its own, or whose fixture a job makes again with the tools it
+# is made with, by the suite. test_affected.py holds each to the job.
 CRATES = {
     "postgres": {"lunarlight-store-postgres", "lunarlight-moth-tokio"},
     "dynamodb": {"lunarlight-store-dynamodb", "lunarlight-moth-lambda"},
     "spin": {"lunarlight-store-spin", "lunarlight-moth-spin", "lunarlight-llm-spin"},
     "deno-kv": {"lunarlight-store-deno-kv"},
     "contract-clients": {"lunarlight-moth-contract"},
+    "codegen-layout": {"lunarlight-codegen"},
     "workerd": {
         "lunarlight-crypto-webcrypto", "lunarlight-egress-fetch", "lunarlight-egress-workers",
         "lunarlight-files-r2", "lunarlight-llm-workers", "lunarlight-moth-workers", "lunarlight-store-d1",
