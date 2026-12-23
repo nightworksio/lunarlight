@@ -19,7 +19,7 @@ import {
     withoutSecrets,
 } from '../src/index.ts';
 import { KEY_LENGTH, SECRET_HEADERS } from '../src/login.ts';
-import { answer, templated } from './answer.ts';
+import { answer, places, templated } from './answer.ts';
 import { cases } from './workerd.ts';
 
 const VALUE = 'specimen-value-1234';
@@ -336,7 +336,7 @@ test('a template literal shows the redaction', () => {
 });
 
 test('what workerd is asked, this package answers', async () => {
-    expect(await failures(cases(), answer)).toEqual([]);
+    expect(await failures(cases(), answer, places)).toEqual([]);
 });
 
 test('a type of any package is inspected as its name and the view it gives of itself', () => {

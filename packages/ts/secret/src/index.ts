@@ -15,6 +15,12 @@
  *   known secrets out of a text that was never held in pieces. A secret issued for a time, such as
  *   a token minted for an hour, carries when it expires, which {@link Secret.expiredAt} asks at the
  *   instant the caller's clock tells.
+ * - {@link Bound}, the only hosts a secret may be sent to, which {@link Secret.onlyTo} and
+ *   {@link Secret.boundTo} bind it to and every value {@link Secret.derived} from it keeps;
+ *   {@link Misdirected}, why a request would take a bound secret where it may not go, which names
+ *   the secret and the host and never the value; {@link Carried}, what a request keeps of a bound
+ *   secret written into its body; {@link Host}, the one reading of a host on a list, with
+ *   {@link HostError}; and {@link BoundError}, an entry that is no host.
  * - {@link same}, whether a value presented is one held, and {@link Secret.matches} and
  *   {@link SecretBytes.matches}, whether it is a secret's: in time that follows the length presented
  *   alone, as the Rust crate's `same` compares them.
@@ -30,6 +36,16 @@
  *   package that holds what may be a credential: by its name and a view of it, or as a redaction.
  */
 
+export {
+    Bound,
+    BoundError,
+    Carried,
+    Host,
+    HostError,
+    type HostFault,
+    Misdirected,
+    type MisdirectedKind,
+} from './bound.ts';
 export { HoldsSecret, SecretBytes } from './bytes.ts';
 export { JWT } from './jwt.ts';
 export { login } from './login.ts';

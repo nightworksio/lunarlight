@@ -3,17 +3,29 @@
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import { Secret, SecretText, excerpt, isSecret } from '../src/index.ts';
+import { boundRead, boundSent } from './bound.ts';
 import { expired, redactionOf } from './expired.ts';
 import { answered } from './lines.ts';
 import { takenOut } from './taken.ts';
+import { templated } from './templated.ts';
+
+export { places } from './bound.ts';
+export { templated } from './templated.ts';
 
 /**
  * What this package answers for `input`: what a secret shows, an excerpt of `vectors/secret/excerpt/`,
  * every answer to each line of a vector of `vectors/secret/withheld/`, a text with the secrets of a
  * vector of `vectors/secret/without-secrets/` taken out, the redaction of a name, whether a secret
- * has expired, or whether a setting's name holds a credential.
+ * has expired, the hosts a secret is bound to, whether a bound secret may be sent to a host, or
+ * whether a setting's name holds a credential.
  */
 export function answer(input: Fields): unknown {
+    if ('hosts' in input) {
+        return boundRead(fields(input, ['hosts']));
+    }
+    if ('bound' in input) {
+        return boundSent(fields(input, ['bound', 'name', 'value', 'host', 'secure']));
+    }
     if ('redaction' in input) {
         return redactionOf(fields(input, ['redaction']));
     }
@@ -59,12 +71,4 @@ function shown({ value, name, around }: Fields): unknown {
         leaks: shown.some((one) => one.includes(given)),
         exposed: [secret.expose(), held.expose()],
     };
-}
-
-/**
- * `value` written into a template literal, between brackets. The type says it is a text because the
- * lint refuses an object in a template, which is the very route this shows to be safe.
- */
-export function templated(value: Secret | SecretText): string {
-    return `(${value as unknown as string})`;
 }

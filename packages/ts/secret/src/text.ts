@@ -1,5 +1,6 @@
 import { byteLength } from '@nightworksio/lunarlight-bytes';
 
+import type { Bound, Carried } from './bound.ts';
 import { Secret, inspectedAsRedacted } from './secret.ts';
 
 /** One piece of a {@link SecretText}: plain text, or a secret. */
@@ -55,7 +56,12 @@ export class SecretText {
         return new SecretText([...this.segments, secret]);
     }
 
-    /** The text with every secret's value, for the code that sends it and nothing else. */
+    /**
+     * The text with every secret's value, for the code that sends it and nothing else.
+     *
+     * What it answers is plain text, held to no host: a bound secret in the text has left its
+     * binding where the text is exposed by hand, as {@link Secret.expose} says.
+     */
     expose(): string {
         return this.segments
             .map((segment) => (segment instanceof Secret ? segment.expose() : segment))
@@ -85,6 +91,28 @@ export class SecretText {
     /** The secrets of the text, in their order. */
     secrets(): Secret[] {
         return this.segments.filter((segment) => segment instanceof Secret);
+    }
+
+    /**
+     * The bound secrets of the text, each by its name and its hosts alone, in their order: what a
+     * request keeps of a text it writes out as a body, so that the body is held to where its
+     * secrets may go.
+     */
+    carried(): Carried[] {
+        return this.secrets().flatMap((secret) => secret.carried() ?? []);
+    }
+
+    /**
+     * Where the whole text may be sent: what every bound secret in it lets through, narrowed
+     * ({@link Bound.narrowed}) to what all of them do. Nothing where none of its secrets is bound,
+     * and the text may go anywhere.
+     *
+     * It is the binding of a secret made from the whole text, such as a URL spelled again and held
+     * as one secret.
+     */
+    bound(): Bound | undefined {
+        const [first, ...rest] = this.carried().map((carried) => carried.bound);
+        return rest.reduce((held, next) => held?.narrowed(next), first);
     }
 
     /**

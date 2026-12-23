@@ -1,15 +1,17 @@
 // Every vector of `vectors/secret/`, whose shapes are written at the head of
-// `crates/lunarlight-secret/tests/vectors.rs`. A case's kind is told by its first directory.
+// `crates/lunarlight-secret/tests/vectors.rs`. A case's kind is told by its first directory, and
+// by its first two below `bound/`.
 import { expect, test } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
 import { type Fields, failures, fields, kinded, list, text } from '../../tools/vectors.ts';
 import { excerpt, isSecret } from '../src/index.ts';
+import { boundRead, boundSent, places } from './bound.ts';
 import { expired, redactionOf } from './expired.ts';
 import { answered } from './lines.ts';
 import { takenOut } from './taken.ts';
 
-/** What this package answers for `input`, by the kind its case's first directory names. */
+/** What this package answers for `input`, by the kind its case's first directories name. */
 function answer(input: Fields): unknown {
     const { kind, ...rest } = input;
     switch (text(kind)) {
@@ -31,15 +33,19 @@ function answer(input: Fields): unknown {
             return redactionOf(fields(rest, ['redaction']));
         case 'expired':
             return expired(fields(rest, ['expires', 'at']));
+        case 'bound/read':
+            return boundRead(fields(rest, ['hosts']));
+        case 'bound/sent':
+            return boundSent(fields(rest, ['bound', 'name', 'value', 'host', 'secure']));
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
 }
 
 test('every vector is answered', async () => {
-    const all = kinded(vectorsOf('secret'));
-    expect(all.length).toBeGreaterThan(20);
-    expect(await failures(all, answer)).toEqual([]);
+    const all = kinded(vectorsOf('secret'), (path) => (path.startsWith('bound/') ? 2 : 1));
+    expect(all.length).toBeGreaterThan(80);
+    expect(await failures(all, answer, places)).toEqual([]);
 });
 
 test('an input this runner does not know is refused', () => {
@@ -47,4 +53,8 @@ test('an input this runner does not know is refused', () => {
         'does not know how to answer more',
     );
     expect(() => answer({ kind: 'guess' })).toThrow('no kind of case guess');
+    expect(() => answer({ kind: 'bound' })).toThrow('no kind of case bound');
+    expect(() => answer({ kind: 'bound/read', hosts: [], more: 1 })).toThrow(
+        'does not know how to answer more',
+    );
 });

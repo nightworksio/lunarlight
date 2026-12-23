@@ -30,6 +30,22 @@ await connect(url.expose()); // the one place the password is written out
   never held in pieces, such as a client's account of a failure that quotes
   the URL it failed on, the longest first, with what its caller writes for
   each in its place.
+- `secret.onlyTo(['api.example'])` binds a secret to the only hosts it may
+  be sent to, and to `https`; `boundTo(Bound.of(hosts).overPlain())` lets it
+  go over plain `http` too. A host is a name or an address, matched exactly:
+  no wildcard, any port. Bound again, a secret is narrowed, never widened.
+- `misdirected(host, secure)` says why a bound secret may not go to a host,
+  as a `Misdirected`: `hostless`, `unlisted` or `plain`, with the secret's
+  name and the host, and never the value. `Bound.admits` judges a host alone.
+- `derived(value)` makes a secret from another, which keeps its name and its
+  hosts. `carried()` is what a request keeps of a bound secret written into
+  its body, a `Carried`: the name and the hosts, without the value.
+  `SecretText.carried()` lists those of a text, and `bound()` is where the
+  whole text may go.
+- `Host.read` is the one reading of a host on a list. It refuses an entry by
+  a `HostError`, and `Bound.of` by a `BoundError` that names the entry's
+  place, its fault and the byte, and never the entry. An A-label is taken
+  where UTS #46 gives the name back as written, on every platform alike.
 - A `SecretBytes` is a secret that is bytes, such as a key, shown as a
   `Secret` is. Its bytes are copied in when it is made and out by `expose()`,
   so nothing outside it changes what it holds.
@@ -52,8 +68,8 @@ await connect(url.expose()); // the one place the password is written out
   `withheld` module; `login` finds the login an address carries.
   `@nightworksio/lunarlight-problem` re-exports them.
 - `sameAs` compares two secrets, or two secrets' bytes, by their name, a
-  secret's expiry and every byte of their values, whatever the first
-  difference. `matches(presented)` tells whether bytes a request presented
+  secret's expiry, the hosts a `Secret` is bound to and every byte of their
+  values, whatever the first difference. `matches(presented)` tells whether bytes a request presented
   are a secret's value, and `same(held, presented)` whether any two are, in
   time that follows the length presented alone and tells neither where they
   differ nor how long the held one is, as the Rust crate compares them.

@@ -1,5 +1,7 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 
+import { Bound, Carried, type Misdirected, sameBound } from './bound.ts';
+
 /**
  * What is shown in place of a secret's value.
  *
@@ -27,19 +29,25 @@ export const STAND_IN = 'stand-in';
 const NAMED = `${REDACTED_PREFIX}:`;
 
 /**
- * A secret's value, with the name its configuration gives it where it has one, and when it stops
- * being good where it is issued for a time.
+ * A secret's value, with the name its configuration gives it where it has one, when it stops being
+ * good where it is issued for a time, and the hosts it may be sent to where it is bound to any.
  *
  * Its string, its JSON and what Node's inspector prints are its redaction, `[REDACTED]`, or
  * `[REDACTED:NAME]` where it has a name. The value is held in a private field, so nothing that
  * walks an object's properties reaches it: not `Object.entries`, not `structuredClone`, and not the
  * inspector told to show what is hidden or to pass over what a class says of itself. The value
  * leaves through {@link Secret.expose} and nothing else.
+ *
+ * A secret bound to hosts ({@link Secret.boundTo}) keeps them through every copy and through every
+ * value made from it ({@link Secret.derived}), and the types a secret reaches a request through
+ * refuse a request that would take it anywhere else.
  */
 export class Secret {
     readonly #value: string;
     /** When it expires, in milliseconds since 1970, where it is issued for a time. */
     #expires: number | undefined;
+    /** The hosts it may be sent to, where it is bound to any. */
+    #bound: Bound | undefined;
     /**
      * The name the configuration gives it, where it has one. It is shown wherever the value would
      * be, so it is never a part of the secret itself.
@@ -86,9 +94,74 @@ export class Secret {
      * @throws {RangeError} where `at` is an Invalid Date, which is no instant
      */
     withExpires(at: Date): Secret {
-        const held = new Secret(this.#value, this.name);
+        const held = this.derived(this.#value);
         held.#expires = instant(at);
         return held;
+    }
+
+    /**
+     * The same secret, sent to `hosts` alone and over `https` alone: each a host name or an address
+     * as {@link Bound.of} reads one, matched exactly, with no wildcard and whatever the port.
+     *
+     * It is said where the secret is read, by the code that knows the service it is for, so that a
+     * configuration that keeps the secret's name and writes another URL does not send it there.
+     *
+     * @throws {BoundError} where an entry is not a host on its own, naming its place and never the
+     * entry
+     */
+    onlyTo(hosts: Iterable<string>): Secret {
+        return this.boundTo(Bound.of(hosts));
+    }
+
+    /**
+     * The same secret, sent only where `bound` lets it go, and only where what it was bound to
+     * before lets it go too: a secret bound a second time is narrowed ({@link Bound.narrowed}), and
+     * nothing widens a binding or takes it off.
+     */
+    boundTo(bound: Bound): Secret {
+        const held = this.derived(this.#value);
+        held.#expires = this.#expires;
+        held.#bound = this.#bound === undefined ? bound : this.#bound.narrowed(bound);
+        return held;
+    }
+
+    /** The hosts it may be sent to, where it is bound to any. A secret bound to none may be sent anywhere. */
+    get bound(): Bound | undefined {
+        return this.#bound;
+    }
+
+    /**
+     * A secret whose value is `value`, made from this one: its encoding, a signature made with it or
+     * the text it is written into. It keeps this secret's name, so whatever shows the value names
+     * the secret it came from, and the hosts this secret is bound to, so what is made from a bound
+     * secret goes where the secret may and nowhere else. When this secret expires is not kept: what
+     * is made from it is good for as long as its own maker says.
+     */
+    derived(value: string): Secret {
+        const made = new Secret(value, this.name);
+        made.#bound = this.#bound;
+        return made;
+    }
+
+    /**
+     * The secret as something that holds its value in bytes of its own carries it: its name and its
+     * hosts, without its value. Nothing where it is bound to no hosts, since there is nothing to
+     * hold it to.
+     */
+    carried(): Carried | undefined {
+        return Carried.of(this.name, this.#bound);
+    }
+
+    /**
+     * Why the secret may not be sent to `host`, the host of a request's URL as it is written, over
+     * `https` where `secure` says so and over plain `http` otherwise; or nothing where it may, as it
+     * always may where it is bound to no hosts. Nothing for `host` is a URL with no host that every
+     * reader of it finds, which a bound secret is not sent to.
+     *
+     * It names the secret and the host, and never the value.
+     */
+    misdirected(host: string | undefined, secure: boolean): Misdirected | undefined {
+        return this.#bound?.judged(this.name, host, secure);
     }
 
     /** When it stops being good, where it was issued for a time: a copy, which the caller may change. */
@@ -111,6 +184,11 @@ export class Secret {
      *
      * This is the only way out. Whatever is done with what it answers, writing it to a log
      * included, is done by a caller that wrote `expose`.
+     *
+     * A value that left this way has left what the secret is bound to as well: nothing holds a
+     * plain text to a host. A bound secret reaches a request through a type that carries it, a
+     * header's or a URL's `SecretText` or a body sealed from one, and what is made from it is
+     * {@link Secret.derived} from it, so the binding goes along.
      */
     expose(): string {
         return this.#value;
@@ -122,13 +200,15 @@ export class Secret {
     }
 
     /**
-     * Whether `other` has the same name, the same expiry and the same value. Every byte of the values
-     * is compared whatever the first difference, so the time taken says nothing of where they differ.
+     * Whether `other` has the same name, the same expiry, the same hosts it is bound to and the same
+     * value. Every byte of the values is compared whatever the first difference, so the time taken
+     * says nothing of where they differ.
      */
     sameAs(other: Secret): boolean {
         return (
             this.name === other.name &&
             this.#expires === other.#expires &&
+            sameBound(this.#bound, other.#bound) &&
             same(utf8(this.#value), utf8(other.#value))
         );
     }

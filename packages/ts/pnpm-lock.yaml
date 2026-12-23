@@ -819,6 +819,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-ip':
+        specifier: workspace:^
+        version: link:../ip
 
   session:
     dependencies:
