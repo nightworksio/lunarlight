@@ -476,3 +476,81 @@ fn a_later_discord_message_goes_into_the_thread_its_first_is_in() {
     let later = hook.request(&thread, 1, &posted).unwrap();
     assert_eq!(later.url.expose().matches("thread_id=").count(), 1);
 }
+
+/// A webhook's URL bound to `hosts`.
+fn bound_url(url: &str, hosts: &[&str]) -> Secret<String> {
+    let url: Secret<String> = Secret::named("HOOK_URL", url);
+    url.only_to(hosts).unwrap()
+}
+
+/// A webhook's URL is its credential, and a request written from it is
+/// held to the hosts the URL is bound to, shown by its origin or not.
+#[test]
+fn a_webhook_s_url_stays_bound_in_the_request_written_from_it() {
+    let elsewhere = SecretText::plain("https://hooks.evil.example/x");
+    let slack = bound_url(
+        "https://hooks.slack.com/services/T/B/hidden",
+        &["hooks.slack.com"],
+    );
+    let discord = bound_url(
+        "https://discord.com/api/webhooks/1/hidden",
+        &["discord.com"],
+    );
+    for target in [
+        Target::slack_webhook(slack).unwrap(),
+        Target::discord_webhook(discord).unwrap(),
+    ] {
+        let thread = target.cut(&post()).unwrap();
+        let request = target.request(&thread, 0, &[]).unwrap();
+        assert_eq!(request.misdirected(), None);
+        let refused = request.misdirected_to(&elsewhere).unwrap();
+        assert_eq!(refused.host(), Some("hooks.evil.example"));
+        assert!(request.url.bound().is_some());
+    }
+    // A URL bound to another host than its own is sent nowhere.
+    let astray = bound_url(
+        "https://hooks.slack.com/services/T/B/hidden",
+        &["slack.example"],
+    );
+    let target = Target::slack_webhook(astray).unwrap();
+    let thread = target.cut(&post()).unwrap();
+    let request = target.request(&thread, 0, &[]).unwrap();
+    assert_eq!(
+        request.misdirected().unwrap().host(),
+        Some("hooks.slack.com")
+    );
+    assert!(request.unsendable().is_some());
+}
+
+/// The topic is in the body, which is bytes: its name and hosts are kept
+/// beside it, and hold the request.
+#[test]
+fn an_ntfy_topic_bound_to_hosts_holds_the_request_its_body_names_it_in() {
+    let topic: Secret<String> = Secret::named("NTFY_TOPIC", "hidden-topic");
+    let bound = topic.clone().only_to(["ntfy.sh"]).unwrap();
+    let target = Target::ntfy("https://ntfy.sh", bound, None).unwrap();
+    let thread = target.cut(&post()).unwrap();
+    let request = target.request(&thread, 0, &[]).unwrap();
+    let names: Vec<_> = request
+        .carries
+        .iter()
+        .map(lunarlight_secret::Carried::name)
+        .collect();
+    assert_eq!(names, [Some("NTFY_TOPIC")]);
+    assert_eq!(request.misdirected(), None);
+
+    let astray = topic.clone().only_to(["ntfy.example"]).unwrap();
+    let target = Target::ntfy("https://ntfy.sh", astray, None).unwrap();
+    let thread = target.cut(&post()).unwrap();
+    let request = target.request(&thread, 0, &[]).unwrap();
+    let refused = request.misdirected().unwrap();
+    assert_eq!(refused.secret(), Some("NTFY_TOPIC"));
+    assert_eq!(refused.host(), Some("ntfy.sh"));
+
+    let target = Target::ntfy("https://ntfy.sh", topic, None).unwrap();
+    let thread = target.cut(&post()).unwrap();
+    assert_eq!(
+        target.request(&thread, 0, &[]).unwrap().carries,
+        Vec::<lunarlight_secret::Carried>::new()
+    );
+}

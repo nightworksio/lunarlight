@@ -1,7 +1,7 @@
 //! The request for one message of a thread.
 
 use lunarlight_crypto::{Framing, Parts};
-use lunarlight_http::base::{LED, led};
+use lunarlight_http::base::{LED, led_from};
 use lunarlight_http::percent::{Kept, encode};
 use lunarlight_http::{IdempotencyKey, Method, Request};
 use lunarlight_secret::{Secret, SecretText};
@@ -139,7 +139,7 @@ impl Target {
                         waited(url).and("&with_components=true")
                     }
                     (Vendor::Discord, None) => waited(url),
-                    _ => led(url.expose(), LED),
+                    _ => led_from(url, url.expose(), LED),
                 };
                 Request::new(Method::Post, url).header("Content-Type", SecretText::plain(JSON))
             }
@@ -203,9 +203,15 @@ impl Target {
         };
         let request = self.identify(request);
         // An ntfy topic is named in the body, which is sealed: whoever
-        // knows the name of a topic no token guards may write to it.
+        // knows the name of a topic no token guards may write to it. The
+        // body is bytes, so a topic bound to hosts holds the request to
+        // them by its name and hosts, kept beside the body.
         let request = match &self.way {
-            Way::Topic { .. } => request.sealed_body(body),
+            Way::Topic { topic, .. } => {
+                let mut request = request.sealed_body(body);
+                request.carries = topic.carried().into_iter().collect();
+                request
+            }
             _ => request.body(body),
         };
         Ok(request.at_most(MOST_ANSWER_BYTES))
@@ -319,10 +325,10 @@ pub(crate) fn activities_url(base: &str, conversation: &str) -> String {
 
 /// The URL of the Discord webhook `url`, asking it to wait for the message
 /// and answer with it (<https://discord.com/developers/docs/resources/webhook#execute-webhook>),
-/// its origin shown and the rest held.
+/// its origin shown and the rest held, bound to the hosts the URL is.
 fn waited(url: &Secret<String>) -> SecretText {
     let joint = if url.expose().contains('?') { '&' } else { '?' };
-    led(url.expose(), LED).and(format!("{joint}wait=true"))
+    led_from(url, url.expose(), LED).and(format!("{joint}wait=true"))
 }
 
 #[cfg(test)]

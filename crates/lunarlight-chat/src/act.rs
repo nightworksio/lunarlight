@@ -9,7 +9,7 @@
 //! again after its answer was lost then finds its work done.
 
 use lunarlight_crypto::{Framing, Parts};
-use lunarlight_http::base::{LED, led};
+use lunarlight_http::base::{LED, led_from};
 use lunarlight_http::percent::{Kept, encode};
 use lunarlight_http::{IdempotencyKey, Method, Request, Response};
 use lunarlight_json::New;
@@ -578,7 +578,7 @@ impl Target {
 /// `/messages/` and the id, then its query, which names the thread it posts
 /// in (<https://discord.com/developers/docs/resources/webhook#edit-webhook-message>),
 /// or else `thread`, the thread the message is in, where it is in one; its
-/// origin shown and the rest held.
+/// origin shown and the rest held, bound to the hosts the webhook's URL is.
 fn message_url(url: &Secret<String>, id: &str, thread: Option<&str>) -> SecretText {
     let whole = url.expose();
     let (path, query) = whole
@@ -589,12 +589,12 @@ fn message_url(url: &Secret<String>, id: &str, thread: Option<&str>) -> SecretTe
         .filter(|_| !names_thread(whole))
         .map(|thread| format!("thread_id={}", segment(thread)));
     let query: Vec<&str> = query.into_iter().chain(named.as_deref()).collect();
-    let url = if query.is_empty() {
+    let built = if query.is_empty() {
         format!("{path}/messages/{}", segment(id))
     } else {
         format!("{path}/messages/{}?{}", segment(id), query.join("&"))
     };
-    led(&url, LED)
+    led_from(url, &built, LED)
 }
 
 /// The path of the Discord message `id` in the channel or thread
