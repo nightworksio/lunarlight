@@ -236,3 +236,34 @@ fn a_gitlab_secret_is_a_masked_variable_replaced_or_made() {
     );
     assert!(!format!("{flow:?}").contains("T0K3N"));
 }
+
+/// The value is in the body, which is bytes: bound to hosts, it holds each
+/// request that carries it by its name and hosts, kept beside the body.
+#[test]
+fn a_value_bound_to_hosts_holds_every_request_it_is_put_with() {
+    use lunarlight_http::Flow as _;
+    use lunarlight_testkit::exchange::{response, sent};
+
+    let hook: Secret<String> = Secret::named("CHAT_HOOK", "https://chat.example/hook/T0K3N");
+    let bound = hook.clone().only_to(["codeberg.org"]).unwrap();
+    let names = |request: &Request| -> Vec<Option<String>> {
+        let held = request.carries.iter();
+        held.map(|held| held.name().map(str::to_owned)).collect()
+    };
+    let here = first(forgejo().put_secret("HOOK", &bound).unwrap());
+    assert_eq!(names(&here), [Some("CHAT_HOOK".to_owned())]);
+    assert_eq!(here.misdirected(), None);
+
+    // GitLab is another host: neither the replacing nor the making is sent.
+    let mut put = gitlab().put_secret("HOOK", &bound).unwrap();
+    let replacing = put.start();
+    assert_eq!(names(&replacing), [Some("CHAT_HOOK".to_owned())]);
+    assert_eq!(replacing.misdirected().unwrap().host(), Some("gitlab.com"));
+    let making = sent(put.answer(response(404, &[], "{}")).unwrap()).unwrap();
+    assert_eq!(names(&making), [Some("CHAT_HOOK".to_owned())]);
+    assert_eq!(making.misdirected().unwrap().host(), Some("gitlab.com"));
+
+    // A value bound to nothing holds its requests to nothing.
+    let free = first(forgejo().put_secret("HOOK", &hook).unwrap());
+    assert_eq!(free.carries, Vec::<lunarlight_secret::Carried>::new());
+}

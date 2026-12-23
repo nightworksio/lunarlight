@@ -1,7 +1,7 @@
 //! One repository on a forge, and the URLs below it.
 
 use lunarlight_http::{Method, Request, encode_segment, is_segment_value, media};
-use lunarlight_secret::SecretText;
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
 use crate::api::{Api, Forge};
@@ -159,6 +159,22 @@ impl Repository {
             .request(method, self.below(tail))
             .header("Content-Type", SecretText::plain(media::JSON))
             .sealed_body(body.to_string())
+    }
+
+    /// A request [sealed](Self::sealed) as that one is, whose `body` holds
+    /// the value of `secret`. The body is bytes, so a secret bound to hosts
+    /// holds the request to them by its name and hosts, kept beside the
+    /// body: a forge at another host is not sent it.
+    pub(crate) fn sealed_with(
+        &self,
+        method: Method,
+        tail: &str,
+        body: &Value,
+        secret: &Secret<String>,
+    ) -> Request {
+        let mut request = self.sealed(method, tail, body);
+        request.carries = secret.carried().into_iter().collect();
+        request
     }
 }
 

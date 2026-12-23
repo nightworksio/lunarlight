@@ -291,13 +291,14 @@ impl Repository {
     /// is read.
     pub fn put_secret(&self, name: &str, value: &Secret<String>) -> Result<Putting, Error> {
         let forge = self.forge();
-        let value = value.expose().as_str();
+        let held = value;
+        let value = held.expose().as_str();
         let (first, then) = match forge {
             Forge::GitHub => return Err(Error::new(Kind::Unsupported)),
             Forge::Forgejo => {
                 let tail = secret_at(name)?;
                 (
-                    self.sealed(Method::Put, &tail, &json!({ "data": value })),
+                    self.sealed_with(Method::Put, &tail, &json!({ "data": value }), held),
                     None,
                 )
             }
@@ -307,8 +308,8 @@ impl Repository {
                 let made = kept.flagging(forge, json!({ "key": name, "value": value }))?;
                 let tail = self.variable_at(name)?;
                 (
-                    self.sealed(Method::Put, &tail, &replaced),
-                    Some(self.sealed(Method::Post, self.variables_at(), &made)),
+                    self.sealed_with(Method::Put, &tail, &replaced, held),
+                    Some(self.sealed_with(Method::Post, self.variables_at(), &made, held)),
                 )
             }
         };

@@ -280,3 +280,31 @@ fn a_new_hook_shows_its_events_and_neither_its_secret_nor_where_it_delivers() {
         "NewHook { url: 19, secret: [REDACTED], events: [Push] }"
     );
 }
+
+/// The hook's secret is in the body, which is bytes: bound to hosts, it
+/// holds the request by its name and hosts, kept beside the body.
+#[test]
+fn a_hook_s_secret_bound_to_hosts_holds_the_request_that_makes_the_hook() {
+    let events = [HookEvent::Push];
+    let secret: Secret<String> = Secret::named("HOOK_SECRET", "s3cret");
+    let bound = secret.clone().only_to(["api.github.com"]).unwrap();
+    let new = NewHook::new("https://example.com/hook", bound, &events);
+    let request = first(repository(&Api::github()).create_hook(&new).unwrap());
+    let names: Vec<_> = request
+        .carries
+        .iter()
+        .map(lunarlight_secret::Carried::name)
+        .collect();
+    assert_eq!(names, [Some("HOOK_SECRET")]);
+    assert_eq!(request.misdirected(), None);
+    // Sent to another forge than it is bound to, it is not sent.
+    let request = first(repository(&Api::gitlab()).create_hook(&new).unwrap());
+    let refused = request.misdirected().unwrap();
+    assert_eq!(refused.secret(), Some("HOOK_SECRET"));
+    assert_eq!(refused.host(), Some("gitlab.com"));
+    assert!(request.unsendable().is_some());
+    // A secret bound to nothing holds the request to nothing.
+    let free = NewHook::new("https://example.com/hook", secret, &events);
+    let request = first(repository(&Api::gitlab()).create_hook(&free).unwrap());
+    assert_eq!(request.carries, Vec::<lunarlight_secret::Carried>::new());
+}

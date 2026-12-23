@@ -550,7 +550,7 @@ impl Repository {
     /// is one the forge has no word for.
     pub fn create_hook(&self, new: &NewHook) -> Result<Create<Hook>, Error> {
         let body = new.body(self.forge())?;
-        let request = self.sealed(Method::Post, "/hooks", &body);
+        let request = self.sealed_with(Method::Post, "/hooks", &body, new.secret());
         Ok(Create::new(self.forge(), request, one))
     }
 }
