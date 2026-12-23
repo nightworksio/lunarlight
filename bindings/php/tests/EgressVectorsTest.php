@@ -28,9 +28,10 @@ final class EgressVectorsTest extends VectorsTestCase
      * A dial's, a handshake's and a tunnel's judgment ask a resolver the policy calls, which a
      * socket holds inside the extension and no PHP code hands over: they are answered where a
      * socket opens, by the crate's own runner. So is a request's, whose lookup is also timed on
-     * that resolver's clock.
+     * that resolver's clock, and a request's that carries a secret bound to hosts (`bound/`), which
+     * is sent through the policy to a client and a resolver of the runner's own.
      */
-    protected const array PASSED_OVER = ['dial/', 'handshake/', 'tunnel/', 'request/'];
+    protected const array PASSED_OVER = ['dial/', 'handshake/', 'tunnel/', 'request/', 'bound/'];
 
     protected function answer(Input $input): array
     {
