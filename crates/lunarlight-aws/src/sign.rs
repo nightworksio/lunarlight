@@ -3,8 +3,8 @@
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
 use lunarlight_crypto::Digest;
-use lunarlight_http::{Credential, Request};
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_http::{Credential, Method, Request};
+use lunarlight_secret::{Misdirected, Secret, SecretText};
 use sha2::Sha256;
 use zeroize::Zeroizing;
 
@@ -295,10 +295,20 @@ impl Signer {
     /// The key's id, the token and the signature are secrets of the headers,
     /// so the request shows none of them.
     ///
+    /// A key bound to hosts signs for those hosts alone: what is bound is
+    /// the key, so a request to another host is refused here, when it is
+    /// signed. The signature carries no binding: it is not the key, and
+    /// the host it is for is among what it signs. The key's id and the
+    /// session token travel in their headers as the secrets they are, each
+    /// bound as it was, so the signed request is held to their hosts as
+    /// any request that carries a bound secret is.
+    ///
     /// # Errors
     ///
     /// [`Error::Url`] when the request's URL is not one of a host over HTTP
-    /// or HTTPS.
+    /// or HTTPS, and [`Error::Misdirected`] when the key, its id or the
+    /// session token is bound to hosts and the URL's is not one of them, as
+    /// [`misdirected`](Self::misdirected) tells it.
     pub fn sign(&self, request: Request, now: Timestamp) -> Result<Request, Error> {
         self.signed(request, now, Keys::Used)
     }
@@ -328,6 +338,25 @@ impl Signer {
         Ok(request.replacing("Authorization", signature.authorization()))
     }
 
+    /// The secret of the credentials that may not go where `request` does,
+    /// by its name, and the host, or nothing where each of them may: the
+    /// secret access key first, then its id, then the session token.
+    ///
+    /// It is what [`Error::Misdirected`] is refused for, told in full. The
+    /// request is read as every request that carries a bound secret is, by
+    /// [`Request::misdirected`], so a signer and a client read the same
+    /// host in a URL.
+    #[must_use]
+    pub fn misdirected(&self, request: &Request) -> Option<Misdirected> {
+        let keys = [&self.keys.secret_access_key, &self.keys.access_key_id];
+        let keys = keys.into_iter().chain(self.keys.session_token.as_ref());
+        let held = Request {
+            carries: keys.filter_map(Secret::carried).collect(),
+            ..Request::new(Method::Get, request.url.clone())
+        };
+        held.misdirected()
+    }
+
     /// The signature `request` has at `now`, with each step it is made
     /// from: for a caller that sends the signature another way, and for one
     /// that finds out why AWS answers that a signature does not match.
@@ -355,10 +384,16 @@ impl Signer {
     /// and the signature are its secrets, and the request shows none of
     /// them. The rest of the request is as it was.
     ///
+    /// A key bound to hosts presigns a URL of those hosts alone. The URL
+    /// that is made is free to hand on: it is meant for whoever is given
+    /// it, so its secrets carry no binding, and the host it is good for is
+    /// the one it was signed for.
+    ///
     /// # Errors
     ///
     /// [`Error::Url`] when the request's URL is not one of a host over HTTP
-    /// or HTTPS, or has a fragment, after which no query can be added.
+    /// or HTTPS, or has a fragment, after which no query can be added, and
+    /// [`Error::Misdirected`] as [`sign`](Self::sign) refuses one.
     pub fn presign(
         &self,
         request: Request,
@@ -447,6 +482,11 @@ impl Signer {
     ) -> Result<Signature, Error> {
         let url = request.url.expose();
         let target = target(&url)?;
+        // The key is what is bound, so it signs nothing for a host it may
+        // not go to: no signature, and no presigned URL, is made for one.
+        if self.misdirected(request).is_some() {
+            return Err(Error::Misdirected);
+        }
         let presign = match carried {
             Carried::Headers => None,
             Carried::Query(_) if url.contains('#') => return Err(Error::Url),

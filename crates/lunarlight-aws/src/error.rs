@@ -29,6 +29,12 @@ pub enum Error {
     /// that is not printable ASCII or a space, or a space at an end, so the
     /// header it is written into cannot carry it as it is.
     Credentials,
+    /// A key, its id or the session token is bound to hosts, and the
+    /// request is to another host, or over plain `http` where the binding
+    /// takes `https` alone: nothing is signed for it.
+    /// [`Signer::misdirected`](crate::Signer::misdirected) tells which
+    /// secret, by its name, and which host.
+    Misdirected,
 }
 
 impl Error {
@@ -41,6 +47,7 @@ impl Error {
             Self::Url => "bad_url",
             Self::Expires => "bad_expires",
             Self::Credentials => "bad_credentials",
+            Self::Misdirected => "misdirected",
         }
     }
 }
@@ -58,6 +65,9 @@ impl fmt::Display for Error {
                 "a presigned URL holds for at least a second and at most seven days"
             }
             Self::Credentials => Credential::REFUSED,
+            Self::Misdirected => {
+                "a key bound to hosts signs a request to no other host, and to none over plain http unless its binding takes it"
+            }
         })
     }
 }
@@ -125,6 +135,11 @@ mod tests {
         assert_eq!(Error::Expires.kind(), "bad_expires");
         assert_eq!(Error::Credentials.kind(), "bad_credentials");
         assert_eq!(Error::Credentials.to_string(), Credential::REFUSED);
+        assert_eq!(Error::Misdirected.kind(), "misdirected");
+        assert_eq!(
+            Error::Misdirected.to_string(),
+            "a key bound to hosts signs a request to no other host, and to none over plain http unless its binding takes it"
+        );
         assert_eq!(
             Error::Expires.to_string(),
             "a presigned URL holds for at least a second and at most seven days"

@@ -599,3 +599,131 @@ fn a_url_is_presigned_for_a_second_to_seven_days_and_without_a_fragment() {
         Err(Error::Url)
     );
 }
+
+/// The documented credentials, each named, and bound to `hosts` where
+/// `bound` names it.
+fn bound_keys(bound: &str, hosts: &[&str]) -> Credentials {
+    let made = |name: &str, value: String| {
+        let secret: Secret<String> = Secret::named(name, value);
+        if name == bound {
+            secret.only_to(hosts).unwrap()
+        } else {
+            secret
+        }
+    };
+    Credentials::new(
+        made("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE".to_owned()),
+        made("AWS_SECRET_ACCESS_KEY", documented_secret()),
+    )
+    .with_session_token(made("AWS_SESSION_TOKEN", "a-token".to_owned()))
+}
+
+fn bound_signer(bound: &str) -> Signer {
+    Signer::new(
+        bound_keys(bound, &["example.amazonaws.com"]),
+        "us-east-1",
+        "service",
+    )
+    .unwrap()
+}
+
+/// What is bound is the key: nothing is signed, and nothing presigned, for
+/// a host it may not go to, whichever of the three secrets is the bound
+/// one.
+#[test]
+fn a_bound_key_signs_for_no_other_host() {
+    let here = || request(Method::Get, "https://example.amazonaws.com/");
+    let there = || request(Method::Get, "https://example.evil.example/");
+    let hour = Presign::new(3600).unwrap();
+    for bound in [
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SESSION_TOKEN",
+    ] {
+        let signer = bound_signer(bound);
+        assert_eq!(signer.misdirected(&here()), None, "{bound}");
+        assert!(signer.sign(here(), then()).is_ok(), "{bound}");
+        assert!(signer.presign(here(), then(), hour).is_ok(), "{bound}");
+
+        let refused = signer.misdirected(&there()).unwrap();
+        assert_eq!(refused.secret(), Some(bound));
+        assert_eq!(refused.host(), Some("example.evil.example"));
+        assert_eq!(refused.kind(), "unlisted");
+        assert_eq!(signer.sign(there(), then()), Err(Error::Misdirected));
+        assert_eq!(signer.signature(&there(), then()), Err(Error::Misdirected));
+        assert_eq!(
+            signer.presign(there(), then(), hour),
+            Err(Error::Misdirected)
+        );
+        assert_eq!(
+            signer.presigned_signature(&there(), then(), hour),
+            Err(Error::Misdirected)
+        );
+        let shown = format!("{refused} {refused:?}");
+        assert!(!shown.contains(&documented_secret()), "{shown}");
+        assert!(!shown.contains("AKIDEXAMPLE"), "{shown}");
+        assert!(!shown.contains("a-token"), "{shown}");
+    }
+    // Keys bound to nothing sign for any host.
+    assert!(signer(Some("a-token")).sign(there(), then()).is_ok());
+    assert_eq!(signer(None).misdirected(&there()), None);
+}
+
+/// The secret access key is named before its id, and the id before the
+/// token; a key bound to `https` signs nothing sent in the clear.
+#[test]
+fn the_key_is_named_before_its_id_and_the_token() {
+    let all = |name: &str, value: &str| {
+        let secret: Secret<String> = Secret::named(name, value);
+        secret.only_to(["example.amazonaws.com"]).unwrap()
+    };
+    let credentials = Credentials::new(
+        all("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE"),
+        all("AWS_SECRET_ACCESS_KEY", &documented_secret()),
+    );
+    let there = request(Method::Get, "https://example.evil.example/");
+    let both = Signer::new(credentials.clone(), "us-east-1", "service").unwrap();
+    let refused = both.misdirected(&there).unwrap();
+    assert_eq!(refused.secret(), Some("AWS_SECRET_ACCESS_KEY"));
+
+    let id_and_token = Credentials {
+        secret_access_key: Secret::new(documented_secret()),
+        ..credentials.with_session_token(all("AWS_SESSION_TOKEN", "a-token"))
+    };
+    let signer = Signer::new(id_and_token, "us-east-1", "service").unwrap();
+    let refused = signer.misdirected(&there).unwrap();
+    assert_eq!(refused.secret(), Some("AWS_ACCESS_KEY_ID"));
+
+    let plain = request(Method::Get, "http://example.amazonaws.com/");
+    assert_eq!(both.misdirected(&plain).unwrap().kind(), "plain");
+    assert_eq!(both.sign(plain, then()), Err(Error::Misdirected));
+}
+
+/// The id and the token travel in their headers bound as they were, so
+/// the signed request is held to their hosts wherever it is sent; the
+/// signature is bound to nothing, and a presigned URL is free to hand on.
+#[test]
+fn what_travels_stays_bound_and_a_presigned_url_is_free() {
+    let here = request(Method::Get, "https://example.amazonaws.com/");
+    let signed = bound_signer("AWS_SESSION_TOKEN")
+        .sign(here.clone(), then())
+        .unwrap();
+    assert_eq!(signed.misdirected(), None);
+    let moved = SecretText::plain("https://example.evil.example/");
+    let refused = signed.misdirected_to(&moved).unwrap();
+    assert_eq!(refused.secret(), Some("AWS_SESSION_TOKEN"));
+
+    // The key alone bound: nothing that travels is the key.
+    let signed = bound_signer("AWS_SECRET_ACCESS_KEY")
+        .sign(here.clone(), then())
+        .unwrap();
+    assert_eq!(signed.misdirected_to(&moved), None);
+
+    let hour = Presign::new(3600).unwrap();
+    for bound in ["AWS_ACCESS_KEY_ID", "AWS_SESSION_TOKEN"] {
+        let presigned = bound_signer(bound).presign(here.clone(), then(), hour);
+        let presigned = presigned.unwrap();
+        assert_eq!(presigned.url.bound(), None, "{bound}");
+        assert_eq!(presigned.misdirected_to(&moved), None, "{bound}");
+    }
+}

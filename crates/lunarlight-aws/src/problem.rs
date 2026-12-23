@@ -35,6 +35,11 @@ impl Explain for Error {
                 "Ask for a URL that holds for at least a second and at most seven days.",
             ),
             Self::Credentials => Credential::EXPLAINED,
+            Self::Misdirected => (
+                "An AWS key is bound to hosts, and the request is to another.",
+                UNSENT,
+                "Set the endpoint to a host the key is bound to, over https, or bind the key to the endpoint's host where it is read.",
+            ),
         };
         Problem::new(code, what, means, todo)
     }
@@ -188,6 +193,14 @@ mod tests {
                 ),
             ),
             (Error::Credentials, Credential::EXPLAINED),
+            (
+                Error::Misdirected,
+                (
+                    "An AWS key is bound to hosts, and the request is to another.",
+                    UNSENT,
+                    "Set the endpoint to a host the key is bound to, over https, or bind the key to the endpoint's host where it is read.",
+                ),
+            ),
         ] {
             let problem = error.explain(AWS);
             assert_eq!(problem.code(), AWS);
