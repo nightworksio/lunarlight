@@ -45,11 +45,15 @@ pub struct Request {
     /// Whether the body carries a secret, so that it is shown by its length
     /// alone even where bodies are shown.
     pub sealed: bool,
-    /// The bound secrets written into the body, each by its name and its
-    /// hosts alone, where the body was [sealed from](Self::sealed_from) a
-    /// text that holds any: the body is bytes, which carry no binding of
-    /// their own, so the request keeps it beside them. The values are in
-    /// the body alone.
+    /// The bound secrets the request is held to beside those its URL and
+    /// its headers hold, each by its name and its hosts alone. They are
+    /// those written into the body, where it was
+    /// [sealed from](Self::sealed_from) a text that holds any: the body is
+    /// bytes, which carry no binding of their own, so the request keeps it
+    /// beside them, and the values are in the body alone. And they are
+    /// those of a request this one was redirected from, which whatever
+    /// follows the redirect puts here, so a secret holds every request its
+    /// own led to.
     pub carries: Vec<Carried>,
     /// The most bytes of the response's body the caller asked to read, or
     /// nothing where it asked for no ceiling of its own. A longer body is
