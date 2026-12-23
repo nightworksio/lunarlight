@@ -22,6 +22,14 @@ stack of them.
       `lunarlight-extractor`, M) A phpstan type for each type of the
       model, for a client whose values are the arrays `json_decode`
       gives.
+- [ ] **P9.165 `codegen`: a scope of names.** (agent:
+      `lunarlight-extractor`, M) `Scope` numbers a name that is taken as
+      the generator does, or cases a text and reports its name as a typed
+      `Unnamed`: a text that gives no name, two sources of one name, a
+      reserved word; a call that is refused takes nothing. A name is
+      ASCII; case is folded in PHP's types and functions and where a
+      scope is asked to; a scope holds 1024 names of 255 bytes; and it
+      does not nest.
 - [ ] **P9.134 `moth-contract`: the whole of an API.** (agent:
       `lunarlight-extractor`, L) A schema made at run time; several
       answers to an operation, and one written in place; a credential in
