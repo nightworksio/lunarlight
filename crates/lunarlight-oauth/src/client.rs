@@ -128,11 +128,11 @@ impl Client {
         encoding: Encoding,
         secrets: Secrets,
     ) -> Result<Option<SecretText>, Error> {
-        let (Some(id), Proof::Basic(secret)) = (&self.id, &self.proof) else {
+        let (Some(id), Proof::Basic(held)) = (&self.id, &self.proof) else {
             return Ok(None);
         };
         let secret = match secrets {
-            Secrets::Sent => secret.expose().as_str(),
+            Secrets::Sent => held.expose().as_str(),
             Secrets::Emptied => "",
         };
         if id.is_empty() || (secrets == Secrets::Sent && secret.is_empty()) {
@@ -142,8 +142,10 @@ impl Client {
         // form-encoded first, so neither holds a `:` or a control character
         // by the time HTTP Basic carries them, and the writer writes them.
         // Were the writer to refuse them all the same, the request is
-        // refused here rather than sent without the client's proof.
-        let password = Secret::new(encoding.encoded(secret));
+        // refused here rather than sent without the client's proof. The
+        // encoded secret is derived from the client's, so the header is
+        // bound to the hosts the secret is.
+        let password: Secret<String> = held.derived(encoding.encoded(secret));
         Authorization::basic_header(&encoding.encoded(id), &password)
             .map(Some)
             .ok_or(Error::new(Reason::Setting))

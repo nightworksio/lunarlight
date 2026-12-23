@@ -28,6 +28,9 @@
 //! - [`Client`], the client it is asked for by, and how it proves it: its
 //!   secret in Basic or in the body, or a JWT, such as one a CI job is
 //!   given, that a federated credential trusts in place of a secret.
+//!   A secret bound to hosts, as `lunarlight_secret` binds one, holds
+//!   every request it is written into to them, in Basic and in the body
+//!   alike: an endpoint on another host is not sent it.
 //! - [`Assertion`], a JWT a client or a service account signs through the
 //!   [`Signer`](lunarlight_crypto::Signer) port, its claims in the order
 //!   RFC 7523 lists them or in one the caller names.

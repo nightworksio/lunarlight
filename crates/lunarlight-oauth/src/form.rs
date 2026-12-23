@@ -13,7 +13,7 @@
 use std::fmt;
 
 use lunarlight_http::{Kept, percent};
-use lunarlight_secret::Secret;
+use lunarlight_secret::{Carried, Secret};
 
 use crate::error::{Error, Reason};
 
@@ -151,6 +151,17 @@ impl Form {
         }
         self.0.extend(other.0.iter().cloned());
         Ok(())
+    }
+
+    /// The form's credentials that are bound to hosts, each by its name and
+    /// its hosts alone: what the request that carries the form is held to,
+    /// since the body it is written into is bytes, which carry no binding.
+    pub(crate) fn carried(&self) -> Vec<Carried> {
+        let held = self.0.iter().filter_map(|(_, value)| match value {
+            Value::Secret(secret) => secret.carried(),
+            Value::Plain(_) => None,
+        });
+        held.collect()
     }
 
     /// The form as it is written with `secrets`: as it is, to be sent, or

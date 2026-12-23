@@ -107,6 +107,9 @@ impl Sending {
         self.result.clone()?;
         let form = form()?.with(secrets)?;
         let body = form.ordered(&self.order).written(self.encoding);
+        // The credentials in the body hold the request to the hosts they
+        // are bound to, as the one in its `Authorization` does itself.
+        let carries = form.carried();
         let mut request = Request::new(Method::Post, SecretText::plain(endpoint));
         if let Some(agent) = &self.agent {
             request = request.identified(agent);
@@ -119,6 +122,7 @@ impl Sending {
             .accepting(media::JSON)
             .at_most(self.most)
             .sealed_body(body);
+        request.carries = carries;
         if let Some(authorization) = client.authorization(self.encoding, secrets)? {
             request = request.header("Authorization", authorization);
         }

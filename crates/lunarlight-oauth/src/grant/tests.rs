@@ -648,3 +648,69 @@ fn a_preview_is_refused_what_its_request_is_refused_but_an_empty_credential() {
     let plain = Grant::client_credentials().preview("http://server.example.com/token", &client);
     assert_eq!(plain.map(|_| ()), Err(Error::url(Fault::Plain)));
 }
+
+/// A client secret bound to `server.example.com` alone.
+fn bound_secret() -> Secret<String> {
+    let secret: Secret<String> = Secret::named("CLIENT_SECRET", "gX1fBat3bV");
+    secret.only_to(["server.example.com"]).unwrap()
+}
+
+/// The name of the secret and the host a request is refused for.
+fn misdirected(request: &Request) -> Option<(Option<String>, Option<String>)> {
+    let refused = request.misdirected()?;
+    let secret = refused.secret().map(str::to_owned);
+    Some((secret, refused.host().map(str::to_owned)))
+}
+
+/// However the client proves itself, its secret holds the request to the
+/// hosts it is bound to: a token endpoint a setting points elsewhere is
+/// not sent the secret.
+#[test]
+fn a_bound_client_secret_holds_the_request_to_its_hosts() {
+    let elsewhere = Some((
+        Some("CLIENT_SECRET".to_owned()),
+        Some("login.evil.example".to_owned()),
+    ));
+    for client in [
+        Client::basic("s6BhdRkqt3", bound_secret()),
+        Client::post("s6BhdRkqt3", bound_secret()),
+    ] {
+        let grant = Grant::client_credentials();
+        let here = grant.request("https://server.example.com/token", &client);
+        assert_eq!(misdirected(&here.unwrap()), None);
+        let there = grant.request("https://login.evil.example/token", &client);
+        let there = there.unwrap();
+        assert_eq!(misdirected(&there), elsewhere);
+        assert!(there.unsendable().is_some());
+        let shown = format!("{there:?} {:?}", there.unsendable());
+        assert!(!shown.contains("gX1fBat3bV"), "{shown}");
+    }
+}
+
+/// The secret in the body is kept by name and hosts, once, and one that
+/// is bound to nothing holds the request to nothing.
+#[test]
+fn a_form_s_bound_secrets_are_kept_beside_the_body() {
+    let posted = Client::post("s6BhdRkqt3", bound_secret());
+    let request = Grant::client_credentials()
+        .request("https://server.example.com/token", &posted)
+        .unwrap();
+    let names: Vec<_> = request
+        .carries
+        .iter()
+        .map(lunarlight_secret::Carried::name)
+        .collect();
+    assert_eq!(names, [Some("CLIENT_SECRET")]);
+    let free = Client::post("s6BhdRkqt3", secret("gX1fBat3bV"));
+    let request = Grant::client_credentials()
+        .request("https://login.evil.example/token", &free)
+        .unwrap();
+    assert_eq!(request.carries, Vec::<lunarlight_secret::Carried>::new());
+    assert_eq!(misdirected(&request), None);
+    // In HTTP Basic the header holds it, and nothing is kept beside.
+    let basic = Client::basic("s6BhdRkqt3", bound_secret());
+    let request = Grant::client_credentials()
+        .request("https://server.example.com/token", &basic)
+        .unwrap();
+    assert_eq!(request.carries, Vec::<lunarlight_secret::Carried>::new());
+}
