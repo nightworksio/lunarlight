@@ -206,7 +206,7 @@ function textOf(url: Url): SecretText {
 
 /**
  * `url` as an endpoint a token may be sent to: `https`, or plain `http` to this machine alone. It
- * keeps the name of the secret it was read from.
+ * is derived from the secret it was read from, so it keeps its name and the hosts it is bound to.
  */
 function endpoint(url: Secret, ci: Ci): Url {
     let written: string;
@@ -216,7 +216,7 @@ function endpoint(url: Secret, ci: Ci): Url {
         // `Base` refuses with a `BaseError` alone.
         throw new IdTokenError('address', ci);
     }
-    return { secret: new Secret(written, url.name), query: written.includes('?'), added: '' };
+    return { secret: url.derived(written), query: written.includes('?'), added: '' };
 }
 
 /**
