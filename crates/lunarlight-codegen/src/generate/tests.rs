@@ -7,6 +7,7 @@ use super::*;
 
 mod described;
 mod fenced;
+mod fieldless;
 
 /// The model of the schema `text`.
 fn model(text: &str) -> Model {
