@@ -108,7 +108,7 @@ HTTP fixtures, and `doctor` reports.
 
 1. **Independence.** Each component is one crate (plus the extension's
    classes and a TS twin, where 2.3 says so). A component may depend only on components in a lower layer (2.2),
-   with the ten exceptions 2.2 lists. An architecture test reads
+   with the twelve exceptions 2.2 lists. An architecture test reads
    `cargo metadata` and fails on an upward or sideways edge, and on a core
    crate that names an adapter as more than a dev-dependency where its row
    does not allow it. The table it
@@ -255,7 +255,7 @@ tools        check
 ```
 
 A component may use anything in a lower layer, and nothing in its own layer
-or a higher one, with eleven exceptions:
+or a higher one, with twelve exceptions:
 
 1. An adapter (`crypto-rustcrypto`, `crypto-native`, `crypto-webcrypto`, `aws-lambda`, `egress-reqwest`, `egress-tokio`,
    `egress-fetch`, `egress-spin`, `egress-workers`, `store-js`, `store-<backend>`, `egress-fastly` and `store-fastly-kv` each in a
@@ -316,6 +316,11 @@ or a higher one, with eleven exceptions:
     writes a double in OTLP's JSON as `json` does. Neither names a
     component of its layer but `problem`, which names none, so no circle
     can close through them.
+12. `secret` uses `idna` and `ip`, in its own layer: the hosts a secret is
+    bound to are held to `idna`'s grammar of a host's name and read as
+    `ip` reads an address, so a list of hosts is read one way by every
+    component that keeps one. Neither names anything, so no circle can
+    close through them.
 
 What several components count alike is one component's, which each uses
 from below. `backoff` holds the token bucket (`Rate`, `Bucket`) that

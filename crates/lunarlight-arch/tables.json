@@ -156,7 +156,9 @@
       "http"
     ],
     "secret": [
-      "port"
+      "port",
+      "idna",
+      "ip"
     ],
     "shown": [
       "lines"

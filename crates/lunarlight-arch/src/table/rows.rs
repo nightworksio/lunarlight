@@ -12,10 +12,12 @@ use crate::layout::{Bans, Readme, Role, Row};
 /// row whose crate no longer exists.
 pub(super) const ROWS: &[Component] = &[
     // The environment-backed `Secrets` reads the environment and the files
-    // it names. Its port is written by `port`, a sideways edge SPEC 2.2
-    // lists.
+    // it names. Its port is written by `port`, and the hosts a secret is
+    // bound to are read by `idna`'s grammar of a host's name and `ip`'s
+    // reading of an address, sideways edges SPEC 2.2 lists: none of the
+    // three names anything, so no circle can close through them.
     Component {
-        siblings: &[PORT],
+        siblings: &[PORT, "lunarlight-idna", "lunarlight-ip"],
         ..ambient(
             "lunarlight-secret",
             Layer::Base,
