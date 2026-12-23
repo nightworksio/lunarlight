@@ -896,7 +896,7 @@ function heldForBeats(every: number): number {
     return Math.min(Math.floor(RATE_WINDOW / every) + 2, MOST_SENT);
 }
 
-/** `secret` written as a JSON string, kept a secret of the same name. */
+/** `secret` written as a JSON string, derived from it: of the same name, bound to the same hosts. */
 function quotedSecret(secret: Secret): Secret {
-    return new Secret(quoted(secret.expose()), secret.name);
+    return secret.derived(quoted(secret.expose()));
 }
