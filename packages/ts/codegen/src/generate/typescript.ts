@@ -240,8 +240,9 @@ function interfaceOf(
     tag: readonly [string, string] | undefined,
     fields: Fields,
 ): void {
-    // A struct of no field is closed or open: an object of a typed rest alone is a map.
-    if (tag === undefined && fields.fields.length === 0) {
+    // A schema's object of a typed rest alone is a map, and a plan that holds a struct of one
+    // writes its index, as the crate does.
+    if (tag === undefined && fields.fields.length === 0 && fields.rest.kind !== 'typed') {
         writer.line(`export interface ${name} {}`);
         return;
     }
