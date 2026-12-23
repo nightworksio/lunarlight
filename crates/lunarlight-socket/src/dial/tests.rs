@@ -81,3 +81,45 @@ fn cleartext_is_allowed_only_where_it_is_asked_for() {
         dial
     );
 }
+
+/// A password named `SMTP_PASSWORD`, bound to `mail.example` alone.
+fn bound_password() -> Secret<String> {
+    let password: Secret<String> = Secret::named("SMTP_PASSWORD", "pass-4f9a");
+    password.only_to(["mail.example"]).unwrap()
+}
+
+#[test]
+fn a_bound_secret_is_written_to_a_dial_s_host_alone_once_it_is_secured() {
+    let here = Dial::plain("Mail.Example.", 587).unwrap();
+    assert_eq!(here.misdirected(&bound_password(), true), None);
+    let early = here.misdirected(&bound_password(), false).unwrap();
+    assert_eq!(early.kind(), "plain");
+    // Allowing cleartext is the dial's word, and the binding has its own.
+    let allowed = here.cleartext_allowed();
+    assert!(allowed.misdirected(&bound_password(), false).is_some());
+
+    let there = Dial::tls("mail.evil.example", 465).unwrap();
+    let refused = there.misdirected(&bound_password(), true).unwrap();
+    assert_eq!(refused.kind(), "unlisted");
+    assert_eq!(refused.secret(), Some("SMTP_PASSWORD"));
+    assert_eq!(refused.host(), Some("mail.evil.example"));
+    assert!(!format!("{refused} {refused:?}").contains("pass-4f9a"));
+
+    let free: Secret<String> = Secret::new("pass-4f9a");
+    assert_eq!(there.misdirected(&free, false), None);
+}
+
+#[test]
+fn a_bound_secret_is_written_to_an_address_it_is_bound_to() {
+    let key: Secret<Vec<u8>> = Secret::new(vec![1, 2, 3]);
+    let key = key.only_to(["2000::7", "192.88.99.10"]).unwrap();
+    for host in ["[2000::7]", "2000:0:0:0:0:0:0:7", "192.88.99.10"] {
+        let dial = Dial::tls(host, 443).unwrap();
+        assert_eq!(dial.misdirected(&key, true), None, "{host}");
+    }
+    let other = Dial::tls("2000::8", 443).unwrap();
+    assert_eq!(
+        other.misdirected(&key, true).unwrap().host(),
+        Some("[2000::8]")
+    );
+}

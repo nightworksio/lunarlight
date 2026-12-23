@@ -2,8 +2,8 @@
 
 use std::net::IpAddr;
 
-use lunarlight_http::{Headers, is_token};
-use lunarlight_secret::SecretText;
+use lunarlight_http::{Headers, Method, Request, is_token};
+use lunarlight_secret::{Misdirected, SecretText};
 
 use crate::place::{self, NotASocket, Place};
 
@@ -166,6 +166,36 @@ impl Handshake {
         !self.secured() && !self.cleartext && self.holds_secret()
     }
 
+    /// The bound secret the handshake would take where it may not go, in
+    /// its URL or in a header's value, and the host, or nothing where each
+    /// may go to the host its URL names.
+    ///
+    /// A secret bound to hosts is held to them here as a request holds one:
+    /// the [`web`](Self::web) URL, which shares the socket's host, is
+    /// judged by `lunarlight_http`'s `Request::misdirected`, the one place
+    /// a bound secret is held to a URL, so a `wss:` socket is judged as an
+    /// `https:` request and a `ws:` one as plain `http`. A URL no socket
+    /// can be opened to is judged as it is written, and no adapter opens
+    /// it.
+    ///
+    /// What is written to the socket once it is open goes to the host the
+    /// handshake was held to, and to no other: a socket is not led
+    /// elsewhere. So a secret written into a message is held to that host
+    /// by the handshake that opened the socket, where the handshake
+    /// carries it or the caller asks [`Secret::misdirected`] for the host
+    /// before it writes it.
+    ///
+    /// [`Secret::misdirected`]: lunarlight_secret::Secret::misdirected
+    #[must_use]
+    pub fn misdirected(&self) -> Option<Misdirected> {
+        let web = self.web().unwrap_or_else(|_| self.url.clone());
+        let held = Request {
+            headers: self.headers.clone(),
+            ..Request::new(Method::Get, web)
+        };
+        held.misdirected()
+    }
+
     /// Why its sub-protocols, its headers or its secrets cannot be sent as
     /// they are, or nothing where they can.
     ///
@@ -181,7 +211,9 @@ impl Handshake {
     /// the request stays one request. No header of the caller's is one the
     /// protocol writes itself, and no secret is sent over a socket that is
     /// not secured, unless the handshake [allows
-    /// cleartext](Self::cleartext_allowed).
+    /// cleartext](Self::cleartext_allowed). A secret bound to hosts is sent
+    /// to no other, as [`misdirected`](Self::misdirected) says, whatever
+    /// the handshake allows.
     #[must_use]
     pub fn unsendable(&self) -> Option<String> {
         if !self.protocols.iter().all(|name| is_token(name)) {
@@ -194,6 +226,9 @@ impl Handshake {
             if OWN.iter().any(|own| own.eq_ignore_ascii_case(name)) {
                 return Some(format!("the header {name} is the handshake's own"));
             }
+        }
+        if let Some(refused) = self.misdirected() {
+            return Some(refused.to_string());
         }
         self.exposes_secret()
             .then(|| "it is not secured, so no secret is sent in its handshake".to_owned())

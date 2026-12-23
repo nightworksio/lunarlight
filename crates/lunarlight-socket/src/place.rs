@@ -8,7 +8,7 @@
 use std::fmt;
 
 use lunarlight_http::base::{AuthorityError, host_and_port, unbracketed};
-use lunarlight_secret::{Secret, SecretText, Segment};
+use lunarlight_secret::{SecretText, Segment};
 use zeroize::Zeroizing;
 
 /// The schemes a WebSocket's URL is read with, each beside the web scheme
@@ -139,8 +139,9 @@ impl fmt::Debug for Place {
 /// matched, or nothing where it has none of them.
 ///
 /// The scheme is in the first part of the text. Where that part is a
-/// secret, the part with its scheme replaced is one too, and its value is
-/// written once, into the secret that holds it.
+/// secret, the part with its scheme replaced is derived from it, so it is
+/// named as the secret is and bound to the hosts the secret is, and its
+/// value is written once, into the secret that holds it.
 fn rescheme(url: &SecretText, schemes: &[(&str, &str)]) -> Option<SecretText> {
     let (first, rest) = url.segments().split_first()?;
     let replaced = |text: &str| {
@@ -152,7 +153,7 @@ fn rescheme(url: &SecretText, schemes: &[(&str, &str)]) -> Option<SecretText> {
     };
     let mut rewritten = match first {
         Segment::Plain(text) => SecretText::plain(replaced(text)?),
-        Segment::Secret(secret) => SecretText::secret(Secret::new(replaced(secret.expose())?)),
+        Segment::Secret(secret) => SecretText::secret(secret.derived(replaced(secret.expose())?)),
     };
     for segment in rest {
         rewritten = match segment {

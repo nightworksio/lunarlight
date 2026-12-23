@@ -5,7 +5,8 @@ use std::net::{IpAddr, Ipv6Addr};
 
 use lunarlight_http::base::bracketed;
 use lunarlight_http::{HostName, HostNameError};
-use lunarlight_secret::SecretText;
+use lunarlight_secret::{Misdirected, Secret, SecretText};
+use zeroize::Zeroize;
 
 /// The host of a dial: a name a resolver is asked for, or an address.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -134,6 +135,27 @@ impl Dial {
     #[must_use]
     pub const fn allows_cleartext(&self) -> bool {
         self.cleartext
+    }
+
+    /// Why `secret` may not be written to this connection, or nothing
+    /// where it may: a secret bound to hosts goes to the dial's host where
+    /// it is one of them, and only once the connection is `secured`, unless
+    /// its binding takes a plain one.
+    ///
+    /// A dial carries no secret itself: its protocol writes one after it
+    /// opens, such as a password once `STARTTLS` is done. So the protocol
+    /// asks this before it writes, and says whether TLS is on by then. It
+    /// is `lunarlight_secret`'s one judgement, asked of the dial's host, so
+    /// a connection and a request are held to a binding alike. Whether the
+    /// dial [allows cleartext](Self::cleartext_allowed) changes nothing
+    /// here: where a bound secret may go is its binding's to say.
+    #[must_use]
+    pub fn misdirected<T: Zeroize>(
+        &self,
+        secret: &Secret<T>,
+        secured: bool,
+    ) -> Option<Misdirected> {
+        secret.misdirected(Some(self.host()), secured)
     }
 
     /// Where it goes, as an error names it: the host and the port, an IPv6
