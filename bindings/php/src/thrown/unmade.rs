@@ -1,0 +1,37 @@
+//! The constructor of a class only the extension makes.
+//!
+//! Such a class has no constructor of PHP's to call: its objects come from
+//! a factory or from another object's method. A class with no constructor
+//! at all is one `new` makes empty, so each is given a private one, which
+//! PHP refuses from outside the class as it refuses any private
+//! constructor, and which throws where reflection reaches it.
+
+use ext_php_rs::builders::{ClassBuilder, FunctionBuilder};
+use ext_php_rs::exception::PhpException;
+use ext_php_rs::flags::MethodFlags;
+use ext_php_rs::types::Zval;
+use ext_php_rs::zend::ExecuteData;
+
+/// Adds the constructor of a class only the extension makes: a private one,
+/// so PHP refuses `new` from outside it, as it refuses any private
+/// constructor.
+pub(crate) fn made_by_factories(class: ClassBuilder) -> ClassBuilder {
+    class.method(
+        FunctionBuilder::new("__construct", unmade),
+        MethodFlags::Private,
+    )
+}
+
+/// The private constructor, which only reflection reaches.
+extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
+    crate::fault::caught(|| {
+        unmade_object().throw();
+    });
+}
+
+/// That an object of a class only the extension makes was not made by
+/// it: what PHP's `new` meets, and what a private constructor answers
+/// where reflection reaches it.
+pub(crate) fn unmade_object() -> PhpException {
+    crate::failure::failed("the object is not made", "only the extension makes one")
+}

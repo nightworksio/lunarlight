@@ -18,32 +18,14 @@
 
 use std::ptr;
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "codegen",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "jsonld",
-    feature = "messageformat",
-    feature = "problem",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "statement",
-    feature = "units",
-    feature = "yaml"
-))]
-use ext_php_rs::builders::{ClassBuilder, FunctionBuilder};
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::PhpException;
+use ext_php_rs::types::{ZendObject, Zval};
+use ext_php_rs::zend::ce;
+
+use crate::property;
+
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
@@ -66,11 +48,34 @@ use ext_php_rs::exception::PhpException;
     feature = "units",
     feature = "yaml"
 ))]
-use ext_php_rs::flags::MethodFlags;
-use ext_php_rs::types::{ZendObject, Zval};
-use ext_php_rs::zend::{ExecuteData, ce};
-
-use crate::property;
+mod unmade;
+#[cfg(any(
+    feature = "backoff",
+    feature = "cbor",
+    feature = "codegen",
+    feature = "crawl",
+    feature = "crypto",
+    feature = "csv",
+    feature = "glob",
+    feature = "ident",
+    feature = "ip",
+    feature = "json",
+    feature = "jsonld",
+    feature = "messageformat",
+    feature = "problem",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "sse",
+    feature = "statement",
+    feature = "units",
+    feature = "yaml"
+))]
+pub(crate) use unmade::made_by_factories;
+// What reads an object only the extension makes: `schedule`, and `secret`
+// with every component that turns it on.
+#[cfg(any(feature = "schedule", feature = "secret"))]
+pub(crate) use unmade::unmade_object;
 
 /// An exception: its fields, its message, and the throwable before it.
 pub(crate) struct Made<T> {
@@ -155,7 +160,7 @@ impl<T: RegisteredClass> Made<T> {
 /// Makes the object the constructor `call` was called on into what `made`
 /// holds, or throws why it is not one.
 pub(crate) fn construct<T: RegisteredClass>(
-    call: &mut ExecuteData,
+    call: &mut ext_php_rs::zend::ExecuteData,
     made: Result<Made<T>, PhpException>,
 ) {
     let constructed = made.and_then(|made| {
@@ -213,94 +218,4 @@ fn said(
         property::written(exception, scope, "previous", &mut previous);
     }
     Ok(())
-}
-
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "codegen",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "jsonld",
-    feature = "messageformat",
-    feature = "problem",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "statement",
-    feature = "units",
-    feature = "yaml"
-))]
-/// Adds the constructor of a class only the extension makes: a private one,
-/// so PHP refuses `new` from outside it, as it refuses any private
-/// constructor.
-pub(crate) fn made_by_factories(class: ClassBuilder) -> ClassBuilder {
-    class.method(
-        FunctionBuilder::new("__construct", unmade),
-        MethodFlags::Private,
-    )
-}
-
-/// The private constructor, which only reflection reaches.
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "codegen",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "jsonld",
-    feature = "messageformat",
-    feature = "problem",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "statement",
-    feature = "units",
-    feature = "yaml"
-))]
-extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
-    crate::fault::caught(|| {
-        unmade_object().throw();
-    });
-}
-
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "codegen",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "jsonld",
-    feature = "messageformat",
-    feature = "problem",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "statement",
-    feature = "units",
-    feature = "yaml"
-))]
-/// That an object of a class only the extension makes was not made by
-/// it: what PHP's `new` meets, and what a private constructor answers
-/// where reflection reaches it.
-pub(crate) fn unmade_object() -> PhpException {
-    crate::failure::failed("the object is not made", "only the extension makes one")
 }
