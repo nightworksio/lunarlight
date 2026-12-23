@@ -76,6 +76,13 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
   (`PetOwner`), the document's by the root given (`Root` by default). `kept`
   hands every file to the language's grammar and throws an `Unread` for the
   first it does not read.
+- The Rust is written as rustfmt writes it and the TypeScript as Prettier
+  does, each with its defaults, so `cargo fmt --check` and `prettier --check`
+  pass over the files. A line a long name makes too wide is broken where the
+  formatter breaks it; the `impl` that reads an open enum is
+  `#[rustfmt::skip]`, and a TypeScript line nested deeper than that, or
+  named beyond ASCII, is under `// prettier-ignore`. A number is written
+  as Prettier writes one, `2.50` as `2.5` and `1E+05` as `1e5`.
 - Two names of a schema that the language writes alike (`pet-owner` and
   `petOwner`) are a `Collided`, thrown with every such two. With
   `{ numbered: true }` the second takes the first number from 2 that frees
