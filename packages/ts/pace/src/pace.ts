@@ -32,8 +32,9 @@ function bytesOf(body: HttpResponse['body']): number {
  *
  * A request past the budget is not sent. It is an `HttpError` of kind `refused`, whose reason names
  * the limit and nothing of the request; {@link Pace.spent} says which limit, as a {@link Spent}. A
- * request whose headers cannot be written, as the http package's `unsendable` names it, is refused
- * as every sender refuses it, before it takes a turn or counts against the budget.
+ * request whose headers cannot be written, or that carries a secret bound to other hosts than its
+ * URL's, as the http package's `unsendable` names each, is refused as every sender refuses it,
+ * before it takes a turn or counts against the budget.
  *
  * Requests take their turns in the order they came: each is given its turn when it is sent, and
  * waits for it. One whose signal is aborted, before it is sent or while it waits, throws the
@@ -99,8 +100,9 @@ export class Pace {
     /**
      * What `request` came to, sent with `sending` once its turn comes.
      *
-     * @throws {HttpError} of kind `refused` where the budget is spent; a `HeaderError` where a header
-     *     cannot be written; the reason of the signal `sending` carries where it is aborted before
+     * @throws {HttpError} of kind `refused` where the budget is spent, or where the request carries
+     *     a secret bound to other hosts than its URL's; a `HeaderError` where a header cannot be
+     *     written; the reason of the signal `sending` carries where it is aborted before
      *     the request is sent; and whatever the sender throws, as it came
      */
     readonly send: (request: HttpRequest, sending?: Sending) => Promise<HttpResponse> = async (

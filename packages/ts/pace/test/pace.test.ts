@@ -60,6 +60,21 @@ test('a request whose header cannot be written takes no turn and spends nothing'
     http.finish();
 });
 
+test('a request that would take a bound secret elsewhere takes no turn and spends nothing', async () => {
+    const http = answering(1);
+    const [clock, timer] = time();
+    const pace = new Pace(http.send, clock, timer, new Rate(SECOND));
+    const key = Secret.named('API_KEY', 'not-a-real-key').onlyTo(['elsewhere.example']);
+    const held = { ...request(), headers: [['X-Api-Key', SecretText.of(key)]] as const };
+    const refused = await rejected(pace.send(held));
+    expect(refused).toMatchObject({ kind: 'refused' });
+    expect(refused instanceof HttpError && refused.misdirected?.secretName).toBe('API_KEY');
+    expect(pace.sent()).toBe(0);
+    await pace.send(request());
+    expect(timer.waits()).toEqual([]);
+    http.finish();
+});
+
 test('requests sent together take their turns in the order they came', async () => {
     const paths = ['/a', '/b', '/c'];
     const http = new Scripted(...paths.map((path) => answer(200, [], path)));

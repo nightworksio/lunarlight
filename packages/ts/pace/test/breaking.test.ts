@@ -1,7 +1,7 @@
 import { StoppedClock, StoppedTimer } from '@nightworksio/lunarlight-clock';
 import { HeaderError, HttpError } from '@nightworksio/lunarlight-http';
 import { Code } from '@nightworksio/lunarlight-problem';
-import { SecretText } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { Scripted } from '../../tools/flows.ts';
@@ -131,6 +131,21 @@ test('a request whose header cannot be written is refused before the breaker is 
     expect(await sent(breaking)).toBe(503);
     expect(await sent(breaking)).toBe(500);
     expect(await rejected(breaking.send(unwritten))).toBeInstanceOf(HeaderError);
+    http.finish();
+});
+
+test('a request that would take a bound secret elsewhere is refused before the breaker is read', async () => {
+    const http = answering(503);
+    const held = new Held();
+    const breaking = new Breaking(http.send, clockAt(), held, TRIP);
+    const key = Secret.named('API_KEY', 'not-a-real-key').onlyTo(['elsewhere.example']);
+    const bound = { ...request(), headers: [['X-Api-Key', SecretText.of(key)]] as const };
+    const refused = await rejected(breaking.send(bound));
+    expect(refused).toMatchObject({ kind: 'refused' });
+    expect(refused instanceof HttpError && refused.misdirected?.secretName).toBe('API_KEY');
+    expect(http.sent).toHaveLength(0);
+    expect(held.breaker()).toBe(Breaker.CLOSED);
+    expect(await sent(breaking)).toBe(503);
     http.finish();
 });
 

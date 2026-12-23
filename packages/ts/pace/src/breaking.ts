@@ -158,8 +158,9 @@ export class Breaking {
     /**
      * What `request` came to, sent with `sending` where the breaker lets it go.
      *
-     * @throws {HttpError} of kind `refused` where the breaker refuses it; a `HeaderError` where a
-     *     header cannot be written; the reason of the signal `sending` carries where it is aborted
+     * @throws {HttpError} of kind `refused` where the breaker refuses it, or where the request
+     *     carries a secret bound to other hosts than its URL's; a `HeaderError` where a header
+     *     cannot be written; the reason of the signal `sending` carries where it is aborted
      *     before the breaker is asked; and whatever the sender throws, as it came
      */
     readonly send: (request: HttpRequest, sending?: Sending) => Promise<HttpResponse> = async (
