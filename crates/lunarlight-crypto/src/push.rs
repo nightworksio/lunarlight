@@ -76,7 +76,7 @@ impl AuthSecret {
             .as_slice()
             .try_into()
             .map_err(|_| KeyError::new(Reason::Invalid).named(secret.name()))?;
-        Ok(Self(Secret::named_if(secret.name(), bytes)))
+        Ok(Self(secret.derived(bytes)))
     }
 
     /// The secret `secret` writes in base64url without padding, as a
@@ -95,7 +95,7 @@ impl AuthSecret {
             .as_slice()
             .try_into()
             .map_err(|_| KeyError::new(Reason::Invalid).named(secret.name()))?;
-        Ok(Self(Secret::named_if(secret.name(), bytes)))
+        Ok(Self(secret.derived(bytes)))
     }
 
     /// The name of the secret it was read from, where it has one.

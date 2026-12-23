@@ -351,10 +351,7 @@ impl SharedKey {
     ///
     /// Where the text is empty.
     pub fn from_text(secret: &Secret<String>) -> Result<Self, KeyError> {
-        Self::new(Secret::named_if(
-            secret.name(),
-            secret.expose().as_bytes().to_vec(),
-        ))
+        Self::new(secret.derived(secret.expose().as_bytes().to_vec()))
     }
 
     /// The name of the secret the key was read from, where it has one.
