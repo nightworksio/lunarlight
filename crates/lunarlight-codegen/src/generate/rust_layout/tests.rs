@@ -130,6 +130,33 @@ fn the_modules_of_a_use_are_in_the_order_rustfmt_puts_them() {
 }
 
 #[test]
+fn the_order_of_two_modules_is_decided_part_by_part() {
+    for (one, other, order) in [
+        ("", "", Ordering::Equal),
+        ("pet", "pet", Ordering::Equal),
+        ("", "a", Ordering::Less),
+        ("a", "ab", Ordering::Less),
+        ("a1", "ab", Ordering::Less),
+        // A number is read as a number.
+        ("a2", "a10", Ordering::Less),
+        ("a9", "a10", Ordering::Less),
+        ("a1", "a10", Ordering::Less),
+        // Of one number, more zeros are first, and the first run decides.
+        ("a01", "a1", Ordering::Less),
+        ("a001", "a1", Ordering::Less),
+        ("a00", "a0", Ordering::Less),
+        ("a01b1", "a1b01", Ordering::Less),
+        // `_` is before a digit and a capital, which its byte is after.
+        ("a_", "a1", Ordering::Less),
+        ("a_", "aB", Ordering::Less),
+        ("a_", "a_", Ordering::Equal),
+    ] {
+        assert_eq!(version(one, other), order, "{one} and {other}");
+        assert_eq!(version(other, one), order.reverse(), "{other} and {one}");
+    }
+}
+
+#[test]
 fn a_type_is_written_on_one_line_with_its_brackets() {
     let name = |name: &str| Type::Name(name.to_owned());
     assert_eq!(name("bool").flat(), "bool");
@@ -185,4 +212,106 @@ fn a_sole_tuple_opens_and_closes_with_what_holds_it() {
 fn a_width_is_counted_in_characters() {
     assert_eq!(width("é𝒜a"), 3);
     assert_eq!(spaces(3), "   ");
+}
+
+/// Every file Rust writes for the schema `text`, one after another.
+fn written(text: &str) -> String {
+    let model = lunarlight_schema::Schema::read(text)
+        .unwrap()
+        .model()
+        .unwrap();
+    let files = crate::Generator::new(crate::Language::Rust)
+        .numbered()
+        .files(&model)
+        .unwrap();
+    let texts: Vec<&str> = files.iter().map(crate::File::text).collect();
+    texts.join("\n")
+}
+
+/// A schema of an object named `Holder` of the one property `name`, a
+/// string.
+fn holder(name: &str) -> String {
+    format!(
+        r#"{{"$defs": {{"Holder": {{"type": "object", "properties": {{"{name}": {{"type": "string"}}}}}}}}}}"#
+    )
+}
+
+/// A schema of a union named `Shape`, told apart by `tag`, one of whose
+/// two is `value`.
+fn shape(tag: &str, value: &str) -> String {
+    let of = |value: &str| {
+        format!(
+            r#"{{"type": "object", "properties": {{"{tag}": {{"const": "{value}"}}}}, "required": ["{tag}"]}}"#
+        )
+    };
+    format!(
+        r#"{{"$defs": {{"Shape": {{"oneOf": [{}, {}]}}}}}}"#,
+        of(value),
+        of("square")
+    )
+}
+
+/// The attribute that says `said`, on one line `indent` deep.
+fn one_line(indent: &str, said: &str) -> String {
+    format!("{indent}#[serde({said})]\n")
+}
+
+/// The attribute that says `said`, over lines `indent` deep.
+fn over_lines(indent: &str, said: &str) -> String {
+    format!("{indent}#[serde(\n{indent}    {said}\n{indent})]\n")
+}
+
+#[test]
+fn a_field_s_name_in_the_json_is_on_one_line_up_to_a_column_short_of_the_width() {
+    // The attribute is 99 columns wide with its indentation, then 100.
+    let at = format!("a-{}", "b".repeat(72));
+    let said = format!("rename = \"{at}\"");
+    assert!(written(&holder(&at)).contains(&one_line("    ", &said)));
+    let over = format!("a-{}", "b".repeat(73));
+    let said = format!("rename = \"{over}\"");
+    assert!(written(&holder(&over)).contains(&over_lines("    ", &said)));
+}
+
+#[test]
+fn a_word_s_and_a_variant_s_name_in_the_json_are_on_one_line_up_to_the_width() {
+    // Each attribute is 100 columns wide with its indentation, then 101.
+    let words = |word: &str| format!(r#"{{"$defs": {{"Mood": {{"enum": ["{word}", "b"]}}}}}}"#);
+    let at = "w".repeat(75);
+    let said = format!("rename = \"{at}\"");
+    assert!(written(&words(&at)).contains(&one_line("    ", &said)));
+    assert!(written(&shape("kind", &at)).contains(&one_line("    ", &said)));
+    let over = "w".repeat(76);
+    let said = format!("rename = \"{over}\"");
+    assert!(written(&words(&over)).contains(&over_lines("    ", &said)));
+    assert!(written(&shape("kind", &over)).contains(&over_lines("    ", &said)));
+}
+
+#[test]
+fn a_tag_is_on_one_line_up_to_the_width() {
+    // The attribute is 100 columns wide, at no depth, then 101.
+    let at = "k".repeat(82);
+    let said = format!("tag = \"{at}\"");
+    assert!(written(&shape(&at, "circle")).contains(&one_line("", &said)));
+    let over = "k".repeat(83);
+    let said = format!("tag = \"{over}\"");
+    assert!(written(&shape(&over, "circle")).contains(&over_lines("", &said)));
+}
+
+#[test]
+fn a_field_is_laid_out_a_level_deep_and_an_alias_at_none() {
+    let ty = "::std::option::Option<::std::string::String>";
+    // The field is 100 columns wide with its indentation, then 101.
+    let at = "s".repeat(45);
+    assert!(written(&holder(&at)).contains(&format!("    pub {at}: {ty},\n")));
+    let over = "s".repeat(46);
+    assert!(written(&holder(&over)).contains(&format!("    pub {over}:\n        {ty},\n")));
+    // The alias is 100 columns wide, then 101.
+    let list = |name: &str| {
+        format!(r#"{{"$defs": {{"{name}": {{"type": "array", "items": {{"type": "string"}}}}}}}}"#)
+    };
+    let ty = "::std::vec::Vec<::std::string::String>";
+    let at = format!("N{}", "a".repeat(48));
+    assert!(written(&list(&at)).contains(&format!("pub type {at} = {ty};\n")));
+    let over = format!("N{}", "a".repeat(49));
+    assert!(written(&list(&over)).contains(&format!("pub type {over} =\n    {ty};\n")));
 }
