@@ -20,9 +20,10 @@ default:
 # which need uv and a Python (`python`), the Go module, which needs Go and
 # staticcheck (`go`), each crate built by itself (`alone`), Moth's hosts,
 # which need the target of each (`moth-hosts`), the clients moth-contract
-# writes, which need node, a Python and PHP (`contract-clients`), and what
-# runs nightly: the benchmarks (`bench`) and the fuzz targets
-# (`fuzz-each`).
+# writes, which need node, a Python and PHP (`contract-clients`), the
+# lines codegen's layouts are held to, which need the TypeScript packages
+# installed (`codegen-layout`), and what runs nightly: the benchmarks
+# (`bench`) and the fuzz targets (`fuzz-each`).
 
 # `ci` starts with `smoke`, the checks that need no build.
 
@@ -357,6 +358,15 @@ deno-kv *ARGS:
 # compiled and run by its language's own program, node for TypeScript.
 contract-clients:
     cargo nextest run --locked -p lunarlight-moth-contract --run-ignored only
+
+# It needs the pinned toolchain's rustfmt and the TypeScript packages'
+# Prettier, each at the version codegen_layout.py names. `just
+# codegen-layout ''` writes the file.
+
+# The lines codegen's layouts are held to, written again by rustfmt and
+# Prettier and compared with crates/lunarlight-codegen/tests/fixtures/layout.json.
+codegen-layout ARGS='--check':
+    python3 .github/scripts/codegen_layout.py {{ARGS}}
 
 # Not part of `ci`, and part of CI: each is a workspace of its own, whose
 # tests run in the Viceroy install-tool.sh pins, on wasm32-wasip1, and
