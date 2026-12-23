@@ -6,6 +6,7 @@ import { expect, test } from 'vitest';
 
 import {
     hostNameFault,
+    hostNameSays,
     isHostName,
     isNumberLabel,
     MOST_HOST_BYTES,
@@ -145,4 +146,28 @@ test('a number is digits, or 0x and hexadecimal digits', () => {
     for (const label of ['a', '1a', '0xg', 'x7f', '00x1', '1-2', '0x7f ', ' 1']) {
         expect(isNumberLabel(label), label).toBe(false);
     }
+});
+
+test('each fault is said in a sentence of its own, of the host name', () => {
+    expect(
+        (
+            [
+                'empty',
+                'too_long',
+                'empty_label',
+                'label_too_long',
+                'character',
+                'hyphen',
+                'numeric',
+            ] as const
+        ).map(hostNameSays),
+    ).toEqual([
+        'the host name is empty',
+        'the host name is longer than a name is',
+        'the host name has an empty label',
+        'the host name has a label longer than a label is',
+        'the host name holds a character other than a letter, digit, hyphen or dot',
+        'the host name has a label that begins or ends with a hyphen',
+        'the host name ends in a number, which is read as an address',
+    ]);
 });

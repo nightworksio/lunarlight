@@ -36,6 +36,7 @@ export {
     type HostNameFault,
     type HostRules,
     hostNameFault,
+    hostNameSays,
     isHostName,
     isNumberLabel,
     MOST_HOST_BYTES,

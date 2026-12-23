@@ -23,6 +23,25 @@ export const MOST_HOST_LABEL_BYTES = 63;
 export type HostNameFault =
     'empty' | 'too_long' | 'empty_label' | 'label_too_long' | 'character' | 'hyphen' | 'numeric';
 
+/** What each fault says of a name, as the end of a sentence. */
+const SAYS: Readonly<Record<HostNameFault, string>> = {
+    empty: 'is empty',
+    too_long: 'is longer than a name is',
+    empty_label: 'has an empty label',
+    label_too_long: 'has a label longer than a label is',
+    character: 'holds a character other than a letter, digit, hyphen or dot',
+    hyphen: 'has a label that begins or ends with a hyphen',
+    numeric: 'ends in a number, which is read as an address',
+};
+
+/**
+ * What is wrong with a text refused for `fault`, as a sentence without its full stop and without
+ * the byte the fault is at: the words every package that refuses a host's name says it in.
+ */
+export function hostNameSays(fault: HostNameFault): string {
+    return `the host name ${SAYS[fault]}`;
+}
+
 /**
  * What a name may hold beside the grammar: the dot of the root after its last label, which a
  * resolver reads and which does not count towards the length; and `*` as its first label where
