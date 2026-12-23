@@ -30,6 +30,18 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
   Rust where one can be and adds `_` elsewhere, and `identifier` cases a text,
   puts `_` before a leading digit and keeps the name clear of them, or answers
   `undefined` where the text has no word.
+- `Scope` holds the names of one scope, of one place in one language. Its
+  `numbered` writes a name as `identifier` does and gives one that is taken
+  the first number from 2 that frees it (`user_id_2`, `UserId2`); its
+  `reported` cases a text and takes the name as it is, so `a.b` and `a_b`
+  clash in snake case. Each throws an `Unnamed` whose `refusal`
+  says why by its `kind`: `empty`, `malformed`, `long`, `reserved`, `taken`
+  (with the `first` source, which has the name) or `full`. A text that is
+  reported and holds a letter, a number or a combining mark beyond ASCII
+  is `malformed`, with the first of them as `held`. A name is ASCII
+  letters, digits and `_`; names that differ in case alone are one in PHP's
+  types and functions and with `{ folded: true }`; and a scope holds 1024
+  names of 255 bytes unless its `names` and `length` say otherwise.
 - `literal` writes a string literal the language reads back as exactly its
   text: the quote and the backslash escaped, `$` in PHP's double quotes, and
   every control character, every character that shows as nothing and every

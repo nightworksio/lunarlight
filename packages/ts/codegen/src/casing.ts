@@ -102,8 +102,11 @@ export function cased(text: string, casing: Casing): string {
     return written;
 }
 
-/** What stands between the word `before` and the word `after`. */
-function between(casing: Casing, before: string, after: string): string {
+/**
+ * What stands between the word `before` and the word `after`. A scope joins the number of a name
+ * that is taken by it, as the word after the name's last.
+ */
+export function between(casing: Casing, before: string, after: string): string {
     switch (casing) {
         case 'snake':
         case 'screaming_snake':

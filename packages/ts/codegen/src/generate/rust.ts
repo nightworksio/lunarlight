@@ -291,10 +291,10 @@ function untagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'untag
     deriveOpen(writer, item, DERIVE, DERIVE_OPEN);
     writer.line('#[serde(untagged)]');
     writer.open(`pub enum ${item.name} {`);
-    const called = new Members('rust');
+    const called = new Members('rust', 'type');
     const variants: string[] = [];
     for (const option of body.options) {
-        const { name } = called.takeCased(variant(option), 'pascal', 'type');
+        const { name } = called.takeCased(variant(option), 'pascal');
         writer.line(option.kind === 'null' ? `${name},` : `${name}(${typed(option, item)}),`);
         variants.push(name);
     }
@@ -527,11 +527,11 @@ function deriveOpen(
 
 /** The name of the variant of any other value, free among `names`. */
 function unrecognised(names: readonly string[]): string {
-    const taken = new Members('rust');
+    const taken = new Members('rust', 'type');
     for (const name of names) {
-        taken.takeCased(name, 'pascal', 'type');
+        taken.takeCased(name, 'pascal');
     }
-    return taken.takeCased('unrecognised', 'pascal', 'type').name;
+    return taken.takeCased('unrecognised', 'pascal').name;
 }
 
 /** How an enum is read. */

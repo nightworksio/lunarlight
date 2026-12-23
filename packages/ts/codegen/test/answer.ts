@@ -4,7 +4,7 @@
 
 import { Schema } from '@nightworksio/lunarlight-schema';
 
-import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
+import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
     CASINGS,
     type Casing,
@@ -16,10 +16,13 @@ import {
     type Language,
     LANGUAGES,
     literal,
+    type Named,
     PLACES,
     type Place,
     type Quote,
     reserved,
+    Scope,
+    Unnamed,
     unreserved,
     words,
     Writer,
@@ -75,6 +78,20 @@ export function answer(input: Fields): unknown {
             };
             return { literal: literal(language(spoken), text(said), style) };
         }
+        case 'scope':
+            return {
+                answers: scoped(
+                    fields(rest, [
+                        'language',
+                        'place',
+                        'folded',
+                        'keeping',
+                        'names',
+                        'length',
+                        'steps',
+                    ]),
+                ),
+            };
         case 'writer':
             return { text: written(fields(rest, ['language', 'indent', 'steps'])) };
         case 'generate':
@@ -157,6 +174,50 @@ function quote(value: string): Quote {
 
 function fail(message: string): never {
     throw new TypeError(message);
+}
+
+/** What a scope answers each of the steps of `input`: the name it takes, or why it takes none. */
+function scoped(input: Fields): unknown[] {
+    const { language: spoken, place: where, folded, keeping, names, length, steps } = input;
+    const scope = new Scope(language(spoken), place(where), {
+        folded: folded === true,
+        ...(keeping === undefined ? {} : { keeping: list(keeping).map(text) }),
+        ...(names === undefined ? {} : { names: number(names) }),
+        ...(length === undefined ? {} : { length: number(length) }),
+    });
+    return list(steps).map((step) => {
+        const calls = Object.entries(fields(step, ['numbered', 'reported']));
+        const [call] = calls;
+        if (calls.length !== 1 || call === undefined) {
+            throw new TypeError('a step is one call');
+        }
+        try {
+            const named = taken(scope, call[0], call[1]);
+            return {
+                named: {
+                    name: named.name,
+                    wanted: named.wanted ?? null,
+                    first: named.first ?? null,
+                },
+            };
+        } catch (error) {
+            if (!(error instanceof Unnamed)) {
+                throw error;
+            }
+            const none = { name: null, first: null, most: null, held: null };
+            return { unnamed: { ...none, ...error.refusal } };
+        }
+    });
+}
+
+/** The name `scope` takes for the call `called` of a step, with what the step hands it. */
+function taken(scope: Scope, called: string, handed: unknown): Named {
+    if (called === 'numbered') {
+        const { name, casing: joined, source } = fields(handed, ['name', 'casing', 'source']);
+        return scope.numbered(text(name), casing(joined), text(source));
+    }
+    const { text: said, casing: how, source } = fields(handed, ['text', 'casing', 'source']);
+    return scope.reported(text(said), casing(how), text(source));
 }
 
 /** What a writer writes for the steps of `input`. */

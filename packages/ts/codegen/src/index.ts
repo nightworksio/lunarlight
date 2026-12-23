@@ -6,6 +6,9 @@
  *   one rule for acronyms and digits.
  * - {@link reserved}, {@link isReserved}, {@link unreserved} and {@link identifier}: the words a
  *   name cannot be in each {@link Place}, each list cited, and a name kept clear of them.
+ * - {@link Scope}: the names of one scope, each of its own. A name that is taken is numbered as the
+ *   generator numbers one, or thrown as a typed {@link Unnamed}: a text that gives no name, two
+ *   sources that give one, a word the language keeps.
  * - {@link literal}: a string literal that reads back as exactly its text, in a {@link Style}
  *   where the language leaves a choice.
  * - {@link Writer}: lines indented by an {@link Indent}, with doc comments and comments in the form
@@ -27,4 +30,5 @@ export {
 } from './generate.ts';
 export { literal, type Quote, type Style } from './literal.ts';
 export { identifier, isReserved, PLACES, type Place, reserved, unreserved } from './reserved.ts';
+export { type Named, type Refusal, Scope, type ScopeOptions, Unnamed } from './scope.ts';
 export { type Indent, indentOf, Writer } from './writer.ts';
