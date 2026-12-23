@@ -62,10 +62,42 @@ expect([secret.redacted(), String(secret), JSON.stringify(secret)]).toEqual([
 ]);
 ```
 
+A key is bound, where it is read, to the hosts of the service it is
+for. A request that would take it anywhere else is refused, so a
+configuration that keeps the key's name and writes another URL sends
+the key nowhere:
+
+<!-- from: crates/lunarlight-secret/src/lib.rs -->
+
+```rust
+use lunarlight_secret::{MisdirectedKind, Secret};
+
+let key: Secret<String> = Secret::named("API_KEY", "not-a-real-key");
+let key = key.only_to(["api.example"])?;
+assert_eq!(key.misdirected(Some("api.example"), true), None);
+let refused = key.misdirected(Some("api.evil.example"), true).expect("another host");
+assert_eq!(refused.reason(), MisdirectedKind::Unlisted);
+assert_eq!(
+    refused.to_string(),
+    "a secret bound to hosts goes to no other, and api.evil.example is not one of them, \
+     in the secret API_KEY"
+);
+```
+
+The binding is held by the types a secret reaches a request through: a
+`Credential`, a header's `SecretText`, a URL, and a body sealed from a
+`SecretText`. A client refuses a request to another host before it
+sends, and `egress` refuses a redirect that leads off the hosts.
+
+`expose` hands over the bytes, which carry no binding: a value written
+into a request by hand is held to no host.
+
 What is here:
 
 - `Secret<T>`, one value, and `SecretText`, a text with secrets in it,
   such as a URL with a token in its query.
+- `Secret::only_to` and `Bound`, the hosts a secret may be sent to, and
+  `Misdirected`, the refusal that names the secret and the host.
 - `Secrets`, the port a component asks for a secret by name, and
   `EnvSecrets`, over the environment and the files it names.
 - `Secret::matches` and `same`, comparisons in constant time.
