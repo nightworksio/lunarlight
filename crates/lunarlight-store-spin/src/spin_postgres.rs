@@ -34,7 +34,7 @@ impl SpinPostgres {
     #[must_use]
     pub fn new(address: &Secret<String>) -> Self {
         let secured = address::secured(address.expose());
-        let address = Secret::named_if(address.name(), secured);
+        let address = address.derived(secured);
         Self {
             address,
             roots: None,
@@ -62,7 +62,7 @@ impl SpinPostgres {
         let seconds = connect.ceil_millis().div_ceil(1000);
         let address = address::within(self.address.expose(), seconds, statement.ceil_millis());
         Ok(Self {
-            address: Secret::named_if(self.address.name(), address),
+            address: self.address.derived(address),
             ..self
         })
     }
