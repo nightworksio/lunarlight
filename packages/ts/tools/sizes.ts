@@ -33,8 +33,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // texts ordered by their bytes, Base64's alphabets, the bounds of Rust's 64-bit integers, a
     // word of 32 or 64 bits turned and a number halved, XML's named entities, and a line counted
     // from bytes under either choice of line ends. Raised for the one grammar of a host's name,
-    // which http, crypto, webauthn and mail share.
-    bytes: 7_000,
+    // which http, crypto, webauthn and mail share, and for what each of its faults says, which
+    // http and secret share, and for Punycode, near 900 of it, which schema and secret share.
+    bytes: 8_300,
     // A date as the days from 1970 and back, by Howard Hinnant's algorithms, whether a year is a
     // leap year, and the days of a month.
     calendar: 500,
@@ -227,7 +228,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // of a flow and opened again where one is refused for it. Raised for the GraphQL endpoint beside
     // a REST API, and a form's fields read within bounds, each value a secret. Raised for a form
     // posted in parts, read within its limits and refused by its kind, its byte and its part.
-    http: 26_000,
+    // Raised for a request held to the hosts its secrets are bound to, a body sealed from a text
+    // and a URL written from a bound secret; the hosts and the refusal are `secret`'s.
+    http: 26_400,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the
@@ -328,7 +331,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // With the withholder, which takes credentials and JWTs out of another service's words, the
     // JWT by the one rule the crate writes, and cuts an excerpt of them once they are withheld, and
     // known secrets taken out of a text, the longest first; its count is held to be one by `bytes`.
-    secret: 3_000,
+    // Raised for the hosts a secret is bound to: a host read in the form it is matched in, a
+    // binding narrowed and judged, and the refusal and its sentences; the grammar of a name is
+    // `bytes`' and an address `ip`'s. It asks the platform for the text an A-label writes, read
+    // through `bytes`' Punycode, near 150 of it, so that every release answers alike.
+    secret: 4_600,
     // A session's id drawn and the key it is kept under, the limits of its standing, and the check
     // of where a request was sent from; base64url is `crypto`'s, SHA-256 and UTF-8 `bytes`', and an
     // origin's reading `http`'s. Raised for the module it hands its ids, standing and check to,
