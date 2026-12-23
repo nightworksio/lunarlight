@@ -239,7 +239,7 @@ impl Secret {
         let value = std::str::from_utf8(self.0.expose())
             .map(str::to_owned)
             .map_err(|_| failure::value_error("a secret in a text is UTF-8"))?;
-        let held = lunarlight_secret::Secret::named_if(self.0.name(), value);
+        let held: lunarlight_secret::Secret<String> = self.0.derived(value);
         Ok(match self.0.expires() {
             Some(expires) => held.with_expires(expires),
             None => held,
@@ -248,7 +248,7 @@ impl Secret {
 
     /// The secret of a text, as PHP holds one, with its expiry.
     pub(crate) fn object(secret: &lunarlight_secret::Secret<String>) -> Zval {
-        let made = lunarlight_secret::Secret::named_if(secret.name(), secret.expose().as_bytes());
+        let made: lunarlight_secret::Secret<Vec<u8>> = secret.derived(secret.expose().as_bytes());
         let made = match secret.expires() {
             Some(expires) => made.with_expires(expires),
             None => made,

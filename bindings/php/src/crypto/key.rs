@@ -208,7 +208,7 @@ pub(super) fn dumped<T: Zeroize>(
 /// characters that are none, which each reader refuses as it refuses any.
 pub(super) fn text(secret: &Secret) -> lunarlight_secret::Secret<String> {
     let text = String::from_utf8_lossy(secret.0.expose()).into_owned();
-    lunarlight_secret::Secret::named_if(secret.0.name(), text)
+    secret.0.derived(text)
 }
 
 /// The bytes of a key held in `secret`, for the method whose name starts
