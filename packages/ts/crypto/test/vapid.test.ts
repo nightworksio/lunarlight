@@ -91,6 +91,15 @@ test('a key is read from the pair and from a key that carries its point', () => 
     expect(base64url(pair.private().ecPoint() ?? new Uint8Array())).toBe(POINT);
 });
 
+test('a key made of a bound private key is bound to the same hosts', () => {
+    const der = new SecretBytes(key().private().exposePkcs8(), 'vapid');
+    const bound = VapidKey.of(PrivateKey.fromPkcs8(der.onlyTo(['push.example'])));
+    expect(bound.bound()?.hosts().map(String)).toEqual(['push.example']);
+    expect(bound.applicationServerKey()).toBe(POINT);
+    expect(VapidKey.of(PrivateKey.fromPkcs8(der)).bound()).toBeUndefined();
+    expect(key().bound()).toBeUndefined();
+});
+
 test('a key off P-256 or without its point is no VAPID key', async () => {
     expect(why(() => VapidKey.of(sec1(false)))).toBe('unpaired');
     expect(sec1(false).ecPoint()).toBeUndefined();

@@ -146,6 +146,17 @@ describe('an EC key', () => {
         const key = PrivateKey.fromPkcs8(SecretBytes.of(decoded(PKCS8)));
         expect(key.ecPoint()).toBeUndefined();
     });
+
+    test('read from a bound secret, is bound to its hosts, and so is its PEM block', () => {
+        const der = new SecretBytes(decoded(PKCS8), 'SIGNING_KEY').onlyTo(['sign.example']);
+        const key = PrivateKey.fromPkcs8(der);
+        expect(key.bound()?.hosts().map(String)).toEqual(['sign.example']);
+        expect(key.toPem().bound?.hosts().map(String)).toEqual(['sign.example']);
+        expect(key.toPem().name).toBe('SIGNING_KEY');
+        const free = PrivateKey.fromPkcs8(new SecretBytes(decoded(PKCS8), 'SIGNING_KEY'));
+        expect([free.bound(), free.toPem().bound]).toEqual([undefined, undefined]);
+        expect(free.toPem().expose()).toBe(key.toPem().expose());
+    });
 });
 
 test('each cipher a value is sealed with derives a key of its own', () => {

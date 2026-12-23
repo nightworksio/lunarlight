@@ -1,7 +1,7 @@
 // The keys that are credentials: a private key, and a secret both sides hold.
 
 import { type Bytes, longerThan, same, utf8 } from '@nightworksio/lunarlight-bytes';
-import { HoldsSecret, Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
+import { HoldsSecret, type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { type Curve, type KeyKind, curveLength, kindOf } from './algorithm.ts';
 import {
@@ -91,10 +91,12 @@ export class PrivateKey extends HoldsSecret {
     /**
      * The key the DER PKCS#8 `PrivateKeyInfo` or `OneAsymmetricKey` in `der` holds (RFC 5958): an
      * RSA key, an EC key on P-256 or P-384, or an Ed25519 key (RFC 8410). It is named after the
-     * secret.
+     * secret, and bound to the hosts the secret is bound to, as the key is the secret itself.
      */
     static fromPkcs8(der: SecretBytes): PrivateKey {
-        return naming(der.name, () => PrivateKey.#pkcs8(der.expose(), der.name));
+        return naming(der.name, () =>
+            wiping(der.expose(), (owned) => new PrivateKey(kindOfPkcs8(owned), der.derived(owned))),
+        );
     }
 
     /**
@@ -207,9 +209,9 @@ export class PrivateKey extends HoldsSecret {
         return bits(whole(key.optional(CONTEXT_1), BIT_STRING))?.slice();
     }
 
-    /** The key as a `PRIVATE KEY` PEM block, a secret named as the key is. */
+    /** The key as a `PRIVATE KEY` PEM block, a secret named and bound as the key is. */
     toPem(): Secret {
-        return new Secret(armour(this.exposePkcs8(), PRIVATE_KEY), this.name());
+        return this.exposeSecret().derivedText(armour(this.exposePkcs8(), PRIVATE_KEY));
     }
 }
 

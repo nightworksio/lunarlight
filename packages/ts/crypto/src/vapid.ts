@@ -63,11 +63,16 @@ export class VapidError extends TypeError {
     }
 }
 
-/** A secret of its own holding `key`'s DER, the copy it was made from wiped. */
+/**
+ * A secret of its own holding `key`'s DER, named and bound as the key is, the copy it was made
+ * from wiped.
+ */
 function heldOf(key: PrivateKey): SecretBytes {
     const der = key.exposePkcs8();
     try {
-        return new SecretBytes(der, key.name());
+        const held = new SecretBytes(der, key.name());
+        const bound = key.bound();
+        return bound === undefined ? held : held.boundTo(bound);
     } finally {
         der.fill(0);
     }
