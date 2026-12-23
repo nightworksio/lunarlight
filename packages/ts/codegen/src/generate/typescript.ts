@@ -12,7 +12,19 @@ import { literal } from '../literal.ts';
 import { property } from '../property.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
+import { put } from './layout.ts';
 import { type Body, type Fields, type Item, type Plan, type Planned, refers } from './plan.ts';
+import {
+    atom,
+    either,
+    flat,
+    IGNORE,
+    number,
+    type Stated,
+    statement,
+    type Type,
+    union,
+} from './typescript-layout.ts';
 
 /** The files of `plan`: one for each type, and `index.ts`. */
 export function typescriptFiles(plan: Plan): File[] {
@@ -118,7 +130,7 @@ function written(item: Item): string {
                 [
                     ...body.variants.map((choice) => choice.item),
                     ...(body.other === undefined ? [] : [body.other]),
-                ].map((one) => one.name),
+                ].map((one) => atom(one.name)),
             );
             break;
         case 'untagged':
@@ -130,19 +142,20 @@ function written(item: Item): string {
             break;
         case 'words':
             alias(writer, name, [
-                ...body.words.map((word) => quoted(word.value)),
-                ...(item.open === true ? [UNRECOGNISED] : []),
+                ...body.words.map((word) => atom(quoted(word.value))),
+                ...(item.open === true ? [atom(UNRECOGNISED)] : []),
             ]);
             break;
         case 'alias':
-            writer.line(`export type ${name} = ${typed(body.type)};`);
+            alias(writer, name, [typed(body.type)]);
             break;
         case 'unrecognised':
             if (body.tag === undefined) {
-                alias(writer, name, [UNRECOGNISED, '{ [key: string]: unknown }']);
+                const held = `${UNRECOGNISED} | { [key: string]: unknown }`;
+                put(writer, either(`export type ${name} =`, held));
             } else {
                 writer.open(`export interface ${name} {`);
-                writer.line(`${key(body.tag)}: ${UNRECOGNISED};`);
+                member(writer, body.tag, '', atom(UNRECOGNISED));
                 writer.line('[key: string]: unknown;');
                 writer.close('}');
             }
@@ -198,9 +211,28 @@ function bareNames(item: Item): Item[] {
 }
 
 /** Writes `name` as a union of `options`. */
-function alias(writer: Writer, name: string, options: readonly string[]): void {
-    writer.line(`export type ${name} = ${options.join(' | ')};`);
+function alias(writer: Writer, name: string, options: readonly Type[]): void {
+    put(writer, statement(`export type ${name} =`, union(options), 0, 'alias'));
 }
+
+/**
+ * Writes the member `name` of an interface, of `type`, with `mark` after
+ * its name.
+ */
+function member(writer: Writer, name: string, mark: string, type: Type): void {
+    const lead = `${key(name)}${mark}:`;
+    // A name written in brackets is one of the few `property` writes so.
+    const stated: Stated = lead.startsWith('[') ? 'computed' : 'member';
+    const written = statement(lead, type, 1, stated);
+    // Prettier takes the quotes off a name it reads as an identifier, and
+    // it reads one in letters beyond ASCII, which are quoted here whatever
+    // they are. So such a name is one Prettier is told to leave.
+    const left = BEYOND_ASCII.test(name) && written[0] !== IGNORE;
+    put(writer, left ? [IGNORE, ...written] : written);
+}
+
+/** A character beyond ASCII. */
+const BEYOND_ASCII = /\P{ASCII}/u;
 
 function interfaceOf(
     writer: Writer,
@@ -215,18 +247,18 @@ function interfaceOf(
     }
     writer.open(`export interface ${name} {`);
     if (tag !== undefined) {
-        writer.line(`${key(tag[0])}: ${quoted(tag[1])};`);
+        member(writer, tag[0], '', atom(quoted(tag[1])));
     }
-    const values: string[] = [];
+    const values: Type[] = [];
     for (const field of fields.fields) {
         if (field.doc !== undefined) {
             writer.doc(field.doc);
         }
         const said = typed(field.type);
-        writer.line(`${key(field.json)}${field.required ? '' : '?'}: ${said};`);
+        member(writer, field.json, field.required ? '' : '?', said);
         values.push(said);
         if (!field.required) {
-            values.push('undefined');
+            values.push(atom('undefined'));
         }
     }
     if (fields.rest.kind === 'typed') {
@@ -234,43 +266,43 @@ function interfaceOf(
         // theirs.
         const all = [typed(fields.rest.type)];
         if (tag !== undefined) {
-            all.push(quoted(tag[1]));
+            all.push(atom(quoted(tag[1])));
         }
-        const index = [...new Set([...all, ...values])];
-        const said = index.includes('unknown') ? 'unknown' : index.join(' | ');
-        writer.line(`[key: string]: ${said};`);
+        // A type is the one it is written as, so each is kept once by what
+        // it is written as.
+        const index = new Map([...all, ...values].map((one) => [flat(one), one]));
+        const said = index.has('unknown') ? atom('unknown') : union([...index.values()]);
+        put(writer, statement('[key: string]:', said, 1, 'index'));
     }
     writer.close('}');
 }
 
 /** `planned` as a TypeScript type. */
-function typed(planned: Planned): string {
+function typed(planned: Planned): Type {
     switch (planned.kind) {
         case 'any':
-            return 'unknown';
+            return atom('unknown');
         case 'null':
-            return 'null';
+            return atom('null');
         case 'boolean':
-            return 'boolean';
+            return atom('boolean');
         case 'integer':
         case 'number':
-            return 'number';
+            return atom('number');
         case 'string':
-            return 'string';
+            return atom('string');
         case 'constants':
-            return planned.values.map(constant).join(' | ');
-        case 'list': {
-            const item = typed(planned.item);
-            return item.includes(' | ') ? `(${item})[]` : `${item}[]`;
-        }
+            return union(planned.values.map((value) => atom(constant(value))));
+        case 'list':
+            return { kind: 'list', item: typed(planned.item) };
         case 'tuple':
-            return `[${planned.items.map((item) => typed(item)).join(', ')}]`;
+            return { kind: 'tuple', elements: planned.items.map((item) => typed(item)) };
         case 'map':
-            return `{ [key: string]: ${typed(planned.value)} }`;
+            return { kind: 'map', value: typed(planned.value) };
         case 'nullable':
-            return `${typed(planned.inner)} | null`;
+            return union([typed(planned.inner), atom('null')]);
         case 'item':
-            return planned.item.name;
+            return atom(planned.item.name);
     }
 }
 
@@ -281,7 +313,7 @@ function constant(value: Constant): string {
         case 'bool':
             return value.value ? 'true' : 'false';
         case 'number':
-            return value.written;
+            return number(value.written);
         case 'string':
             return quoted(value.text);
     }
