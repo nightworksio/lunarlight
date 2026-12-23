@@ -45,6 +45,10 @@ stack of them.
       segment a count takes; and what the conditions cover of CLDR's
       categories in a locale. Laravel's placeholders are compared by
       their keys.
+- [ ] **P9.177 `codegen`: a property's name in TypeScript.** (agent:
+      `lunarlight-extractor`, S) `property` writes a name bare where it
+      is the same name and quoted where it is not: a kept word bare, a
+      name of digits or beyond ASCII quoted, and `__proto__` computed.
 - [ ] **P9.134 `moth-contract`: the whole of an API.** (agent:
       `lunarlight-extractor`, L) A schema made at run time; several
       answers to an operation, and one written in place; a credential in
