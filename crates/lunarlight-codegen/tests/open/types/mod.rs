@@ -33,13 +33,20 @@ pub use self::tint::Tint;
 pub use self::told::Told;
 
 /// The string `value` holds under `tag`, which says which variant it is.
-fn tag_of<'a, E>(value: &'a ::serde_json::Value, tag: &'static str) -> ::std::result::Result<&'a str, E>
+fn tag_of<'a, E>(
+    value: &'a ::serde_json::Value,
+    tag: &'static str,
+) -> ::std::result::Result<&'a str, E>
 where
     E: ::serde::de::Error,
 {
     match value.get(tag) {
-        ::std::option::Option::Some(::serde_json::Value::String(found)) => ::std::result::Result::Ok(found),
-        ::std::option::Option::Some(_) => ::std::result::Result::Err(E::custom(::std::format_args!("`{tag}` is not a string"))),
+        ::std::option::Option::Some(::serde_json::Value::String(found)) => {
+            ::std::result::Result::Ok(found)
+        }
+        ::std::option::Option::Some(_) => {
+            ::std::result::Result::Err(E::custom(::std::format_args!("`{tag}` is not a string")))
+        }
         ::std::option::Option::None => ::std::result::Result::Err(E::missing_field(tag)),
     }
 }

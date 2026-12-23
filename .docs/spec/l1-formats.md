@@ -427,6 +427,25 @@ in [L1 values](l1.md).
   whether or not the name is quoted (ECMAScript, Annex B.3.1), and in a
   class `constructor` is the constructor either way. The generator names
   the members of an interface through `property`.
+- The generator writes Rust as rustfmt writes it in the 2024 edition and
+  TypeScript as Prettier writes it, each with its defaults, so that
+  `cargo fmt --check` and `prettier --check` find nothing to change in a
+  file. A line a name makes wider than 100 columns in Rust or 80 in
+  TypeScript is broken where the formatter breaks it.
+- In Rust that is a field, a type alias, a variant, a `derive`, a
+  `rename` or a `tag`, and the order of each `pub use`. The `impl` that
+  reads an open enum is marked `#[rustfmt::skip]`, since rustfmt breaks
+  an arm of a pattern and a name in more ways than its width says.
+- In TypeScript that is a union, an array of one, a tuple and an object
+  of any key, in an alias or a member. A line Prettier lays out by a rule
+  the generator does not hold is written under `// prettier-ignore`: a
+  type nested deeper than those, and a member named beyond ASCII, whose
+  quotes Prettier takes off where it reads an identifier.
+- A number of the schema is written in TypeScript as Prettier writes the
+  literal: `2.50` as `2.5`, `1E+05` as `1e5` and `3e00` as `3`, with `1.0`
+  and `100` as they are.
+- A width is counted in characters. A name in the JSON with a character a
+  terminal shows two columns wide, or none, is laid out by its count.
 - `inert` writes a text from anywhere for a doc comment, so that what reads
   one besides the language takes it for plain text. A line loses the spaces
   and tabs around it. `` \ ` * _ [ ] | ~ @ `` are each written after a

@@ -9,16 +9,19 @@ use crate::language::Language;
 use crate::reserved::Place;
 
 mod collision;
+mod layout;
 mod objects;
 mod open;
 mod php;
 mod plan;
 mod python;
 mod rust;
+mod rust_layout;
 mod shapes;
 #[cfg(test)]
 mod tests;
 mod typescript;
+mod typescript_layout;
 mod width;
 
 pub use collision::{Collided, Collision};
@@ -30,6 +33,16 @@ pub use width::WIDTHS;
 /// The comment each file opens with, so that a reader knows where a change
 /// belongs.
 pub(crate) const HEADER: &str = "Generated from a JSON Schema. Edit the schema, not this file.";
+
+/// The widths the files of each language are laid out by, as the crate's
+/// tables name them.
+#[cfg(test)]
+pub(crate) const LAYOUT: [(&str, usize); 4] = [
+    ("RUST_WIDTH", rust_layout::WIDTH),
+    ("RUST_TUPLE", rust_layout::TUPLE),
+    ("RUST_DERIVE", rust_layout::DERIVE),
+    ("TYPESCRIPT_WIDTH", typescript_layout::WIDTH),
+];
 
 /// The name the document's type is given where the model names it nothing.
 pub(crate) const ROOT: &str = "Root";
@@ -86,6 +99,14 @@ pub(crate) const NAMESPACE: &str = "Types";
 /// A description of the schema is written through [`inert`](crate::inert),
 /// plain text to whatever reads a doc comment, unless
 /// [`live_markdown`](Self::live_markdown) asks for its Markdown.
+///
+/// Rust is written as rustfmt writes it in the 2024 edition, and TypeScript
+/// as Prettier writes it, each with its defaults, so that neither finds
+/// a file to change: a line a name makes too wide is broken where the
+/// formatter breaks it. Two marks tell a formatter to leave what follows:
+/// `#[rustfmt::skip]` on the `impl` that reads an open enum, and
+/// `// prettier-ignore` on a TypeScript line nested deeper than the
+/// generator lays out, or named beyond ASCII.
 ///
 /// Two names of the schema that the language writes alike, two types' in any
 /// case, two fields' of one type or two values' of one closed set, are
