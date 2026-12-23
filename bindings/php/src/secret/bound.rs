@@ -19,7 +19,9 @@ use crate::{enumeration, failure, number, php};
 
 /// What is wrong with a text that is no host on a list, by the name it has
 /// in every language: a host name's fault, as the host name's own check
-/// names it, or one of the two a list of hosts adds. An object PHP makes
+/// names it, or one of the two a list of hosts adds. A last label that is
+/// a number is refused as an address is, so a name's fault of its own for
+/// it is none a list is refused for, and has no case. An object PHP makes
 /// with no constructor holds the first, which PHP never makes of a final
 /// class of an extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -37,8 +39,6 @@ pub enum HostFault {
     Character,
     /// A label starts or ends with a hyphen.
     Hyphen,
-    /// The last label is a number, which a URL parser reads as an address.
-    Numeric,
     /// It is bracketed or ends in a number, as an address does, and is not
     /// written as an address is.
     Address,
@@ -49,14 +49,13 @@ pub enum HostFault {
 
 impl HostFault {
     /// Every case, in the order they are declared.
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 8] = [
         Self::Empty,
         Self::TooLong,
         Self::EmptyLabel,
         Self::LabelTooLong,
         Self::Character,
         Self::Hyphen,
-        Self::Numeric,
         Self::Address,
         Self::Unreached,
     ];
@@ -71,7 +70,6 @@ impl HostFault {
             Self::LabelTooLong => "label_too_long",
             Self::Character => "character",
             Self::Hyphen => "hyphen",
-            Self::Numeric => "numeric",
             Self::Address => "address",
             Self::Unreached => "unreached",
         }
@@ -93,7 +91,6 @@ enumeration::enumeration!(HostFault, "Lunarlight\\Secret\\HostFault", [
     LabelTooLong = "LabelTooLong": "label_too_long",
     Character = "Character": "character",
     Hyphen = "Hyphen": "hyphen",
-    Numeric = "Numeric": "numeric",
     Address = "Address": "address",
     Unreached = "Unreached": "unreached",
 ]);

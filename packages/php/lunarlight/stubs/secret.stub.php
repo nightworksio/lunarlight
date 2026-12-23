@@ -34,7 +34,8 @@ namespace Lunarlight\Secret {
 
     /**
      * What is wrong with a text that is no host on a list, by the name it has in every language: a
-     * host name's fault, or one of the two a list of hosts adds.
+     * host name's fault, or one of the two a list of hosts adds. A last label that is a number is
+     * refused as an address is.
      */
     enum HostFault: string
     {
@@ -55,9 +56,6 @@ namespace Lunarlight\Secret {
 
         /** A label starts or ends with a hyphen. */
         case Hyphen = 'hyphen';
-
-        /** The last label is a number, which a URL parser reads as an address. */
-        case Numeric = 'numeric';
 
         /** It is bracketed or ends in a number, as an address does, and is not written as one is. */
         case Address = 'address';

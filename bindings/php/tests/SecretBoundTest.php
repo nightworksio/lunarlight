@@ -86,6 +86,7 @@ final class SecretBoundTest extends TestCase
             'a URL' => [['https://api.example'], 1, HostFault::Character, 5],
             'a hyphen first' => [['-api.example'], 1, HostFault::Hyphen, 0],
             'a short address' => [['a.example', 'b.example', '127.1'], 3, HostFault::Address, 0],
+            'a number last' => [['api.0x7f'], 1, HostFault::Address, 0],
             'an A-label no client reaches' => [['xn--a.example'], 1, HostFault::Unreached, 0],
             'bytes that are no UTF-8' => [["api\xFF.example"], 1, HostFault::Character, 3],
         ];
@@ -152,7 +153,6 @@ final class SecretBoundTest extends TestCase
                 'label_too_long',
                 'character',
                 'hyphen',
-                'numeric',
                 'address',
                 'unreached',
             ],
