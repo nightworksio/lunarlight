@@ -51,13 +51,15 @@
 //!   `blank`, `indent` or `dedent`, with `null`. `expect` is
 //!   `{ "ok": { "text" } }`, what was written.
 //! - `generate/<language>/…`: `input` is `{ "language", "documents" }`,
-//!   with `entry`, `root`, `namespace`, `numbered`, `open` and `shapes`. `documents`
+//!   with `entry`, `root`, `namespace`, `numbered`, `open`, `shapes` and
+//!   `live_markdown`. `documents`
 //!   is a list of `[name, text]` pairs, the schema's documents as
 //!   `lunarlight-schema`'s vectors give them, read from `entry`, or from the
 //!   first where it is left out; `root` and `namespace` are the generator's,
 //!   its own where they are left out. `numbered` has it number a name taken
 //!   twice, `open` write open types, and `shapes` write PHP as phpstan's types
-//!   of arrays, each `false` where it is left out. `expect`
+//!   of arrays, and `live_markdown` write each description as the Markdown
+//!   it is, each `false` where it is left out. `expect`
 //!   is `{ "ok": { "files": [...] } }`, each file `{ "path", "text" }`, in
 //!   the order of their paths, each read back by its language's grammar, and
 //!   each doc comment of Rust read as Markdown, which finds no block of code
@@ -191,6 +193,8 @@ mod runner {
         open: Option<bool>,
         #[serde(default)]
         shapes: Option<bool>,
+        #[serde(default)]
+        live_markdown: Option<bool>,
     }
 
     fn language(name: &str) -> Language {
@@ -398,6 +402,9 @@ mod runner {
         }
         if input.shapes == Some(true) {
             generator = generator.shapes();
+        }
+        if input.live_markdown == Some(true) {
+            generator = generator.live_markdown();
         }
         let kept = match generator.kept(&model, grammar(generator.language())) {
             Ok(kept) => kept,

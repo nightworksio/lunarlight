@@ -160,5 +160,51 @@ pub fn span(text: &str) -> String {
     format!("{fence}{pad}{code}{pad}{fence}")
 }
 
+/// `text`, Markdown that is kept, written so that it holds no block of
+/// code, for the doc comment of a language whose tools run one.
+///
+/// Rustdoc compiles and runs every block of code it reads as Rust, as a
+/// test of the crate the comment is in, and it reads one as Rust unless
+/// the block names another language. Markdown opens a block in two ways:
+/// with a fence, three or more `` ` `` or `~` in a row, and with a line
+/// indented by four columns, which a tab reaches too. Either can stand in
+/// a quote or in an item of a list, and a text that follows Markdown's
+/// rules less closely than rustdoc's reader does cannot say where each
+/// starts and ends. So none is left to find:
+///
+/// - each `` ` `` and `~` of three or more in a row is written after a
+///   backslash, so that no three stand together;
+/// - a tab is written as a space;
+/// - four spaces or more in a row are written as three.
+///
+/// What a block held is read as the text around it, and everything else
+/// of the Markdown stays: emphasis, a link, a list, a span of code.
+pub(crate) fn blockless(text: &str) -> String {
+    let spaced: Vec<char> = text
+        .chars()
+        .map(|character| if character == '\t' { ' ' } else { character })
+        .collect();
+    let mut written = String::with_capacity(text.len());
+    for run in spaced.chunk_by(|one, next| one == next) {
+        match run.first().copied() {
+            Some(' ') => written.extend(run.iter().take(SPACES)),
+            Some(mark @ ('`' | '~')) if run.len() >= FENCE => {
+                for _ in run {
+                    written.push('\\');
+                    written.push(mark);
+                }
+            }
+            _ => written.extend(run),
+        }
+    }
+    written
+}
+
+/// How many `` ` `` or `~` in a row open a fence.
+const FENCE: usize = 3;
+
+/// The most spaces left in a row: one fewer than indent a block of code.
+const SPACES: usize = 3;
+
 #[cfg(test)]
 mod tests;

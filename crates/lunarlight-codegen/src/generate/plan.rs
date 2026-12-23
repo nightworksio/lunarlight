@@ -46,7 +46,7 @@ use super::open::{opened, told_apart};
 use super::shapes;
 use super::width::Width;
 use crate::casing::Casing;
-use crate::doc::inert;
+use crate::doc::{blockless, inert};
 use crate::language::Language;
 use crate::reserved::Place;
 use crate::scope::Scope;
@@ -62,6 +62,32 @@ pub(super) struct Asked {
     pub(super) open: bool,
     /// As phpstan's types of the arrays `json_decode` gives.
     pub(super) shapes: bool,
+    /// What a description of the schema is written as.
+    pub(super) descriptions: Descriptions,
+}
+
+/// What a description of the schema is written into a doc comment as.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Descriptions {
+    /// Plain text to whatever reads a doc comment, as [`inert`] writes it.
+    #[default]
+    Inert,
+    /// The Markdown its schema has, for a schema the caller vouches for,
+    /// and in Rust with no block of code, as [`blockless`] writes it.
+    Live,
+}
+
+impl Descriptions {
+    /// `doc` as it is handed to the writer of a doc comment, which keeps
+    /// the comment whole whatever this hands it.
+    fn said(self, language: Language, doc: Option<&str>) -> Option<String> {
+        doc.map(|doc| match (self, language) {
+            (Self::Inert, _) => inert(doc),
+            // Rustdoc runs a block of code as a test, whoever wrote it.
+            (Self::Live, Language::Rust) => blockless(doc),
+            (Self::Live, _) => doc.to_owned(),
+        })
+    }
 }
 
 /// Every type to write, each by its place.
@@ -267,6 +293,7 @@ impl Plan {
         let mut planner = Planner {
             language,
             shapes: asked.shapes,
+            descriptions: asked.descriptions,
             items: Vec::new(),
             names: Vec::new(),
             named: BTreeMap::new(),
@@ -277,7 +304,8 @@ impl Plan {
             .definitions()
             .iter()
             .map(|definition| {
-                let item = planner.named(&definition.name, definition.doc.as_deref().map(inert));
+                let doc = asked.descriptions.said(language, definition.doc.as_deref());
+                let item = planner.named(&definition.name, doc);
                 (definition, item)
             })
             .collect();
@@ -346,6 +374,8 @@ struct Planner<'m> {
     language: Language,
     /// Whether a name is one of phpstan's types and not a class.
     shapes: bool,
+    /// What a description is written as.
+    descriptions: Descriptions,
     /// Each item, any value until it is read.
     items: Vec<Item>,
     /// Every name taken, in lower case, with what took it.
@@ -534,7 +564,9 @@ impl<'m> Planner<'m> {
                 let mut called = Members::new(self.language, Place::Type, &[]);
                 let mut variants = Vec::with_capacity(tagged.variants.len());
                 for variant in &tagged.variants {
-                    let doc = variant.doc.as_deref().map(inert);
+                    let doc = self
+                        .descriptions
+                        .said(self.language, variant.doc.as_deref());
                     let taken = self.take(&format!("{name} {}", variant.value), doc);
                     // The field the tag is is named first, so that a field
                     // is named alike in every language, Rust's enum holding
@@ -625,7 +657,7 @@ impl<'m> Planner<'m> {
                 name,
                 ty,
                 required: field.required,
-                doc: field.doc.as_deref().map(inert),
+                doc: self.descriptions.said(self.language, field.doc.as_deref()),
             });
         }
         let rest = match &fields.rest {

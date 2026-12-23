@@ -498,6 +498,15 @@ others are in [L1 values](l1.md).
 - A description is written through `inert` in every language, so a schema
   from anywhere runs no test of the crate its types are in, adds no tag to
   a class and shows no link.
+- `live_markdown` writes each description as its schema has it, for a
+  caller who vouches for the schema: a line from `@` is a tag and a link a
+  link. A fenced or indented block is a block of code, but in Rust, where
+  rustdoc runs one as a test: there each `` ` `` and `~` of three or more
+  in a row is written after a backslash, a tab as a space and four spaces
+  or more as three, so no block is left. In Python a line after `>>>` is
+  one `doctest` runs.
+  The writer's `doc` still escapes `*/`, `"""`, line ends, control
+  characters and those that turn text around, so the comment stays whole.
 - In Rust a whole number is as wide as its `format` says, `int8` to `int64`
   and `uint8` to `uint64`, a machine's own `uint` in 64 bits, and `i64`
   where it says nothing of a width. The other languages have one type of a

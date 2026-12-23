@@ -5,6 +5,7 @@ use oxc_span::SourceType;
 
 use super::*;
 
+mod described;
 mod fenced;
 
 /// The model of the schema `text`.

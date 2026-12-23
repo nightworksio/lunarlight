@@ -58,7 +58,7 @@ impl<'m> Opened<'m> {
             "",
             Asked {
                 open: true,
-                shapes: false,
+                ..Asked::default()
             },
         );
         let open = |id: usize| plan.item(id).filter(|item| item.open);

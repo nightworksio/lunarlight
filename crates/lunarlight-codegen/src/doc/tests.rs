@@ -284,3 +284,62 @@ fn no_line_of_an_inert_text_opens_a_block_of_code() {
         }
     }
 }
+
+/// Whether `text` holds what Markdown opens a block of code with: three
+/// of a fence's marks in a row, a tab, or four spaces in a row.
+fn blocked(text: &str) -> bool {
+    ["```", "~~~", "\t", "    "]
+        .iter()
+        .any(|opening| text.contains(*opening))
+}
+
+#[test]
+fn three_of_a_fences_marks_in_a_row_are_each_written_after_a_backslash() {
+    assert_eq!(blockless("```"), "\\`\\`\\`");
+    assert_eq!(blockless("~~~"), "\\~\\~\\~");
+    assert_eq!(blockless("`````"), "\\`\\`\\`\\`\\`");
+    assert_eq!(
+        blockless("a```rust b~~~~c"),
+        "a\\`\\`\\`rust b\\~\\~\\~\\~c"
+    );
+    // Fewer are a span of code or text struck out, and stay.
+    assert_eq!(blockless("`a` ``b`` ~~c~~"), "`a` ``b`` ~~c~~");
+    // Three that are not one mark in a row open nothing.
+    assert_eq!(blockless("``~ `~` ~~`"), "``~ `~` ~~`");
+    // No other character is counted, however many stand in a row.
+    assert_eq!(
+        blockless("aaaa **** ---- >>>> \n\n\n\n"),
+        "aaaa **** ---- >>>> \n\n\n\n"
+    );
+}
+
+#[test]
+fn no_line_is_left_indented_as_a_block_of_code() {
+    assert_eq!(blockless("a\tb"), "a b");
+    assert_eq!(blockless("\ta"), " a");
+    assert_eq!(blockless("   a"), "   a");
+    assert_eq!(blockless("    a"), "   a");
+    assert_eq!(blockless("         a"), "   a");
+    assert_eq!(blockless("a    b  c"), "a   b  c");
+    // A tab reaches the column four spaces do, alone or among them.
+    assert_eq!(blockless("  \t a"), "   a");
+    assert_eq!(blockless("\t\t\t\ta"), "   a");
+    assert_eq!(blockless("-\t\ta"), "-  a");
+    // Each line is cut for itself, and its end stays.
+    assert_eq!(blockless("    a\r\n     b\r\tc\n"), "   a\r\n   b\r c\n");
+    assert_eq!(blockless(""), "");
+}
+
+#[test]
+fn nothing_of_a_text_made_blockless_opens_a_block_of_code() {
+    let all = texts(&[' ', '\t', '\n', '`', '~', 'a'], 6);
+    assert_eq!(all.len(), 55_987);
+    for text in all {
+        let written = blockless(&text);
+        assert!(!blocked(&written), "{text:?}");
+        // A text that opens none is written as it is, and so is what was
+        // written of one that does.
+        assert_eq!(written == text, !blocked(&text), "{text:?}");
+        assert_eq!(blockless(&written), written, "{text:?}");
+    }
+}

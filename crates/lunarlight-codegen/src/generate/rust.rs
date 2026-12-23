@@ -16,6 +16,8 @@
 //!
 //! A description is written as plain text, so that rustdoc runs no example
 //! in it as a test of the crate the types are in, and links nothing in it.
+//! Where its Markdown is kept instead, it is handed over with no block of
+//! code in it.
 
 use super::open::keys;
 use super::plan::{Body, Choice, Fields, Item, Members, Plan, Planned, Reference, Remaining, Word};

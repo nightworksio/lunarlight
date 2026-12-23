@@ -286,6 +286,12 @@ Hand what it answers to `Writer::doc`, which keeps the comment from being
 closed. A span escapes nothing, so it is for a reader of Markdown: a tool
 that takes a doc comment as HTML is handed `inert` text.
 
+A generator writes each description through `inert`. Its `live_markdown`
+keeps the Markdown instead, for a schema the caller vouches for: a tag
+is a tag and a link a link. A block of code is one again, but in Rust,
+where rustdoc would run it: there a fence's marks are written as text
+and no line stays indented that far.
+
 `Generator` writes a client's types from a `schema` model; Moth's
 [contracts](../moth/contracts.md) use it. See the
 [crate README](../../crates/lunarlight-codegen/README.md),

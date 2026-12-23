@@ -24,7 +24,7 @@ mod width;
 pub use collision::{Collided, Collision};
 pub use objects::{names, objects};
 pub use open::Opened;
-use plan::{Asked, Plan};
+use plan::{Asked, Descriptions, Plan};
 
 /// The comment each file opens with, so that a reader knows where a change
 /// belongs.
@@ -82,6 +82,10 @@ pub(crate) const NAMESPACE: &str = "Types";
 /// or is a file of its own (`mod.rs`, `index.ts`) that no type's file is
 /// named as.
 ///
+/// A description of the schema is written through [`inert`](crate::inert),
+/// plain text to whatever reads a doc comment, unless
+/// [`live_markdown`](Self::live_markdown) asks for its Markdown.
+///
 /// Two names of the schema that the language writes alike, two types' in any
 /// case, two fields' of one type or two values' of one closed set, are
 /// refused as [`Collided`], unless [`numbered`](Self::numbered) asks for a
@@ -108,6 +112,7 @@ pub struct Generator {
     numbered: bool,
     open: bool,
     shapes: bool,
+    descriptions: Descriptions,
 }
 
 impl Generator {
@@ -122,6 +127,7 @@ impl Generator {
             numbered: false,
             open: false,
             shapes: false,
+            descriptions: Descriptions::Inert,
         }
     }
 
@@ -223,6 +229,35 @@ impl Generator {
         }
     }
 
+    /// This generator, writing each description as its schema has it, for
+    /// a caller who vouches for the schema: the Markdown of a description
+    /// is read as Markdown, and is not written through
+    /// [`inert`](crate::inert).
+    ///
+    /// What that gives up is what `inert` holds off, but for a test of the
+    /// crate the types are in:
+    ///
+    /// - A fenced block of a description, and one indented by four spaces,
+    ///   is a block of code, but in Rust: rustdoc runs each it reads as
+    ///   Rust, so there the marks of a fence are written as text and the
+    ///   indentation is cut short, and `cargo test` finds none.
+    /// - In Python a line after `>>>` is one `doctest` runs.
+    /// - A line that starts with `@` is a tag to `PHPDoc`, `JSDoc` and `TSDoc`.
+    /// - A link is shown as a link, and HTML as HTML.
+    ///
+    /// So a schema from anywhere is never written so. The comment itself
+    /// stays the generator's: a `*/`, a `"""`, a character that ends a line,
+    /// a control character and one that changes the direction of text are
+    /// written as [`Writer::doc`](crate::Writer::doc) writes them, and no
+    /// description ends its comment or hides what follows it.
+    #[must_use]
+    pub fn live_markdown(self) -> Self {
+        Self {
+            descriptions: Descriptions::Live,
+            ..self
+        }
+    }
+
     /// The language it writes.
     #[must_use]
     pub const fn language(&self) -> Language {
@@ -240,6 +275,7 @@ impl Generator {
         let asked = Asked {
             open: self.open,
             shapes: self.shapes && self.language == Language::Php,
+            descriptions: self.descriptions,
         };
         let plan = Plan::new(model, self.language, &self.root, asked);
         if !self.numbered && !plan.collisions.is_empty() {
