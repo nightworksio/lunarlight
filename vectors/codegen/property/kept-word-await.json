@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-await",
+  "input": {
+    "name": "await"
+  },
+  "expect": {
+    "ok": {
+      "property": "await"
+    }
+  }
+}

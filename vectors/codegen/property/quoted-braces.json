@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/quoted-braces",
+  "input": {
+    "name": "{a}"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"{a}\""
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/literal-tie-takes-the-preferred",
+  "input": {
+    "name": "'\""
+  },
+  "expect": {
+    "ok": {
+      "property": "\"'\\\"\""
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "property/bare-whatever-the-quote",
+  "input": {
+    "name": "userId",
+    "quote": "single"
+  },
+  "expect": {
+    "ok": {
+      "property": "userId"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/literal-controls",
+  "input": {
+    "name": "\u00001\u001b\u007f\u0085"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"\\x001\\x1b\\x7f\\x85\""
+    }
+  }
+}

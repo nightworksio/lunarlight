@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "property/literal-tie-takes-the-preferred-single",
+  "input": {
+    "name": "'\"",
+    "quote": "single"
+  },
+  "expect": {
+    "ok": {
+      "property": "'\\'\"'"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-import",
+  "input": {
+    "name": "import"
+  },
+  "expect": {
+    "ok": {
+      "property": "import"
+    }
+  }
+}

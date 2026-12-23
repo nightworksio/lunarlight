@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-super",
+  "input": {
+    "name": "super"
+  },
+  "expect": {
+    "ok": {
+      "property": "super"
+    }
+  }
+}

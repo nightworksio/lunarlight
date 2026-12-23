@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "property/literal-beyond-ascii-escaped",
+  "input": {
+    "name": "caf\u00e9 \u03b1 \ud83d\ude00",
+    "ascii": true
+  },
+  "expect": {
+    "ok": {
+      "property": "\"caf\\xe9 \\u03b1 \\u{1f600}\""
+    }
+  }
+}
