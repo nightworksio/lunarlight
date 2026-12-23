@@ -54,7 +54,9 @@ stack of them.
       rustfmt does and TypeScript as Prettier does, each with its
       defaults: a line a name makes too wide is broken where the
       formatter breaks it, or marked as one it leaves, and a number is
-      spelled as Prettier spells one.
+      spelled as Prettier spells one. The lines both are held to are a
+      fixture each formatter writes, which `just codegen-layout` makes
+      again and CI compares.
 - [ ] **P9.134 `moth-contract`: the whole of an API.** (agent:
       `lunarlight-extractor`, L) A schema made at run time; several
       answers to an operation, and one written in place; a credential in
