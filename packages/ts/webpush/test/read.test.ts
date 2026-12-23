@@ -175,6 +175,15 @@ test('a subscription is its endpoint and its keys, a key written with its paddin
     expect([padded.keys.public.base64url(), padded.keys.auth.name()]).toEqual([P256DH, undefined]);
 });
 
+test('an auth secret read from a bound secret keeps the hosts it is bound to', () => {
+    const auth = Secret.named('auth', `${AUTH}==`).onlyTo(['push.example.net']);
+    const read = Subscription.fromBase64url(ENDPOINT, P256DH, auth);
+    expect(read.keys.auth.bound()?.hosts().map(String)).toEqual(['push.example.net']);
+    expect(
+        Subscription.fromBase64url(ENDPOINT, P256DH, Secret.of(AUTH)).keys.auth.bound(),
+    ).toBeUndefined();
+});
+
 test('the endpoint is read before the keys, and a key’s refusal is kept', () => {
     expect(
         refusal(() =>
