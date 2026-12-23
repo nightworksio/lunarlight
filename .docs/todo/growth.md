@@ -1,6 +1,6 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173, P9.177, P9.179
+Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173, P9.177 to P9.179
 and P9.182: what a self-hosted application, its clients and its plugins
 need of the kit. [TODO.md](../../TODO.md) holds the order, the rules and
 every other package. Each box lands whole, with its vectors, its twins and
@@ -59,6 +59,12 @@ its docs, as a pull request of its own or a stack of them.
       `lunarlight-extractor`, S) `property` writes a name bare where it
       is the same name and quoted where it is not: a kept word bare, a
       name of digits or beyond ASCII quoted, and `__proto__` computed.
+- [ ] **P9.178 `codegen`: files a formatter finds nothing to change in.**
+      (agent: `lunarlight-extractor`, M) The generator writes Rust as
+      rustfmt does and TypeScript as Prettier does, each with its
+      defaults: a line a name makes too wide is broken where the
+      formatter breaks it, or marked as one it leaves, and a number is
+      spelled as Prettier spells one.
 - [ ] **P9.134 `moth-contract`: the whole of an API.** (agent:
       `lunarlight-extractor`, L) A schema made at run time; several
       answers to an operation, and one written in place; a credential in
