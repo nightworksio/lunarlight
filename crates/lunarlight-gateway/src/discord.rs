@@ -793,11 +793,18 @@ impl<R: Random> Session<R> {
     /// The frame that names the session: a resumption, where the session is
     /// taken up again and Discord gave it what that needs, or else an
     /// identification, which starts a session afresh.
+    ///
+    /// The token in it is derived from the session's, so a token bound to
+    /// hosts is bound in the frame too, and whatever writes the frame to a
+    /// socket can ask it where it may go.
     fn introduced(&mut self) -> SecretText {
         let resuming = std::mem::take(&mut self.resuming);
         if let (true, Some(session), Some(sequence)) = (resuming, &self.id, self.sequence) {
             return SecretText::plain(format!("{{\"op\":{RESUME},\"d\":{{\"token\":"))
-                .and_secret(Secret::new(quoted_secret(self.token.expose()).as_str()))
+                .and_secret(
+                    self.token
+                        .derived(quoted_secret(self.token.expose()).as_str()),
+                )
                 .and(",\"session_id\":")
                 .and_secret(Secret::new(quoted_secret(session.expose()).as_str()))
                 .and(format!(",\"seq\":{sequence}}}}}"));
@@ -811,7 +818,7 @@ impl<R: Random> Session<R> {
             .map(|[id, count]| format!(",\"shard\":[{id},{count}]"))
             .unwrap_or_default();
         SecretText::plain(format!("{{\"op\":{IDENTIFY},\"d\":{{\"token\":"))
-            .and_secret(Secret::new(quoted_secret(self.token.expose()).as_str()))
+            .and_secret(self.token.derived(quoted_secret(self.token.expose()).as_str()))
             .and(format!(
                 ",\"intents\":{},\"properties\":{{\"os\":{},\"browser\":{},\"device\":{}}}{shard}}}}}",
                 identify.intents,
