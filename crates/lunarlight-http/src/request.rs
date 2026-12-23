@@ -176,6 +176,10 @@ impl Request {
     }
 
     /// The request with `body`.
+    ///
+    /// The bytes are the caller's and are held to no host: a secret bound
+    /// to hosts reaches a body through [`sealed_from`](Self::sealed_from)
+    /// alone, which keeps its hosts beside the bytes.
     #[must_use]
     pub fn body(mut self, body: impl Into<Vec<u8>>) -> Self {
         self.body = body.into();
