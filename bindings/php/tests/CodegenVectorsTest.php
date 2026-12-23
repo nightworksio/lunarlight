@@ -55,6 +55,9 @@ final class CodegenVectorsTest extends VectorsTestCase
             str_starts_with($case, 'unreserved/') => self::unreserved($input),
             str_starts_with($case, 'identifier/') => self::identifier($input),
             str_starts_with($case, 'literal/') => self::literal($input),
+            str_starts_with($case, 'property/') => [
+                'property' => Writer::property($input->text('name'), self::style($input)),
+            ],
             str_starts_with($case, 'doc/') => self::documented($input),
             str_starts_with($case, 'scope/') => self::scoped($input),
             str_starts_with($case, 'writer/') => self::written($input),
@@ -109,19 +112,22 @@ final class CodegenVectorsTest extends VectorsTestCase
     /** @return array{literal: string} */
     private static function literal(Input $input): array
     {
-        $language = self::language($input);
-        $text = $input->text('text');
+        return ['literal' => self::language($input)->literal($input->text('text'), self::style($input))];
+    }
+
+    /** The style `input` asks for, or none where it asks for neither a quote nor ASCII alone. */
+    private static function style(Input $input): ?Style
+    {
         $quote = $input->maybe('quote');
         $ascii = $input->any('ascii');
         if (!\is_bool($ascii) && $ascii !== null) {
             throw new RuntimeException('`ascii` is not a boolean');
         }
         if ($quote === null && $ascii === null) {
-            return ['literal' => $language->literal($text)];
+            return null;
         }
-        $style = new Style()->prefer(Quote::from($quote ?? 'double'))->ascii($ascii ?? false);
 
-        return ['literal' => $language->literal($text, $style)];
+        return new Style()->prefer(Quote::from($quote ?? 'double'))->ascii($ascii ?? false);
     }
 
     /**

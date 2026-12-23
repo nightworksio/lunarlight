@@ -4,7 +4,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendClassObject;
 
-use super::Language;
+use super::{Language, Style};
 use crate::failure;
 use crate::thrown::made_by_factories;
 
@@ -221,6 +221,16 @@ impl Writer {
     #[php(sensitive(text))]
     pub fn span(text: &str) -> String {
         lunarlight_codegen::span(text)
+    }
+
+    /// `name` as the name of a property of TypeScript or JavaScript: bare
+    /// where it is ASCII letters, digits, `_` and `$` that no digit
+    /// starts, a computed name where ECMAScript gives the name a meaning
+    /// of its own, as it does `__proto__`, and otherwise a string literal
+    /// in `style`, or in the default one where it is left out.
+    pub fn property(name: &str, style: Option<&Style>) -> String {
+        let style = style.map(Style::read).unwrap_or_default();
+        lunarlight_codegen::property(name, style)
     }
 
     /// How many levels the next line is indented.
