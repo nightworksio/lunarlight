@@ -6,6 +6,10 @@
 //! body may carry a credential, and is a `Secret`. A dump shows its method,
 //! its URL withheld, the names of its headers and its body's length. Each
 //! change answers a new request, as the crate's builders do.
+//!
+//! A secret bound to hosts holds the request to them, wherever it is
+//! written: in its URL, in a header, in a body sealed from a text, or as
+//! the body itself, which keeps its name and its hosts beside its bytes.
 
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
@@ -17,7 +21,7 @@ use super::{
     headers_of, held, secret_text, url_of,
 };
 use crate::number;
-use crate::secret::{Secret, SecretText};
+use crate::secret::{Carried, Misdirected, Secret, SecretText};
 
 /// One request: what it does, to which URL, with which headers and body,
 /// and how much of its answer is read. A header given that cannot be
@@ -192,21 +196,75 @@ impl Request {
     }
 
     /// The same request with `body`: a text, sent and shown as it is, or a
-    /// `Secret`, sent as it is and shown by its length alone.
+    /// `Secret`, sent as it is and shown by its length alone. A `Secret`
+    /// bound to hosts holds the request to them, as one a sealed body is
+    /// written from does.
     ///
     /// # Errors
     ///
     /// As `method`, and a `TypeError` where `body` is neither.
     #[php(sensitive(body))]
     pub fn body(&self, body: &Zval) -> Result<Self, PhpException> {
+        let carried = body.extract::<ClassRef<Secret>>();
+        let carried = carried.and_then(|secret| secret.0.carried());
         let (body, sealed) = body_of(body)?;
         self.changed(|request| {
             if sealed {
-                request.sealed_body(body)
+                let mut kept = request.sealed_body(body);
+                kept.carries = carried.into_iter().collect();
+                kept
             } else {
                 request.body(body)
             }
         })
+    }
+
+    /// The same request with `body` as its sealed body, keeping the name
+    /// and the hosts of each bound secret in it beside the bytes: the one
+    /// way a secret bound to hosts reaches a body and still holds the
+    /// request to them.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    pub fn sealed_from(&self, body: &SecretText) -> Result<Self, PhpException> {
+        self.changed(|request| request.sealed_from(&body.0))
+    }
+
+    /// What it keeps of each bound secret its body was written from, in
+    /// their order: the name and the hosts, without the value.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    pub fn carries(&self) -> Result<Vec<Carried>, PhpException> {
+        let carries = held(self.0.as_ref())?.carries.iter().cloned();
+        Ok(carries.map(Carried::of).collect())
+    }
+
+    /// The first bound secret it carries that may not be sent to its own
+    /// URL, and the host, or `null` where each may.
+    ///
+    /// # Errors
+    ///
+    /// As `method`.
+    pub fn misdirected(&self) -> Result<Option<Misdirected>, PhpException> {
+        let refused = held(self.0.as_ref())?.misdirected();
+        Ok(refused.map(Misdirected::of))
+    }
+
+    /// The first bound secret it carries that may not be sent to `url`, a
+    /// text, a `Secret` or a `SecretText`, and the host, or `null` where
+    /// each may: what follows a redirect asks it of the URL the redirect
+    /// leads to before it follows.
+    ///
+    /// # Errors
+    ///
+    /// As `method`, and a `TypeError` where `url` is none of those.
+    #[php(sensitive(url))]
+    pub fn misdirected_to(&self, url: &Zval) -> Result<Option<Misdirected>, PhpException> {
+        let refused = held(self.0.as_ref())?.misdirected_to(&url_of(url)?);
+        Ok(refused.map(Misdirected::of))
     }
 
     /// The same request sending `body`, which is JSON, saying so by its
@@ -282,8 +340,10 @@ impl Request {
         Ok(held(self.0.as_ref())?.repeats())
     }
 
-    /// Why no client sends it, as the `HttpError` of `unsendable` every
-    /// client answers it with, or `null` where one may.
+    /// Why no client sends it, as the `HttpError` every client answers it
+    /// with, or `null` where one may: of `unsendable` for a header that
+    /// cannot be written, and of `refused`, holding the refusal, for a
+    /// bound secret its URL would take elsewhere.
     ///
     /// # Errors
     ///

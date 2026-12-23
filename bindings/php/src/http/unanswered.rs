@@ -20,6 +20,7 @@ use crate::cases;
 use crate::entries::runtime_exception;
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
+use crate::secret::Misdirected;
 use crate::thrown::{Made, made_by_factories};
 
 kinds!(
@@ -122,6 +123,17 @@ impl HttpError {
     #[php(getter)]
     pub fn get_connected(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.connected())
+    }
+
+    /// The bound secret the request would have taken where it may not go,
+    /// and the host, or `null` for every other failure.
+    ///
+    /// # Errors
+    ///
+    /// As `unanswered`.
+    pub fn misdirected(&self) -> Result<Option<Misdirected>, PhpException> {
+        let refused = held(self.0.as_ref())?.misdirected().cloned();
+        Ok(refused.map(Misdirected::of))
     }
 
     /// How far the request got, in `snake_case`: the same in every

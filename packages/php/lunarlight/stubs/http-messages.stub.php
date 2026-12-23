@@ -15,6 +15,8 @@ namespace Lunarlight\Http {
     use DateTimeImmutable;
     use DateTimeInterface;
     use Lunarlight\Problem;
+    use Lunarlight\Secret\Carried;
+    use Lunarlight\Secret\Misdirected;
     use Lunarlight\Secret\Secret;
     use Lunarlight\Secret\SecretText;
     use RuntimeException;
@@ -116,11 +118,43 @@ namespace Lunarlight\Http {
 
         /**
          * The same request with `body`: a text, sent and shown as it is, or a `Secret`, sent as it
-         * is and shown by its length alone.
+         * is and shown by its length alone. A `Secret` bound to hosts holds the request to them.
          *
          * @throws TypeError where `body` is neither
          */
         public function body(#[SensitiveParameter] string|Secret $body): Request
+        {
+        }
+
+        /**
+         * The same request with `body` as its sealed body, keeping the name and the hosts of each
+         * bound secret in it beside the bytes: the one way a secret bound to hosts reaches a body
+         * and still holds the request to them.
+         */
+        public function sealedFrom(SecretText $body): Request
+        {
+        }
+
+        /** @return list<Carried> what it keeps of each bound secret its body was written from */
+        public function carries(): array
+        {
+        }
+
+        /**
+         * The first bound secret it carries that may not be sent to its own URL, and the host, or
+         * `null` where each may: the secrets of its URL, then of its headers, then of its body.
+         */
+        public function misdirected(): ?Misdirected
+        {
+        }
+
+        /**
+         * The first bound secret it carries that may not be sent to `url`, and the host, or `null`
+         * where each may: what follows a redirect asks it of the URL the redirect leads to.
+         *
+         * @throws TypeError where `url` is neither a text, a `Secret` nor a `SecretText`
+         */
+        public function misdirectedTo(#[SensitiveParameter] string|Secret|SecretText $url): ?Misdirected
         {
         }
 
@@ -175,8 +209,9 @@ namespace Lunarlight\Http {
         }
 
         /**
-         * Why no client sends it, as the `HttpError` of `unsendable` every client answers it with,
-         * or `null` where one may.
+         * Why no client sends it, as the `HttpError` every client answers it with, or `null` where
+         * one may: of `unsendable` for a header that cannot be written, and of `refused`, holding
+         * the refusal, for a bound secret its URL would take elsewhere.
          */
         public function unsendable(): ?HttpError
         {
@@ -732,6 +767,14 @@ namespace Lunarlight\Http {
             string $reason,
             int $attempts = 1,
         ): HttpError {
+        }
+
+        /**
+         * The bound secret the request would have taken where it may not go, and the host, or null
+         * for every other failure.
+         */
+        public function misdirected(): ?Misdirected
+        {
         }
 
         /** How far the request got, in `snake_case`: the same in every language. */
