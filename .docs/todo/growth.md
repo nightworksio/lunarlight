@@ -30,6 +30,12 @@ stack of them.
       ASCII; case is folded in PHP's types and functions and where a
       scope is asked to; a scope holds 1024 names of 255 bytes; and it
       does not nest.
+- [ ] **P9.166 `codegen`: a text that stays plain in a doc comment.**
+      (agent: `lunarlight-extractor`, M) `inert` writes a text from
+      anywhere so that rustdoc and `doctest` run nothing in it, no tag is
+      read in it and it shows no link and no HTML; `span` writes one as
+      inline code. A schema's description is written through `inert` in
+      every language.
 - [ ] **P9.134 `moth-contract`: the whole of an API.** (agent:
       `lunarlight-extractor`, L) A schema made at run time; several
       answers to an operation, and one written in place; a credential in
