@@ -305,6 +305,17 @@ namespace Lunarlight\Codegen {
         {
         }
 
+        /**
+         * `name` as the name of a property of TypeScript or JavaScript, in an object, an interface, a
+         * type or a class: bare where it is ASCII letters, digits, `_` and `$` that no digit starts,
+         * which a word the language keeps is too, and otherwise a string literal in `style`. A name of
+         * digits is quoted, since bare it is a number, and `__proto__`, `constructor` and `prototype`
+         * are each a computed name, `["__proto__"]`, where ECMAScript gives them no meaning of their own.
+         */
+        public static function property(string $name, ?Style $style = null): string
+        {
+        }
+
         /** How many levels the next line is indented. */
         public function depth(): int
         {

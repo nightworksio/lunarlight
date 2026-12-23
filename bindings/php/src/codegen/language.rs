@@ -150,7 +150,7 @@ impl Style {
 
 impl Style {
     /// The crate's style this is.
-    fn read(&self) -> lunarlight_codegen::Style {
+    pub(super) fn read(&self) -> lunarlight_codegen::Style {
         let quote = match self.quote {
             Quote::Single => lunarlight_codegen::Quote::Single,
             Quote::Double => lunarlight_codegen::Quote::Double,
