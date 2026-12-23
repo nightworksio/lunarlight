@@ -249,7 +249,7 @@ pub fn masks(secret: &Secret<String>) -> Vec<Secret<String>> {
         .filter(|part| !part.trim().is_empty())
         .map(|part| {
             let command = format!("::add-mask::{}", escape_message(part));
-            Secret::named_if(secret.name(), command)
+            secret.derived(command)
         })
         .collect()
 }
