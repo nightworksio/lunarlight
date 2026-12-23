@@ -27,7 +27,7 @@
         },
         {
           "path": "body-setup-answer-union.ts",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { BodySetupAnswerUnionHouse } from \"./body-setup-answer-union-house.js\";\nimport type { BodySetupAnswerUnionServiceUser } from \"./body-setup-answer-union-service-user.js\";\n\nexport type BodySetupAnswerUnion = BodySetupAnswerUnionHouse | BodySetupAnswerUnionServiceUser;\n"
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { BodySetupAnswerUnionHouse } from \"./body-setup-answer-union-house.js\";\nimport type { BodySetupAnswerUnionServiceUser } from \"./body-setup-answer-union-service-user.js\";\n\nexport type BodySetupAnswerUnion =\n  BodySetupAnswerUnionHouse | BodySetupAnswerUnionServiceUser;\n"
         },
         {
           "path": "body-setup-answer.ts",

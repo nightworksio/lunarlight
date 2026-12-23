@@ -1,0 +1,36 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/wide-fields",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"name\": {\"type\": \"string\", \"description\": \"What it is called.\"}, \"tag\": {\"type\": [\"string\", \"null\"]}, \"age\": {\"type\": \"integer\"}, \"nickname_given_by_the_family_it_lives_with\": {\"type\": [\"string\", \"null\"]}, \"x-ray-taken-at-the-surgery-on-the-day-the-pet-was-first-brought-in-by-its-owner\": {\"type\": \"boolean\"}, \"kind\": {\"enum\": [\"cat\", \"dog\"]}, \"owner\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}, \"required\": [\"id\"], \"additionalProperties\": false}}, \"required\": [\"name\", \"tag\", \"kind\"], \"additionalProperties\": false}"
+      ]
+    ],
+    "root": "PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTown"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod pet_of_the_household_kept_in_the_register_of_every_pet_of_the_town;\nmod pet_of_the_household_kept_in_the_register_of_every_pet_of_the_town_kind;\nmod pet_of_the_household_kept_in_the_register_of_every_pet_of_the_town_owner;\n\npub use self::pet_of_the_household_kept_in_the_register_of_every_pet_of_the_town::PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTown;\npub use self::pet_of_the_household_kept_in_the_register_of_every_pet_of_the_town_kind::PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTownKind;\npub use self::pet_of_the_household_kept_in_the_register_of_every_pet_of_the_town_owner::PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTownOwner;\n\n/// Reads a field that may be left out and may be null: `None` where it is\n/// left out, as its default says, and `Some(None)` where it is null.\nfn _some<'de, D, T>(deserializer: D) -> ::std::result::Result<::std::option::Option<T>, D::Error>\nwhere\n    D: ::serde::Deserializer<'de>,\n    T: ::serde::Deserialize<'de>,\n{\n    <T as ::serde::Deserialize<'de>>::deserialize(deserializer).map(::std::option::Option::Some)\n}\n"
+        },
+        {
+          "path": "pet_of_the_household_kept_in_the_register_of_every_pet_of_the_town.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(deny_unknown_fields)]\npub struct PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTown {\n    /// What it is called.\n    pub name: ::std::string::String,\n    #[serde(deserialize_with = \"::serde::Deserialize::deserialize\")]\n    pub tag: ::std::option::Option<::std::string::String>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub age: ::std::option::Option<i64>,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    #[serde(deserialize_with = \"super::_some\")]\n    pub nickname_given_by_the_family_it_lives_with:\n        ::std::option::Option<::std::option::Option<::std::string::String>>,\n    #[serde(\n        rename = \"x-ray-taken-at-the-surgery-on-the-day-the-pet-was-first-brought-in-by-its-owner\"\n    )]\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub x_ray_taken_at_the_surgery_on_the_day_the_pet_was_first_brought_in_by_its_owner:\n        ::std::option::Option<bool>,\n    pub kind: super::PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTownKind,\n    #[serde(default, skip_serializing_if = \"::std::option::Option::is_none\")]\n    pub owner:\n        ::std::option::Option<super::PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTownOwner>,\n}\n"
+        },
+        {
+          "path": "pet_of_the_household_kept_in_the_register_of_every_pet_of_the_town_kind.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::marker::Copy,\n    ::std::cmp::PartialEq,\n    ::std::cmp::Eq,\n    ::std::hash::Hash,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub enum PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTownKind {\n    #[serde(rename = \"cat\")]\n    Cat,\n    #[serde(rename = \"dog\")]\n    Dog,\n}\n"
+        },
+        {
+          "path": "pet_of_the_household_kept_in_the_register_of_every_pet_of_the_town_owner.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(deny_unknown_fields)]\npub struct PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTownOwner {\n    pub id: ::std::string::String,\n}\n"
+        }
+      ]
+    }
+  }
+}
