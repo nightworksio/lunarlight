@@ -142,9 +142,10 @@ impl Auth {
         SecretText::secret(self.encoded(self.credential.expose().as_bytes())).and("\r\n")
     }
 
-    /// A secret holding `value` in base64, named as the credential is.
+    /// A secret holding `value` in base64, named as the credential is and
+    /// bound to the hosts it is.
     fn encoded(&self, value: &[u8]) -> Secret<String> {
-        Secret::named_if(self.credential.name(), STANDARD.encode(value))
+        self.credential.derived(STANDARD.encode(value))
     }
 }
 
