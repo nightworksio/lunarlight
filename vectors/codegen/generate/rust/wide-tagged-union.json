@@ -1,0 +1,35 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/wide-tagged-union",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"ShapeDrawnOnTheScreenInOneOfItsColours\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"kind_of_the_shape_as_the_one_who_drew_it_named_it_in_the_drawing_it_was_first_seen_in\": {\"const\": \"circle\"}, \"radius\": {\"type\": \"number\"}}, \"required\": [\"kind_of_the_shape_as_the_one_who_drew_it_named_it_in_the_drawing_it_was_first_seen_in\", \"radius\"]}, {\"type\": \"object\", \"description\": \"A square.\", \"properties\": {\"kind_of_the_shape_as_the_one_who_drew_it_named_it_in_the_drawing_it_was_first_seen_in\": {\"const\": \"square\"}, \"side\": {\"type\": \"number\"}}, \"required\": [\"kind_of_the_shape_as_the_one_who_drew_it_named_it_in_the_drawing_it_was_first_seen_in\", \"side\"], \"additionalProperties\": false}]}}, \"$ref\": \"#/$defs/ShapeDrawnOnTheScreenInOneOfItsColours\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod shape_drawn_on_the_screen_in_one_of_its_colours;\nmod shape_drawn_on_the_screen_in_one_of_its_colours_circle;\nmod shape_drawn_on_the_screen_in_one_of_its_colours_square;\n\npub use self::shape_drawn_on_the_screen_in_one_of_its_colours::ShapeDrawnOnTheScreenInOneOfItsColours;\npub use self::shape_drawn_on_the_screen_in_one_of_its_colours_circle::ShapeDrawnOnTheScreenInOneOfItsColoursCircle;\npub use self::shape_drawn_on_the_screen_in_one_of_its_colours_square::ShapeDrawnOnTheScreenInOneOfItsColoursSquare;\n"
+        },
+        {
+          "path": "shape_drawn_on_the_screen_in_one_of_its_colours.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(\n    tag = \"kind_of_the_shape_as_the_one_who_drew_it_named_it_in_the_drawing_it_was_first_seen_in\"\n)]\npub enum ShapeDrawnOnTheScreenInOneOfItsColours {\n    #[serde(rename = \"circle\")]\n    Circle(super::ShapeDrawnOnTheScreenInOneOfItsColoursCircle),\n    /// A square.\n    #[serde(rename = \"square\")]\n    Square(super::ShapeDrawnOnTheScreenInOneOfItsColoursSquare),\n}\n"
+        },
+        {
+          "path": "shape_drawn_on_the_screen_in_one_of_its_colours_circle.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct ShapeDrawnOnTheScreenInOneOfItsColoursCircle {\n    pub radius: f64,\n}\n"
+        },
+        {
+          "path": "shape_drawn_on_the_screen_in_one_of_its_colours_square.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n/// A square.\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(deny_unknown_fields)]\npub struct ShapeDrawnOnTheScreenInOneOfItsColoursSquare {\n    pub side: f64,\n}\n"
+        }
+      ]
+    }
+  }
+}
