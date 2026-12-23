@@ -44,7 +44,10 @@ impl Indent {
 /// where the text's lines end (at `\n`, `\r\n` or `\r`) and the white
 /// space at the end of each dropped, and every character a string literal
 /// would escape for being a control or showing as nothing written as that
-/// escape, so that it is seen and does nothing. Beyond that:
+/// escape, so that it is seen and does nothing. What reads a doc comment
+/// besides the language, Markdown, a tag or a test runner, is another
+/// matter: a text is written for those by [`inert`](crate::inert) first.
+/// Beyond that:
 ///
 /// - Rust writes `///` before each line, and `//!` in a module's doc.
 /// - TypeScript and PHP write a block, `/** … */`, on one line where the

@@ -5,6 +5,8 @@ use oxc_span::SourceType;
 
 use super::*;
 
+mod fenced;
+
 /// The model of the schema `text`.
 fn model(text: &str) -> Model {
     Schema::read(text).unwrap().model().unwrap()
@@ -400,7 +402,7 @@ fn typescript_writes_what_is_left_out_and_what_is_null() {
     let ball = text(&typescript, "toy-ball.ts");
     assert!(ball.contains("export interface ToyBall {\n  kind: \"ball\";\n"));
     assert!(text(&typescript, "toy-stick.ts").contains("  [key: string]: number | \"stick\";\n"));
-    assert!(text(&typescript, "pet.ts").contains("It says *\\/ and"));
+    assert!(text(&typescript, "pet.ts").contains("It says \\*\\/ and \"\"\" and ?&gt;."));
 }
 
 #[test]
@@ -507,23 +509,40 @@ fn a_type_named_from_a_digit_is_named_as_a_type() {
 }
 
 #[test]
-fn rust_writes_an_example_in_a_description_as_text_that_is_never_run() {
-    let rust = files(
-        Language::Rust,
-        r#"{"$defs": {"Pet": {"type": "string", "description": "A pet.\n\n```\n{\"name\": 1}\n```\n\n    let x = 1;\n\nDone.\n\n```json\n{}\n```\n\n~~~ rust,ignore\nx\n~~~"}}}"#,
+fn a_description_is_plain_text_in_every_language() {
+    let schema = r#"{"$defs": {"Pet": {"type": "object", "required": ["name"],
+        "description": "A pet.\n\n```\nexit(1);\n```\n\n    exit(2);\n@var int\n>>> exit(3)",
+        "properties": {"name": {"type": "string", "description": "See [`exit`] & <b>{@link a}</b>"}}}}}"#;
+    let rust = files(Language::Rust, schema);
+    let pet = text(&rust, "pet.rs");
+    let doc = "/// A pet.\n///\n/// \\`\\`\\`\n/// exit(1);\n/// \\`\\`\\`\n///\n/// exit(2);\n\
+               /// \\@var int\n/// &gt;&gt;&gt; exit(3)\n";
+    assert!(pet.contains(doc), "{pet}");
+    let field = "See \\[\\`exit\\`\\] &amp; &lt;b&gt;{\\@link a}&lt;/b&gt;";
+    assert!(pet.contains(&format!("    /// {field}\n")), "{pet}");
+    let typescript = files(Language::TypeScript, schema);
+    let pet = text(&typescript, "pet.ts");
+    assert!(
+        pet.contains(" * \\@var int\n * &gt;&gt;&gt; exit(3)\n */\n"),
+        "{pet}"
     );
-    let root = text(&rust, "pet.rs");
-    let doc = "/// A pet.\n///\n/// ```text\n/// {\"name\": 1}\n/// ```\n///\n/// ```text\n\
-               /// let x = 1;\n/// ```\n///\n/// Done.\n///\n/// ```json\n/// {}\n/// ```\n///\n\
-               /// ~~~text\n/// x\n/// ~~~\n";
-    assert!(root.contains(doc), "{root}");
-    assert_eq!(prose_of("    a\n\n    b"), "```text\na\n\nb\n```");
-    assert_eq!(prose_of("a\n    b"), "a\n    b");
-    assert_eq!(prose_of("````\n```\n````"), "````text\n```\n````");
-    assert_eq!(
-        prose_of("``\nx\n``"),
-        "``\nx\n``",
-        "two marks open no fence"
+    assert!(pet.contains(&format!("  /** {field} */\n")), "{pet}");
+    let php = files(Language::Php, schema);
+    let pet = text(&php, "Pet.php");
+    assert!(
+        pet.contains(" * \\@var int\n * &gt;&gt;&gt; exit(3)\n */\n"),
+        "{pet}"
+    );
+    let python = files(Language::Python, schema);
+    let pet = text(&python, "pet.py");
+    assert!(
+        pet.contains("    \\\\@var int\n    &gt;&gt;&gt; exit(3)\n"),
+        "{pet}"
+    );
+    let doubled = field.replace('\\', "\\\\");
+    assert!(
+        pet.contains(&format!("    \"\"\"{doubled}\"\"\"\n")),
+        "{pet}"
     );
 }
 
@@ -554,12 +573,6 @@ fn typescript_writes_an_object_of_no_fields_as_an_empty_interface() {
     );
     assert!(text(&typescript, "root-empty.ts").contains("export interface RootEmpty {}\n"));
 }
-
-/// `doc` as the Rust generator writes it.
-fn prose_of(doc: &str) -> String {
-    rust::prose(doc)
-}
-
 /// The item `name` of a plan built by hand, of `body`.
 fn planned(name: &str, body: plan::Body) -> plan::Item {
     plan::Item {

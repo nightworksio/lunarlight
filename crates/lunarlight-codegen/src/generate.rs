@@ -52,9 +52,7 @@ pub(crate) const NAMESPACE: &str = "Types";
 ///   and an `i64` where it says nothing of a width. A struct with
 ///   `additionalProperties: false` refuses a member it does not name.
 ///   Every path the generator writes is whole (`::std::…`,
-///   `::serde::…`, `self::…`), so that no type of the model hides one, and
-///   an example in a description is fenced as `text`, which rustdoc does
-///   not run.
+///   `::serde::…`, `self::…`), so that no type of the model hides one.
 /// - **TypeScript**: an interface for each object, a field that may be
 ///   left out written with `?` and one that may be null as `T | null`, and
 ///   a union of literals or of types for the rest. Every file imports

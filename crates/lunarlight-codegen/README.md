@@ -12,6 +12,7 @@ few pieces again, and each gets a different one wrong:
 - a class called `List` that does not in PHP;
 - `IPv4` cased two ways in two languages;
 - a description with `*/` in it that ends a comment early;
+- a description with a block of code in it that `cargo test` runs;
 - a `$` that PHP works out as a variable;
 - a right-to-left override that shows a literal backwards.
 
@@ -33,6 +34,10 @@ They are written once here, for `Language::Rust`,
 - `Writer`: lines indented by an `Indent`, with doc comments and
   comments in the form of each language, which nothing in their text
   can end early.
+- `inert` and `span`: a text from anywhere written for a doc
+  comment so that it stays plain text to whatever reads one, with no
+  block rustdoc or `doctest` runs, no tag, no link and no HTML; and one
+  written as inline code that its own backticks cannot end.
 - `Generator`: the types of a client, written from the model of a
   JSON Schema (`lunarlight_schema::Model`) with the pieces above, a
   `File` for each type: serde's structs and enums in Rust, interfaces

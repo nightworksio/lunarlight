@@ -267,6 +267,25 @@ A name is ASCII, and a scope is flat and bounded: 1024 names of 255
 bytes, unless `bounded` says otherwise. Names that differ in case alone
 are one in PHP's types and functions, and in a scope made by `folded`.
 
+`inert` writes a stranger's text for a doc comment, where Markdown, a tag
+or a test runner would read more in it than its characters. `span`
+writes one as inline code.
+
+<!-- from: crates/lunarlight-codegen/src/doc.rs -->
+
+```rust
+use lunarlight_codegen::inert;
+
+assert_eq!(inert("See [`exit`]"), "See \\[\\`exit\\`\\]");
+assert_eq!(inert("<b>R&D</b>"), "&lt;b&gt;R&amp;D&lt;/b&gt;");
+assert_eq!(inert("    exit(1);\n@var int"), "exit(1);\n\\@var int");
+assert_eq!(inert("1. first\n# second"), "1\\. first\n\\# second");
+```
+
+Hand what it answers to `Writer::doc`, which keeps the comment from being
+closed. A span escapes nothing, so it is for a reader of Markdown: a tool
+that takes a doc comment as HTML is handed `inert` text.
+
 `Generator` writes a client's types from a `schema` model; Moth's
 [contracts](../moth/contracts.md) use it. See the
 [crate README](../../crates/lunarlight-codegen/README.md),

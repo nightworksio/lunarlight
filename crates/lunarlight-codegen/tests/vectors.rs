@@ -38,6 +38,12 @@
 //!   is not: `source` is the one given no name, `first` the one that has
 //!   it, `held` the character a name would lose, and each but `source` is
 //!   null where the kind has none.
+//! - `doc/<language>/…`: `input` is `{ "language" }` and one of `inert`
+//!   and `span`, a text, and `expect` is `{ "ok": { "text", "doc" } }`:
+//!   the text as that call writes it, and the doc comment the language's
+//!   writer makes of that. Here each is read back as Markdown with
+//!   GitHub's extensions too: an inert text is paragraphs of its own
+//!   characters and nothing else, and a span is its text as code.
 //! - `writer/…`: `input` is `{ "language", "steps" }`, with `indent`
 //!   (`{ "spaces": <n> }` or `"tab"`, the language's own where it is left
 //!   out). Each step is an object of one key, the writer's call: `line`,
@@ -53,7 +59,9 @@
 //!   twice, `open` write open types, and `shapes` write PHP as phpstan's types
 //!   of arrays, each `false` where it is left out. `expect`
 //!   is `{ "ok": { "files": [...] } }`, each file `{ "path", "text" }`, in
-//!   the order of their paths, each read back by its language's grammar, or
+//!   the order of their paths, each read back by its language's grammar, and
+//!   each doc comment of Rust read as Markdown, which finds no block of code
+//!   in one, or
 //!   `{ "error": "collided" }` where two names are written alike.
 //!   `collisions` (`false` where it is left out) asks for each of those in
 //!   its place, as `{ "ok": { "collisions": [...] } }`: `{ "name",
@@ -64,10 +72,12 @@
 mod runner {
     use lunarlight_codegen::{
         Casing, Collided, File, Generator, Indent, Language, Place, Quote, Scope, Style, Unkept,
-        Unnamed, Writer, words,
+        Unnamed, Writer, inert, span, words,
     };
     use lunarlight_schema::{Limits, Schema};
     use lunarlight_testkit::vectors::Vector;
+    use markdown::mdast::Node;
+    use markdown::{ParseOptions, to_mdast};
     use serde::Deserialize;
     use serde_json::{Map, Value as Json, json};
 
@@ -110,6 +120,16 @@ mod runner {
         quote: Option<String>,
         #[serde(default)]
         ascii: bool,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Documented {
+        language: String,
+        #[serde(default)]
+        inert: Option<String>,
+        #[serde(default)]
+        span: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -239,6 +259,63 @@ mod runner {
         json!({ "text": writer.finish() })
     }
 
+    /// What stands in the paragraphs Markdown, with GitHub's extensions,
+    /// reads `written` as, which is paragraphs and nothing else.
+    fn paragraphs(written: &str) -> Vec<Node> {
+        let Node::Root(root) = to_mdast(written, &ParseOptions::gfm()).unwrap() else {
+            panic!("{written:?} has no root");
+        };
+        let within = root.children.into_iter().flat_map(|block| match block {
+            Node::Paragraph(paragraph) => paragraph.children,
+            other => panic!("{written:?} is read as {other:?}"),
+        });
+        within.collect()
+    }
+
+    /// `text` without its white space, which Markdown keeps as it sees fit
+    /// around a line, and with the character Markdown reads a NUL as.
+    fn unspaced(text: &str) -> String {
+        let read = text.replace('\0', "\u{fffd}");
+        read.chars().filter(|one| !one.is_whitespace()).collect()
+    }
+
+    fn documented(input: Json) -> Json {
+        let input: Documented = serde_json::from_value(input).unwrap();
+        let text = match (&input.inert, &input.span) {
+            (Some(given), None) => {
+                let written = inert(given);
+                let read: String = paragraphs(&written)
+                    .into_iter()
+                    .map(|node| match node {
+                        Node::Text(text) => text.value,
+                        other => panic!("{written:?} is read as {other:?}"),
+                    })
+                    .collect();
+                assert_eq!(unspaced(&read), unspaced(given), "{written:?}");
+                written
+            }
+            (None, Some(given)) => {
+                let written = span(given);
+                let line = given.replace("\r\n", "\n").replace('\r', "\n");
+                let code = line.strip_suffix('\n').unwrap_or(&line).replace('\n', " ");
+                let code = if code.is_empty() {
+                    " ".to_owned()
+                } else {
+                    code
+                };
+                match paragraphs(&written).as_slice() {
+                    [Node::InlineCode(read)] => assert_eq!(read.value, code, "{written:?}"),
+                    other => panic!("{written:?} is read as {other:?}"),
+                }
+                written
+            }
+            other => panic!("a doc is of `inert` or of `span`: {other:?}"),
+        };
+        let mut writer = Writer::new(language(&input.language));
+        writer.doc(&text);
+        json!({ "text": text, "doc": writer.finish() })
+    }
+
     fn scoped(input: Json) -> Json {
         let input: Scoped = serde_json::from_value(input).unwrap();
         let (language, place) = (language(&input.language), place(&input.place));
@@ -330,6 +407,9 @@ mod runner {
             Err(Unkept::Collided(collided)) => return json!({ "error": collided.kind() }),
             Err(unread) => panic!("{unread}"),
         };
+        if generator.language() == Language::Rust {
+            kept.iter().for_each(unblocked);
+        }
         let files: Vec<Json> = kept
             .iter()
             .map(|file| json!({ "path": file.path(), "text": file.text() }))
@@ -355,6 +435,63 @@ mod runner {
 
     /// The grammar of `language`, which reads back every file written in it. Python's is its own
     /// `ast`, in the TypeScript package's tests, which read the same vectors.
+    /// Whether Markdown reads a block of code in `node` or anywhere in it.
+    fn coded(node: &Node) -> bool {
+        matches!(node, Node::Code(_))
+            || node
+                .children()
+                .is_some_and(|within| within.iter().any(coded))
+    }
+
+    /// Whether Markdown reads a block of code in `text`.
+    fn blocked(text: &str) -> bool {
+        coded(&to_mdast(text, &ParseOptions::gfm()).unwrap())
+    }
+
+    /// Holds `file`, one of Rust, to what keeps a description from being
+    /// run: Markdown reads no block of code in any of its doc comments, each
+    /// as rustdoc is handed it, and rustdoc compiles and runs every block it
+    /// reads as Rust, as a test of the crate the file is in.
+    fn unblocked(file: &File) {
+        let mut comment: Vec<&str> = Vec::new();
+        let lines = file.text().lines().map(str::trim_start);
+        // A line of no doc comment ends the one before it, and so does the
+        // end of the file.
+        for line in lines.chain(std::iter::once("")) {
+            if let Some(said) = line.strip_prefix("///") {
+                comment.push(said.strip_prefix(' ').unwrap_or(said));
+                continue;
+            }
+            assert!(
+                !blocked(&comment.join("\n")),
+                "{} holds a block of code: {comment:?}",
+                file.path()
+            );
+            comment.clear();
+        }
+    }
+
+    #[test]
+    fn markdown_reads_a_block_of_code_wherever_one_stands() {
+        for text in [
+            "```\nx\n```",
+            "~~~~ rust\nx",
+            "a\n\n    x",
+            "\tx",
+            "> ```\n> x",
+            ">     x",
+            "- ```\n  x",
+            "- a\n\n      x",
+            "-\t\tx",
+            "1.     x",
+        ] {
+            assert!(blocked(text), "{text:?}");
+        }
+        for text in ["a `b` ``c``", "a\n    b", "   x", "\\`\\`\\`\nx", ">   x"] {
+            assert!(!blocked(text), "{text:?}");
+        }
+    }
+
     fn grammar(language: Language) -> fn(&File) -> Result<(), String> {
         match language {
             Language::Rust => |file| {
@@ -413,6 +550,7 @@ mod runner {
                 json!({ "name": name })
             }
             Some("literal") => literal(input),
+            Some("doc") => documented(input),
             Some("scope") => scoped(input),
             Some("writer") => written(input),
             Some("generate") => return generated(input),

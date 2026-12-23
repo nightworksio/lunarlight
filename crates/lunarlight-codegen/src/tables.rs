@@ -3,12 +3,14 @@
 //! places by their names, in the order of those names, how a level of each
 //! language is indented where nothing else is asked for, what a
 //! generator names and writes where it is asked for nothing, every word
-//! each language keeps from each place, and what a scope of names holds
-//! and where it folds case.
+//! each language keeps from each place, what a scope of names holds and
+//! where it folds case, and the marks a text loses its meaning by in a doc
+//! comment.
 
 use lunarlight_testkit::tables::Tables;
 use serde_json::{Map, Value, json};
 
+use crate::doc::{ESCAPED, NAMED, START};
 use crate::generate::{HEADER, NAMESPACE, ROOT};
 use crate::{Casing, Indent, Language, Place, Scope};
 
@@ -44,6 +46,10 @@ fn the_tables_are_the_constants() {
             }
         }
     }
+    let named: Map<String, Value> = NAMED
+        .into_iter()
+        .map(|(mark, entity)| (mark.to_string(), json!(entity)))
+        .collect();
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
             "LANGUAGES": Language::ALL.map(Language::name),
@@ -54,6 +60,11 @@ fn the_tables_are_the_constants() {
             "ROOT": ROOT,
             "NAMESPACE": NAMESPACE,
             "RESERVED": reserved,
+            "INERT": {
+                "ESCAPED": ESCAPED.map(String::from),
+                "NAMED": named,
+                "START": START.map(String::from),
+            },
             "SCOPE": {
                 "NAMES": Scope::NAMES,
                 "LENGTH": Scope::LENGTH,

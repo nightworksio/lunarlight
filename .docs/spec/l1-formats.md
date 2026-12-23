@@ -405,6 +405,26 @@ others are in [L1 values](l1.md).
   ends nothing early: no `*/`, no PHP `?>`, no line separator, and no
   coding declaration on Python's first two lines. It uses `shown`, in the
   layer below. The TypeScript package answers `vectors/codegen/`.
+- `inert` writes a text from anywhere for a doc comment, so that what reads
+  one besides the language takes it for plain text. A line loses the spaces
+  and tabs around it. `` \ ` * _ [ ] | ~ @ `` are each written after a
+  backslash, and `&`, `<` and `>` as `&amp;`, `&lt;` and `&gt;`, which a
+  reader of HTML takes for text too.
+- Where a line starts with `#`, `+`, `-`, `=`, `:` or `.`, that mark is
+  written after a backslash, and so are the `.` or `)` after the digits a
+  line starts with, the `:` before a `/` and the `.` after `www`. `{`, `}`
+  and quotes stay, and so do `--` and `...`, which rustdoc alone writes as
+  other characters.
+- What that stops, by its reader: in Rust a fenced or indented block, which
+  `cargo test` runs, a link to an item and HTML; in PHP a tag at the start
+  of a line and `{@inheritdoc}`; in TypeScript a tag, `{@link}` and the
+  Markdown of a hover; in Python a line `doctest` runs and a directive of
+  reStructuredText. `Writer::doc` then keeps the comment or the docstring
+  from being closed and shows each character that hides or ends a line.
+- `span` writes a text as Markdown's inline code, on one line, between runs
+  of backticks one longer than the longest it holds, a space inside each
+  where it starts or ends with a backtick or a space. Nothing in it is
+  escaped, so it is for a reader of Markdown.
 - `Generator` writes the types of a client from `schema`'s model, a sideways
   edge SPEC 2.2 lists: a file for each type, in the order of their paths,
   each opening with a comment that says it is generated. The document's
@@ -474,9 +494,10 @@ others are in [L1 values](l1.md).
   is boxed there, an alias that names itself is a transparent struct, and
   every path is whole (`::std::…`, `::serde::…`). `mod.rs` re-exports each
   type through `self::`, so a module named as a crate (`serde`, `uuid`) is
-  never ambiguous beside it. A description is prose: an example fenced with
-  no language, or as Rust, is fenced as `text`, and an indented block is
-  fenced as `text`, so rustdoc never runs it as a test.
+  never ambiguous beside it.
+- A description is written through `inert` in every language, so a schema
+  from anywhere runs no test of the crate its types are in, adds no tag to
+  a class and shows no link.
 - In Rust a whole number is as wide as its `format` says, `int8` to `int64`
   and `uint8` to `uint64`, a machine's own `uint` in 64 bits, and `i64`
   where it says nothing of a width. The other languages have one type of a
@@ -517,7 +538,8 @@ others are in [L1 values](l1.md).
   `Place` and `Quote`, each language's and casing's operations a method of
   its case (`Language::Rust->identifier()`, `Casing::Snake->of()`,
   `Casing::words()`), a `Style` and an `Indent`, a `Writer` whose calls
-  each answer the writer itself, so they chain, and a `Generator` of a
+  each answer the writer itself, so they chain, with `Writer::inert()` and
+  `Writer::span()` for what a doc comment is handed, and a `Generator` of a
   `Language` whose `files()` and `kept()` take the schema's documents and
   read them through `schema` inside the extension. `kept()` hands each
   `File` to a callable grammar, and a file it does not read back is an

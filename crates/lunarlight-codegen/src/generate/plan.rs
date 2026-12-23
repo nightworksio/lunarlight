@@ -46,6 +46,7 @@ use super::open::{opened, told_apart};
 use super::shapes;
 use super::width::Width;
 use crate::casing::Casing;
+use crate::doc::inert;
 use crate::language::Language;
 use crate::reserved::Place;
 use crate::scope::Scope;
@@ -276,7 +277,7 @@ impl Plan {
             .definitions()
             .iter()
             .map(|definition| {
-                let item = planner.named(&definition.name, definition.doc.clone());
+                let item = planner.named(&definition.name, definition.doc.as_deref().map(inert));
                 (definition, item)
             })
             .collect();
@@ -533,8 +534,8 @@ impl<'m> Planner<'m> {
                 let mut called = Members::new(self.language, Place::Type, &[]);
                 let mut variants = Vec::with_capacity(tagged.variants.len());
                 for variant in &tagged.variants {
-                    let taken =
-                        self.take(&format!("{name} {}", variant.value), variant.doc.clone());
+                    let doc = variant.doc.as_deref().map(inert);
+                    let taken = self.take(&format!("{name} {}", variant.value), doc);
                     // The field the tag is is named first, so that a field
                     // is named alike in every language, Rust's enum holding
                     // the tag all the same.
@@ -624,7 +625,7 @@ impl<'m> Planner<'m> {
                 name,
                 ty,
                 required: field.required,
-                doc: field.doc.clone(),
+                doc: field.doc.as_deref().map(inert),
             });
         }
         let rest = match &fields.rest {

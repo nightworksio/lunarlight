@@ -28,6 +28,9 @@ lunarlight-shown.workspace = true
 # Every vector answered, every wrong answer named at once, and the constants
 # written for the twins.
 lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
+# Markdown as a reader takes it, which reads every text made inert as plain
+# text and every span as code.
+markdown.workspace = true
 # The grammars of TypeScript, PHP and Rust, which read back every file the
 # generator writes in each.
 oxc_allocator.workspace = true
