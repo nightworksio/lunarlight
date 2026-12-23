@@ -17,9 +17,11 @@ import {
     PUSH_RECORD_SIZE,
     PrivateKey,
     SALT_LENGTH,
+    SharedKey,
     Subscription,
     fromBase64url,
     nameOf,
+    pem,
 } from '../src/index.ts';
 
 /** The browser's key pair and authentication secret of RFC 8291, section 5. */
@@ -68,6 +70,25 @@ test('a private key and an auth secret show their name alone', () => {
     const bytes = key.exposeBytes();
     bytes[0] = 0;
     expect(key.exposeBytes()[0]).toBe(0xab);
+});
+
+test('a key, an auth secret, a shared key and a PEM block keep the hosts their secret is bound to', () => {
+    const hosts = (held: { bound(): { hosts(): unknown[] } | undefined }): string[] | undefined =>
+        held.bound()?.hosts().map(String);
+    const key = Secret.named('PUSH_KEY', RECEIVER_PRIVATE).onlyTo(['push.example']);
+    expect(hosts(AgreementPrivateKey.fromBase64url(key))).toEqual(['push.example']);
+    expect(
+        hosts(AuthSecret.fromBase64url(Secret.named('AUTH', AUTH).onlyTo(['push.example']))),
+    ).toEqual(['push.example']);
+    expect(
+        hosts(SharedKey.fromText(Secret.named('HOOK', 'a text').onlyTo(['api.example']))),
+    ).toEqual(['api.example']);
+    const block = pem.armourPrivate(
+        SecretBytes.named('DER', Uint8Array.of(1, 2, 3)).onlyTo(['api.example']),
+    );
+    expect([block.name, block.bound?.hosts().map(String)]).toEqual(['DER', ['api.example']]);
+    expect(AgreementPrivateKey.fromBase64url(Secret.of(RECEIVER_PRIVATE)).bound()).toBeUndefined();
+    expect(pem.armourPrivate(SecretBytes.of(Uint8Array.of(1, 2, 3))).bound).toBeUndefined();
 });
 
 test('a key or a secret of another length or spelling is refused by its name', () => {

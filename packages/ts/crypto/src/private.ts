@@ -235,7 +235,7 @@ export class SharedKey extends HoldsSecret {
 
     /** The key whose bytes are those of the text `secret` holds, as a webhook's signing secret is written. */
     static fromText(secret: Secret): SharedKey {
-        return SharedKey.of(new SecretBytes(utf8(secret.expose()), secret.name));
+        return SharedKey.of(SecretBytes.derivedFrom(secret, utf8(secret.expose())));
     }
 
     /** The key's bytes, for the code that signs with them and nothing else. A copy. */

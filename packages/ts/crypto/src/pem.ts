@@ -11,7 +11,7 @@
 // block that is the whole of the text, with nothing around it but white space.
 
 import type { Bytes } from '@nightworksio/lunarlight-bytes';
-import { Secret, type SecretBytes } from '@nightworksio/lunarlight-secret';
+import type { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { PRIVATE_KEY, armour as armoured, unarmour as unarmoured } from './der.ts';
 
@@ -62,14 +62,14 @@ export function armour(label: string, der: Bytes): string {
 
 /**
  * The `PRIVATE KEY` block of the PKCS#8 private key `der` (RFC 5958), in lines of 64 characters,
- * each ending with a line feed: a secret named as `der` is, which the caller exposes to write it
- * out.
+ * each ending with a line feed: a secret derived from `der`, so named and bound as it is, which the
+ * caller exposes to write it out.
  *
  * The DER is written as it is handed over, unread, so a key of any algorithm has its block, one
  * `PrivateKey` does not read among them; a key it reads is written by `PrivateKey.toPem` alike.
  */
 export function armourPrivate(der: SecretBytes): Secret {
-    return new Secret(armoured(der.expose(), PRIVATE_KEY), der.name);
+    return der.derivedText(armoured(der.expose(), PRIVATE_KEY));
 }
 
 /**

@@ -86,10 +86,13 @@ function sized(secret: SecretBytes, length: number): SecretBytes {
     return secret;
 }
 
-/** The bytes `secret` writes in base64url without padding, named after it, or `encoding` naming it. */
+/**
+ * The bytes `secret` writes in base64url without padding, derived from it, so named and bound as it
+ * is, or `encoding` naming it.
+ */
 function written(secret: Secret): SecretBytes {
     const bytes = fromBase64url(secret.expose()) ?? throwing(new KeyError('encoding', secret.name));
-    return new SecretBytes(bytes, secret.name);
+    return SecretBytes.derivedFrom(secret, bytes);
 }
 
 /**
