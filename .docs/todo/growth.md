@@ -1,10 +1,10 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173, P9.179 and
-P9.182: what a self-hosted application, its clients and its plugins need of
-the kit. [TODO.md](../../TODO.md) holds the order, the rules and every
-other package. Each box lands whole, with its vectors, its twins and its
-docs, as a pull request of its own or a stack of them.
+Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173, P9.177, P9.179
+and P9.182: what a self-hosted application, its clients and its plugins
+need of the kit. [TODO.md](../../TODO.md) holds the order, the rules and
+every other package. Each box lands whole, with its vectors, its twins and
+its docs, as a pull request of its own or a stack of them.
 
 ## Clients written from a contract
 
@@ -55,6 +55,10 @@ docs, as a pull request of its own or a stack of them.
       link escaped in its HTML part, through the port a password's
       notices take. Every refusal is one `link`, its reason the log's.
       The callback signs nobody in on `GET`, as the specification says.
+- [ ] **P9.177 `codegen`: a property's name in TypeScript.** (agent:
+      `lunarlight-extractor`, S) `property` writes a name bare where it
+      is the same name and quoted where it is not: a kept word bare, a
+      name of digits or beyond ASCII quoted, and `__proto__` computed.
 - [ ] **P9.134 `moth-contract`: the whole of an API.** (agent:
       `lunarlight-extractor`, L) A schema made at run time; several
       answers to an operation, and one written in place; a credential in
