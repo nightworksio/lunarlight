@@ -3,7 +3,8 @@ use serde_json::Value;
 use super::*;
 
 /// What rustfmt writes for each case: a line at each side of every width
-/// it breaks one at, written by rustfmt itself.
+/// it breaks one at, written by rustfmt itself. `just codegen-layout`
+/// makes the file again and compares.
 const CASES: &str = include_str!("../../../tests/fixtures/layout.json");
 
 /// The cases of `call`.
