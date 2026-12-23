@@ -6,6 +6,7 @@
 import {
     type HostNameFault,
     hostNameFault,
+    hostNameSays,
     isNumberLabel,
     lower,
     MOST_HOST_BYTES,
@@ -22,17 +23,6 @@ export const MOST_LABEL_BYTES: number = MOST_HOST_LABEL_BYTES;
 
 export type { HostNameFault };
 
-/** What each fault says, as a sentence without its full stop. */
-const SAYS: Readonly<Record<HostNameFault, string>> = {
-    empty: 'is empty',
-    too_long: 'is longer than a name is',
-    empty_label: 'has an empty label',
-    label_too_long: 'has a label longer than a label is',
-    character: 'holds a character other than a letter, digit, hyphen or dot',
-    hyphen: 'has a label that begins or ends with a hyphen',
-    numeric: 'ends in a number, which is read as an address',
-};
-
 /** Why a text is no host name: the first fault from the left, and the byte it is at. */
 export class HostNameError extends Error {
     override readonly name = 'HostNameError';
@@ -43,7 +33,7 @@ export class HostNameError extends Error {
 
     /** @internal */
     constructor(kind: HostNameFault, at: number) {
-        super(`the host name ${SAYS[kind]}, at byte ${at}`);
+        super(`${hostNameSays(kind)}, at byte ${at}`);
         this.kind = kind;
         this.at = at;
     }
