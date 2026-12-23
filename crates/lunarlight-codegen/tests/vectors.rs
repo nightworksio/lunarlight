@@ -42,6 +42,9 @@
 //!   Unicode 17.0 or 16.0 added, which a name would lose, and a sign of
 //!   each that it would not, beside characters every version has, so a
 //!   scope that asks an older Unicode answers otherwise.
+//! - `property/…`: `input` is `{ "name" }`, with `quote` and `ascii` as a
+//!   literal's, and `expect` is `{ "ok": { "property" } }`, the name as
+//!   TypeScript writes a property's: bare, quoted or computed.
 //! - `doc/<language>/…`: `input` is `{ "language" }` and one of `inert`
 //!   and `span`, a text, and `expect` is `{ "ok": { "text", "doc" } }`:
 //!   the text as that call writes it, and the doc comment the language's
@@ -78,7 +81,7 @@
 mod runner {
     use lunarlight_codegen::{
         Casing, Collided, File, Generator, Indent, Language, Place, Quote, Scope, Style, Unkept,
-        Unnamed, Writer, inert, span, words,
+        Unnamed, Writer, inert, property, span, words,
     };
     use lunarlight_schema::{Limits, Schema};
     use lunarlight_testkit::vectors::Vector;
@@ -122,6 +125,16 @@ mod runner {
     struct Literal {
         language: String,
         text: String,
+        #[serde(default)]
+        quote: Option<String>,
+        #[serde(default)]
+        ascii: bool,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Property {
+        name: String,
         #[serde(default)]
         quote: Option<String>,
         #[serde(default)]
@@ -225,15 +238,27 @@ mod runner {
         Json::Object(answer)
     }
 
-    fn literal(input: Json) -> Json {
-        let input: Literal = serde_json::from_value(input).unwrap();
-        let quote = match input.quote.as_deref() {
+    /// The style that prefers `quote`, the double one where there is none,
+    /// and writes ASCII alone where `ascii`.
+    fn styled(quote: Option<&str>, ascii: bool) -> Style {
+        let quote = match quote {
             None | Some("double") => Quote::Double,
             Some("single") => Quote::Single,
             Some(other) => panic!("no quote `{other}`"),
         };
-        let style = Style::default().prefer(quote).ascii(input.ascii);
+        Style::default().prefer(quote).ascii(ascii)
+    }
+
+    fn literal(input: Json) -> Json {
+        let input: Literal = serde_json::from_value(input).unwrap();
+        let style = styled(input.quote.as_deref(), input.ascii);
         json!({ "literal": language(&input.language).literal(&input.text, style) })
+    }
+
+    fn named(input: Json) -> Json {
+        let input: Property = serde_json::from_value(input).unwrap();
+        let style = styled(input.quote.as_deref(), input.ascii);
+        json!({ "property": property(&input.name, style) })
     }
 
     fn written(input: Json) -> Json {
@@ -561,6 +586,7 @@ mod runner {
                 json!({ "name": name })
             }
             Some("literal") => literal(input),
+            Some("property") => named(input),
             Some("doc") => documented(input),
             Some("scope") => scoped(input),
             Some("writer") => written(input),
