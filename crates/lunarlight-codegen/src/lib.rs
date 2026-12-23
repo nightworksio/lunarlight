@@ -61,6 +61,10 @@
 //! The answers are in `vectors/codegen/`, for every implementation that
 //! reads them, and the TypeScript package gives the same.
 //!
+//! The two layouts are held to `tests/fixtures/layout.json`, each case of it
+//! as rustfmt or Prettier itself writes it. `just codegen-layout` makes it
+//! again with both and compares.
+//!
 //! With the `problem` feature, which is off by default, a [`Collided`], an
 //! [`Unread`], an [`Unkept`] and an [`Unnamed`] each explain themselves as
 //! a `lunarlight_problem::Problem`.
