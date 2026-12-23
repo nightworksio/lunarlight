@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/http/date/`, `mail-date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `refusal/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `form/`, `multipart/`, `poll/read/`, `proxy/`, `range/`, `local/`, `session/` and `token/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `refusal/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `form/`, `multipart/`, `poll/read/`, `proxy/`, `range/`, `local/`, `session/`, `token/` and `bound/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
@@ -18,6 +18,7 @@ import {
     text,
 } from '../../tools/vectors.ts';
 
+import { bound } from './answer-bound.ts';
 import { cookie } from './answer-cookie.ts';
 import { multipart } from './answer-multipart.ts';
 import {
@@ -147,6 +148,9 @@ export function answer(input: Fields): unknown {
     }
     if (typeof input['case'] === 'string' && input['case'].startsWith('call/unsendable/')) {
         return unsendableCall(input);
+    }
+    if (typeof input['case'] === 'string' && input['case'].startsWith('bound/')) {
+        return bound(input);
     }
     if ('name' in input) {
         return host(input);

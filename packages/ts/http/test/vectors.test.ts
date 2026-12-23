@@ -4,8 +4,8 @@ import { failures } from '../../tools/vectors.ts';
 import { answer, places } from './answer.ts';
 import { cases } from './workerd.ts';
 
-test('every vector of date/, mail-date/, retry-after/, structured/dictionary/, host/, resolve/, base/, rate-limit/, refusal/, announced/, link/, next/, percent/, media/, cookie/, idempotency/, unanswered/, call/, authorization/, credential/, target/, form/, multipart/, poll/read/, proxy/, range/, local/, session/ and token/ is answered', async () => {
+test('every vector of date/, mail-date/, retry-after/, structured/dictionary/, host/, resolve/, base/, rate-limit/, refusal/, announced/, link/, next/, percent/, media/, cookie/, idempotency/, unanswered/, call/, authorization/, credential/, target/, form/, multipart/, poll/read/, proxy/, range/, local/, session/, token/ and bound/ is answered', async () => {
     const vectors = cases();
-    expect(vectors.length).toBeGreaterThanOrEqual(150);
+    expect(vectors.length).toBeGreaterThanOrEqual(200);
     expect(await failures(vectors, answer, places)).toEqual([]);
 });

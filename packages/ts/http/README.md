@@ -31,7 +31,8 @@ HTTP read as the Rust crate `lunarlight-http` reads it:
 - a request held to where a local API listens;
 - a conversation with a service held as values, which sends nothing itself;
 - a session with a service, carried on each request of one and opened again
-  where it is refused.
+  where it is refused;
+- a request held to the hosts its secrets are bound to.
 
 It needs `@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-calendar`,
 `@nightworksio/lunarlight-clock`, `@nightworksio/lunarlight-ip`,
@@ -260,6 +261,18 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   `secretName` names the secret the fault is in, where that has a name;
   `unsendable` says why a request written as a value cannot be sent, and
   `run` sends none it answers for.
+- A secret bound to hosts, as `@nightworksio/lunarlight-secret` binds one,
+  holds its request to them. `misdirected(request)` names the first secret
+  of the URL, the headers and the body that may not go to the URL's host.
+  `misdirectedTo(request, url)` asks it of the URL a redirect leads to.
+- `unsendable` refuses such a request by an `HttpError` of kind `refused`,
+  whose `misdirected` is the refusal: the secret's name and the host, never
+  the value. `HttpError.misdirecting` makes one of a refusal.
+- `sealedFrom(request, text)` writes a `SecretText` out as a sealed body and
+  keeps each bound secret's name and hosts in the request's `carries`.
+  Basic credentials are bound as their password is, and
+  `ledFrom(secret, url, name)` shows a URL written from a bound secret by its
+  origin, as `led` does, and keeps it bound.
 - A `Session` keeps a session with one service, and its `signed` wraps a
   `Flow` so each request carries it. `Session.signingIn` sends the
   caller's sign-in request before the first request, keeps the cookies

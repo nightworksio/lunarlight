@@ -3,6 +3,7 @@
 // account are kept with every credential in them withheld, as they are made.
 
 import {
+    type Misdirected,
     REDACTED,
     SecretText,
     withheldText,
@@ -14,7 +15,8 @@ import {
  * How far a request got before it went unanswered, by the name it has in every language.
  * `unsendable` is a request no client sends as it is written, a header that cannot be written as
  * one header or no address it may connect to, which asking again is refused as again; `refused`
- * one that may not reach the host its URL names.
+ * one that may not reach the host its URL names: a policy refuses the host, or the request carries
+ * a secret bound to other hosts, as {@link HttpError.misdirected} then says.
  */
 export type Unanswered = 'unsendable' | 'refused' | 'unconnected' | 'broken' | 'timed_out';
 
@@ -68,14 +70,27 @@ export class HttpError extends Error {
     readonly reason: string;
     /** How many times it was tried, the first included. */
     readonly attempts: number;
+    /**
+     * The bound secret the request would have taken where it may not go, and the host, where that is
+     * why it was not sent: when the request was written, or when a redirect would have led it there.
+     * Nothing for every other failure.
+     */
+    readonly misdirected: Misdirected | undefined;
 
     /**
      * The request to `url` went `unanswered`, for the `reason` the client gives, after `attempts`.
      * Each secret of a `SecretText` URL is taken out of the URL, and out of the reason as the URL
      * spells it, as a client's account quotes the URL it failed on; a plain one is held to the
-     * withholder alone, which catches a credential only where it stands where one does.
+     * withholder alone, which catches a credential only where it stands where one does. `refusal`
+     * is the bound secret it would have misdirected, which {@link HttpError.misdirecting} gives.
      */
-    constructor(unanswered: Unanswered, url: SecretText | string, reason: string, attempts = 1) {
+    constructor(
+        unanswered: Unanswered,
+        url: SecretText | string,
+        reason: string,
+        attempts = 1,
+        refusal?: Misdirected,
+    ) {
         const held = typeof url === 'string' ? SecretText.of(url) : url;
         const shown = withoutCredentials(held.redactedWith(() => REDACTED));
         const said = withheldText(withoutSecrets(reason, held.secrets(), () => REDACTED));
@@ -84,11 +99,24 @@ export class HttpError extends Error {
         this.url = shown;
         this.reason = said;
         this.attempts = attempts;
+        this.misdirected = refusal;
+    }
+
+    /**
+     * The request to `url` was not sent, because it would have taken a secret to a host the secret
+     * is not bound to, or in the clear, as `refusal` says: `refused`, since the request may not
+     * reach the host its URL names, with the refusal's own sentence as the reason and the refusal
+     * itself kept, as {@link HttpError.misdirected}.
+     *
+     * The refusal names the secret and the host and holds no value, so neither does the error.
+     */
+    static misdirecting(url: SecretText | string, refusal: Misdirected): HttpError {
+        return new HttpError('refused', url, refusal.toString(), 1, refusal);
     }
 
     /** The same failure, after `attempts` in all: for what asks again before it gives up. */
     after(attempts: number): HttpError {
-        return new HttpError(this.kind, this.url, this.reason, attempts);
+        return new HttpError(this.kind, this.url, this.reason, attempts, this.misdirected);
     }
 
     /** Whether a connection was made before it failed, as {@link connected} says. */

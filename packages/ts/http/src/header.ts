@@ -10,7 +10,9 @@
 import { RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { SecretText } from '@nightworksio/lunarlight-secret';
 
+import { misdirected } from './bound.ts';
 import type { HttpRequest } from './flow.ts';
+import { HttpError } from './unanswered.ts';
 
 /** What makes a header one that cannot be written as one header, by its name in every language. */
 export type HeaderKind = 'name' | 'value';
@@ -99,18 +101,24 @@ function faultOf(name: string, value: string, refused: RegExp): HeaderError | un
 
 /**
  * Why `request` cannot be sent, or nothing where it can: the first of its headers that cannot be
- * written as one header. A request given its headers through `withHeader` and `replacing` holds
- * none, but one written as a value may; `run` sends none, and a client of the caller's asks this
- * first.
+ * written as one header, or else a secret it carries that is bound to other hosts than its URL's,
+ * as `misdirected` names it. A request given its headers through `withHeader` and `replacing`
+ * holds no such header, but one written as a value may; `run` sends none, and a client of the
+ * caller's asks this first.
+ *
+ * For a bound secret it is an {@link HttpError} of kind `refused`, as the request may not reach the
+ * host its URL names, and it holds the refusal, which names the secret and the host and never the
+ * value.
  */
-export function unsendable(request: HttpRequest): HeaderError | undefined {
+export function unsendable(request: HttpRequest): HeaderError | HttpError | undefined {
     for (const [name, value] of request.headers) {
         const fault = unwritableText(name, value);
         if (fault !== undefined) {
             return fault;
         }
     }
-    return undefined;
+    const refusal = misdirected(request);
+    return refusal === undefined ? undefined : HttpError.misdirecting(request.url, refusal);
 }
 
 /**

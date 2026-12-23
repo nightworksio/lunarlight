@@ -142,7 +142,8 @@ test('a request written as a value is not sent where a header of it cannot be wr
         ['X B', SecretText.of('b')],
         ['X-C', SecretText.of('c\n')],
     ]);
-    expect([unsendable(request)?.kind, unsendable(request)?.at]).toEqual(['name', 1]);
+    const fault = unsendable(request) as HeaderError;
+    expect([fault.kind, fault.at]).toEqual(['name', 1]);
     expect(unsendable(withJson(request, '{}'))?.kind).toBe('name');
     expect(unsendable(get([['X-C', SecretText.of('c\n')]]))?.message).toBe(
         "a header's value is ASCII, with no control byte but a tab and no white space at either end, at byte 1",
@@ -194,7 +195,7 @@ test('a fault in a named secret names the secret and never its value', () => {
     expect(named.message).not.toContain('tok');
     // A value written as one is refused the same where the request is asked about.
     const written = get([['Authorization', bearing(token, 'FORGE_TOKEN')]]);
-    expect(unsendable(written)?.secretName).toBe('FORGE_TOKEN');
+    expect((unsendable(written) as HeaderError).secretName).toBe('FORGE_TOKEN');
     // A secret past ASCII is named at its first byte, after a scheme counted in UTF-8 bytes.
     const wide = SecretText.of('Kéy ').andSecret(Secret.named('API_KEY', 'caf\u00e9'));
     expect(refused(() => withHeader(get(), 'X-Key', wide)).at).toBe(1);

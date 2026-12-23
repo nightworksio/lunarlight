@@ -150,15 +150,16 @@ export class Authorization {
      * The value of an `Authorization` field of the `Basic` scheme (RFC 7617): `Basic `, then `user`,
      * `:` and `password` as UTF-8 in base64, padded. Nothing where `user` holds a `:`, which a service
      * reads as the end of the user, or where either holds one of ASCII's control characters, which
-     * RFC 7617 refuses in both. The encoded pair holds the password, so it is a secret, shown by the
-     * password's name where it has one.
+     * RFC 7617 refuses in both. The encoded pair holds the password, so it is a secret made from
+     * it: shown by the password's name where it has one, and bound to the hosts the password is
+     * bound to.
      */
     static basicHeader(user: string, password: Secret): SecretText | undefined {
         if (user.includes(':') || controlled(user) || controlled(password.expose())) {
             return undefined;
         }
         const encoded = base64(utf8(`${user}:${password.expose()}`));
-        return SecretText.of('Basic ').andSecret(new Secret(encoded, password.name));
+        return SecretText.of('Basic ').andSecret(password.derived(encoded));
     }
 
     /**

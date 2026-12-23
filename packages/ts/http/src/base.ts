@@ -366,10 +366,35 @@ export function graphqlEndpoint(base: string, version: string): string {
  * upper-case scheme or host, and one that is not `http` or `https`.
  */
 export function led(url: string, name: string): SecretText {
+    return shown(url, (rest) => Secret.named(name, rest));
+}
+
+/**
+ * `url`, a URL written from the secret `source`, shown as {@link led} shows one, with what is held
+ * bound to the hosts `source` is bound to, as the Rust crate's `led_from` holds it.
+ *
+ * A URL that is itself a credential, as an incoming webhook's is, is held as one secret, and is
+ * shown by its origin where a request is written from it. What is held of it stays bound as the
+ * secret was, so a request to the URL is held to those hosts, and so is one to a URL made from it,
+ * such as the same webhook with a path or a query added.
+ */
+export function ledFrom(source: Secret, url: string, name: string): SecretText {
+    const { bound } = source;
+    return shown(url, (rest) => {
+        const held = Secret.named(name, rest);
+        return bound === undefined ? held : held.boundTo(bound);
+    });
+}
+
+/**
+ * `url` shown by its origin, where it begins with it as {@link originOf} writes it, with the rest
+ * as `held` holds it, or all of it held.
+ */
+function shown(url: string, held: (rest: string) => Secret): SecretText {
     const origin = originOf(url);
     return origin !== undefined && url.startsWith(origin)
-        ? SecretText.of(origin).andSecret(Secret.named(name, url.slice(origin.length)))
-        : SecretText.of(Secret.named(name, url));
+        ? SecretText.of(origin).andSecret(held(url.slice(origin.length)))
+        : SecretText.of(held(url));
 }
 
 /**

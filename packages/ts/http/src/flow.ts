@@ -8,7 +8,7 @@
 // `answer` with each response until it is done.
 
 import { lower } from '@nightworksio/lunarlight-bytes';
-import { Secret, type SecretText } from '@nightworksio/lunarlight-secret';
+import { type Carried, Secret, type SecretText } from '@nightworksio/lunarlight-secret';
 
 import { unsendable, unwritableText } from './header.ts';
 import type { HttpResponse } from './response.ts';
@@ -51,6 +51,14 @@ export interface HttpRequest {
      * not `GET` or `HEAD`: only the caller can say so.
      */
     readonly repeatable?: boolean;
+    /**
+     * The bound secrets the request is held to beside those its URL, its headers and a body that is
+     * a secret hold, each by its name and its hosts alone: those written into a body sealed from a
+     * text (`sealedFrom`), whose values are in the body alone, and those of a request this
+     * one was redirected from, which whatever follows the redirect puts here, so a secret holds
+     * every request its own led to.
+     */
+    readonly carries?: readonly Carried[];
 }
 
 /**
@@ -167,7 +175,8 @@ export interface Sending {
 /**
  * What the caller sends a request with: its own client, which answers with what came back, or
  * throws where nothing did, and gives the request up where the signal `sending` carries is aborted.
- * It sends no request that `unsendable` answers for, as `run` hands it none.
+ * It sends no request that `unsendable` answers for, one with a header that cannot be written or
+ * a secret bound to other hosts than its URL's, as `run` hands it none.
  */
 export type Send = (
     request: HttpRequest,
@@ -191,8 +200,9 @@ export interface Flow<T> {
  * conversation up once its signal is aborted: no request is sent after that.
  *
  * @throws as the flow fails, or as `send` does; a `HeaderError` where a request it asks for has a
- *     header that cannot be written as one header, which is not sent; and the signal's reason where
- *     it is aborted before a request is sent
+ *     header that cannot be written as one header, and an `HttpError` of kind `refused` where it
+ *     carries a secret bound to other hosts than its URL's, neither of which is sent; and the
+ *     signal's reason where it is aborted before a request is sent
  */
 export async function run<T>(flow: Flow<T>, send: Send, sending?: Sending): Promise<T> {
     let request = flow.start();

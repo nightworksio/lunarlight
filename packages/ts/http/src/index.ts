@@ -13,7 +13,9 @@
 // from as the proxies a server trusts name it, and the headers a proxy drops; a request held to
 // where a local API listens; a conversation with a service held as values, which sends nothing
 // itself; and a session with a service, carried on each request of one and opened again where it is
-// refused.
+// refused; and a request held to the hosts its secrets are bound to: which secret it would take
+// where it may not go, at its own URL and at the URL a redirect leads to, a body sealed from a text
+// that keeps its secrets' hosts, and a URL written from a bound secret that stays bound.
 
 export { Authorization } from './authorization.ts';
 export {
@@ -28,9 +30,11 @@ export {
     hasLogin,
     hostAndPort,
     led,
+    ledFrom,
     originOf,
     withoutLogin,
 } from './base.ts';
+export { misdirected, misdirectedTo, sealedFrom } from './bound.ts';
 export { CallError, type CallKind, MOST_SAID, jsonBodyOf, withJson } from './call.ts';
 export {
     CookieError,
