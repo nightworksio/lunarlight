@@ -135,6 +135,52 @@ fn a_union_that_fits_a_line_is_laid_out_as_prettier_writes_it() {
 }
 
 #[test]
+fn a_number_is_written_as_prettier_writes_one() {
+    for (written, said) in [
+        ("0", "0"),
+        ("5", "5"),
+        ("-5", "-5"),
+        ("100", "100"),
+        // The zeros after a fraction go, but the one a fraction of nothing keeps.
+        ("2.50", "2.5"),
+        ("-1.50", "-1.5"),
+        ("10.010", "10.01"),
+        ("1.0", "1.0"),
+        ("1.00", "1.0"),
+        ("-0.0", "-0.0"),
+        // An exponent is in lower case, with no `+` and no zeros before it.
+        ("1E10", "1e10"),
+        ("1e+10", "1e10"),
+        ("1e05", "1e5"),
+        ("1e-05", "1e-5"),
+        ("1.5E-007", "1.5e-7"),
+        ("12.3400e+03", "12.34e3"),
+        ("1.0e5", "1.0e5"),
+        ("120e1", "120e1"),
+        ("1e100", "1e100"),
+        // An exponent of nothing is not written.
+        ("1e0", "1"),
+        ("1e-0", "1"),
+        ("1E+00", "1"),
+        ("3.5e00", "3.5"),
+        ("1.20e0", "1.2"),
+    ] {
+        assert_eq!(number(written), said, "{written}");
+    }
+}
+
+#[test]
+fn a_number_constant_is_one_prettier_leaves() {
+    let schema = r#"{"type": "object", "required": ["size"],
+        "properties": {"size": {"enum": [2.50, 1E10, -1.50, 1.0, 1e-05, 3e00, "x"]}}}"#;
+    let text = written(schema, "root.ts");
+    assert!(
+        text.contains("  size: 2.5 | 1e10 | -1.5 | 1.0 | 1e-5 | 3 | \"x\";\n"),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_type_is_written_on_one_line() {
     let atom = Type::atom;
     assert_eq!(atom("string").flat(), "string");
