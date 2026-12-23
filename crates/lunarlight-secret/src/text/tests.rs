@@ -165,3 +165,34 @@ fn an_empty_secret_is_passed_over_and_a_text_without_any_is_kept() {
         "# #"
     );
 }
+
+#[test]
+fn a_text_carries_its_bound_secrets_by_name_and_hosts() {
+    let bound = token().only_to(["api.example"]).unwrap();
+    let text = SecretText::plain("key=")
+        .and_secret(token())
+        .and("&other=")
+        .and_secret(bound.clone());
+    let carried: Vec<Carried> = text.carried().collect();
+    assert_eq!(carried, [bound.carried().unwrap()]);
+    assert_eq!(
+        carried.first().and_then(Carried::name),
+        Some("DISCORD_TOKEN")
+    );
+    let none = SecretText::plain("key=").and_secret(token());
+    assert_eq!(none.carried().count(), 0);
+}
+
+#[test]
+fn a_whole_text_may_go_where_every_bound_secret_in_it_may() {
+    let to = |hosts: &[&str]| token().only_to(hosts).unwrap();
+    assert_eq!(SecretText::plain("a").and_secret(token()).bound(), None);
+    assert_eq!(SecretText::default().bound(), None);
+    let one = SecretText::secret(token()).and_secret(to(&["a.example", "b.example"]));
+    assert_eq!(
+        one.bound(),
+        Some(Bound::new(["a.example", "b.example"]).unwrap())
+    );
+    let two = one.and_secret(to(&["b.example", "c.example"]));
+    assert_eq!(two.bound(), Some(Bound::new(["b.example"]).unwrap()));
+}

@@ -1,10 +1,13 @@
 //! A secret's value, and how it is shown wherever a value would be.
 
 use std::fmt;
+use std::sync::Arc;
 
 use jiff::Timestamp;
 use serde::{Serialize, Serializer};
 use zeroize::{Zeroize, Zeroizing};
+
+use crate::bound::{Bound, BoundError, Carried, Misdirected};
 
 /// What is shown in place of a secret's value.
 ///
@@ -57,7 +60,8 @@ impl fmt::Display for Redaction<'_> {
 }
 
 /// A secret's value, with the name its configuration gives it where it has
-/// one, and when it stops being good where it is issued for a time.
+/// one, when it stops being good where it is issued for a time, and the
+/// hosts it may be sent to where it is bound to any.
 ///
 /// Its `Debug`, its `Display` and its `Serialize` write the name alone, as
 /// [`Secret::redacted`] spells it, so no derive on a type that holds one can
@@ -65,10 +69,18 @@ impl fmt::Display for Redaction<'_> {
 /// else. Two secrets compare equal in time that does not depend on where
 /// their values differ, and a value is overwritten with zeroes when it is
 /// dropped.
+///
+/// A secret [bound](Self::bound_to) to hosts keeps them through every
+/// clone and through every value [made from it](Self::derived), and the
+/// types a secret reaches a request through refuse a request that would
+/// take it anywhere else.
 #[derive(Clone)]
 pub struct Secret<T: Zeroize> {
     name: Option<String>,
     expires: Option<Timestamp>,
+    /// Shared by every clone and by every value made from the secret, and
+    /// one pointer wide, so a type that holds a secret stays small.
+    bound: Option<Arc<Bound>>,
     value: Zeroizing<T>,
 }
 
@@ -80,6 +92,7 @@ impl<T: Zeroize> Secret<T> {
         Self {
             name: None,
             expires: None,
+            bound: None,
             value: Zeroizing::new(value.into()),
         }
     }
@@ -93,6 +106,7 @@ impl<T: Zeroize> Secret<T> {
         Self {
             name: Some(name.into()),
             expires: None,
+            bound: None,
             value: Zeroizing::new(value.into()),
         }
     }
@@ -108,6 +122,7 @@ impl<T: Zeroize> Secret<T> {
         Self {
             name: name.map(str::to_owned),
             expires: None,
+            bound: None,
             value: Zeroizing::new(value.into()),
         }
     }
@@ -142,6 +157,98 @@ impl<T: Zeroize> Secret<T> {
         self
     }
 
+    /// The same secret, sent to `hosts` alone and over `https` alone: each
+    /// a host name or an address as [`Bound::new`] reads one, matched
+    /// exactly, with no wildcard and whatever the port.
+    ///
+    /// It is said where the secret is read, by the code that knows the
+    /// service it is for, so that a configuration that keeps the secret's
+    /// name and writes another URL does not send it there.
+    ///
+    /// ```
+    /// use lunarlight_secret::{MisdirectedKind, Secret};
+    ///
+    /// let key: Secret<String> = Secret::named("API_KEY", "not-a-real-key");
+    /// let key = key.only_to(["api.example"])?;
+    /// assert_eq!(key.misdirected(Some("API.Example."), true), None);
+    /// let refused = key.misdirected(Some("api.evil.example"), true).unwrap();
+    /// assert_eq!(refused.reason(), MisdirectedKind::Unlisted);
+    /// assert_eq!(refused.secret(), Some("API_KEY"));
+    /// assert_eq!(refused.host(), Some("api.evil.example"));
+    /// # Ok::<(), lunarlight_secret::BoundError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`BoundError`] where an entry is not a host on its own, naming its
+    /// place and never the entry.
+    pub fn only_to<S: AsRef<str>>(
+        self,
+        hosts: impl IntoIterator<Item = S>,
+    ) -> Result<Self, BoundError> {
+        Ok(self.bound_to(Bound::new(hosts)?))
+    }
+
+    /// The same secret, sent only where `bound` lets it go, and only where
+    /// what it was bound to before lets it go too: a secret bound a second
+    /// time is [narrowed](Bound::narrowed), and nothing widens a binding
+    /// or takes it off.
+    #[must_use]
+    pub fn bound_to(mut self, bound: Bound) -> Self {
+        let narrowed = match self.bound.take() {
+            Some(held) => held.narrowed(&bound),
+            None => bound,
+        };
+        self.bound = Some(Arc::new(narrowed));
+        self
+    }
+
+    /// The hosts it may be sent to, where it is bound to any. A secret
+    /// bound to none may be sent anywhere.
+    #[must_use]
+    pub fn bound(&self) -> Option<&Bound> {
+        self.bound.as_deref()
+    }
+
+    /// A secret whose value is `value`, made from this one: a key read
+    /// from it, its encoding, a signature made with it or the text it is
+    /// written into. It keeps this secret's name, so whatever shows the
+    /// value names the secret it came from, and the hosts this secret is
+    /// bound to, so what is made from a bound secret goes where the secret
+    /// may and nowhere else. When this secret expires is not kept: what is
+    /// made from it is good for as long as its own maker says.
+    #[must_use]
+    pub fn derived<U: Zeroize>(&self, value: impl Into<U>) -> Secret<U> {
+        Secret {
+            name: self.name.clone(),
+            expires: None,
+            bound: self.bound.clone(),
+            value: Zeroizing::new(value.into()),
+        }
+    }
+
+    /// The secret as something that holds its value in bytes of its own
+    /// carries it: its name and its hosts, without its value. Nothing where
+    /// it is bound to no hosts, since there is nothing to hold it to.
+    #[must_use]
+    pub fn carried(&self) -> Option<Carried> {
+        let bound = self.bound.as_deref()?.clone();
+        Some(Carried::new(self.name.clone(), bound))
+    }
+
+    /// Why the secret may not be sent to `host`, the host of a request's
+    /// URL as it is written, over `https` where `secure` says so and over
+    /// plain `http` otherwise; or nothing where it may, as it always may
+    /// where it is bound to no hosts. Nothing for `host` is a URL with no
+    /// host that every reader of it finds, which a bound secret is not
+    /// sent to.
+    ///
+    /// It names the secret and the host, and never the value.
+    #[must_use]
+    pub fn misdirected(&self, host: Option<&str>, secure: bool) -> Option<Misdirected> {
+        self.bound.as_ref()?.misdirected(self.name(), host, secure)
+    }
+
     /// The name the configuration gives it, where it has one.
     #[must_use]
     pub fn name(&self) -> Option<&str> {
@@ -166,6 +273,13 @@ impl<T: Zeroize> Secret<T> {
     ///
     /// This is the only way out. Whatever is done with what it answers,
     /// serialising it included, is done by a caller that wrote `expose`.
+    ///
+    /// A value that left this way has left what the secret is
+    /// [bound](Self::bound_to) to as well: nothing holds plain bytes to a
+    /// host. A bound secret reaches a request through a type that carries
+    /// it, a header's or a URL's [`SecretText`](crate::SecretText) or a
+    /// body sealed from one, and what is made from it is
+    /// [`derived`](Self::derived) from it, so the binding goes along.
     #[must_use]
     pub fn expose(&self) -> &T {
         &self.value
@@ -179,13 +293,15 @@ impl<T: Zeroize> Secret<T> {
     }
 }
 
-/// Equal by the name, the expiry and the whole value. Every byte of the
+/// Equal by the name, the expiry, the hosts it is bound to and the whole
+/// value. Every byte of the
 /// value is compared whatever the first difference, so the time taken says
 /// nothing of where two values differ.
 impl<T: Zeroize + AsRef<[u8]>> PartialEq for Secret<T> {
     fn eq(&self, other: &Self) -> bool {
         self.name == other.name
             && self.expires == other.expires
+            && self.bound == other.bound
             && same(self.value.as_ref(), other.value.as_ref())
     }
 }

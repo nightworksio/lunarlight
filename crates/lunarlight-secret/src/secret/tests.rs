@@ -5,6 +5,7 @@ use jiff::Timestamp;
 use zeroize::Zeroize;
 
 use super::*;
+use crate::bound::Bound;
 
 fn token() -> Secret<String> {
     Secret::named("DISCORD_TOKEN", "hunter2")
@@ -220,4 +221,116 @@ fn a_stand_in_holds_a_value_that_is_no_credential_and_shows_its_name() {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || b"-._~+/".contains(&byte))
     );
+}
+
+fn bound_token() -> Secret<String> {
+    token().only_to(["api.example"]).unwrap()
+}
+
+#[test]
+fn a_secret_is_bound_to_no_hosts_until_it_is_said() {
+    for unbound in [
+        token(),
+        Secret::new("hunter2"),
+        Secret::named_if(Some("DISCORD_TOKEN"), "hunter2"),
+    ] {
+        assert_eq!(unbound.bound(), None);
+        assert_eq!(unbound.carried(), None);
+        // It may go anywhere, a URL with no host among them.
+        assert_eq!(unbound.misdirected(Some("evil.example"), false), None);
+        assert_eq!(unbound.misdirected(None, false), None);
+    }
+}
+
+#[test]
+fn a_secret_bound_to_hosts_goes_to_them_alone() {
+    let bound = bound_token();
+    let hosts: Vec<String> = bound
+        .bound()
+        .unwrap()
+        .hosts()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(hosts, ["api.example"]);
+    assert!(!bound.bound().unwrap().takes_plain());
+    assert_eq!(bound.misdirected(Some("API.example."), true), None);
+    let refused = bound.misdirected(Some("evil.example"), true).unwrap();
+    assert_eq!(refused.kind(), "unlisted");
+    assert_eq!(refused.secret(), Some("DISCORD_TOKEN"));
+    assert_eq!(refused.host(), Some("evil.example"));
+    assert_eq!(
+        bound
+            .misdirected(Some("api.example"), false)
+            .unwrap()
+            .kind(),
+        "plain"
+    );
+    assert_eq!(bound.misdirected(None, true).unwrap().kind(), "hostless");
+    // It is the secret it was, shown as it was.
+    assert_eq!(bound.expose(), "hunter2");
+    assert_eq!(bound.name(), Some("DISCORD_TOKEN"));
+    assert_eq!(bound.redacted(), "[REDACTED:DISCORD_TOKEN]");
+}
+
+#[test]
+fn a_host_that_is_none_is_refused_where_the_secret_is_bound() {
+    let refused = token()
+        .only_to(["api.example", "*.api.example"])
+        .unwrap_err();
+    assert_eq!((refused.place(), refused.kind()), (2, "not_a_host"));
+}
+
+#[test]
+fn a_secret_bound_again_is_narrowed_and_never_widened() {
+    let wide = token().only_to(["a.example", "b.example"]).unwrap();
+    let narrow = wide.clone().only_to(["b.example", "c.example"]).unwrap();
+    assert_eq!(narrow.misdirected(Some("b.example"), true), None);
+    for host in ["a.example", "c.example"] {
+        assert!(narrow.misdirected(Some(host), true).is_some(), "{host}");
+    }
+    // Plain where both bindings take it, and not where the first did not.
+    let plain = || Bound::new(["a.example"]).unwrap().over_plain();
+    let twice = token().bound_to(plain()).bound_to(plain());
+    assert_eq!(twice.misdirected(Some("a.example"), false), None);
+    let once = wide.bound_to(plain());
+    assert!(once.misdirected(Some("a.example"), false).is_some());
+    assert_eq!(once.misdirected(Some("a.example"), true), None);
+    assert!(once.misdirected(Some("b.example"), true).is_some());
+}
+
+#[test]
+fn a_binding_stays_with_every_clone_and_counts_in_equality() {
+    let bound = bound_token();
+    assert_eq!(bound.clone(), bound);
+    assert_eq!(bound.clone().bound(), bound.bound());
+    assert_ne!(bound, token());
+    assert_ne!(bound, token().only_to(["other.example"]).unwrap());
+    assert_eq!(bound, token().only_to(["API.example."]).unwrap());
+    let timed = bound.clone().with_expires(Timestamp::UNIX_EPOCH);
+    assert_eq!(timed.bound(), bound.bound());
+}
+
+#[test]
+fn what_is_made_from_a_secret_keeps_its_name_and_its_hosts() {
+    let bound = bound_token().with_expires(Timestamp::UNIX_EPOCH);
+    let made: Secret<Vec<u8>> = bound.derived(*b"signed");
+    assert_eq!(made.expose(), b"signed");
+    assert_eq!(made.name(), Some("DISCORD_TOKEN"));
+    assert_eq!(made.bound(), bound.bound());
+    assert_eq!(made.expires(), None);
+    assert!(made.misdirected(Some("evil.example"), true).is_some());
+
+    let plain: Secret<String> = Secret::<String>::new("hunter2").derived("aHVudGVyMg==");
+    assert_eq!(plain, Secret::new("aHVudGVyMg=="));
+    assert_eq!((plain.name(), plain.bound()), (None, None));
+}
+
+#[test]
+fn a_bound_secret_is_carried_by_its_name_and_its_hosts() {
+    let carried = bound_token().carried().unwrap();
+    assert_eq!(carried.name(), Some("DISCORD_TOKEN"));
+    assert_eq!(Some(carried.bound()), bound_token().bound());
+    let unnamed: Secret<String> = Secret::new("hunter2");
+    let carried = unnamed.only_to(["api.example"]).unwrap().carried().unwrap();
+    assert_eq!(carried.name(), None);
 }

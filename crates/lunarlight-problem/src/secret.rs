@@ -1,10 +1,11 @@
-//! A secret that could not be read, explained.
+//! A secret that could not be read, one bound to hosts that are none, and
+//! one that would have been sent where it is not bound to, explained.
 //!
 //! Here and not beside the error, because this crate depends on
 //! `lunarlight-secret` and the reverse would be a cycle (SPEC 2.1,
 //! principle 5).
 
-use lunarlight_secret::SecretError;
+use lunarlight_secret::{BoundError, Misdirected, MisdirectedKind, SecretError};
 
 use crate::code::Code;
 use crate::problem::{Explain, Problem};
@@ -48,8 +49,46 @@ impl Explain for SecretError {
     }
 }
 
+impl Explain for BoundError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A secret is bound to a host that is not a host name or an address on its own.",
+            "The secret is not bound, so nothing that needs it is sent.",
+            "Write each host as a name or an address alone, such as api.example, with no \
+             scheme, port, path or wildcard, as the detail says.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+impl Explain for Misdirected {
+    fn explain(&self, code: Code) -> Problem {
+        let secret = match self.secret() {
+            Some(name) => format!("The secret {name}"),
+            None => "A secret".to_owned(),
+        };
+        let what = match self.reason() {
+            MisdirectedKind::Plain => {
+                format!("{secret} would have been sent over plain HTTP.")
+            }
+            _ => format!("{secret} would have been sent to a host it is not bound to."),
+        };
+        Problem::new(
+            code,
+            what,
+            "The request was not sent, so the secret went nowhere.",
+            "Check the URL the request was made for: a secret goes only to the hosts the code \
+             that reads it binds it to, over HTTPS unless that code takes plain HTTP.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use lunarlight_secret::Secret;
+
     use super::*;
 
     crate::codes! {
@@ -110,6 +149,84 @@ mod tests {
             "Check that /run/secrets/smtp exists and that this process may read it."
         );
         assert_eq!(problem.detail(), Some("Permission denied (os error 13)"));
+    }
+
+    #[test]
+    fn a_host_that_is_none_says_how_one_is_written_and_keeps_the_fault_as_detail() {
+        let secret: Secret<String> = Secret::named(name(), "not-a-real-login");
+        let refused = secret
+            .only_to(["api.example", "*.api.example"])
+            .unwrap_err();
+        let problem = refused.explain(NO_SECRET);
+        assert_eq!(problem.code(), NO_SECRET);
+        assert_eq!(
+            problem.what(),
+            "A secret is bound to a host that is not a host name or an address on its own."
+        );
+        assert_eq!(
+            problem.means(),
+            "The secret is not bound, so nothing that needs it is sent."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Write each host as a name or an address alone, such as api.example, with no \
+             scheme, port, path or wildcard, as the detail says."
+        );
+        assert_eq!(problem.detail(), Some(refused.to_string().as_str()));
+    }
+
+    #[test]
+    fn a_misdirected_secret_is_named_and_keeps_the_refusal_as_detail() {
+        let value = "not-a-real-login";
+        let secret: Secret<String> = Secret::named(name(), value);
+        let secret = secret.only_to(["api.example"]).unwrap();
+        let refused = secret.misdirected(Some("evil.example"), true).unwrap();
+        let problem = refused.explain(NO_SECRET);
+        assert_eq!(problem.code(), NO_SECRET);
+        assert_eq!(
+            problem.what(),
+            "The secret SMTP_LOGIN would have been sent to a host it is not bound to."
+        );
+        assert_eq!(
+            problem.means(),
+            "The request was not sent, so the secret went nowhere."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Check the URL the request was made for: a secret goes only to the hosts the code \
+             that reads it binds it to, over HTTPS unless that code takes plain HTTP."
+        );
+        assert_eq!(
+            problem.detail(),
+            Some(
+                "a secret bound to hosts goes to no other, and evil.example is not one of \
+                 them, in the secret SMTP_LOGIN"
+            )
+        );
+        assert!(!format!("{problem:?} {problem}").contains(value));
+
+        let hostless = secret.misdirected(None, true).unwrap().explain(NO_SECRET);
+        assert_eq!(
+            hostless.what(),
+            "The secret SMTP_LOGIN would have been sent to a host it is not bound to."
+        );
+    }
+
+    #[test]
+    fn a_secret_sent_in_the_clear_says_so_named_or_not() {
+        let secret: Secret<String> = Secret::new("not-a-real-login");
+        let secret = secret.only_to(["api.example"]).unwrap();
+        let refused = secret.misdirected(Some("api.example"), false).unwrap();
+        let problem = refused.explain(NO_SECRET);
+        assert_eq!(
+            problem.what(),
+            "A secret would have been sent over plain HTTP."
+        );
+        let unlisted = secret.misdirected(Some("evil.example"), true).unwrap();
+        assert_eq!(
+            unlisted.explain(NO_SECRET).what(),
+            "A secret would have been sent to a host it is not bound to."
+        );
     }
 
     #[test]

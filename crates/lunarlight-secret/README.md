@@ -9,8 +9,9 @@ instead of the value, whose memory is zeroed when it is dropped, and
 whose value leaves only through an explicit `expose`.
 
 Every other component that carries a credential carries it in one of
-these types, which is why this crate is in the lowest layer and depends
-on no other component.
+these types, which is why this crate is in the lowest layer. It names
+the components that read a host's name and an address, which name none
+themselves, and the one that writes its port.
 
 A secret shows its name wherever it is printed, and its value only to
 a caller that asks for it by name:
@@ -33,6 +34,26 @@ assert_eq!(read.name(), Some("API_TOKEN"));
 assert_eq!(read.expose(), "from-the-environment");
 ```
 
+A secret says where it may go. The code that reads a key binds it to
+the hosts of the service it is for, and a request that would take it
+anywhere else is refused, so a configuration that keeps the key's name
+and writes another URL sends the key nowhere:
+
+```rust
+use lunarlight_secret::{MisdirectedKind, Secret};
+
+let key: Secret<String> = Secret::named("API_KEY", "not-a-real-key");
+let key = key.only_to(["api.example"])?;
+assert_eq!(key.misdirected(Some("api.example"), true), None);
+let refused = key.misdirected(Some("api.evil.example"), true).expect("another host");
+assert_eq!(refused.reason(), MisdirectedKind::Unlisted);
+assert_eq!(
+    refused.to_string(),
+    "a secret bound to hosts goes to no other, and api.evil.example is not one of them, \
+     in the secret API_KEY"
+);
+```
+
 What is here:
 
 - `Secret`, one value, and `SecretText`, a text with secrets in it,
@@ -51,6 +72,19 @@ What is here:
   `Secret::matches` tells whether what a request presented is the
   value, and `same` whether any two values are, in time that tells
   neither where they differ nor how long the held one is.
+- `Bound`, the only hosts a secret may be sent to, each a `Host`
+  read by the one strict grammar every list of hosts is held to: a host
+  name as DNS writes it or an address, matched exactly, with no
+  wildcard, whatever the port, and over `https` unless the binding
+  takes plain `http`. `Secret::only_to` binds a secret where it is
+  read and refuses an entry that is no host with a `BoundError`;
+  `Secret::derived` makes a value from a secret that keeps its name
+  and its binding; and `Secret::misdirected` says why a secret may
+  not go to a host, as a `Misdirected` that names the secret and the
+  host and never the value. A request keeps a bound secret written
+  into its bytes as a `Carried`, its name and its hosts alone. The
+  binding holds for every type that carries the secret, and ends where
+  a value is exposed by hand.
 - `Secrets`, the port a component asks for a secret by name, with
   `DynSecrets` for the caller that needs it as a trait object, and
   `SecretError` for why a secret could not be read.

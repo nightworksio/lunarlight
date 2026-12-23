@@ -13,6 +13,10 @@ publish.workspace = true
 # When a secret issued for a time expires, an instant as the clock's port
 # tells one.
 jiff.workspace = true
+# The grammar of a host's name and the reading of an address, which the
+# hosts a secret is bound to are held to.
+lunarlight-idna.workspace = true
+lunarlight-ip.workspace = true
 # The twin and the forwards of `Secrets`, written by its macro.
 lunarlight-port.workspace = true
 serde.workspace = true

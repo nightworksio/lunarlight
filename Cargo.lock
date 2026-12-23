@@ -3207,6 +3207,8 @@ version = "0.0.0"
 dependencies = [
  "base16ct",
  "jiff",
+ "lunarlight-idna",
+ "lunarlight-ip",
  "lunarlight-port",
  "lunarlight-testkit",
  "regex",

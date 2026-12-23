@@ -46,6 +46,28 @@
 //!   `{ "ok": { "expired": <bool> } }`, what `Secret::expired_at` answers:
 //!   whether `at` is its expiry or later, and never for a secret issued for
 //!   no time.
+//! - `bound/read/…`: `input` is `{ "hosts" }`, the hosts a secret is bound
+//!   to, as they are written. `expect` is `{ "ok": [ … ] }`, each host once
+//!   in the form it is matched in, as `Bound::hosts` lists them: the names
+//!   first, in the order of their bytes, then the IPv4 addresses and then
+//!   the IPv6 addresses, each by its number, an IPv6 address in brackets as
+//!   RFC 5952 writes it. Where an entry is no host, `expect` is
+//!   `{ "error": "not_a_host", "place", "reason", "at" }`: where the entry
+//!   stands, the first being 1, the name of its fault and the byte of the
+//!   entry the fault is at.
+//! - `bound/sent/…`: `input` is `{ "bound", "name", "value", "host",
+//!   "secure" }`: a secret of that name, `null` for none, and that value,
+//!   bound in turn to each of `bound`, a `{ "hosts", "plain" }` that takes
+//!   plain `http` where `plain` says so, and to nothing where the list is
+//!   empty; and the host of a request's URL as it is written, `null` where
+//!   the URL has none, reached over `https` where `secure` says so.
+//!   `expect` is `{ "ok": { "refused", "printed" } }`: `refused` is `null`
+//!   where the secret may be sent there, and otherwise `{ "kind", "secret",
+//!   "host" }`, what `Secret::misdirected` answers: `hostless`, `unlisted`
+//!   or `plain`, the secret's name and the host in the form it is matched
+//!   in, each `null` where there is none. `printed` is whether `value`
+//!   stands in any rendering of the refusal, of the bound secret or of what
+//!   a request keeps of it, which it never does.
 
 #[cfg(test)]
 mod runner {
@@ -54,7 +76,7 @@ mod runner {
         Quoted, Withholder, is_secret, login, withheld, withheld_by, withheld_text,
         without_credentials, without_query,
     };
-    use lunarlight_secret::{REDACTED, Secret, redaction, without_secrets};
+    use lunarlight_secret::{Bound, REDACTED, Secret, redaction, without_secrets};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -174,7 +196,89 @@ mod runner {
         json!({ "ok": { "expired": secret.expired_at(at) } })
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Listed {
+        hosts: Vec<String>,
+    }
+
+    fn bound_read(input: Json) -> Json {
+        let input: Listed = serde_json::from_value(input).unwrap();
+        match Bound::new(&input.hosts) {
+            Ok(bound) => {
+                let hosts: Vec<String> = bound.hosts().map(ToString::to_string).collect();
+                json!({ "ok": hosts })
+            }
+            Err(refused) => json!({
+                "error": refused.kind(),
+                "place": refused.place(),
+                "reason": refused.reason().name(),
+                "at": refused.at(),
+            }),
+        }
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Binding {
+        hosts: Vec<String>,
+        plain: bool,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Sent {
+        bound: Vec<Binding>,
+        name: Option<String>,
+        value: String,
+        host: Option<String>,
+        secure: bool,
+    }
+
+    fn bound_sent(input: Json) -> Json {
+        let input: Sent = serde_json::from_value(input).unwrap();
+        let mut secret: Secret<String> =
+            Secret::named_if(input.name.as_deref(), input.value.clone());
+        for binding in &input.bound {
+            let bound = Bound::new(&binding.hosts).unwrap();
+            secret = secret.bound_to(if binding.plain {
+                bound.over_plain()
+            } else {
+                bound
+            });
+        }
+        let refused = secret.misdirected(input.host.as_deref(), input.secure);
+        let shown = [
+            format!(
+                "{secret} {secret:?} {:?} {:?}",
+                secret.bound(),
+                secret.carried()
+            ),
+            serde_json::to_string(&secret).unwrap(),
+            refused
+                .as_ref()
+                .map(|refused| format!("{refused} {refused:?} {refused:#?}"))
+                .unwrap_or_default(),
+        ];
+        let refused = refused.map(|refused| {
+            json!({
+                "kind": refused.kind(),
+                "secret": refused.secret(),
+                "host": refused.host(),
+            })
+        });
+        let printed = shown.iter().any(|shown| shown.contains(&input.value));
+        json!({ "ok": { "refused": refused, "printed": printed } })
+    }
+
     fn answer_case(case: &str, input: Json) -> Json {
+        if let Some(case) = case.strip_prefix("bound/") {
+            return match case.split('/').next() {
+                Some("read") => bound_read(input),
+                Some("sent") => bound_sent(input),
+                _ => panic!("bound/{case}: no such kind of case"),
+            };
+        }
         match case.split('/').next() {
             Some("setting") => setting(input),
             Some("withheld") => lines(input),

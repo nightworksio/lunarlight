@@ -13,7 +13,7 @@ use serde::Serialize;
 
 use crate::testing::{a_credential, now};
 use crate::withheld::Withholder;
-use crate::{EnvSecrets, Secret, SecretError, SecretText, Secrets, Segment};
+use crate::{Bound, EnvSecrets, Host, Secret, SecretError, SecretText, Secrets, Segment};
 
 fn debugged(value: &impl Debug) -> Vec<String> {
     vec![format!("{value:?}"), format!("{value:#?}")]
@@ -40,6 +40,45 @@ struct Derived {
     text: SecretText,
     several: Vec<Secret<String>>,
     maybe: Option<SecretText>,
+}
+
+/// Every showing of the types a secret is bound to hosts with: a secret
+/// named `TOKEN` that holds `value` and is bound to a host, why it is not
+/// sent to another, and a list of hosts whose entry is the value itself,
+/// as a URL with a login written where a host belongs would be.
+fn bound_showings(value: &str) -> Vec<(&'static str, Vec<String>)> {
+    let bound = Secret::<String>::named("TOKEN", value)
+        .only_to(["api.example"])
+        .unwrap();
+    let hosts = bound.bound().unwrap().clone();
+    let host = Host::read("api.example").unwrap();
+    let carried = bound.carried().unwrap();
+    let misdirected = bound.misdirected(Some("evil.example"), true).unwrap();
+    let unbindable = Bound::new([format!("https://user:{value}@api.example")]).unwrap_err();
+
+    vec![
+        (
+            "a bound Secret<String>",
+            [debugged(&bound), displayed(&bound), serialised(&bound)].concat(),
+        ),
+        ("Bound", debugged(&hosts)),
+        ("Host", [debugged(&host), displayed(&host)].concat()),
+        ("Carried", debugged(&carried)),
+        (
+            "Misdirected",
+            [debugged(&misdirected), displayed(&misdirected)].concat(),
+        ),
+        (
+            "BoundError",
+            [
+                debugged(&unbindable),
+                displayed(&unbindable),
+                debugged(&unbindable.reason()),
+                displayed(&unbindable.reason()),
+            ]
+            .concat(),
+        ),
+    ]
 }
 
 /// Every showing of every type of the crate, each holding `value`, with the
@@ -73,7 +112,8 @@ fn every_showing(value: &str) -> Vec<(&'static str, Vec<String>)> {
     };
     let withholder = Withholder::default();
 
-    vec![
+    let mut showings = bound_showings(value);
+    showings.extend([
         (
             "Secret<String>",
             [
@@ -134,7 +174,8 @@ fn every_showing(value: &str) -> Vec<(&'static str, Vec<String>)> {
             "a type deriving over them",
             [debugged(&derived), serialised(&derived)].concat(),
         ),
-    ]
+    ]);
+    showings
 }
 
 /// The spellings a value could be printed in: itself, and its bytes as a
@@ -155,7 +196,7 @@ fn spellings(value: &str) -> Vec<String> {
 fn no_debug_display_or_serialize_of_any_type_here_prints_a_value() {
     let value = a_credential();
     let showings = every_showing(&value);
-    assert_eq!(showings.len(), 8, "a type of the crate is not shown here");
+    assert_eq!(showings.len(), 14, "a type of the crate is not shown here");
     for (kind, shown) in showings {
         assert!(!shown.is_empty(), "{kind} is shown no way at all");
         for showing in shown {

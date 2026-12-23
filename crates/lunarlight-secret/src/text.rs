@@ -7,6 +7,7 @@ use std::fmt;
 use serde::{Serialize, Serializer};
 use zeroize::Zeroizing;
 
+use crate::bound::{Bound, Carried};
 use crate::secret::Secret;
 
 /// One piece of a [`SecretText`]: plain, or a secret.
@@ -73,6 +74,10 @@ impl SecretText {
     /// The text is zeroed when it is dropped, as each secret in it is. It is
     /// built in a buffer of its whole length, so no shorter copy of it is
     /// left behind by a buffer that grew.
+    ///
+    /// What it answers is plain text, held to no host: a bound secret in
+    /// the text has left its binding where the text is exposed by hand, as
+    /// [`Secret::expose`] says.
     #[must_use]
     pub fn expose(&self) -> Zeroizing<String> {
         let pieces = || {
@@ -130,6 +135,28 @@ impl SecretText {
             Segment::Secret(secret) => Some(secret),
             Segment::Plain(_) => None,
         })
+    }
+
+    /// The bound secrets of the text, each by its name and its hosts
+    /// alone, in their order: what a request keeps of a text it writes out
+    /// as bytes, so that the bytes are held to where their secrets may go.
+    pub fn carried(&self) -> impl Iterator<Item = Carried> + '_ {
+        self.secrets().filter_map(Secret::carried)
+    }
+
+    /// Where the whole text may be sent: what every bound secret in it
+    /// lets through, [narrowed](Bound::narrowed) to what all of them do.
+    /// Nothing where none of its secrets is bound, and the text may go
+    /// anywhere.
+    ///
+    /// It is the binding of a secret made from the whole text, such as a
+    /// URL spelled again and held as one secret.
+    #[must_use]
+    pub fn bound(&self) -> Option<Bound> {
+        self.secrets()
+            .filter_map(Secret::bound)
+            .cloned()
+            .reduce(|held, next| held.narrowed(&next))
     }
 
     /// Whether any piece of the text is a secret, whatever its value.

@@ -1711,6 +1711,8 @@ name = "lunarlight-secret"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-idna",
+ "lunarlight-ip",
  "lunarlight-port",
  "serde",
  "zeroize",
