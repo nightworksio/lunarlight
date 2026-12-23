@@ -53,6 +53,13 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
   writes doc comments and comments in each language's form, which nothing in
   their text can end early: `*/` in a block, `?>` in a PHP comment, a line
   separator, or a coding declaration in Python's first two lines.
+- `inert` writes a text from anywhere for a writer's `doc`, so that Markdown,
+  a tag or a test runner reads its characters and nothing else: a line
+  loses the spaces around it, ``\ ` * _ [ ] | ~ @`` are written after a
+  backslash, `&`, `<` and `>` as entities, and so is a mark that starts a
+  line as a heading, a list or a directive would, or an address as a link.
+- `span` writes a text as Markdown's inline code, which its own backticks
+  cannot end. It escapes nothing, so it is for a reader of Markdown.
 - `Generator` writes the types of a client from a schema's `Model`, a file
   for each type, in the order of their paths: serde's structs and enums in
   Rust, interfaces in TypeScript, final readonly classes with phpstan's types

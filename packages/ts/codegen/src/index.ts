@@ -13,12 +13,16 @@
  *   where the language leaves a choice.
  * - {@link Writer}: lines indented by an {@link Indent}, with doc comments and comments in the form
  *   of each language, which nothing in their text can end early.
+ * - {@link inert} and {@link span}: a text from anywhere written for a doc comment so that it
+ *   stays plain text to whatever reads one, with no block rustdoc or `doctest` runs, no tag, no
+ *   link and no HTML; and one written as inline code that its own backticks cannot end.
  * - {@link Generator}: the types of a client, written from the model of a JSON Schema with the
  *   pieces above, a {@link File} for each type, a field that may be left out told apart from one
  *   that may be null in each language, and no file kept that the language's grammar does not read.
  */
 
 export { CASINGS, type Casing, cased, words } from './casing.ts';
+export { inert, span } from './doc.ts';
 export { HalfCharacter, type Language, LANGUAGES } from './escape.ts';
 export {
     Collided,

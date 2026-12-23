@@ -6,7 +6,7 @@ import { cases } from './cases.ts';
 
 test('every vector is answered', async () => {
     const all = cases();
-    expect(all.length).toBeGreaterThanOrEqual(286);
+    expect(all.length).toBeGreaterThanOrEqual(470);
     expect(await failures(all, answer)).toEqual([]);
 });
 
@@ -32,6 +32,13 @@ test('an input this runner does not know is refused', () => {
     ).toThrow('a step is one call');
     expect(() => answer({ kind: 'writer', language: 'rust', steps: [{ print: 'a' }] })).toThrow(
         'no step print',
+    );
+    expect(() => answer({ kind: 'doc', language: 'rust' })).toThrow('a doc is of inert or of span');
+    expect(() => answer({ kind: 'doc', language: 'rust', inert: 'a', span: 'a' })).toThrow(
+        'a doc is of inert or of span',
+    );
+    expect(() => answer({ kind: 'doc', language: 'rust', code: 'a' })).toThrow(
+        'does not know how to answer code',
     );
     const scope = { kind: 'scope', language: 'rust', place: 'type' };
     expect(() => answer({ ...scope, steps: [{ numbered: {}, reported: {} }] })).toThrow(

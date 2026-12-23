@@ -7,7 +7,7 @@ import { describe, expect, test } from 'vitest';
 import type { Fields } from '../../tools/vectors.ts';
 import { kinds } from '../src/generate/open.ts';
 import { type Body, type Item, keyed, Members, Plan, type Planned } from '../src/generate/plan.ts';
-import { prose, warned } from '../src/generate/rust.ts';
+import { warned } from '../src/generate/rust.ts';
 import { typescriptFiles } from '../src/generate/typescript.ts';
 import {
     Collided,
@@ -413,7 +413,7 @@ test('typescript writes what is left out and what is null', () => {
     expect(pet).toContain('  score?: 1 | 2.5 | "x" | true | null;\n');
     expect(pet).toContain('  labels?: { [key: string]: string };\n');
     expect(pet).not.toContain('import type { Pet }');
-    expect(pet).toContain('It says *\\/ and');
+    expect(pet).toContain('It says \\*\\/ and """ and ?&gt;.');
     expect(find(typescript, 'toy-stick.ts')).toContain('  [key: string]: number | "stick";\n');
 });
 
@@ -468,19 +468,34 @@ test('a type named from a digit is named as a type', () => {
     expect(find(files('python', schema), 'type2fa.py')).toContain('type Type2fa = str\n');
 });
 
-test('rust writes an example in a description as text that is never run', () => {
-    const description =
-        'A pet.\n\n```\n{"name": 1}\n```\n\n    let x = 1;\n\nDone.\n\n```json\n{}\n```\n\n' +
-        '~~~ rust,ignore\nx\n~~~';
-    const schema = JSON.stringify({ $defs: { Pet: { type: 'string', description } } });
-    expect(find(files('rust', schema), 'pet.rs')).toContain(
-        '/// A pet.\n///\n/// ```text\n/// {"name": 1}\n/// ```\n///\n/// ```text\n' +
-            '/// let x = 1;\n/// ```\n///\n/// Done.\n///\n/// ```json\n/// {}\n/// ```\n///\n' +
-            '/// ~~~text\n/// x\n/// ~~~\n',
+test('a description is plain text in every language', () => {
+    const schema = JSON.stringify({
+        $defs: {
+            Pet: {
+                type: 'object',
+                required: ['name'],
+                description: 'A pet.\n\n```\nexit(1);\n```\n\n    exit(2);\n@var int\n>>> exit(3)',
+                properties: {
+                    name: { type: 'string', description: 'See [`exit`] & <b>{@link a}</b>' },
+                },
+            },
+        },
+    });
+    const field = 'See \\[\\`exit\\`\\] &amp; &lt;b&gt;{\\@link a}&lt;/b&gt;';
+    const rust = find(files('rust', schema), 'pet.rs');
+    expect(rust).toContain(
+        '/// A pet.\n///\n/// \\`\\`\\`\n/// exit(1);\n/// \\`\\`\\`\n///\n/// exit(2);\n' +
+            '/// \\@var int\n/// &gt;&gt;&gt; exit(3)\n',
     );
-    expect(prose('    a\n\n    b')).toBe('```text\na\n\nb\n```');
-    expect(prose('a\n    b')).toBe('a\n    b');
-    expect(prose('````\n```\n````')).toBe('````text\n```\n````');
+    expect(rust).toContain(`    /// ${field}\n`);
+    const typescript = find(files('typescript', schema), 'pet.ts');
+    expect(typescript).toContain(' * \\@var int\n * &gt;&gt;&gt; exit(3)\n */\n');
+    expect(typescript).toContain(`  /** ${field} */\n`);
+    const php = find(files('php', schema), 'Pet.php');
+    expect(php).toContain(' * \\@var int\n * &gt;&gt;&gt; exit(3)\n */\n');
+    const python = find(files('python', schema), 'pet.py');
+    expect(python).toContain('    \\\\@var int\n    &gt;&gt;&gt; exit(3)\n');
+    expect(python).toContain(`    """${field.replaceAll('\\', '\\\\')}"""\n`);
 });
 
 test('typescript writes an alias that names itself bare as unknown', () => {
@@ -646,15 +661,6 @@ test('a list of what may be null, and members beside fields of any value, are wr
     );
     expect(find(files('typescript', schema), 'root.ts')).toContain(
         '  tags: (string | null)[];\n  a?: unknown;\n  [key: string]: unknown;\n',
-    );
-});
-
-test('rust reads a tab as an indented block, and a fence of a backtick after its marks as prose', () => {
-    const description = 'Example:\n\n\tlet x = 1;\n\n```a`b\nnot a fence';
-    const schema = JSON.stringify({ $defs: { Pet: { type: 'string', description } } });
-    expect(find(files('rust', schema), 'pet.rs')).toContain(
-        '/// Example:\n///\n/// ```text\n/// let x = 1;\n/// ```\n///\n/// ```a`b\n' +
-            '/// not a fence\npub type Pet',
     );
 });
 

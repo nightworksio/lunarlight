@@ -12,6 +12,7 @@ import {
     Collided,
     Generator,
     identifier,
+    inert,
     isReserved,
     type Language,
     LANGUAGES,
@@ -22,6 +23,7 @@ import {
     type Quote,
     reserved,
     Scope,
+    span,
     Unnamed,
     unreserved,
     words,
@@ -77,6 +79,14 @@ export function answer(input: Fields): unknown {
                 ascii: ascii === true,
             };
             return { literal: literal(language(spoken), text(said), style) };
+        }
+        case 'doc': {
+            const asked = fields(rest, ['language', 'inert', 'span']);
+            return documented(
+                language(asked['language']),
+                optional(asked['inert']),
+                optional(asked['span']),
+            );
         }
         case 'scope':
             return {
@@ -174,6 +184,22 @@ function quote(value: string): Quote {
 
 function fail(message: string): never {
     throw new TypeError(message);
+}
+
+/**
+ * `plain` as `inert` writes it or `code` as `span` does, whichever is asked for, and the doc
+ * comment the writer of `spoken` makes of that.
+ */
+function documented(
+    spoken: Language,
+    plain: string | undefined,
+    code: string | undefined,
+): unknown {
+    if ((plain === undefined) === (code === undefined)) {
+        return fail('a doc is of inert or of span');
+    }
+    const said = plain === undefined ? span(text(code)) : inert(plain);
+    return { text: said, doc: new Writer(spoken).doc(said).text };
 }
 
 /** What a scope answers each of the steps of `input`: the name it takes, or why it takes none. */

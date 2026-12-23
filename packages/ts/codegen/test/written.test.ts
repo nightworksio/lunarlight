@@ -3,8 +3,8 @@
 import { Schema } from '@nightworksio/lunarlight-schema';
 import { expect, test } from 'vitest';
 
-import { prose } from '../src/generate/rust.ts';
-import { Generator, type Language } from '../src/index.ts';
+import { Generator, inert, type Language } from '../src/index.ts';
+import { described, documented, HOSTILE, INFOS } from './hostile.ts';
 
 /**
  * The texts `language` writes of `schema`, each by its path, without the header of each. A name taken
@@ -334,36 +334,83 @@ test('Rust boxes what holds itself through an option, an alias, a null and a tup
     expect(files['t5.rs']).toBe('pub type T5 = (::std::boxed::Box<super::S5>,);\n');
 });
 
-test('rustdoc reads no fence of a description as Rust, and no other line as a fence', () => {
-    expect(prose('a\r\nb\rc')).toBe('a\nb\nc');
-    for (const info of [
+/**
+ * `description` as a generator asked for nothing writes it in Rust, which is the text `inert` makes
+ * of it. No line of it opens a block of code in Markdown: none is indented, none holds the marks
+ * of a fence, and none starts the quote or the item of a list that either could stand in.
+ */
+function plain(description: string): string[] {
+    const generator = new Generator('rust');
+    const lines = documented(generator.files(Schema.read(described(description)).model()));
+    expect(lines.join('\n'), description).toBe(inert(description));
+    for (const line of lines) {
+        expect(line).not.toMatch(/^[ \t`~>+*-]/u);
+        expect(line).not.toMatch(/```|~~~/u);
+        expect(line).not.toMatch(/^\d+[.)]/u);
+    }
+    return lines;
+}
+
+test('no block of code of a description is one as plain text', () => {
+    for (const description of HOSTILE) {
+        expect(plain(description), description).not.toEqual([]);
+    }
+});
+
+test('a fence of a description is no block of code as plain text', () => {
+    for (const info of INFOS) {
+        const description =
+            `A pet.\n\n\`\`\`${info}\nx\n\`\`\`\n\n   \`\`\`${info}\ny\n   \`\`\`\n\n` +
+            `~~~${info}\nz\n~~~`;
+        const label = info.replaceAll('_', String.raw`\_`);
+        const ticks = String.raw`\`\`\`` + label;
+        const tildes = String.raw`\~\~\~` + label;
+        expect(plain(description), info).toEqual([
+            'A pet.',
+            '',
+            ticks,
+            'x',
+            '\\`\\`\\`',
+            '',
+            ticks,
+            'y',
+            '\\`\\`\\`',
+            '',
+            tildes,
+            'z',
+            '\\~\\~\\~',
+        ]);
+    }
+});
+
+test('an indented block of a description is no block of code as plain text', () => {
+    expect(plain('A pet.\n\n    exit(1);\n\n\texit(2);\n\n        exit(3);\n \t exit(4);')).toEqual(
+        ['A pet.', '', 'exit(1);', '', 'exit(2);', '', 'exit(3);', 'exit(4);'],
+    );
+    // A fence that is indented as a block of code is neither.
+    expect(plain('a\n\n    ```\n    x\n    ```')).toEqual(['a', '', '\\`\\`\\`', 'x', '\\`\\`\\`']);
+    // What starts a quote or an item of a list, which a block could stand in, starts neither.
+    expect(plain('> ```\n- ```\n+ ```\n* ```\n1. ```\n2) ```')).toEqual([
+        '&gt; \\`\\`\\`',
+        '\\- \\`\\`\\`',
+        '\\+ \\`\\`\\`',
+        '\\* \\`\\`\\`',
+        '1\\. \\`\\`\\`',
+        '2\\) \\`\\`\\`',
+    ]);
+});
+
+test('each end of a line of a description ends a line of plain text', () => {
+    expect(plain('a\r\n```\rx\r\n```\r\n\r\n    y\r\tz')).toEqual([
+        'a',
+        '\\`\\`\\`',
+        'x',
+        '\\`\\`\\`',
         '',
-        'rust',
-        'should_panic',
-        'no_run',
-        'ignore',
-        'test_harness',
-        'compile_fail',
-        'standalone_crate',
-        'edition2021',
-        'ignore-wasm32',
-        'json,rust',
-    ]) {
-        expect(prose(`\`\`\`${info}\nx\n\`\`\``), info).toBe('```text\nx\n```');
-    }
-    for (const info of ['json', 'json rust-like', 'xedition', 'xignore-']) {
-        expect(prose(`\`\`\`${info}\nx\n\`\`\``), info).toBe(`\`\`\`${info}\nx\n\`\`\``);
-    }
-    expect(prose('   ```\nx\n   ```')).toBe('   ```text\nx\n   ```');
-    expect(prose('   ```\nx\n   ```\n```\ny\n```')).toBe('   ```text\nx\n   ```\n```text\ny\n```');
-    expect(prose('  ```\nx\n  ```\ny')).toBe('  ```text\nx\n  ```\ny');
-    expect(prose('a\n    ```\nb')).toBe('a\n    ```\nb');
-    expect(prose('``\nb')).toBe('``\nb');
-    expect(prose('```a`\n```\nx\n```')).toBe('```a`\n```text\nx\n```');
-    expect(prose('~~~a`\n```\n~~~')).toBe('~~~a`\n```\n~~~');
-    expect(prose('```\nx\n`` `\ny\n```')).toBe('```text\nx\n`` `\ny\n```');
-    expect(prose('```\nx\n    ```\ny\n```')).toBe('```text\nx\n    ```\ny\n```');
-    expect(prose('```\nx\n```\n    y')).toBe('```text\nx\n```\n    y');
+        'y',
+        'z',
+    ]);
+    expect(plain('a\r\nb\rc')).toEqual(['a', 'b', 'c']);
 });
 
 test('a type in place in a typed rest or a map is named by its value', () => {

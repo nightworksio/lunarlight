@@ -34,6 +34,7 @@ import { lower } from '@nightworksio/lunarlight-bytes';
 import type { Constant, Model, Shape, Struct, Type } from '@nightworksio/lunarlight-schema';
 
 import { type Casing, cased } from '../casing.ts';
+import { inert } from '../doc.ts';
 import type { Language } from '../escape.ts';
 import { type Place, spelled } from '../reserved.ts';
 import { Roll } from '../scope.ts';
@@ -166,7 +167,7 @@ export class Plan {
             .definitions()
             .map(
                 (definition) =>
-                    [definition, planner.named(definition.name, definition.doc)] as const,
+                    [definition, planner.named(definition.name, said(definition.doc))] as const,
             );
         // A document of `$defs` alone says nothing of its own value, and is its named types.
         const entry = model.entry();
@@ -427,7 +428,7 @@ class Planner {
                 const called = new Members(this.language, 'type');
                 const variants: Choice[] = [];
                 for (const variant of shape.variants) {
-                    const taken = this.take(`${name} ${variant.value}`, variant.doc);
+                    const taken = this.take(`${name} ${variant.value}`, said(variant.doc));
                     // The field the tag is is named first, so that a field is named alike in
                     // every language, Rust's enum holding the tag all the same.
                     const members = this.members();
@@ -489,7 +490,7 @@ class Planner {
                 name,
                 type: this.planned(field.type, `${base} ${field.name}`),
                 required: field.required,
-                doc: field.doc,
+                doc: said(field.doc),
             };
         });
         return { fields: written, rest: this.remaining(fields, members, base) };
@@ -681,6 +682,11 @@ export interface Name {
     readonly name: string;
     /** The name that was wanted and the text that has it, where it was taken. */
     readonly wanted: readonly [string, string] | undefined;
+}
+
+/** A description as a doc comment holds it: plain text to whatever reads one. */
+function said(doc: string | undefined): string | undefined {
+    return doc === undefined ? undefined : inert(doc);
 }
 
 /** The place a field's name stands in. */
