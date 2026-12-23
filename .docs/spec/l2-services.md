@@ -8,6 +8,11 @@ whose work is another service's requests and answers; the others are in
 
 ## L2 `lunarlight-aws` (+ `lunarlight-aws-lambda`) (Rust only)
 
+- A key bound to hosts signs for those hosts alone: `Signer::sign` and
+  `presign` refuse a request to another as `Error::Misdirected`, and
+  `Signer::misdirected` names the secret and the host. The signature is
+  bound to nothing, the id and the session token travel bound as they
+  were, and a presigned URL is free to hand on.
 - AWS Signature Version 4 over any `lunarlight_http::Request`, so a crate
   that reaches an AWS service through any `Http` needs no SDK. A `Signer`
   signs for one service in one region, under the `Rules` that service
@@ -119,6 +124,9 @@ whose work is another service's requests and answers; the others are in
 
 ## L2 `lunarlight-oauth` (Rust + TS)
 
+- A client secret, a refresh token or an assertion bound to hosts holds
+  the request it is written into to them, in Basic and in the body
+  alike.
 - OAuth 2.0 token requests as `http::Request` values, and their answers
   read: client credentials, a refresh token, a JWT presented as the grant
   (RFC 7523), a token `Exchange` (RFC 8693), the authorization code
@@ -203,6 +211,10 @@ whose work is another service's requests and answers; the others are in
 
 ## L2 `lunarlight-oci` (Rust only)
 
+- A password bound to hosts is sent to those alone, and a token issued
+  for it is bound as it is. A token service on another host than the
+  registry is asked with the password, so its host is one the password
+  is bound to.
 - The OCI Distribution API as requests and answers. A `Flow` asks for
   each request it needs sent and reads each answer, so it runs over any
   `Http` (`run`), in any runtime and against a recording.
@@ -283,6 +295,10 @@ whose work is another service's requests and answers; the others are in
 
 ## L2 `lunarlight-mail` (Rust + TS)
 
+- A credential bound to hosts signs in to those alone: `deliver`
+  refuses before it dials, and the error's connection keeps the
+  `Misdirected`. A connection that stays plain is one only a binding
+  that takes plain takes.
 - A message written as RFC 5322 writes one: its date, sender, recipients
   and `Reply-To` as `Mailbox`es read from what a person types, a subject
   and names as RFC 2047 encoded-words where they are not plain ASCII,
@@ -425,6 +441,9 @@ whose work is another service's requests and answers; the others are in
 
 ## L2 `lunarlight-forge` (Rust + TS)
 
+- A hook's secret and the value of an Actions secret or a masked
+  variable hold the request whose sealed body they are written into to
+  the hosts they are bound to.
 - GitHub's, GitLab's and Forgejo's REST APIs as requests and answers, for
   the issues, pull requests, commits, releases, tags, milestones,
   deployments, CI variables and security alerts of a repository, and the
