@@ -728,3 +728,80 @@ fn a_delivery_can_be_handed_to_another_thread() {
         &timer,
     )));
 }
+
+/// A dialogue that signs in with a password bound to `hosts`.
+fn bound_to(hosts: &[&str], opening: Opening) -> Dialogue {
+    let password: Secret<String> = Secret::named("PASSWORD", "secret".to_owned());
+    let auth = Auth::plain("sender", password.only_to(hosts).unwrap()).unwrap();
+    sending(opening).signing_in(auth)
+}
+
+/// The kind of the refusal a delivery ended with for a bound credential,
+/// and the secret and the host it names.
+fn misdirected(outcome: Result<Reply, Error>) -> Option<(String, Option<String>, Option<String>)> {
+    let error = outcome.unwrap_err();
+    let refused = error.connection()?.misdirected()?;
+    Some((
+        refused.kind().to_owned(),
+        refused.secret().map(str::to_owned),
+        refused.host().map(str::to_owned),
+    ))
+}
+
+/// Nothing is dialed: the dialer here opens nothing, and is not asked.
+#[test]
+fn a_bound_credential_signs_in_to_no_other_host() {
+    for opening in [Opening::Tls, Opening::StartTls] {
+        let dialer = ScriptedDialer::default();
+        let dialogue = bound_to(&["mail.example.org"], opening);
+        let (outcome, took) = delivered(&dialer, 465, dialogue, Waits::default());
+        assert_eq!(took, Duration::ZERO);
+        assert!(dialer.transcript().is_empty(), "{dialer:?}");
+        let error = outcome.clone().unwrap_err();
+        assert_eq!(error.unanswered(), Some(UnansweredKind::Refused));
+        assert_eq!(
+            misdirected(outcome),
+            Some((
+                "unlisted".to_owned(),
+                Some("PASSWORD".to_owned()),
+                Some(HOST.to_owned())
+            ))
+        );
+    }
+}
+
+/// A connection that stays plain is no place for a credential bound to
+/// TLS, though the dialogue allows cleartext; one whose binding takes a
+/// plain connection is dialed.
+#[test]
+fn a_bound_credential_is_not_written_to_a_plain_connection() {
+    let dialer = ScriptedDialer::default();
+    let dialogue = bound_to(&[HOST], Opening::Plain).cleartext_allowed();
+    let (outcome, _) = delivered(&dialer, 25, dialogue, Waits::default());
+    let refused = misdirected(outcome).unwrap();
+    assert_eq!(refused.0, "plain");
+
+    let password: Secret<String> = Secret::named("PASSWORD", "secret".to_owned());
+    let taking = lunarlight_secret::Bound::new([HOST]).unwrap().over_plain();
+    let auth = Auth::plain("sender", password.bound_to(taking)).unwrap();
+    let dialogue = sending(Opening::Plain).signing_in(auth).cleartext_allowed();
+    let (outcome, _) = delivered(&dialer, 25, dialogue, Waits::default());
+    assert_eq!(misdirected(outcome), None);
+}
+
+/// To its own host the dial is made, by TLS or turned to it: the dialer
+/// here opens nothing, so what ends the delivery is the dialer's word.
+#[test]
+fn a_bound_credential_signs_in_to_its_host() {
+    for opening in [Opening::Tls, Opening::StartTls] {
+        let dialer = ScriptedDialer::default();
+        let dialogue = bound_to(&[HOST, "mail.example.org"], opening);
+        let (outcome, _) = delivered(&dialer, 465, dialogue, Waits::default());
+        assert_eq!(dialer.transcript().len(), 1, "{dialer:?}");
+        assert_eq!(misdirected(outcome), None);
+    }
+    // And a credential bound to nothing goes where it is sent.
+    let dialer = ScriptedDialer::default();
+    let (outcome, _) = delivered(&dialer, 465, signing_in(Opening::Tls), Waits::default());
+    assert_eq!(misdirected(outcome), None);
+}

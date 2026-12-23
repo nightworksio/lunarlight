@@ -2,7 +2,7 @@
 //! reads the bytes received, and asks for TLS where it needs it, so any
 //! stream on any runtime carries it.
 
-use lunarlight_secret::SecretText;
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::address::is_host_name;
 use crate::auth::{Auth, Mechanism};
@@ -261,6 +261,11 @@ impl Dialogue {
     /// How the connection it is carried over opens.
     pub(crate) const fn opening(&self) -> Opening {
         self.opening
+    }
+
+    /// The credential it signs in with, where it signs in.
+    pub(crate) fn credential(&self) -> Option<&Secret<String>> {
+        self.auth.as_ref().map(Auth::credential)
     }
 
     /// Whether it may send its credential over a connection that is not

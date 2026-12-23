@@ -181,6 +181,13 @@ impl Default for Waits {
 /// the dialogue refuses to, and the connection is held to the same rule
 /// besides, so a server that strips STARTTLS from its offer is told nothing.
 ///
+/// A credential bound to hosts signs in to those hosts alone: where the
+/// host is not one of them, or the connection opens plain and stays so and
+/// the binding takes no plain one, nothing is dialed. Every line written
+/// after that goes to the host that was dialed, so the credential's lines
+/// are held to it by this one check, `lunarlight_secret`'s judgement asked
+/// of the dial.
+///
 /// Every wait runs from when the client spoke, and covers what it wrote
 /// and the whole of the reply, however many reads that takes; the
 /// greeting's runs from the dial. Each part of the message written is
@@ -198,7 +205,10 @@ impl Default for Waits {
 /// not be made, broke off, was closed before a reply, or the server said
 /// nothing within a wait, with [`Error::unanswered`] saying which. Where
 /// that came after the whole message was written,
-/// [`Error::perhaps_delivered`] says so.
+/// [`Error::perhaps_delivered`] says so. Where the credential is bound to
+/// hosts and may not go to this one, it is refused before anything is
+/// dialed, and the error's [`connection`](Error::connection) holds the
+/// refusal that names the secret and the host.
 pub async fn deliver<D, C, T>(
     dialer: &D,
     host: &str,
@@ -216,6 +226,14 @@ where
     let mut dialogue = dialogue;
     let dial = dial(host, port, &dialogue)?;
     let place = dial.place();
+    // A connection that opens in TLS, or is turned to it before the
+    // dialogue signs in, is secured by the time the credential is written.
+    let secured = dialogue.opening() != Opening::Plain;
+    let credential = dialogue.credential();
+    if let Some(refused) = credential.and_then(|held| dial.misdirected(held, secured)) {
+        let refused = HttpError::misdirecting(&place, refused);
+        return Err(Error::unanswered_at(None, refused, false));
+    }
     let time = Time { clock, timer };
     let greeting = time.wait(waits.greeting);
     let stream = match time.within(greeting.until, dialer.dial(dial.clone())).await {

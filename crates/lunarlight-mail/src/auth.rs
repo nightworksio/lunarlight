@@ -105,6 +105,12 @@ impl Auth {
         &self.username
     }
 
+    /// The credential it signs in with: what a connection is held to the
+    /// hosts of, where it is bound to hosts.
+    pub(crate) const fn credential(&self) -> &Secret<String> {
+        &self.credential
+    }
+
     /// The `AUTH` line it starts with, its credential in an initial
     /// response where it sends one there (RFC 4954 §4).
     pub(crate) fn first(&self) -> SecretText {
