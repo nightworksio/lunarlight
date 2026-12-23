@@ -6,6 +6,7 @@ namespace Lunarlight\Native\Tests;
 
 use Closure;
 use Lunarlight\Http\Authorization;
+use Lunarlight\Http\Base;
 use Lunarlight\Http\Credential;
 use Lunarlight\Http\HttpError;
 use Lunarlight\Http\Method;
@@ -177,6 +178,26 @@ final class HttpBoundTest extends TestCase
             self::assertArrayNotHasKey('carries', $none->__debugInfo());
             self::assertSame(['method', 'url', 'headers', 'body'], array_keys($none->__debugInfo()));
         }
+    }
+
+    public function testAUrlWrittenFromABoundSecretIsShownByItsOriginAndStaysBound(): void
+    {
+        $hook = Secret::named('HOOK_URL', 'https://hooks.example/T/s3cr3t')->onlyTo(['hooks.example']);
+        $shown = Base::ledFrom($hook, $hook->expose());
+        self::assertSame('https://hooks.example[REDACTED:a URL the service led to]', $shown->redacted());
+        self::assertSame($hook->expose(), $shown->expose());
+        self::assertSame(['hooks.example'], $shown->bound()?->hosts);
+        self::assertSame('[REDACTED:HOOK]', Base::ledFrom($hook, 'no origin', 'HOOK')->redacted());
+        self::assertSame(['hooks.example'], Base::ledFrom($hook, 'no origin', 'HOOK')->bound()?->hosts);
+        $request = new Request(Method::Post, Base::ledFrom($hook, 'https://evil.example/T/s3cr3t'));
+        self::assertSame('evil.example', $request->misdirected()?->host);
+        self::assertNull(new Request(Method::Post, $shown)->misdirected());
+        $free = Secret::named('HOOK_URL', "\xFF");
+        self::assertNull(Base::ledFrom($free, 'https://hooks.example/T/s3cr3t')->bound());
+        self::assertSame(
+            Base::led('https://hooks.example/T/s3cr3t')->redacted(),
+            Base::ledFrom($free, 'https://hooks.example/T/s3cr3t')->redacted(),
+        );
     }
 
     public function testASecretBoundToNoHostsGoesAnywhere(): void

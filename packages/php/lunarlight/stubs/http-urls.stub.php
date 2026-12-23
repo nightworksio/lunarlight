@@ -493,6 +493,18 @@ namespace Lunarlight\Http {
         ): SecretText {
         }
 
+        /**
+         * A URL written from the secret `source`, shown by its origin as `led()` shows one, and
+         * bound to the hosts `source` is bound to.
+         */
+        public static function ledFrom(
+            Secret $source,
+            #[SensitiveParameter]
+            string $url,
+            string $name = 'a URL the service led to',
+        ): SecretText {
+        }
+
         /** Whether it is plain `http`. */
         public function isPlain(): bool
         {

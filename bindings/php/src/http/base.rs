@@ -12,7 +12,7 @@ use lunarlight_http::base;
 use super::refusal::Refusal as _;
 use super::refusal::kinds;
 use super::{AuthorityError, BaseError, held, maybe_text_from, secret_text, text_from};
-use crate::secret::SecretText;
+use crate::secret::{Secret, SecretText};
 use crate::thrown::made_by_factories;
 
 kinds!(
@@ -122,6 +122,18 @@ impl Base {
     #[php(sensitive(url), defaults(name = base::LED))]
     pub fn led(url: &str, name: &str) -> SecretText {
         secret_text(base::led(url, name))
+    }
+
+    /// A URL written from the secret `source`, shown by its origin as
+    /// `led()` shows one, and bound to the hosts `source` is bound to: a
+    /// webhook's address kept as one secret is shown by its origin and
+    /// still goes nowhere else.
+    #[php(sensitive(url), defaults(name = base::LED))]
+    pub fn led_from(source: &Secret, url: &str, name: &str) -> SecretText {
+        // The source is asked for its hosts alone, so what stands in for
+        // it holds its name and its binding and none of its value.
+        let bound: lunarlight_secret::Secret<String> = source.0.derived(String::new());
+        secret_text(base::led_from(&bound, url, name))
     }
 
     /// The URL, as it was written.
