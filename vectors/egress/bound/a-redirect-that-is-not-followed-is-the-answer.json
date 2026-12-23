@@ -1,0 +1,45 @@
+{
+  "component": "egress",
+  "case": "bound/a-redirect-that-is-not-followed-is-the-answer",
+  "input": {
+    "url": "https://api.out-there/blob",
+    "value": "not-a-real-key",
+    "name": "API_KEY",
+    "hosts": [
+      "api.out-there"
+    ],
+    "plain": false,
+    "in": "bearer",
+    "redirects": 0,
+    "moved": [
+      "https://cdn.out-there/signed"
+    ],
+    "names": {
+      "api.out-there": [
+        "192.88.99.10"
+      ],
+      "cdn.out-there": [
+        "2000::7"
+      ],
+      "evil.out-there": [
+        "2000::8"
+      ],
+      "xn--bcher-kva.out-there": [
+        "2000::9"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "url": "https://api.out-there/blob",
+          "carried": true
+        }
+      ],
+      "status": 302,
+      "refused": null,
+      "printed": false
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "component": "egress",
+  "case": "bound/redirected-off-its-hosts-at-the-second-hop",
+  "input": {
+    "url": "https://api.out-there/blob",
+    "value": "not-a-real-key",
+    "name": "API_KEY",
+    "hosts": [
+      "api.out-there"
+    ],
+    "plain": false,
+    "in": "bearer",
+    "redirects": 3,
+    "moved": [
+      "https://api.out-there/other",
+      "https://cdn.out-there/signed"
+    ],
+    "names": {
+      "api.out-there": [
+        "192.88.99.10"
+      ],
+      "cdn.out-there": [
+        "2000::7"
+      ],
+      "evil.out-there": [
+        "2000::8"
+      ],
+      "xn--bcher-kva.out-there": [
+        "2000::9"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "url": "https://api.out-there/blob",
+          "carried": true
+        },
+        {
+          "url": "https://api.out-there/other",
+          "carried": true
+        }
+      ],
+      "status": null,
+      "refused": {
+        "kind": "unlisted",
+        "secret": "API_KEY",
+        "host": "cdn.out-there"
+      },
+      "printed": false
+    }
+  }
+}
