@@ -321,11 +321,11 @@ impl Rust<'_> {
         derive_open(writer, item.open, &DERIVE, &DERIVE_OPEN);
         writer.line("#[serde(untagged)]");
         writer.open(&format!("pub enum {} {{", item.name));
-        let mut names = Members::new(Language::Rust, &[]);
+        let mut names = Members::new(Language::Rust, Place::Type, &[]);
         let mut variants = Vec::with_capacity(options.len());
         for option in options {
             let words = variant(option);
-            let taken = names.take_cased(&words, "value", Casing::Pascal, Place::Type);
+            let taken = names.take_cased(&words, "value", Casing::Pascal);
             let name = taken.name;
             if matches!(option, Planned::Null) {
                 writer.line(&format!("{name},"));
@@ -598,12 +598,12 @@ fn derive_open(writer: &mut Writer, open: bool, closed: &[&str], opened: &[&str]
 
 /// The name of the variant of any other value, free among `names`.
 fn unrecognised<'a>(names: impl Iterator<Item = &'a str>) -> String {
-    let mut taken = Members::new(Language::Rust, &[]);
+    let mut taken = Members::new(Language::Rust, Place::Type, &[]);
     for name in names {
-        taken.take_cased(name, "value", Casing::Pascal, Place::Type);
+        taken.take_cased(name, "value", Casing::Pascal);
     }
     taken
-        .take_cased("unrecognised", "value", Casing::Pascal, Place::Type)
+        .take_cased("unrecognised", "value", Casing::Pascal)
         .name
 }
 

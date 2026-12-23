@@ -2,7 +2,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Collided, Unkept, Unread};
+use crate::{Collided, Unkept, Unnamed, Unread};
 
 /// A file the grammar did not read is the generator's fault, never the
 /// schema's: nothing was written, and the schema is what reproduces it.
@@ -43,12 +43,26 @@ impl Explain for Unkept {
     }
 }
 
+/// A name a scope does not take is the texts' to mend: nothing was named
+/// for the source, and the detail says which and why.
+impl Explain for Unnamed {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A text cannot be given a name.",
+            "Nothing was named for it.",
+            "Change the text so that it gives a name of its own, or ask for names that are taken to be numbered.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use lunarlight_schema::Schema;
 
     use super::*;
-    use crate::{Generator, Language};
+    use crate::{Casing, Generator, Language, Place, Scope};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -95,5 +109,27 @@ mod tests {
             "Rename one of each two in the schema, or ask the generator to number them."
         );
         assert_eq!(problem.detail(), Some("`AB` names both `a-b` and `a_b`"));
+    }
+
+    #[test]
+    fn a_name_not_taken_says_which_text_and_how_to_mend_it() {
+        let mut scope = Scope::new(Language::Php, Place::Type);
+        let pascal = Casing::Pascal;
+        scope.reported("pet owner", pascal, "pet owner").unwrap();
+        let unnamed = scope
+            .reported("pet_owner", pascal, "pet_owner")
+            .unwrap_err();
+        let problem = unnamed.explain(UNWRITTEN);
+        assert_eq!(problem.code(), UNWRITTEN);
+        assert_eq!(problem.what(), "A text cannot be given a name.");
+        assert_eq!(problem.means(), "Nothing was named for it.");
+        assert_eq!(
+            problem.todo(),
+            "Change the text so that it gives a name of its own, or ask for names that are taken to be numbered."
+        );
+        assert_eq!(
+            problem.detail(),
+            Some("`PetOwner` names both `pet owner` and `pet_owner`")
+        );
     }
 }

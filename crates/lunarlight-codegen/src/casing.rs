@@ -165,8 +165,10 @@ impl Casing {
         cased
     }
 
-    /// What stands between the word `before` and the word `after`.
-    fn between(self, before: &str, after: &str) -> &'static str {
+    /// What stands between the word `before` and the word `after`. A
+    /// [`Scope`](crate::Scope) joins the number of a name that is taken by
+    /// it, as the word after the name's last.
+    pub(crate) fn between(self, before: &str, after: &str) -> &'static str {
         let digits = before.ends_with(|c: char| c.is_ascii_digit())
             && after.starts_with(|c: char| c.is_ascii_digit());
         match self {

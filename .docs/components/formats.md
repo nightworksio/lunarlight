@@ -238,6 +238,35 @@ let name = Language::Rust.identifier(field, Casing::Snake, Place::Member);
 assert_eq!(name.as_deref(), Some("r#type"));
 ```
 
+`Scope` keeps the names of one scope apart, for a generator that names
+things after a stranger's texts. It numbers a name that is taken, or
+cases a text and reports what is wrong with its name as a typed `Unnamed`:
+
+<!-- from: crates/lunarlight-codegen/src/scope.rs -->
+
+```rust
+let mut scope = Scope::new(Language::Rust, Place::Member);
+let first = scope.numbered("user_id", Casing::Snake, "user-id")?;
+let second = scope.numbered("user_id", Casing::Snake, "userId")?;
+assert_eq!((first.name(), second.name()), ("user_id", "user_id_2"));
+assert_eq!(second.first(), Some("user-id"));
+
+let refused = scope.reported("user id", Casing::Snake, "user id");
+assert_eq!(refused.unwrap_err().first(), Some("user-id"));
+let kept = scope.reported("Type", Casing::Snake, "Type");
+assert_eq!(kept.unwrap_err().kind(), "reserved");
+assert_eq!(scope.reported("a.b", Casing::Snake, "a.b")?.name(), "a_b");
+```
+
+A text that is reported and holds a letter, a number or a combining mark
+beyond ASCII is refused, with the first such character as `held`: a name
+would leave it out, and `café` is not `caf`. Punctuation and spaces
+beyond ASCII end a word as a full stop does.
+
+A name is ASCII, and a scope is flat and bounded: 1024 names of 255
+bytes, unless `bounded` says otherwise. Names that differ in case alone
+are one in PHP's types and functions, and in a scope made by `folded`.
+
 `Generator` writes a client's types from a `schema` model; Moth's
 [contracts](../moth/contracts.md) use it. See the
 [crate README](../../crates/lunarlight-codegen/README.md),

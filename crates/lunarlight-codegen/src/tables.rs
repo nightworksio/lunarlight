@@ -1,14 +1,16 @@
 //! The constants the twins in other languages hold themselves to, written
 //! into `tables.json` for their tests to read: the languages, casings and
 //! places by their names, in the order of those names, how a level of each
-//! language is indented where nothing else is asked for, and what a
-//! generator names and writes where it is asked for nothing.
+//! language is indented where nothing else is asked for, what a
+//! generator names and writes where it is asked for nothing, every word
+//! each language keeps from each place, and what a scope of names holds
+//! and where it folds case.
 
 use lunarlight_testkit::tables::Tables;
 use serde_json::{Map, Value, json};
 
 use crate::generate::{HEADER, NAMESPACE, ROOT};
-use crate::{Casing, Indent, Language, Place};
+use crate::{Casing, Indent, Language, Place, Scope};
 
 /// `indent` as the tables write it: a count of spaces, or `tab`.
 fn written(indent: Indent) -> Value {
@@ -24,6 +26,24 @@ fn the_tables_are_the_constants() {
         .into_iter()
         .map(|language| (language.name().to_owned(), written(language.indent())))
         .collect();
+    let reserved: Map<String, Value> = Language::ALL
+        .into_iter()
+        .map(|language| {
+            let places: Map<String, Value> = Place::ALL
+                .into_iter()
+                .map(|place| (place.name().to_owned(), json!(language.reserved(place))))
+                .collect();
+            (language.name().to_owned(), Value::Object(places))
+        })
+        .collect();
+    let mut folded = Vec::new();
+    for language in Language::ALL {
+        for place in Place::ALL {
+            if Scope::new(language, place).folds() {
+                folded.push(json!([language.name(), place.name()]));
+            }
+        }
+    }
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
             "LANGUAGES": Language::ALL.map(Language::name),
@@ -33,6 +53,12 @@ fn the_tables_are_the_constants() {
             "HEADER": HEADER,
             "ROOT": ROOT,
             "NAMESPACE": NAMESPACE,
+            "RESERVED": reserved,
+            "SCOPE": {
+                "NAMES": Scope::NAMES,
+                "LENGTH": Scope::LENGTH,
+                "FOLDED": folded,
+            },
         }))
         .unwrap();
 }
