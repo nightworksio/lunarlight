@@ -1,11 +1,6 @@
 // Generated from a JSON Schema. Edit the schema, not this file.
 
-#[derive(
-    ::std::fmt::Debug,
-    ::std::clone::Clone,
-    ::std::cmp::PartialEq,
-    ::serde::Serialize,
-)]
+#[derive(::std::fmt::Debug, ::std::clone::Clone, ::std::cmp::PartialEq, ::serde::Serialize)]
 #[non_exhaustive]
 #[serde(tag = "kind")]
 pub enum Shape {
@@ -18,6 +13,7 @@ pub enum Shape {
     Unrecognised(::serde_json::Value),
 }
 
+#[rustfmt::skip]
 impl<'de> ::serde::Deserialize<'de> for Shape {
     fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
     where
