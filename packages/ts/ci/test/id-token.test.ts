@@ -364,6 +364,14 @@ test('each secret of a request is shown by the name it was read from', () => {
     expect(said).not.toContain('an-invented-access-token');
 });
 
+test('an endpoint read from a bound secret holds its request to the secret’s hosts', () => {
+    const url = Secret.named('STORED_URL', 'https://token.example/idtoken');
+    const token = Secret.named('STORED_TOKEN', REQUEST_TOKEN);
+    const asking = Asking.github(url.onlyTo(['token.example']), token, { audience: 'a' });
+    expect(asking.request.url.bound()?.hosts().map(String)).toEqual(['token.example']);
+    expect(Asking.github(url, token).request.url.bound()).toBeUndefined();
+});
+
 test('github is asked with a URL and a token the caller holds', () => {
     const url = Secret.named('STORED_URL', 'https://token.example/idtoken');
     const token = Secret.named('STORED_TOKEN', REQUEST_TOKEN);
