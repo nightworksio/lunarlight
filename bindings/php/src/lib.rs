@@ -121,6 +121,7 @@ mod bridged;
     feature = "ip",
     feature = "locale",
     feature = "schedule",
+    feature = "secret",
     feature = "statement",
     feature = "units",
     feature = "webhook",
@@ -168,6 +169,7 @@ mod entries;
     feature = "ident",
     feature = "ip",
     feature = "schedule",
+    feature = "secret",
     feature = "units",
     feature = "yaml"
 ))]
@@ -274,6 +276,7 @@ mod statement;
     feature = "messageformat",
     feature = "redact",
     feature = "schedule",
+    feature = "secret",
     feature = "sse",
     feature = "statement",
     feature = "units",

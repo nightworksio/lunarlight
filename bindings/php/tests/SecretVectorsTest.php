@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use DateTimeImmutable;
+use Lunarlight\Secret\Bound;
+use Lunarlight\Secret\BoundError;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Secret\Withholder;
 use Lunarlight\Tests\Support\Input;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\VectorsTestCase;
 
 /**
@@ -23,6 +26,8 @@ final class SecretVectorsTest extends VectorsTestCase
     protected function answer(Input $input): array
     {
         return match (true) {
+            $input->has('hosts') => self::boundRead($input),
+            $input->has('bound') => ['ok' => self::boundSent($input)],
             $input->has('redaction') => ['ok' => Secret::redaction($input->maybe('redaction'))],
             $input->has('expires') => ['ok' => ['expired' => self::expired($input)]],
             $input->has('name') => ['ok' => ['secret' => Withholder::isSecret($input->text('name'))]],
@@ -32,6 +37,55 @@ final class SecretVectorsTest extends VectorsTestCase
             ],
             default => ['ok' => self::takenOut($input)],
         };
+    }
+
+    /**
+     * The hosts the input's `hosts` bind a secret to, each once in the form it is matched in, or
+     * the refusal of the first that is no host: where it stands, its fault and the byte it is at.
+     *
+     * @return array<string, mixed>
+     */
+    private static function boundRead(Input $input): array
+    {
+        try {
+            return ['ok' => new Bound($input->texts('hosts'))->hosts];
+        } catch (BoundError $refused) {
+            return [
+                'error' => $refused->kind(),
+                'place' => $refused->place,
+                'reason' => $refused->reason->value,
+                'at' => $refused->at,
+            ];
+        }
+    }
+
+    /**
+     * Why a secret of the input's `name` and `value`, bound in turn to each of its `bound`, may not
+     * be sent to its `host`, and whether any printing of the secret, of what it is bound to, of
+     * what a request keeps of it or of the refusal shows the value.
+     *
+     * @return array<string, mixed>
+     */
+    private static function boundSent(Input $input): array
+    {
+        $value = $input->text('value');
+        $secret = new Secret($value, $input->maybe('name'));
+        foreach ($input->objects('bound') as $binding) {
+            $bound = Bound::of($binding->texts('hosts'));
+            $secret = $secret->boundTo($binding->any('plain') === true ? $bound->overPlain() : $bound);
+        }
+        $refused = $secret->misdirected($input->maybe('host'), $input->any('secure') === true);
+        $shown = (string) $secret . (string) $refused;
+        foreach (array_filter([$secret, $secret->bound(), $secret->carried(), $refused]) as $held) {
+            $shown .= implode('', Printing::printed($held));
+        }
+
+        return [
+            'refused' => $refused === null
+                ? null
+                : ['kind' => $refused->kind(), 'secret' => $refused->secret, 'host' => $refused->host],
+            'printed' => str_contains($shown, $value),
+        ];
     }
 
     /**

@@ -49,7 +49,7 @@ is behind a method.
 
 | Component | Under its final name | Under `Native\` |
 |-----------|----------------------|------------------|
-| `secret` | `Secret` (`$name`), `SecretText`, `Withholder` (`$marker`), the interface `HoldsSecret` | |
+| `secret` | `Secret` (`$name`), `SecretText`, `Withholder` (`$marker`), the interface `HoldsSecret`, and for a secret bound to hosts `Bound` (`$hosts`, `$takesPlain`), `Carried` (`$name`), `Misdirected` (`$reason`, `$secret`, `$host`) and `BoundError` (`$place`, `$reason`, `$at`) | |
 | `clock` | `SystemClock`, `StoppedClock`, the interface `Clock` | |
 | `cbor` | `Document`, `Item`, `Entries`, `Integer`, `Limits`, `CborError` (`$reason`, `$at`), the enums `Reason` and `Shape` | |
 | `named` | `Budget`, `Nearest` | |

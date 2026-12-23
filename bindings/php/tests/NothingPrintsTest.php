@@ -79,6 +79,10 @@ use Lunarlight\Native\Trace;
 use Lunarlight\Problem;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Schedule;
+use Lunarlight\Secret\Bound;
+use Lunarlight\Secret\BoundError;
+use Lunarlight\Secret\Carried as SecretCarried;
+use Lunarlight\Secret\Misdirected;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Secret\Withholder;
@@ -446,7 +450,20 @@ final class NothingPrintsTest extends TestCase
                 ),
                 self::SHOWN,
             ],
-            // secret
+            // secret: a binding, what is kept of a bound secret and a refusal hold a name and hosts and
+            // no value, and a host that is refused, which may be a URL with a credential, is not said.
+            BoundError::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => new Bound(['https://user:' . self::SECRET . '@api.example/']),
+                ),
+                self::SHOWN,
+            ],
+            Bound::class => [static fn(): object => Bound::of(['api.example'])->overPlain(), self::SHOWN],
+            SecretCarried::class => [static fn(): object => self::present(self::bound()->carried()), self::SHOWN],
+            Misdirected::class => [
+                static fn(): object => self::present(self::bound()->misdirected('evil.example', true)),
+                self::SHOWN,
+            ],
             Secret::class => [static fn(): object => Secret::named('WEBHOOK_SECRET', self::SECRET), self::SHOWN],
             SecretText::class => [
                 static fn(): object => SecretText::of('Bot ')->andSecret(Secret::of(self::SECRET))->and('!'),
@@ -722,6 +739,12 @@ final class NothingPrintsTest extends TestCase
     private static function problem(): Problem\Problem
     {
         return new Problem\Problem(self::code(), 'The bank did not answer.', 'm', 't')->withDetail(self::SECRET);
+    }
+
+    /** A secret of the value {@see self::SECRET}, bound to one host. */
+    private static function bound(): Secret
+    {
+        return Secret::named('WEBHOOK_SECRET', self::SECRET)->onlyTo(['api.example']);
     }
 
     /** A collector whose address and header hold {@see self::SECRET}. */

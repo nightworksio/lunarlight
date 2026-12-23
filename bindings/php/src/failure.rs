@@ -196,6 +196,7 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
     feature = "ip",
     feature = "json",
     feature = "schedule",
+    feature = "secret",
     feature = "sse",
     feature = "units",
     feature = "yaml"

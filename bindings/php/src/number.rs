@@ -33,6 +33,7 @@ use crate::failure;
     feature = "named",
     feature = "problem",
     feature = "redact",
+    feature = "secret",
     feature = "sse",
     feature = "yaml"
 ))]

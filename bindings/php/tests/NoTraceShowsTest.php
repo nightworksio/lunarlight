@@ -30,6 +30,7 @@ use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Rules;
 use Lunarlight\Redact\Spelling;
 use Lunarlight\Schedule;
+use Lunarlight\Secret\Bound;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Secret\Withholder;
@@ -147,6 +148,14 @@ final class NoTraceShowsTest extends TestCase
             ],
             'a text with a secret in it' => [static fn(): mixed => new Gate([self::SECRET])->check(self::SECRET)],
             'a text that is not UTF-8' => [static fn(): mixed => new SecretText([self::SECRET, "\xFF"])],
+            'a host that is a URL with a login' => [
+                static fn(): mixed => Secret::of(self::SECRET)->onlyTo(['https://u:' . self::SECRET . '@api.example/']),
+            ],
+            'a host of no string' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => new Bound([self::SECRET, 7]),
+            ],
+            'a host of a binding that is no host' => [static fn(): mixed => Bound::of([self::SECRET . '/'])],
             'a known secret of no Secret' => [
                 static fn(): mixed => SecretText::withoutSecrets(
                     self::SECRET,

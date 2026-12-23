@@ -36,6 +36,8 @@ extern "C" fn declared_beside_cases(_: &mut ExecuteData, answered: &mut Zval) {
             beside_cases::<crate::ip::Reason>(),
             #[cfg(feature = "json")]
             beside_cases::<crate::json::RpcFlaw>(),
+            #[cfg(feature = "secret")]
+            beside_cases::<crate::secret::HostFault>(),
             #[cfg(feature = "units")]
             beside_cases::<crate::units::Reason>(),
             #[cfg(feature = "units")]

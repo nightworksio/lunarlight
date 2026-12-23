@@ -13,6 +13,8 @@
 //! in a text, and the withholder reads what is not UTF-8 with each piece
 //! that is not replaced by U+FFFD.
 
+mod bound;
+mod held;
 mod text;
 mod withholder;
 
@@ -22,19 +24,27 @@ use ext_php_rs::builders::{FunctionBuilder, ModuleBuilder};
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::{ClassFlags, DataType};
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ZendClassObject, Zval};
+use ext_php_rs::types::{ZendHashTable, Zval};
 use ext_php_rs::zend::ce;
 use lunarlight_secret::{REDACTED, REDACTED_PREFIX};
 
 use crate::entries::json_serializable;
-use crate::{failure, interface, time};
+use crate::{cases, interface, time};
 
+pub(crate) use bound::{Bound, BoundError, Carried, HostFault, Misdirected, MisdirectedKind};
+#[cfg(any(feature = "http", feature = "redact"))]
+pub(crate) use held::Handed;
 pub(crate) use text::SecretText;
 pub(crate) use withholder::Withholder;
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
+        .enumeration::<MisdirectedKind>()
+        .class::<BoundError>()
+        .class::<Bound>()
+        .class::<Carried>()
+        .class::<Misdirected>()
         .class::<Secret>()
         .class::<SecretText>()
         .class::<Withholder>()
@@ -52,10 +62,15 @@ const HOLDS_SECRET: &str = "Lunarlight\\Secret\\HoldsSecret";
 /// from, where it has one, and its `redacted()` how it is shown wherever its
 /// bytes would be.
 ///
+/// `HostFault` is registered here too, by its cases' names: one is named
+/// `Empty`, a word of PHP's, which `#[php_enum]` refuses.
+///
 /// # Errors
 ///
-/// Where PHP refuses the interface, which it does only for a name in use.
+/// Where PHP refuses the interface or the enum, which it does only for a
+/// name in use.
 pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
+    cases::plain::<HostFault>()?;
     let name = FunctionBuilder::new_abstract("name").returns(DataType::String, false, true);
     let redacted =
         FunctionBuilder::new_abstract("redacted").returns(DataType::String, false, false);
@@ -166,6 +181,54 @@ impl Secret {
         Ok(Self(self.0.clone().with_expires(time::given(at)?)))
     }
 
+    /// The same secret, sent to `hosts` alone, each a host name or an IP
+    /// address on its own, and over `https` alone: the code that reads a
+    /// key knows the service it is for. A secret bound before goes to the
+    /// hosts both lists hold.
+    ///
+    /// # Errors
+    ///
+    /// A `BoundError` for the first that is no host, and a `TypeError`
+    /// where one is no string.
+    #[php(sensitive(hosts))]
+    pub fn only_to(&self, hosts: &ZendHashTable) -> Result<Self, PhpException> {
+        Ok(self.bound_to(&Bound::read(hosts)?))
+    }
+
+    /// The same secret, sent only where `bound` lets it go, and where a
+    /// binding it has lets it go too: a binding is narrowed, never widened.
+    pub fn bound_to(&self, bound: &Bound) -> Self {
+        Self(self.0.clone().bound_to(bound.0.clone()))
+    }
+
+    /// The hosts it may be sent to, or nothing where it is bound to none
+    /// and may go anywhere.
+    pub fn bound(&self) -> Option<Bound> {
+        self.0.bound().cloned().map(Bound)
+    }
+
+    /// A secret holding `value`, made from this one, such as its value in
+    /// base64: it has the same name and goes to the same hosts, and is
+    /// issued for no time.
+    #[php(sensitive(value))]
+    pub fn derived(&self, value: BinarySlice<u8>) -> Self {
+        let value: &[u8] = value.into();
+        Self(self.0.derived(value))
+    }
+
+    /// Its name and its hosts without its value, for what holds the value
+    /// as bytes, or nothing where it is bound to none.
+    pub fn carried(&self) -> Option<Carried> {
+        self.0.carried().map(Carried::of)
+    }
+
+    /// Why it may not be sent to `host` over `https`, where `secure` says
+    /// so, or over plain `http`, or nothing where it may. `host` is `null`
+    /// where a URL has none every reader of it finds.
+    pub fn misdirected(&self, host: Option<&str>, secure: bool) -> Option<Misdirected> {
+        self.0.misdirected(host, secure).map(Misdirected::of)
+    }
+
     /// Whether it is no longer good at `now`, a `DateTimeInterface`: from
     /// the instant it expires on, that instant included, as a token valid
     /// until a time is refused at it. A secret issued for no time never
@@ -192,8 +255,8 @@ impl Secret {
         self.0.redacted()
     }
 
-    /// Whether `other` has the same name, the same expiry and the same
-    /// value. The values are compared in time that does not depend on where
+    /// Whether `other` has the same name, the same expiry, the same hosts
+    /// and the same value. The values are compared in time that does not depend on where
     /// they differ, so the time taken says nothing of either.
     pub fn same_as(&self, other: &Secret) -> bool {
         self.0 == other.0
@@ -216,78 +279,5 @@ impl Secret {
     /// The redaction, as JSON writes it.
     pub fn json_serialize(&self) -> String {
         self.0.redacted()
-    }
-}
-
-impl Secret {
-    /// The secret whose value is `value`, named `name` where it has one.
-    pub(crate) fn made(value: &[u8], name: Option<&str>) -> Self {
-        Self(lunarlight_secret::Secret::named_if(name, value))
-    }
-
-    /// The secret as one a text holds, whose value is text, with its
-    /// expiry.
-    ///
-    /// # Errors
-    ///
-    /// A `ValueError` where the value is not UTF-8, which says nothing of
-    /// it.
-    pub(crate) fn text(&self) -> Result<lunarlight_secret::Secret<String>, PhpException> {
-        // The bytes are copied only once they are known to be text, straight
-        // into the new secret: a copy made first would be dropped unzeroized
-        // with the error where they are not.
-        let value = std::str::from_utf8(self.0.expose())
-            .map(str::to_owned)
-            .map_err(|_| failure::value_error("a secret in a text is UTF-8"))?;
-        let held: lunarlight_secret::Secret<String> = self.0.derived(value);
-        Ok(match self.0.expires() {
-            Some(expires) => held.with_expires(expires),
-            None => held,
-        })
-    }
-
-    /// The secret of a text, as PHP holds one, with its expiry.
-    pub(crate) fn object(secret: &lunarlight_secret::Secret<String>) -> Zval {
-        let made: lunarlight_secret::Secret<Vec<u8>> = secret.derived(secret.expose().as_bytes());
-        let made = match secret.expires() {
-            Some(expires) => made.with_expires(expires),
-            None => made,
-        };
-        let mut object = ZendClassObject::new(Self(made));
-        // The value takes a reference of its own, and the box lets go of
-        // the one it held as it drops.
-        let mut held = Zval::new();
-        held.set_object(object.get_mut_zend_obj());
-        held
-    }
-}
-
-/// What PHP handed over where a `Secret` or a text is taken: one reading
-/// of the two for every call that takes either, each of which makes of
-/// them what it holds.
-#[cfg(any(feature = "http", feature = "redact"))]
-pub(crate) enum Handed<'a> {
-    /// A `Secret`, whose value is read where it lies.
-    Secret(ClassRef<'a, Secret>),
-    /// A text, as its bytes.
-    Text(&'a [u8]),
-}
-
-#[cfg(any(feature = "http", feature = "redact"))]
-impl<'a> Handed<'a> {
-    /// `value` as a `Secret` or a text, or nothing where it is neither.
-    pub(crate) fn of(value: &'a Zval) -> Option<Self> {
-        if let Some(secret) = value.extract::<ClassRef<'a, Secret>>() {
-            return Some(Self::Secret(secret));
-        }
-        crate::php::bytes(value).map(Self::Text)
-    }
-
-    /// The bytes it holds: the secret's value, or the text's.
-    pub(crate) fn bytes(&self) -> &[u8] {
-        match self {
-            Self::Secret(secret) => secret.0.expose(),
-            Self::Text(text) => text,
-        }
     }
 }

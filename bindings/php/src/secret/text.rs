@@ -8,7 +8,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_secret::Segment;
 
-use super::Secret;
+use super::{Bound, Carried, Secret};
 use crate::asked::Asked;
 use crate::entries::json_serializable;
 use crate::failure;
@@ -123,6 +123,18 @@ impl SecretText {
             secrets.push(Secret::object(secret))?;
         }
         Ok(secrets)
+    }
+
+    /// What it keeps of each secret in it that is bound to hosts, in their
+    /// order: the name and the hosts, without the value.
+    pub fn carried(&self) -> Vec<Carried> {
+        self.0.carried().map(Carried::of).collect()
+    }
+
+    /// The hosts the whole text may be sent to: those every bound secret
+    /// in it may go to, or nothing where none is bound.
+    pub fn bound(&self) -> Option<Bound> {
+        self.0.bound().map(Bound)
     }
 
     /// Whether any piece of it is a secret.

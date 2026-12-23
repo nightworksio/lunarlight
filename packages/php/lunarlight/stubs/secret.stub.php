@@ -12,6 +12,7 @@ namespace Lunarlight\Secret {
     use DateTimeImmutable;
     use DateTimeInterface;
     use JsonSerializable;
+    use RuntimeException;
     use SensitiveParameter;
     use Stringable;
     use TypeError;
@@ -32,10 +33,211 @@ namespace Lunarlight\Secret {
     }
 
     /**
+     * What is wrong with a text that is no host on a list, by the name it has in every language: a
+     * host name's fault, or one of the two a list of hosts adds.
+     */
+    enum HostFault: string
+    {
+        /** The text is empty. */
+        case Empty = 'empty';
+
+        /** The name is longer than 253 bytes. */
+        case TooLong = 'too_long';
+
+        /** A label is empty. */
+        case EmptyLabel = 'empty_label';
+
+        /** A label is longer than 63 bytes. */
+        case LabelTooLong = 'label_too_long';
+
+        /** A byte is no letter, digit or hyphen. */
+        case Character = 'character';
+
+        /** A label starts or ends with a hyphen. */
+        case Hyphen = 'hyphen';
+
+        /** The last label is a number, which a URL parser reads as an address. */
+        case Numeric = 'numeric';
+
+        /** It is bracketed or ends in a number, as an address does, and is not written as one is. */
+        case Address = 'address';
+
+        /** It is a host name with an A-label that writes no name UTS #46 takes, so no request reaches it. */
+        case Unreached = 'unreached';
+    }
+
+    /**
+     * A list of hosts one of which is no host: which one, what is wrong with it and the byte the
+     * fault is at. It holds nothing of the text, which may be a URL with a credential in it. Only
+     * the extension makes one.
+     */
+    final class BoundError extends RuntimeException
+    {
+        /** Where the host stands in the list, the first being 1. */
+        public readonly int $place;
+
+        /** What is wrong with it. */
+        public readonly HostFault $reason;
+
+        /** The byte of the host the fault is at, the first being 0. */
+        public readonly int $at;
+
+        private function __construct()
+        {
+        }
+
+        /** What is wrong with it. */
+        public function reason(): HostFault
+        {
+        }
+
+        /** The kind of the error, in `snake_case`, the same in every language: `not_a_host`. */
+        public function kind(): string
+        {
+        }
+    }
+
+    /**
+     * The only hosts a secret may be sent to, and whether it may go to them over plain `http`. An
+     * empty list lets the secret go nowhere. It holds no value, and shows what it holds.
+     */
+    final class Bound
+    {
+        /**
+         * The hosts, each once in the form it is matched in: the names in lower case without a
+         * root's dot, then the addresses.
+         *
+         * @var list<string>
+         */
+        public readonly array $hosts;
+
+        /** Whether the secret may go to its hosts over plain `http` too. */
+        public readonly bool $takesPlain;
+
+        /**
+         * The binding to `hosts`, each a host name or an IP address on its own, with no scheme,
+         * port, path or wildcard, over `https` alone.
+         *
+         * @param list<string> $hosts
+         * @throws BoundError for the first that is no host
+         * @throws TypeError where one is no string
+         */
+        public function __construct(#[SensitiveParameter] array $hosts)
+        {
+        }
+
+        /**
+         * The binding to `hosts`, as the constructor makes it.
+         *
+         * @param list<string> $hosts
+         * @throws BoundError for the first that is no host
+         * @throws TypeError where one is no string
+         */
+        public static function of(#[SensitiveParameter] array $hosts): self
+        {
+        }
+
+        /** The same hosts, taking plain `http` too: for a service reached in the clear on purpose. */
+        public function overPlain(): self
+        {
+        }
+
+        /** The hosts both this binding and `other` hold, over plain `http` only where both take it. */
+        public function narrowed(Bound $other): self
+        {
+        }
+
+        /**
+         * Whether a secret so bound may be sent to `host` over `https`, where `secure` says so, or
+         * over plain `http`. No host is admitted where `host` is null or is no name or address.
+         */
+        public function admits(?string $host, bool $secure): bool
+        {
+        }
+
+        /** Whether `other` holds the same hosts and takes plain `http` alike. */
+        public function sameAs(Bound $other): bool
+        {
+        }
+    }
+
+    /**
+     * A bound secret that something carries, by its name and its hosts alone: what a request keeps
+     * of a secret written into its body, which is bytes. It holds no value. Only the extension
+     * makes one.
+     */
+    final class Carried
+    {
+        /** The name the secret's configuration gives it, or null where it has none. */
+        public readonly ?string $name;
+
+        private function __construct()
+        {
+        }
+
+        /** The hosts the secret may be sent to. */
+        public function bound(): Bound
+        {
+        }
+
+        /** Why the secret may not be sent to `host`, as {@see Secret::misdirected()} answers, or null. */
+        public function misdirected(?string $host, bool $secure): ?Misdirected
+        {
+        }
+    }
+
+    /** Why a bound secret is not sent where a request would take it, by the name each has in every language. */
+    enum MisdirectedKind: string
+    {
+        /** The URL has no host that every reader of it finds, or one that is no name or address. */
+        case Hostless = 'hostless';
+
+        /** The host is not one the secret is bound to. */
+        case Unlisted = 'unlisted';
+
+        /** The host is one the secret is bound to, and the request is plain `http`, which the binding does not take. */
+        case Plain = 'plain';
+    }
+
+    /**
+     * A request that would send a bound secret to a host it is not bound to, or in the clear, and
+     * so is not sent. It names the secret and the host, and holds no value. Its string is the
+     * refusal as a sentence. Only the extension makes one.
+     */
+    final class Misdirected implements Stringable
+    {
+        /** Why the secret is not sent. */
+        public readonly MisdirectedKind $reason;
+
+        /** The name of the secret, or null where it has none. */
+        public readonly ?string $secret;
+
+        /**
+         * The host the request would have taken the secret to, in the form it is matched in, or
+         * null where the URL has none that can be read.
+         */
+        public readonly ?string $host;
+
+        private function __construct()
+        {
+        }
+
+        /** Why the secret is not sent, in `snake_case`: the name of the reason, the same in every language. */
+        public function kind(): string
+        {
+        }
+
+        public function __toString(): string
+        {
+        }
+    }
+
+    /**
      * A secret's value, with the name its configuration gives it where it has one, and when it
      * stops being good where it is issued for a time. Its string, its JSON and every dump of it
      * show its redaction, `[REDACTED]` or `[REDACTED:NAME]`; it cannot be serialised, and its value
-     * leaves only through {@see Secret::expose()}.
+     * leaves only through {@see Secret::expose()}. Bound to hosts, it holds a request it is
+     * written into to them.
      */
     final class Secret implements JsonSerializable, Stringable
     {
@@ -91,6 +293,49 @@ namespace Lunarlight\Secret {
         }
 
         /**
+         * The same secret, sent to `hosts` alone, each a host name or an IP address on its own, and
+         * over `https` alone. A secret bound before goes to the hosts both lists hold.
+         *
+         * @param list<string> $hosts
+         * @throws BoundError for the first that is no host
+         * @throws TypeError where one is no string
+         */
+        public function onlyTo(#[SensitiveParameter] array $hosts): self
+        {
+        }
+
+        /** The same secret, sent only where `bound` and a binding it has both let it go. */
+        public function boundTo(Bound $bound): self
+        {
+        }
+
+        /** The hosts it may be sent to, or null where it is bound to none and may go anywhere. */
+        public function bound(): ?Bound
+        {
+        }
+
+        /**
+         * A secret holding `value`, made from this one, such as its value in base64: it has the
+         * same name and goes to the same hosts, and is issued for no time.
+         */
+        public function derived(#[SensitiveParameter] string $value): self
+        {
+        }
+
+        /** Its name and its hosts without its value, or null where it is bound to none. */
+        public function carried(): ?Carried
+        {
+        }
+
+        /**
+         * Why it may not be sent to `host` over `https`, where `secure` says so, or over plain
+         * `http`, or null where it may. `host` is null where a URL has none every reader finds.
+         */
+        public function misdirected(?string $host, bool $secure): ?Misdirected
+        {
+        }
+
+        /**
          * Whether it is no longer good at `now`: from the instant it expires on, that instant
          * included, and never where it was issued for no time.
          *
@@ -110,7 +355,7 @@ namespace Lunarlight\Secret {
         {
         }
 
-        /** Whether `other` has the same name, expiry and value, the value compared in constant time. */
+        /** Whether `other` has the same name, expiry, hosts and value, the value compared in constant time. */
         public function sameAs(Secret $other): bool
         {
         }
@@ -185,6 +430,16 @@ namespace Lunarlight\Secret {
 
         /** @return list<Secret> */
         public function secrets(): array
+        {
+        }
+
+        /** @return list<Carried> what it keeps of each secret in it that is bound to hosts, in order */
+        public function carried(): array
+        {
+        }
+
+        /** The hosts every bound secret in it may go to, or null where none is bound. */
+        public function bound(): ?Bound
         {
         }
 

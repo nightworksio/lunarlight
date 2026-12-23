@@ -26,6 +26,7 @@ final class EnumerationTest extends TestCase
             'Lunarlight\Ident\Reason: no constructor, 0 constants',
             'Lunarlight\Ip\Reason: no constructor, 0 constants',
             'Lunarlight\Json\RpcFlaw: no constructor, 0 constants',
+            'Lunarlight\Secret\HostFault: no constructor, 0 constants',
             'Lunarlight\Units\Reason: no constructor, 0 constants',
             'Lunarlight\Units\TimeReason: no constructor, 0 constants',
         ], $declared());
