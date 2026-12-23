@@ -1,0 +1,28 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/fences-rustdoc-runs-live-markdown",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Pet\": {\"type\": \"string\", \"description\": \"A pet.\\n\\n   ```\\n{}\\n   ```\\n\\n```edition2021\\n{}\\n```\\n\\n```ignore-wasm32\\n{}\\n```\\n\\n~~~ `a`\\n```\\n~~~\"}}}"
+      ]
+    ],
+    "live_markdown": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod pet;\n\npub use self::pet::Pet;\n"
+        },
+        {
+          "path": "pet.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n/// A pet.\n///\n///    \\`\\`\\`\n/// {}\n///    \\`\\`\\`\n///\n/// \\`\\`\\`edition2021\n/// {}\n/// \\`\\`\\`\n///\n/// \\`\\`\\`ignore-wasm32\n/// {}\n/// \\`\\`\\`\n///\n/// \\~\\~\\~ `a`\n/// \\`\\`\\`\n/// \\~\\~\\~\npub type Pet = ::std::string::String;\n"
+        }
+      ]
+    }
+  }
+}

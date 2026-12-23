@@ -1,0 +1,31 @@
+{
+  "component": "codegen",
+  "case": "generate/php/described-variant",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Shape\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"circle\"}, \"radius\": {\"type\": \"number\"}}, \"required\": [\"kind\", \"radius\"]}, {\"type\": \"object\", \"description\": \"A *square*, or \\\"\\\"\\\" a `quad` */ @internal.\", \"properties\": {\"kind\": {\"const\": \"square\"}, \"side\": {\"type\": \"number\"}}, \"required\": [\"kind\", \"side\"], \"additionalProperties\": false}]}}, \"$ref\": \"#/$defs/Shape\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Shape.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\ninterface Shape\n{\n}\n"
+        },
+        {
+          "path": "ShapeCircle.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class ShapeCircle implements Shape\n{\n    /** @param 'circle' $kind */\n    public function __construct(\n        public float $radius,\n        public string $kind = 'circle',\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "ShapeSquare.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** A \\*square\\*, or \"\"\" a \\`quad\\` \\*\\/ \\@internal. */\nfinal readonly class ShapeSquare implements Shape\n{\n    /** @param 'square' $kind */\n    public function __construct(\n        public float $side,\n        public string $kind = 'square',\n    ) {\n    }\n}\n"
+        }
+      ]
+    }
+  }
+}

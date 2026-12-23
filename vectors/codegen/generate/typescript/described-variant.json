@@ -1,0 +1,35 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/described-variant",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Shape\": {\"oneOf\": [{\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"circle\"}, \"radius\": {\"type\": \"number\"}}, \"required\": [\"kind\", \"radius\"]}, {\"type\": \"object\", \"description\": \"A *square*, or \\\"\\\"\\\" a `quad` */ @internal.\", \"properties\": {\"kind\": {\"const\": \"square\"}, \"side\": {\"type\": \"number\"}}, \"required\": [\"kind\", \"side\"], \"additionalProperties\": false}]}}, \"$ref\": \"#/$defs/Shape\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Shape } from \"./shape.js\";\nexport type { ShapeCircle } from \"./shape-circle.js\";\nexport type { ShapeSquare } from \"./shape-square.js\";\n"
+        },
+        {
+          "path": "shape-circle.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface ShapeCircle {\n  kind: \"circle\";\n  radius: number;\n}\n"
+        },
+        {
+          "path": "shape-square.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n/** A \\*square\\*, or \"\"\" a \\`quad\\` \\*\\/ \\@internal. */\nexport interface ShapeSquare {\n  kind: \"square\";\n  side: number;\n}\n"
+        },
+        {
+          "path": "shape.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { ShapeCircle } from \"./shape-circle.js\";\nimport type { ShapeSquare } from \"./shape-square.js\";\n\nexport type Shape = ShapeCircle | ShapeSquare;\n"
+        }
+      ]
+    }
+  }
+}

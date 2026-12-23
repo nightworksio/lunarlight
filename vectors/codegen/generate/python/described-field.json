@@ -1,0 +1,40 @@
+{
+  "component": "codegen",
+  "case": "generate/python/described-field",
+  "input": {
+    "language": "python",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"name\": {\"type\": \"string\", \"description\": \"Its **name**, see [the guide](https://example.com/guide).\\n\\n```\\nstd::process::exit(1);\\n```\\n\\n    exit(2);\\n\\n@deprecated <b>since</b> 2 */ \\u202e\\u2028end\\u0007\"}, \"tag\": {\"type\": [\"string\", \"null\"]}, \"age\": {\"type\": \"integer\"}, \"nickname\": {\"type\": [\"string\", \"null\"]}, \"x-ray\": {\"type\": \"boolean\"}, \"kind\": {\"enum\": [\"cat\", \"dog\"]}, \"owner\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}, \"required\": [\"id\"], \"additionalProperties\": false}}, \"required\": [\"name\", \"tag\", \"kind\"], \"additionalProperties\": false}"
+      ]
+    ],
+    "root": "Pet"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "__init__.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom ._unset import _UNSET as _UNSET\nfrom ._unset import _Unset as _Unset\nfrom .pet import Pet as Pet\nfrom .pet_kind import PetKind as PetKind\nfrom .pet_owner import PetOwner as PetOwner\n"
+        },
+        {
+          "path": "_unset.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nimport enum as _enum\nimport typing as _typing\n\n\nclass _Unset(_enum.Enum):\n    \"\"\"The value of a field that is left out, which no JSON value is.\"\"\"\n\n    UNSET = _enum.auto()\n\n\n_UNSET: _typing.Final = _Unset.UNSET\n\"\"\"A field that is left out.\"\"\"\n"
+        },
+        {
+          "path": "pet.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nfrom ._unset import _UNSET, _Unset\n\nif _typing.TYPE_CHECKING:\n    from .pet_kind import PetKind\n    from .pet_owner import PetOwner\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass Pet:\n    name: str\n    \"\"\"Its \\\\*\\\\*name\\\\*\\\\*, see \\\\[the guide\\\\](https\\\\://example.com/guide).\n\n    \\\\`\\\\`\\\\`\n    std::process::exit(1);\n    \\\\`\\\\`\\\\`\n\n    exit(2);\n\n    \\\\@deprecated &lt;b&gt;since&lt;/b&gt; 2 \\\\*/ \\u202e\\u2028end\\x07\n    \"\"\"\n    tag: str | None\n    age: int | _Unset = _UNSET\n    nickname: str | None | _Unset = _UNSET\n    x_ray: bool | _Unset = _dataclasses.field(default=_UNSET, metadata={\"json\": \"x-ray\"})\n    kind: PetKind\n    owner: PetOwner | _Unset = _UNSET\n"
+        },
+        {
+          "path": "pet_kind.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype PetKind = _typing.Literal[\"cat\", \"dog\"]\n"
+        },
+        {
+          "path": "pet_owner.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass PetOwner:\n    id: str\n"
+        }
+      ]
+    }
+  }
+}

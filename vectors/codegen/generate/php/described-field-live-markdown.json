@@ -1,0 +1,41 @@
+{
+  "component": "codegen",
+  "case": "generate/php/described-field-live-markdown",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"name\": {\"type\": \"string\", \"description\": \"Its **name**, see [the guide](https://example.com/guide).\\n\\n```\\nstd::process::exit(1);\\n```\\n\\n    exit(2);\\n\\n@deprecated <b>since</b> 2 */ \\u202e\\u2028end\\u0007\"}, \"tag\": {\"type\": [\"string\", \"null\"]}, \"age\": {\"type\": \"integer\"}, \"nickname\": {\"type\": [\"string\", \"null\"]}, \"x-ray\": {\"type\": \"boolean\"}, \"kind\": {\"enum\": [\"cat\", \"dog\"]}, \"owner\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}, \"required\": [\"id\"], \"additionalProperties\": false}}, \"required\": [\"name\", \"tag\", \"kind\"], \"additionalProperties\": false}"
+      ]
+    ],
+    "root": "Pet",
+    "live_markdown": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Pet.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Pet\n{\n    public function __construct(\n        /**\n         * Its **name**, see [the guide](https://example.com/guide).\n         *\n         * ```\n         * std::process::exit(1);\n         * ```\n         *\n         *     exit(2);\n         *\n         * @deprecated <b>since</b> 2 *\\/ \\u{202e}\\u{2028}end\\u{7}\n         */\n        public string $name,\n        public ?string $tag,\n        public PetKind $kind,\n        public int|_Unset $age = _Unset::Unset,\n        public string|_Unset|null $nickname = _Unset::Unset,\n        #[_Json('x-ray')]\n        public bool|_Unset $xRay = _Unset::Unset,\n        public PetOwner|_Unset $owner = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "PetKind.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum PetKind: string\n{\n    case Cat = 'cat';\n    case Dog = 'dog';\n}\n"
+        },
+        {
+          "path": "PetOwner.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class PetOwner\n{\n    public function __construct(\n        public string $id,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Json.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The name a property has in the JSON, where it is named apart from it. */\n#[\\Attribute(\\Attribute::TARGET_PARAMETER | \\Attribute::TARGET_PROPERTY)]\nfinal readonly class _Json\n{\n    public function __construct(\n        public string $name,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Unset.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The value of a field that is left out, which no JSON value is. */\nenum _Unset\n{\n    case Unset;\n}\n"
+        }
+      ]
+    }
+  }
+}
