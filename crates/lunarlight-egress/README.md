@@ -72,6 +72,14 @@ What is here:
   says it gave a request up, the same in every one.
 - `Origins`, the other origins one request may be redirected to, sent
   through `Egress::following` as a `Following`.
+- A request that carries a secret bound to hosts, as `lunarlight_secret`
+  binds one, is held to them. `Egress` sends it to no other host, and
+  over `https` alone unless the binding takes plain `http`.
+  A redirect that leads off those hosts is refused, and not followed
+  without the secret; what a request began with holds every request
+  it is led to. The rule is `lunarlight_http`'s
+  `Request::misdirected_to`, which every client asks before it sends,
+  and the refusal is the `Misdirected` an `HttpError` keeps.
 - `NotAHost` and `NotAnOrigin`, an entry of either list that is
   refused, with the `EntryFault` that says what is wrong with it. A
   host on either list is one every client reaches: an A-label that

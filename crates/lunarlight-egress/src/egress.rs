@@ -96,12 +96,21 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
     /// nothing was spent of the policy's `connect`: it carries the caller's
     /// time, at most the policy's, or none, and a client that keeps its
     /// connections keeps them for it.
+    ///
+    /// A request the policy lets through is still not sent where it
+    /// carries a secret bound to other hosts than its URL's, or bound to
+    /// `https` and sent in the clear: it is asked of the URL as the policy
+    /// spelled it, by `Request::misdirected`, the rule every client asks
+    /// before it sends, so the two cannot answer differently.
     async fn allowed(&self, request: Request) -> Result<Request, HttpError> {
         let url = request.url.clone();
         let began = self.resolver.now();
         let judged = self.in_time(self.judged(request)).await;
         let judged = judged.ok_or_else(|| connect::unopened(&url))?;
         let judged = judged.map_err(|why| HttpError::new(why.unanswered(), &url, why))?;
+        if let Some(refusal) = judged.misdirected() {
+            return Err(HttpError::misdirecting(&url, refusal));
+        }
         let whole = self.policy.connect.get();
         let connect = match judged.addresses {
             Some(_) => {
@@ -199,6 +208,15 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
                 && !origins.lead(own, &next.url)
             {
                 return Ok(response);
+            }
+            // A redirect that would be followed is refused where it leads
+            // off the hosts a secret of the request is bound to, and not
+            // followed without the secret: the secret's owner said where
+            // the request may go, and a service that sends it elsewhere is
+            // not one to follow quietly. Asked of the request as it was
+            // sent, before its headers are left behind for another origin.
+            if let Some(refusal) = request.misdirected_to(&next.url) {
+                return Err(HttpError::misdirecting(&next.url, refusal));
             }
             request = self
                 .allowed(Request {

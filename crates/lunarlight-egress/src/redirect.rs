@@ -2,7 +2,7 @@
 
 use lunarlight_http::base::{LED, led};
 use lunarlight_http::{Headers, Method, Request, Response};
-use lunarlight_secret::Segment;
+use lunarlight_secret::{Carried, Segment};
 
 use crate::destination::Destination;
 
@@ -41,7 +41,8 @@ pub(crate) fn next(request: &Request, response: &Response) -> Option<Request> {
     if from.secure() && to.scheme() != "https" {
         return None;
     }
-    let headers = if from.same_origin(&to) {
+    let same = from.same_origin(&to);
+    let headers = if same {
         request.headers.clone()
     } else {
         taken(&request.headers)
@@ -50,10 +51,27 @@ pub(crate) fn next(request: &Request, response: &Response) -> Option<Request> {
         // Shown by its origin, since a service signs what it redirects to.
         url: led(to.expose_href(), LED),
         headers,
+        carries: bound(request, same),
         // Checked for the host before this one, and no use for the next.
         addresses: None,
         ..request.clone()
     })
+}
+
+/// The bound secrets the request `request` is led to is held to, though it
+/// holds none of them itself: those of the URL it is led from, and those
+/// of the headers left behind where it is led to another origin, beside
+/// what `request` was held to already.
+///
+/// A service that was sent a secret can write it into where it leads, and
+/// lead there by way of a host the secret may go to. So what a request
+/// began with holds every request it is led to, by name and hosts alone:
+/// the values stay where they were.
+fn bound(request: &Request, same: bool) -> Vec<Carried> {
+    let headers = request.headers.iter().filter(|_| !same);
+    let left = headers.flat_map(|(_, value)| value.carried());
+    let held = request.carries.iter().cloned();
+    held.chain(request.url.carried()).chain(left).collect()
 }
 
 /// The headers another origin may be sent: those on the list that hold no

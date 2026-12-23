@@ -22,7 +22,6 @@ base16ct.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-http.workspace = true
 # An A-label on a list read through UTS #46, as the clients read it.
-lunarlight-idna.workspace = true
 # Addresses read, and judged by IANA's registries of special-purpose
 # addresses and by what an IPv6 address carries.
 lunarlight-ip.workspace = true

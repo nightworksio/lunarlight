@@ -8,8 +8,11 @@
 //! by what it says.
 //!
 //! A host on a list is written once by someone who means it, so it is held
-//! to the strict grammar: a name is a host name as DNS writes it, read by
-//! `lunarlight_http::HostName`, and an entry a URL parser would also take,
+//! to the strict grammar, read by `lunarlight_secret::Host`, which the
+//! hosts a secret is bound to are read by too, so every list of hosts
+//! takes and refuses the same entries: a name is a host name as DNS writes
+//! it, as `lunarlight_http::HostName` is, and an entry a URL parser would
+//! also take,
 //! such as `bücher.example`, `a_b.example` or `a..b`, is refused rather
 //! than read into a name its owner did not write. That refuses a `*` too:
 //! a URL's host may hold one, so an entry written as a wildcard would
@@ -27,10 +30,8 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::net::{IpAddr, Ipv6Addr};
 
-use lunarlight_http::HostName;
-use lunarlight_http::base::bracketed;
 use lunarlight_http::host::Fault;
-use lunarlight_idna::Options;
+use lunarlight_secret::{Host as Listed, HostFault};
 use lunarlight_url::Host;
 
 /// What is wrong with an entry of a list of hosts or of origins.
@@ -135,54 +136,37 @@ pub(crate) fn read<S: AsRef<str>>(
 /// matched in: a host name in lower case without the dot of the root, or
 /// an address as a URL writes it. Where it is neither, what is wrong and
 /// the byte of `host` it is at.
+///
+/// The entry is read by `lunarlight_secret::Host`, the one reading of a
+/// host on a list: an address in the spellings `lunarlight_ip::read` reads
+/// and nothing else, no fewer parts, no octal or hexadecimal, no digits of
+/// another script and no zone; or a host name whose A-labels a client
+/// reaches. An address is written here as a URL writes it, since it is
+/// matched against a URL's host.
 pub(crate) fn host(host: &str) -> Result<String, Misread> {
-    if let Some(address) = address(host) {
-        return Ok(address.to_string());
-    }
-    match HostName::new(host) {
-        Ok(name) => {
-            // The grammar takes an A-label as written, and so does the URL
-            // Standard. Browsers, Node and the Rust clients read the name
-            // through UTS #46 as a browser does, which refuses an A-label
-            // that writes no name it takes: a name it does not give back as
-            // written is one no request reaches, so it is refused rather
-            // than listed.
-            let folded = name.folded();
-            let reached = lunarlight_idna::to_ascii(&folded, Options::new());
-            if reached.as_deref() == Ok(folded.as_str()) {
-                Ok(folded)
-            } else {
-                Err((EntryFault::Unreached, 0))
-            }
+    match Listed::read(host) {
+        Ok(Listed::Name(name)) => Ok(name),
+        Ok(Listed::Address(IpAddr::V4(address))) => Ok(written(&Host::Ipv4(address))),
+        Ok(Listed::Address(IpAddr::V6(address))) => Ok(written(&Host::Ipv6(address))),
+        Err((HostFault::Name(fault), at)) if !read_as_an_address(host) => {
+            Err((EntryFault::Name(fault), at))
         }
+        Err((HostFault::Unreached, _)) => Err((EntryFault::Unreached, 0)),
         // What is bracketed, ends in a number or is read by a URL as an
         // address was meant as one, and is refused as an address is, so
         // its owner reads that it is the spelling that is wrong.
-        Err(refused) => {
-            let meant = host.starts_with('[')
-                || refused.reason() == Fault::Numeric
-                || matches!(url_host(host), Some(Host::Ipv4(_) | Host::Ipv6(_)));
-            if meant {
-                Err((EntryFault::Address, 0))
-            } else {
-                Err((EntryFault::Name(refused.reason()), refused.at()))
-            }
-        }
+        Err(_) => Err((EntryFault::Address, 0)),
     }
 }
 
-/// `host` as an address, where it is written as one is: four decimal
-/// numbers from 0 to 255 with no zero before a digit, parted by dots, or
-/// IPv6 text as RFC 4291 writes it, in brackets or without. These are the
-/// spellings `lunarlight_ip::read` reads, and nothing else: no fewer parts,
-/// no octal or hexadecimal, no digits of another script, no zone.
-fn address(host: &str) -> Option<Host> {
-    let inner = bracketed(host);
-    match (lunarlight_ip::read(inner.unwrap_or(host)).ok()?, inner) {
-        (IpAddr::V4(address), None) => Some(Host::Ipv4(address)),
-        (IpAddr::V6(address), _) => Some(Host::Ipv6(address)),
-        (IpAddr::V4(_), Some(_)) => None,
-    }
+/// `host` as a URL writes it.
+fn written(host: &Host) -> String {
+    host.to_string()
+}
+
+/// Whether a URL reads `host` as an address, however it is spelled.
+fn read_as_an_address(host: &str) -> bool {
+    matches!(url_host(host), Some(Host::Ipv4(_) | Host::Ipv6(_)))
 }
 
 /// `host` as a URL reads it, where it does. An IPv6 address may be written

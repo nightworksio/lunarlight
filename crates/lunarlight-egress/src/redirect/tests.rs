@@ -1,5 +1,5 @@
 use lunarlight_http::Credential;
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_secret::{Carried, Secret, SecretText};
 
 use super::*;
 
@@ -168,4 +168,61 @@ fn a_redirect_to_no_web_origin_is_shown_as_a_secret_and_sent_nothing() {
     kept.add("Accept", SecretText::plain("text/plain"));
     kept.add("User-Agent", SecretText::plain("acme/1"));
     assert_eq!(next.headers, kept);
+}
+
+/// A secret named `name`, bound to `api.example` alone.
+fn bound_to_here(name: &str) -> Secret<String> {
+    let secret: Secret<String> = Secret::named(name, ["hunter", "2"].concat());
+    secret.only_to(["api.example"]).unwrap()
+}
+
+/// A request to `HERE` with a bound secret in its URL and one in a header.
+fn carrying() -> Request {
+    let url = SecretText::plain([HERE, "?key="].concat()).and_secret(bound_to_here("URL_KEY"));
+    Request::new(Method::Get, url)
+        .header("X-Api-Key", SecretText::secret(bound_to_here("HEADER_KEY")))
+        .header("X-Other", SecretText::secret(token()))
+}
+
+/// The names of the bound secrets a request is held to beside its own.
+fn held(request: &Request) -> Vec<Option<&str>> {
+    request.carries.iter().map(Carried::name).collect()
+}
+
+/// The URL it is led from is left behind, and its secret holds the next
+/// request by name and hosts; the headers go along and hold it themselves.
+#[test]
+fn a_redirect_on_the_same_origin_is_held_to_the_hosts_of_the_url_it_left() {
+    let next = next(&carrying(), &moved(302, "/c")).unwrap();
+    assert_eq!(held(&next), [Some("URL_KEY")]);
+    assert_eq!(next.headers, carrying().headers);
+    assert_eq!(next.misdirected(), None);
+    let off = SecretText::plain("https://cdn.example/c");
+    let refused = next.misdirected_to(&off).unwrap();
+    assert_eq!(refused.host(), Some("cdn.example"));
+    // Led on again, it is held to no more than it was.
+    let again = super::next(&next, &moved(302, "/d")).unwrap();
+    assert_eq!(held(&again), [Some("URL_KEY")]);
+}
+
+/// The headers left behind hold the request too, so a host a secret may go
+/// to is no way round the hosts it may not.
+#[test]
+fn a_redirect_to_another_origin_is_held_to_the_hosts_of_what_it_left_behind() {
+    let next = next(&carrying(), &moved(302, "https://api.example:8443/c")).unwrap();
+    assert_eq!(held(&next), [Some("URL_KEY"), Some("HEADER_KEY")]);
+    assert_eq!(next.headers, Headers::new());
+    assert_eq!(next.misdirected(), None);
+    let off = SecretText::plain("https://cdn.example/c");
+    let refused = next.misdirected_to(&off).unwrap();
+    assert_eq!(refused.secret(), Some("URL_KEY"));
+    // What it is held to already comes first, and is kept as it is.
+    let again = super::next(&next, &moved(302, "https://api.example/d")).unwrap();
+    assert_eq!(held(&again), [Some("URL_KEY"), Some("HEADER_KEY")]);
+}
+
+#[test]
+fn a_redirect_of_a_request_bound_to_nothing_is_held_to_nothing() {
+    let next = next(&get(HERE), &moved(302, "https://cdn.example/c")).unwrap();
+    assert_eq!(next.carries, Vec::<Carried>::new());
 }

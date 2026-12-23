@@ -4,7 +4,8 @@
 //! dial, a WebSocket's handshake and a tunnel a proxy is asked for with
 //! `CONNECT`, each held to the addresses its host was checked against or
 //! refused, and why; how long a request's connection is given to open once
-//! its name was looked up; how a proxy's URL is reached, and whether who
+//! its name was looked up; where a request that carries a secret bound to
+//! hosts is sent and led; how a proxy's URL is reached, and whether who
 //! asks is told it; and the pins a list writes.
 //!
 //! # The shapes
@@ -53,6 +54,23 @@
 //!   gave none, since its client looks its name up. A request with no
 //!   time left is not sent, and is `{ "error": "timed_out" }`; one the
 //!   policy refuses is `{ "error": "refused" }`.
+//! - `bound/…`: `input` is `{ "url", "value", "name", "hosts", "plain",
+//!   "in", "redirects", "moved", "names" }`: a `GET` of `url` carrying a
+//!   secret of that `value` and `name`, bound to `hosts`, or to nothing
+//!   where they are `null`, by a binding that takes plain `http` where
+//!   `plain` is set; held `in` the request as its `bearer` token or in its
+//!   `query`, after `?key=`; sent through the standard policy following
+//!   at most `redirects` of them, to a client that checks nothing and
+//!   answers with a redirect to each URL of `moved` in turn and then with
+//!   `200`. `expect` is `{ "ok": { "sent", "status", "refused",
+//!   "printed" } }`: `sent` is each request that left, `{ "url",
+//!   "carried" }`, its URL and whether the value was in it or in a header
+//!   of it; `status` is the status of the answer, or `null` where there
+//!   is none; `refused` is `null`, or `{ "kind", "secret", "host" }` where
+//!   the request or a redirect of it was refused for the secret, as
+//!   `HttpError::misdirected` tells it, the kind `hostless`, `unlisted` or
+//!   `plain`; and `printed` is whether the value stands in any rendering
+//!   of the answer, which it never does.
 //! - `proxy/…`: `input` is `{ "url", "proxy_basic" }`: a proxy's URL, which
 //!   may carry a user and a password, and where the policy lets them be
 //!   sent, `over_tls`, the standard, or `in_the_clear`. `expect` is
@@ -73,15 +91,16 @@
 
 #[cfg(test)]
 mod runner {
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, VecDeque};
+    use std::fmt::Write as _;
     use std::future::ready;
     use std::net::IpAddr;
     use std::sync::Mutex;
     use std::time::Duration;
 
     use lunarlight_egress::{Egress, Hosts, Outward, Pin, Policy, Proxy, SpecialUse, Tunnels};
-    use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
-    use lunarlight_secret::{Secret, SecretText};
+    use lunarlight_http::{Credential, Headers, Http, HttpError, Method, Request, Response};
+    use lunarlight_secret::{Bound, Secret, SecretText};
     use lunarlight_socket::{Dial, Handshake};
     use lunarlight_testkit::vectors::{Vector, error_on_line};
     use lunarlight_testkit::{FakeClock, FakeResolver, FakeTimer, answered};
@@ -160,6 +179,47 @@ mod runner {
         ) -> impl Future<Output = Result<Response, HttpError>> + Send {
             self.0.lock().unwrap().push(request);
             ready(Ok(Response::new(200, Headers::new(), "")))
+        }
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Carrying {
+        url: String,
+        value: String,
+        name: String,
+        hosts: Option<Vec<String>>,
+        plain: bool,
+        #[serde(rename = "in")]
+        place: String,
+        redirects: u8,
+        moved: Vec<String>,
+        names: BTreeMap<String, Answer>,
+    }
+
+    /// A client that keeps each request it is handed, checks none, and
+    /// answers with a redirect to each URL it was given in turn and then
+    /// with `200`.
+    struct Led {
+        sent: Mutex<Vec<Request>>,
+        moved: Mutex<VecDeque<String>>,
+    }
+
+    impl Http for Led {
+        fn send(
+            &self,
+            request: Request,
+        ) -> impl Future<Output = Result<Response, HttpError>> + Send {
+            self.sent.lock().unwrap().push(request);
+            let answer = match self.moved.lock().unwrap().pop_front() {
+                Some(location) => Response::new(
+                    302,
+                    Headers::received([("Location", location.as_str())]),
+                    "",
+                ),
+                None => Response::new(200, Headers::new(), ""),
+            };
+            ready(Ok(answer))
         }
     }
 
@@ -305,6 +365,71 @@ mod runner {
         } })
     }
 
+    fn bound(given: Json) -> Json {
+        let given: Carrying = serde_json::from_value(given).unwrap();
+        let value = given.value.as_str();
+        let secret: Secret<String> = Secret::named(given.name.as_str(), value);
+        let secret = match &given.hosts {
+            Some(hosts) => {
+                let bound = Bound::new(hosts).unwrap();
+                secret.bound_to(if given.plain {
+                    bound.over_plain()
+                } else {
+                    bound
+                })
+            }
+            None => secret,
+        };
+        let url = SecretText::plain(given.url.as_str());
+        let request = match given.place.as_str() {
+            "bearer" => Request::new(Method::Get, url).bearer(&Credential::new(secret).unwrap()),
+            "query" => Request::new(Method::Get, url.and("?key=").and_secret(secret)),
+            other => panic!("{other} is no place a vector's secret is held in"),
+        };
+        let led = Led {
+            sent: Mutex::default(),
+            moved: Mutex::new(given.moved.into()),
+        };
+        let policy = Policy {
+            redirects: given.redirects,
+            ..Policy::STANDARD
+        };
+        let egress = Egress::new(&led, resolver(given.names), policy);
+        let answer = answered(egress.send(request)).unwrap();
+        let mut shown = format!("{answer:?} {answer:#?}");
+        let refused = answer.as_ref().err().map(|why| {
+            shown.push_str(&why.to_string());
+            let refused = why.misdirected().unwrap_or_else(|| panic!("{why}"));
+            let _ = write!(shown, "{refused} {refused:?}");
+            json!({
+                "kind": refused.kind(),
+                "secret": refused.secret(),
+                "host": refused.host(),
+            })
+        });
+        let sent: Vec<Json> = led
+            .sent
+            .into_inner()
+            .unwrap()
+            .iter()
+            .map(|request| {
+                let url = request.url.expose().as_str().to_owned();
+                let headers = request.headers.iter();
+                let carried = headers
+                    .map(|(_, held)| held.expose().as_str().to_owned())
+                    .chain([url.clone()])
+                    .any(|text| text.contains(value));
+                json!({ "url": url, "carried": carried })
+            })
+            .collect();
+        json!({ "ok": {
+            "sent": sent,
+            "status": answer.ok().map(|answer| answer.status),
+            "refused": refused,
+            "printed": shown.contains(value),
+        } })
+    }
+
     fn proxy(given: Json) -> Json {
         let given: Proxied = serde_json::from_value(given).unwrap();
         let url = SecretText::secret(Secret::new(given.url.clone()));
@@ -368,6 +493,7 @@ mod runner {
             Some(("handshake", _)) => handshake(input),
             Some(("tunnel", _)) => tunnel(input),
             Some(("request", _)) => request(input),
+            Some(("bound", _)) => bound(input),
             Some(("proxy", _)) => proxy(input),
             Some(("pins", _)) => pins(input),
             _ => panic!("{case} is no kind of case egress answers"),
