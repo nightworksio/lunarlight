@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "property/quoted-single",
+  "input": {
+    "name": "user-id",
+    "quote": "single"
+  },
+  "expect": {
+    "ok": {
+      "property": "'user-id'"
+    }
+  }
+}

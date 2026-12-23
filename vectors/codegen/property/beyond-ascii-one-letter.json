@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/beyond-ascii-one-letter",
+  "input": {
+    "name": "\u00e9"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"\u00e9\""
+    }
+  }
+}

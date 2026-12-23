@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/digits-separated",
+  "input": {
+    "name": "1_000"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"1_000\""
+    }
+  }
+}

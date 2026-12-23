@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/quoted-kebab",
+  "input": {
+    "name": "user-id"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"user-id\""
+    }
+  }
+}

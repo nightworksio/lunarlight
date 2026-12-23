@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/bare-prototypes",
+  "input": {
+    "name": "prototypes"
+  },
+  "expect": {
+    "ok": {
+      "property": "prototypes"
+    }
+  }
+}

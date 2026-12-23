@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-function",
+  "input": {
+    "name": "function"
+  },
+  "expect": {
+    "ok": {
+      "property": "function"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/bare-near-proto",
+  "input": {
+    "name": "__proto"
+  },
+  "expect": {
+    "ok": {
+      "property": "__proto"
+    }
+  }
+}

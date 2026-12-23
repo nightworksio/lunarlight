@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/literal-template-and-markup-are-text",
+  "input": {
+    "name": "${x} `y` </script> <!--"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"${x} `y` </script> <!--\""
+    }
+  }
+}

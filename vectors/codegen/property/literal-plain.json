@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/literal-plain",
+  "input": {
+    "name": "plain"
+  },
+  "expect": {
+    "ok": {
+      "property": "plain"
+    }
+  }
+}

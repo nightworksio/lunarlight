@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/digits-past-what-a-number-holds",
+  "input": {
+    "name": "9007199254740993"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"9007199254740993\""
+    }
+  }
+}

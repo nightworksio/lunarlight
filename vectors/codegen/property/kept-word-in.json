@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-in",
+  "input": {
+    "name": "in"
+  },
+  "expect": {
+    "ok": {
+      "property": "in"
+    }
+  }
+}

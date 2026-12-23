@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/bare-digits-within",
+  "input": {
+    "name": "a1b2"
+  },
+  "expect": {
+    "ok": {
+      "property": "a1b2"
+    }
+  }
+}

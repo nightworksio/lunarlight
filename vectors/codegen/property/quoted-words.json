@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/quoted-words",
+  "input": {
+    "name": "a b"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"a b\""
+    }
+  }
+}

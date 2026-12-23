@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/literal-fewer-escapes",
+  "input": {
+    "name": "say \"hi\""
+  },
+  "expect": {
+    "ok": {
+      "property": "'say \"hi\"'"
+    }
+  }
+}

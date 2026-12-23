@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/quoted-empty",
+  "input": {
+    "name": ""
+  },
+  "expect": {
+    "ok": {
+      "property": "\"\""
+    }
+  }
+}

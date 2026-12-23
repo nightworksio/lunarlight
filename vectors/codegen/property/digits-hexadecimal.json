@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/digits-hexadecimal",
+  "input": {
+    "name": "0x10"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"0x10\""
+    }
+  }
+}

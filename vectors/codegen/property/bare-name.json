@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/bare-name",
+  "input": {
+    "name": "userId"
+  },
+  "expect": {
+    "ok": {
+      "property": "userId"
+    }
+  }
+}
