@@ -164,8 +164,9 @@ impl Authorization {
     /// of the user, so that the pair would name another user, or where
     /// either holds one of ASCII's control characters, which RFC 7617
     /// refuses in both.
-    /// The encoded pair holds the password, so it is a secret, shown by
-    /// the password's name where it has one.
+    /// The encoded pair holds the password, so it is a secret made from
+    /// it: shown by the password's name where it has one, and bound to the
+    /// hosts the password is bound to.
     ///
     /// ```
     /// use lunarlight_http::Authorization;
@@ -185,7 +186,7 @@ impl Authorization {
         }
         let pair: Secret<String> = Secret::new(format!("{user}:{}", password.expose()));
         let encoded = STANDARD.encode(pair.expose());
-        let held = Secret::named_if(password.name(), encoded);
+        let held: Secret<String> = password.derived(encoded);
         Some(SecretText::plain("Basic ").and_secret(held))
     }
 

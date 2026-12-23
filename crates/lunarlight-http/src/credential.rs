@@ -28,7 +28,10 @@ use crate::field;
 /// control character would end the header early and start another, a byte
 /// past ASCII is read differently by each stack, and a space at an end is
 /// trimmed by some and kept by others. It is held as a secret, so its
-/// `Debug` shows none of it.
+/// `Debug` shows none of it, and each header value written from it holds
+/// that secret, with the hosts it is bound to where it is bound to any:
+/// a request that would take it elsewhere is
+/// [misdirected](crate::Request::misdirected), and is not sent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Credential(Secret<String>);
 

@@ -63,6 +63,14 @@ What is here:
   no space at an end, so no line end it was read with cuts its header
   short and every client sends it the same way. `Request::bearer`
   takes only one of these.
+- A secret bound to hosts, held to them: `Request::misdirected`
+  names the first secret a request carries, in its URL, in a header or
+  in a body sealed from a text, that may not go
+  to the host of its URL, and no client sends such a request
+  (`Request::unsendable`). `Request::misdirected_to` holds the URL
+  a redirect leads to by the same rule before it is followed, and
+  `HttpError::misdirected` keeps the refusal, which names the secret
+  and the host and never the value.
 - `cookie`s (RFC 6265): a `SetCookie` a service answered with, read
   as a user agent reads one and written as a server writes one, and the
   `cookies` of a request's `Cookie` header, written by

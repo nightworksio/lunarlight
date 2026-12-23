@@ -4,8 +4,9 @@ use std::fmt;
 use std::net::IpAddr;
 use std::time::Duration;
 
-use lunarlight_secret::SecretText;
+use lunarlight_secret::{Carried, Misdirected, SecretText};
 
+use crate::base::agreed;
 use crate::credential::Credential;
 use crate::error::{HttpError, UnansweredKind};
 use crate::headers::Headers;
@@ -19,6 +20,13 @@ use crate::response::bytes;
 /// its `Display` redact. A body is bytes, in which nothing can be found to
 /// redact, so both show its length alone. [`with_body`](Self::with_body)
 /// shows it in full for a dry run, unless it is `sealed`.
+///
+/// A secret bound to hosts is held to them here. The URL and each header
+/// value hold their secrets as secrets, binding and all, and a body sealed
+/// from a text keeps the name and the hosts of each bound secret written
+/// into it. [`misdirected`](Self::misdirected) says which of them the
+/// request would take where it may not go, and no client sends a request
+/// it answers for, as [`unsendable`](Self::unsendable) says.
 ///
 /// Its fields are public because everything that stands between a component
 /// and the network reads or changes one: the egress policy writes
@@ -37,6 +45,12 @@ pub struct Request {
     /// Whether the body carries a secret, so that it is shown by its length
     /// alone even where bodies are shown.
     pub sealed: bool,
+    /// The bound secrets written into the body, each by its name and its
+    /// hosts alone, where the body was [sealed from](Self::sealed_from) a
+    /// text that holds any: the body is bytes, which carry no binding of
+    /// their own, so the request keeps it beside them. The values are in
+    /// the body alone.
+    pub carries: Vec<Carried>,
     /// The most bytes of the response's body the caller asked to read, or
     /// nothing where it asked for no ceiling of its own. A longer body is
     /// not cut short: the response is answered without it. A request that
@@ -88,6 +102,7 @@ impl Request {
             headers: Headers::new(),
             body: Vec::new(),
             sealed: false,
+            carries: Vec::new(),
             most: None,
             repeatable: false,
             addresses: None,
@@ -118,6 +133,8 @@ impl Request {
     /// The request carrying `token` as its bearer token. A token is a
     /// [`Credential`], checked when it was given, so no request carries
     /// one that a client would cut short or send otherwise than another.
+    /// A token bound to hosts makes a request to any other host one that
+    /// is [`misdirected`](Self::misdirected), and so is not sent.
     #[must_use]
     pub fn bearer(self, token: &Credential) -> Self {
         self.header("Authorization", token.under("Bearer"))
@@ -159,16 +176,97 @@ impl Request {
     pub fn body(mut self, body: impl Into<Vec<u8>>) -> Self {
         self.body = body.into();
         self.sealed = false;
+        self.carries = Vec::new();
         self
     }
 
     /// The request with `body`, which carries a secret: it is sent as it is,
     /// and shown by its length alone.
+    ///
+    /// The bytes are the caller's, written from values it exposed by hand,
+    /// so a bound secret among them is held to no host here. A body that
+    /// holds one is [sealed from](Self::sealed_from) the text it is
+    /// written as.
     #[must_use]
     pub fn sealed_body(mut self, body: impl Into<Vec<u8>>) -> Self {
         self.body = body.into();
         self.sealed = true;
+        self.carries = Vec::new();
         self
+    }
+
+    /// The request with `body` written out as its body, sealed: sent as it
+    /// is, shown by its length alone, and held to the hosts of every bound
+    /// secret in `body`, which the request [keeps](Self::carries) by name
+    /// and hosts beside the bytes.
+    ///
+    /// It is how a secret reaches a body: a form's field or a JSON
+    /// string's value is written into the text as the secret it is, and
+    /// the value is exposed here and nowhere before.
+    ///
+    /// ```
+    /// use lunarlight_http::{Method, Request};
+    /// use lunarlight_secret::{Secret, SecretText};
+    ///
+    /// let secret: Secret<String> = Secret::named("CLIENT_SECRET", "not-a-real-secret");
+    /// let secret = secret.only_to(["login.example"])?;
+    /// let form = SecretText::plain("grant_type=client_credentials&client_secret=")
+    ///     .and_secret(secret);
+    /// let url = |url| SecretText::plain(url);
+    /// let request = Request::new(Method::Post, url("https://login.example/token"))
+    ///     .sealed_from(&form);
+    /// assert_eq!(request.misdirected(), None);
+    /// let elsewhere = Request::new(Method::Post, url("https://login.evil.example/token"))
+    ///     .sealed_from(&form);
+    /// let refused = elsewhere.misdirected().expect("another host");
+    /// assert_eq!(refused.secret(), Some("CLIENT_SECRET"));
+    /// assert_eq!(refused.host(), Some("login.evil.example"));
+    /// assert!(elsewhere.unsendable().is_some());
+    /// # Ok::<(), lunarlight_secret::BoundError>(())
+    /// ```
+    #[must_use]
+    pub fn sealed_from(mut self, body: &SecretText) -> Self {
+        self.body = body.expose().as_bytes().to_vec();
+        self.sealed = true;
+        self.carries = body.carried().collect();
+        self
+    }
+
+    /// The bound secret the request would take where it may not go, and
+    /// the host, or nothing where every secret it carries may go to its
+    /// URL: what [`misdirected_to`](Self::misdirected_to) answers for the
+    /// request's own URL.
+    #[must_use]
+    pub fn misdirected(&self) -> Option<Misdirected> {
+        self.misdirected_to(&self.url)
+    }
+
+    /// The first bound secret the request carries that may not be sent to
+    /// `url`, and the host, or nothing where each may: the secrets of its
+    /// own URL, then of its headers in order, then of its sealed body.
+    ///
+    /// It is the one place a request is held to what its secrets are bound
+    /// to. A client asks it of the request's own URL before it sends, and
+    /// whatever follows a redirect asks it of the URL the redirect leads
+    /// to before it follows, so the two cannot answer differently.
+    ///
+    /// The host is the one every reader of `url` finds, as an origin's is
+    /// (`base::origin_of`), held to the grammar the hosts a secret is
+    /// bound to are written in. A URL that is not `http` or `https`, or
+    /// whose host a client could read as another, or is not written as a
+    /// name or an address is, takes no bound secret. The port is the
+    /// URL's own and is not asked: a secret is bound to hosts.
+    #[must_use]
+    pub fn misdirected_to(&self, url: &SecretText) -> Option<Misdirected> {
+        let written = url.expose();
+        let place = agreed(&written).map(|(scheme, host, _)| (host, scheme == "https"));
+        let host = place.map(|(host, _)| host);
+        let secure = place.is_some_and(|(_, secure)| secure);
+        self.url
+            .carried()
+            .chain(self.headers.iter().flat_map(|(_, value)| value.carried()))
+            .chain(self.carries.iter().cloned())
+            .find_map(|carried| carried.misdirected(host, secure))
     }
 
     /// The request reading at most `bytes` of its response's body, for the
@@ -235,8 +333,10 @@ impl Request {
 
     /// Why no client sends the request, or nothing where one may: a header
     /// given that cannot be written as one header, as
-    /// [`Headers::unsendable`] names it, or else addresses it is held to
-    /// that are none.
+    /// [`Headers::unsendable`] names it, or else a secret it carries that
+    /// is bound to other hosts than its URL's, as
+    /// [`misdirected`](Self::misdirected) names it, or else addresses it is
+    /// held to that are none.
     ///
     /// Every client asks this before it sends anything, and answers with
     /// the error it gives, so a request is refused alike by every adapter,
@@ -244,8 +344,10 @@ impl Request {
     /// passes where production fails tells its writer nothing. The error is
     /// [`Unsendable`](UnansweredKind::Unsendable), its own kind, so it is
     /// not read as a policy that refused a host, and nothing sends it
-    /// again. The reason names neither a header nor its value, which may be
-    /// a credential.
+    /// again; for a bound secret it is [`Refused`](UnansweredKind::Refused),
+    /// as the request may not reach the host its URL names, and it holds
+    /// the refusal ([`HttpError::misdirected`]). The reason names neither a
+    /// header nor its value, which may be a credential.
     #[must_use]
     pub fn unsendable(&self) -> Option<HttpError> {
         let refused = |why: &dyn fmt::Display| {
@@ -253,6 +355,9 @@ impl Request {
         };
         if let Some(fault) = self.headers.unsendable() {
             return refused(&fault);
+        }
+        if let Some(refusal) = self.misdirected() {
+            return Some(HttpError::misdirecting(&self.url, refusal));
         }
         match self.addresses.as_deref() {
             Some([]) => refused(&"there is no address it may connect to"),
@@ -287,7 +392,8 @@ impl Request {
 
 impl fmt::Debug for Request {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Request")
+        let mut shown = f.debug_struct("Request");
+        shown
             .field("method", &self.method)
             .field("url", &self.url.redacted())
             .field("headers", &self.headers)
@@ -299,8 +405,12 @@ impl fmt::Debug for Request {
             .field("most", &self.most)
             .field("repeatable", &self.repeatable)
             .field("addresses", &self.addresses)
-            .field("connect", &self.connect)
-            .finish()
+            .field("connect", &self.connect);
+        // Shown where the body carries a bound secret, by name and hosts.
+        if !self.carries.is_empty() {
+            shown.field("carries", &self.carries);
+        }
+        shown.finish()
     }
 }
 

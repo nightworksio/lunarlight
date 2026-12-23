@@ -1,0 +1,116 @@
+//! The `bound/` cases: a request that carries secrets bound to hosts, held
+//! to them at its own URL and at the URL a redirect leads to, as the head
+//! of `vectors.rs` describes them.
+
+use lunarlight_http::{Authorization, Credential, Method, Request};
+use lunarlight_secret::{Bound, Secret, SecretText};
+use serde::Deserialize;
+use serde_json::{Value as Json, json};
+
+use crate::runner::Input;
+
+/// A secret a case's request carries: its name, the hosts it is bound to,
+/// whether the binding takes plain `http`, and where the request holds it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Held {
+    name: Option<String>,
+    hosts: Option<Vec<String>>,
+    plain: bool,
+    #[serde(rename = "in")]
+    place: String,
+}
+
+impl Held {
+    /// The secret, of the case's `value`.
+    fn secret(&self, value: &str) -> Secret<String> {
+        let secret: Secret<String> = Secret::named_if(self.name.as_deref(), value);
+        let Some(hosts) = &self.hosts else {
+            return secret;
+        };
+        let bound = Bound::new(hosts).expect("the vector's hosts are hosts");
+        secret.bound_to(if self.plain {
+            bound.over_plain()
+        } else {
+            bound
+        })
+    }
+}
+
+/// The request of a case: its URL with each secret held `in` its `query`
+/// after it, then each secret in a header in the order given, and a body
+/// sealed from the secrets held in it.
+fn request(input: &Input) -> Request {
+    let url = input.url.as_deref().expect("the vector names a URL");
+    let value = input.value.as_deref().expect("the vector names a value");
+    let carried = input.carried.as_deref().expect("the vector names secrets");
+    let held = |place: &'static str| carried.iter().filter(move |held| held.place == place);
+    let url = held("query")
+        .enumerate()
+        .fold(SecretText::plain(url), |url, (before, held)| {
+            url.and(if before == 0 { "?key=" } else { "&key=" })
+                .and_secret(held.secret(value))
+        });
+    let mut request = Request::new(Method::Get, url);
+    for held in carried {
+        let secret = held.secret(value);
+        request = match held.place.as_str() {
+            "bearer" => request.bearer(&Credential::new(secret).expect("a credential")),
+            "header" => request.header("X-Api-Key", SecretText::secret(secret)),
+            "basic" => {
+                let written = Authorization::basic_header("user", &secret);
+                request.header("Authorization", written.expect("basic credentials"))
+            }
+            "query" | "body" => request,
+            other => panic!("{other} is no place a vector's secret is held in"),
+        };
+    }
+    let body = held("body").fold(None, |body: Option<SecretText>, held| {
+        let body = body.map_or_else(|| SecretText::plain("key="), |body| body.and("&key="));
+        Some(body.and_secret(held.secret(value)))
+    });
+    match body {
+        Some(body) => request.sealed_from(&body),
+        None => request,
+    }
+}
+
+/// The answer to the vector `case` below `bound/`, by the directory it is
+/// in: `request/` holds the request to its own URL, and `redirect/` to the
+/// URL its `to` names. A case of any other directory is refused, so none is
+/// passed over, as is a `to` that a case of `request/` would not read.
+pub(crate) fn answer(case: &str, input: &Input) -> Json {
+    let value = input.value.as_deref().expect("the vector names a value");
+    let request = request(input);
+    let refused = match (case.split('/').nth(1), input.to.as_deref()) {
+        (Some("request"), None) => request.misdirected(),
+        (Some("redirect"), Some(to)) => request.misdirected_to(&SecretText::plain(to)),
+        _ => panic!("{case}: no such kind of case, or a `to` where none is read"),
+    };
+    let unsendable = request.unsendable();
+    let shown = [
+        format!("{request} {request:?} {request:#?} {}", request.with_body()),
+        format!("{refused:?} {unsendable:?} {unsendable:#?}"),
+        refused
+            .as_ref()
+            .map(ToString::to_string)
+            .unwrap_or_default(),
+        unsendable
+            .as_ref()
+            .map(ToString::to_string)
+            .unwrap_or_default(),
+    ];
+    let printed = shown.iter().any(|shown| shown.contains(value));
+    let refused = refused.map(|refused| {
+        json!({
+            "kind": refused.kind(),
+            "secret": refused.secret(),
+            "host": refused.host(),
+        })
+    });
+    json!({ "ok": {
+        "refused": refused,
+        "unsendable": unsendable.map(|refused| refused.kind()),
+        "printed": printed,
+    } })
+}

@@ -124,3 +124,48 @@ fn a_credential_written_into_a_plain_url_is_withheld_too() {
         "no answer from https://api.example/items?[REDACTED]"
     );
 }
+
+#[test]
+fn a_request_that_would_misdirect_a_secret_is_refused_and_keeps_why() {
+    let value = a_credential();
+    let secret: Secret<String> = Secret::named("API_KEY", value.clone());
+    let secret = secret.only_to(["api.example"]).unwrap();
+    let refusal = secret.misdirected(Some("evil.example"), true).unwrap();
+    let url = SecretText::plain("https://evil.example/v1?key=").and_secret(secret);
+    let error = HttpError::misdirecting(&url, refusal.clone());
+    assert_eq!(error.unanswered(), UnansweredKind::Refused);
+    assert_eq!(error.kind(), "refused");
+    assert_eq!(error.misdirected(), Some(&refusal));
+    assert_eq!(error.reason(), refusal.to_string());
+    assert_eq!(error.attempts(), 1);
+    assert_eq!(
+        error.to_string(),
+        "https://evil.example/v1?[REDACTED] may not be reached: a secret bound to hosts goes \
+         to no other, and evil.example is not one of them, in the secret API_KEY"
+    );
+    for shown in [
+        error.to_string(),
+        format!("{error:?}"),
+        format!("{error:#?}"),
+    ] {
+        assert!(!shown.contains(&value), "{shown}");
+    }
+    // Every other failure holds none, and counting its attempts keeps it.
+    assert_eq!(
+        HttpError::new(UnansweredKind::Refused, &plain(), "said so").misdirected(),
+        None
+    );
+    assert_eq!(error.after(3).misdirected(), Some(&refusal));
+}
+
+#[test]
+fn an_error_is_small_enough_to_be_a_part_of_every_crate_s_own() {
+    // The error of a crate that sends a request holds this one, and a
+    // result hands its error back by value, so what a failure seldom
+    // holds is behind a pointer. Seven pointers of 64 bits is the most.
+    assert!(
+        std::mem::size_of::<HttpError>() <= 56,
+        "{}",
+        std::mem::size_of::<HttpError>()
+    );
+}

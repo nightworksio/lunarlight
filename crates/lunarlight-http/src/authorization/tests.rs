@@ -184,3 +184,21 @@ fn basic_credentials_are_written_as_rfc_7617_writes_them_or_not_at_all() {
         ("token", "hunter2")
     );
 }
+
+#[test]
+fn basic_credentials_made_from_a_bound_password_are_bound_as_it_is() {
+    let password: Secret<String> = Secret::named("REGISTRY_TOKEN", "hunter2");
+    let password = password.only_to(["registry.example"]).unwrap();
+    let value = Authorization::basic_header("token", &password).unwrap();
+    let held: Vec<_> = value.secrets().collect();
+    assert_eq!(held.len(), 1);
+    for secret in held {
+        assert_eq!(secret.name(), Some("REGISTRY_TOKEN"));
+        assert_eq!(secret.bound(), password.bound());
+        assert!(secret.misdirected(Some("evil.example"), true).is_some());
+        assert_eq!(secret.misdirected(Some("registry.example"), true), None);
+    }
+    // One from a password bound to nothing is bound to nothing.
+    let free = Authorization::basic_header("token", &Secret::new("hunter2".to_owned())).unwrap();
+    assert!(free.secrets().all(|secret| secret.bound().is_none()));
+}

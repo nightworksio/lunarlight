@@ -300,6 +300,23 @@
 //! not printable ASCII or a space, or a space at an end, at the byte of
 //! the fault.
 //!
+//! A case of `bound/` has `url`, `value` and `carried` in its `input`: a
+//! request to that URL carrying secrets of that value, each a `{ "name",
+//! "hosts", "plain", "in" }`: its name or `null`, the hosts it is bound to
+//! or `null` for none, whether the binding takes plain `http`, and where
+//! the request holds it, `bearer`, `header`, `basic`, `query` or `body`.
+//! `expect` is `{ "ok": { "refused", "unsendable", "printed" } }`.
+//! `refused` is what `Request::misdirected` answers, `null` or `{ "kind",
+//! "secret", "host" }`: `hostless`, `unlisted` or `plain`, the secret's
+//! name and the host as it is matched, each `null` where there is none.
+//! `unsendable` is the kind `Request::unsendable` refuses the request by,
+//! or `null`, and `printed` whether `value` stands in any rendering of the
+//! request or of either refusal, which it never does.
+//!
+//! - `bound/request/…`: the request is held to its own URL.
+//! - `bound/redirect/…`: `input` adds `to`, the URL a redirect leads to,
+//!   and `refused` is what `Request::misdirected_to` answers for it.
+//!
 //! A case of `target/read/` has `target` in its `input`, a request's
 //! target as its bytes arrived. `expect` is `{ "ok": { "path", "query",
 //! "segments", "pairs" } }` where it is in the normal form: its path and
@@ -447,6 +464,10 @@ mod structured;
 mod call;
 
 #[cfg(test)]
+#[path = "vectors/bound.rs"]
+mod bound;
+
+#[cfg(test)]
 mod runner {
     use std::collections::BTreeMap;
 
@@ -538,6 +559,8 @@ mod runner {
         pub(crate) most_header_bytes: Option<usize>,
         pub(crate) most_part_bytes: Option<usize>,
         pub(crate) most_name_bytes: Option<usize>,
+        pub(crate) carried: Option<Vec<crate::bound::Held>>,
+        pub(crate) to: Option<String>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -701,6 +724,7 @@ mod runner {
             "authorization" if case.starts_with("authorization/write/") => basic(input),
             "authorization" => authorization(input),
             "credential" => credential(input),
+            "bound" => crate::bound::answer(case, input),
             "target" => target(input),
             "idempotency" => idempotency(case, input),
             "cookie" if case.starts_with("cookie/jar/") => crate::cookie::jar(input),

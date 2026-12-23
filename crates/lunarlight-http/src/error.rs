@@ -3,7 +3,7 @@
 use std::fmt;
 
 use lunarlight_secret::withheld::{self, Quoted};
-use lunarlight_secret::{REDACTED, SecretText, without_secrets};
+use lunarlight_secret::{Misdirected, REDACTED, SecretText, without_secrets};
 
 /// How far a request got before it went unanswered.
 ///
@@ -19,7 +19,9 @@ pub enum UnansweredKind {
     /// names it. Every client refuses it alike, so asking again, of any
     /// host, is refused again until the request is written otherwise.
     Unsendable,
-    /// It was not sent, because it may not reach the host its URL names.
+    /// It was not sent, because it may not reach the host its URL names:
+    /// a policy refuses the host, or the request carries a secret bound to
+    /// other hosts, as [`HttpError::misdirected`] then says.
     Refused,
     /// No connection to the host was made, so nothing of the request left.
     /// The one failure that may be a blip: a service still starting, or a
@@ -100,9 +102,15 @@ lunarlight_named::named!(UnansweredKind);
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpError {
     unanswered: UnansweredKind,
-    url: String,
+    /// A text that is never written to again, held without the room a
+    /// `String` keeps to grow.
+    url: Box<str>,
     reason: Quoted,
     attempts: u32,
+    /// Behind a pointer, since few failures hold one: the error is a part
+    /// of the error of every crate that sends a request, and each of those
+    /// is handed back by value.
+    misdirected: Option<Box<Misdirected>>,
 }
 
 impl HttpError {
@@ -117,12 +125,29 @@ impl HttpError {
     pub fn new(unanswered: UnansweredKind, url: &SecretText, reason: impl fmt::Display) -> Self {
         Self {
             unanswered,
-            url: withheld::without_credentials(&shown(url)),
+            url: withheld::without_credentials(&shown(url)).into_boxed_str(),
             reason: Quoted::new(without_secrets(&reason.to_string(), url.secrets(), |_| {
                 REDACTED
             })),
             attempts: 1,
+            misdirected: None,
         }
+    }
+
+    /// The request to `url` was not sent, because it would have taken a
+    /// secret to a host the secret is not bound to, or in the clear, as
+    /// `refusal` says: [`Refused`](UnansweredKind::Refused), since the
+    /// request may not reach the host its URL names, with the refusal's own
+    /// sentence as the reason and the refusal itself kept for the caller
+    /// that asks [`misdirected`](Self::misdirected).
+    ///
+    /// The refusal names the secret and the host and holds no value, so
+    /// neither does the error.
+    #[must_use]
+    pub fn misdirecting(url: &SecretText, refusal: Misdirected) -> Self {
+        let mut error = Self::new(UnansweredKind::Refused, url, &refusal);
+        error.misdirected = Some(Box::new(refusal));
+        error
     }
 
     /// The same failure, after `attempts` in all: for what asks again before
@@ -165,6 +190,15 @@ impl HttpError {
     #[must_use]
     pub const fn connected(&self) -> bool {
         self.unanswered.connected()
+    }
+
+    /// The bound secret the request would have taken where it may not go,
+    /// and the host, where that is why it was not sent: when the request
+    /// was written, or when a redirect would have led it there. Nothing
+    /// for every other failure.
+    #[must_use]
+    pub fn misdirected(&self) -> Option<&Misdirected> {
+        self.misdirected.as_deref()
     }
 
     /// How many times it was tried, the first included. One where nothing
