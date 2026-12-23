@@ -212,6 +212,12 @@ impl Request {
     /// string's value is written into the text as the secret it is, and
     /// the value is exposed here and nowhere before.
     ///
+    /// Its twins take a secret as a body too, which this crate's
+    /// [`body`](Self::body) cannot, as it takes bytes: the TypeScript
+    /// package's request whose body is a `Secret`, and the PHP extension's
+    /// `Request::body()` handed one. Each holds the request to that
+    /// secret's hosts as this does to those of a text's secrets.
+    ///
     /// ```
     /// use lunarlight_http::{Method, Request};
     /// use lunarlight_secret::{Secret, SecretText};
