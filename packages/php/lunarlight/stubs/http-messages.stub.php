@@ -29,7 +29,7 @@ namespace Lunarlight\Http {
      * headers and body, and how much of its answer is read. A header given that cannot be written
      * as one header is not held, and `unsendable()` says why: no client sends it. Each change
      * answers a new request. A dump shows its method, its URL withheld, the names of its headers
-     * and its body's length.
+     * and its body's length, and the name and the hosts of each bound secret its body carries.
      */
     final class Request
     {

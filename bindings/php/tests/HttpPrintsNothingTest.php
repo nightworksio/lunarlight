@@ -248,7 +248,7 @@ final class HttpPrintsNothingTest extends TestCase
             Http\Request::class => [
                 static fn(): object => new Http\Request(Http\Method::Post, new Secret(self::SECRET))
                     ->header('Authorization', 'Bearer ' . self::SECRET)
-                    ->body(new Secret(self::SECRET)),
+                    ->body(new Secret(self::SECRET, 'API_KEY')->onlyTo(['api.example'])),
                 self::SHOWN,
             ],
             Http\Response::class => [static fn(): object => self::answered(), self::SHOWN],

@@ -11,6 +11,7 @@ use Lunarlight\Http\HttpError;
 use Lunarlight\Http\Method;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\UnansweredKind;
+use Lunarlight\Secret\Bound;
 use Lunarlight\Secret\Carried;
 use Lunarlight\Secret\MisdirectedKind;
 use Lunarlight\Secret\Secret;
@@ -151,6 +152,31 @@ final class HttpBoundTest extends TestCase
         }
         self::assertCount(1, $sealed->header('Accept', 'text/plain')->atMost(8)->carries());
         self::assertSame('API_KEY', $sealed->body('plain')->body(self::key())->carries()[0]->name);
+    }
+
+    public function testADumpShowsTheNameAndTheHostsOfWhatTheBodyCarriesAndNeverAValue(): void
+    {
+        $plain = Secret::named('PLAIN_KEY', self::VALUE)->boundTo(Bound::of(['[2000::7]', 'cdn.example'])->overPlain());
+        $body = SecretText::of('a=')->andSecret(self::key())->and('&b=')->andSecret(Secret::of(self::VALUE)->onlyTo([]))
+            ->and('&c=')->andSecret($plain);
+        $request = new Request(Method::Post, 'https://api.example/v1')->sealedFrom($body);
+        self::assertSame(
+            [
+                ['name' => 'API_KEY', 'hosts' => ['api.example'], 'plain' => false],
+                ['name' => null, 'hosts' => [], 'plain' => false],
+                ['name' => 'PLAIN_KEY', 'hosts' => ['cdn.example', '[2000::7]'], 'plain' => true],
+            ],
+            $request->__debugInfo()['carries'] ?? null,
+        );
+        self::assertSame(
+            [['name' => 'API_KEY', 'hosts' => ['api.example'], 'plain' => false]],
+            new Request(Method::Post, 'https://api.example/v1')->body(self::key())->__debugInfo()['carries'] ?? null,
+        );
+        self::assertStringNotContainsString(self::VALUE, print_r($request, true));
+        foreach ([$request->body('plain'), new Request(Method::Get, SecretText::of(self::key()))] as $none) {
+            self::assertArrayNotHasKey('carries', $none->__debugInfo());
+            self::assertSame(['method', 'url', 'headers', 'body'], array_keys($none->__debugInfo()));
+        }
     }
 
     public function testASecretBoundToNoHostsGoesAnywhere(): void

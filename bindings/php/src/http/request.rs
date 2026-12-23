@@ -373,7 +373,8 @@ impl Request {
     }
 
     /// What a dump shows of it: its method, its URL withheld, the names of
-    /// its headers and its body's length.
+    /// its headers and its body's length, and where its body carries bound
+    /// secrets, the name and the hosts of each.
     ///
     /// # Errors
     ///
@@ -386,6 +387,18 @@ impl Request {
         let names = request.headers.iter().map(|(name, _)| name.clone());
         shown.insert("headers", names.collect::<Vec<_>>())?;
         shown.insert("body", number::whole(request.body.len()))?;
+        if !request.carries.is_empty() {
+            let mut listed = ZendHashTable::new();
+            for carried in &request.carries {
+                let hosts = carried.bound().hosts().map(ToString::to_string);
+                let mut one = ZendHashTable::new();
+                one.insert("name", carried.name().map(str::to_owned))?;
+                one.insert("hosts", hosts.collect::<Vec<_>>())?;
+                one.insert("plain", carried.bound().takes_plain())?;
+                listed.push(one)?;
+            }
+            shown.insert("carries", listed)?;
+        }
         Ok(shown)
     }
 }
