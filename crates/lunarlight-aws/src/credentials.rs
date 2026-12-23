@@ -1,6 +1,6 @@
 //! What a request is signed with.
 
-use lunarlight_secret::{Secret, SecretError, Secrets};
+use lunarlight_secret::{Bound, BoundError, Secret, SecretError, Secrets};
 
 /// The variable naming the access key's id, as the AWS SDKs read it.
 pub const ACCESS_KEY_ID: &str = "AWS_ACCESS_KEY_ID";
@@ -46,6 +46,31 @@ impl Credentials {
             session_token: Some(session_token),
             ..self
         }
+    }
+
+    /// The same credentials, each of them bound to `hosts`, the hosts of
+    /// the service they are for, such as `dynamodb.eu-west-1.amazonaws.com`:
+    /// a [`Signer`](crate::Signer) made with them signs for those hosts
+    /// alone, and the id and the session token travel to no other. Bound
+    /// where they are read, an endpoint a setting writes elsewhere is sent
+    /// nothing of them.
+    ///
+    /// # Errors
+    ///
+    /// Where an entry of `hosts` is no host name or address on its own, as
+    /// [`BoundError`] says.
+    pub fn only_to<S: AsRef<str>>(
+        self,
+        hosts: impl IntoIterator<Item = S>,
+    ) -> Result<Self, BoundError> {
+        let bound = Bound::new(hosts)?;
+        Ok(Self {
+            access_key_id: self.access_key_id.bound_to(bound.clone()),
+            secret_access_key: self.secret_access_key.bound_to(bound.clone()),
+            session_token: self
+                .session_token
+                .map(|token| token.bound_to(bound.clone())),
+        })
     }
 
     /// The credentials `secrets` holds under the names the AWS SDKs read:
@@ -137,5 +162,29 @@ mod tests {
             shown,
             "Credentials { access_key_id: [REDACTED], secret_access_key: [REDACTED], session_token: Some([REDACTED]) }"
         );
+    }
+
+    /// Each of the three is bound, and a host that is none binds nothing.
+    #[test]
+    fn credentials_are_bound_to_the_hosts_of_their_service_each_of_them() {
+        let bound = Bound::new(["dynamodb.eu-west-1.amazonaws.com"]).unwrap();
+        let keys = Credentials::new(Secret::new("id"), Secret::new("key"));
+        let long_lived = keys.clone().only_to(["DynamoDB.eu-west-1.amazonaws.com."]);
+        let long_lived = long_lived.unwrap();
+        assert_eq!(long_lived.access_key_id.bound(), Some(&bound));
+        assert_eq!(long_lived.secret_access_key.bound(), Some(&bound));
+        assert_eq!(long_lived.session_token, None);
+        assert_eq!(long_lived.access_key_id.expose(), "id");
+
+        let temporary = keys.clone().with_session_token(Secret::new("token"));
+        let temporary = temporary
+            .only_to(["dynamodb.eu-west-1.amazonaws.com"])
+            .unwrap();
+        let token = temporary.session_token.unwrap();
+        assert_eq!(token.bound(), Some(&bound));
+        assert_eq!(token.expose(), "token");
+
+        let refused = keys.only_to(["https://dynamodb.eu-west-1.amazonaws.com"]);
+        assert_eq!(refused.unwrap_err().kind(), "not_a_host");
     }
 }
