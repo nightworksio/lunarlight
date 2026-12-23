@@ -137,10 +137,7 @@ fn spelled(secret: &Secret<String>, cased: impl Fn(String) -> Vec<String>) -> Ve
             texts.push(text);
         }
     }
-    texts
-        .into_iter()
-        .map(|text| Secret::named_if(secret.name(), text))
-        .collect()
+    texts.into_iter().map(|text| secret.derived(text)).collect()
 }
 
 /// `value` as the inside of a JSON string.

@@ -409,7 +409,7 @@ fn parts(secret: &Secret<String>) -> Vec<Secret<String>> {
     let lines = value.lines().filter(|line| *line != value);
     std::iter::once(value.as_str())
         .chain(lines)
-        .map(|part| Secret::named_if(secret.name(), part))
+        .map(|part| secret.derived(part))
         .collect()
 }
 
