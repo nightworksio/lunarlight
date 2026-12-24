@@ -15,7 +15,8 @@
 //!
 //! - `secret`: a secret's value held as a handle, which nothing prints and
 //!   which leaves only through `lunarlight_secret_expose`: the one way a
-//!   secret crosses into the library;
+//!   secret crosses into the library; and the hosts a secret is bound to,
+//!   which are no secret, read as text;
 //! - `cassette`: reading a cassette of recorded HTTP exchanges, scrubbing
 //!   it, replaying it, and recording one through the host's own client,
 //!   asked through the question loop;

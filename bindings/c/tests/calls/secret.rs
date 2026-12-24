@@ -3,13 +3,13 @@
 use std::ptr;
 
 use lunarlight_c::secret::{
-    LunarlightSecret, lunarlight_secret_expose, lunarlight_secret_free, lunarlight_secret_name,
-    lunarlight_secret_new, lunarlight_secret_redacted, lunarlight_secret_same,
-    lunarlight_secret_with_expires,
+    LunarlightSecret, lunarlight_secret_expose, lunarlight_secret_free, lunarlight_secret_host,
+    lunarlight_secret_hosts, lunarlight_secret_name, lunarlight_secret_new,
+    lunarlight_secret_redacted, lunarlight_secret_same, lunarlight_secret_with_expires,
 };
 
-use super::surface::{self, Owned, called};
-use super::{NOT_UTF8, NOWHERE, declined, nowhere, said};
+use super::surface::{self, Failure, Owned, called};
+use super::{NOT_UTF8, NOWHERE, answered, declined, nowhere, said};
 
 /// The secret whose value is `value`, named `name` where it has one.
 fn made(value: &[u8], name: Option<&str>) -> Owned<LunarlightSecret> {
@@ -140,4 +140,88 @@ fn a_secret_that_is_not_there_is_refused_and_names_nothing() {
         ("request", "a pointer to bytes of a length above 0 is null")
     );
     lunarlight_secret_free(None);
+}
+
+/// What the JSON list `written` says of the hosts a secret is bound to.
+fn hosts(written: &str) -> Result<String, Failure> {
+    answered(|out, failure| {
+        // SAFETY: the list is lent for the call.
+        unsafe { lunarlight_secret_hosts(written.as_ptr(), written.len(), out, failure) }
+    })
+}
+
+/// The host the bytes `written` name, in the form it is matched in.
+fn host(written: &[u8]) -> Result<Option<String>, Failure> {
+    let read = called(|out, failure| {
+        // SAFETY: the text is lent for the call.
+        unsafe { lunarlight_secret_host(written.as_ptr(), written.len(), out, failure) }
+    });
+    read.map(surface::text_or_none)
+}
+
+#[test]
+fn the_hosts_a_secret_is_bound_to_are_read_as_the_bridge_reads_them() {
+    assert_eq!(
+        hosts(r#"["cdn.example.", "API.example", "api.example", "[2001:db8:0::7]"]"#).unwrap(),
+        r#"["api.example","cdn.example","[2001:db8::7]"]"#
+    );
+    assert_eq!(hosts("[]").unwrap(), "[]");
+    let refused = declined(hosts(
+        r#"["api.example", "https://user:hunter2@api.example"]"#,
+    ));
+    assert_eq!(refused.kind, "not_a_host");
+    assert_eq!(
+        serde_json::Value::Object(refused.detail),
+        serde_json::json!({ "place": 2, "reason": "character", "at": 5 })
+    );
+    assert!(!refused.message.contains("hunter2"), "{}", refused.message);
+    assert!(
+        refused.message.starts_with("host number 2 "),
+        "{}",
+        refused.message
+    );
+    assert_eq!(declined(hosts("{}")).kind, "request");
+    assert_eq!(declined(hosts("")).kind, "request");
+}
+
+#[test]
+fn the_host_of_a_request_is_read_or_is_none() {
+    assert_eq!(
+        host(b"API.Example.").unwrap().as_deref(),
+        Some("api.example")
+    );
+    assert_eq!(
+        host(b"[2001:DB8:0::7]").unwrap().as_deref(),
+        Some("[2001:db8::7]")
+    );
+    for unread in [&b""[..], b"api.example:443", b"a..b", b"xn--a.example"] {
+        assert_eq!(host(unread).unwrap(), None);
+    }
+    assert_eq!(
+        said(&declined(host(NOT_UTF8))),
+        ("request", "the text is not UTF-8")
+    );
+}
+
+#[test]
+fn a_reading_of_hosts_with_nowhere_to_answer_is_refused() {
+    let lost = nowhere(|failure| {
+        // SAFETY: the list is lent for the call.
+        unsafe { lunarlight_secret_hosts(b"[]".as_ptr(), 2, None, failure) }
+    });
+    assert_eq!(said(&lost), ("request", NOWHERE));
+    let lost = nowhere(|failure| {
+        // SAFETY: the text is lent for the call.
+        unsafe { lunarlight_secret_host(b"a".as_ptr(), 1, None, failure) }
+    });
+    assert_eq!(said(&lost), ("request", NOWHERE));
+    let null = called(|out, failure| {
+        // SAFETY: a null pointer with a length is what is tested: it is
+        // refused, and never read.
+        unsafe { lunarlight_secret_hosts(ptr::null(), 2, out, failure) }
+    });
+    assert_eq!(
+        said(&declined(null.map(surface::text))),
+        ("request", "a pointer to bytes of a length above 0 is null")
+    );
 }

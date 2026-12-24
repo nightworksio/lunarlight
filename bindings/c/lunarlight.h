@@ -1355,6 +1355,37 @@ enum LunarlightStatus lunarlight_secret_same(const struct LunarlightSecret *secr
                                              bool *out,
                                              struct LunarlightFailure *failure);
 
+// The hosts a secret is bound to, which the JSON list of texts at `hosts`
+// writes, each once in the form it is matched in, as a JSON list: the
+// names, then the addresses. An entry that is no host on its own is a
+// failure of kind `not_a_host`, whose detail says where the entry stands
+// as `place`, the first being 1, the name of its fault as `reason`, and
+// the byte of the entry the fault is at as `at`. Its message says the
+// same and nothing of the entry, which may be a URL that carries a
+// credential.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_secret_hosts(const uint8_t *hosts,
+                                              size_t hosts_len,
+                                              struct LunarlightBuffer *out,
+                                              struct LunarlightFailure *failure);
+
+// The host the text at `host` names, in the form it is matched in, as the
+// host of a request's URL is read before a bound secret is sent to it, or
+// the buffer that holds nothing where the text is written neither as a
+// host name nor as an address is: a host on no list, which a bound secret
+// does not go to.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_secret_host(const uint8_t *host,
+                                             size_t host_len,
+                                             struct LunarlightBuffer *out,
+                                             struct LunarlightFailure *failure);
+
 // Frees `secret`, writing 0 over its value. A null `secret` is nothing to
 // free.
 void lunarlight_secret_free(struct LunarlightSecret *secret);

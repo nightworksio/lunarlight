@@ -9,14 +9,19 @@
 //! is shown wherever its value would be, is text. A call that takes
 //! secrets is lent a list of handles, and its JSON names each by its
 //! place in the list.
+//!
+//! The hosts a secret is bound to are no secret, and are read as text: a
+//! host whose secrets hold their own binding asks what a list of hosts
+//! says and which host a request goes to, so every language takes and
+//! refuses the same entries.
 
 use std::mem::MaybeUninit;
 
-use lunarlight_bridge::secret::Secret;
+use lunarlight_bridge::secret::{self, Secret};
 
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, bytes,
-    called, handed, held, place, text_or_none, told,
+    called, handed, held, place, text, text_or_none, told,
 };
 
 /// A secret's value, with the name its configuration gives it where it has
@@ -144,6 +149,57 @@ pub extern "C" fn lunarlight_secret_same(
         let secret = held(secret, "the secret")?;
         let other = held(other, "the other secret")?;
         Ok(told(out, secret.0.same(&other.0)))
+    })
+}
+
+/// The hosts a secret is bound to, which the JSON list of texts at `hosts`
+/// writes, each once in the form it is matched in, as a JSON list: the
+/// names, then the addresses. An entry that is no host on its own is a
+/// failure of kind `not_a_host`, whose detail says where the entry stands
+/// as `place`, the first being 1, the name of its fault as `reason`, and
+/// the byte of the entry the fault is at as `at`. Its message says the
+/// same and nothing of the entry, which may be a URL that carries a
+/// credential.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_secret_hosts(
+    hosts: *const u8,
+    hosts_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let out = place(out)?;
+        // SAFETY: the caller lends `hosts_len` bytes at `hosts`.
+        let hosts = unsafe { text(hosts, hosts_len) }?;
+        Ok(answered(out, secret::listed(hosts)?))
+    })
+}
+
+/// The host the text at `host` names, in the form it is matched in, as the
+/// host of a request's URL is read before a bound secret is sent to it, or
+/// the buffer that holds nothing where the text is written neither as a
+/// host name nor as an address is: a host on no list, which a bound secret
+/// does not go to.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_secret_host(
+    host: *const u8,
+    host_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let out = place(out)?;
+        // SAFETY: the caller lends `host_len` bytes at `host`.
+        let host = unsafe { text(host, host_len) }?;
+        Ok(answered_or_none(out, secret::host(host)))
     })
 }
 
