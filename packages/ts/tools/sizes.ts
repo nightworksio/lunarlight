@@ -345,6 +345,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // length and a depth each held to its bound, and the sentence of each of the seven refusals,
     // which is most of it; the trim and UTF-8 are `bytes`'.
     problem: 2_800,
+    // What a text is: the readers of an address, a media type, a path, a number, the patterns of
+    // printf and of a date in three families of letters, a regular expression's constructs, class
+    // names and an identifier's style, each over code units or characters, and the count of letters
+    // that makes prose; a URL is `url`'s, a name's words `named`'s, and white space `bytes`'.
+    prose: 4_800,
     // With what it hands the wasm module, how it puts the module's answers back together, its own
     // code for each part, which answers where no module is, the values learned, where each marker
     // stands in the text it was given, and how much of a run of text an IBAN or a BSN is; the length

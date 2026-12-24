@@ -1,0 +1,33 @@
+{
+  "name": "@nightworksio/lunarlight-prose",
+  "description": "Whether a text is prose or a token: a URL, an email address, a path, an identifier, class names, a number, a date or printf pattern, a media type, a regular expression or a symbol, as the Rust crate answers it",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/prose"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. prose/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-bytes": "workspace:^",
+    "@nightworksio/lunarlight-named": "workspace:^",
+    "@nightworksio/lunarlight-url": "workspace:^"
+  }
+}

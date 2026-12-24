@@ -846,6 +846,18 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  prose:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-named':
+        specifier: workspace:^
+        version: link:../named
+      '@nightworksio/lunarlight-url':
+        specifier: workspace:^
+        version: link:../url
+
   redact:
     dependencies:
       '@nightworksio/lunarlight-bytes':
