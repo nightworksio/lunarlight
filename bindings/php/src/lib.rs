@@ -217,20 +217,6 @@ mod messageformat;
 mod module;
 #[cfg(feature = "named")]
 mod named;
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "crawl",
-    feature = "csv",
-    feature = "glob",
-    feature = "json",
-    feature = "named",
-    feature = "problem",
-    feature = "secret",
-    feature = "sse",
-    feature = "units",
-    feature = "yaml"
-))]
 mod number;
 #[cfg(any(
     feature = "backoff",
