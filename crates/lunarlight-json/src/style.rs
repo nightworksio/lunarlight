@@ -168,7 +168,7 @@ impl Tally {
 /// What a document shows of how it writes what is between its values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct Shown<'t> {
-    /// How its lines end: with `\r\n` where any does.
+    /// How its first line ends, where it has more than one.
     pub(crate) end: Option<LineEnd>,
     /// The space before the first member or element of the document's own
     /// value.

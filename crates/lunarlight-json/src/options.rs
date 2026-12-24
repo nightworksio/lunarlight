@@ -1,6 +1,8 @@
 //! How far a reader goes for a document, and how what is added to one is
 //! laid out where the document shows no layout of its own.
 
+use lunarlight_lines::{Ends, first_end};
+
 /// The most a reader takes on: how many bytes, and how deep.
 ///
 /// Reading is linear in the text, so the size bounds the time, and it
@@ -66,6 +68,17 @@ impl LineEnd {
             Self::Lf => "\n",
             Self::CrLf => "\r\n",
         }
+    }
+
+    /// The line end `text` is written with, which is that of its first
+    /// line, as every editor of a text reads it, or `None` for a text of
+    /// one line. A lone `\r` is space between values and no line end a
+    /// document is written with.
+    pub(crate) fn of(text: &str) -> Option<Self> {
+        first_end(text, Ends::Newline).map(|end| match end {
+            lunarlight_lines::LineEnd::CrLf => Self::CrLf,
+            lunarlight_lines::LineEnd::Lf | lunarlight_lines::LineEnd::Cr => Self::Lf,
+        })
     }
 }
 

@@ -15,7 +15,7 @@ pub(super) struct Extent {
     pub(super) bytes: usize,
     /// How many lines end in it.
     lines: usize,
-    /// How its lines end: with `\r\n` where any does, or else with `\n`.
+    /// How its first line that ends in `\n` ends: with `\r\n` or with `\n`.
     pub(super) end: Option<LineEnd>,
     /// Whether it starts with `\n`.
     starts: bool,
@@ -39,11 +39,7 @@ impl Extent {
         Self {
             bytes: text.len(),
             lines: after.line().saturating_sub(1),
-            end: if text.contains("\r\n") {
-                Some(LineEnd::CrLf)
-            } else {
-                text.contains('\n').then_some(LineEnd::Lf)
-            },
+            end: LineEnd::of(text),
             starts: text.starts_with('\n'),
             ends: text.ends_with('\r'),
         }
@@ -74,11 +70,12 @@ impl Extent {
                 .lines
                 .saturating_add(next.lines)
                 .saturating_sub(usize::from(split)),
-            end: match (self.end, next.end) {
-                _ if split => Some(LineEnd::CrLf),
-                (Some(LineEnd::CrLf), _) | (_, Some(LineEnd::CrLf)) => Some(LineEnd::CrLf),
-                (one, other) => one.or(other),
-            },
+            // The first line end of both is that of this, or else the
+            // `\r\n` split between them, or else that of `next`.
+            end: self
+                .end
+                .or_else(|| split.then_some(LineEnd::CrLf))
+                .or(next.end),
             starts: self.starts,
             ends: next.ends,
         }
@@ -110,7 +107,18 @@ mod tests {
     #[test]
     fn two_pieces_are_measured_as_the_text_of_both() {
         for text in [
-            "", "a", "\n", "\r", "\r\n", "\n\r", "\r\r\n\n", "a\r\nb", "a\rb\nc", "\n\r\n\r",
+            "",
+            "a",
+            "\n",
+            "\r",
+            "\r\n",
+            "\n\r",
+            "\r\r\n\n",
+            "a\r\nb",
+            "a\rb\nc",
+            "\n\r\n\r",
+            "a\nb\r\nc",
+            "a\r\nb\nc",
         ] {
             let whole = Extent::of(text);
             for at in 0..=text.len() {
@@ -130,9 +138,15 @@ mod tests {
         let end = |text| Extent::of(text).end;
         assert_eq!(end("a\rb"), None);
         assert_eq!(end("a\nb"), Some(LineEnd::Lf));
-        assert_eq!(end("a\nb\r\n"), Some(LineEnd::CrLf));
+        assert_eq!(end("a\nb\r\n"), Some(LineEnd::Lf));
+        assert_eq!(end("a\r\nb\n"), Some(LineEnd::CrLf));
+        assert_eq!(end("a\rb\r\n"), Some(LineEnd::CrLf));
         let split = Extent::of("a\r").then(Extent::of("\nb"));
         assert_eq!(split.end, Some(LineEnd::CrLf));
+        let first = Extent::of("a\nb\r").then(Extent::of("\nc"));
+        assert_eq!(first.end, Some(LineEnd::Lf));
+        let next = Extent::of("a\rb").then(Extent::of("c\nd\r\n"));
+        assert_eq!(next.end, Some(LineEnd::Lf));
     }
 
     #[test]
