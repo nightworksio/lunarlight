@@ -47,3 +47,21 @@ test('each casing joins the words its way', () => {
     });
     expect(cased('', 'pascal')).toBe('');
 });
+
+test('a word starts where the case of a letter says so, and a digit carries on its word', () => {
+    expect(words('XMLHttpRequest')).toEqual(['XML', 'Http', 'Request']);
+    expect(words('userId')).toEqual(['user', 'Id']);
+    expect(words('Int32Array')).toEqual(['Int32', 'Array']);
+    expect(words('HTTP2')).toEqual(['HTTP2']);
+    expect(words('2fa 2FA')).toEqual(['2fa', '2FA']);
+    expect(words('OAuth')).toEqual(['O', 'Auth']);
+    expect(words('-a--b-')).toEqual(['a', 'b']);
+});
+
+test('an underscore parts two words in camel and Pascal case where a digit meets a digit alone', () => {
+    expect(cased('a1 b', 'camel')).toBe('a1B');
+    expect(cased('a 1', 'pascal')).toBe('A1');
+    expect(cased('a1 2', 'camel')).toBe('a1_2');
+    expect(cased('x y', 'pascal')).toBe('XY');
+    expect(cased('user 2fa', 'camel')).toBe('user2fa');
+});
