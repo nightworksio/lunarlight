@@ -52,6 +52,78 @@ impl Ends {
     }
 }
 
+/// The line end a line ends in.
+///
+/// A file kept by hand has one, and a line added to it is written with the
+/// same, so that an edit changes the lines it means to and no other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum LineEnd {
+    /// `\n`, the line end of a text that shows none.
+    #[default]
+    Lf,
+    /// `\r\n`.
+    CrLf,
+    /// A lone `\r`, which only [`Ends::All`] reads as a line end.
+    Cr,
+}
+
+impl LineEnd {
+    /// The line end itself.
+    #[must_use]
+    pub const fn text(self) -> &'static str {
+        match self {
+            Self::Lf => "\n",
+            Self::CrLf => "\r\n",
+            Self::Cr => "\r",
+        }
+    }
+
+    /// Its name, the word a vector expects: `lf`, `crlf` or `cr`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Lf => "lf",
+            Self::CrLf => "crlf",
+            Self::Cr => "cr",
+        }
+    }
+}
+
+/// The line end the first line of `text` ends in, as `ends` ends it, or
+/// `None` for a text of one line.
+///
+/// This is the one answer to which line end a text is written with, for
+/// every editor that adds a line to one. A text whose lines end in more
+/// than one way is written with its first, which a reader sees without
+/// reading the rest and which stays the answer however much is added below
+/// it. A text of one line shows none, and the caller says what it is given:
+/// [`LineEnd`]'s default is `\n`.
+///
+/// Under [`Ends::Newline`] a lone `\r` is a character of its line, so the
+/// answer is never [`LineEnd::Cr`], and a `\r` just before the first `\n`
+/// is that line end's own.
+///
+/// ```
+/// use lunarlight_lines::{Ends, LineEnd, first_end};
+///
+/// assert_eq!(first_end("a\nb\r\n", Ends::Newline), Some(LineEnd::Lf));
+/// assert_eq!(first_end("a\rb\r\n", Ends::Newline), Some(LineEnd::CrLf));
+/// assert_eq!(first_end("a\rb\r\n", Ends::All), Some(LineEnd::Cr));
+/// assert_eq!(first_end("a", Ends::All).unwrap_or_default().text(), "\n");
+/// ```
+#[must_use]
+pub fn first_end(text: &str, ends: Ends) -> Option<LineEnd> {
+    let first = split(text, ends).next()?;
+    match text.as_bytes().get(first.content.end..first.whole.end)? {
+        b"\n" => Some(LineEnd::Lf),
+        b"\r\n" => Some(LineEnd::CrLf),
+        b"\r" => Some(LineEnd::Cr),
+        // The last line of a text, which is its first where it has one, ends
+        // in nothing.
+        _ => None,
+    }
+}
+
 /// One line of a text: its number, and its bytes with and without the
 /// line end.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

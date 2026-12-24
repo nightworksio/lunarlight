@@ -13,6 +13,8 @@
 //!   of a line.
 //! - [`split`] walks the lines of a text and [`line_of`] finds the line of
 //!   one offset, both without an index, for a text asked about once.
+//! - [`first_end`] is the [`LineEnd`] a text's first line ends in, the one
+//!   every editor writes the lines it adds to the text with.
 //! - [`Place`] is where a reader that refuses a text says the fault is: the
 //!   byte and its line, written `line 3`. A [`Refusal`] is the error each
 //!   such reader gives: a kind of the reader's own, a [`Reason`], and the
@@ -37,6 +39,12 @@
 //! compilers, tree-sitter and `git` read it as a character of its line. A
 //! position agrees with the tool it is shown beside only when both count the
 //! same line ends. [`Ends::All`] counts all three and is the default.
+//!
+//! A text is written with the line end of its first line, [`first_end`],
+//! whatever its later lines end in, and a text of one line shows none. An
+//! editor of any format asks here, with the [`Ends`] its format reads, so
+//! that a file whose lines end in more than one way is added to alike by
+//! each of them.
 //!
 //! # Columns
 //!
@@ -125,4 +133,4 @@ pub use measure::{Measure, graphemes_within};
 pub use place::{Limits, Place};
 pub use position::{Position, Unit};
 pub use refusal::{Reason, Refusal};
-pub use split::{Ends, Line, Split, line_of, split};
+pub use split::{Ends, Line, LineEnd, Split, first_end, line_of, split};

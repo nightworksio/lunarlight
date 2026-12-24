@@ -22,6 +22,9 @@
 //!   `{ "ok": <offset> }`.
 //! - `line/…`: `input` adds `offset`, which may be past the end. `expect`
 //!   is `{ "ok": <line> }`, found with and without an index.
+//! - `end/…`: `input` is `text` and `ends`. `expect` is `{ "ok": <end> }`:
+//!   the line end the text's first line ends in, `"lf"`, `"crlf"` or
+//!   `"cr"`, or `null` for a text of one line.
 //! - `measure/…`: `input` is `text` alone. `expect` is `{ "ok": { "bytes",
 //!   "utf16", "chars", "graphemes" } }`: how long the whole text is in
 //!   each measure, a grapheme being Unicode's extended grapheme cluster.
@@ -65,7 +68,8 @@ mod runner {
     use std::fmt;
 
     use lunarlight_lines::{
-        Decoding, Ends, Error, Lines, Measure, Position, Reason, Refusal, Unit, line_of, split,
+        Decoding, Ends, Error, LineEnd, Lines, Measure, Position, Reason, Refusal, Unit, first_end,
+        line_of, split,
     };
     use lunarlight_testkit::vectors::{Vector, unhex};
     use serde::Deserialize;
@@ -159,6 +163,9 @@ mod runner {
             input.lines().offset(position, input.unit()).map(Json::from)
         } else if case.starts_with("line/") {
             Ok(Json::from(line(input)))
+        } else if case.starts_with("end/") {
+            let end = first_end(&input.text, input.ends.into());
+            Ok(Json::from(end.map(LineEnd::name)))
         } else if case.starts_with("measure/") {
             Ok(measured(&input.text))
         } else if case.starts_with("shorten/") {
