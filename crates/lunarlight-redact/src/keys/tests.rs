@@ -1,4 +1,5 @@
 use super::*;
+use lunarlight_testkit::every_text;
 
 fn entry<'k>(keys: &'k Keys, key: &str) -> Option<&'k str> {
     keys.written().nth(keys.position(key)?)
@@ -134,15 +135,7 @@ fn a_blank_entry_is_no_entry() {
 /// it reads as an `f64`, and so is one longer than any float holds.
 #[test]
 fn a_text_of_digits_and_dots_is_a_decimal_where_it_reads_as_a_float() {
-    let mut texts = vec![String::new()];
-    for _ in 0..6 {
-        let longer: Vec<String> = texts
-            .iter()
-            .filter(|text| text.len() == texts.last().map_or(0, String::len))
-            .flat_map(|text| ["0", "7", "."].map(|next| format!("{text}{next}")))
-            .collect();
-        texts.extend(longer);
-    }
+    let mut texts = every_text(&["0", "7", "."], 6);
     texts.push("9".repeat(400));
     texts.push(format!("{}.{}", "9".repeat(400), "9".repeat(400)));
     for text in &texts {
