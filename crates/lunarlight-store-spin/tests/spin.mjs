@@ -10,8 +10,8 @@
 // `LUNARLIGHT_TEST_POSTGRES` holds, which the component is given in its manifest.
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { join } from "node:path";
+import { started } from "../../lunarlight-testkit/node/ports.mjs";
 
 // How many races of each kind, and how many writers in each.
 const ROUNDS = 40;
@@ -42,12 +42,16 @@ const built = execFileSync(
 const wasm = JSON.parse(built.match(/"[^"]*store_spin_component\.wasm"/)[0]);
 
 // Spin keeps the store and the database `default` in `.spin` beside the manifest, so an
-// application in a directory of its own starts with empty ones.
-const home = mkdtempSync(join(process.argv[2], "spin-"));
-copyFileSync(wasm, join(home, "suite.wasm"));
-writeFileSync(
-  join(home, "spin.toml"),
-  `spin_manifest_version = 2
+// application in a directory of its own starts with empty ones, each time Spin is
+// started.
+const homes = [];
+const home = () => {
+  const made = mkdtempSync(join(process.argv[2], "spin-"));
+  homes.push(made);
+  copyFileSync(wasm, join(made, "suite.wasm"));
+  writeFileSync(
+    join(made, "spin.toml"),
+    `spin_manifest_version = 2
 
 [application]
 name = "lunarlight-store-spin-suite"
@@ -62,39 +66,24 @@ source = "suite.wasm"
 key_value_stores = ["default"]
 sqlite_databases = ["default"]
 ${server}`,
-);
+  );
+  return made;
+};
 
-// A port that is free, which Spin is then told to listen on.
-const port = await new Promise((found, failed) => {
-  const probe = createServer();
-  probe.on("error", failed);
-  probe.listen(0, "127.0.0.1", () => {
-    const { port } = probe.address();
-    probe.close(() => found(port));
-  });
-});
-const url = `http://127.0.0.1:${port}/`;
+// What the component on `port` answers the query `query`.
+const asked = async (port, query) => (await fetch(`http://127.0.0.1:${port}/?${query}`)).text();
 
-const host = spawn("spin", ["up", "--listen", `127.0.0.1:${port}`], { cwd: home, stdio: ["ignore", "ignore", "inherit"] });
+let host;
 try {
-  const gone = new Promise((_, failed) => {
-    host.on("error", failed);
-    host.on("exit", (code) => failed(new Error(`spin ended with ${code}`)));
-  });
-  const ask = async (query) => (await fetch(`${url}?${query}`)).text();
-  // Spin does not say when it listens in a way that is the same in every version,
-  // so it is asked until it answers.
-  const listening = async () => {
-    for (let tried = 0; tried < 300; tried++) {
-      try {
-        return await ask(MODE);
-      } catch {
-        await new Promise((waited) => setTimeout(waited, 200));
-      }
-    }
-    throw new Error("spin did not listen within a minute");
-  };
-  const suite = await Promise.race([listening(), gone]);
+  // Spin is told the port it listens on, and its first answer is what the component
+  // says of the suite.
+  const up = await started(
+    (port) => spawn("spin", ["up", "--listen", `127.0.0.1:${port}`], { cwd: home(), stdio: ["ignore", "ignore", "inherit"] }),
+    (port) => asked(port, MODE),
+  );
+  host = up.host;
+  const suite = up.first;
+  const ask = (query) => asked(up.port, query);
 
   const failures = [];
   if (SQL) {
@@ -137,6 +126,6 @@ try {
   }
   console.log(failures.length === 0 ? suite : failures.join("\n"));
 } finally {
-  host.kill();
-  rmSync(home, { recursive: true, force: true });
+  host?.kill();
+  for (const made of homes) rmSync(made, { recursive: true, force: true });
 }
