@@ -5,15 +5,18 @@
 //! readers the first, so a token whose `aud` is written twice says one
 //! thing here and another to whoever reads it next. `lunarlight-json`
 //! reads the text first and refuses such a one, and `serde_json` then
-//! reads the value.
+//! reads the value: the two steps of its `strict::unique`.
 
-use lunarlight_json::{Kind, Limits, Options, parse_unique};
+use lunarlight_json::strict::{self, Mark};
+use lunarlight_json::{Kind, Limits};
 use serde_json::Value;
 
 /// Why JSON a stranger wrote was not read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Unread {
-    /// It is no JSON value, or one nested deeper than `serde_json` reads.
+    /// It is no JSON value, or one `serde_json` does not read: nested 128
+    /// arrays and objects deep or more, after a byte order mark, or with a
+    /// number no double holds.
     NotJson,
     /// An object in it names a key twice.
     Repeated,
@@ -27,13 +30,10 @@ pub(crate) enum Unread {
 pub(crate) fn read(bytes: &[u8]) -> Result<Value, Unread> {
     let text = std::str::from_utf8(bytes).map_err(|_| Unread::NotJson)?;
     let limits = Limits::default().bytes(bytes.len());
-    match parse_unique(text, &Options::new().limits(limits)) {
-        // Read from the text, which reads as the bytes do: a build then
-        // carries the one reader of JSON its other text is read with.
-        Ok(_) => serde_json::from_str(text).map_err(|_| Unread::NotJson),
-        Err(error) if error.reason() == Kind::Repeated => Err(Unread::Repeated),
-        Err(_) => Err(Unread::NotJson),
-    }
+    strict::unique(text, limits, Mark::Refused).map_err(|unread| match unread {
+        strict::Unread::Json(error) if error.reason() == Kind::Repeated => Unread::Repeated,
+        _ => Unread::NotJson,
+    })
 }
 
 #[cfg(test)]
@@ -55,5 +55,27 @@ mod tests {
         assert_eq!(read(b""), Err(Unread::NotJson));
         let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
         assert_eq!(read(deep.as_bytes()), Err(Unread::NotJson));
+    }
+
+    #[test]
+    fn what_serde_json_does_not_read_is_no_json() {
+        let nested = |depth: usize| format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+        assert!(read(nested(127).as_bytes()).is_ok());
+        assert_eq!(read(nested(128).as_bytes()), Err(Unread::NotJson));
+        assert_eq!(read(nested(129).as_bytes()), Err(Unread::NotJson));
+        assert_eq!(read("\u{feff}{}".as_bytes()), Err(Unread::NotJson));
+        assert_eq!(read(b"1e999"), Err(Unread::NotJson));
+        assert_eq!(read(b"{} {}"), Err(Unread::NotJson));
+        assert_eq!(read(b" [1.5]\n").unwrap()[0], 1.5);
+    }
+
+    #[test]
+    fn a_body_is_read_whatever_its_length() {
+        // Longer than the megabyte the bounded reader takes by default.
+        let long = format!("[\"{}\"]", "a".repeat(1024 * 1024));
+        assert_eq!(
+            read(long.as_bytes()).unwrap()[0].as_str().map(str::len),
+            Some(1024 * 1024)
+        );
     }
 }
