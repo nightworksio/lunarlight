@@ -38,6 +38,7 @@ use lunarlight_rand::Random;
 
 use crate::error::StoreError;
 use crate::kv::{Kv, Pair, Stamped, Versionstamp};
+use crate::page::{Cursor, Page, PageSize};
 
 /// The last part of the key a head is kept at.
 const HEAD: &str = "0";
@@ -421,12 +422,33 @@ impl<K: Kv, R: Random> Kv for Pieced<K, R> {
         beneath.sort();
         Ok(beneath
             .into_iter()
-            .filter_map(|mut at| {
-                // As a list tells a head, by its last part and the length
-                // of the key it heads.
-                let last = at.pop()?;
-                (last == HEAD && at.len() > prefix.len()).then_some(at)
-            })
+            .filter_map(|at| headed(prefix, at))
             .collect())
     }
+
+    /// A page is the store's beneath with every key left out that is no
+    /// head, and its cursor is that store's, which stands after a head or
+    /// a piece alike. So a page holds as many keys as the page beneath
+    /// holds heads, which may be none while pieces are left to read past.
+    async fn page(
+        &self,
+        prefix: &[String],
+        after: Option<Cursor>,
+        size: PageSize,
+    ) -> Result<Page, StoreError> {
+        let beneath = self.kv.page(prefix, after, size).await?;
+        let heads = beneath.keys.into_iter();
+        Ok(Page {
+            keys: heads.filter_map(|at| headed(prefix, at)).collect(),
+            next: beneath.next,
+        })
+    }
+}
+
+/// The key `at` is the head of, where it is the head of a key under
+/// `prefix`: as a list tells a head, by its last part and the length of
+/// the key it heads.
+fn headed(prefix: &[String], mut at: Vec<String>) -> Option<Vec<String>> {
+    let last = at.pop()?;
+    (last == HEAD && at.len() > prefix.len()).then_some(at)
 }
