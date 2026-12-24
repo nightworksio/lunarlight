@@ -138,3 +138,9 @@ stack of them.
       their vectors and `oauth` carry it; the twins answer
       `vectors/secret/bound/`, `vectors/http/bound/` and
       `vectors/egress/bound/` before the batch is pushed.
+- [ ] **P9.167 `json`: a stranger's text read once-keyed and then
+      through serde, in one call.** (agent: `lunarlight-extractor`, S)
+      `strict::unique` is the bounded reader and then serde, within
+      `Limits`, refused as `strict::Unread`, a byte order mark as
+      `strict::Mark` says. `llm`, `webhook`, `oci` and `moth` read through
+      it; `translate` does once it is on main.
