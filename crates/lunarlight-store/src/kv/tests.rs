@@ -1,7 +1,7 @@
 use std::future::{Future, ready};
 use std::sync::{Arc, Mutex};
 
-use lunarlight_testkit::sendable;
+use lunarlight_testkit::{key, sendable};
 
 use super::*;
 use crate::testing::{a_credential, now};
@@ -115,6 +115,90 @@ fn a_store_that_reads_no_keys_alone_answers_those_it_lists() {
     let keys = now(sendable(erased.keys(&prefix))).unwrap();
     assert_eq!(keys, [prefix.to_vec()]);
     assert_eq!(kv.asked(), [r#"list ["notes"]"#; 2]);
+}
+
+/// A store of keys alone, which lists them in the order it was given them.
+struct Shelf(Vec<Vec<String>>);
+
+impl Kv for Shelf {
+    fn get(
+        &self,
+        _: &[String],
+    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
+        ready(Ok(None))
+    }
+
+    fn set_if(
+        &self,
+        _: &[String],
+        _: Vec<u8>,
+        _: Option<Versionstamp>,
+    ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
+        ready(Ok(None))
+    }
+
+    fn delete_if(
+        &self,
+        _: &[String],
+        _: Versionstamp,
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
+        ready(Ok(false))
+    }
+
+    fn list(
+        &self,
+        prefix: &[String],
+    ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
+        let under = self
+            .0
+            .iter()
+            .filter(|key| key.starts_with(prefix) && key.len() > prefix.len());
+        let pairs = under.map(|key| Pair {
+            key: key.clone(),
+            value: Vec::new(),
+        });
+        ready(Ok(pairs.collect()))
+    }
+}
+
+#[test]
+fn a_store_that_reads_all_its_keys_pages_them_in_the_order_of_their_parts() {
+    let notes = key(&["notes"]);
+    let kv = Shelf(vec![
+        key(&["notes", "c"]),
+        key(&["drafts", "a"]),
+        key(&["notes", "a"]),
+        key(&["notes", "b"]),
+    ]);
+    let two = PageSize::new(2).unwrap();
+    let first = now(kv.page(&notes, None, two)).unwrap();
+    assert_eq!(first.keys, [key(&["notes", "a"]), key(&["notes", "b"])]);
+    assert_eq!(
+        first.next,
+        Cursor::after(&notes, &key(&["notes", "b"])).ok()
+    );
+    assert!(first.next.is_some());
+    let erased: Box<dyn DynKv + Send + '_> = Box::new(&kv);
+    let last = now(sendable(erased.page(&notes, first.next, two))).unwrap();
+    assert_eq!(last.keys, [key(&["notes", "c"])]);
+    assert_eq!(last.next, None);
+    let whole = now(kv.page(&[], None, PageSize::new(4).unwrap())).unwrap();
+    assert_eq!(whole.keys.first(), Some(&key(&["drafts", "a"])));
+    assert_eq!(whole.keys.len(), 4);
+    assert_eq!(whole.next, None);
+}
+
+#[test]
+fn a_store_that_reads_all_its_keys_refuses_a_cursor_of_another_prefix() {
+    let kv = Shelf(vec![key(&["notes", "a"]), key(&["drafts", "a"])]);
+    let one = PageSize::new(1).unwrap();
+    let cursor = Cursor::after(&key(&["notes"]), &key(&["notes", "a"])).unwrap();
+    let refused = now(kv.page(&key(&["drafts"]), Some(cursor), one)).unwrap_err();
+    assert_eq!(refused.failed(), crate::FailedKind::Refused);
+    assert_eq!(
+        refused.reason(),
+        "a cursor is asked of the prefix it was answered for"
+    );
 }
 
 #[test]
