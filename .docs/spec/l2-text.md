@@ -126,6 +126,21 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   for, those of YAML 1.1 where a site's generator reads it.
   TOML is written in the field's own style, and a value that cannot be
   written so that it reads back as itself is refused.
+- `links` finds every link and image of a document, for a tool that holds
+  a translation to the links of its source: its kind (`inline`, a `full`,
+  `collapsed` or `shortcut` reference, an `autolink` between angle
+  brackets, a `literal` bare address with GFM), where it leads, its title,
+  and the bytes of all of it and of its text.
+  A link is what the parser reads as one, so code, HTML and an escaped
+  bracket hold none, and a reference with no definition is none. A
+  reference leads where the first definition of its label says, and has
+  that label as the parser matches it: its case folded and its space made
+  one.
+  The definitions are listed beside the links, since a translation that
+  drops one unlinks its references. A link in a link's text or in an
+  image's description is not listed, and an image's text is not told
+  where its bytes hold `](` more than once. `Link` and `Definition` show
+  where they are and never where they lead.
 - `chat` writes Markdown in the markup a chat target reads, which its
   caller describes as a `Profile`: how it escapes text, how it writes a
   link, a heading, emphasis and code, which characters start a mention,
