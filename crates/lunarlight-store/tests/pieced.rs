@@ -9,7 +9,8 @@ mod pieced {
     use std::sync::{Arc, Mutex};
 
     use lunarlight_store::{
-        FailedKind, Kv, NoRoom, Pair, Pieced, Stamped, StoreError, Versionstamp,
+        Cursor, FailedKind, Kv, NoRoom, Page, PageSize, Pair, Pieced, Stamped, StoreError,
+        Versionstamp,
     };
     use lunarlight_testkit::conformance::kv_conformance;
     use lunarlight_testkit::{FakeKv, FakeRandom, answered};
@@ -57,6 +58,7 @@ mod pieced {
         Delete,
         List,
         Keys,
+        Page,
     }
 
     type Hook = Box<dyn FnMut(&FakeKv, Call, &[String]) + Send>;
@@ -148,6 +150,17 @@ mod pieced {
             self.called(Call::Keys, prefix);
             keys
         }
+
+        async fn page(
+            &self,
+            prefix: &[String],
+            after: Option<Cursor>,
+            size: PageSize,
+        ) -> Result<Page, StoreError> {
+            let page = self.kv.page(prefix, after, size).await;
+            self.called(Call::Page, prefix);
+            page
+        }
     }
 
     fn pieced<K: Kv, R>(kv: K, random: R) -> Pieced<K, R> {
@@ -198,6 +211,39 @@ mod pieced {
         let away = StoreError::unavailable("the test took it away");
         small.kv.fail_next(away.clone());
         assert_eq!(done(store.keys(&at("notes"))), Err(away));
+    }
+
+    #[test]
+    fn a_page_is_the_page_beneath_with_what_is_no_head_left_out() {
+        let small = Small::default();
+        let store = pieced(&small, FakeRandom::seeded(7));
+        for path in ["notes/b/c", "notes/a", "notes", "other/a"] {
+            done(store.set_if(&at(path), long(3), None))
+                .unwrap()
+                .unwrap();
+        }
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let noted = Arc::clone(&asked);
+        small.hooked(move |_, call, _| noted.lock().unwrap().push(call));
+        // Twelve keys lie beneath: a head and three pieces of each of the
+        // three values, of which the head of `notes` is not under it.
+        let five = PageSize::new(5).unwrap();
+        let mut keys = Vec::new();
+        let mut after = None;
+        for _ in 0..3 {
+            let page = done(store.page(&at("notes"), after, five)).unwrap();
+            keys.extend(page.keys);
+            after = page.next;
+            if after.is_none() {
+                break;
+            }
+        }
+        assert_eq!(after, None);
+        assert_eq!(keys, [at("notes/a"), at("notes/b/c")]);
+        assert_eq!(*asked.lock().unwrap(), [Call::Page; 3]);
+        let away = StoreError::unavailable("the test took it away");
+        small.kv.fail_next(away.clone());
+        assert_eq!(done(store.page(&at("notes"), None, five)), Err(away));
     }
 
     #[test]

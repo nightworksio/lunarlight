@@ -26,6 +26,7 @@ use lunarlight_secret::Secret;
 
 use crate::error::StoreError;
 use crate::kv::{Kv, Pair, Stamped, Versionstamp};
+use crate::page::{Cursor, Page, PageSize};
 
 /// A [`Kv`] that keeps every value sealed in the store beneath it.
 ///
@@ -148,5 +149,17 @@ impl<K: Kv, S: Sealer> Kv for Sealed<K, S> {
     /// still listed, as it can still be deleted.
     async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
         self.kv.keys(prefix).await
+    }
+
+    /// A page is the store's beneath, as the keys are, and its cursor is
+    /// that store's: a store beneath that reads a page alone reads no more
+    /// for this one, and no value is read or opened.
+    async fn page(
+        &self,
+        prefix: &[String],
+        after: Option<Cursor>,
+        size: PageSize,
+    ) -> Result<Page, StoreError> {
+        self.kv.page(prefix, after, size).await
     }
 }

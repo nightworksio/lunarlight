@@ -4,11 +4,14 @@
 
 #[cfg(test)]
 mod sealed {
-    use std::future::Future;
+    use std::future::{Future, ready};
 
     use lunarlight_crypto::{CryptoError, Sealer, Sealing, SharedKey};
     use lunarlight_secret::Secret;
-    use lunarlight_store::{Change, FailedKind, Kv, Record, Records, Sealed, StoreError};
+    use lunarlight_store::{
+        Change, Cursor, FailedKind, Kv, Page, PageSize, Pair, Record, Records, Sealed, Stamped,
+        StoreError, Versionstamp,
+    };
     use lunarlight_testkit::conformance::kv_conformance;
     use lunarlight_testkit::{FakeCrypto, FakeKv, answered};
 
@@ -189,6 +192,76 @@ mod sealed {
         let away = StoreError::unavailable("the test took it away");
         kv.fail_next(away.clone());
         assert_eq!(done(other_key.keys(&prefix)), Err(away));
+    }
+
+    /// The store in memory, which answers a page and neither a list nor
+    /// the keys alone.
+    #[derive(Default)]
+    struct PagesAlone(FakeKv);
+
+    impl Kv for PagesAlone {
+        async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+            self.0.get(key).await
+        }
+
+        async fn set_if(
+            &self,
+            key: &[String],
+            value: Vec<u8>,
+            expected: Option<Versionstamp>,
+        ) -> Result<Option<Versionstamp>, StoreError> {
+            self.0.set_if(key, value, expected).await
+        }
+
+        async fn delete_if(
+            &self,
+            key: &[String],
+            expected: Versionstamp,
+        ) -> Result<bool, StoreError> {
+            self.0.delete_if(key, expected).await
+        }
+
+        fn list(&self, _: &[String]) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
+            ready(Err(StoreError::unavailable("a page reads no list")))
+        }
+
+        async fn page(
+            &self,
+            prefix: &[String],
+            after: Option<Cursor>,
+            size: PageSize,
+        ) -> Result<Page, StoreError> {
+            self.0.page(prefix, after, size).await
+        }
+    }
+
+    #[test]
+    fn a_page_is_the_store_s_beneath_without_a_value_opened() {
+        let beneath = PagesAlone::default();
+        let store = Sealed::new(&beneath, FakeCrypto::new(), shared(7), PURPOSE);
+        let session = |name: &str| vec!["sessions".to_owned(), name.to_owned()];
+        for name in ["c", "a"] {
+            done(store.set_if(&session(name), PLAIN.to_vec(), None)).unwrap();
+        }
+        // A value that does not open is at a key all the same.
+        done(beneath.set_if(&session("b"), b"sealed by nobody".to_vec(), None)).unwrap();
+        let prefix = ["sessions".to_owned()];
+        let two = PageSize::new(2).unwrap();
+        let first = done(store.page(&prefix, None, two)).unwrap();
+        assert_eq!(first.keys, [session("a"), session("b")]);
+        assert_eq!(first.next, Cursor::after(&prefix, &session("b")).ok());
+        assert!(first.next.is_some());
+        let last = done(store.page(&prefix, first.next, two)).unwrap();
+        assert_eq!(
+            last,
+            Page {
+                keys: vec![session("c")],
+                next: None,
+            }
+        );
+        let away = StoreError::unavailable("the test took it away");
+        beneath.0.fail_next(away.clone());
+        assert_eq!(done(store.page(&prefix, None, two)), Err(away));
     }
 
     #[test]
