@@ -16,8 +16,9 @@
 //! They are written once here, for [`Language::Rust`],
 //! [`Language::TypeScript`], [`Language::Php`] and [`Language::Python`]:
 //!
-//! - [`words`] and [`Casing`]: a name split into words and joined in any
-//!   case, by one rule for acronyms and digits.
+//! - [`words`] and [`Casing`], which are `lunarlight-named`'s: a name split
+//!   into words and joined in any case, by one rule for acronyms and
+//!   digits.
 //! - [`Language::reserved`], [`Language::unreserved`] and
 //!   [`Language::identifier`]: the words a name cannot be in each
 //!   [`Place`], each list cited, and a name kept clear of them.
@@ -76,7 +77,6 @@
 // depth of more levels than memory holds is never reached.
 #![deny(clippy::arithmetic_side_effects)]
 
-mod casing;
 mod escape;
 mod generate;
 mod language;
@@ -93,10 +93,12 @@ mod scope;
 mod tables;
 mod writer;
 
-pub use casing::{Casing, words};
 pub use generate::{Collided, Collision, File, Generator, Opened, Unkept, Unread, names, objects};
 pub use language::Language;
 pub use literal::{Quote, Style};
+// A name's words and the case they are joined in are `named`'s, written
+// there for every component that reads a name; a generator finds them here.
+pub use lunarlight_named::{Casing, words};
 pub use reserved::Place;
 pub use scope::{Named, Scope, Unnamed};
 pub use writer::{Indent, Writer};

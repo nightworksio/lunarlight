@@ -20,7 +20,7 @@
 use super::open::keys;
 use super::plan::{Body, Choice, Fields, Item, Members, Plan, Planned, Reference, Remaining, Word};
 use super::{File, HEADER};
-use crate::casing::Casing;
+use crate::Casing;
 use crate::language::Language;
 use crate::literal::Style;
 use crate::reserved::Place;

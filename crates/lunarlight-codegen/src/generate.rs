@@ -4,7 +4,7 @@ use std::fmt;
 
 use lunarlight_schema::Model;
 
-use crate::casing::Casing;
+use crate::Casing;
 use crate::language::Language;
 use crate::reserved::Place;
 

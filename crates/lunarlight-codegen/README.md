@@ -18,8 +18,9 @@ few pieces again, and each gets a different one wrong:
 They are written once here, for `Language::Rust`,
 `Language::TypeScript`, `Language::Php` and `Language::Python`:
 
-- `words` and `Casing`: a name split into words and joined in any
-  case, by one rule for acronyms and digits.
+- `words` and `Casing`, which are `lunarlight-named`'s: a name split
+  into words and joined in any case, by one rule for acronyms and
+  digits.
 - `Language::reserved`, `Language::unreserved` and
   `Language::identifier`: the words a name cannot be in each
   `Place`, each list cited, and a name kept clear of them.

@@ -15,7 +15,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# A language and a casing found by the name they are written as.
+# A language found by the name it is written as, and a name's words and
+# the case they are joined in.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # The model of a schema's types, which the generator writes as a client's.

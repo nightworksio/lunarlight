@@ -5,13 +5,9 @@
 //! A language is `rust`, `typescript`, `php` or `python`; a place `type`,
 //! `function`, `variable` or `member`; a casing `camel`, `kebab`,
 //! `pascal`, `screaming_snake` or `snake`. Every answer is `ok` but a
-//! generator's, which alone refuses an input.
+//! generator's, which alone refuses an input. The words of a name and the
+//! name in each casing are answered under `vectors/named/`.
 //!
-//! - `words/…`: `input` is `{ "text" }`, and `expect` is
-//!   `{ "ok": { "words": [...] } }`, the words as the text writes them.
-//! - `casing/…`: `input` is `{ "text" }`, and `expect` is
-//!   `{ "ok": { "camel", "kebab", "pascal", "screaming_snake", "snake" } }`,
-//!   the text in each casing.
 //! - `reserved/<language>/<place>`: `input` is `{ "language", "place" }`,
 //!   and `expect` is `{ "ok": { "words": [...] } }`, every word a name in
 //!   that place cannot be, in the order of their bytes.
@@ -64,18 +60,12 @@
 mod runner {
     use lunarlight_codegen::{
         Casing, Collided, File, Generator, Indent, Language, Place, Quote, Scope, Style, Unkept,
-        Unnamed, Writer, words,
+        Unnamed, Writer,
     };
     use lunarlight_schema::{Limits, Schema};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Map, Value as Json, json};
-
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Text {
-        text: String,
-    }
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -186,15 +176,6 @@ mod runner {
 
     fn casing(name: &str) -> Casing {
         Casing::named(name).unwrap_or_else(|| panic!("no casing `{name}`"))
-    }
-
-    fn cased(input: Json) -> Json {
-        let Text { text } = serde_json::from_value(input).unwrap();
-        let mut answer = Map::new();
-        for casing in Casing::ALL {
-            answer.insert(casing.name().to_owned(), json!(casing.of(&text)));
-        }
-        Json::Object(answer)
     }
 
     fn literal(input: Json) -> Json {
@@ -386,11 +367,6 @@ mod runner {
 
     fn answer(case: &str, input: Json) -> Json {
         let answer = match case.split('/').next() {
-            Some("words") => {
-                let Text { text } = serde_json::from_value(input).unwrap();
-                json!({ "words": words(&text) })
-            }
-            Some("casing") => cased(input),
             Some("reserved") => {
                 let input: Reserved = serde_json::from_value(input).unwrap();
                 json!({ "words": language(&input.language).reserved(place(&input.place)) })
