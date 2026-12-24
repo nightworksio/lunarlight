@@ -15,7 +15,7 @@ mod runner {
         Arguments, Call, Category, Direction, Finding, FormFinding, Formatted, FormattedPart,
         Formatter, FunctionErrorKind, Input, Message, MessageError, MessageFunction, Number,
         Options, PluralForms, PluralFormsError, PluralRules, Resolved, Sample, Selection, Span,
-        Syntax, Value as Given,
+        Syntax, Value as Given, laravel,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Map, Value, json};
@@ -577,6 +577,15 @@ mod runner {
                 })
             }),
             "placeholder_lenient" => texts(given, marks),
+            "laravel_forms" => texts(given, |locale| {
+                json!(laravel::plural_forms(locale).to_string())
+            }),
+            "laravel_index" => each(given, |locale, counts| {
+                let forms = laravel::plural_forms(locale);
+                texts(counts, |count| {
+                    json!(forms.form(PluralForms::count(count).unwrap()))
+                })
+            }),
             "placeholder_compare" => each(given, |source, translations| {
                 texts(translations, |translation| {
                     mismatches(style(), source, translation)
