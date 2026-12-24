@@ -15,11 +15,14 @@
 //! the core keeps no word of which.
 //!
 //! So an application says it: each type a route reads or answers with
-//! implements [`Typed`], its name and its JSON Schema, written by hand as
-//! Moth has no procedural macro, and each route a client calls is
-//! described, after it is added, as an [`Operation`]: its name, its method
-//! and template, the parameters of its query, the type of its body, and
-//! what it answers on each status of success.
+//! implements [`Typed`], its name and its JSON Schema, written by hand or
+//! by the `Typed` derive of `lunarlight-moth-derive`, an optional crate
+//! this one does not name.
+//!
+//! Each route a client calls is described, after it is added, as an
+//! [`Operation`]: its name, its method and template, the parameters of
+//! its query, the type of its body, and what it answers on each status of
+//! success.
 //!
 //! An operation may answer on several: `200` with what it made and `202`
 //! with a job that makes it, say, which each client tells apart. A
