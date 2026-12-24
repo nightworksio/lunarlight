@@ -1,5 +1,8 @@
+use lunarlight_store::{Cursor, Page, PageSize, names};
+
 use super::*;
 use crate::FakeKv;
+use crate::held::Held;
 use crate::testing::{a_turn, finished};
 
 /// One way a store is written wrong.
@@ -37,12 +40,48 @@ enum Flaw {
     KeysBackwards,
     /// It looks first and writes later.
     LooksFirst,
+    /// It reads a page from its cursor's key, and not from after it.
+    PagesItsCursorAgain,
+    /// It leaves out the key after its cursor's.
+    PagesPastAKey,
+    /// It answers a key more than a page was asked for.
+    PagesOneMore,
+    /// Its listing has no last page.
+    PagesWithoutEnd,
+    /// It takes a cursor of any prefix.
+    PagesFromAnyCursor,
+    /// It looks for its cursor's key among the keys, and starts over where
+    /// that is gone.
+    PagesFromWhereItsKeyIs,
+    /// It answers one page of a listing, and says that is all of it.
+    PagesOnce,
+    /// It answers a key under the prefix that was never made.
+    PagesAKeyNeverMade,
+    /// It keeps where its last page ended, and goes on from there whatever
+    /// cursor it is asked with.
+    PagesFromWhereItStopped,
+    /// It fails a cursor of another prefix as a store that is not reached.
+    BreaksOnAnotherPrefix,
+    /// It refuses every cursor, one of the prefix it is asked under too.
+    RefusesEveryCursor,
 }
 
-/// A store in memory with one flaw.
-struct Flawed(FakeKv, Flaw);
+/// The key `cursor` stands after, whatever prefix it is of, as its text has
+/// it.
+fn place(cursor: &Cursor) -> Option<Vec<String>> {
+    let text = cursor.expose();
+    let (_, name) = text.split_once('.')?;
+    names::read(name)
+}
+
+/// A store in memory with one flaw, and the key its last page ended at.
+struct Flawed(FakeKv, Flaw, Held<Option<Vec<String>>>);
 
 impl Flawed {
+    fn new(flaw: Flaw) -> Self {
+        Self(FakeKv::default(), flaw, Held::default())
+    }
+
     fn is(&self, flaw: Flaw) -> bool {
         self.1 == flaw
     }
@@ -65,6 +104,34 @@ impl Flawed {
             return Versionstamp("1".to_owned());
         }
         versionstamp
+    }
+
+    /// The key a page under `prefix` goes on after, for the cursor it is
+    /// asked with, among `keys`.
+    fn start(
+        &self,
+        prefix: &[String],
+        after: Option<&Cursor>,
+        keys: &[Vec<String>],
+    ) -> Result<Option<Vec<String>>, StoreError> {
+        let Some(cursor) = after else {
+            return Ok(None);
+        };
+        if self.is(Flaw::RefusesEveryCursor) {
+            return Err(StoreError::refused("no cursor is taken"));
+        }
+        let from = match cursor.under(prefix) {
+            Ok(key) => Some(key.to_vec()),
+            Err(_) if self.is(Flaw::PagesFromAnyCursor) => place(cursor),
+            Err(_) if self.is(Flaw::BreaksOnAnotherPrefix) => {
+                return Err(StoreError::unavailable("a cursor of another prefix"));
+            }
+            Err(refused) => return Err(refused),
+        };
+        if self.is(Flaw::PagesFromWhereItStopped) {
+            return Ok(self.2.lock().clone());
+        }
+        Ok(from.filter(|from| !self.is(Flaw::PagesFromWhereItsKeyIs) || keys.contains(from)))
     }
 }
 
@@ -178,6 +245,87 @@ impl Kv for Flawed {
         }
         Ok(keys.collect())
     }
+
+    async fn page(
+        &self,
+        prefix: &[String],
+        after: Option<Cursor>,
+        size: PageSize,
+    ) -> Result<Page, StoreError> {
+        let mut keys = self.keys(prefix).await?;
+        if self.is(Flaw::PagesAKeyNeverMade) {
+            keys.push(under(prefix, &["\u{10FFFF}"]));
+        }
+        keys.sort();
+        let from = self.start(prefix, after.as_ref(), &keys)?;
+        let again = self.is(Flaw::PagesItsCursorAgain);
+        let skipped = usize::from(self.is(Flaw::PagesPastAKey) && from.is_some());
+        let left = keys
+            .into_iter()
+            .filter(|key| {
+                from.as_ref()
+                    .is_none_or(|from| key > from || (again && key == from))
+            })
+            .skip(skipped);
+        let asked = if self.is(Flaw::PagesOneMore) {
+            PageSize::new(size.get().saturating_add(1)).unwrap_or(size)
+        } else {
+            size
+        };
+        let mut page = Page::taken(prefix, left, asked)?;
+        if self.is(Flaw::PagesWithoutEnd) && page.next.is_none() {
+            let last = page.keys.last().map(|last| Cursor::after(prefix, last));
+            page.next = last.transpose()?.or(after);
+        }
+        if self.is(Flaw::PagesOnce) {
+            page.next = None;
+        }
+        if let Some(last) = page.keys.last() {
+            *self.2.lock() = Some(last.clone());
+        }
+        Ok(page)
+    }
+}
+
+/// A store in memory that answers a page as the port does where a store
+/// has no way of its own: from all its keys.
+struct Listing(FakeKv);
+
+impl Kv for Listing {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.0.get(key).await
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        self.0.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.0.delete_if(key, expected).await
+    }
+
+    /// In the order of the keys backwards, so the pages are not in the
+    /// order of the list.
+    async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+        let mut pairs = self.0.list(prefix).await?;
+        pairs.reverse();
+        Ok(pairs)
+    }
+}
+
+/// The port's own pages, cut from all the keys, are held to the cases as a
+/// store's own are.
+#[test]
+fn a_store_that_pages_from_all_its_keys_passes_as_one_that_reads_a_page_alone() {
+    let listing = Listing(FakeKv::default());
+    for _ in 0..2 {
+        assert_eq!(finished(kv_conformance().run(&listing)), Ok(()));
+    }
 }
 
 /// A store that outlives the run is run again as it is, and a store in use keeps
@@ -193,9 +341,22 @@ fn the_fake_store_passes_again_and_again_and_keeps_what_else_it_holds() {
     assert_eq!(finished(value(&kv, &notes)).unwrap().unwrap(), b"kept");
 }
 
+/// Holds a store in memory with `flaw` to the suite, which fails each of
+/// `cases` for it.
+fn fails(flaw: Flaw, cases: &[&str]) {
+    let flawed = Flawed::new(flaw);
+    let failures = finished(kv_conformance().run(&flawed)).unwrap_err();
+    for case in cases {
+        assert!(
+            failures.cases().any(|failed| failed == *case),
+            "{flaw:?} did not fail \"{case}\": {failures}"
+        );
+    }
+}
+
 #[test]
 fn each_flaw_fails_the_case_that_is_about_it() {
-    for (flaw, fails) in [
+    for (flaw, cases) in [
         (
             Flaw::AnswersForNothing,
             &["a key that was never set is absent"][..],
@@ -250,11 +411,17 @@ fn each_flaw_fails_the_case_that_is_about_it() {
         ),
         (
             Flaw::ListsThePrefix,
-            &["a prefix lists what lies under it and nothing else"],
+            &[
+                "a prefix lists what lies under it and nothing else",
+                "a prefix with nothing under it pages no key",
+            ],
         ),
         (
             Flaw::ListsByText,
-            &["a prefix lists what lies under it and nothing else"],
+            &[
+                "a prefix lists what lies under it and nothing else",
+                "a page tells keys apart whatever bytes their parts hold",
+            ],
         ),
         (Flaw::Joins, &["a key is the list of its parts"]),
         (
@@ -274,12 +441,117 @@ fn each_flaw_fails_the_case_that_is_about_it() {
             ],
         ),
     ] {
-        let flawed = Flawed(FakeKv::default(), flaw);
-        let failures = finished(kv_conformance().run(&flawed)).unwrap_err();
-        for case in fails {
+        fails(flaw, cases);
+    }
+}
+
+const EMPTY: &str = "a prefix with nothing under it pages no key";
+const SIZES: &str = "the pages of a prefix hold each key under it once whatever their size";
+const BETWEEN: &str = "a listing goes on whatever was deleted and made between its pages";
+const TEXT: &str = "a cursor read back from its text goes on where it stood";
+const APART: &str = "a cursor is refused under another prefix";
+const BYTES: &str = "a page tells keys apart whatever bytes their parts hold";
+
+const NO_END: &str = "a listing went on past every key it holds";
+const TWICE: &str = "a key was answered on more than one page";
+const ENDED: &str = "a listing ended before every key under the prefix was answered";
+const STRAYED: &str = "a key was paged under a prefix it is not under, or left out of its own";
+
+/// Each flaw that shows in a page, and the cases it fails, each with why.
+/// Between them they give every reason a case about pages has.
+const PAGED: &[(Flaw, &[(&str, &str)])] = &[
+    (
+        Flaw::ListsThePrefix,
+        &[(EMPTY, "a prefix with nothing under it paged a key")],
+    ),
+    (Flaw::ListsByText, &[(BYTES, STRAYED)]),
+    (
+        Flaw::NeverDeletes,
+        &[(
+            BETWEEN,
+            "a key was not deleted at the versionstamp it was made at",
+        )],
+    ),
+    (
+        Flaw::PagesItsCursorAgain,
+        &[(SIZES, NO_END), (BETWEEN, TWICE), (TEXT, TWICE)],
+    ),
+    (
+        Flaw::PagesPastAKey,
+        &[
+            (
+                SIZES,
+                "pages of one size follow another order than pages of another",
+            ),
+            (
+                BETWEEN,
+                "a key that was there all along was left out after a deletion",
+            ),
+            (
+                TEXT,
+                "the pages after a cursor are not the keys that come after it",
+            ),
+            (BYTES, STRAYED),
+        ],
+    ),
+    (
+        Flaw::PagesOneMore,
+        &[(SIZES, "a page holds more keys than it was asked for")],
+    ),
+    (Flaw::PagesWithoutEnd, &[(SIZES, NO_END)]),
+    (
+        Flaw::PagesFromAnyCursor,
+        &[(APART, "a cursor of another prefix was answered a page")],
+    ),
+    (
+        Flaw::PagesFromWhereItsKeyIs,
+        &[(BETWEEN, "a key was answered again after the page it was on")],
+    ),
+    (
+        Flaw::PagesOnce,
+        &[(BETWEEN, ENDED), (TEXT, ENDED), (APART, ENDED)],
+    ),
+    (
+        Flaw::PagesAKeyNeverMade,
+        &[
+            (
+                SIZES,
+                "the pages of a prefix are not every key under it and nothing else",
+            ),
+            (BETWEEN, "a key that was never made was answered"),
+        ],
+    ),
+    (
+        Flaw::PagesFromWhereItStopped,
+        &[(
+            TEXT,
+            "a listing went on from one place to other keys the second time",
+        )],
+    ),
+    (
+        Flaw::BreaksOnAnotherPrefix,
+        &[(
+            APART,
+            "a cursor of another prefix failed as other than a refusal",
+        )],
+    ),
+    (
+        Flaw::RefusesEveryCursor,
+        &[(APART, "the store refused: no cursor is taken")],
+    ),
+];
+
+/// Each flaw fails the cases it is named with, and each for the reason it
+/// is named with, so no reason a case gives is one no store is failed for.
+#[test]
+fn each_flaw_of_a_page_fails_the_case_that_is_about_it_and_says_why() {
+    for &(flaw, fails) in PAGED {
+        let failures = finished(kv_conformance().run(&Flawed::new(flaw))).unwrap_err();
+        let told = failures.to_string();
+        for (case, why) in fails {
             assert!(
-                failures.cases().any(|failed| failed == *case),
-                "{flaw:?} did not fail \"{case}\": {failures}"
+                told.contains(&format!("\n- {case}: {why}")),
+                "{flaw:?}: {told}"
             );
         }
     }

@@ -4,11 +4,27 @@ use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
 use super::{Failure, ensure, together};
 
+mod pages;
+
+use pages::{
+    a_cursor_is_refused_under_another_prefix,
+    a_cursor_read_back_from_its_text_goes_on_where_it_stood,
+    a_listing_goes_on_whatever_was_deleted_and_made_between_its_pages,
+    a_page_tells_keys_apart_whatever_bytes_their_parts_hold,
+    a_prefix_with_nothing_under_it_pages_no_key,
+    the_pages_of_a_prefix_hold_each_key_under_it_once_whatever_their_size,
+};
+
 crate::suite! {
     /// What every [`Kv`] does: it keeps each value at its versionstamp, writes and
     /// deletes only against the versionstamp it was given, never gives one out
     /// again, lets one of several writers win, lists what lies under a prefix
     /// and nothing else, and reads the keys it lists apart from their values.
+    ///
+    /// Its keys are read a page at a time as well: each key under a prefix
+    /// once, in one order whatever the size of a page, on past what was
+    /// deleted and made between two pages, from a cursor or from its text,
+    /// and never from a cursor of another prefix.
     ///
     /// Each case keeps to keys under `lunarlight-conformance` and clears them
     /// first, so a store that outlives the run is run again as it is.
@@ -25,6 +41,12 @@ crate::suite! {
         of_writers_making_one_key_one_wins,
         of_writers_replacing_one_value_one_wins,
         of_a_write_and_a_delete_at_one_versionstamp_one_wins,
+        a_prefix_with_nothing_under_it_pages_no_key,
+        the_pages_of_a_prefix_hold_each_key_under_it_once_whatever_their_size,
+        a_listing_goes_on_whatever_was_deleted_and_made_between_its_pages,
+        a_cursor_read_back_from_its_text_goes_on_where_it_stood,
+        a_cursor_is_refused_under_another_prefix,
+        a_page_tells_keys_apart_whatever_bytes_their_parts_hold,
 }
 
 /// How many writers race for one key.
