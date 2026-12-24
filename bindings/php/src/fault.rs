@@ -97,7 +97,7 @@ pub(crate) fn startup() {
 pub(crate) extern "C" fn request_started(_kind: i32, _module_number: i32) -> i32 {
     // A thread that is ending starts no request.
     let _ = REQUEST.try_with(|request| request.set(true));
-    crate::version::SUCCESS
+    crate::module::SUCCESS
 }
 
 /// What `work` comes to, or nothing where it panicked, which is then told
