@@ -1,5 +1,5 @@
-//! The answer a test hands a flow, the header it reads of what was asked,
-//! why a request was refused, the step a flow takes, a flow driven over
+//! The answer a test hands a flow, the header it reads of what was asked
+//! and the list of all of them, why a request was refused, the step a flow takes, a flow driven over
 //! answers scripted in turn, and a flow that asks for pages in turn.
 //!
 //! A test of a flow hands it answers and reads what it asked, and each
@@ -29,6 +29,17 @@ pub fn header(request: &Request, name: &str) -> Option<String> {
         .headers
         .get(name)
         .map(|value| value.expose().to_string())
+}
+
+/// Every header of `headers` as `Name: value`, in their order and exposed
+/// for the test to compare: what a test of a request expects to be sent
+/// and nothing beside, and how a vector writes the headers of one.
+#[must_use]
+pub fn headers(headers: &Headers) -> Vec<String> {
+    headers
+        .iter()
+        .map(|(name, value)| format!("{name}: {}", value.expose().as_str()))
+        .collect()
 }
 
 /// Why a request came to `sent`, where it was refused: the reason of its
@@ -208,6 +219,23 @@ mod tests {
         request.headers.add("Accept", "text/plain".into());
         assert_eq!(header(&request, "accept").as_deref(), Some("text/plain"));
         assert_eq!(header(&request, "Range"), None);
+    }
+
+    #[test]
+    fn the_headers_are_listed_in_their_order_with_their_values_exposed() {
+        let mut request = Request::new(Method::Get, "https://a.example/".into());
+        assert_eq!(headers(&request.headers), Vec::<String>::new());
+        request.headers.add(
+            "X-Key",
+            SecretText::secret(lunarlight_secret::Secret::new("k1".to_owned())),
+        );
+        request.headers.add("Accept", "text/plain".into());
+        assert_eq!(
+            headers(&request.headers),
+            ["X-Key: k1", "Accept: text/plain"]
+        );
+        let answer = response(200, &[("ETag", "\"1\"")], "");
+        assert_eq!(headers(&answer.headers), ["ETag: \"1\""]);
     }
 
     /// A flow that fails at its first answer.
