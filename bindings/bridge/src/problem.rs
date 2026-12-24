@@ -9,7 +9,8 @@
 //! { "declared": { "code": "ACME_E0001", "status": 409, "title": "…", "docs": "…",
 //!                 "index": "https://acme.example/errors", "severity": "error", "exit": 1 },
 //!   "what": "Order 7 shipped.", "means": "…", "todo": "…",
-//!   "detail": "…", "retry_after_ms": 60000, "cause": { … } }
+//!   "detail": "…", "retry_after_ms": 60000, "cause": { … },
+//!   "members": [["errors", "[]"]] }
 //! ```
 //!
 //! `severity` (`advisory`, `warning`, `error` or `critical`) and `exit` may
@@ -17,6 +18,12 @@
 //! `retry_after_ms` and `cause`, a problem, where it has none. A code that
 //! does not explain itself, as [`explained`] reads one, is refused, as
 //! `codes!` refuses to compile one.
+//!
+//! `members` are its extension members, each a name and the JSON text of
+//! its value, in the order the document writes them after its own. It may
+//! be left out for none, and a member the crate refuses is refused by the
+//! kind the crate names: `name`, `reserved`, `repeated`, `too_many`,
+//! `too_long`, `too_deep` or `json`.
 //!
 //! A code is declared once in Rust, for as long as the program runs, and so
 //! it is here: each declaration the bridge is handed is kept once for as
@@ -109,10 +116,13 @@ struct Written {
     detail: Option<String>,
     retry_after_ms: Option<u64>,
     cause: Option<Box<Written>>,
+    #[serde(default)]
+    members: Vec<(String, String)>,
 }
 
 impl Written {
-    /// The problem it writes, its code and each cause's declared.
+    /// The problem it writes, its code and each cause's declared, with
+    /// its members given in their order after its cause is made.
     fn problem(self) -> Result<Problem, Failure> {
         let mut problem = Problem::new(code(self.declared)?, self.what, self.means, self.todo);
         if let Some(detail) = self.detail {
@@ -123,6 +133,11 @@ impl Written {
         }
         if let Some(cause) = self.cause {
             problem = problem.caused_by(cause.problem()?);
+        }
+        for (name, value) in &self.members {
+            problem = problem
+                .with_member(name, value)
+                .map_err(|refused| Failure::new(refused.kind(), refused))?;
         }
         Ok(problem)
     }
@@ -231,8 +246,9 @@ fn kept_for_good(text: String) -> &'static str {
 ///
 /// The document is RFC 9457's, with the members the crate writes: `type`,
 /// `title`, `status`, `detail` (what happened), `code`, `means`, `todo`,
-/// `severity`, and `retry_after` and `cause` where it has them. Its
-/// `detail` here is no member of it: it is for whoever runs the service.
+/// `severity`, and `retry_after` and `cause` where it has them, and then
+/// its extension members. Its `detail` here is no member of it: it is for
+/// whoever runs the service.
 /// It is the crate's own text, its escapes and the order of its members
 /// as every language writes them: a value of JSON made of it would write
 /// its members in the order of their keys.
@@ -240,7 +256,8 @@ fn kept_for_good(text: String) -> &'static str {
 /// # Errors
 ///
 /// A [`Failure`] of kind `request` where `problem` is not JSON of the shape
-/// above, or a code of it is refused.
+/// above, or a code of it is refused, and one of the kind the crate names
+/// where a member of it is refused.
 pub fn document(problem: &str) -> Result<String, Failure> {
     let problem = read::<Written>(problem)?.problem()?;
     Ok(format!(
@@ -419,6 +436,47 @@ mod tests {
             "{text}"
         );
         assert!(text.ends_with(r#""severity":"error"},"exit":1}"#), "{text}");
+    }
+
+    #[test]
+    fn members_are_written_after_the_document_s_own_in_the_order_given() {
+        let mut given = problem("ACME_E0003", "x");
+        given["members"] = json!([["errors", "[ 1 ]"], ["at", "\"/a\""]]);
+        given["cause"] = problem("ACME_E0002", "Closed.");
+        given["cause"]["members"] = json!([["opens", "8"]]);
+        let text = document(&given.to_string()).unwrap();
+        assert!(
+            text.ends_with(r#","errors":[ 1 ],"at":"/a"},"exit":1}"#),
+            "{text}"
+        );
+        assert_eq!(answer(&text)["document"]["cause"]["opens"], 8);
+        given["members"] = json!([]);
+        let none = document(&given.to_string()).unwrap();
+        assert!(none.ends_with(r#""opens":8}},"exit":1}"#), "{none}");
+    }
+
+    #[test]
+    fn a_member_the_crate_refuses_is_refused_by_the_kind_it_names() {
+        for (members, kind) in [
+            (json!([["1st", "1"]]), "name"),
+            (json!([["status", "1"]]), "reserved"),
+            (json!([["a", "1"], ["a", "2"]]), "repeated"),
+            (json!([["a", "{"]]), "json"),
+            (json!([["a"]]), "request"),
+            (json!({ "a": "1" }), "request"),
+        ] {
+            let mut given = problem("ACME_E0003", "x");
+            given["members"] = members;
+            let refused = document(&given.to_string()).unwrap_err();
+            assert_eq!(refused.kind, kind, "{given}");
+            let mut caused = problem("ACME_E0003", "x");
+            caused["cause"] = given;
+            assert_eq!(document(&caused.to_string()).unwrap_err().kind, kind);
+        }
+        let mut folding = problem("ACME_E0003", "x");
+        folding["members"] = json!([["status", "1"]]);
+        let refused = folded(&json!([folding]).to_string()).unwrap_err();
+        assert_eq!(refused.kind, "reserved");
     }
 
     #[test]
