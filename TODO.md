@@ -149,6 +149,7 @@ Not now, with what would change that:
 - [x] **P3.9 `store`: Fastly KV** (agent: `lunarlight-extractor`). In a workspace of its own, passing `kv_conformance()`.
 - [x] **P3.8 Freeze `cassette` v1.** Frozen by the owner.
 - [x] **P3.10 `pace`** (agent: `lunarlight-extractor`). A token bucket and a run's budget over any `Http`.
+- [ ] **P3.11 `store`: a glue crate per dialect** (agent: `lunarlight-extractor`). `store-sqlite-dialect` and `store-postgres-dialect` hold what the backends over one database share, placed as `store-js` is, and `store` keeps nothing of one database.
 
 ---
 
@@ -671,8 +672,8 @@ the owner's choices, is in a file of its own part:
 - [P9.1 to P9.63](.docs/todo/features.md): new components and modules.
 - [P9.64 to P9.129, P9.157 to P9.161 and P9.162](.docs/todo/adoption.md):
   what adoption needs.
-- [P9.130 to P9.156 and P9.164](.docs/todo/growth.md): what a self-hosted
-  application, its clients and its plugins need.
+- [P9.130 to P9.156, P9.163 and P9.164](.docs/todo/growth.md): what a
+  self-hosted application, its clients and its plugins need.
 
 ---
 

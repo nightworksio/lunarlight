@@ -262,6 +262,10 @@ or a higher one, with thirteen exceptions:
    workspace of its own, `files-std`, `files-s3`, `files-r2`, `files-forge`, `llm-workers`, `llm-spin`) uses the component it adapts, `crypto`,
    `aws`, `llm`, `egress`, `store` or `files`, in its own layer, and `store-d1`, `store-deno-kv` and
    `store-durable-object` use `store-js`, the glue they share, and
+   `store-js`, `store-d1`, `store-durable-object`, `store-sqlite` and
+   `store-spin` use `store-sqlite-dialect`, and `store-postgres` and
+   `store-spin` use `store-postgres-dialect`, what the backends over one
+   database share, and
    `egress-reqwest`, `egress-tokio`, `store-postgres` and `trace-grpc`,
    the native client `trace` sends gRPC through, use `native`, what the
    native adapters share. `crypto-native` uses
