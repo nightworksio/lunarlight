@@ -1,8 +1,8 @@
 // The names of one scope, each of its own, as the Rust crate's `Scope` takes them.
 
 import { lower } from '@nightworksio/lunarlight-bytes';
+import { between, cased, type Casing } from '@nightworksio/lunarlight-named';
 
-import { between, cased, type Casing } from './casing.ts';
 import type { Language } from './escape.ts';
 import { isReserved, type Place, spelled } from './reserved.ts';
 

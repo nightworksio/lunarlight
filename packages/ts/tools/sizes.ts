@@ -67,15 +67,16 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // json's session with each string's quotes and escapes kept, and the layout a person writes,
     // aligned `=>` and trailing commas among it.
     config: 23_600,
-    // The four languages' reserved words, each casing, the literal of each and the writer; the
-    // characters that show as nothing are `shown`'s. Raised for the generator of a client's types
-    // from a schema's model: the plan that names every type, and the writer of each language, near
-    // 4,500 of it; the model is `schema`'s. Raised for open types, which types can hold a value
-    // the schema does not say yet and the type of one in each language, near 2,300 of it; and for
-    // phpstan's types of the arrays json_decode gives in PHP, near 900; for options named by their
-    // one member, near 100; and for a type's name kept as it is, near 50. Raised near 1,000 for a
-    // scope of names: the names taken and the number that frees one, a text cased and reported,
-    // each refusal with what it says, and the character beyond ASCII a name would lose.
+    // The four languages' reserved words, the literal of each and the writer; the characters that
+    // show as nothing are `shown`'s, and a name's words and casings `named`'s. Raised for the
+    // generator of a client's types from a schema's model: the plan that names every type, and the
+    // writer of each language, near 4,500 of it; the model is `schema`'s. Raised for open types,
+    // which types can hold a value the schema does not say yet and the type of one in each
+    // language, near 2,300 of it; and for phpstan's types of the arrays json_decode gives in PHP,
+    // near 900; for options named by their one member, near 100; and for a type's name kept as it
+    // is, near 50. Raised near 1,000 for a scope of names: the names taken and the number that
+    // frees one, a text cased and reported, each refusal with what it says, and the character
+    // beyond ASCII a name would lose.
     codegen: 16_100,
     // A robots.txt read line by line, its groups gathered for a crawler, a path and a rule
     // percent-encoded alike and matched with one place to go back to, its steps counted; a sitemap
@@ -278,9 +279,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // as ICU4X rounds it, gettext's Plural-Forms, and CLDR's rules for every language with the
     // samples of each category.
     messageformat: 21_600,
-    // The distance of two names counted by code point and the budget it is held to; ASCII's case
-    // and half a character are `bytes`'.
-    named: 700,
+    // The distance of two names counted by code point and the budget it is held to, and a name
+    // split into its words and joined in each casing; ASCII's case and half a character are
+    // `bytes`'.
+    named: 1_100,
     // Every grant, a device's codes and its polling, a revocation, the answers read, PKCE,
     // discovery and a JWK signer, which signs through `crypto-rustcrypto`; the vendors' entry is
     // `oauth/vendors`.

@@ -33,7 +33,7 @@
 import { lower } from '@nightworksio/lunarlight-bytes';
 import type { Constant, Model, Shape, Struct, Type } from '@nightworksio/lunarlight-schema';
 
-import { type Casing, cased } from '../casing.ts';
+import { type Casing, cased } from '@nightworksio/lunarlight-named';
 import type { Language } from '../escape.ts';
 import { type Place, spelled } from '../reserved.ts';
 import { Roll } from '../scope.ts';

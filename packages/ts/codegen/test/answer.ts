@@ -8,7 +8,6 @@ import { type Fields, fields, list, number, optional, text } from '../../tools/v
 import {
     CASINGS,
     type Casing,
-    cased,
     Collided,
     Generator,
     identifier,
@@ -24,7 +23,6 @@ import {
     Scope,
     Unnamed,
     unreserved,
-    words,
     Writer,
 } from '../src/index.ts';
 
@@ -32,14 +30,6 @@ import {
 export function answer(input: Fields): unknown {
     const { kind, ...rest } = input;
     switch (text(kind)) {
-        case 'words': {
-            const { text: said } = fields(rest, ['text']);
-            return { words: words(text(said)) };
-        }
-        case 'casing': {
-            const { text: said } = fields(rest, ['text']);
-            return Object.fromEntries(CASINGS.map((one) => [one, cased(text(said), one)]));
-        }
         case 'reserved': {
             const { language: spoken, place: where } = fields(rest, ['language', 'place']);
             return { words: reserved(language(spoken), place(where)) };
