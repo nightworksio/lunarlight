@@ -48,6 +48,7 @@
 //! the new value is what the caller wrote, and a tag such as `!secret`
 //! would make it say something else, the name of a value kept elsewhere.
 
+use lunarlight_lines::{Ends, first_end};
 use saphyr_parser::{Event, Parser, ScalarStyle};
 
 use crate::document::Held;
@@ -588,11 +589,9 @@ fn unindented(text: &str, end: usize) -> usize {
 
 /// The line end of the text's first line, or `\n` for a text of one line.
 fn line_end(text: &str) -> &'static str {
-    match text.find(['\n', '\r']) {
-        Some(at) if text.get(at..).is_some_and(|rest| rest.starts_with("\r\n")) => "\r\n",
-        Some(at) if text.get(at..).is_some_and(|rest| rest.starts_with('\r')) => "\r",
-        _ => "\n",
-    }
+    // YAML reads a lone `\r` as a line break, so it is one a text may be
+    // written with.
+    first_end(text, Ends::All).unwrap_or_default().text()
 }
 
 /// Where the line `end` is on ends, past its line end, or `end` itself
