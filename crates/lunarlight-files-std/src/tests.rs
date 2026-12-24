@@ -47,6 +47,54 @@ pub(crate) fn untouched(elsewhere: &Path) -> bool {
         && names(elsewhere) == ["kept.json"]
 }
 
+/// A link at `at` to the file `to`, which need not be there.
+///
+/// Windows lets an administrator make one, as the user of a hosted runner
+/// is, and any user where Developer Mode is on. A test that needs a link
+/// fails where none is made: it passes nowhere without one.
+pub(crate) fn link_file(to: &Path, at: &Path) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(to, at).unwrap();
+    #[cfg(windows)]
+    std::os::windows::fs::symlink_file(to, at)
+        .expect("a link is made by an administrator, or by any user in Developer Mode");
+}
+
+/// A link at `at` to the directory `to`, made as [`link_file`] makes one:
+/// Windows tells a link to a directory from a link to a file as it is made.
+pub(crate) fn link_directory(to: &Path, at: &Path) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(to, at).unwrap();
+    #[cfg(windows)]
+    std::os::windows::fs::symlink_dir(to, at)
+        .expect("a link is made by an administrator, or by any user in Developer Mode");
+}
+
+/// A junction at `at` to the directory `to`: the link to a directory that
+/// Windows lets any user make, so the one a stranger puts on the way. The
+/// standard library makes none, and `mklink` of the system's shell does.
+#[cfg(windows)]
+pub(crate) fn junction(to: &Path, at: &Path) {
+    let made = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(spoken(at))
+        .arg(spoken(to))
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{made:?}");
+}
+
+/// `path` as a program's user writes one: without the `\\?\` a path
+/// starts with as the file system resolves it, which says that Windows is
+/// to take every name in it as it is written. A path without it is read
+/// as Windows reads any: a device's name opens the device, and a `.` or a
+/// space that ends a name is dropped.
+#[cfg(windows)]
+pub(crate) fn spoken(path: &Path) -> PathBuf {
+    let text = path.to_str().unwrap();
+    PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(text))
+}
+
 /// The entries `listed` holds, each as its name and its kind.
 pub(crate) fn shown(listed: &[Entry]) -> Vec<(&str, EntryKind)> {
     listed

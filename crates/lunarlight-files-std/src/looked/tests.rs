@@ -1,16 +1,19 @@
 //! The way a platform with no flag that refuses a link is walked, held on
 //! Unix as well: what the platform answers that a test cannot bring about
 //! is answered through calls of the test's own.
+//!
+//! Every test here runs on Windows and on Unix, but those marked for
+//! Windows alone, each with what Unix has no way to bring about.
 
 use std::cell::Cell;
+use std::fs::OpenOptions;
 use std::io::Error;
-use std::os::unix::fs::symlink;
 use std::path::Path;
 
 use lunarlight_files::{FilesErrorKind, Kept};
 
 use super::{Calls, SYSTEM, plain, read, reading, remove, write, written};
-use crate::tests::{below, names, scratch};
+use crate::tests::{below, link_directory, link_file, names, scratch};
 use crate::{ATTEMPTS, Directory};
 
 /// The reason a call to `path` was refused for, which must have been.
@@ -21,6 +24,21 @@ fn reason<T: std::fmt::Debug>(answered: Result<T, lunarlight_files::FilesError>)
 /// What the platform answers where it refuses a call.
 fn denied<T>() -> std::io::Result<T> {
     Err(Error::from(std::io::ErrorKind::PermissionDenied))
+}
+
+/// What Windows is asked to open a directory as a file is opened:
+/// `FILE_FLAG_BACKUP_SEMANTICS`.
+#[cfg(windows)]
+const BACKUP_SEMANTICS: u32 = 0x0200_0000;
+
+/// The directory `at`, opened as a file is. Unix opens one to be read as
+/// it opens any file, and Windows only where it is asked to.
+fn directory_opened(at: &Path) -> std::io::Result<std::fs::File> {
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    std::os::windows::fs::OpenOptionsExt::custom_flags(&mut options, BACKUP_SEMANTICS);
+    options.open(at)
 }
 
 /// A look that the platform refuses at a path that ends in `name`.
@@ -84,7 +102,7 @@ fn a_directory_is_made_only_where_the_write_says_so() {
 fn what_is_not_a_plain_file_at_the_name_is_refused() {
     let dir = scratch("looked-not-plain");
     std::fs::write(dir.path().join("target.txt"), "outside").unwrap();
-    symlink(dir.path().join("target.txt"), dir.path().join("link.txt")).unwrap();
+    link_file(&dir.path().join("target.txt"), &dir.path().join("link.txt"));
     std::fs::create_dir(dir.path().join("folder")).unwrap();
     let files = Directory::new(dir.path());
     for name in ["link.txt", "folder"] {
@@ -108,7 +126,7 @@ fn a_link_or_a_file_on_the_way_is_refused_for_every_call() {
     let root = dir.path().join("root");
     std::fs::create_dir_all(dir.path().join("elsewhere")).unwrap();
     std::fs::create_dir(&root).unwrap();
-    symlink(dir.path().join("elsewhere"), root.join("linked")).unwrap();
+    link_directory(&dir.path().join("elsewhere"), &root.join("linked"));
     std::fs::write(root.join("plain"), "a file").unwrap();
     let files = Directory::new(&root);
     for step in ["linked", "plain"] {
@@ -135,8 +153,15 @@ fn a_root_that_is_missing_a_file_or_past_a_file_is_answered_by_what_it_is() {
     std::fs::write(dir.path().join("file"), "a file").unwrap();
     let file = Directory::new(dir.path().join("file"));
     assert_eq!(reason(read(&file, &at, 8, &|| ())), FilesErrorKind::Escaped);
+    // Unix says of a root past a file that a file is no directory. Windows
+    // says that the path is not found, as it does of a root that is
+    // missing, so nothing is there to read.
     let past = Directory::new(dir.path().join("file/below"));
-    assert_eq!(reason(read(&past, &at, 8, &|| ())), FilesErrorKind::Refused);
+    let unread = read(&past, &at, 8, &|| ());
+    #[cfg(windows)]
+    assert_eq!(unread, Ok(None));
+    #[cfg(not(windows))]
+    assert_eq!(reason(unread), FilesErrorKind::Refused);
 }
 
 #[test]
@@ -187,7 +212,7 @@ fn a_file_gone_or_swapped_after_its_look_is_not_read() {
     // A directory put at the name between the look and the open is opened
     // in its place, and is no plain file.
     let folder = dir.path().join("folder");
-    let open_folder = |_: &Path| std::fs::File::open(&folder);
+    let open_folder = |_: &Path| directory_opened(&folder);
     let swapped = Calls {
         open: &open_folder,
         ..SYSTEM
@@ -301,4 +326,68 @@ fn a_segment_is_one_step_down_as_the_platform_reads_it() {
     for name in ["C:", "C:x", "f:stream", "a\\b"] {
         assert_eq!(plain(name), cfg!(unix), "{name}");
     }
+}
+
+// Windows alone has a flag that opens a name as the link standing at it, so
+// only there is a link put at the name after its look refused.
+#[cfg(windows)]
+#[test]
+fn a_link_put_at_the_name_after_its_look_is_opened_as_itself_and_refused() {
+    let dir = scratch("looked-link-swapped");
+    let root = dir.path().join("root");
+    std::fs::create_dir(&root).unwrap();
+    let secret = dir.path().join("secret.txt");
+    std::fs::write(&secret, "outside").unwrap();
+    link_file(&secret, &root.join("x.txt"));
+    let files = Directory::new(&root);
+    // The look answers as it did of the plain file the link took the
+    // place of.
+    let before = |_: &Path| (SYSTEM.look)(&secret);
+    let swapped = Calls {
+        look: &before,
+        ..SYSTEM
+    };
+    let unread = reading(&files, &below("x.txt"), 64, &|| (), &swapped);
+    assert_eq!(reason(unread), FilesErrorKind::Escaped);
+}
+
+// A junction is Windows's own, and the link any user there may make.
+#[cfg(windows)]
+#[test]
+fn a_junction_on_the_way_or_at_the_name_is_refused_for_every_call() {
+    let dir = scratch("looked-junction");
+    let root = dir.path().join("root");
+    let elsewhere = dir.path().join("elsewhere");
+    std::fs::create_dir(&root).unwrap();
+    std::fs::create_dir(&elsewhere).unwrap();
+    std::fs::write(elsewhere.join("kept.json"), "SECRET=kept").unwrap();
+    crate::tests::junction(&elsewhere, &root.join("joined"));
+    // The junction leads where it says, so a call that followed it would
+    // reach the file.
+    assert_eq!(
+        std::fs::read(root.join("joined/kept.json")).unwrap(),
+        b"SECRET=kept"
+    );
+    let files = Directory::new(&root);
+    let through = below("joined/kept.json");
+    assert_eq!(
+        reason(read(&files, &through, 64, &|| ())),
+        FilesErrorKind::Escaped
+    );
+    let wrote = write(&files, &through, b"x", Kept::SHARED, &|| ());
+    assert_eq!(reason(wrote), FilesErrorKind::Escaped);
+    assert_eq!(
+        reason(remove(&files, &through, &|| ())),
+        FilesErrorKind::Escaped
+    );
+    let at = below("joined");
+    assert_eq!(
+        reason(read(&files, &at, 64, &|| ())),
+        FilesErrorKind::Escaped
+    );
+    assert_eq!(names(&elsewhere), ["kept.json"]);
+    assert_eq!(
+        std::fs::read(elsewhere.join("kept.json")).unwrap(),
+        b"SECRET=kept"
+    );
 }
