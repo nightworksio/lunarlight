@@ -451,15 +451,25 @@ COPIES = [
     ),
     Copy(
         "packages/ts/codegen/src/data.ts",
-        "// Every combining mark of Unicode, as the Rust crate `lunarlight-codegen` reads them through\n"
-        "// `lunarlight-unicode`: the file `crates/lunarlight-unicode/data/marks.txt`, whose README says\n"
-        "// what its lines hold. Its `regenerate.py` writes the file and this copy of it, and a test\n"
-        "// holds the copy to the file.\n",
+        "// What a name cannot leave out, as the Rust crate `lunarlight-codegen` reads it through\n"
+        "// `lunarlight-unicode`: the files `marks.txt`, `alphabetic.txt` and `numeric.txt` of\n"
+        "// `crates/lunarlight-unicode/data`, whose README says what their lines hold. Its `regenerate.py`\n"
+        "// writes the files and these copies of them, and a test holds each copy to its file.\n",
         [
             (
                 "marks.txt",
                 "MARKS",
                 "/** The marks: the version of Unicode they are of, then their runs of code points in hex. */\n",
+            ),
+            (
+                "alphabetic.txt",
+                "ALPHABETIC",
+                "/** Unicode's Alphabetic: the version it is of, then its runs of code points in hexadecimal. */\n",
+            ),
+            (
+                "numeric.txt",
+                "NUMERIC",
+                "/** The numbers of any kind: the version they are of, then their runs of code points. */\n",
             ),
         ],
     ),

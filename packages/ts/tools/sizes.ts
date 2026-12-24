@@ -79,9 +79,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // one member, near 100; and for a type's name kept as it is, near 50. Raised near 1,000 for a
     // scope of names: the names taken and the number that frees one, a text cased and reported,
     // each refusal with what it says, and the character beyond ASCII a name would lose. Raised
-    // for the table of combining marks a scope reads those by, the crate's own, near 1,450 of it,
-    // and what makes a character class of its runs.
-    codegen: 17_700,
+    // for the tables a scope reads those by, Unicode's Alphabetic, its numbers and its combining
+    // marks, the crate's own, near 6,600 of it.
+    codegen: 22_600,
     // A robots.txt read line by line, its groups gathered for a crawler, a path and a rule
     // percent-encoded alike and matched with one place to go back to, its steps counted; a sitemap
     // read through the XML reader and written with its escapes. UTF-8, the XML reader and a

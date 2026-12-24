@@ -1,9 +1,9 @@
 // The names of one scope, each of its own, as the Rust crate's `Scope` takes them.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { classOf, lower } from '@nightworksio/lunarlight-bytes';
 
 import { between, cased, type Casing } from './casing.ts';
-import { MARKS } from './data.ts';
+import { ALPHABETIC, MARKS, NUMERIC } from './data.ts';
 import type { Language } from './escape.ts';
 import { isReserved, type Place, spelled } from './reserved.ts';
 
@@ -120,26 +120,11 @@ function wrong(held: string | undefined): string {
 /**
  * What finds a character beyond ASCII that a name would lose the meaning of: a letter of any
  * script, a number or a combining mark. It reads by code point, so a letter beyond the first plane
- * is one character. The marks are the crate's table, and the letters and numbers the engine's.
- * `lost` makes it the first time it is asked.
+ * is one character. Each class is the crate's table, in `data.ts`, where the engine's own
+ * `\p{Alphabetic}` answers by the Unicode it was built with. `lost` makes it the first time it is
+ * asked.
  */
 const READ: { held?: RegExp } = {};
-
-/** What opens the escape of a code point in a pattern, before its hexadecimal digits. */
-const ESCAPE = String.raw`\u{`;
-
-/**
- * The combining marks of the table as the ranges of a character class: the run `300-36f` is
- * `\u{300}-\u{36f}`, and `9bc` alone `\u{9bc}`. The table's second line holds them, after its
- * name.
- */
-function marks(): string {
-    const line = String(MARKS.split('\n')[1]);
-    const runs = line.slice(line.indexOf(' ') + 1);
-    const next = `}${ESCAPE}`;
-    const through = `}-${ESCAPE}`;
-    return `${ESCAPE}${runs.replaceAll(' ', next).replaceAll('-', through)}}`;
-}
 
 /**
  * The first character of `text` that a name of ASCII would lose the meaning of.
@@ -149,8 +134,14 @@ function marks(): string {
  * be named `caf`, `e` with U+0301 after it `cafe`, and a name in Cyrillic alone would be nothing.
  */
 function lost(text: string): string | undefined {
-    READ.held ??= new RegExp(String.raw`(?!\p{ASCII})[\p{Alphabetic}\p{N}${marks()}]`, 'u');
+    READ.held ??= losing();
     return READ.held.exec(text)?.[0];
+}
+
+/** The pattern of one character beyond ASCII that is a letter, a number or a mark. */
+function losing(): RegExp {
+    const held = `${classOf(ALPHABETIC)}${classOf(NUMERIC)}${classOf(MARKS)}`;
+    return new RegExp(String.raw`(?!\p{ASCII})[${held}]`, 'u');
 }
 
 /** A name as it is found free, with the name wanted and the source that has it where it yielded. */
@@ -288,9 +279,8 @@ export class Roll {
  *   ASCII letter or digit and leaves it out of the name. That is right of a full stop, a dash or a
  *   space, in ASCII or beyond it (`…`, `’`, `–`, a no-break space). A letter of any script, a
  *   number or a combining mark beyond ASCII is not left out: such a text is refused, with the
- *   first such character named. The marks are the crate's table, in `data.ts`. The letters and
- *   the numbers are the Unicode of the engine, and of the standard library in the crate: every
- *   character Unicode 6 has is answered alike by both.
+ *   first such character named. The letters, the numbers and the marks are the crate's tables,
+ *   in `data.ts`, of one version of Unicode in every runtime.
  * - A scope holds {@link Scope.NAMES} names and a name is {@link Scope.LENGTH} bytes at most,
  *   unless its options say otherwise. A name that is taken tries each number in turn, so the bound
  *   on names is the bound on that work too.

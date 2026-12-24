@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { source, tables } from '../../tools/files.ts';
-import { MARKS } from '../src/data.ts';
+import { ALPHABETIC, MARKS, NUMERIC } from '../src/data.ts';
 import { HEADER, NAMESPACE, ROOT } from '../src/generate/file.ts';
 import { CASINGS, indentOf, LANGUAGES, PLACES, reserved, Scope } from '../src/index.ts';
 
@@ -18,10 +18,17 @@ test("the constants are the crate's", () => {
     expect(table['NAMESPACE']).toBe(NAMESPACE);
 });
 
-test("the marks are the crate's table, of the one version of Unicode", () => {
-    expect(MARKS).toBe(source('crates/lunarlight-unicode/data/marks.txt'));
+test("the letters, the numbers and the marks are the crate's tables, of the one version of Unicode", () => {
     const version = String(tables('unicode')['UNICODE']);
-    expect(MARKS.split('\n')[0]).toBe(`marks unicode ${version}`);
+    const copies: readonly (readonly [string, string])[] = [
+        ['marks', MARKS],
+        ['alphabetic', ALPHABETIC],
+        ['numeric', NUMERIC],
+    ];
+    for (const [name, copy] of copies) {
+        expect(copy, name).toBe(source(`crates/lunarlight-unicode/data/${name}.txt`));
+        expect(copy.split('\n')[0]).toBe(`${name} unicode ${version}`);
+    }
 });
 
 test("the words each language keeps are the crate's", () => {
