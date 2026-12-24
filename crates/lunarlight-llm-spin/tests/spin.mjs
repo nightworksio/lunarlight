@@ -9,9 +9,9 @@
 // .github/tools.json pins).
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer as createNetServer } from "node:net";
 import { createServer } from "node:http";
 import { join } from "node:path";
+import { started } from "../../lunarlight-testkit/node/ports.mjs";
 
 const TOKEN = "a-token-of-the-test";
 const ANSWERED = 'Here it is: {"priority":"high"} I hope it helps.';
@@ -68,12 +68,15 @@ const server = createServer((request, response) => {
 await new Promise((listening) => server.listen(0, "127.0.0.1", listening));
 
 // Spin keeps its state in `.spin` beside the manifest, so an application in a
-// directory of its own starts with none.
-const home = mkdtempSync(join(process.argv[2], "spin-"));
-copyFileSync(wasm, join(home, "checks.wasm"));
-writeFileSync(
-  join(home, "spin.toml"),
-  `spin_manifest_version = 2
+// directory of its own starts with none, each time Spin is started.
+const homes = [];
+const home = () => {
+  const made = mkdtempSync(join(process.argv[2], "spin-"));
+  homes.push(made);
+  copyFileSync(wasm, join(made, "checks.wasm"));
+  writeFileSync(
+    join(made, "spin.toml"),
+    `spin_manifest_version = 2
 
 [application]
 name = "lunarlight-llm-spin-checks"
@@ -87,48 +90,32 @@ component = "checks"
 source = "checks.wasm"
 ai_models = ${JSON.stringify(Object.keys(OPTIONS))}
 `,
-);
-writeFileSync(
-  join(home, "runtime-config.toml"),
-  `[llm_compute]
+  );
+  writeFileSync(
+    join(made, "runtime-config.toml"),
+    `[llm_compute]
 type = "remote_http"
 url = "http://127.0.0.1:${server.address().port}"
 auth_token = "${TOKEN}"
 `,
-);
+  );
+  return made;
+};
 
-// A port that is free, which Spin is then told to listen on.
-const port = await new Promise((found, failed) => {
-  const probe = createNetServer();
-  probe.on("error", failed);
-  probe.listen(0, "127.0.0.1", () => {
-    const { port } = probe.address();
-    probe.close(() => found(port));
-  });
-});
-
-const host = spawn("spin", ["up", "--listen", `127.0.0.1:${port}`, "--runtime-config-file", "runtime-config.toml"], {
-  cwd: home,
-  stdio: ["ignore", "ignore", "inherit"],
-});
+let host;
 try {
-  const gone = new Promise((_, failed) => {
-    host.on("error", failed);
-    host.on("exit", (code) => failed(new Error(`spin ended with ${code}`)));
-  });
-  // Spin does not say when it listens in a way that is the same in every version,
-  // so it is asked until it answers.
-  const listening = async () => {
-    for (let tried = 0; tried < 300; tried++) {
-      try {
-        return await (await fetch(`http://127.0.0.1:${port}/`)).text();
-      } catch {
-        await new Promise((waited) => setTimeout(waited, 200));
-      }
-    }
-    throw new Error("spin did not listen within a minute");
-  };
-  const said = await Promise.race([listening(), gone]);
+  // Spin is told the port it listens on, and its first answer is what the component
+  // says of the checks.
+  const up = await started(
+    (port) =>
+      spawn("spin", ["up", "--listen", `127.0.0.1:${port}`, "--runtime-config-file", "runtime-config.toml"], {
+        cwd: home(),
+        stdio: ["ignore", "ignore", "inherit"],
+      }),
+    async (port) => (await fetch(`http://127.0.0.1:${port}/`)).text(),
+  );
+  host = up.host;
+  const said = up.first;
   // The model the manifest does not name is refused by Spin before the server.
   for (const model of Object.keys(OPTIONS)) {
     if (!sent.has(model)) failures.push(`${model} was never sent to the server`);
@@ -136,7 +123,7 @@ try {
   if (sent.has("llama2-forbidden")) failures.push("llama2-forbidden was sent to the server");
   console.log(failures.length === 0 ? said : [said, ...failures].join("\n"));
 } finally {
-  host.kill();
+  host?.kill();
   server.close();
-  rmSync(home, { recursive: true, force: true });
+  for (const made of homes) rmSync(made, { recursive: true, force: true });
 }
