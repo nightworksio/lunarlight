@@ -1,8 +1,8 @@
 {
   "component": "http",
-  "case": "cookie/set/domain-two-dots-alone-is-a-dot",
+  "case": "cookie/set/domain-after-two-dots-holds",
   "input": {
-    "text": "a=b; Domain=.."
+    "text": "a=b; Domain=..a; Domain=b.example"
   },
   "expect": {
     "ok": {
@@ -10,7 +10,7 @@
       "value": "b",
       "expires": null,
       "max_age": null,
-      "domain": ".",
+      "domain": "b.example",
       "path": null,
       "secure": false,
       "http_only": false,
