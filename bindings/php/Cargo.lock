@@ -1541,6 +1541,8 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-units",
+ "serde",
+ "serde_json",
  "zeroize",
 ]
 

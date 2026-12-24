@@ -38,8 +38,9 @@ lunarlight-glob = { workspace = true, optional = true }
 # each read as `http` reads a form.
 lunarlight-http.workspace = true
 # A token's claims, a key set and a body a field is carried in, each read
-# first as one document none of whose objects names a key twice.
-lunarlight-json.workspace = true
+# first as one document none of whose objects names a key twice, and then
+# through serde, which is its `serde` feature.
+lunarlight-json = { workspace = true, features = ["serde"] }
 # A cloud of the Bot Framework found by its name.
 lunarlight-named.workspace = true
 lunarlight-port.workspace = true
