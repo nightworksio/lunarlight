@@ -4,6 +4,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
 )
@@ -38,7 +39,7 @@ type Learned struct {
 func NewLearned(shortest uint32, options ...Option) (*Learned, error) {
 	rules, secrets := written(options)
 	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_learned_new", f.JSON(rules), f.U32(shortest), f.Secrets(secrets), f.OutHandle()); err != nil {
+		if _, err := f.Call("lunarlight_learned_new", f.JSON(rules), f.U32(shortest), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
 		return f.TakeHandle("lunarlight_learned_free")
@@ -145,7 +146,7 @@ func (l *Learned) Spelled() (*Learned, error) {
 // longer be valid where it carries when it expires.
 func (l *Learned) Keep(held secret.Secret) error {
 	return l.run(func(f *native.Frame) error {
-		_, err := f.Call("lunarlight_learned_keep", f.Handle(l.handle), f.Secret(held))
+		_, err := f.Call("lunarlight_learned_keep", f.Handle(l.handle), lend.Secret(f, held))
 		return err
 	})
 }
@@ -154,7 +155,7 @@ func (l *Learned) Keep(held secret.Secret) error {
 // be valid.
 func (l *Learned) KeepUntil(held secret.Secret, expires time.Time) error {
 	return l.run(func(f *native.Frame) error {
-		_, err := f.Call("lunarlight_learned_keep_until", f.Handle(l.handle), f.Secret(held), f.F64(millis(expires)))
+		_, err := f.Call("lunarlight_learned_keep_until", f.Handle(l.handle), lend.Secret(f, held), f.F64(millis(expires)))
 		return err
 	})
 }
@@ -164,9 +165,9 @@ func (l *Learned) KeepUntil(held secret.Secret, expires time.Time) error {
 // and any other for [Retained] after it was last sent.
 func (l *Learned) Sent(text secret.Text) error {
 	var secrets []secret.Secret
-	pieces := native.Pieces(text, &secrets)
+	pieces := lend.Pieces(text, &secrets)
 	return l.run(func(f *native.Frame) error {
-		_, err := f.Call("lunarlight_learned_sent", f.Handle(l.handle), f.JSON(pieces), f.Secrets(secrets))
+		_, err := f.Call("lunarlight_learned_sent", f.Handle(l.handle), f.JSON(pieces), lend.Secrets(f, secrets))
 		return err
 	})
 }

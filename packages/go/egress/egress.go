@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
+	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
 )
@@ -235,7 +236,7 @@ func (e *Egress) lookedUp(name string, request any, secrets []secret.Secret, res
 	passed, err := native.Run(component, func(f *native.Frame) (Passed, error) {
 		args := []native.Arg{f.Handle(e.handle), f.JSON(request)}
 		if secrets != nil {
-			args = append(args, f.Secrets(secrets))
+			args = append(args, lend.Secrets(f, secrets))
 		}
 		status, err := f.Call(name, append(args, f.OutBuffer(), f.OutTask())...)
 		if err != nil {
@@ -267,9 +268,9 @@ func (e *Egress) Opening(handshake Handshake, resolve Resolver) (Passed, error) 
 	secrets := []secret.Secret{}
 	headers := make([][2]any, 0, len(handshake.Headers))
 	for _, header := range handshake.Headers {
-		headers = append(headers, [2]any{header.Name, native.Pieces(header.Value, &secrets)})
+		headers = append(headers, [2]any{header.Name, lend.Pieces(header.Value, &secrets)})
 	}
-	url := native.Pieces(handshake.URL, &secrets)
+	url := lend.Pieces(handshake.URL, &secrets)
 	request := map[string]any{"url": url, "headers": headers, "cleartext": handshake.Cleartext, "held": handshake.Held}
 	return e.lookedUp("lunarlight_egress_opening", request, secrets, resolve)
 }

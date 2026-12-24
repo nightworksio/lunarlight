@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
 )
@@ -46,7 +47,7 @@ func VerifyToken(token PushedToken) (*Verified, error) {
 		request["issuers"] = token.Issuers
 	}
 	made, err := native.Run(component, func(f *native.Frame) (*Verified, error) {
-		if _, err := f.Call("lunarlight_webhook_verify_token", f.JSON(request), f.Secrets(secrets), f.OutHandle()); err != nil {
+		if _, err := f.Call("lunarlight_webhook_verify_token", f.JSON(request), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
 		return verified(f)
@@ -107,7 +108,7 @@ type IDTokenRules struct {
 // and named by its place.
 func presented(token secret.Secret, rules IDTokenRules, secrets *[]secret.Secret) map[string]any {
 	request := map[string]any{
-		"token":     native.Lend(token, secrets),
+		"token":     lend.Place(token, secrets),
 		"issuers":   append([]string{}, rules.Issuers...),
 		"audiences": append([]string{}, rules.Audiences...),
 		"now":       instant(rules.Now),
@@ -118,13 +119,13 @@ func presented(token secret.Secret, rules IDTokenRules, secrets *[]secret.Secret
 		}
 	}
 	if rules.Nonce != "" {
-		request["nonce"] = native.Lend(secret.New(rules.Nonce), secrets)
+		request["nonce"] = lend.Place(secret.New(rules.Nonce), secrets)
 	}
 	if rules.AccessToken != nil {
-		request["access_token"] = native.Lend(*rules.AccessToken, secrets)
+		request["access_token"] = lend.Place(*rules.AccessToken, secrets)
 	}
 	if rules.Code != nil {
-		request["code"] = native.Lend(*rules.Code, secrets)
+		request["code"] = lend.Place(*rules.Code, secrets)
 	}
 	if rules.RequireHashes != nil {
 		request["require_hashes"] = *rules.RequireHashes
@@ -227,7 +228,7 @@ func (t *IDToken) Claim(name string) (string, bool, error) {
 // credentials are secrets.
 func checkedBy(name string, request map[string]any, secrets []secret.Secret) (*IDToken, error) {
 	token, err := native.Run(component, func(f *native.Frame) (*IDToken, error) {
-		if _, err := f.Call(name, f.JSON(request), f.Secrets(secrets), f.OutHandle()); err != nil {
+		if _, err := f.Call(name, f.JSON(request), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
 		return idToken(f)
@@ -267,7 +268,7 @@ func ScreenIDToken(token secret.Secret, rules IDTokenRules) (Screened, error) {
 	var secrets []secret.Secret
 	request := presented(token, rules, &secrets)
 	screened, err := native.Run(component, func(f *native.Frame) (Screened, error) {
-		if _, err := f.Call("lunarlight_webhook_screen_id_token", f.JSON(request), f.Secrets(secrets), f.OutBuffer()); err != nil {
+		if _, err := f.Call("lunarlight_webhook_screen_id_token", f.JSON(request), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
 			return Screened{}, err
 		}
 		var said struct {

@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
+	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
 )
@@ -351,7 +352,7 @@ func WithHanded(handed ...secret.Secret) Option {
 }
 
 // written is the rules options set, as the engine reads them, and the
-// values they know, which cross as the handles [native.Frame.Secrets]
+// values they know, which cross as the handles [lend.Secrets]
 // lends, each named in the rules by its place.
 func written(options []Option) (map[string]any, []secret.Secret) {
 	made := rules{marker: Marker}
@@ -372,7 +373,7 @@ func written(options []Option) (map[string]any, []secret.Secret) {
 	var secrets []secret.Secret
 	known := make([]int, 0, len(made.known))
 	for _, held := range made.known {
-		known = append(known, native.Lend(held, &secrets))
+		known = append(known, lend.Place(held, &secrets))
 	}
 	out["known"] = known
 	if made.references != nil {
@@ -381,7 +382,7 @@ func written(options []Option) (map[string]any, []secret.Secret) {
 	if len(made.handed) > 0 {
 		handed := make([]int, 0, len(made.handed))
 		for _, held := range made.handed {
-			handed = append(handed, native.Lend(held, &secrets))
+			handed = append(handed, lend.Place(held, &secrets))
 		}
 		out["handed"] = handed
 	}

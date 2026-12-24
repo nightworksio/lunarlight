@@ -1,6 +1,7 @@
 package doctor
 
 import (
+	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
 )
@@ -86,7 +87,7 @@ func NewReport(name string, checks []Check, extension string) (*Report, error) {
 		for _, seen := range check.Evidence {
 			var value any
 			if seen.Value != nil {
-				value = native.Pieces(*seen.Value, &secrets)
+				value = lend.Pieces(*seen.Value, &secrets)
 			}
 			evidence = append(evidence, map[string]any{"name": seen.Name, "value": value})
 		}
@@ -98,7 +99,7 @@ func NewReport(name string, checks []Check, extension string) (*Report, error) {
 		report["extension"] = extension
 	}
 	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_report_new", f.JSON(report), f.Secrets(secrets), f.OutHandle()); err != nil {
+		if _, err := f.Call("lunarlight_report_new", f.JSON(report), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
 		return f.TakeHandle("lunarlight_report_free")

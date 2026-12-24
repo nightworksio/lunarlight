@@ -4,6 +4,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
 )
@@ -60,7 +61,7 @@ func NewRecorder(recording Recording, client Client, clock func() time.Time) (*R
 		return nil, err
 	}
 	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_recorder_new", f.JSON(written), f.Secrets(secrets), f.Handle(told), f.OutHandle()); err != nil {
+		if _, err := f.Call("lunarlight_recorder_new", f.JSON(written), lend.Secrets(f, secrets), f.Handle(told), f.OutHandle()); err != nil {
 			return nil, err
 		}
 		return f.TakeHandle("lunarlight_recorder_free")
@@ -122,7 +123,7 @@ func (r *Recorder) Send(request Request) (Response, error) {
 		if err := r.tell(f, now); err != nil {
 			return response{}, err
 		}
-		status, err := f.Call("lunarlight_recorder_send", f.Handle(r.handle), f.JSON(written), f.Secrets(secrets), f.OutBuffer(), f.OutTask())
+		status, err := f.Call("lunarlight_recorder_send", f.Handle(r.handle), f.JSON(written), lend.Secrets(f, secrets), f.OutBuffer(), f.OutTask())
 		if err != nil {
 			return response{}, err
 		}

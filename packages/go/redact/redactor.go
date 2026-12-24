@@ -3,6 +3,7 @@ package redact
 import (
 	"encoding/json"
 
+	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
 )
@@ -32,7 +33,7 @@ func init() {
 func New(options ...Option) (*Redactor, error) {
 	rules, secrets := written(options)
 	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_redactor_new", f.JSON(rules), f.Secrets(secrets), f.OutHandle()); err != nil {
+		if _, err := f.Call("lunarlight_redactor_new", f.JSON(rules), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
 		return f.TakeHandle("lunarlight_redactor_free")

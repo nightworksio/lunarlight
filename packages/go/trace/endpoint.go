@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"strconv"
 
+	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
 )
@@ -63,17 +64,17 @@ type made struct {
 func newEndpoint(encoding Encoding, url secret.Secret, signal Signal, headers []SecretHeader) (*Endpoint, error) {
 	var secrets []secret.Secret
 	given := map[string]any{"encoding": string(encoding)}
-	given["url"] = []map[string]any{{"secret": native.Lend(url, &secrets)}}
+	given["url"] = []map[string]any{{"secret": lend.Place(url, &secrets)}}
 	named := make([][2]any, 0, len(headers))
 	for _, header := range headers {
-		named = append(named, [2]any{header.Name, native.Lend(header.Value, &secrets)})
+		named = append(named, [2]any{header.Name, lend.Place(header.Value, &secrets)})
 	}
 	given["headers"] = named
 	if signal != "" {
 		given["signal"] = string(signal)
 	}
 	held, err := native.Run(component, func(f *native.Frame) (made, error) {
-		if _, err := f.Call("lunarlight_trace_endpoint_new", f.JSON(given), f.Secrets(secrets), f.OutHandle()); err != nil {
+		if _, err := f.Call("lunarlight_trace_endpoint_new", f.JSON(given), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
 			return made{}, err
 		}
 		handle, err := f.TakeHandle("lunarlight_trace_endpoint_free")

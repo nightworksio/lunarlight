@@ -270,6 +270,20 @@ func (f *Frame) Text(s string) Arg {
 	return f.Bytes([]byte(s))
 }
 
+// Present lends s as a pointer and a length that is never null, so an
+// empty text is a text and not none.
+func (f *Frame) Present(s string) Arg {
+	if s != "" || f.err != nil {
+		return f.Text(s)
+	}
+	ptr, err := f.lend([]byte{0})
+	if err != nil {
+		f.fail(err)
+		return Arg{0, 0}
+	}
+	return Arg{uint64(ptr), 0}
+}
+
 // JSON lends v written as JSON. A value JSON cannot write is a request
 // that cannot be handed over.
 func (f *Frame) JSON(v any) Arg {
@@ -349,6 +363,36 @@ func (f *Frame) Numbers(numbers []uint32) Arg {
 		}
 	}
 	return Arg{uint64(start), uint64(len(numbers))}
+}
+
+// Failed answers whether an argument of the frame could not be made: what
+// makes a handle for an argument makes none after that, since the next
+// Call answers the failure and calls nothing.
+func (f *Frame) Failed() bool {
+	return f.err != nil
+}
+
+// Owned is the handle a call that makes one wrote where [Frame.OutHandle]
+// points, given the status and the error the call answered. The frame
+// owns it, and frees it with the library's function free at its End: how
+// a handle made for one call, such as a secret lent to it, is held. A
+// call that made none fails the frame, and 0 is answered.
+func (f *Frame) Owned(status Status, err error, free string) uint32 {
+	if err != nil {
+		f.fail(err)
+		return 0
+	}
+	if status != Done {
+		f.fail(fault("the engine made no handle"))
+		return 0
+	}
+	ptr, err := f.u32(f.inst.scratch + slotHandle)
+	if err != nil || ptr == 0 {
+		f.fail(fault("the engine made no handle"))
+		return 0
+	}
+	f.owned = append(f.owned, owned{ptr: ptr, free: free})
+	return ptr
 }
 
 // OutBuffer is where a LunarlightBuffer is written.

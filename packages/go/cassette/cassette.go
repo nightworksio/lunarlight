@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
+	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/redact"
 	"github.com/nightworksio/lunarlight-go/secret"
@@ -215,7 +216,7 @@ func (c *Cassette) Scrubbed(scrub Scrub) (*Cassette, error) {
 	var secrets []secret.Secret
 	written := scrub.written(&secrets)
 	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_cassette_scrubbed", f.Handle(c.handle), f.JSON(written), f.Secrets(secrets), f.OutHandle()); err != nil {
+		if _, err := f.Call("lunarlight_cassette_scrubbed", f.Handle(c.handle), f.JSON(written), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
 		return f.TakeHandle("lunarlight_cassette_free")
@@ -258,9 +259,9 @@ func form(body []byte) map[string]string {
 func (r Request) written(secrets *[]secret.Secret) map[string]any {
 	headers := make([][2]any, 0, len(r.Headers))
 	for _, header := range r.Headers {
-		headers = append(headers, [2]any{header.Name, native.Pieces(header.Value, secrets)})
+		headers = append(headers, [2]any{header.Name, lend.Pieces(header.Value, secrets)})
 	}
-	written := map[string]any{"method": r.Method, "url": native.Pieces(r.URL, secrets), "headers": headers, "sealed": r.Sealed}
+	written := map[string]any{"method": r.Method, "url": lend.Pieces(r.URL, secrets), "headers": headers, "sealed": r.Sealed}
 	if r.Body != nil {
 		written["body"] = form(r.Body)
 	}

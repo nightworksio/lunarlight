@@ -9,6 +9,7 @@ import (
 	"time"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
+	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
 )
@@ -239,7 +240,7 @@ func written(headers []Header, secrets *[]secret.Secret) [][2]any {
 	pairs := make([][2]any, 0, len(headers))
 	for _, header := range headers {
 		if strings.EqualFold(header.Name, "authorization") {
-			held := []map[string]any{{"secret": native.Lend(secret.New(header.Value), secrets)}}
+			held := []map[string]any{{"secret": lend.Place(secret.New(header.Value), secrets)}}
 			pairs = append(pairs, [2]any{header.Name, held})
 		} else {
 			pairs = append(pairs, [2]any{header.Name, header.Value})
@@ -273,7 +274,7 @@ func (k Key) ID() (string, bool) { return k.id, k.named }
 // signing is the key as the engine is handed one, its secret added to
 // secrets and named by its place.
 func (k Key) signing(secrets *[]secret.Secret) map[string]any {
-	written := map[string]any{"secret": native.Lend(k.ExposeSecret(), secrets)}
+	written := map[string]any{"secret": lend.Place(k.ExposeSecret(), secrets)}
 	if k.named {
 		written["id"] = k.id
 	}
@@ -306,7 +307,7 @@ func (k PrivateKey) ID() (string, bool) { return k.id, k.named }
 // signing is the key as the engine is handed one, its PEM added to
 // secrets and named by its place.
 func (k PrivateKey) signing(secrets *[]secret.Secret) map[string]any {
-	written := map[string]any{"pem": native.Lend(k.ExposeSecret(), secrets)}
+	written := map[string]any{"pem": lend.Place(k.ExposeSecret(), secrets)}
 	if k.named {
 		written["id"] = k.id
 	}
@@ -586,7 +587,7 @@ func Verify(delivery Delivery) (*Verified, error) {
 		request["most_signatures"] = *delivery.MostSignatures
 	}
 	made, err := native.Run(component, func(f *native.Frame) (*Verified, error) {
-		if _, err := f.Call("lunarlight_webhook_verify", f.JSON(request), f.Bytes(delivery.Body), f.Secrets(secrets), f.OutHandle()); err != nil {
+		if _, err := f.Call("lunarlight_webhook_verify", f.JSON(request), f.Bytes(delivery.Body), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
 		return verified(f)
@@ -630,7 +631,7 @@ func Sign(signing Signing) ([]Header, error) {
 		request["scheme"] = signing.Scheme.written
 	}
 	pairs, err := native.Run(component, func(f *native.Frame) ([][2]string, error) {
-		if _, err := f.Call("lunarlight_webhook_sign", f.JSON(request), f.Bytes(signing.Body), f.Secrets(secrets), f.OutBuffer()); err != nil {
+		if _, err := f.Call("lunarlight_webhook_sign", f.JSON(request), f.Bytes(signing.Body), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
 			return nil, err
 		}
 		var pairs [][2]string

@@ -1,6 +1,7 @@
 package redact
 
 import (
+	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
 )
@@ -31,7 +32,7 @@ type Gate struct {
 // [KindKnown] secrets too many, or too long, to be looked for at once.
 func NewGate(secrets []secret.Secret) (*Gate, error) {
 	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_gate_new", f.Secrets(secrets), f.OutHandle()); err != nil {
+		if _, err := f.Call("lunarlight_gate_new", lend.Secrets(f, secrets), f.OutHandle()); err != nil {
 			return nil, err
 		}
 		return f.TakeHandle("lunarlight_gate_free")

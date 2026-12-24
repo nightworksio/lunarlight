@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
+	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
 )
@@ -78,7 +79,7 @@ func (r *Replay) Send(request Request) (Response, error) {
 	var secrets []secret.Secret
 	written := request.written(&secrets)
 	answered, err := native.Run(component, func(f *native.Frame) (response, error) {
-		if _, err := f.Call("lunarlight_replay_send", f.Handle(r.handle), f.JSON(written), f.Secrets(secrets), f.OutBuffer()); err != nil {
+		if _, err := f.Call("lunarlight_replay_send", f.Handle(r.handle), f.JSON(written), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
 			return response{}, err
 		}
 		var answered response
