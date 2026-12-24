@@ -89,6 +89,7 @@
     "testkit": "Proof",
     "token": "Engines",
     "trace": "Values",
+    "unicode": "Base",
     "units": "Base",
     "url": "Values",
     "version": "Values",
@@ -132,6 +133,9 @@
     ],
     "ident": [
       "problem"
+    ],
+    "idna": [
+      "unicode"
     ],
     "json": [
       "problem"

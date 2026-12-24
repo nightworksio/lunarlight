@@ -37,7 +37,7 @@ not bring the others with it.
 
    | Layer | Components |
    |-------|------------|
-   | L0 base | `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`, `calendar`, `idna` |
+   | L0 base | `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`, `calendar`, `idna`, `unicode` |
    | L1 values | `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `schema`, `url`; `crypto`, and its adapters `crypto-rustcrypto` and `crypto-native` |
    | L2 engines | `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown`, `aws`, and its adapter `aws-lambda`; `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`, `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `registry`, `crawl`, `jsonld` |
    | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-tokio`, `egress-fetch`, `egress-spin`, `egress-workers`, `egress-fastly`; `native`, what the native adapters share; `pace`; `store`, and its adapters `store-js` and `store-<backend>`, `store-fastly-kv` among them; `files`, and its adapter `files-std`; `activitypub`; `chat` |
@@ -56,7 +56,7 @@ not bring the others with it.
    - the tools, programs made of components that a project building on
      Lunarlight runs (`check`).
 
-3. **Ten edges that are not downward are allowed, and each is listed,**
+3. **Twelve edges that are not downward are allowed, and each is listed,**
    in the order SPEC 2.2 numbers them:
    - An adapter names the component it adapts, in its own layer. The
      adapter exists to keep a runtime, or a library that does not build
@@ -97,6 +97,11 @@ not bring the others with it.
    - `codegen` names `schema`, in its own layer, to write a client's types
      from the model `schema` reads a schema into: `schema` names `json`,
      `http` and `problem`, none of which names `codegen`.
+   - `trace` names `http` and `json`, in its own layer, to send an export
+     as a request and to write OTLP's JSON as `json` does: neither names a
+     component of its layer but `problem`.
+   - `idna` names `unicode`, in its own layer, for what IDNA asks of each
+     character and for UTS #46's mapping: `unicode` names nothing either.
 
 4. **`problem` is always optional, and `testkit` is never shipped.** A
    dependency on `problem` sits behind a feature that is off by default. A

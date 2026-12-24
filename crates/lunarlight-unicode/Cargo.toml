@@ -1,0 +1,18 @@
+[package]
+name = "lunarlight-unicode"
+description = "What Unicode says of a character, at Unicode 17.0.0: whether it is a combining mark, the properties IDNA reads of a label's characters, and UTS #46's mapping, from one set of tables"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+# The constants written for the packages that hold a copy of a table.
+lunarlight-testkit = { workspace = true, features = ["tables"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

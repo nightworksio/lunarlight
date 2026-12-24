@@ -108,7 +108,7 @@ HTTP fixtures, and `doctor` reports.
 
 1. **Independence.** Each component is one crate (plus the extension's
    classes and a TS twin, where 2.3 says so). A component may depend only on components in a lower layer (2.2),
-   with the ten exceptions 2.2 lists. An architecture test reads
+   with the twelve exceptions 2.2 lists. An architecture test reads
    `cargo metadata` and fails on an upward or sideways edge, and on a core
    crate that names an adapter as more than a dev-dependency where its row
    does not allow it. The table it
@@ -229,7 +229,7 @@ Every editor of a structured text names its edits and refusals as
 
 ```
 L0 base      secret · clock · rand · lines · glob · port · shown · backoff
-             named · ip · cbor · units · slack · bytes · calendar · idna
+             named · ip · cbor · units · slack · bytes · calendar · idna · unicode
 L1 values    http · socket · problem · locale · xml · json · yaml · sse
              version · codegen · schedule · csv · ident · gitconfig · url
              schema · trace · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
@@ -255,7 +255,7 @@ tools        check
 ```
 
 A component may use anything in a lower layer, and nothing in its own layer
-or a higher one, with eleven exceptions:
+or a higher one, with twelve exceptions:
 
 1. An adapter (`crypto-rustcrypto`, `crypto-native`, `crypto-webcrypto`, `aws-lambda`, `egress-reqwest`, `egress-tokio`,
    `egress-fetch`, `egress-spin`, `egress-workers`, `store-js`, `store-<backend>`, `egress-fastly` and `store-fastly-kv` each in a
@@ -316,6 +316,9 @@ or a higher one, with eleven exceptions:
     writes a double in OTLP's JSON as `json` does. Neither names a
     component of its layer but `problem`, which names none, so no circle
     can close through them.
+12. `idna` uses `unicode`, in its own layer, for what IDNA asks of each
+    character and for UTS #46's mapping: `unicode` names nothing, so no
+    circle can close through it.
 
 What several components count alike is one component's, which each uses
 from below. `backoff` holds the token bucket (`Rate`, `Bucket`) that
@@ -360,7 +363,7 @@ Each layer's components are described in a file of their own:
 
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
   `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`,
-  `bytes`, `calendar`, `idna`.
+  `bytes`, `calendar`, `idna`, `unicode`.
 - [L1 values](.docs/spec/l1.md), [those that read and write a written
   form](.docs/spec/l1-formats.md), and [keys, signatures and sealed
   values](.docs/spec/l1-crypto.md): `http`, `socket`, `problem`, `locale`,

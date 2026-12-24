@@ -9,10 +9,12 @@
 
 use std::fmt;
 
+use lunarlight_unicode::idna::Tables;
+use lunarlight_unicode::uts46::{Mapping, Status};
+
 use crate::label::{ACE, bidi_rule, hyphens_third_and_fourth, is_bidi, joiners};
 use crate::normal::nfc;
 use crate::punycode;
-use crate::table::{Mapping, Status, Tables};
 
 /// The most characters a label may hold once it is mapped. Punycode puts
 /// each character in its place among those before it, and the rule of a
@@ -370,7 +372,7 @@ fn valid(label: &[char], options: Options) -> Result<(), Error> {
     }
     if label
         .first()
-        .is_some_and(|first| Tables::get().marks.contains(*first))
+        .is_some_and(|first| Tables::get().is_mark(*first))
     {
         return Err(Error::Mark);
     }

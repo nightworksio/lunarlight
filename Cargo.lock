@@ -1777,6 +1777,7 @@ dependencies = [
  "lunarlight-store-sqlite",
  "lunarlight-token",
  "lunarlight-trace",
+ "lunarlight-unicode",
  "lunarlight-units",
  "lunarlight-url",
  "lunarlight-version",
@@ -2527,6 +2528,7 @@ name = "lunarlight-idna"
 version = "0.0.0"
 dependencies = [
  "lunarlight-testkit",
+ "lunarlight-unicode",
  "serde",
  "serde_json",
 ]
@@ -3509,6 +3511,14 @@ dependencies = [
  "rustls",
  "tokio",
  "tokio-rustls",
+]
+
+[[package]]
+name = "lunarlight-unicode"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-testkit",
+ "serde_json",
 ]
 
 [[package]]

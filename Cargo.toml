@@ -135,6 +135,7 @@ lunarlight-testkit = { path = "crates/lunarlight-testkit", default-features = fa
 lunarlight-token = { path = "crates/lunarlight-token" }
 lunarlight-trace = { path = "crates/lunarlight-trace" }
 lunarlight-trace-grpc = { path = "crates/lunarlight-trace-grpc" }
+lunarlight-unicode = { path = "crates/lunarlight-unicode" }
 lunarlight-units = { path = "crates/lunarlight-units" }
 lunarlight-url = { path = "crates/lunarlight-url" }
 lunarlight-version = { path = "crates/lunarlight-version" }

@@ -1,7 +1,8 @@
 # Languages, messages and text
 
-Language tags, translated messages, Markdown, places in a text, globs
-and names, each read the same in every language that ships it.
+Language tags, translated messages, Markdown, places in a text, globs,
+names and Unicode's tables, each read the same in every language that
+ships it.
 
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
@@ -11,6 +12,7 @@ and names, each read the same in every language that ships it.
 | [`lines`](#lines) | a byte offset as a line and a column, and back | yes | | yes |
 | [`glob`](#glob) | `*`, `?` and `**` matched in bounded time | yes | yes | yes |
 | [`named`](#named) | an enum written as one name, and the name a typo meant | yes | yes | yes |
+| [`unicode`](#unicode) | what Unicode says of a character, from one set of tables | yes | | |
 
 ## `locale`
 
@@ -219,3 +221,23 @@ assert_eq!(nearest("workers", known, Budget::STANDARD), None);
 
 See the [crate README](../../crates/lunarlight-named/README.md),
 [the spec](../spec/l0.md) and [`vectors/named`](../../vectors/named).
+
+## `unicode`
+
+What Unicode says of a character, at one version of Unicode for every
+component that asks: whether it is a combining mark, the properties
+IDNA's rules read, and UTS #46's mapping.
+
+<!-- from: crates/lunarlight-unicode/src/lib.rs -->
+
+```rust
+use lunarlight_unicode::{idna, is_mark, uts46};
+
+assert!(is_mark('\u{301}') && !is_mark('e'));
+assert_eq!(idna::Tables::get().composed('e', '\u{301}'), Some('\u{e9}'));
+assert_eq!(uts46::Mapping::get().status('A'), uts46::Status::Mapped(&['a']));
+```
+
+`idna` reads characters through it. See the
+[crate README](../../crates/lunarlight-unicode/README.md) and
+[the spec](../spec/l0.md).

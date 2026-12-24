@@ -1,7 +1,7 @@
 // What IDNA asks of each character a label may hold, as the Rust crate `lunarlight-schema` reads
-// it through `lunarlight-idna`: the file `crates/lunarlight-idna/data/idna.txt`, whose README says
-// what its lines hold, and a test holds this copy to it. Run its `regenerate.py` there, and copy
-// the file in here whole.
+// it through `lunarlight-idna`: the file `crates/lunarlight-unicode/data/idna.txt`, whose README
+// says what its lines hold. Its `regenerate.py` writes the file and this copy of it, and a test
+// holds the copy to the file.
 
 /** The tables, a table to a line: its name, then its runs of code points in hexadecimal. */
 export const IDNA: string =

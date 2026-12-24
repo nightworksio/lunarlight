@@ -23,9 +23,9 @@
 //! - [`punycode`], RFC 3492's encoding, and [`nfc`], Normalization Form C,
 //!   which both read.
 //!
-//! Every property is read at Unicode 17.0.0, from `data/idna.txt` and
-//! `data/uts46.txt`, which `data/regenerate.py` writes from the Unicode
-//! Character Database and UTS #46's mapping table of that version.
+//! Every property is read at Unicode 17.0.0, from the tables of
+//! `lunarlight-unicode`, which are written from the Unicode Character
+//! Database and UTS #46's mapping table of that version.
 //!
 //! Every sum is checked, and a label is held to [`MOST_LABEL_CHARACTERS`]
 //! before a rule that reads the whole label for each of its characters
@@ -40,7 +40,6 @@ pub mod host;
 mod label;
 mod normal;
 pub mod punycode;
-mod table;
 mod uts46;
 
 pub use label::{ACE, a_label, bidi_domain, u_label};
@@ -48,4 +47,4 @@ pub use normal::{is_nfc, nfc};
 pub use uts46::{Error, MOST_LABEL_CHARACTERS, Options, to_ascii, to_unicode};
 
 /// The version of Unicode every table is read at.
-pub const UNICODE: &str = "17.0.0";
+pub use lunarlight_unicode::UNICODE;

@@ -25,9 +25,9 @@ one set of Unicode's tables:
 - `punycode`, RFC 3492's encoding, and `nfc`, Normalization Form C,
   which both read.
 
-Every property is read at Unicode 17.0.0, from `data/idna.txt` and
-`data/uts46.txt`, which `data/regenerate.py` writes from the Unicode
-Character Database and UTS #46's mapping table of that version.
+Every property is read at Unicode 17.0.0, from the tables of
+`lunarlight-unicode`, which are written from the Unicode Character
+Database and UTS #46's mapping table of that version.
 
 Every sum is checked, and a label is held to `MOST_LABEL_CHARACTERS`
 before a rule that reads the whole label for each of its characters
