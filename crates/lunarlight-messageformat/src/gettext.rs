@@ -73,7 +73,6 @@ impl PluralForms {
     ///
     /// No node is written in more than 20 bytes, the digits of the largest
     /// number, and `nplurals=N; plural=` with the `;` at the end is 20 more.
-    /// The longest header of a real language is about a fifteenth of it.
     pub const MOST_BYTES: usize = FRAME.len() + Node::WIDEST * Self::MOST_NODES;
 
     /// The most nodes an expression may have: each `n`, number and operator
