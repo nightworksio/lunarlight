@@ -25,6 +25,12 @@ crate writes, and the exit code a process that ends on it exits with; its
 `Detail` is for whoever runs the service and is no member of the document.
 `Folded` says a list of problems once each, with how often each came.
 
+A problem's `Members` are RFC 9457's extension members, each a name and
+the text of one JSON value, written after the document's own in their
+order. One the document does not take is an error of the kind that says
+why: `name`, `reserved`, `repeated`, `too_many`, `too_long`, `too_deep` or
+`json`.
+
 `Explained` answers whether a `Declared` code explains itself, as the
 crate's `codes!` refuses to compile one that does not: a code is declared
 once, for as long as the process runs, and a problem whose code does not

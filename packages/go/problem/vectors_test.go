@@ -1,6 +1,7 @@
 package problem_test
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -14,9 +15,9 @@ import (
 
 // Every vector of vectors/problem/, answered through this package as the
 // bridge's own runner answers it: document/ hands over the problem, and
-// answers its document as the exact text too, folded/ the list of them,
-// declared/ the declaration and retry/ the retry, each written as this
-// package's types.
+// answers its document as the exact text too, a member of it handed over
+// as the text the vector writes, folded/ the list of them, declared/ the
+// declaration and retry/ the retry, each written as this package's types.
 
 // text is what given holds under name, as a text.
 func text(given map[string]any, name string) string {
@@ -58,6 +59,16 @@ func written(given map[string]any) problem.Problem {
 	if cause, ok := given["cause"].(map[string]any); ok {
 		held := written(cause)
 		made.Cause = &held
+	}
+	members, _ := given["members"].([]any)
+	for _, one := range members {
+		pair, _ := one.([]any)
+		if len(pair) != 2 {
+			continue
+		}
+		name, _ := pair[0].(string)
+		value, _ := pair[1].(string)
+		made.Members = append(made.Members, problem.Member{Name: name, Value: json.RawMessage(value)})
 	}
 	return made
 }

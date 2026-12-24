@@ -18,6 +18,37 @@ const KindOutOfRange = "out_of_range"
 // ErrOutOfRange is a draw past 16 bits, to errors.Is.
 var ErrOutOfRange = lunarlight.NewError(KindOutOfRange, "", nil)
 
+// The kinds of a member a problem does not take, by the first of them that
+// holds, in this order.
+const (
+	// KindName is a name that is empty, longer than 64 bytes, starts with
+	// no ASCII letter, or holds what is no ASCII letter, digit or `_`.
+	KindName = "name"
+	// KindReserved is a name the document writes itself.
+	KindReserved = "reserved"
+	// KindRepeated is a name the problem has a member of already.
+	KindRepeated = "repeated"
+	// KindTooMany is a member past the 16 a problem holds.
+	KindTooMany = "too_many"
+	// KindTooLong is a value longer than 65536 bytes.
+	KindTooLong = "too_long"
+	// KindTooDeep is a value that nests deeper than 32.
+	KindTooDeep = "too_deep"
+	// KindJSON is a value that is not one JSON value.
+	KindJSON = "json"
+)
+
+// The refusals of a member, to errors.Is.
+var (
+	ErrName     = lunarlight.NewError(KindName, "", nil)
+	ErrReserved = lunarlight.NewError(KindReserved, "", nil)
+	ErrRepeated = lunarlight.NewError(KindRepeated, "", nil)
+	ErrTooMany  = lunarlight.NewError(KindTooMany, "", nil)
+	ErrTooLong  = lunarlight.NewError(KindTooLong, "", nil)
+	ErrTooDeep  = lunarlight.NewError(KindTooDeep, "", nil)
+	ErrJSON     = lunarlight.NewError(KindJSON, "", nil)
+)
+
 // Severity is how bad a problem is, as every language spells it.
 type Severity string
 
@@ -58,10 +89,19 @@ func (d Declared) written() map[string]any {
 	return written
 }
 
+// Member is an extension member of a problem's document, as RFC 9457 has
+// them: its Name, and its Value as the text of one JSON value, written
+// into the document as it is.
+type Member struct {
+	Name  string
+	Value json.RawMessage
+}
+
 // Problem is a problem: its code as Declared, What happened, what it
 // Means, and what there is to do about it, with the Detail for whoever
-// runs the service, the wait RetryAfter it is worth trying again, and its
-// Cause, each left out where it is empty or nil.
+// runs the service, the wait RetryAfter it is worth trying again, its
+// Cause, and the Members its document writes after its own, in their
+// order, each left out where it is empty or nil.
 type Problem struct {
 	Declared   Declared
 	What       string
@@ -70,6 +110,7 @@ type Problem struct {
 	Detail     string
 	RetryAfter *time.Duration
 	Cause      *Problem
+	Members    []Member
 }
 
 // written is the problem as the engine reads one.
@@ -84,6 +125,15 @@ func (p Problem) written() map[string]any {
 	if p.Cause != nil {
 		written["cause"] = p.Cause.written()
 	}
+	if len(p.Members) > 0 {
+		// The value goes as a text, and not as the JSON it is: read as a
+		// value on the way, it would be written again in another shape.
+		members := make([][2]string, 0, len(p.Members))
+		for _, member := range p.Members {
+			members = append(members, [2]string{member.Name, string(member.Value)})
+		}
+		written["members"] = members
+	}
 	return written
 }
 
@@ -92,10 +142,11 @@ func (p Problem) written() map[string]any {
 type Documented struct {
 	// Document is RFC 9457's, with the members the crate writes: `type`,
 	// `title`, `status`, `detail` (what happened), `code`, `means`, the one
-	// that says what to do, `severity`, and `retry_after` and `cause` where
-	// it has them. A problem's Detail is no member of it: it is for whoever
-	// runs the service. It is the crate's own text, its escapes and the order of its
-	// members as every language writes them.
+	// that says what to do, `severity`, `retry_after` and `cause` where it
+	// has them, and then the problem's Members. A problem's Detail is no
+	// member of it: it is for whoever runs the service. It is the crate's
+	// own text, its escapes and the order of its members as every language
+	// writes them.
 	Document json.RawMessage `json:"document"`
 	// Exit is what a process that ends on it exits with.
 	Exit int `json:"exit"`
@@ -103,7 +154,9 @@ type Documented struct {
 
 // Document is p as its document. It refuses, with an error of kind
 // [lunarlight.Request], a problem whose code does not explain itself or
-// names no index, and one past the codes the engine keeps.
+// names no index, and one past the codes the engine keeps, and a member
+// the document does not take with [ErrName], [ErrReserved], [ErrRepeated],
+// [ErrTooMany], [ErrTooLong], [ErrTooDeep] or [ErrJSON].
 func Document(p Problem) (Documented, error) {
 	return native.Run(component, func(f *native.Frame) (Documented, error) {
 		var documented Documented
