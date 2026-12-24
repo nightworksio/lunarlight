@@ -5,7 +5,8 @@
 //! error's [`Said`], and its source is what SQLite's words came from: its
 //! result code, or the error of rusqlite's own.
 
-use lunarlight_store::{Said, StoreError, sqlite};
+use lunarlight_store::{Said, StoreError};
+use lunarlight_store_sqlite_dialect as sqlite;
 use rusqlite::{Error, ffi};
 
 /// The database could not be opened, or a transaction could not begin or end.
@@ -133,8 +134,8 @@ mod tests {
             (ffi::SQLITE_PROTOCOL, ErrorCode::FileLockingProtocolFailed),
         ];
         for (code, (number, kind)) in sqlite::MAY_WORK_LATER.iter().zip(later) {
-            assert_eq!(code.number, number, "{}", code.name);
-            assert_eq!(ffi::Error::new(number).code, kind, "{}", code.name);
+            assert_eq!(code.number(), number, "{}", code.name());
+            assert_eq!(ffi::Error::new(number).code, kind, "{}", code.name());
         }
         let table = [
             ffi::SQLITE_CONSTRAINT_CHECK,
@@ -144,7 +145,7 @@ mod tests {
             ffi::SQLITE_CONSTRAINT_NOTNULL,
         ];
         for (code, number) in sqlite::OF_THE_TABLE.iter().zip(table) {
-            assert_eq!(code.number, number, "{}", code.name);
+            assert_eq!(code.number(), number, "{}", code.name());
         }
         let extended = Error::SqliteFailure(ffi::Error::new(ffi::SQLITE_IOERR_READ), None);
         assert_eq!(unrun(1, extended).failed(), FailedKind::Unavailable);

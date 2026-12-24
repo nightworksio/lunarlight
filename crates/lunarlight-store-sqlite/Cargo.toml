@@ -11,6 +11,7 @@ publish.workspace = true
 
 [dependencies]
 lunarlight-store.workspace = true
+lunarlight-store-sqlite-dialect.workspace = true
 rusqlite.workspace = true
 tokio = { workspace = true, features = ["rt"] }
 

@@ -477,7 +477,10 @@ pub(super) const ROWS: &[Component] = &[
         )
     },
     adapter("lunarlight-store-spin", Layer::Edges, "lunarlight-store"),
-    adapter("lunarlight-store-sqlite", Layer::Edges, "lunarlight-store"),
+    Component {
+        siblings: &[STORE_SQLITE_DIALECT],
+        ..adapter("lunarlight-store-sqlite", Layer::Edges, "lunarlight-store")
+    },
     // A workspace of its own, `standalone/lunarlight-store-fastly-kv`:
     // Fastly's library brings second versions of crates the root's lockfile
     // holds one of.
