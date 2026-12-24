@@ -21,12 +21,15 @@
 //! the predicate asked of each text where its range says with the rest of
 //! the path after it. Each path captured is written back by `fill` as
 //! itself, and given other values for its slots as a path the glob
-//! matches, or refused.
+//! matches, or refused. What a path keeps below its directory is kept of a
+//! path that stays below as it is written, holds no segment that is empty,
+//! `.` or `..`, and no separator, and is kept as itself when it is joined
+//! and read again.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_glob::{Candidate, Glob, MOST_BYTES, Options, Wildcard, stays_below};
+use lunarlight_glob::{Candidate, Glob, MOST_BYTES, Options, Wildcard, kept_below, stays_below};
 
 /// The slow matcher, which glob's own tests hold it to as well.
 #[path = "../../crates/lunarlight-glob/src/glob/reference.rs"]
@@ -84,6 +87,7 @@ fuzz_target!(|data: &[u8]| {
         assert_eq!(glob.overlaps(other), other.overlaps(&glob));
     }
     for path in paths {
+        kept(path);
         let matched = glob.matches(path);
         captured(&glob, path, matched);
         if let Some(other) = other
@@ -140,6 +144,23 @@ fn checked(glob: &str, path: &str, deep: bool, segments: bool) -> bool {
     }
     let apart = |text: &str| text.replace('/', "\u{e000}");
     reference(&apart(glob), &apart(path), false)
+}
+
+/// What `path` keeps below its directory: nothing of a path that leaves as
+/// it is written, segments that each name something, and, joined, a path
+/// that stays below and is kept as itself.
+fn kept(path: &str) {
+    let Ok(kept) = kept_below(path) else {
+        return;
+    };
+    assert!(stays_below(path).is_ok(), "{path:?}");
+    for segment in &kept {
+        assert!(!["", ".", ".."].contains(segment), "{path:?}");
+        assert!(!segment.contains(['/', '\\']), "{path:?}");
+    }
+    let joined = kept.join("/");
+    assert!(stays_below(&joined).is_ok(), "{path:?}");
+    assert_eq!(kept_below(&joined).as_ref(), Ok(&kept), "{path:?}");
 }
 
 /// What each wildcard took of `path`: there where the glob matches it, each
