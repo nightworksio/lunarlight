@@ -1,6 +1,6 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 to P9.179 and
+Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.179 and
 P9.181 to P9.183: what a self-hosted application, its clients and its
 plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
 rules and every other package. Each box lands whole, with its vectors, its
@@ -151,6 +151,11 @@ twins and its docs, as a pull request of its own or a stack of them.
 
 - [ ] **P9.152 `http`: a host and an origin checked apart, and a query's
       pairs as they were written.** (agent: `lunarlight-extractor`, S)
+- [ ] **P9.170 `locale`: the words of address.** (agent:
+      `lunarlight-extractor`, M) The words eleven languages address a
+      reader with, formally and informally, and where a text has them:
+      whole words, each with its bytes and whether it is ambiguous, and
+      no verdict. In every twin, with vectors and a fuzz target.
 - [ ] **P9.153 `shown` and text for a terminal.** (agent:
       `lunarlight-extractor`, S) A byte that is no text shown as `\xx`, a
       bounded cut, and lines wrapped to a width.
