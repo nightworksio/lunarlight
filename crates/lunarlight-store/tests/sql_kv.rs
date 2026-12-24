@@ -8,8 +8,8 @@ mod sql_kv {
     use std::future::Future;
 
     use lunarlight_store::{
-        Answer, Dialect, FailedKind, Kv, Pair, SqlKv, Stamped, Statement, StoreError, Value,
-        Versionstamp,
+        Answer, Cursor, Dialect, FailedKind, Kv, Page, PageSize, Pair, SqlKv, Stamped, Statement,
+        StoreError, Value, Versionstamp,
     };
     use lunarlight_testkit::{ScriptedSql, answered};
 
@@ -23,6 +23,8 @@ mod sql_kv {
     const LISTED: &str = "SELECT name, value FROM lunarlight_kv WHERE store = ?1 AND name > ?2 AND name < ?3 ORDER BY name";
     const KEYS: &str =
         "SELECT name FROM lunarlight_kv WHERE store = $1 AND name > $2 AND name < $3 ORDER BY name";
+    const PAGED: &str = "SELECT name FROM lunarlight_kv WHERE store = ?1 AND name > ?2 AND name < ?3 ORDER BY name LIMIT ?4";
+    const PAGED_POSTGRES: &str = "SELECT name FROM lunarlight_kv WHERE store = $1 AND name > $2 AND name < $3 ORDER BY name LIMIT $4";
 
     fn done<F: Future>(future: F) -> F::Output {
         answered(future).unwrap()
@@ -276,6 +278,144 @@ mod sql_kv {
                 vec![text("sessions"), text(""), text("\u{7f}")],
             ]
         );
+    }
+
+    fn size(keys: usize) -> PageSize {
+        PageSize::new(keys).unwrap()
+    }
+
+    fn job(name: &str) -> Vec<String> {
+        vec!["jobs".to_owned(), name.to_owned()]
+    }
+
+    /// Rows of a name each.
+    fn named(names: &[&str]) -> Answer {
+        rows(names.iter().map(|name| vec![text(name)]).collect())
+    }
+
+    #[test]
+    fn a_page_reads_the_names_after_its_cursor_and_one_more_than_it_holds() {
+        let sql = ScriptedSql::new(Dialect::Sqlite)
+            .answering([(
+                PAGED,
+                named(&["jobs~_41~", "jobs~a_2fb~", "jobs~b~", "jobs~c~"]),
+            )])
+            .answering([(PAGED, named(&["jobs~c~"]))]);
+        let kv = SqlKv::new(&sql, "sessions");
+        let jobs = ["jobs".to_owned()];
+        let first = done(kv.page(&jobs, None, size(3))).unwrap();
+        // The first name is another program's, and the fourth is past the page.
+        assert_eq!(first.keys, [key(), job("b")]);
+        assert_eq!(first.next, Cursor::after(&jobs, &job("b")).ok());
+        assert!(first.next.is_some());
+        let last = done(kv.page(&jobs, first.next, size(3))).unwrap();
+        assert_eq!(
+            last,
+            Page {
+                keys: vec![job("c")],
+                next: None,
+            }
+        );
+        sql.finish().unwrap();
+        let end = text("jobs~\u{7f}");
+        assert_eq!(
+            bound(&sql),
+            [
+                vec![
+                    text("sessions"),
+                    text("jobs~"),
+                    end.clone(),
+                    Value::Integer(4)
+                ],
+                vec![text("sessions"), text("jobs~b~"), end, Value::Integer(4)],
+            ]
+        );
+    }
+
+    #[test]
+    fn a_page_has_a_next_one_only_where_a_row_is_past_it() {
+        let sql = ScriptedSql::new(Dialect::Postgres)
+            .answering([(PAGED_POSTGRES, named(&["a~", "b~"]))])
+            .answering([(PAGED_POSTGRES, named(&["a~", "b~"]))])
+            .answering([(PAGED_POSTGRES, named(&[]))]);
+        let kv = SqlKv::new(&sql, "");
+        let whole = done(kv.page(&[], None, size(2))).unwrap();
+        assert_eq!(whole.keys, [vec!["a".to_owned()], vec!["b".to_owned()]]);
+        assert_eq!(whole.next, None);
+        let one = done(kv.page(&[], None, size(1))).unwrap();
+        assert_eq!(one.keys, [vec!["a".to_owned()]]);
+        assert_eq!(one.next, Cursor::after(&[], &["a".to_owned()]).ok());
+        assert!(one.next.is_some());
+        let most = size(PageSize::MOST);
+        let none = done(kv.page(&[], one.next, most)).unwrap();
+        assert_eq!(none.keys, Vec::<Vec<String>>::new());
+        assert_eq!(none.next, None);
+        sql.finish().unwrap();
+        assert_eq!(
+            bound(&sql),
+            [
+                vec![text(""), text(""), text("\u{7f}"), Value::Integer(3)],
+                vec![text(""), text(""), text("\u{7f}"), Value::Integer(2)],
+                vec![text(""), text("a~"), text("\u{7f}"), Value::Integer(1001)],
+            ]
+        );
+    }
+
+    #[test]
+    fn a_page_of_rows_that_are_no_key_s_goes_on_only_where_none_is_left() {
+        let sql = ScriptedSql::new(Dialect::Sqlite)
+            .answering([(PAGED, named(&["jobs~_41~"]))])
+            .answering([(PAGED, named(&["jobs~_41~", "jobs~b~"]))]);
+        let kv = SqlKv::new(&sql, "sessions");
+        let jobs = ["jobs".to_owned()];
+        let empty = done(kv.page(&jobs, None, size(1))).unwrap();
+        assert_eq!(empty.keys, Vec::<Vec<String>>::new());
+        assert_eq!(empty.next, None);
+        let refused = done(kv.page(&jobs, None, size(1))).unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused);
+        assert_eq!(
+            refused.reason(),
+            "a page of lunarlight_kv holds no key to go on after"
+        );
+        sql.finish().unwrap();
+    }
+
+    #[test]
+    fn a_paged_row_that_is_not_a_name_is_refused() {
+        let sql = ScriptedSql::new(Dialect::Sqlite)
+            .answering([(PAGED, rows(vec![vec![Value::Integer(1)]]))])
+            .answering([(PAGED, rows(vec![vec![text("a~"), text("v")]]))]);
+        let kv = SqlKv::new(&sql, "sessions");
+        for _ in 0..2 {
+            let refused = done(kv.page(&[], None, size(2))).unwrap_err();
+            assert_eq!(refused.failed(), FailedKind::Refused);
+            assert_eq!(refused.reason(), "a row of lunarlight_kv is not a name");
+        }
+        sql.finish().unwrap();
+    }
+
+    #[test]
+    fn a_cursor_of_another_prefix_is_refused_before_anything_is_asked() {
+        let sql = ScriptedSql::new(Dialect::Sqlite);
+        let kv = SqlKv::new(&sql, "sessions");
+        let cursor = Cursor::after(&["jobs".to_owned()], &job("b")).unwrap();
+        let refused = done(kv.page(&["job".to_owned()], Some(cursor), size(2))).unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused);
+        assert_eq!(
+            refused.reason(),
+            "a cursor is asked of the prefix it was answered for"
+        );
+        assert_eq!(sql.sent(), Vec::<Vec<Statement>>::new());
+        sql.finish().unwrap();
+    }
+
+    #[test]
+    fn a_database_that_fails_fails_the_page() {
+        let away = StoreError::unavailable("no answer in 5s");
+        let sql = ScriptedSql::new(Dialect::Sqlite).failing([PAGED], away.clone());
+        let kv = SqlKv::new(&sql, "sessions");
+        assert_eq!(done(kv.page(&[], None, size(2))).unwrap_err(), away);
+        sql.finish().unwrap();
     }
 
     #[test]
