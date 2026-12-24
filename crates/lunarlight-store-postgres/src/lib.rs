@@ -26,7 +26,8 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_secret::Secret;
-use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError, postgres};
+use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError};
+use lunarlight_store_postgres_dialect as postgres;
 use tokio::sync::Mutex;
 use tokio_postgres::config::SslMode;
 use tokio_postgres::types::ToSql;
@@ -40,7 +41,7 @@ use crate::value::{Bound, values};
 pub use crate::timeout::Timeout;
 pub use crate::value::Columns;
 pub use lunarlight_clock::NoTimeout;
-pub use lunarlight_store::postgres::Quoting;
+pub use lunarlight_store_postgres_dialect::Quoting;
 
 /// How a database is reached.
 ///

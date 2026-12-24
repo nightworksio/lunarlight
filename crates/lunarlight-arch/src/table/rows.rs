@@ -505,9 +505,10 @@ pub(super) const ROWS: &[Component] = &[
     // A branch on GitHub, GitLab or Forgejo, written through `forge`'s
     // requests, each file stamped so its compare-and-set holds.
     adapter("lunarlight-store-forge", Layer::Edges, "lunarlight-store"),
-    // Its TLS is `native`'s, which every native adapter shares.
+    // Its TLS is `native`'s, which every native adapter shares, and what
+    // the server says is read as every backend over Postgres reads it.
     Component {
-        siblings: &["lunarlight-native"],
+        siblings: &["lunarlight-native", STORE_POSTGRES_DIALECT],
         ..adapter(
             "lunarlight-store-postgres",
             Layer::Edges,

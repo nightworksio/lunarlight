@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use lunarlight_store::StoreError;
-use lunarlight_store::postgres::Quoting;
+use lunarlight_store_postgres_dialect::Quoting;
 use tokio::task::AbortHandle;
 use tokio_postgres::error::{DbError, Severity};
 use tokio_postgres::{Client, Config, Error};
