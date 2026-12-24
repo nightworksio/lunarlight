@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "links/image/title",
+  "input": {
+    "text": "![a b](c \"t\")\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": true,
+          "destination": "c",
+          "title": "t",
+          "label": null,
+          "span": [
+            0,
+            13
+          ],
+          "text": [
+            2,
+            5
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

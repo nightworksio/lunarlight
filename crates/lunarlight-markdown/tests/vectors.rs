@@ -11,6 +11,15 @@
 //!   `front/read` writes it without its fields, or `null`, and every node
 //!   in the order it is written, as `"<type> <start>..<end>"`, indented two
 //!   spaces for each node it is in. A type is mdast's name for it.
+//! - `links/…`: `input` is that of `parse/…`. `expect` is
+//!   `{ "ok": { "links", "definitions" } }`, each in the order they are
+//!   written. A link is `{ "kind", "image", "destination", "title",
+//!   "label", "span", "text" }`: `kind` one of `"inline"`, `"full"`,
+//!   `"collapsed"`, `"shortcut"`, `"autolink"` and `"literal"`, `image`
+//!   whether it is an image, `title` and `label` `null` where it has none,
+//!   `span` and `text` each a range, and `text` `null` where an image's
+//!   description may end at more than one place. A definition is
+//!   `{ "label", "destination", "title", "span" }`.
 //! - `front/read/…`: `input` is `{ "text", "limits", "yaml_tags" }`, the
 //!   last `true` where YAML's tags are taken and left out where they are
 //!   not. `expect` is `{ "ok": null }` when the text has no front matter,
@@ -126,8 +135,8 @@ mod runner {
     };
     use lunarlight_markdown::mdast::Node;
     use lunarlight_markdown::{
-        Error, Field, FrontMatter, Language, Limits, Options, Style, escaped, html, parse,
-        unescaped,
+        Definition, Error, Field, FrontMatter, Language, Limits, Link, Options, Style, escaped,
+        html, links, parse, unescaped,
     };
     use lunarlight_testkit::vectors::{Bounds, Vector};
     use serde::Deserialize;
@@ -433,6 +442,22 @@ mod runner {
             Bounds::set(self.limits, Limits::bytes, Limits::depth)
         }
 
+        /// What a vector of `parse/` or `links/` reads its text as.
+        fn read_as(&self) -> Options {
+            let mut options = Options::new().limits(self.limits());
+            for syntax in &self.syntax {
+                options = match syntax {
+                    Syntax::Gfm => options.gfm(),
+                    Syntax::Mdx => options.mdx(),
+                };
+            }
+            if self.front_matter {
+                options.front_matter()
+            } else {
+                options
+            }
+        }
+
         /// What a vector of `front/` reads its front matter with.
         fn reading(&self) -> Options {
             let quoting = self
@@ -498,6 +523,8 @@ mod runner {
         let profile = || input.profile(&prefixes);
         let answered = if case.starts_with("parse/") {
             parsed(input)
+        } else if case.starts_with("links/") {
+            linked(input)
         } else if case.starts_with("front/read/") {
             read(input)
         } else if case.starts_with("front/write/") {
@@ -566,23 +593,44 @@ mod runner {
     }
 
     fn parsed(input: &Input) -> Result<Json, Error> {
-        let mut options = Options::new().limits(input.limits());
-        for syntax in &input.syntax {
-            options = match syntax {
-                Syntax::Gfm => options.gfm(),
-                Syntax::Mdx => options.mdx(),
-            };
-        }
-        if input.front_matter {
-            options = options.front_matter();
-        }
-        let document = parse(&input.text, &options)?;
+        let document = parse(&input.text, &input.read_as())?;
         let mut tree = Vec::new();
         nodes(document.tree(), 0, &mut tree);
         Ok(json!({
             "front_matter": document.front_matter().map(place),
             "tree": tree,
         }))
+    }
+
+    fn linked(input: &Input) -> Result<Json, Error> {
+        let linked = links(&input.text, &input.read_as())?;
+        Ok(json!({
+            "links": linked.links().iter().map(link).collect::<Vec<_>>(),
+            "definitions": linked.definitions().iter().map(definition).collect::<Vec<_>>(),
+        }))
+    }
+
+    /// A link, as a vector holds it.
+    fn link(link: &Link) -> Json {
+        json!({
+            "kind": link.kind().name(),
+            "image": link.is_image(),
+            "destination": link.destination(),
+            "title": link.title(),
+            "label": link.label(),
+            "span": [link.span().start, link.span().end],
+            "text": link.text().map(|text| [text.start, text.end]),
+        })
+    }
+
+    /// A definition, as a vector holds it.
+    fn definition(definition: &Definition) -> Json {
+        json!({
+            "label": definition.label(),
+            "destination": definition.destination(),
+            "title": definition.title(),
+            "span": [definition.span().start, definition.span().end],
+        })
     }
 
     fn read(input: &Input) -> Result<Json, Error> {

@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "links/code/an-html-block",
+  "input": {
+    "text": "<div>\n[a](b)\n</div>\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [],
+      "definitions": []
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "component": "markdown",
+  "case": "links/reference/label-folded-beyond-ascii",
+  "input": {
+    "text": "[ÄB]\n\n[äb]: c\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "shortcut",
+          "image": false,
+          "destination": "c",
+          "title": null,
+          "label": "äb",
+          "span": [
+            0,
+            5
+          ],
+          "text": [
+            1,
+            4
+          ]
+        }
+      ],
+      "definitions": [
+        {
+          "label": "äb",
+          "destination": "c",
+          "title": null,
+          "span": [
+            7,
+            15
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "component": "markdown",
+  "case": "links/blocks/a-table-cell",
+  "input": {
+    "text": "| [a](b) |\n| --- |\n",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "b",
+          "title": null,
+          "label": null,
+          "span": [
+            2,
+            8
+          ],
+          "text": [
+            3,
+            4
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

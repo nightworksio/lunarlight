@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "links/limits/longer-than-allowed",
+  "input": {
+    "text": "[a](bc)",
+    "limits": {
+      "bytes": 6,
+      "depth": 8
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

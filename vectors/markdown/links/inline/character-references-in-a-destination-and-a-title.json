@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "links/inline/character-references-in-a-destination-and-a-title",
+  "input": {
+    "text": "[a](b&amp;c \"&quot;d&quot;\")\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "b&c",
+          "title": "\"d\"",
+          "label": null,
+          "span": [
+            0,
+            28
+          ],
+          "text": [
+            1,
+            2
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

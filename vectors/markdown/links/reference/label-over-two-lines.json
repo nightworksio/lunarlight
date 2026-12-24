@@ -1,0 +1,39 @@
+{
+  "component": "markdown",
+  "case": "links/reference/label-over-two-lines",
+  "input": {
+    "text": "[a\nb]\n\n[a b]: c\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "shortcut",
+          "image": false,
+          "destination": "c",
+          "title": null,
+          "label": "ab",
+          "span": [
+            0,
+            5
+          ],
+          "text": [
+            1,
+            4
+          ]
+        }
+      ],
+      "definitions": [
+        {
+          "label": "ab",
+          "destination": "c",
+          "title": null,
+          "span": [
+            7,
+            15
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "links/image/a-bracket-in-a-code-span-of-its-description",
+  "input": {
+    "text": "![`]`a](b)\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": true,
+          "destination": "b",
+          "title": null,
+          "label": null,
+          "span": [
+            0,
+            10
+          ],
+          "text": [
+            2,
+            6
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

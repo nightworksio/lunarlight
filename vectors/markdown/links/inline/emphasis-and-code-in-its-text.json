@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "links/inline/emphasis-and-code-in-its-text",
+  "input": {
+    "text": "[*a* `]` b](c)\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "c",
+          "title": null,
+          "label": null,
+          "span": [
+            0,
+            14
+          ],
+          "text": [
+            1,
+            10
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

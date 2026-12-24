@@ -1,0 +1,54 @@
+{
+  "component": "markdown",
+  "case": "links/reference/label-folded-and-its-first-space-left-out",
+  "input": {
+    "text": "[Foo  BAR][] [x][FOO bar]\n\n[foo bar]: c\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "collapsed",
+          "image": false,
+          "destination": "c",
+          "title": null,
+          "label": "foobar",
+          "span": [
+            0,
+            12
+          ],
+          "text": [
+            1,
+            9
+          ]
+        },
+        {
+          "kind": "full",
+          "image": false,
+          "destination": "c",
+          "title": null,
+          "label": "foobar",
+          "span": [
+            13,
+            25
+          ],
+          "text": [
+            14,
+            15
+          ]
+        }
+      ],
+      "definitions": [
+        {
+          "label": "foobar",
+          "destination": "c",
+          "title": null,
+          "span": [
+            27,
+            39
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "component": "markdown",
+  "case": "links/reference/shortcut",
+  "input": {
+    "text": "[a]\n\n[a]: b\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "shortcut",
+          "image": false,
+          "destination": "b",
+          "title": null,
+          "label": "a",
+          "span": [
+            0,
+            3
+          ],
+          "text": [
+            1,
+            2
+          ]
+        }
+      ],
+      "definitions": [
+        {
+          "label": "a",
+          "destination": "b",
+          "title": null,
+          "span": [
+            5,
+            11
+          ]
+        }
+      ]
+    }
+  }
+}

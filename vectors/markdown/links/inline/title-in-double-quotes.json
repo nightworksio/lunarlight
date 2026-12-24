@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "links/inline/title-in-double-quotes",
+  "input": {
+    "text": "[a](b \"t u\")\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "b",
+          "title": "t u",
+          "label": null,
+          "span": [
+            0,
+            12
+          ],
+          "text": [
+            1,
+            2
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

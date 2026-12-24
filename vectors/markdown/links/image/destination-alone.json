@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "links/image/destination-alone",
+  "input": {
+    "text": "![a](b)\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": true,
+          "destination": "b",
+          "title": null,
+          "label": null,
+          "span": [
+            0,
+            7
+          ],
+          "text": [
+            2,
+            3
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "links/code/a-code-span",
+  "input": {
+    "text": "`[a](b)` `<https://c.de>`\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [],
+      "definitions": []
+    }
+  }
+}

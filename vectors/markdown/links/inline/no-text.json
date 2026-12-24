@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "links/inline/no-text",
+  "input": {
+    "text": "[](a)\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "a",
+          "title": null,
+          "label": null,
+          "span": [
+            0,
+            5
+          ],
+          "text": [
+            1,
+            1
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

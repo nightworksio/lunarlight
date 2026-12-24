@@ -1,0 +1,54 @@
+{
+  "component": "markdown",
+  "case": "links/bytes/crlf",
+  "input": {
+    "text": "[a][b]\r\n\r\n[b]: c\r\n\r\n[d](e)\r\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "full",
+          "image": false,
+          "destination": "c",
+          "title": null,
+          "label": "b",
+          "span": [
+            0,
+            6
+          ],
+          "text": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "e",
+          "title": null,
+          "label": null,
+          "span": [
+            20,
+            26
+          ],
+          "text": [
+            21,
+            22
+          ]
+        }
+      ],
+      "definitions": [
+        {
+          "label": "b",
+          "destination": "c",
+          "title": null,
+          "span": [
+            10,
+            16
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "component": "markdown",
+  "case": "links/reference/full-defined-before",
+  "input": {
+    "text": "[b]: c\n\n[a][b]\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "full",
+          "image": false,
+          "destination": "c",
+          "title": null,
+          "label": "b",
+          "span": [
+            8,
+            14
+          ],
+          "text": [
+            9,
+            10
+          ]
+        }
+      ],
+      "definitions": [
+        {
+          "label": "b",
+          "destination": "c",
+          "title": null,
+          "span": [
+            0,
+            6
+          ]
+        }
+      ]
+    }
+  }
+}

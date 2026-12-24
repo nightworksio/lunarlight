@@ -1,0 +1,44 @@
+{
+  "component": "markdown",
+  "case": "links/bytes/characters-of-several-bytes",
+  "input": {
+    "text": "é [ü](ö) ![日本](x)\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "ö",
+          "title": null,
+          "label": null,
+          "span": [
+            3,
+            11
+          ],
+          "text": [
+            4,
+            6
+          ]
+        },
+        {
+          "kind": "inline",
+          "image": true,
+          "destination": "x",
+          "title": null,
+          "label": null,
+          "span": [
+            12,
+            24
+          ],
+          "text": [
+            14,
+            20
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

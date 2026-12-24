@@ -1,0 +1,78 @@
+{
+  "component": "markdown",
+  "case": "links/reference/title-of-its-definition",
+  "input": {
+    "text": "[a]\n\n[a]: b \"t\"\n\n[c][]\n\n[c]: d 'u'\n\n[e][c]\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "shortcut",
+          "image": false,
+          "destination": "b",
+          "title": "t",
+          "label": "a",
+          "span": [
+            0,
+            3
+          ],
+          "text": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "collapsed",
+          "image": false,
+          "destination": "d",
+          "title": "u",
+          "label": "c",
+          "span": [
+            17,
+            22
+          ],
+          "text": [
+            18,
+            19
+          ]
+        },
+        {
+          "kind": "full",
+          "image": false,
+          "destination": "d",
+          "title": "u",
+          "label": "c",
+          "span": [
+            36,
+            42
+          ],
+          "text": [
+            37,
+            38
+          ]
+        }
+      ],
+      "definitions": [
+        {
+          "label": "a",
+          "destination": "b",
+          "title": "t",
+          "span": [
+            5,
+            15
+          ]
+        },
+        {
+          "label": "c",
+          "destination": "d",
+          "title": "u",
+          "span": [
+            24,
+            34
+          ]
+        }
+      ]
+    }
+  }
+}

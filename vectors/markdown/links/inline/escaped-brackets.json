@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "links/inline/escaped-brackets",
+  "input": {
+    "text": "\\[a](b) [c\\]](d\\))\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "d)",
+          "title": null,
+          "label": null,
+          "span": [
+            8,
+            18
+          ],
+          "text": [
+            9,
+            12
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

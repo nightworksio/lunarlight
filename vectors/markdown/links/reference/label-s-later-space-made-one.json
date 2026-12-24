@@ -1,0 +1,54 @@
+{
+  "component": "markdown",
+  "case": "links/reference/label-s-later-space-made-one",
+  "input": {
+    "text": "[A  B c] [ ab C]\n\n[a b C]: d\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "shortcut",
+          "image": false,
+          "destination": "d",
+          "title": null,
+          "label": "ab c",
+          "span": [
+            0,
+            8
+          ],
+          "text": [
+            1,
+            7
+          ]
+        },
+        {
+          "kind": "shortcut",
+          "image": false,
+          "destination": "d",
+          "title": null,
+          "label": "ab c",
+          "span": [
+            9,
+            16
+          ],
+          "text": [
+            10,
+            15
+          ]
+        }
+      ],
+      "definitions": [
+        {
+          "label": "ab c",
+          "destination": "d",
+          "title": null,
+          "span": [
+            18,
+            28
+          ]
+        }
+      ]
+    }
+  }
+}

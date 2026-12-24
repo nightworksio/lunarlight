@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "links/reference/undefined-is-no-link",
+  "input": {
+    "text": "[a] [b][c] [d][] ![e]\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [],
+      "definitions": []
+    }
+  }
+}
