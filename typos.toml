@@ -30,7 +30,7 @@ extend-exclude = [
     # of IDNA's, whose code points in hex read as misspelled words.
     "crates/lunarlight-unicode/data/",
     "packages/ts/schema/src/format/data.ts",
-    # The TS package's copy of the combining marks, in hex too.
+    # The TS package's copy of the letters, numbers and combining marks, in hex too.
     "packages/ts/codegen/src/data.ts",
     # The TS package's copy of the classes a word is read by, in hex too.
     "packages/ts/secret/src/data.ts",

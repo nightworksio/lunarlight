@@ -38,9 +38,9 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
   says why by its `kind`: `empty`, `malformed`, `long`, `reserved`, `taken`
   (with the `first` source, which has the name) or `full`. A text that is
   reported and holds a letter, a number or a combining mark beyond ASCII
-  is `malformed`, with the first of them as `held`; the marks are the
-  table of the crate `lunarlight-unicode`, which the package holds a copy
-  of. A name is ASCII
+  is `malformed`, with the first of them as `held`; the letters, the
+  numbers and the marks are the tables of the crate `lunarlight-unicode`,
+  which the package holds copies of. A name is ASCII
   letters, digits and `_`; names that differ in case alone are one in PHP's
   types and functions and with `{ folded: true }`; and a scope holds 1024
   names of 255 bytes unless its `names` and `length` say otherwise.
