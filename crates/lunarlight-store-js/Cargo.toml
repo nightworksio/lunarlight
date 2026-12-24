@@ -11,6 +11,7 @@ publish.workspace = true
 
 [dependencies]
 lunarlight-store.workspace = true
+lunarlight-store-sqlite-dialect.workspace = true
 
 # A binding's values and what it throws exist only beside a JavaScript host.
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]

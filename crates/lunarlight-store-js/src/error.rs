@@ -3,7 +3,8 @@
 //! they say about the table alone, and which messages quote a statement's
 //! own text, are store's, read here by name.
 
-use lunarlight_store::{Statement, StoreError, sqlite};
+use lunarlight_store::{Statement, StoreError};
+use lunarlight_store_sqlite_dialect as sqlite;
 
 /// What the binding itself refuses, before SQLite is asked.
 const OF_THE_BINDING: [&str; 2] = [
@@ -105,10 +106,10 @@ mod tests {
     #[test]
     fn what_may_work_later_is_told_from_what_will_not() {
         for code in sqlite::MAY_WORK_LATER {
-            let message = format!("it did not work: {}", code.name);
+            let message = format!("it did not work: {}", code.name());
             assert_eq!(
                 told(&message),
-                (FailedKind::Unavailable, code.name.to_owned())
+                (FailedKind::Unavailable, code.name().to_owned())
             );
         }
         let extended = told("disk I/O error: SQLITE_IOERR (extended: SQLITE_IOERR_READ)");
