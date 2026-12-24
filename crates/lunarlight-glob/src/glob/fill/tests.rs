@@ -1,6 +1,6 @@
 use super::*;
-use crate::glob::short::every;
 use crate::{Limits, Options};
+use lunarlight_testkit::every_text;
 
 fn glob(text: &str, options: Options) -> Glob {
     Glob::with(text, options).unwrap()
@@ -195,8 +195,8 @@ fn a_word_is_written_whole_with_what_ends_it_after_it() {
 /// cannot.
 #[test]
 fn every_short_glob_of_words_writes_back_what_it_captured() {
-    let globs = every(&["a", " ", "/", "*", "?", "{w:word}"], 3);
-    let paths = every(&["a", " ", "/"], 4);
+    let globs = every_text(&["a", " ", "/", "*", "?", "{w:word}"], 3);
+    let paths = every_text(&["a", " ", "/"], 4);
     for options in [Options::new(), Options::new().segments(false)] {
         for written in &globs {
             let read = glob(written, options.slots(true));
@@ -223,8 +223,8 @@ fn every_short_glob_of_words_writes_back_what_it_captured() {
 /// value for its slots writes a path it matches or says why it cannot.
 #[test]
 fn every_short_glob_writes_back_what_it_captured() {
-    let globs = every(&["a", "/", "*", "?", "**", "{s}", "[ab]"], 3);
-    let paths = every(&["a", "b", "/"], 4);
+    let globs = every_text(&["a", "/", "*", "?", "**", "{s}", "[ab]"], 3);
+    let paths = every_text(&["a", "b", "/"], 4);
     for options in [
         Options::new(),
         Options::new().deep(false),

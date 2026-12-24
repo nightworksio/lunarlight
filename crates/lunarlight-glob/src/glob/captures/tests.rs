@@ -2,8 +2,8 @@ use std::collections::HashSet;
 use std::ops::Range;
 
 use super::*;
-use crate::glob::short::every;
 use crate::{Limits, MOST_SLOT, Options};
+use lunarlight_testkit::every_text;
 
 fn glob(text: &str, options: Options) -> Glob {
     Glob::with(text, options).unwrap()
@@ -557,8 +557,8 @@ fn reference(
 /// split finds first, and a word is never asked.
 #[test]
 fn every_short_glob_of_words_captures_what_trying_every_split_finds_first() {
-    let globs = every(&["a", " ", "/", "*", "?", "{w:word}", "{s}"], 3);
-    let paths = every(&["a", " ", "/"], 4);
+    let globs = every_text(&["a", " ", "/", "*", "?", "{w:word}", "{s}"], 3);
+    let paths = every_text(&["a", " ", "/"], 4);
     let mut found: usize = 0;
     for options in [Options::new(), Options::new().segments(false)] {
         let options = options.slots(true);
@@ -593,8 +593,8 @@ fn every_short_glob_captures_what_trying_every_split_finds_first() {
     let accepts = |name: &str, text: &str, after: &str| {
         name != "n" || (text != "b" && !after.starts_with('b'))
     };
-    let globs = every(&["a", "/", "*", "?", "**", "{s}", "{n}", "[ab]"], 3);
-    let paths = every(&["a", "b", "/"], 4);
+    let globs = every_text(&["a", "/", "*", "?", "**", "{s}", "{n}", "[ab]"], 3);
+    let paths = every_text(&["a", "b", "/"], 4);
     let mut found: usize = 0;
     for options in [
         Options::new(),
