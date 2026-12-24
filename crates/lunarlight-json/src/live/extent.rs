@@ -109,6 +109,7 @@ mod tests {
         for text in [
             "",
             "a",
+            "ab",
             "\n",
             "\r",
             "\r\n",
