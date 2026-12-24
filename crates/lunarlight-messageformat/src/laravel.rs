@@ -1,5 +1,6 @@
 //! Laravel's plain messages: the forms its translator chooses between for a
-//! count, by the table of its own it has for each locale.
+//! count, by the table of its own it has for each locale, the segments of a
+//! message, and what their conditions cover of a locale's categories.
 //!
 //! Laravel writes the forms of a message in one line, with `|` between
 //! them, and `trans_choice` takes one by the count. Which one is said by
@@ -8,10 +9,22 @@
 //! has three forms for Croatian where CLDR names `one`, `few` and `other`,
 //! and one form for Japanese by having no rule for it.
 //!
+//! A segment may begin with a condition, `{1}` or `[2,4]`, and one that
+//! holds the count is taken before any index is asked. [`Choice`] reads a
+//! message as `trans_choice` does, and [`Choice::coverage`] says which of
+//! a locale's categories its conditions cover, and the first count that
+//! takes a segment written for others.
+//!
 //! It is Rust alone, as [`placeholder`](crate::placeholder) is: the PHP
 //! extension and the TypeScript package do not carry it.
 
 use crate::PluralForms;
+
+mod choice;
+mod coverage;
+
+pub use choice::{Choice, Condition, Segment};
+pub use coverage::{ChoiceFinding, Coverage, Extent};
 
 /// The rule of every locale Laravel names: on each line after the first,
 /// which says what the table was written from, the locales, with a space

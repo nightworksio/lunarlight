@@ -85,6 +85,12 @@ impl Operator {
         }
     }
 
+    /// Whether it holds one value to another: `==`, `!=`, `<`, `>`, `<=`
+    /// and `>=`.
+    fn compares(self) -> bool {
+        matches!(self.level(), 3 | 4)
+    }
+
     fn written(self) -> &'static str {
         OPERATORS
             .iter()
@@ -166,6 +172,40 @@ impl Node {
         }
     }
 
+    /// How its value goes on for ever: a period, and the count from which
+    /// the value of a count is that of the count a period on. None where
+    /// nothing in its shape says so.
+    ///
+    /// A remainder of the count is the same a modulus on, and the count
+    /// held to a number is the same for every count past the number. What
+    /// is made of such values alone goes on by the period of them all, from
+    /// the furthest of their numbers. The count taken as a value, as in
+    /// `n + 1`, does not go on at all.
+    pub(crate) fn turns(&self) -> Option<(u64, u64)> {
+        match self {
+            Self::N => None,
+            Self::Number(_) => Some((1, 0)),
+            Self::Not(inner) => inner.turns(),
+            Self::Choice(condition, then, otherwise) => {
+                both(both(condition.turns(), then.turns()), otherwise.turns())
+            }
+            Self::Binary(left, operator, right) => {
+                match (left.as_ref(), operator, right.as_ref()) {
+                    (Self::N, Operator::Remainder, Self::Number(modulus @ 1..)) => {
+                        Some((*modulus, 0))
+                    }
+                    (Self::N, held, Self::Number(number))
+                    | (Self::Number(number), held, Self::N)
+                        if held.compares() =>
+                    {
+                        Some((1, number.saturating_add(1)))
+                    }
+                    _ => both(left.turns(), right.turns()),
+                }
+            }
+        }
+    }
+
     /// Writes it, with a parenthesis only where C needs one.
     fn write(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -200,6 +240,25 @@ impl Node {
             self.write(f)
         }
     }
+}
+
+/// A period of what has both periods: the one the other divides, or their
+/// product, which is past no number for the moduli rules are written with.
+pub(crate) fn common(one: u64, other: u64) -> u64 {
+    if one.checked_rem(other) == Some(0) {
+        one
+    } else if other.checked_rem(one) == Some(0) {
+        other
+    } else {
+        one.saturating_mul(other)
+    }
+}
+
+/// How what is made of two values goes on: by the period of both, from the
+/// further of their counts.
+fn both(one: Option<(u64, u64)>, other: Option<(u64, u64)>) -> Option<(u64, u64)> {
+    let ((period, from), (second, after)) = (one?, other?);
+    Some((common(period, second), from.max(after)))
 }
 
 impl fmt::Display for Node {

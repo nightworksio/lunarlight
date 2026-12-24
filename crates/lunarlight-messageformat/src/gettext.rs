@@ -10,6 +10,7 @@ pub use mapping::{FormFinding, FormMapping};
 
 use std::fmt;
 
+pub(crate) use expression::common;
 use expression::{Node, Operator, Parser};
 
 /// What is written around an expression, with a number of forms in it.
@@ -231,6 +232,14 @@ impl PluralForms {
     /// reached.
     pub fn evaluate(&self, count: u64) -> Result<u64, EvaluationError> {
         self.plural.value(count, Self::EVALUATED_DEPTH)
+    }
+
+    /// How the form of a count goes on for ever: a period, and the count
+    /// from which the form of a count is that of the count a period on.
+    /// None for an expression whose shape does not say, such as one that
+    /// takes the count as a value.
+    pub(crate) fn turns(&self) -> Option<(u64, u64)> {
+        self.plural.turns()
     }
 
     /// The form that goes with `count`, as gettext chooses it: the value of

@@ -28,9 +28,12 @@ Unicode `MessageFormat` 2 (MF2), through one syntax tree.
   `placeholder::lenient` reads a text of no known syntax for what any
   of them reads, and its tags. It is Rust alone: the PHP extension and
   the TypeScript package do not carry it.
-- `laravel` has the forms Laravel's translator chooses between for a
-  count in each locale, by Laravel's own table and not CLDR's, as a
-  `PluralForms`. It is Rust alone too.
+- `laravel` has what Laravel's translator does with a plain message.
+  The forms it chooses between for a count in each locale, by Laravel's
+  own table and not CLDR's, are a `PluralForms`. A message is read
+  into its segments and their conditions, with the segment a count
+  takes, and checked for what its conditions cover of a locale's
+  categories. It is Rust alone too.
 
 The PHP extension and the TypeScript package answer the same cases,
 in `vectors/messageformat/`.

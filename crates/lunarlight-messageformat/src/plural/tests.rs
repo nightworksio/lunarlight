@@ -96,7 +96,7 @@ fn every_sample_is_of_its_category() {
         for (tags, _) in locales::every(kind) {
             for tag in tags.split(' ') {
                 let locale: Tag = tag.parse().unwrap();
-                let rules = PluralRules::of(kind, &locale);
+                let rules = PluralRules::of(kind, Some(&locale));
                 for (category, samples) in rules.samples() {
                     assert!(samples.integers.len() <= 8 && samples.decimals.len() <= 8);
                     for sample in samples.integers.iter().chain(&samples.decimals) {
@@ -109,4 +109,79 @@ fn every_sample_is_of_its_category() {
             }
         }
     }
+}
+
+#[test]
+fn the_rules_of_a_locale_written_as_text_are_those_of_its_tag_or_of_none() {
+    assert_eq!(PluralRules::counting("pl"), cardinal("pl"));
+    assert_eq!(PluralRules::counting("pt-PT"), cardinal("pt-PT"));
+    assert_ne!(PluralRules::counting("pt-PT"), cardinal("pt"));
+    assert_eq!(PluralRules::counting("not a tag"), cardinal("und"));
+    assert_eq!(PluralRules::counting(""), cardinal("und"));
+}
+
+#[test]
+fn a_whole_number_has_the_category_it_has_written() {
+    let ends = [999_999, 1_000_000, 1_000_001, 999_999_999, 1_000_000_000];
+    let long = [1_000_000_021, 1_100_000_000, 98_000_000_123, u64::MAX];
+    for locale in ["en", "ru", "pl", "ar", "lv", "cy", "fr", "kw", "ja"] {
+        let rules = cardinal(locale);
+        for number in (0..=1200).chain(ends).chain(long) {
+            let written = number.to_string().parse().unwrap();
+            assert_eq!(
+                rules.whole(number),
+                rules.category(&written),
+                "{locale} {number}"
+            );
+        }
+    }
+    assert_eq!(cardinal("ru").whole(1_000_000_021), Category::One);
+    assert_eq!(cardinal("fr").whole(3_000_000_000), Category::Many);
+    assert_eq!(cardinal("en").whole(1_000_000_001), Category::Other);
+}
+
+#[test]
+fn what_the_rules_ask_of_a_whole_number_is_each_range_it_or_a_remainder_is_held_to() {
+    let asked = |locale: &str| cardinal(locale).asked().collect::<Vec<_>>();
+    assert_eq!(
+        asked("pl"),
+        [
+            (0, 1, 1),
+            (10, 2, 4),
+            (100, 12, 14),
+            (0, 1, 1),
+            (10, 0, 1),
+            (10, 5, 9),
+            (100, 12, 14),
+        ]
+    );
+    // What is asked of the digits of a fraction is left out.
+    assert_eq!(
+        asked("lv"),
+        [(10, 0, 0), (100, 11, 19), (10, 1, 1), (100, 11, 11)]
+    );
+    assert_eq!(
+        asked("ar"),
+        [(0, 0, 0), (0, 1, 1), (0, 2, 2), (100, 3, 10), (100, 11, 99)]
+    );
+    assert_eq!(asked("ja"), []);
+}
+
+#[test]
+fn a_whole_number_that_is_too_long_is_asked_what_its_end_is() {
+    for (tags, _) in locales::every("cardinal") {
+        let tag = tags.split(' ').next().unwrap();
+        for (modulus, first, last) in cardinal(tag).asked() {
+            assert_eq!(LONG.checked_rem(modulus).unwrap_or(0), 0, "{tag} {modulus}");
+            assert!(first <= last && last < LONG, "{tag} {first}..{last}");
+        }
+    }
+    assert_eq!(
+        [0, LONG - 1, LONG, LONG + 7].map(long),
+        [0, LONG - 1, LONG, LONG + 7]
+    );
+    assert_eq!(
+        [2 * LONG, 2 * LONG + 7, u64::MAX].map(long),
+        [LONG, LONG + 7, 1_709_551_615]
+    );
 }

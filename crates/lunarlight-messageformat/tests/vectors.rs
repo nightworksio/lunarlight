@@ -8,6 +8,7 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_locale::Tag;
+    use lunarlight_messageformat::laravel::{Choice, ChoiceFinding, Condition};
     use lunarlight_messageformat::placeholder::{
         self, Mark, Placeholder, PlaceholderError, PlaceholderKind, Style,
     };
@@ -147,6 +148,58 @@ mod runner {
             FormFinding::SplitCategory { category, forms } => {
                 json!([name, category.name(), forms])
             }
+            other => panic!("{other:?} has no answer yet"),
+        }
+    }
+
+    /// The segments of a plain message of Laravel: where each is, where its
+    /// text begins, and its condition, with the counts of one that has them.
+    fn laravel_read(text: &str) -> Value {
+        let segments = Choice::parse(text);
+        let segments = segments.segments().iter().map(|segment| {
+            let (span, name) = (&segment.span, segment.condition.name());
+            match segment.condition {
+                Condition::Counts { first, last } => {
+                    let (first, last) = (first.to_string(), last.to_string());
+                    json!([span.start, span.end, segment.text.start, name, first, last])
+                }
+                _ => json!([span.start, span.end, segment.text.start, name]),
+            }
+        });
+        segments.collect()
+    }
+
+    /// What a plain message of Laravel covers of each category of a locale,
+    /// and its findings.
+    fn laravel_coverage(text: &str, locale: &str) -> Value {
+        let coverage = Choice::parse(text).coverage(locale);
+        let categories: Vec<_> = coverage
+            .categories()
+            .iter()
+            .map(|(category, extent)| json!([category.name(), extent.name()]))
+            .collect();
+        let findings: Vec<_> = coverage.findings().iter().map(choice_finding).collect();
+        json!({ "categories": categories, "findings": findings })
+    }
+
+    fn choice_finding(finding: &ChoiceFinding) -> Value {
+        let name = finding.name();
+        match *finding {
+            ChoiceFinding::TooManySegments { segments } => json!([name, segments]),
+            ChoiceFinding::TooManyCounts { counts } => json!([name, counts.to_string()]),
+            ChoiceFinding::EmptyCondition { segment }
+            | ChoiceFinding::UnusedSegment { segment } => json!([name, segment]),
+            ChoiceFinding::PartlyCovered {
+                category,
+                count,
+                segment,
+            }
+            | ChoiceFinding::NotCovered {
+                category,
+                count,
+                segment,
+            } => json!([name, category.name(), count.to_string(), segment]),
+            ChoiceFinding::MissingForm { form, count } => json!([name, form, count.to_string()]),
             other => panic!("{other:?} has no answer yet"),
         }
     }
@@ -585,6 +638,19 @@ mod runner {
                 texts(counts, |count| {
                     json!(forms.form(PluralForms::count(count).unwrap()))
                 })
+            }),
+            "laravel_read" => texts(given, laravel_read),
+            "laravel_segment" => each(given, |locale, messages| {
+                let forms = laravel::plural_forms(locale);
+                each(messages, |text, counts| {
+                    let choice = Choice::parse(text);
+                    texts(counts, |count| {
+                        json!(choice.segment(PluralForms::count(count).unwrap(), &forms))
+                    })
+                })
+            }),
+            "laravel_coverage" => each(given, |locale, messages| {
+                texts(messages, |text| laravel_coverage(text, locale))
             }),
             "placeholder_compare" => each(given, |source, translations| {
                 texts(translations, |translation| {
