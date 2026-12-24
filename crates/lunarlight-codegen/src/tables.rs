@@ -4,15 +4,15 @@
 //! language is indented where nothing else is asked for, what a
 //! generator names and writes where it is asked for nothing, every word
 //! each language keeps from each place, what a scope of names holds and
-//! where it folds case, and the marks a text loses its meaning by in a doc
-//! comment.
+//! where it folds case, the marks a text loses its meaning by in a doc
+//! comment, and the width each `format` of a whole number names.
 
 use lunarlight_testkit::tables::Tables;
 use serde_json::{Map, Value, json};
 
 use crate::doc::{ESCAPED, NAMED, START};
 use crate::generate::{HEADER, NAMESPACE, ROOT};
-use crate::{Casing, Indent, Language, Place, Scope};
+use crate::{Casing, Indent, Language, Place, Scope, WIDTHS};
 
 /// `indent` as the tables write it: a count of spaces, or `tab`.
 fn written(indent: Indent) -> Value {
@@ -70,6 +70,7 @@ fn the_tables_are_the_constants() {
                 "LENGTH": Scope::LENGTH,
                 "FOLDED": folded,
             },
+            "WIDTHS": WIDTHS.map(|(format, held)| json!([format, held])),
         }))
         .unwrap();
 }
