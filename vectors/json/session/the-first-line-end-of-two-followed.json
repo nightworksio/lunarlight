@@ -1,0 +1,36 @@
+{
+  "component": "json",
+  "case": "session/the-first-line-end-of-two-followed",
+  "input": {
+    "text": "{\n}\r\n",
+    "edits": [
+      {
+        "op": "put",
+        "path": [
+          "a"
+        ],
+        "value": null
+      },
+      {
+        "op": "put",
+        "path": [
+          "b"
+        ],
+        "value": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          2,
+          "\n  \"a\": null,\n  \"b\": null\n"
+        ]
+      ],
+      "refused": [],
+      "text": "{\n  \"a\": null,\n  \"b\": null\n}\r\n"
+    }
+  }
+}
