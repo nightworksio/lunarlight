@@ -108,8 +108,8 @@ fn started(kind: i32, module_number: i32) -> i32 {
         exceptions,
         #[cfg(feature = "cbor")]
         crate::cbor::startup,
-        // `codegen`'s `Language` and `Casing` have methods of their cases,
-        // and its `Place` a case named `Function`, a word of PHP's, which
+        // `codegen`'s `Language` has methods of its cases, and its `Place` a
+        // case named `Function`, a word of PHP's, which
         // `#[php_enum]` refuses.
         #[cfg(feature = "codegen")]
         crate::codegen::startup,
@@ -139,6 +139,9 @@ fn started(kind: i32, module_number: i32) -> i32 {
         crate::locale::startup,
         #[cfg(feature = "messageformat")]
         crate::messageformat::startup,
+        // `named`'s `Casing` has a method of its cases.
+        #[cfg(feature = "named")]
+        crate::named::startup,
         #[cfg(feature = "schedule")]
         crate::cases::plain::<crate::schedule::Reason>,
         #[cfg(feature = "secret")]

@@ -167,6 +167,7 @@ pub(crate) fn thrown() -> PhpException {
     feature = "jsonld",
     feature = "locale",
     feature = "messageformat",
+    feature = "named",
     feature = "problem",
     feature = "redact",
     feature = "schedule",

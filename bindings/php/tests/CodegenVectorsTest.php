@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
-use Lunarlight\Codegen\Casing;
 use Lunarlight\Codegen\Collided;
 use Lunarlight\Codegen\Collision;
 use Lunarlight\Codegen\File;
@@ -17,6 +16,7 @@ use Lunarlight\Codegen\Scope;
 use Lunarlight\Codegen\Style;
 use Lunarlight\Codegen\Unnamed;
 use Lunarlight\Codegen\Writer;
+use Lunarlight\Named\Casing;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\VectorsTestCase;
 use ParseError;
@@ -47,8 +47,6 @@ final class CodegenVectorsTest extends VectorsTestCase
         }
 
         return ['ok' => match (true) {
-            str_starts_with($case, 'words/') => ['words' => Casing::words($input->text('text'))],
-            str_starts_with($case, 'casing/') => self::cased($input->text('text')),
             str_starts_with($case, 'reserved/') => [
                 'words' => self::language($input)->reserved(self::place($input)),
             ],
@@ -69,21 +67,6 @@ final class CodegenVectorsTest extends VectorsTestCase
     private static function place(Input $input): Place
     {
         return Place::from($input->text('place'));
-    }
-
-    /**
-     * The text in every casing, by the casing's name.
-     *
-     * @return array<string, string>
-     */
-    private static function cased(string $text): array
-    {
-        $cased = [];
-        foreach (Casing::cases() as $casing) {
-            $cased[$casing->value] = $casing->of($text);
-        }
-
-        return $cased;
     }
 
     /** @return array{reserved: bool, name: string} */

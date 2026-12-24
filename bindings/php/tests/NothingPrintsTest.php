@@ -74,6 +74,7 @@ use Lunarlight\MessageFormat\Number;
 use Lunarlight\MessageFormat\PluralForms;
 use Lunarlight\MessageFormat\PluralRules;
 use Lunarlight\Named\Budget;
+use Lunarlight\Named\Casing;
 use Lunarlight\Named\Nearest;
 use Lunarlight\Native\Trace;
 use Lunarlight\Problem;
@@ -225,13 +226,13 @@ final class NothingPrintsTest extends TestCase
             ],
             Codegen\Named::class => [
                 static fn(): object => new Codegen\Scope(Codegen\Language::Php, Codegen\Place::Type)
-                    ->numbered('Pet', Codegen\Casing::Pascal, 'pet'),
+                    ->numbered('Pet', Casing::Pascal, 'pet'),
                 self::SHOWN,
             ],
             Codegen\Unnamed::class => [
                 static fn(): object => Printing::thrown(
                     static fn(): mixed => new Codegen\Scope(Codegen\Language::Php, Codegen\Place::Type)
-                        ->numbered('', Codegen\Casing::Pascal, 'list'),
+                        ->numbered('', Casing::Pascal, 'list'),
                 ),
                 self::SHOWN,
             ],
