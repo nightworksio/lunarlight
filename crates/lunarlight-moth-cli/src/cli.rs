@@ -372,7 +372,7 @@ pub(crate) fn told(error: &(dyn Error + 'static)) -> String {
 
 /// The line `said` of a failure, through `redactor`, as the program says it
 /// on its standard error.
-fn failure(redactor: Option<&Redactor>, said: &str) -> Outcome {
+pub(crate) fn failure(redactor: Option<&Redactor>, said: &str) -> Outcome {
     Outcome::failed(
         Vec::<String>::new(),
         [host_line(redactor, Level::Error, said)],

@@ -2759,6 +2759,8 @@ dependencies = [
  "clap",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-files",
+ "lunarlight-files-std",
  "lunarlight-moth",
  "lunarlight-moth-sql",
  "lunarlight-port",

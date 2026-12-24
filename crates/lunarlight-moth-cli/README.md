@@ -13,7 +13,8 @@ what it has to say as text, which the application's `main` writes.
 
 The outside crates its row in the architecture table lists are `clap`,
 which reads the command line, and `jiff`, which reads the instant a job
-is run for.
+is run for. What it writes, a project to start from, goes through the
+files port.
 
 ```rust
 use std::task::Poll;
@@ -116,16 +117,41 @@ connected to, through a redactor: the application's, given with
 A command line that is not one of the program's ends with `2`, as `clap`
 says it.
 
+## A project to start from
+
+`moth` is a program of its own, which stands before any application:
+its one command, `new NAME [--host HOST]`, writes a small, complete
+project into a directory named for it, through the files port.
+
+The project is an API that keeps notes: a group of routes behind a
+middleware, a body held to its type, a table with its migration and its
+row, a test that asks the application with no server, and the contract
+its clients are held to. `--host` names what serves it, and `tokio`, a
+native process, is the default and the one host a project is written
+for.
+
+The name is the project's directory and its crate at once, so it is one
+both take on every platform, as `Starter::new` says. A directory of
+that name that holds something is left as it is, and every file is
+written below the project's own.
+
+The crate's example `moth` is that program over the directory it is run
+in, as `cargo install --example moth` installs it.
+
 ## What is here
 
 - `Cli`, the program, and `Outcome`, what a command came to.
 - `CommandError`, why a command cannot be added, and `RESERVED`,
   the names of the program's own commands.
+- `moth`, the program that starts a project; `Starter`, the project
+  it writes, for a `StarterHost`; `StarterError`, why one is not
+  written; and `MOST_NAME_BYTES`, the longest name one takes.
 - `clap`, re-exported, whose `Command` an application writes its own
   commands with and whose `ArgMatches` it reads them from.
 
 With the `problem` feature, on by default as Moth's core has it, a
-`CommandError` explains itself as a `lunarlight_problem::Problem`.
+`CommandError` and a `StarterError` each explain themselves as a
+`lunarlight_problem::Problem`.
 
 ## Moth
 

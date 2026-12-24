@@ -28,6 +28,9 @@ sql = ["dep:lunarlight-moth-sql"]
 clap = { workspace = true, features = ["error-context", "help", "string", "usage"] }
 # The instant a job is run for, read from the command line in RFC 3339.
 jiff.workspace = true
+# The port a project is written through, and the paths that stay below
+# its directory on every platform.
+lunarlight-files.workspace = true
 # The clock a job is run by where no instant is given.
 lunarlight-clock.workspace = true
 # The application driven, its routes, its jobs and its start.
@@ -42,6 +45,8 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-redact.workspace = true
 
 [dev-dependencies]
+# The directory the example program writes a project into.
+lunarlight-files-std.workspace = true
 # The tests' jobs' schedules, read in UTC.
 lunarlight-schedule.workspace = true
 # A secret an application's own redactor knows, in the tests of what a
@@ -53,8 +58,9 @@ lunarlight-store.workspace = true
 # SQLite in memory, the database the migrations are proved on, which runs
 # each transaction on one of tokio's blocking threads.
 lunarlight-store-sqlite.workspace = true
-# A clock that reads what a test set, and its timer.
-lunarlight-testkit = { workspace = true, features = ["clock"] }
+# A clock that reads what a test set, and its timer; and the files a
+# project is written into.
+lunarlight-testkit = { workspace = true, features = ["clock", "files"] }
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]
