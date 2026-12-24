@@ -68,6 +68,21 @@ export function source(path: string): string {
 }
 
 /**
+ * The runs of the set a table of Unicode's holds, each by its first and last code point: a file of
+ * `crates/lunarlight-unicode/data`, or a package's copy of one, whose second line is the set's
+ * name and then its runs, `first-last` in hexadecimal or one code point alone.
+ */
+export function runsOf(table: string): (readonly [number, number])[] {
+    return String(table.split('\n')[1])
+        .split(' ')
+        .slice(1)
+        .map((word) => {
+            const ends = word.split('-').map((end) => Number.parseInt(end, 16));
+            return [Number(ends[0]), Number(ends.at(-1))];
+        });
+}
+
+/**
  * Every table of the Rust crate of `component`, by the name of its constant: what a unit test of
  * the crate writes into `tables.json`, and fails on when the file is not what they are. Reading
  * them from there keeps a package from drifting from the crate, without reading the Rust source.
