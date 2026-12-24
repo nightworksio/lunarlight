@@ -1,0 +1,13 @@
+{
+  "component": "store",
+  "case": "page/cursor/read/no-cursor/a-name-written-in-capitals",
+  "input": {
+    "text": "notes~.notes~a_2Fb~",
+    "under": [
+      "notes"
+    ]
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

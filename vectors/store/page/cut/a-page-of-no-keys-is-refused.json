@@ -1,0 +1,32 @@
+{
+  "component": "store",
+  "case": "page/cut/a-page-of-no-keys-is-refused",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "keys": [
+      [
+        "notes",
+        "c"
+      ],
+      [
+        "notes",
+        "a"
+      ],
+      [
+        "notes",
+        "d"
+      ],
+      [
+        "notes",
+        "b"
+      ]
+    ],
+    "after": null,
+    "size": 0
+  },
+  "expect": {
+    "error": "no_page"
+  }
+}

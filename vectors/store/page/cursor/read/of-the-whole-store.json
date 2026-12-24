@@ -1,0 +1,13 @@
+{
+  "component": "store",
+  "case": "page/cursor/read/of-the-whole-store",
+  "input": {
+    "text": ".a~",
+    "under": []
+  },
+  "expect": {
+    "ok": [
+      "a"
+    ]
+  }
+}

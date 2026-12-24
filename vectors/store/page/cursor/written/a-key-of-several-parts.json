@@ -1,0 +1,19 @@
+{
+  "component": "store",
+  "case": "page/cursor/written/a-key-of-several-parts",
+  "input": {
+    "prefix": [
+      "a",
+      "B-2"
+    ],
+    "after": [
+      "a",
+      "B-2",
+      "",
+      "c"
+    ]
+  },
+  "expect": {
+    "ok": "a~B-2~.a~B-2~~c~"
+  }
+}

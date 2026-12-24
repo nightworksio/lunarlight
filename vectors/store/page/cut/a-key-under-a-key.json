@@ -1,0 +1,42 @@
+{
+  "component": "store",
+  "case": "page/cut/a-key-under-a-key",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "keys": [
+      [
+        "notes",
+        "b"
+      ],
+      [
+        "notes",
+        "a",
+        "1"
+      ],
+      [
+        "notes",
+        "a"
+      ]
+    ],
+    "after": null,
+    "size": 2
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        [
+          "notes",
+          "a"
+        ],
+        [
+          "notes",
+          "a",
+          "1"
+        ]
+      ],
+      "next": "notes~.notes~a~1~"
+    }
+  }
+}

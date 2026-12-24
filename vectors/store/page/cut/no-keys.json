@@ -1,0 +1,18 @@
+{
+  "component": "store",
+  "case": "page/cut/no-keys",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "keys": [],
+    "after": null,
+    "size": 1
+  },
+  "expect": {
+    "ok": {
+      "keys": [],
+      "next": null
+    }
+  }
+}

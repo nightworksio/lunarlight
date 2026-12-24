@@ -1,0 +1,13 @@
+{
+  "component": "store",
+  "case": "page/cursor/read/no-cursor/the-prefix-as-the-key",
+  "input": {
+    "text": "notes~.notes~",
+    "under": [
+      "notes"
+    ]
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "store",
+  "case": "page/cursor/read/no-cursor/a-key-that-is-no-name",
+  "input": {
+    "text": "notes~.notes~a",
+    "under": [
+      "notes"
+    ]
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

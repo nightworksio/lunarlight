@@ -1,0 +1,13 @@
+{
+  "component": "store",
+  "case": "page/cursor/read/no-cursor/no-seam",
+  "input": {
+    "text": "notes~",
+    "under": [
+      "notes"
+    ]
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

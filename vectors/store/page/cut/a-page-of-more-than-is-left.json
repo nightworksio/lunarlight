@@ -1,0 +1,52 @@
+{
+  "component": "store",
+  "case": "page/cut/a-page-of-more-than-is-left",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "keys": [
+      [
+        "notes",
+        "c"
+      ],
+      [
+        "notes",
+        "a"
+      ],
+      [
+        "notes",
+        "d"
+      ],
+      [
+        "notes",
+        "b"
+      ]
+    ],
+    "after": null,
+    "size": 5
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        [
+          "notes",
+          "a"
+        ],
+        [
+          "notes",
+          "b"
+        ],
+        [
+          "notes",
+          "c"
+        ],
+        [
+          "notes",
+          "d"
+        ]
+      ],
+      "next": null
+    }
+  }
+}

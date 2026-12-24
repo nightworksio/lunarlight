@@ -1,0 +1,32 @@
+{
+  "component": "store",
+  "case": "page/cut/a-text-that-is-no-cursor-is-refused",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "keys": [
+      [
+        "notes",
+        "c"
+      ],
+      [
+        "notes",
+        "a"
+      ],
+      [
+        "notes",
+        "d"
+      ],
+      [
+        "notes",
+        "b"
+      ]
+    ],
+    "after": "notes~b~",
+    "size": 2
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "component": "store",
+  "case": "page/cut/a-cursor-whose-key-is-gone",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "keys": [
+      [
+        "notes",
+        "a"
+      ],
+      [
+        "notes",
+        "d"
+      ]
+    ],
+    "after": "notes~.notes~b~",
+    "size": 2
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        [
+          "notes",
+          "d"
+        ]
+      ],
+      "next": null
+    }
+  }
+}

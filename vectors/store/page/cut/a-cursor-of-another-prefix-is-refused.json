@@ -1,0 +1,32 @@
+{
+  "component": "store",
+  "case": "page/cut/a-cursor-of-another-prefix-is-refused",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "keys": [
+      [
+        "notes",
+        "c"
+      ],
+      [
+        "notes",
+        "a"
+      ],
+      [
+        "notes",
+        "d"
+      ],
+      [
+        "notes",
+        "b"
+      ]
+    ],
+    "after": "drafts~.drafts~a~",
+    "size": 2
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

@@ -6,6 +6,10 @@
 //! A limit's token bucket is `lunarlight-backoff`'s, held to
 //! `vectors/backoff/`.
 //!
+//! They hold as well how the keys under a prefix are read a page at a
+//! time: the text a [`Cursor`] crosses a request as, and the [`Page`] a
+//! store that reads all its keys at once cuts from them.
+//!
 //! # The shapes
 //!
 //! A window is `{ "length_ms", "holds", "starts" }`: how long each window
@@ -27,6 +31,25 @@
 //!   the bytes it is kept as; or `{ "bytes" }`, answered as
 //!   `{ "ok": <tally> }`, the tally they keep, or `{ "error": "unfit" }`
 //!   where they keep none.
+//!
+//! A key and a prefix are each a list of texts, the prefix of the whole
+//! store an empty one.
+//!
+//! - `page/cursor/…`: `input` is `{ "prefix", "after" }`, the prefix of a
+//!   listing and the key it answered last, answered as `{ "ok": <text> }`,
+//!   the text the cursor is written as; or `{ "text", "under" }`, a text
+//!   and the prefix a page is asked under, answered as `{ "ok": <key> }`,
+//!   the key the listing goes on after. Either is `{ "error": "refused" }`
+//!   where the key does not lie under the prefix, the text is no cursor,
+//!   or the cursor is of another prefix.
+//! - `page/cut/…`: `input` is `{ "prefix", "keys", "after", "size" }`:
+//!   every key under the prefix, in any order, the text of the cursor the
+//!   page is asked with or `null` for the first, and how many keys the
+//!   page holds at most. `expect` is `{ "ok": { "keys", "next" } }`, the
+//!   keys of the page in the order of their parts, each compared byte by
+//!   byte, and the text of the cursor the next page is asked with, `null`
+//!   where there is none. It is `{ "error": "no_page" }` where the size is
+//!   zero or more than 1000, and `{ "error": "refused" }` as a cursor is.
 
 #![cfg(feature = "limit")]
 
@@ -35,7 +58,9 @@ mod runner {
     use std::time::Duration;
 
     use jiff::Timestamp;
-    use lunarlight_store::{Record, Starts, Tally, Window};
+    use lunarlight_store::{
+        Cursor, FailedKind, NoPage, Page, PageSize, Record, Starts, StoreError, Tally, Window,
+    };
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value as Json, json};
 
@@ -119,10 +144,74 @@ mod runner {
         }
     }
 
+    fn parts(given: &Json) -> Vec<String> {
+        let parts = given.as_array().unwrap().iter();
+        parts
+            .map(|part| part.as_str().unwrap().to_owned())
+            .collect()
+    }
+
+    /// The word a refusal is answered as, which quotes none of `quoted`: a
+    /// text of a character or none is in any sentence, and is not looked
+    /// for.
+    fn refused(error: &StoreError, quoted: &str) -> Json {
+        assert_eq!(error.failed(), FailedKind::Refused);
+        let said = format!("{error} {error:?}");
+        assert!(quoted.len() < 2 || !said.contains(quoted), "{said}");
+        json!({ "error": "refused" })
+    }
+
+    fn cursor(input: &Json) -> Json {
+        let Some(text) = input.get("text") else {
+            let (prefix, after) = (parts(&input["prefix"]), parts(&input["after"]));
+            return match Cursor::after(&prefix, &after) {
+                Ok(cursor) => json!({ "ok": cursor.expose() }),
+                Err(error) => refused(&error, ""),
+            };
+        };
+        let text = text.as_str().unwrap();
+        let read = match Cursor::read(text) {
+            Ok(read) => read,
+            Err(error) => return refused(&error, text),
+        };
+        assert_eq!(read.expose(), text, "a cursor is written as it was read");
+        assert!(!format!("{read:?}").contains(text));
+        match read.under(&parts(&input["under"])) {
+            Ok(after) => json!({ "ok": after }),
+            Err(error) => refused(&error, text),
+        }
+    }
+
+    fn cut(input: &Json) -> Json {
+        let prefix = parts(&input["prefix"]);
+        let keys = input["keys"].as_array().unwrap();
+        let keys: Vec<Vec<String>> = keys.iter().map(parts).collect();
+        let size = usize::try_from(number(input, "size")).unwrap();
+        let Ok(size) = PageSize::new(size) else {
+            return json!({ "error": NoPage.kind() });
+        };
+        let after = match &input["after"] {
+            Json::Null => None,
+            text => match Cursor::read(text.as_str().unwrap()) {
+                Ok(cursor) => Some(cursor),
+                Err(error) => return refused(&error, ""),
+            },
+        };
+        match Page::cut(&prefix, keys, after.as_ref(), size) {
+            Ok(page) => {
+                let next = page.next.map(|next| next.expose());
+                json!({ "ok": { "keys": page.keys, "next": next } })
+            }
+            Err(error) => refused(&error, ""),
+        }
+    }
+
     fn answer_case(case: &str, input: &Json) -> Json {
         match case.split('/').take(2).collect::<Vec<_>>()[..] {
             ["limit", "take"] => take(input),
             ["limit", "kept"] => kept(input),
+            ["page", "cursor"] => cursor(input),
+            ["page", "cut"] => cut(input),
             _ => panic!("{case} is no kind of case store answers"),
         }
     }

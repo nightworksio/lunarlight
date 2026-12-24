@@ -1,0 +1,16 @@
+{
+  "component": "store",
+  "case": "page/cursor/read/under-its-prefix",
+  "input": {
+    "text": "notes~.notes~a_2fb~",
+    "under": [
+      "notes"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "notes",
+      "a/b"
+    ]
+  }
+}

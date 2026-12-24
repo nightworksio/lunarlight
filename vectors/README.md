@@ -250,7 +250,7 @@ validator, and is written from the row.
 | `socket` | the head of `crates/lunarlight-socket/tests/vectors.rs` | the directory: `frames/`, `write/`, `close/`, `place/`, `at-web/`, `dial/`, `handshake/` or `unchosen/` |
 | `sse` | the head of `crates/lunarlight-sse/tests/vectors.rs` | the directory: `parse/` or `write/` |
 | `statement` | [`statement/README.md`](statement/README.md) | `input.op`: `detect`, `read`, `check` or `options` |
-| `store` | the head of `crates/lunarlight-store/tests/vectors.rs` | the directories: `limit/take/` or `limit/kept/` |
+| `store` | the head of `crates/lunarlight-store/tests/vectors.rs` | the directories: `limit/take/`, `limit/kept/`, `page/cursor/` or `page/cut/` |
 | `tar` | the head of `crates/lunarlight-tar/tests/vectors.rs` | the directory: `read/`, `hostile/`, `limits/` or `write/` |
 | `token` | [`token/README.md`](token/README.md) | the directories: `mint/`, `read/`, `once/`, `hash/of/`, `hash/read/`, `random/`, `code/mint/`, `code/holds/`, `totp/code/`, `totp/check/` or `totp/base32/` |
 | `trace` | the head of `crates/lunarlight-trace/tests/vectors.rs` | the directories: `traceparent/`, `tracestate/`, `context/`, `traces/json/`, `traces/protobuf/`, `metrics/json/`, `metrics/protobuf/`, `metrics/prometheus/`, `logs/json/`, `logs/protobuf/` or `answers/json/` |

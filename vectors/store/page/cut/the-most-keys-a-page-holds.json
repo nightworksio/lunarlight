@@ -1,0 +1,52 @@
+{
+  "component": "store",
+  "case": "page/cut/the-most-keys-a-page-holds",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "keys": [
+      [
+        "notes",
+        "c"
+      ],
+      [
+        "notes",
+        "a"
+      ],
+      [
+        "notes",
+        "d"
+      ],
+      [
+        "notes",
+        "b"
+      ]
+    ],
+    "after": null,
+    "size": 1000
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        [
+          "notes",
+          "a"
+        ],
+        [
+          "notes",
+          "b"
+        ],
+        [
+          "notes",
+          "c"
+        ],
+        [
+          "notes",
+          "d"
+        ]
+      ],
+      "next": null
+    }
+  }
+}
