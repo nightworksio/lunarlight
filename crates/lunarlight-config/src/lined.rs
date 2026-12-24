@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use lunarlight_lines::{Ends, split};
+use lunarlight_lines::{Ends, first_end, split};
 
 use crate::{Error, Kind, Limits};
 
@@ -51,10 +51,8 @@ pub(crate) fn lines(text: &str, limits: Limits) -> Result<Vec<Line>, Error> {
 /// The line end the text's first line ends with, `\r\n` or `\n`, or `\n`
 /// for a text of one line. A line a file is added is written with it.
 pub(crate) fn line_end(text: &str) -> &'static str {
-    match text.find('\n') {
-        Some(at) if text.get(..at).is_some_and(|before| before.ends_with('\r')) => "\r\n",
-        _ => "\n",
-    }
+    // A lone `\r` is a character of its line, in every format here.
+    first_end(text, Ends::Newline).unwrap_or_default().text()
 }
 
 /// Whether `text` holds a line end of any kind, which a value or a name
@@ -133,6 +131,10 @@ mod tests {
         assert_eq!(line_end("a\r\nb\n"), "\r\n");
         assert_eq!(line_end("a\nb\r\n"), "\n");
         assert_eq!(line_end("a"), "\n");
+        // A lone `\r` ends no line, and the one before a `\n` is its end's.
+        assert_eq!(line_end("a\rb\n"), "\n");
+        assert_eq!(line_end("a\rb\r\n"), "\r\n");
+        assert_eq!(line_end("a\r"), "\n");
         assert!(breaks("a\rb") && breaks("a\n") && !breaks("ab"));
     }
 }
