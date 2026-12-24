@@ -146,6 +146,11 @@ A tag and a release made with a run's own token start no workflow, so a
   `.github/scripts/land.py <number>`, which pushes main to its head once
   each required check succeeded, every other passed, and the head stands
   on main. The ruleset lets the `tag` job make tags.
+
+  A cancelled run is set aside where a run of the same check, by the same
+  app and on the same commit, started later, as GitHub cancels a run when
+  a newer one starts. A check whose only run was cancelled is named, to be
+  run again. A run that failed holds the head back whatever ran after it.
 - **A ruleset on the release branch** that lets the App alone push to it,
   or `github-actions[bot]` where there is no App. The `tag` job takes a
   release commit only from that bot, signed as GitHub signs the train's.
