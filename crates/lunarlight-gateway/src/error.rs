@@ -200,26 +200,6 @@ impl Error {
     pub const fn code(&self) -> Option<u16> {
         self.code
     }
-
-    /// The status the platform answered with, for [`Reason::Refused`].
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.answered.status()
-    }
-
-    /// The error code the platform named a refusal by, where it is a short
-    /// word.
-    #[must_use]
-    pub fn said(&self) -> Option<&Quoted> {
-        self.answered.said()
-    }
-
-    /// How long until the rate limit lets one more through, for
-    /// [`Reason::Limited`].
-    #[must_use]
-    pub const fn retry_after(&self) -> Option<Duration> {
-        self.answered.retry_after()
-    }
 }
 
 /// What a text that is no frame is refused as: JSON that is no object is
@@ -260,6 +240,17 @@ impl fmt::Display for Error {
         Ok(())
     }
 }
+
+lunarlight_http::answers!(Error.answered:
+    /// For [`Reason::Refused`].
+    status,
+    /// The error code the platform named a refusal by, where it is a short
+    /// word.
+    said,
+    /// How long until the rate limit lets one more through, for
+    /// [`Reason::Limited`].
+    retry_after,
+);
 
 impl std::error::Error for Error {}
 
