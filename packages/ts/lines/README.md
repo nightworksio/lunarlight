@@ -31,6 +31,10 @@ const back = lines.offset(new Position(line, column), 'utf16');
 - `\n` and `\r\n` end a line. A lone `\r` ends one too where the line
   ends are `all`, as editors count, and is part of its line where they
   are `newline`, as compilers and git count.
+- `firstEnd` is the line end a text's first line ends in, `lf`, `crlf` or
+  `cr`, or nothing for a text of one line: the one a line added to the
+  text is written with, whatever its later lines end in. `LINE_ENDS` is
+  each line end itself.
 - An offset past the end, one inside a character for a column in
   characters or UTF-16, and a line or a column the text does not have are
   each a `LinesError` of its kind.
