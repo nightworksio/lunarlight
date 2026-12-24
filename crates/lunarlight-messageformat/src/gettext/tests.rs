@@ -194,3 +194,55 @@ fn a_count_is_read_from_decimal_digits_alone_and_anything_else_is_refused_quoted
         assert_eq!(refused.to_string(), format!("{quoted} {rule}"));
     }
 }
+
+#[test]
+fn an_expression_says_how_the_form_of_a_count_goes_on() {
+    for (plural, turns) in [
+        ("0", Some((1, 0))),
+        ("n % 10", Some((10, 0))),
+        ("!(n % 2)", Some((2, 0))),
+        ("n == 1", Some((1, 2))),
+        ("1 == n", Some((1, 2))),
+        ("n != 2", Some((1, 3))),
+        ("n < 5", Some((1, 6))),
+        ("5 > n", Some((1, 6))),
+        ("n <= 7", Some((1, 8))),
+        ("n >= 3", Some((1, 4))),
+        ("n % 10 + 1", Some((10, 0))),
+        ("n % 4 == 1 || n % 6 == 1", Some((24, 0))),
+        ("n % 100 == 1 && n % 10 == 1", Some((100, 0))),
+        ("n == 9 ? 0 : n % 10", Some((10, 10))),
+        ("n % 10 ? n == 9 : 0", Some((10, 10))),
+        ("n % 10 ? 0 : n == 9", Some((10, 10))),
+        ("n", None),
+        ("!n", None),
+        ("n * 2", None),
+        ("n / 2", None),
+        ("n + 1 == 2", None),
+        ("n - 1", None),
+        ("n && 1", None),
+        ("n ? 0 : 1", None),
+        ("n == 1 ? n : 0", None),
+        ("n == 1 ? 0 : n", None),
+    ] {
+        let forms = PluralForms::parse(&format!("nplurals=6; plural={plural}")).unwrap();
+        assert_eq!(forms.turns(), turns, "{plural}");
+    }
+}
+
+#[test]
+fn a_period_of_two_is_the_one_the_other_divides_or_their_product() {
+    for (one, other, both) in [
+        (4, 2, 4),
+        (2, 4, 4),
+        (10, 100, 100),
+        (100, 10, 100),
+        (7, 7, 7),
+        (1, 9, 9),
+        (3, 4, 12),
+        (4, 6, 24),
+        (u64::MAX, 2, u64::MAX),
+    ] {
+        assert_eq!(common(one, other), both, "{one} and {other}");
+    }
+}
