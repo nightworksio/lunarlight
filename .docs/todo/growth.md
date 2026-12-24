@@ -144,3 +144,13 @@ stack of them.
       `Limits`, refused as `strict::Unread`, a byte order mark as
       `strict::Mark` says. `llm`, `webhook`, `oci` and `moth` read through
       it; `translate` does once it is on main.
+- [ ] **P9.166 `store`: the keys under a prefix, a page at a time.**
+      (agent: `lunarlight-extractor`, M) `Kv::page` answers at most a
+      `PageSize` of keys, one to 1000, and a `Cursor` for the next page,
+      which crosses a request as a text and is refused under another
+      prefix. `SqlKv` and the store in memory read the page alone,
+      `Sealed` and `Pieced` hand on the page beneath, every other store
+      cuts it from its keys, and `kv_conformance` holds each to it.
+      The owner's choices, open: whether `list` and `keys` become the
+      paged call; one order for every store, or each store's own; and
+      whether DynamoDB and Deno KV read a page alone.
