@@ -172,8 +172,17 @@ P9.96 and P9.100. Before P10.18: P9.97.
 - [ ] **P10.36 A checked body's formats.** (S) `Valid<T>` in
       `moth-contract` holds a body to each `format` its schema names
       that `schema` asserts: a string not of it is a place of the
-      reason `format` in the `422`, and a format of another name holds
-      nothing. The owner's choice: `Valid` enforces formats.
+      reason `format` in the `422`. The owner's choice: `Valid`
+      enforces formats.
+- [ ] **P10.37 A declared schema's formats are known ones.** (S)
+      `moth-contract` refuses a type an application declares whose
+      schema names a `format` it does not know for a value of its type:
+      `Kind::Format`, with an `Unknown` of the type, the pointer, the
+      name and the nearest known one. A string's are `schema`'s
+      `FORMATS`, a whole number's `codegen`'s `WIDTHS`, the one list a
+      generator reads too, and a number's `float` and `double`.
+      `Valid` answers `500` for such a type, and a document read keeps
+      what it names. The owner's choice: an unknown format is refused.
 
 ## A first project
 
