@@ -2,8 +2,8 @@
 //! the lists the rules read beside them.
 
 use super::{
-    BRIDGE, CASSETTE, Component, Layer, PORT, PROBLEM, STORE_JS, STORE_POSTGRES_DIALECT, TESTKIT,
-    UMBRELLA, adapter, ambient, core, harness,
+    BRIDGE, CASSETTE, Component, Layer, PORT, PROBLEM, STORE_JS, STORE_POSTGRES_DIALECT,
+    STORE_SQLITE_DIALECT, TESTKIT, UMBRELLA, adapter, ambient, core, harness,
 };
 use crate::layout::{Bans, Readme, Role, Row};
 
@@ -456,11 +456,18 @@ pub(super) const ROWS: &[Component] = &[
             of: "lunarlight-store",
         },
     ),
-    // What the backends over Postgres share, under a name of its own so
-    // that a backend names it and not the port crate. It reaches nothing
-    // the workspace bans.
+    // What the backends over one database share, under a name of its own
+    // so that a backend names it and not the port crate. Each reaches
+    // nothing the workspace bans.
     Row::new(
         STORE_POSTGRES_DIALECT,
+        Layer::Edges,
+        Role::Adapter {
+            of: "lunarlight-store",
+        },
+    ),
+    Row::new(
+        STORE_SQLITE_DIALECT,
         Layer::Edges,
         Role::Adapter {
             of: "lunarlight-store",

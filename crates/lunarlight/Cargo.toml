@@ -33,6 +33,7 @@ default = [
   "egress-workers",
   "store-js",
   "store-postgres-dialect",
+  "store-sqlite-dialect",
   "store-d1",
   "store-deno-kv",
   "store-durable-object",
@@ -335,6 +336,7 @@ store-postgres-dialect = ["dep:lunarlight-store-postgres-dialect"]
 store-spin = ["dep:lunarlight-store-spin"]
 store-sqlite = ["dep:lunarlight-store-sqlite"]
 tar = ["dep:lunarlight-tar"]
+store-sqlite-dialect = ["dep:lunarlight-store-sqlite-dialect"]
 token = ["dep:lunarlight-token"]
 trace = ["dep:lunarlight-trace"]
 translate = ["dep:lunarlight-translate"]
@@ -435,6 +437,7 @@ lunarlight-store-js = { workspace = true, optional = true }
 lunarlight-store-postgres-dialect = { workspace = true, optional = true }
 lunarlight-store-spin = { workspace = true, optional = true }
 lunarlight-tar = { workspace = true, optional = true }
+lunarlight-store-sqlite-dialect = { workspace = true, optional = true }
 lunarlight-token = { workspace = true, optional = true }
 lunarlight-trace = { workspace = true, optional = true }
 lunarlight-translate = { workspace = true, optional = true }

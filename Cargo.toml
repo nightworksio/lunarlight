@@ -134,6 +134,7 @@ lunarlight-store-postgres = { path = "crates/lunarlight-store-postgres" }
 lunarlight-store-postgres-dialect = { path = "crates/lunarlight-store-postgres-dialect" }
 lunarlight-store-spin = { path = "crates/lunarlight-store-spin" }
 lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite" }
+lunarlight-store-sqlite-dialect = { path = "crates/lunarlight-store-sqlite-dialect" }
 # With the fakes of stores alone. A component that tests with another fake adds
 # its feature.
 lunarlight-tar = { path = "crates/lunarlight-tar" }
