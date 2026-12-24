@@ -111,7 +111,7 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_testkit::key;
+    use lunarlight_testkit::{every_text, key};
 
     use super::*;
 
@@ -174,31 +174,17 @@ mod tests {
         }
     }
 
-    /// Every text of up to four of `characters`.
-    fn texts(characters: &[char]) -> Vec<String> {
-        let mut all = vec![String::new()];
-        let mut last = all.clone();
-        for _ in 0..4 {
-            last = last
-                .iter()
-                .flat_map(|text| characters.iter().map(move |&c| format!("{text}{c}")))
-                .collect();
-            all.extend(last.iter().cloned());
-        }
-        all
-    }
-
     #[test]
     fn a_name_is_a_key_only_where_writing_the_key_gives_it_back() {
         for (names, characters) in [
-            (JOINED, &['a', '/', '%', '2', '5', 'F', 'f', '\u{e9}'][..]),
+            (JOINED, &["a", "/", "%", "2", "5", "F", "f", "\u{e9}"][..]),
             (
                 Names::Joined('\u{e9}'),
-                &['\u{e9}', '%', 'C', '3', 'A', '9', 'a'],
+                &["\u{e9}", "%", "C", "3", "A", "9", "a"],
             ),
-            (ESCAPED, &['a', 'A', '~', '_', '2', 'f', 'F', '4', '1']),
+            (ESCAPED, &["a", "A", "~", "_", "2", "f", "F", "4", "1"]),
         ] {
-            for written in texts(characters) {
+            for written in every_text(characters, 4) {
                 if let Some(key) = read(names, &written) {
                     let again = name(names, &key).unwrap();
                     assert_eq!(again, written, "{names:?}");
