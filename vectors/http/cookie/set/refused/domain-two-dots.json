@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cookie/set/refused/domain-two-dots",
+  "input": {
+    "text": "a=b; Domain=..Example"
+  },
+  "expect": {
+    "ok": null
+  }
+}
