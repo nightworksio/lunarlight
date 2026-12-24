@@ -515,7 +515,12 @@ pub(super) const ROWS: &[Component] = &[
             "lunarlight-store",
         )
     },
-    adapter("lunarlight-store-spin", Layer::Edges, "lunarlight-store"),
+    // Spin gives a component a SQLite and reaches a Postgres server, each
+    // read as the backends over it read it.
+    Component {
+        siblings: &[STORE_POSTGRES_DIALECT, STORE_SQLITE_DIALECT],
+        ..adapter("lunarlight-store-spin", Layer::Edges, "lunarlight-store")
+    },
     Component {
         siblings: &[STORE_SQLITE_DIALECT],
         ..adapter("lunarlight-store-sqlite", Layer::Edges, "lunarlight-store")

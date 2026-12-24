@@ -214,7 +214,7 @@ mod sqlite;
 pub use bucket::Bucket;
 pub use database::{Answered, Database, Stored, Unanswered};
 pub use kv::SpinKv;
-pub use lunarlight_store::postgres::Quoting;
+pub use lunarlight_store_postgres_dialect::Quoting;
 pub use postgres::SpinPostgresSql;
 pub use server::{Field, Held, Returned, Server, Unserved};
 #[cfg(all(target_os = "wasi", target_env = "p2"))]

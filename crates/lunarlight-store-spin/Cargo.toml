@@ -26,6 +26,8 @@ lunarlight-rand.workspace = true
 # The marker a value of the database shows in its place.
 lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
+lunarlight-store-postgres-dialect.workspace = true
+lunarlight-store-sqlite-dialect.workspace = true
 
 [target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
 wit-bindgen.workspace = true
