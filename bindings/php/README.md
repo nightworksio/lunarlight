@@ -12,7 +12,8 @@ reads, and what it answers into PHP's, and names no engine.
 A component the extension alone carries, as `secret`, `clock`, `cbor`,
 `named`, `shown`, `backoff`, `glob`, `ip`, `units`, `csv`, `json`,
 `problem`, `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crawl`,
-`jsonld`, `http`, `socket` or `egress`, is glue over its crate instead.
+`jsonld`, `prose`, `http`, `socket` or `egress`, is glue over its crate
+instead.
 
 Where an engine asks something only PHP can answer, the bridge asks it
 through its question loop: an application's functions as a message is
@@ -28,8 +29,8 @@ Each layer is one that turns on the components of that layer it carries:
   `glob`, `ip` and `units`;
 - `values` is `codegen`, `crypto`, `csv`, `http`, `ident`, `json`,
   `locale`, `problem`, `schedule`, `socket`, `sse`, `trace` and `yaml`;
-- `engines` is `redact`, `webhook`, `statement`, `messageformat`, `crawl`
-  and `jsonld`;
+- `engines` is `redact`, `webhook`, `statement`, `messageformat`, `crawl`,
+  `jsonld` and `prose`;
 - `edges` is `egress`.
 
 `crypto-rustcrypto`, an adapter and in no layer's feature, is `crypto` and
@@ -54,6 +55,7 @@ is behind a method.
 | `cbor` | `Document`, `Item`, `Entries`, `Integer`, `Limits`, `CborError` (`$reason`, `$at`), the enums `Reason` and `Shape` | |
 | `named` | `Budget`, `Nearest`, the enum `Casing`, whose cases have a method | |
 | `shown` | `Shown` | |
+| `prose` | `Prose`, of static members alone | |
 | `backoff` | `Backoff` (`$first`, `$longest`, `$jitter`), `Jitter` (`$percent`), `Draw`, `Target` (`$hash`), `Trip` (`$failures`, `$pause`, `$trial`), `Admission` (`$kind`, `$until`, `$admitted`, `$breaker`), `Outcome` (`$kind`, `$target`, `$after`), `Breaker` (`$failures`, `$trips`, `$openUntil`, `$trialUntil`, `$target`), `UnreadableBreaker`, `Rate` (`$every`, `$burst`), `Taken` (`$admitted`, `$remaining`, `$wait`, `$fullIn`, `$bucket`), `Bucket` (`$fullAt`), `UnreadableBucket`, the enums `AdmissionKind` and `OutcomeKind` | |
 | `glob` | `Glob`, `Options`, `Limits`, `Captures`, `Capture` (`$wildcard`, `$name`, `$text`, `$start`, `$end`), `Candidate` (`$name`, `$text`, `$start`, `$end`, `$after`), `GlobError` (`$reason`, `$length`, `$most`, `$at`), the enums `Wildcard` and `Reason` | |
 | `ip` | `Address`, `Carried` (`$form`, `$ipv4`, `$server`), `Special` (`$range`, `$name`, `$source`, `$destination`, `$forwardable`, `$globallyReachable`, `$reservedByProtocol`), `Range`, `IpError` (`$reason`), the enums `Form` and `Reason` | |

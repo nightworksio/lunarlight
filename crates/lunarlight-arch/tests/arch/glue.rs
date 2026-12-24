@@ -204,6 +204,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/problem/raised.rs", 300),
     ("bindings/php/src/problem/retry.rs", 150),
     ("bindings/php/src/property.rs", 100),
+    ("bindings/php/src/prose.rs", 150),
     ("bindings/php/src/redact/alike.rs", 150),
     ("bindings/php/src/redact/checked.rs", 100),
     ("bindings/php/src/redact/checksum.rs", 100),
