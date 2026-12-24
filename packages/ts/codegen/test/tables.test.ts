@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { source, tables } from '../../tools/files.ts';
 import { ALPHABETIC, MARKS, NUMERIC } from '../src/data.ts';
 import { HEADER, NAMESPACE, ROOT } from '../src/generate/file.ts';
+import { widthOf } from '../src/generate/width.ts';
 import { CASINGS, indentOf, LANGUAGES, PLACES, reserved, Scope } from '../src/index.ts';
 
 test("the constants are the crate's", () => {
@@ -53,4 +54,10 @@ test("what a scope holds, and where it folds case, are the crate's", () => {
         LENGTH: Scope.LENGTH,
         FOLDED: folded,
     });
+});
+
+test("the width each format of a whole number names is the crate's", () => {
+    const widths = tables('codegen')['WIDTHS'] as [string, string][];
+    expect(widths.map(([format]) => widthOf(format))).toEqual(widths.map(([, held]) => held));
+    expect(widths).toHaveLength(10);
 });
