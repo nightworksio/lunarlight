@@ -7,6 +7,70 @@ Nothing needs this crate. Each trait a derive writes is written by hand
 against public API, as the documentation of its own crate shows first,
 and a derive writes that same `impl` and nothing else.
 
+## A type's schema
+
+`lunarlight-moth-contract` holds a body to the JSON Schema its type
+says, a constant written beside the type:
+
+```rust
+use lunarlight_moth_contract::Typed;
+
+struct NewNote {
+    text: String,
+    stars: Option<u8>,
+}
+
+impl Typed for NewNote {
+    const NAME: &str = "NewNote";
+    const SCHEMA: &str = r#"{
+        "type": "object",
+        "properties": {
+            "text": {"type": "string", "minLength": 1, "maxLength": 80},
+            "stars": {"type": "integer", "format": "uint8", "minimum": 1, "maximum": 5}
+        },
+        "required": ["text"]
+    }"#;
+}
+```
+
+`Typed` writes it from the fields, each rule a word of the field's
+`#[schema(…)]`, and the schema with no white space:
+
+```rust
+use lunarlight_moth_contract::Typed;
+use lunarlight_moth_derive::Typed;
+
+#[derive(Typed)]
+struct NewNote {
+    #[schema(min_length = 1, max_length = 80)]
+    text: String,
+    #[schema(minimum = 1, maximum = 5)]
+    stars: Option<u8>,
+}
+
+assert_eq!(NewNote::NAME, "NewNote");
+assert_eq!(
+    NewNote::SCHEMA,
+    concat!(
+        r#"{"type":"object","properties":{"#,
+        r#""text":{"type":"string","minLength":1,"maxLength":80},"#,
+        r#""stars":{"type":"integer","format":"uint8","minimum":1,"maximum":5}"#,
+        r#"},"required":["text"]}"#,
+    )
+);
+```
+
+## What a derive refuses
+
+A derive reads a struct as it is written and knows no type by more
+than its name. What it cannot write well it refuses while the
+application is compiled, at the place that is off, with what to write
+there: a word it does not know, a rule the field's type takes none
+of, a bound the type does not hold. A struct it does not read, one
+that takes a parameter or has no named field, keeps its `impl` by hand.
+
+## Where it stands
+
 No crate of Moth names this one, for its tests either: it stands above
 every other in the architecture table, alone, and an application that
 wants the shorter spelling names it beside the crate whose trait it
@@ -16,6 +80,10 @@ written with, `proc-macro2`, `quote` and `syn`.
 A procedural macro is built for the machine that compiles an
 application and runs in the compiler, so this is no core crate: no
 wasm32 build compiles it, and it is in no application that runs.
+
+The `impl` a derive writes names its trait by the crate's own name,
+`::lunarlight_moth_contract::Typed`, so the application names that
+crate in its manifest under the name it is published by.
 
 ## Moth
 

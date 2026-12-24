@@ -12,5 +12,31 @@ publish.workspace = true
 [lib]
 proc-macro = true
 
+[dependencies]
+# A schema written as JSON while the application is compiled, each name
+# and each text escaped as a document escapes.
+lunarlight-json.workspace = true
+# The tokens a derive is handed and hands back, and where each stands,
+# which a fault points at.
+proc-macro2.workspace = true
+# The `impl` a derive hands back, written as the Rust it is.
+quote.workspace = true
+# The struct a derive is written on, read as Rust.
+syn.workspace = true
+
+[dev-dependencies]
+# The trait `Typed` writes, the same written by hand beside it, and a
+# body held to the schema each says.
+lunarlight-moth-contract.workspace = true
+# The application a test posts a body to.
+lunarlight-moth.workspace = true
+http.workspace = true
+# One poll of an application's answer, which a test asks for.
+lunarlight-port.workspace = true
+# The formats a schema asserts, which the derive's own list is held to.
+lunarlight-schema.workspace = true
+# The types a body is read into.
+serde = { workspace = true, features = ["derive", "std"] }
+
 [lints]
 workspace = true
