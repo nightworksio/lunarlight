@@ -1,0 +1,28 @@
+one-way en
+formal-cs Vy/xs Vás/xs Vám/xs Vámi/xs Váš/xs Vaše/xs Vaši/xs Vaší/xs Vašeho/xs Vašemu/xs Vašem/xs Vaším/xs Vašich/xs Vašim/xs Vašimi/xs vy/xa vás/xa vám/xa vámi/xa váš/xa vaše/xa vaši/xa vaší/xa vašeho/xa vašemu/xa vašem/xa vaším/xa vašich/xa vašim/xa vašimi/xa
+informal-cs ty/a ti/a tě tebe tobě tebou tvůj tvoje tvoji tvojí tvá tvé tvou tví tvého tvému tvém tvým tvých tvými
+formal-de Sie/xs Ihnen/xs Ihr/xs Ihre/xs Ihrem/xs Ihren/xs Ihrer/xs Ihres/xs
+informal-de du dich dir dein deine deinem deinen deiner deines ihr/xa euch euer eure eurem euren eurer eures
+formal-es usted ud vd ustedes/a uds/a vds/a su/a sus/a suyo/a suya/a suyos/a suyas/a
+informal-es tú te ti contigo tu tus tuyo tuya tuyos tuyas vosotros vosotras os vuestro vuestra vuestros vuestras
+informal-es-AR vos
+informal-es-PY vos
+informal-es-UY vos
+formal-fr vous/a votre/a vos/a vôtre/a vôtres/a
+informal-fr tu te t' t’ toi ta tes tien tienne tiennes ton/a tiens/a
+formal-it Lei/xs Suo/xs Sua/xs Suoi/xs Sue/xs Voi/xs Vi/xs Vostro/xs Vostra/xs Vostri/xs Vostre/xs La/xa Le/xa
+informal-it tu te ti tuo tua tuoi tue
+formal-nl u uw uwe uzelf
+informal-nl je jij jou jouw jouwe jezelf jullie
+formal-pl Pan/xs Pana/xs Panu/xs Panem/xs Panie/xs Panowie/xs Panów/xs Panom/xs Panami/xs Panach/xs Pani/xs Panią/xs Pań/xs Paniom/xs Paniami/xs Paniach/xs Państwo/xs Państwa/xs Państwu/xs Państwem/xs pan/xa pana/xa panu/xa panem/xa panie/xa panowie/xa panów/xa panom/xa panami/xa panach/xa pani/xa panią/xa pań/xa paniom/xa paniami/xa paniach/xa państwo/xa państwa/xa państwu/xa państwem/xa
+informal-pl ty ciebie cię tobie tobą twój twoja twoje twoi twojego twojej twojemu twoją twoim twoich twoimi wy was wam wami wasz wasza wasze wasi waszego waszej waszemu waszą waszym waszych waszymi ci/a
+formal-pt senhor/a senhora/a senhores/a senhoras/a vosso/a vossa/a vossos/a vossas/a
+informal-pt tu te ti contigo teu tua teus tuas
+formal-pt-PT você
+formal-ro dumneavoastră dumneavoastra dvs dv vă/a
+informal-ro tu tine te ție ţie îți îţi ți ţi tău ta tăi tale
+formal-ru Вы/xs Вас/xs Вам/xs Вами/xs Ваш/xs Ваша/xs Ваше/xs Ваши/xs Вашего/xs Вашей/xs Вашему/xs Вашу/xs Вашим/xs Вашем/xs Ваших/xs Вашими/xs вы/xa вас/xa вам/xa вами/xa ваш/xa ваша/xa ваше/xa ваши/xa вашего/xa вашей/xa вашему/xa вашу/xa вашим/xa вашем/xa ваших/xa вашими/xa
+informal-ru ты тебя тебе тобой тобою твой твоя твоё твое твои твоего твоей твоему твою твоим твоём твоем твоих твоими
+formal-uk Ви/xs Вас/xs Вам/xs Вами/xs Ваш/xs Ваша/xs Ваше/xs Ваші/xs Вашого/xs Вашої/xs Вашому/xs Вашій/xs Вашу/xs Вашим/xs Вашою/xs Ваших/xs Вашими/xs ви/xa вас/xa вам/xa вами/xa ваш/xa ваша/xa ваше/xa ваші/xa вашого/xa вашої/xa вашому/xa вашій/xa вашу/xa вашим/xa вашою/xa ваших/xa вашими/xa
+informal-uk ти тебе тобі тобою твій твоя твоє твої твого твоєї твоєму твоїй твою твоїм твоєю твоїх твоїми
+ends .!?…:

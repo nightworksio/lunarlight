@@ -24,10 +24,17 @@ someone asked for and the ones there are.
   language a name is of, matched without case or accents.
 - `Tag::direction` is which way a language is written, from its
   script, and `is_iso_639_1` whether a code is one of ISO 639-1's.
+- `Tag::addressing` is the words a language addresses its reader with,
+  formally and informally, as German `Sie` and `du`: or that it has one
+  way only, as English has, or that nothing is known of it.
+  `AddressWords::marks` finds those words in a text, each with its
+  place and whether it may mean something else. What they add up to is
+  the caller's to say.
 
 The data is the IANA registry, and CLDR's likely subtags, scripts,
 aliases and names of languages, each in its own file, so that what is not
-used is not carried.
+used is not carried. The words of address are closed classes of eleven
+grammars, with the characters Unicode makes a word of.
 
 With the `problem` feature, which is off by default, a `TagError`
 explains itself as a `lunarlight_problem::Problem`.

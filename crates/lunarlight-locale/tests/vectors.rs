@@ -12,8 +12,8 @@ mod runner {
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
     use lunarlight_locale::{
-        AcceptLanguage, Range, Spelling, Tag, TagError, fallbacks, filter, is_iso_639_1, lookup,
-        shortened,
+        AcceptLanguage, Address, AddressWord, AddressWords, Range, Spelling, Tag, TagError,
+        fallbacks, filter, is_iso_639_1, lookup, shortened,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value, json};
@@ -200,6 +200,76 @@ mod runner {
         json!(tag.as_ref().map(Tag::as_str))
     }
 
+    /// A word of address, as a vector describes it.
+    fn described(word: AddressWord) -> Value {
+        json!({
+            "word": word.as_str(),
+            "exact": word.is_exact(),
+            "ambiguous": word.is_ambiguous(),
+            "ambiguous_at_start": word.is_ambiguous_at_start(),
+        })
+    }
+
+    /// What is known of how the language of a tag addresses its reader, and
+    /// its words of each way where it has them.
+    fn address_words(tag: &Tag) -> Value {
+        let addressing = tag.addressing();
+        let mut answer = json!({ "addressing": addressing.name() });
+        if let Some(words) = addressing.words() {
+            for address in [Address::Formal, Address::Informal] {
+                answer[address.name()] = words
+                    .words()
+                    .filter(|word| word.address() == address)
+                    .map(described)
+                    .collect();
+            }
+        }
+        answer
+    }
+
+    /// The words of address in `text`, for a language that has them. Each
+    /// is after the one before it, and is one of the language's words where
+    /// the text has it.
+    fn marks(words: &AddressWords, text: &str) -> Value {
+        let mut end = 0;
+        let marks = words.marks(text).into_iter().map(|mark| {
+            let (range, word) = (mark.range(), mark.word());
+            let written = &text[range.clone()];
+            assert!(
+                end <= range.start && !written.is_empty(),
+                "{text}: {range:?}"
+            );
+            assert!(words.words().any(|held| held == word), "{text}: {word:?}");
+            let same = if word.is_exact() {
+                written == word.as_str()
+            } else {
+                // A language's own capitals, which the data's are among.
+                written.to_lowercase() == word.as_str()
+            };
+            assert!(same, "{text}: {written} is not {word:?}");
+            end = range.end;
+            json!({
+                "address": mark.address().name(),
+                "word": word.as_str(),
+                "ambiguous": mark.is_ambiguous(),
+                "start": range.start,
+                "end": range.end,
+            })
+        });
+        marks.collect()
+    }
+
+    /// What is known of how `language` addresses its reader, and the words
+    /// of address in `text` where it has them.
+    fn address_marks(language: &Tag, text: &str) -> Value {
+        let addressing = language.addressing();
+        let mut answer = json!({ "addressing": addressing.name() });
+        if let Some(words) = addressing.words() {
+            answer["marks"] = marks(&words, text);
+        }
+        answer
+    }
+
     /// What `answer` gives for each of the texts, under the text.
     fn each(texts: &Value, answer: impl Fn(&str) -> Result<Value, TagError>) -> Value {
         self::texts(texts)
@@ -222,7 +292,9 @@ mod runner {
             .as_object()
             .unwrap()
             .iter()
-            .find(|(key, _)| !["available", "spelling", "base64"].contains(&key.as_str()))
+            .find(|(key, _)| {
+                !["available", "spelling", "base64", "language"].contains(&key.as_str())
+            })
             .unwrap();
         if input["base64"] == json!(true) {
             return match asked.as_str() {
@@ -261,6 +333,11 @@ mod runner {
                 Ok(json!(text.parse::<Tag>()?.direction().name()))
             }),
             "iso_639_1" => each(given, |text| Ok(json!(is_iso_639_1(text)))),
+            "address_words" => each(given, |text| Ok(address_words(&text.parse()?))),
+            "address_marks" => {
+                let language: Tag = input["language"].as_str().unwrap().parse().unwrap();
+                each(given, |text| Ok(address_marks(&language, text)))
+            }
             other => panic!("{other} is nothing to ask"),
         }
     }
