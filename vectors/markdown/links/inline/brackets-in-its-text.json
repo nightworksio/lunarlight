@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "links/inline/brackets-in-its-text",
+  "input": {
+    "text": "[a [b] c](d)\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "d",
+          "title": null,
+          "label": null,
+          "span": [
+            0,
+            12
+          ],
+          "text": [
+            1,
+            8
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

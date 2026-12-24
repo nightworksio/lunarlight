@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "links/code/a-fenced-block",
+  "input": {
+    "text": "```\n[a](b)\n\n[c]: d\n```\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [],
+      "definitions": []
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "component": "markdown",
+  "case": "links/blocks/a-heading-a-quote-and-a-list",
+  "input": {
+    "text": "# [a](b)\n\n> - [c](d)\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "b",
+          "title": null,
+          "label": null,
+          "span": [
+            2,
+            8
+          ],
+          "text": [
+            3,
+            4
+          ]
+        },
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "d",
+          "title": null,
+          "label": null,
+          "span": [
+            14,
+            20
+          ],
+          "text": [
+            15,
+            16
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

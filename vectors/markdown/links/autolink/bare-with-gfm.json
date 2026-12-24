@@ -1,0 +1,47 @@
+{
+  "component": "markdown",
+  "case": "links/autolink/bare-with-gfm",
+  "input": {
+    "text": "see www.a.com and https://b.co/d\n",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "literal",
+          "image": false,
+          "destination": "http://www.a.com",
+          "title": null,
+          "label": null,
+          "span": [
+            4,
+            13
+          ],
+          "text": [
+            4,
+            13
+          ]
+        },
+        {
+          "kind": "literal",
+          "image": false,
+          "destination": "https://b.co/d",
+          "title": null,
+          "label": null,
+          "span": [
+            18,
+            32
+          ],
+          "text": [
+            18,
+            32
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

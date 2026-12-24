@@ -1,0 +1,23 @@
+{
+  "component": "markdown",
+  "case": "links/reference/definition-no-reference-leads-by",
+  "input": {
+    "text": "[a]: b\n\nc\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [],
+      "definitions": [
+        {
+          "label": "a",
+          "destination": "b",
+          "title": null,
+          "span": [
+            0,
+            6
+          ]
+        }
+      ]
+    }
+  }
+}

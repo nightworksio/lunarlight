@@ -1,0 +1,30 @@
+{
+  "component": "markdown",
+  "case": "links/syntax/front-matter-holds-none",
+  "input": {
+    "text": "---\na: \"[x](y)\"\n---\n[a](b)\n",
+    "front_matter": true
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "b",
+          "title": null,
+          "label": null,
+          "span": [
+            20,
+            26
+          ],
+          "text": [
+            21,
+            22
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

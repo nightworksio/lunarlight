@@ -1,0 +1,39 @@
+{
+  "component": "markdown",
+  "case": "links/reference/escaped-bracket-in-its-label",
+  "input": {
+    "text": "[a \\] b][\\[c]\n\n[\\[c]: d\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "full",
+          "image": false,
+          "destination": "d",
+          "title": null,
+          "label": "\\[c",
+          "span": [
+            0,
+            13
+          ],
+          "text": [
+            1,
+            7
+          ]
+        }
+      ],
+      "definitions": [
+        {
+          "label": "\\[c",
+          "destination": "d",
+          "title": null,
+          "span": [
+            15,
+            23
+          ]
+        }
+      ]
+    }
+  }
+}

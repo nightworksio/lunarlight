@@ -1,0 +1,39 @@
+{
+  "component": "markdown",
+  "case": "links/image/collapsed",
+  "input": {
+    "text": "![a][]\n\n[a]: b 't'\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "collapsed",
+          "image": true,
+          "destination": "b",
+          "title": "t",
+          "label": "a",
+          "span": [
+            0,
+            6
+          ],
+          "text": [
+            2,
+            3
+          ]
+        }
+      ],
+      "definitions": [
+        {
+          "label": "a",
+          "destination": "b",
+          "title": "t",
+          "span": [
+            8,
+            18
+          ]
+        }
+      ]
+    }
+  }
+}

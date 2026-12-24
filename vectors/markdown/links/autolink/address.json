@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "links/autolink/address",
+  "input": {
+    "text": "<https://a.b/c?d=e>\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "autolink",
+          "image": false,
+          "destination": "https://a.b/c?d=e",
+          "title": null,
+          "label": null,
+          "span": [
+            0,
+            19
+          ],
+          "text": [
+            1,
+            18
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

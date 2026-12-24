@@ -1,0 +1,32 @@
+{
+  "component": "markdown",
+  "case": "links/syntax/a-footnote-is-no-link",
+  "input": {
+    "text": "[^a] [b](c)\n\n[^a]: d\n",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "c",
+          "title": null,
+          "label": null,
+          "span": [
+            5,
+            11
+          ],
+          "text": [
+            6,
+            7
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

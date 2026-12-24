@@ -1,0 +1,32 @@
+{
+  "component": "markdown",
+  "case": "links/syntax/a-link-in-a-jsx-element",
+  "input": {
+    "text": "<X>[a](b)</X>\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "b",
+          "title": null,
+          "label": null,
+          "span": [
+            3,
+            9
+          ],
+          "text": [
+            4,
+            5
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

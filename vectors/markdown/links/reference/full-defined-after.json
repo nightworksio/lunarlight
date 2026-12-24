@@ -1,0 +1,39 @@
+{
+  "component": "markdown",
+  "case": "links/reference/full-defined-after",
+  "input": {
+    "text": "[a][b]\n\n[b]: c\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "full",
+          "image": false,
+          "destination": "c",
+          "title": null,
+          "label": "b",
+          "span": [
+            0,
+            6
+          ],
+          "text": [
+            1,
+            2
+          ]
+        }
+      ],
+      "definitions": [
+        {
+          "label": "b",
+          "destination": "c",
+          "title": null,
+          "span": [
+            8,
+            14
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "links/inline/destination-in-angle-brackets",
+  "input": {
+    "text": "[a](<b c> \"t\")\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "b c",
+          "title": "t",
+          "label": null,
+          "span": [
+            0,
+            14
+          ],
+          "text": [
+            1,
+            2
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

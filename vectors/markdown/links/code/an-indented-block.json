@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "links/code/an-indented-block",
+  "input": {
+    "text": "a\n\n    [b](c)\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [],
+      "definitions": []
+    }
+  }
+}

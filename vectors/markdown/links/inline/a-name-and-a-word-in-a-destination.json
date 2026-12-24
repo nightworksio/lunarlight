@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "links/inline/a-name-and-a-word-in-a-destination",
+  "input": {
+    "text": "[a](https://name:word@example.com/)\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "https://name:word@example.com/",
+          "title": null,
+          "label": null,
+          "span": [
+            0,
+            35
+          ],
+          "text": [
+            1,
+            2
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

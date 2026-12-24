@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "links/autolink/bare-without-gfm-is-text",
+  "input": {
+    "text": "see www.a.com and https://b.co/d\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [],
+      "definitions": []
+    }
+  }
+}

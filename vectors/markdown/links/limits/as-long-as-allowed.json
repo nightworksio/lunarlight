@@ -1,0 +1,33 @@
+{
+  "component": "markdown",
+  "case": "links/limits/as-long-as-allowed",
+  "input": {
+    "text": "[a](b)",
+    "limits": {
+      "bytes": 6,
+      "depth": 8
+    }
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "b",
+          "title": null,
+          "label": null,
+          "span": [
+            0,
+            6
+          ],
+          "text": [
+            1,
+            2
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

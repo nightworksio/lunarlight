@@ -1,0 +1,44 @@
+{
+  "component": "markdown",
+  "case": "links/inline/two-in-the-order-they-are-written",
+  "input": {
+    "text": "[a](b) and [c](b)\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "b",
+          "title": null,
+          "label": null,
+          "span": [
+            0,
+            6
+          ],
+          "text": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "inline",
+          "image": false,
+          "destination": "b",
+          "title": null,
+          "label": null,
+          "span": [
+            11,
+            17
+          ],
+          "text": [
+            12,
+            13
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}

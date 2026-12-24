@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "links/inline/unclosed-brackets-are-text",
+  "input": {
+    "text": "[[[[ [a]( [b](\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [],
+      "definitions": []
+    }
+  }
+}

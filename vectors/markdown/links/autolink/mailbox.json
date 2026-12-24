@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "links/autolink/mailbox",
+  "input": {
+    "text": "<a@b.cd>\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "autolink",
+          "image": false,
+          "destination": "mailto:a@b.cd",
+          "title": null,
+          "label": null,
+          "span": [
+            0,
+            8
+          ],
+          "text": [
+            1,
+            7
+          ]
+        }
+      ],
+      "definitions": []
+    }
+  }
+}
