@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import { quick } from '../../tools/quick.ts';
+import { textsOf } from '../../tools/texts.ts';
 import { Class, normal, point, readClass, without } from '../src/class.ts';
 import { token } from '../src/tokens.ts';
 import {
@@ -15,7 +16,7 @@ import {
     Options,
     staysBelow,
 } from '../src/index.ts';
-import { every, reference } from './every.ts';
+import { reference } from './every.ts';
 
 function matches(glob: string, path: string): boolean {
     return Glob.new(glob).matches(path);
@@ -519,8 +520,8 @@ function referenceClass(
 }
 
 test('every short class and escape matches every short path as its definition says', () => {
-    const globs = every(['a', 'b', '[', ']', '-', '!', '\\'], 4);
-    const paths = every(['a', 'b', '-', ']', '\\', '/', '['], 2);
+    const globs = textsOf(['a', 'b', '[', ']', '-', '!', '\\'], 4);
+    const paths = textsOf(['a', 'b', '-', ']', '\\', '/', '['], 2);
     for (const [classes, escapes] of [
         [true, true],
         [true, false],
@@ -552,8 +553,8 @@ test('every short class and escape matches every short path as its definition sa
 });
 
 test('every short glob matches every short path as its definition says', () => {
-    const globs = every(['a', '/', '*', '?'], 5);
-    const paths = every(['a', 'b', '/'], 4);
+    const globs = textsOf(['a', '/', '*', '?'], 5);
+    const paths = textsOf(['a', 'b', '/'], 4);
     for (const deep of [true, false]) {
         for (const glob of globs) {
             const read = Glob.with(glob, new Options().deep(deep));

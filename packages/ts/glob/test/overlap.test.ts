@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { Glob, Limits, MOST_BYTES, MOST_PRODUCT, Options } from '../src/index.ts';
 import { Row, meet } from '../src/overlap.ts';
 import { quick } from '../../tools/quick.ts';
-import { every } from './every.ts';
+import { textsOf } from '../../tools/texts.ts';
 
 /** Whether the two globs overlap, read with `options`, either way round. */
 function overlap(one: string, other: string, options: Options): boolean {
@@ -65,7 +65,7 @@ test('two globs overlap exactly where some short path matches both', () => {
         // A shortest path both match takes a character of one glob or the other at each step, so
         // globs of two characters that share a path share one of four at most, and the answer is
         // exact.
-        const [short, paths] = [read(every(wildcards, 2)), every(alphabet, 4)];
+        const [short, paths] = [read(textsOf(wildcards, 2)), textsOf(alphabet, 4)];
         for (const one of short) {
             for (const other of short) {
                 const shared = paths.some((path) => one.matches(path) && other.matches(path));
@@ -79,7 +79,7 @@ test('two globs overlap exactly where some short path matches both', () => {
             }
         }
         // Longer globs that share a short path overlap.
-        const [longer, few] = [read(every(wildcards, 3)), every(alphabet, 3)];
+        const [longer, few] = [read(textsOf(wildcards, 3)), textsOf(alphabet, 3)];
         for (const one of longer) {
             for (const other of longer) {
                 if (few.some((path) => one.matches(path) && other.matches(path))) {

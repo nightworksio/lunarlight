@@ -1,16 +1,5 @@
-// What the tests compare the matcher with: every short text of a few pieces, and a matcher worked
-// out from the definition, slow and plainly right.
-
-/** Every text of up to `longest` of `pieces`, each joined as it is. */
-export function every(pieces: readonly string[], longest: number): string[] {
-    const all = [''];
-    let last = [''];
-    for (let step = 0; step < longest; step += 1) {
-        last = last.flatMap((text) => pieces.map((piece) => text + piece));
-        all.push(...last);
-    }
-    return all;
-}
+// What the tests compare the matcher with: a matcher worked out from the definition, slow and
+// plainly right.
 
 /** Whether the characters `text` match those of `glob`, a segment of `*`, `?` and characters. */
 function segment(glob: readonly string[], text: readonly string[]): boolean {

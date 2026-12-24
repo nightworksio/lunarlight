@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 
+import { textsOf } from '../../tools/texts.ts';
 import {
     type Accepts,
     type Captures,
@@ -9,7 +10,6 @@ import {
     Options,
     type Wildcard,
 } from '../src/index.ts';
-import { every } from './every.ts';
 
 const slots = () => new Options().slots(true);
 
@@ -349,7 +349,7 @@ test('every short glob of words captures what trying every split finds first', (
                 .flatMap((glob) => pieces.map((piece) => [...glob, piece])),
         ];
     }
-    const paths = every(['a', ' ', '/'], 4);
+    const paths = textsOf(['a', ' ', '/'], 4);
     let found = 0;
     for (const [options, read] of [
         [new Options(), { deep: true, segments: true, slot: MOST_SLOT }],
@@ -494,7 +494,7 @@ test('every short glob captures what trying every split finds first', () => {
                 .flatMap((glob) => pieces.map((piece) => [...glob, piece])),
         ];
     }
-    const paths = every(['a', 'b', '/'], 4);
+    const paths = textsOf(['a', 'b', '/'], 4);
     let found = 0;
     for (const [options, read] of [
         [new Options(), { deep: true, segments: true, slot: MOST_SLOT }],

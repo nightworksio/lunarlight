@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
+import { textsOf } from '../../tools/texts.ts';
 import { type Captures, Glob, GlobError, Limits, Options } from '../src/index.ts';
-import { every } from './every.ts';
 
 const slots = () => new Options().slots(true);
 
@@ -149,8 +149,8 @@ test('a word is written whole, with what ends it after it', () => {
 });
 
 test('every short glob of words writes back what it captured', () => {
-    const globs = every(['a', ' ', '/', '*', '?', '{w:word}'], 3);
-    const paths = every(['a', ' ', '/'], 4);
+    const globs = textsOf(['a', ' ', '/', '*', '?', '{w:word}'], 3);
+    const paths = textsOf(['a', ' ', '/'], 4);
     for (const options of [new Options(), new Options().segments(false)]) {
         for (const glob of globs) {
             const read = Glob.with(glob, options.slots(true));
@@ -179,8 +179,8 @@ test('a confined glob writes no path that leaves its root', () => {
 });
 
 test('every short glob writes back what it captured', () => {
-    const globs = every(['a', '/', '*', '?', '**', '{s}', '[ab]'], 3);
-    const paths = every(['a', 'b', '/'], 4);
+    const globs = textsOf(['a', '/', '*', '?', '**', '{s}', '[ab]'], 3);
+    const paths = textsOf(['a', 'b', '/'], 4);
     for (const options of [
         new Options(),
         new Options().deep(false),
