@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "words/acronym-before-a-word",
+  "input": {
+    "text": "HTTPServer"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "HTTP",
+        "Server"
+      ]
+    }
+  }
+}

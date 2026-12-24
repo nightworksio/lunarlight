@@ -1,0 +1,19 @@
+{
+  "component": "named",
+  "case": "words/separators",
+  "input": {
+    "text": "user-id user_id user.id"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "user",
+        "id",
+        "user",
+        "id",
+        "user",
+        "id"
+      ]
+    }
+  }
+}

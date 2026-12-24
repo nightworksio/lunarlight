@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "words/camel",
+  "input": {
+    "text": "userId"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "user",
+        "Id"
+      ]
+    }
+  }
+}
