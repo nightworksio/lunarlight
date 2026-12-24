@@ -25,9 +25,10 @@ packages.
   application, and gives it the host's database, queue and clock.
 - **No runtime in the core.** `lunarlight-moth` builds for both wasm32
   targets, and a handler returns `impl Future + Send`.
-- **No container, no ORM, no procedural macros.** Every wire is checked
+- **No container, no ORM, no macro you need.** Every wire is checked
   by the compiler, SQL is written by hand, and an application is plain
-  builders.
+  builders. Two derives are an optional crate, each an `impl` you can
+  write by hand.
 - **Nobody has to take it.** No component of the kit names Moth
   ([ADR-0012](../adr/0012-moth-a-framework-above-the-kit.md)).
 
@@ -88,6 +89,7 @@ assert_eq!(response.body(), b"Buy milk");
 | [`lunarlight-moth-otel`](../../crates/lunarlight-moth-otel/README.md) | a span per request and job, metrics, Prometheus |
 | [`lunarlight-moth-contract`](../../crates/lunarlight-moth-contract/README.md) | OpenAPI, typed clients, and a check against the released contract |
 | [`lunarlight-moth-cli`](../../crates/lunarlight-moth-cli/README.md) | the same application as a command-line program |
+| [`lunarlight-moth-derive`](../../crates/lunarlight-moth-derive/README.md) | optional derives of `Named` and `Typed`, each an `impl` written by hand otherwise |
 
 ## The pages
 
