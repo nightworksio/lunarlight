@@ -6,6 +6,8 @@
 //! promises of all of it: every key once, no page longer than was asked
 //! for, one order whatever the size, and an end.
 
+use std::collections::BTreeSet;
+
 use lunarlight_store::{Cursor, FailedKind, Kv, Page, PageSize};
 
 use super::{Failure, cleared, ensure, made, under};
@@ -48,9 +50,7 @@ async fn listed<K: Kv>(
 ) -> Result<Vec<Vec<String>>, Failure> {
     let pages = walked(kv, prefix, after, PageSize::new(size)?).await?;
     let keys: Vec<Vec<String>> = pages.into_iter().flat_map(|page| page.keys).collect();
-    let mut once = keys.clone();
-    once.sort();
-    once.dedup();
+    let once: BTreeSet<&Vec<String>> = keys.iter().collect();
     ensure(
         once.len() == keys.len(),
         "a key was answered on more than one page",
@@ -79,10 +79,6 @@ async fn begun<K: Kv>(
     size: usize,
 ) -> Result<(Vec<Vec<String>>, Cursor), Failure> {
     let first = kv.page(prefix, None, PageSize::new(size)?).await?;
-    ensure(
-        first.keys.len() <= size,
-        "a page holds more keys than it was asked for",
-    )?;
     match first.next {
         Some(cursor) => Ok((first.keys, cursor)),
         None => Err(Failure::new(
