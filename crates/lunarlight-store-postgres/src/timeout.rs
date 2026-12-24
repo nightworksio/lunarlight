@@ -38,8 +38,8 @@ impl Timeout {
     /// The longest timeout: 2³¹ − 1 milliseconds, about 24.8 days, the
     /// most a statement timeout of Postgres holds, which keeps it in a
     /// signed 32-bit count of milliseconds, as every backend over Postgres
-    /// holds it ([`MOST_TIMEOUT`](lunarlight_store::postgres::MOST_TIMEOUT)).
-    pub const MOST: Duration = lunarlight_store::postgres::MOST_TIMEOUT;
+    /// holds it ([`MOST_TIMEOUT`](lunarlight_store_postgres_dialect::MOST_TIMEOUT)).
+    pub const MOST: Duration = lunarlight_store_postgres_dialect::MOST_TIMEOUT;
 
     /// A timeout of `timeout`.
     ///

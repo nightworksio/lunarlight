@@ -11,8 +11,8 @@
 //! is told by, are `lunarlight-store`'s, which every backend over Postgres
 //! reads alike.
 
-use lunarlight_store::postgres::{Quoting, Reported};
 use lunarlight_store::{Said, StoreError};
+use lunarlight_store_postgres_dialect::{Quoting, Reported};
 use tokio_postgres::Error;
 use tokio_postgres::error::DbError;
 

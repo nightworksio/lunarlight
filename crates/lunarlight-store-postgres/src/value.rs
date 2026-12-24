@@ -3,7 +3,8 @@
 use std::error::Error;
 
 use bytes::BytesMut;
-use lunarlight_store::{StoreError, Value, postgres};
+use lunarlight_store::{StoreError, Value};
+use lunarlight_store_postgres_dialect as postgres;
 use tokio_postgres::Row;
 use tokio_postgres::types::{Format, FromSql, IsNull, ToSql, Type, to_sql_checked};
 

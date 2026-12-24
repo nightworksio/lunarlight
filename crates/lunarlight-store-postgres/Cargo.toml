@@ -17,6 +17,7 @@ lunarlight-clock.workspace = true
 lunarlight-native.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
+lunarlight-store-postgres-dialect.workspace = true
 rustls.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "time"] }
 tokio-postgres.workspace = true

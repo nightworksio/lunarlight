@@ -3398,6 +3398,7 @@ dependencies = [
  "lunarlight-native",
  "lunarlight-secret",
  "lunarlight-store",
+ "lunarlight-store-postgres-dialect",
  "lunarlight-testkit",
  "rcgen",
  "rustls",
