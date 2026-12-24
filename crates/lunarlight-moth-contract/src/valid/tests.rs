@@ -539,3 +539,195 @@ mod coded {
         assert_eq!(untyped("Note").explain(FIELDS).members().count(), 0);
     }
 }
+
+/// Each format a schema asserts, with a text that is of it and one that
+/// is not, as the shared vectors of `schema` have them.
+const FORMS: [(&str, &str, &str); 19] = [
+    (
+        "date-time",
+        "1963-06-19T08:30:06Z",
+        "1990-02-31T15:59:59.123-08:00",
+    ),
+    ("date", "1963-06-19", "2021-02-29"),
+    ("time", "08:30:06Z", "22:59:60Z"),
+    ("duration", "P4DT12H30M5S", "PT1D"),
+    ("email", "joe.bloggs@example.com", ".test@example.com"),
+    ("idn-email", "joe.bloggs@example.com", "te..st@example.com"),
+    ("hostname", "www.example.com", "not_a_valid_host_name"),
+    ("idn-hostname", "hostname", "-hello"),
+    ("ipv4", "192.168.0.1", "256.256.256.256"),
+    ("ipv6", "::1", "12345::"),
+    (
+        "uri",
+        "http://foo.bar/?baz=qux#quux",
+        "//foo.bar/?baz=qux#quux",
+    ),
+    ("uri-reference", "/abc", "1a:b"),
+    (
+        "iri",
+        "http://[2001:0db8:85a3:0000:0000:8a2e:0370:7334]",
+        "/abc",
+    ),
+    (
+        "iri-reference",
+        "#\u{192}r\u{e4}gm\u{ea}nt",
+        "#\u{192}r\u{e4}g\\m\u{ea}nt",
+    ),
+    (
+        "uuid",
+        "2eb8aa08-aa98-11ea-b4aa-73b441d16380",
+        "2eb8aa08aa9811eab4aa73b441d16380",
+    ),
+    (
+        "uri-template",
+        "http://example.com/dictionary/{term:1}/{term}",
+        "{var:0}",
+    ),
+    ("json-pointer", "/foo/bar~0/baz~1/%a", "/foo/bar~"),
+    ("relative-json-pointer", "0/foo/bar", "-1/foo/bar"),
+    ("regex", "[a-z]+", "^(abc]"),
+];
+
+/// A body of members that each may be left out: one under the name of
+/// each format, held to it, one of a format no schema asserts, and a
+/// whole number whose format says its width.
+#[derive(Deserialize)]
+struct Formed(BTreeMap<String, serde_json::Value>);
+
+impl Typed for Formed {
+    const NAME: &str = "Formed";
+    const SCHEMA: &str = concat!(
+        r#"{"type":"object","properties":{"#,
+        r#""date-time":{"type":"string","format":"date-time"},"#,
+        r#""date":{"type":"string","format":"date"},"#,
+        r#""time":{"type":"string","format":"time"},"#,
+        r#""duration":{"type":"string","format":"duration"},"#,
+        r#""email":{"type":"string","format":"email"},"#,
+        r#""idn-email":{"type":"string","format":"idn-email"},"#,
+        r#""hostname":{"type":"string","format":"hostname"},"#,
+        r#""idn-hostname":{"type":"string","format":"idn-hostname"},"#,
+        r#""ipv4":{"type":"string","format":"ipv4"},"#,
+        r#""ipv6":{"type":"string","format":"ipv6"},"#,
+        r#""uri":{"type":"string","format":"uri"},"#,
+        r#""uri-reference":{"type":"string","format":"uri-reference"},"#,
+        r#""iri":{"type":"string","format":"iri"},"#,
+        r#""iri-reference":{"type":"string","format":"iri-reference"},"#,
+        r#""uuid":{"type":"string","format":"uuid"},"#,
+        r#""uri-template":{"type":"string","format":"uri-template"},"#,
+        r#""json-pointer":{"type":"string","format":"json-pointer"},"#,
+        r#""relative-json-pointer":{"type":"string","format":"relative-json-pointer"},"#,
+        r#""regex":{"type":"string","format":"regex"},"#,
+        r#""phone":{"type":"string","format":"phone"},"#,
+        r#""count":{"type":"integer","format":"int32"},"#,
+        r#""either":{"format":"date"}"#,
+        r#"}}"#,
+    );
+}
+
+async fn formed(Valid(read): Valid<Formed>) -> String {
+    read.0.len().to_string()
+}
+
+/// A body of the one member `name` that holds the text `value`.
+fn member(name: &str, value: &str) -> String {
+    New::Object(vec![(name, New::String(value))]).compact()
+}
+
+#[test]
+fn a_text_is_held_to_the_format_its_schema_names() {
+    let app = App::new(()).post("/notes", formed).unwrap();
+    let names: Vec<&str> = FORMS.iter().map(|(name, _, _)| *name).collect();
+    assert_eq!(names, lunarlight_schema::FORMATS);
+    for (format, good, bad) in FORMS {
+        assert_eq!(
+            posted(&app, &member(format, good)),
+            (200, "1".to_owned()),
+            "{format}"
+        );
+        let (status, text) = posted(&app, &member(format, bad));
+        assert_eq!(status, 422, "{format}");
+        let places = format!(
+            r#""errors":[{{"pointer":"/{format}","reason":"format"}}],"errors_cut":false}}"#
+        );
+        assert_eq!(text, format!("{}{places}", blank("1 place")), "{format}");
+    }
+}
+
+#[test]
+fn a_member_with_a_format_that_is_left_out_holds() {
+    let app = App::new(()).post("/notes", formed).unwrap();
+    assert_eq!(posted(&app, "{}"), (200, "0".to_owned()));
+}
+
+#[test]
+fn a_format_of_another_name_holds_nothing() {
+    let app = App::new(()).post("/notes", formed).unwrap();
+    assert_eq!(
+        posted(&app, &member("phone", "no number at all")),
+        (200, "1".to_owned())
+    );
+    // The width of a whole number is a word about it, and a value that is
+    // no text is held to no format.
+    assert_eq!(
+        posted(&app, r#"{"count":99999999999,"either":20210229}"#),
+        (200, "2".to_owned())
+    );
+    // The same member as a text is held to its format.
+    assert_eq!(posted(&app, &member("either", "2021-02-29")).0, 422);
+    assert_eq!(posted(&app, &member("either", "2021-02-28")).0, 200);
+}
+
+#[test]
+fn each_text_off_its_format_is_a_place_and_none_is_said_back() {
+    let app = App::new(()).post("/notes", formed).unwrap();
+    let body = New::Object(vec![
+        ("uuid", New::String("a-secret-that-is-no-uuid")),
+        ("date", New::String("1963-06-19")),
+        ("email", New::String("another secret")),
+    ])
+    .compact();
+    let (status, text) = posted(&app, &body);
+    assert_eq!(status, 422);
+    // The places are in the order the schema names its properties, which
+    // is not the order the body wrote its members in.
+    let places = concat!(
+        r#""errors":[{"pointer":"/email","reason":"format"},"#,
+        r#"{"pointer":"/uuid","reason":"format"}],"errors_cut":false}"#,
+    );
+    assert_eq!(text, format!("{}{places}", blank("2 places")));
+    assert!(!text.contains("secret"));
+}
+
+#[test]
+fn a_text_off_an_earlier_keyword_is_named_by_it_and_not_by_its_format() {
+    async fn short(Valid(_): Valid<Short>) -> &'static str {
+        "read"
+    }
+    let app = App::new(()).post("/notes", short).unwrap();
+    assert_eq!(posted(&app, r#"{"at":"1963-06-19"}"#).0, 200);
+    let (_, text) = posted(&app, r#"{"at":"1963-06-19 "}"#);
+    assert!(
+        text.ends_with(r#""errors":[{"pointer":"/at","reason":"maxLength"}],"errors_cut":false}"#),
+        "{text}"
+    );
+    let (_, text) = posted(&app, r#"{"at":"1963-06-1"}"#);
+    assert!(
+        text.ends_with(r#""errors":[{"pointer":"/at","reason":"format"}],"errors_cut":false}"#),
+        "{text}"
+    );
+}
+
+/// A date of ten characters at most.
+#[derive(Deserialize)]
+struct Short {}
+
+impl Typed for Short {
+    const NAME: &str = "Short";
+    const SCHEMA: &str = r#"{"type": "object", "properties": {"at": {"type": "string", "format": "date", "maxLength": 10}}}"#;
+}
+
+#[test]
+fn a_schema_is_read_asserting_its_formats() {
+    assert!(read::<Formed>().is_some_and(|schema| schema.asserts_formats()));
+    assert!(read::<NewNote>().is_some_and(|schema| schema.asserts_formats()));
+}

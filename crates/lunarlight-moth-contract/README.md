@@ -74,7 +74,8 @@ caller gives it, sends it, and never prints it.
 
 - `Valid` reads a request's body as `Typed` says it is: a body that
   is off its type's schema is answered `422` with one problem that
-  names every place it is off, before the handler has it.
+  names every place it is off, before the handler has it. A `format`
+  the schema names is held as every other keyword is.
 
 With the `problem` feature, on by default as it is in every crate of
 Moth, an `Error` and a `Breaking` each explain themselves as a

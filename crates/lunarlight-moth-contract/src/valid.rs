@@ -78,6 +78,13 @@ pub const UNTYPED: &str = "untyped_body";
 ///   [`MOST_PLACES_BYTES`] at most, so a body written to be off everywhere
 ///   costs no more than those.
 ///
+/// A `format` is held as every other keyword is: a string that is not of
+/// the format its schema names is a place of the reason `format`, for
+/// each of `lunarlight-schema`'s `FORMATS`, an `email` or a `uuid` among
+/// them. A format of any other name holds nothing, as the `int32` that
+/// says how wide a whole number is. A place says where and by which
+/// keyword, and never what the value was.
+///
 /// The refusal is a [`FeatureRefusal`] of the kind [`INVALID`], made of an
 /// [`Invalid`], and passes through the application's pipeline as any
 /// other: an application that names a code for it answers its own problem
@@ -282,6 +289,10 @@ fn schema<T: Typed + 'static>() -> Option<Arc<Schema>> {
 /// `T`'s schema read, with each type it uses under its name in `$defs`,
 /// as the contract holds them: none where two of them have one name, or
 /// the document is no schema.
+///
+/// It asserts its formats. A schema reads `format` as a word about a
+/// value until it is asked to hold it, and a body that says it is an
+/// address and is none is one the handler was promised it would not see.
 fn read<T: Typed + ?Sized>() -> Option<Schema> {
     let mut types = Types::default();
     types.add::<T>();
@@ -299,7 +310,7 @@ fn read<T: Typed + ?Sized>() -> Option<Schema> {
         ("$defs", New::Object(members.collect())),
     ])
     .compact();
-    Schema::read(&text).ok()
+    Schema::read(&text).ok().map(Schema::asserting_formats)
 }
 
 /// The refusal of a body that is off at `every`'s places: each of them in
