@@ -39,6 +39,10 @@
 //!   take, so the path written is one the glob matches.
 //! - [`stays_below`] says whether a path read from a directory stays in it:
 //!   relative, parted by `/`, and climbing through no `..`.
+//! - [`kept_below`] answers the segments such a path keeps, its empty and
+//!   `.` segments passed over, and holds what is kept to the same rule:
+//!   `./C:x` is `C:x` without its `.`, a place on a drive, and is refused.
+//!   What it answers, joined by `/`, it answers as itself.
 //!
 //! # What a glob holds
 //!
@@ -108,5 +112,5 @@ mod tables;
 pub use error::Error;
 pub use glob::{
     Candidate, Capture, Captures, Glob, Limits, MOST_BYTES, MOST_PRODUCT, MOST_SLOT, Options,
-    Wildcard, stays_below,
+    Wildcard, kept_below, stays_below,
 };

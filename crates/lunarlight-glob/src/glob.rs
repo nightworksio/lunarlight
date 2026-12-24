@@ -863,15 +863,15 @@ impl FromStr for Glob {
 /// rather than worked out, since what `a` is, a link among them, is the
 /// file system's to say. A `\` anywhere is refused, as one file system reads
 /// it as a separator and another as a character of a name. Empty and `.`
-/// segments stay where they are, and are let through.
+/// segments stay where they are, and are let through: [`kept_below`] is
+/// for a caller that passes them over.
 ///
 /// # Errors
 ///
 /// The first of [`Error::Absolute`], [`Error::Backslash`] and
 /// [`Error::Parent`] that `path` breaks, in that order.
 pub fn stays_below(path: &str) -> Result<(), Error> {
-    let drive = matches!(path.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
-    if drive || path.starts_with([SLASH, '\\']) {
+    if drive(path) || path.starts_with([SLASH, '\\']) {
         return Err(Error::Absolute);
     }
     if path.contains('\\') {
@@ -883,12 +883,20 @@ pub fn stays_below(path: &str) -> Result<(), Error> {
     Ok(())
 }
 
+/// Whether `text` starts with a drive, such as `C:`: a letter of ASCII and
+/// a `:`, which Windows reads as a place on that drive whatever follows.
+fn drive(text: &str) -> bool {
+    matches!(text.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic())
+}
+
 mod captures;
 mod class;
 mod fill;
+mod kept;
 mod overlap;
 
 pub use captures::{Candidate, Capture, Captures, Wildcard};
+pub use kept::kept_below;
 #[cfg(test)]
 mod reference;
 #[cfg(test)]
