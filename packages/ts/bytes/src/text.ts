@@ -140,6 +140,26 @@ export function isWhite(character: string): boolean {
     return WHITE.has(character);
 }
 
+/** What opens the escape of a code point in a pattern, before its hexadecimal digits. */
+const ESCAPE = String.raw`\u{`;
+
+/**
+ * The characters a table of Unicode's holds, as the ranges of a character class in a pattern with
+ * the `u` flag: the run `300-36f` is `\u{300}-\u{36f}`, and `9bc` alone `\u{9bc}`.
+ *
+ * A table is a copy of a file of the Rust crate `lunarlight-unicode`, whose second line holds a
+ * set: its name, then its runs. An engine's own `\p{…}` answers by the Unicode it was built with,
+ * which is another in another runtime, and a class made of the table answers as the crate does in
+ * each of them.
+ */
+export function classOf(table: string): string {
+    const line = String(table.split('\n')[1]);
+    const runs = line.slice(line.indexOf(' ') + 1);
+    const next = `}${ESCAPE}`;
+    const through = `}-${ESCAPE}`;
+    return `${ESCAPE}${runs.replaceAll(' ', next).replaceAll('-', through)}}`;
+}
+
 /**
  * Whether `code`, a byte of UTF-8 or a code unit of UTF-16, is an ASCII digit, as Rust's
  * `u8::is_ascii_digit` says: none past the text is one.

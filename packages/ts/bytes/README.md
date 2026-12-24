@@ -38,6 +38,10 @@ the Rust crates do:
   and `isControl` whether a code point is a control character, Unicode's
   `Cc`, as Rust's `char::is_control` says; `holdsControl` whether a text
   holds one.
+- `classOf`: the characters a table of Unicode's holds, a copy of a file
+  of the crate `lunarlight-unicode`, as the ranges of a character class.
+  A pattern made of it answers as the crate does in every runtime, where
+  `\p{…}` answers by the Unicode of the engine.
 - `trimmed` and `trimmedEnd`: a text without the run at both ends, or at its
   end, of the characters named, each read a character at a time, where a
   pattern anchored at the end would read a long run again from each of its

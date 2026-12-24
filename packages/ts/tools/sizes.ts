@@ -35,8 +35,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // from bytes under either choice of line ends. Raised for the one grammar of a host's name,
     // which http, crypto, webauthn and mail share, and for what each of its faults says, which
     // http and secret share, and for Punycode, near 900 of it, which schema and secret share, and
-    // for the line end a text is written with.
-    bytes: 8_400,
+    // for the line end a text is written with. Raised near 100 for the character class a table of
+    // Unicode's is made into.
+    bytes: 8_500,
     // A date as the days from 1970 and back, by Howard Hinnant's algorithms, whether a year is a
     // leap year, and the days of a month.
     calendar: 500,
