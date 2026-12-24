@@ -25,7 +25,8 @@
     "store-postgres": "store",
     "store-postgres-dialect": "store",
     "store-spin": "store",
-    "store-sqlite": "store"
+    "store-sqlite": "store",
+    "store-sqlite-dialect": "store"
   },
   "COMPONENTS": {
     "activitypub": "Edges",

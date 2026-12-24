@@ -244,6 +244,9 @@ const STORE_JS: &str = "lunarlight-store-js";
 /// The glue that the store backends over Postgres share.
 const STORE_POSTGRES_DIALECT: &str = "lunarlight-store-postgres-dialect";
 
+/// The glue that the store backends over SQLite share.
+const STORE_SQLITE_DIALECT: &str = "lunarlight-store-sqlite-dialect";
+
 /// The crate of fakes and conformance suites. It is only ever a
 /// dev-dependency, and as one it may be named from any layer: a fake of a
 /// port is how the crate that declares the port tests itself.

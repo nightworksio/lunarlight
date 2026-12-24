@@ -1776,6 +1776,7 @@ dependencies = [
  "lunarlight-store-postgres-dialect",
  "lunarlight-store-spin",
  "lunarlight-store-sqlite",
+ "lunarlight-store-sqlite-dialect",
  "lunarlight-token",
  "lunarlight-trace",
  "lunarlight-units",
@@ -3434,6 +3435,13 @@ dependencies = [
  "rusqlite",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "lunarlight-store-sqlite-dialect"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-store",
 ]
 
 [[package]]

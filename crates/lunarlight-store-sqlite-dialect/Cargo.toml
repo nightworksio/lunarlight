@@ -1,0 +1,16 @@
+[package]
+name = "lunarlight-store-sqlite-dialect"
+description = "What the store backends over SQLite share: which result codes may work later, error wording, statement checks and row counts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+lunarlight-store.workspace = true
+
+[lints]
+workspace = true
