@@ -1,7 +1,8 @@
 # lunarlight-named
 
 Layer 0, base: a closed set of values, each written as one name and
-found again by it, and the known name a misspelt one most likely meant.
+found again by it, the known name a misspelt one most likely meant, and
+a name split into its words and written in a case.
 
 A format, a language, a casing, a forge: a component lists the values
 it knows as an enum, writes each as one name, the same in every language
@@ -64,6 +65,20 @@ let known = ["newCode", "trees", "uncovered"];
 assert_eq!(nearest("newcode", known, Budget::STANDARD), Some("newCode"));
 assert_eq!(nearest("tress", known, Budget::STANDARD), Some("trees"));
 assert_eq!(nearest("workers", known, Budget::STANDARD), None);
+```
+
+A name is written in the case of whoever reads it: `user_id` in one
+language is `userId` in the next, and a text is told from a name by its
+being several words joined. `words` finds the words of a name however
+it is written, and a `Casing` joins them again, so every component
+that writes a name or asks whether a text is one splits it the same way.
+
+```rust
+use lunarlight_named::{Casing, words};
+
+assert_eq!(words("XMLHttpRequest"), ["XML", "Http", "Request"]);
+assert_eq!(Casing::Snake.of("HTTPServer"), "http_server");
+assert_eq!(Casing::Pascal.of("user_id"), "UserId");
 ```
 
 The answers are in `vectors/named/`, for every implementation that

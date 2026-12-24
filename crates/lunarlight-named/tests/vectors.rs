@@ -1,8 +1,9 @@
 //! The shared vectors of `vectors/named/`, run through this crate.
 //!
 //! They hold how far apart two names are, how many edits a budget allows
-//! a name, and which known name a misspelt one most likely meant. Every
-//! count is of characters, Unicode scalar values, and never of bytes.
+//! a name, which known name a misspelt one most likely meant, the words of
+//! a name and the name in each casing. Every count is of characters,
+//! Unicode scalar values, and never of bytes.
 //!
 //! # The shapes
 //!
@@ -29,13 +30,18 @@
 //!   letters are compared without their case, and no other letter is;
 //!   of names equally near, one that `name` is the start of wins, compared
 //!   without ASCII's case, and then the first in `known`.
+//! - `words/…`: `input` is `{ "text" }`, and `expect` is
+//!   `{ "ok": { "words": [...] } }`, the words as the text writes them.
+//! - `casing/…`: `input` is `{ "text" }`, and `expect` is
+//!   `{ "ok": { "camel", "kebab", "pascal", "screaming_snake", "snake" } }`,
+//!   the text in each casing.
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_named::{Budget, edits, nearest, within};
+    use lunarlight_named::{Budget, Casing, edits, nearest, within, words};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
-    use serde_json::{Value as Json, json};
+    use serde_json::{Map, Value as Json, json};
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -74,6 +80,12 @@ mod runner {
         budget: Option<Allowance>,
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Written {
+        text: String,
+    }
+
     fn budget(given: Option<Allowance>) -> Budget {
         given.map_or(Budget::STANDARD, |given| {
             Budget::new(given.fewest, given.letters_per_edit)
@@ -103,12 +115,28 @@ mod runner {
         json!({ "ok": { "nearest": nearest(&input.name, known, budget(input.budget)) } })
     }
 
+    fn split(input: Json) -> Json {
+        let input: Written = serde_json::from_value(input).unwrap();
+        json!({ "ok": { "words": words(&input.text) } })
+    }
+
+    fn cased(input: Json) -> Json {
+        let input: Written = serde_json::from_value(input).unwrap();
+        let answer: Map<String, Json> = Casing::ALL
+            .into_iter()
+            .map(|casing| (casing.name().to_owned(), json!(casing.of(&input.text))))
+            .collect();
+        json!({ "ok": answer })
+    }
+
     fn answer_case(case: &str, input: Json) -> Json {
         match case.split('/').next() {
             Some("edits") => apart(input),
             Some("within") => bounded(input),
             Some("budget") => allowed(input),
             Some("nearest") => meant(input),
+            Some("words") => split(input),
+            Some("casing") => cased(input),
             _ => panic!("{case}: no such kind of case"),
         }
     }
