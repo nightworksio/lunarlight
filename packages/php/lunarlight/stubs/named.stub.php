@@ -117,4 +117,51 @@ namespace Lunarlight\Named {
         ): ?int {
         }
     }
+
+    /**
+     * How the words of a name are joined, by the name every language gives the casing. Each joins
+     * the words {@see Casing::words()} finds, so a name in any case is written in any other the same
+     * way in every language. Upper and lower case are those of ASCII, which is all a word holds.
+     */
+    enum Casing: string
+    {
+        /** `user_id`: lower case, joined by `_`. */
+        case Snake = 'snake';
+
+        /** `USER_ID`: upper case, joined by `_`. */
+        case ScreamingSnake = 'screaming_snake';
+
+        /** `user-id`: lower case, joined by `-`, for files, packages and addresses rather than names. */
+        case Kebab = 'kebab';
+
+        /** `userId`: the first word in lower case, each after it with its first letter in upper case. */
+        case Camel = 'camel';
+
+        /**
+         * `UserId`: each word with its first letter in upper case and the rest in lower case, an
+         * acronym among them (`HttpServer`).
+         */
+        case Pascal = 'pascal';
+
+        /**
+         * `text` in this casing: its words, joined. In camel and Pascal case a word that starts with a
+         * digit runs into the one before it, and `_` stands between a word that ends in a digit and
+         * one that starts with one, so that `v1.2` is `v1_2`.
+         */
+        public function of(#[SensitiveParameter] string $text): string
+        {
+        }
+
+        /**
+         * The words of `text`, each as it is written there: runs of ASCII letters and digits, split
+         * where an upper-case letter follows a lower-case one (`userId`) or starts a word after an
+         * acronym (`HTTPServer`), a digit carrying on its word (`HTTP2`, `2fa`). Every other
+         * character parts two words and belongs to neither, beyond ASCII among them.
+         *
+         * @return list<string>
+         */
+        public static function words(#[SensitiveParameter] string $text): array
+        {
+        }
+    }
 }

@@ -8,7 +8,6 @@ use ArgumentCountError;
 use Closure;
 use Error;
 use LogicException;
-use Lunarlight\Codegen\Casing;
 use Lunarlight\Codegen\Collided;
 use Lunarlight\Codegen\Collision;
 use Lunarlight\Codegen\File;
@@ -23,6 +22,7 @@ use Lunarlight\Codegen\Style;
 use Lunarlight\Codegen\Unnamed;
 use Lunarlight\Codegen\Unread;
 use Lunarlight\Codegen\Writer;
+use Lunarlight\Named\Casing;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
 use Lunarlight\Tests\Support\Tables;
@@ -73,7 +73,7 @@ final class CodegenClassesTest extends TestCase
             static fn(Language $language): string => $language->value,
             Language::cases(),
         )));
-        self::assertSame($tables['CASINGS'], self::sorted(array_map(
+        self::assertSame(Tables::of('named')['CASINGS'] ?? null, self::sorted(array_map(
             static fn(Casing $casing): string => $casing->value,
             Casing::cases(),
         )));
