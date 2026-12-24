@@ -423,9 +423,9 @@ pub(super) const ROWS: &[Component] = &[
             },
         )
     },
-    // What the backends over one database share, under a name of its own
-    // so that a backend names it and not the port crate. Each reaches
-    // nothing the workspace bans.
+    // What the backends over one database share, out of the port crate so
+    // that the ports hold nothing of one database and a store that keeps
+    // neither builds neither. Each reaches nothing the workspace bans.
     Row::new(
         STORE_POSTGRES_DIALECT,
         Layer::Edges,
