@@ -38,6 +38,7 @@ final class GlobVectorsTest extends VectorsTestCase
                 'captures', 'word' => self::captures($input),
                 'fill' => self::fill($input),
                 'below' => self::below($input->text('path')),
+                'kept' => self::kept($input->text('path')),
                 default => throw new RuntimeException("no kind of case {$kind}"),
             }];
         } catch (GlobError $refused) {
@@ -225,5 +226,18 @@ final class GlobVectorsTest extends VectorsTestCase
         Glob::staysBelow($path);
 
         return null;
+    }
+
+    /**
+     * The segments the path keeps, which joined are kept as themselves.
+     *
+     * @return list<string>
+     */
+    private static function kept(string $path): array
+    {
+        $kept = Glob::keptBelow($path);
+        self::assertSame($kept, Glob::keptBelow(implode('/', $kept)), $path);
+
+        return $kept;
     }
 }

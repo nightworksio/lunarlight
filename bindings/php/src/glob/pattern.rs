@@ -164,6 +164,24 @@ impl Glob {
         lunarlight_glob::stays_below(path).map_err(GlobError::thrown)
     }
 
+    /// The segments `path` keeps, where it stays in the directory it is
+    /// read from: the path parted by `/`, its empty and `.` segments passed
+    /// over. What is kept is held to the same rule as what was written, so
+    /// `./C:x`, a place on a drive without its `.`, is refused; and what
+    /// is answered, joined by `/`, is answered as itself. A path that
+    /// names the directory itself, or is empty, keeps none.
+    ///
+    /// # Errors
+    ///
+    /// A `GlobError` of `Reason::Absolute`, `Reason::Backslash` or
+    /// `Reason::Parent` where it leaves as it is written, and of
+    /// `Reason::Absolute` where what it keeps starts with a drive.
+    pub fn kept_below(path: &str) -> Result<Vec<String>, PhpException> {
+        lunarlight_glob::kept_below(path)
+            .map(|kept| kept.into_iter().map(str::to_owned).collect())
+            .map_err(GlobError::thrown)
+    }
+
     /// The glob as it is written.
     pub fn __to_string(&self) -> String {
         self.0.as_str().to_owned()
