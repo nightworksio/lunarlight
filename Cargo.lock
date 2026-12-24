@@ -3311,6 +3311,7 @@ dependencies = [
  "js-sys",
  "lunarlight-store",
  "lunarlight-store-js",
+ "lunarlight-store-sqlite-dialect",
  "lunarlight-testkit",
  "send_wrapper",
  "wasm-bindgen",

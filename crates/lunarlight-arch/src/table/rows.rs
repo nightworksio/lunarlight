@@ -440,9 +440,10 @@ pub(super) const ROWS: &[Component] = &[
             of: "lunarlight-store",
         },
     ),
-    // The three backends behind a JavaScript binding are written with it.
+    // The three backends behind a JavaScript binding are written with it,
+    // and D1, a SQLite, reads its counts as every backend over SQLite does.
     Component {
-        siblings: &[STORE_JS],
+        siblings: &[STORE_JS, STORE_SQLITE_DIALECT],
         ..adapter("lunarlight-store-d1", Layer::Edges, "lunarlight-store")
     },
     Component {

@@ -1,6 +1,7 @@
 //! A transaction as the batch D1 runs, and its results as answers.
 
-use lunarlight_store::{Answer, Answers, Statement, StoreError, Value, sqlite};
+use lunarlight_store::{Answer, Answers, Statement, StoreError, Value};
+use lunarlight_store_sqlite_dialect as sqlite;
 
 /// What D1 says of one statement of a batch.
 pub(crate) struct Ran {
