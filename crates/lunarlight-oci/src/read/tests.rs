@@ -977,20 +977,4 @@ fn a_blob_that_is_not_as_asked_or_has_no_length_is_refused() {
     assert_eq!(error.origin(), Some("https://elsewhere.example"));
 }
 
-#[test]
-fn json_is_read_with_each_key_once_and_within_its_depth() {
-    type Map = std::collections::BTreeMap<String, String>;
-    let read: Map = json(br#"{"a":"1","b":"2"}"#).unwrap();
-    assert_eq!(read.len(), 2);
-    for body in [
-        br#"{"a":"1","a":"2"}"#.as_slice(),
-        b"{\"a\":\"\xff\"}",
-        b"not json",
-    ] {
-        let refused = json::<Map>(body).unwrap_err();
-        assert_eq!(refused.reason(), Kind::Malformed);
-    }
-    let deep = format!("{}{}", "[".repeat(129), "]".repeat(129));
-    let refused = json::<Vec<serde_json::Value>>(deep.as_bytes()).unwrap_err();
-    assert_eq!(refused.reason(), Kind::Malformed);
-}
+mod json_body;

@@ -6,6 +6,7 @@ use std::fmt;
 use jiff::Timestamp;
 use lunarlight_http::base::{has_login, origin_of};
 use lunarlight_http::{Flow, Method, Request, Response, Step, TooLong, status};
+use lunarlight_json::strict::{self, Mark};
 use lunarlight_secret::SecretText;
 use lunarlight_version::Tag;
 use serde::Deserialize;
@@ -222,22 +223,21 @@ pub(crate) fn read_body(response: &Response) -> Result<&[u8], Error> {
 /// last, and an annotation is what tells a referrer from an image, so a
 /// manifest that names one twice says two things to two readers of one
 /// digest. The bounded reader takes it first, so that no depth makes the
-/// value's reader recurse past [`MOST_DEPTH`]. Its length is what the
-/// request bounded.
+/// value's reader recurse past [`MOST_DEPTH`]: the two steps of `json`'s
+/// reader of a stranger's text. Its length is what the request bounded.
 ///
 /// # Errors
 ///
 /// [`Kind::Malformed`] where it is not UTF-8, not JSON, deeper than is
-/// read, names a key twice, or is not a `T`.
+/// read, starts with a byte order mark, names a key twice, or is not a
+/// `T`.
 pub(crate) fn json<T: DeserializeOwned>(body: &[u8]) -> Result<T, Error> {
     let malformed = || Error::new(Kind::Malformed);
     let text = std::str::from_utf8(body).map_err(|_| malformed())?;
     let limits = lunarlight_json::Limits::default()
         .bytes(body.len())
         .depth(MOST_DEPTH);
-    lunarlight_json::parse_unique(text, &lunarlight_json::Options::new().limits(limits))
-        .map_err(|_| malformed())?;
-    lunarlight_json::strict::from_slice(body).map_err(|_| malformed())
+    strict::unique(text, limits, Mark::Refused).map_err(|_| malformed())
 }
 
 /// A manifest, as a registry answered it: its digest, computed over its
