@@ -83,6 +83,11 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     module
 }
 
+/// What the engine counts as a module or a request that started, and a
+/// module that did not, as its own headers spell them.
+pub(crate) const SUCCESS: i32 = ext_php_rs::ffi::ZEND_RESULT_CODE_SUCCESS;
+pub(crate) const FAILURE: i32 = ext_php_rs::ffi::ZEND_RESULT_CODE_FAILURE;
+
 /// What the extension does when PHP starts it: sets the hooks that tell a
 /// panic as a fault, registers the exception classes of its own, the
 /// interfaces an application implements and the enums whose cases have
@@ -92,7 +97,7 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
 /// start; nor does it where starting it panicked, which no step does on
 /// purpose.
 extern "C" fn startup(kind: i32, module_number: i32) -> i32 {
-    crate::fault::unwound(|| started(kind, module_number)).unwrap_or(crate::version::FAILURE)
+    crate::fault::unwound(|| started(kind, module_number)).unwrap_or(FAILURE)
 }
 
 /// What PHP is told of starting the extension, as `startup` says.
@@ -152,9 +157,7 @@ fn started(kind: i32, module_number: i32) -> i32 {
         crate::cases::plain::<crate::yaml::Reason>,
     ];
     let started = steps.iter().try_for_each(|step| step());
-    started.map_or(crate::version::FAILURE, |()| {
-        crate::version::startup(kind, module_number)
-    })
+    started.map_or(FAILURE, |()| crate::version::startup(kind, module_number))
 }
 
 #[cfg(feature = "trace")]
