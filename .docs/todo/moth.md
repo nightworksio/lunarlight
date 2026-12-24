@@ -105,7 +105,7 @@ P9.96 and P9.100. Before P10.18: P9.97.
       and insert a test's rows from a seeded source; and a guide from
       an ORM's habits to SQL. The owner's choice (2026-12-22): hand
       SQL stays, with no query builder and no models. The derive is a
-      crate of its own, later.
+      crate of its own (P10.35).
 - [ ] **P10.31 Sign-in by a password.** (M) `moth-auth`: `Passwords`
       over the application's own accounts: an account asked for, signed
       in to with each guess counted against its address, a password
@@ -161,6 +161,14 @@ P9.96 and P9.100. Before P10.18: P9.97.
       members, a `422`'s `errors`, a redirect's place and a file; and a
       request made as an `Actor`, which `moth-auth` gives as a session
       behind its `testing` feature.
+- [ ] **P10.35 Derives.** (M) `moth-derive`, one optional crate that no
+      crate of Moth names: `Named` from a struct's fields, with a column
+      of another name and an optional one, and `Typed` with the keywords
+      a schema of plain fields holds by hand. Each writes the `impl`
+      written by hand against public API, which stays the documented
+      form, and refuses what it cannot write at the place that is off.
+      The owner's choice: one crate for both, and no core crate depends
+      on it.
 
 ## A first project
 
