@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-named"
-description = "A closed set of values, each written as one name and found again by it, and the known name a misspelt one most likely meant"
+description = "A closed set of values, each written as one name and found again by it, the known name a misspelt one most likely meant, and a name split into its words and written in a case"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,7 +10,8 @@ authors.workspace = true
 publish.workspace = true
 
 [dev-dependencies]
-# The vectors answered, and the tables the twins read written.
+# The vectors answered, the tables the twins read written, and numbers that
+# are the same in every run, which a test draws names from.
 lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
