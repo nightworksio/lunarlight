@@ -123,4 +123,4 @@ async fn whoami(bearer: Bearer) -> String {
 
 The components underneath are on [tokens, passkeys and push](../components/crypto.md)
 and [services](../components/services.md#oauth). The specification is
-[moth.md](../spec/moth.md#auth).
+[moth-auth.md](../spec/moth-auth.md).
