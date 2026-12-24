@@ -81,6 +81,8 @@ lunarlight-statement = { path = "../crates/lunarlight-statement" }
 # cryptography, which a push is written through.
 lunarlight-testkit = { path = "../crates/lunarlight-testkit", default-features = false, features = ["clock", "crypto", "rand"] }
 lunarlight-token = { path = "../crates/lunarlight-token" }
+# Where the grapheme clusters of any text end.
+lunarlight-unicode = { path = "../crates/lunarlight-unicode" }
 lunarlight-units = { path = "../crates/lunarlight-units" }
 # How a browser reads a URL and its host, which the outward target holds
 # egress to and the host target holds a host name to.
@@ -724,6 +726,17 @@ bench = false
 [[bin]]
 name = "jsonld_read"
 path = "fuzz_targets/jsonld_read.rs"
+test = false
+doc = false
+bench = false
+
+# `unicode::grapheme` over any text: the ends of its clusters rising to its
+# length, each on a boundary of a character and none between a CR and its
+# LF, the clusters together the whole text, and a text cut where a cluster
+# ends read as its two parts are.
+[[bin]]
+name = "unicode_graphemes"
+path = "fuzz_targets/unicode_graphemes.rs"
 test = false
 doc = false
 bench = false

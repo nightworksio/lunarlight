@@ -956,6 +956,7 @@ dependencies = [
  "lunarlight-statement",
  "lunarlight-testkit",
  "lunarlight-token",
+ "lunarlight-unicode",
  "lunarlight-units",
  "lunarlight-url",
  "lunarlight-version",
