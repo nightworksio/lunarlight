@@ -18,10 +18,11 @@ import { execFileSync } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+
+import { Lost, onFreePort } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const { Miniflare } = createRequire(join(process.env.LUNARLIGHT_MINIFLARE, "from.js"))("miniflare");
 
@@ -138,15 +139,6 @@ try {
         .filter((path) => path.endsWith(".js"))
         .map((path) => join("snippets", path))
     : [];
-  // The port the Worker is served at, which the application listens at,
-  // so that a request's Host names where it was sent: one the machine
-  // hands out, taken back before Miniflare listens on it.
-  const port = await new Promise((resolve) => {
-    const server = createServer().listen(0, "127.0.0.1", () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
-  });
   // The Analytics Engine dataset of the tests, which takes the one data point
   // the counter writes and throws at any other, as the runtime throws at a
   // point it does not keep: Miniflare's own takes every point and keeps none.
@@ -159,43 +151,56 @@ try {
     },
   };
 }`;
-  const worker = new Miniflare({
-    host: "127.0.0.1",
-    port,
-    unsafeTriggerHandlers: true,
-    cf: false,
-    // What the Worker writes to its console goes to the standard error, so
-    // that the standard output holds what this script says alone.
-    handleRuntimeStdio(stdout, stderr) {
-      stdout.pipe(process.stderr);
-      stderr.pipe(process.stderr);
-    },
-    handleStructuredLogs({ level, message }) {
-      logged.push({ level, message });
-      process.stderr.write(`${level} ${message}\n`);
-    },
-    workers: [
-      {
-        name: "app",
-        bindings: { PORT: String(port), TOKEN_KEY: tokenKey, SESSION_SECONDS: String(sessionSeconds) },
-        modules: [
-          { type: "ESModule", path: "watch.js", contents: watch },
-          { type: "ESModule", path: "worker.js", contents: readFileSync(join(crate, "worker.js"), "utf8") },
-          { type: "ESModule", path: "app.js", contents: readFileSync(join(out, "app.js"), "utf8") },
-          { type: "CompiledWasm", path: "app_bg.wasm", contents: readFileSync(join(out, "app_bg.wasm")) },
-          ...snippets.map((path) => ({ type: "ESModule", path, contents: readFileSync(join(out, path), "utf8") })),
-        ],
-        d1Databases: ["DB"],
-        wrappedBindings: { METRICS: "metrics" },
-        r2Buckets: ["FILES"],
-        durableObjects: { HELD: { className: "Held", useSQLite: true } },
-        workflows: { FLOWS: { name: "flows", className: "Flow" } },
-        queueProducers: { WORK: { queueName: "work" }, DEAD: { queueName: "dead" } },
-        queueConsumers: { work: { maxBatchTimeout: 1, maxRetries: 5 }, dead: { maxBatchTimeout: 1 } },
-        compatibilityDate: "2026-07-01",
+  // The Worker inside workerd, served on a free port, which the application is
+  // told as the port it listens at, so that a request's Host names where it was
+  // sent. Where workerd does not start, as when the port went to another socket
+  // before it was bound, the Worker is served again on another port.
+  const { port, worker } = await onFreePort(async (port) => {
+    const worker = new Miniflare({
+      host: "127.0.0.1",
+      port,
+      unsafeTriggerHandlers: true,
+      cf: false,
+      // What the Worker writes to its console goes to the standard error, so
+      // that the standard output holds what this script says alone.
+      handleRuntimeStdio(stdout, stderr) {
+        stdout.pipe(process.stderr);
+        stderr.pipe(process.stderr);
       },
-      { name: "metrics", modules: true, script: dataset },
-    ],
+      handleStructuredLogs({ level, message }) {
+        logged.push({ level, message });
+        process.stderr.write(`${level} ${message}\n`);
+      },
+      workers: [
+        {
+          name: "app",
+          bindings: { PORT: String(port), TOKEN_KEY: tokenKey, SESSION_SECONDS: String(sessionSeconds) },
+          modules: [
+            { type: "ESModule", path: "watch.js", contents: watch },
+            { type: "ESModule", path: "worker.js", contents: readFileSync(join(crate, "worker.js"), "utf8") },
+            { type: "ESModule", path: "app.js", contents: readFileSync(join(out, "app.js"), "utf8") },
+            { type: "CompiledWasm", path: "app_bg.wasm", contents: readFileSync(join(out, "app_bg.wasm")) },
+            ...snippets.map((path) => ({ type: "ESModule", path, contents: readFileSync(join(out, path), "utf8") })),
+          ],
+          d1Databases: ["DB"],
+          wrappedBindings: { METRICS: "metrics" },
+          r2Buckets: ["FILES"],
+          durableObjects: { HELD: { className: "Held", useSQLite: true } },
+          workflows: { FLOWS: { name: "flows", className: "Flow" } },
+          queueProducers: { WORK: { queueName: "work" }, DEAD: { queueName: "dead" } },
+          queueConsumers: { work: { maxBatchTimeout: 1, maxRetries: 5 }, dead: { maxBatchTimeout: 1 } },
+          compatibilityDate: "2026-07-01",
+        },
+        { name: "metrics", modules: true, script: dataset },
+      ],
+    });
+    try {
+      await worker.ready;
+    } catch (error) {
+      await worker.dispose().catch(() => {});
+      throw new Lost(String(error));
+    }
+    return { port, worker };
   });
   const ask = (path, init) => worker.dispatchFetch(`http://127.0.0.1:${port}${path}`, init);
   try {

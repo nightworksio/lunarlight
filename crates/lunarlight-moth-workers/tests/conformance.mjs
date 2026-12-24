@@ -8,11 +8,10 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { conform, listening, overHttp, said } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, listening, Lost, onFreePort, overHttp, said } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const { Miniflare } = createRequire(join(process.env.LUNARLIGHT_MINIFLARE, "from.js"))("miniflare");
 
@@ -34,36 +33,40 @@ try {
         .filter((path) => path.endsWith(".js"))
         .map((path) => join("snippets", path))
     : [];
-  // A port that is free, which Miniflare is then told to listen on.
-  const port = await new Promise((found) => {
-    const server = createServer().listen(0, "127.0.0.1", () => {
-      const { port } = server.address();
-      server.close(() => found(port));
+  // The Worker inside workerd, which Miniflare is told to serve on a free port.
+  // Where workerd does not start, as when the port went to another socket before it
+  // was bound, the Worker is served again on another port.
+  const { port, worker } = await onFreePort(async (port) => {
+    const worker = new Miniflare({
+      host: "127.0.0.1",
+      port,
+      modules: [
+        { type: "ESModule", path: "worker.js", contents: readFileSync(join(crate, "worker.js"), "utf8") },
+        { type: "ESModule", path: "app.js", contents: readFileSync(join(out, "app.js"), "utf8") },
+        { type: "CompiledWasm", path: "app_bg.wasm", contents: readFileSync(join(out, "app_bg.wasm")) },
+        ...snippets.map((path) => ({ type: "ESModule", path, contents: readFileSync(join(out, path), "utf8") })),
+      ],
+      d1Databases: ["DB"],
+      compatibilityDate: "2026-07-01",
+      // No request's `cf` is fetched from the network, nor cached in .wrangler/
+      // in the crate, as the suite reads none of it.
+      cf: false,
+      // What the Worker writes to its console goes to the standard error, so that the
+      // standard output holds what this script says alone.
+      handleRuntimeStdio(stdout, stderr) {
+        stdout.pipe(process.stderr);
+        stderr.pipe(process.stderr);
+      },
     });
-  });
-  const worker = new Miniflare({
-    host: "127.0.0.1",
-    port,
-    modules: [
-      { type: "ESModule", path: "worker.js", contents: readFileSync(join(crate, "worker.js"), "utf8") },
-      { type: "ESModule", path: "app.js", contents: readFileSync(join(out, "app.js"), "utf8") },
-      { type: "CompiledWasm", path: "app_bg.wasm", contents: readFileSync(join(out, "app_bg.wasm")) },
-      ...snippets.map((path) => ({ type: "ESModule", path, contents: readFileSync(join(out, path), "utf8") })),
-    ],
-    d1Databases: ["DB"],
-    compatibilityDate: "2026-07-01",
-    // No request's `cf` is fetched from the network, nor cached in .wrangler/
-    // in the crate, as the suite reads none of it.
-    cf: false,
-    // What the Worker writes to its console goes to the standard error, so that the
-    // standard output holds what this script says alone.
-    handleRuntimeStdio(stdout, stderr) {
-      stdout.pipe(process.stderr);
-      stderr.pipe(process.stderr);
-    },
+    try {
+      await worker.ready;
+    } catch (error) {
+      await worker.dispose().catch(() => {});
+      throw new Lost(String(error));
+    }
+    return { port, worker };
   });
   try {
-    await worker.ready;
     const send = overHttp(port);
     await listening(send);
     said(await conform(send));
