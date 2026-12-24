@@ -2,7 +2,7 @@ use super::*;
 
 /// The pairs `copies` finds between one file and another, each written as
 /// its labels joined by `~`.
-fn pairs(one: &str, other: &str) -> Vec<String> {
+pub(super) fn pairs(one: &str, other: &str) -> Vec<String> {
     let mut read = functions("one.rs", one, false);
     read.extend(functions("other.rs", other, false));
     copies(&read)
@@ -81,7 +81,7 @@ fn a_one_liner_under_the_floor_is_passed_over() {
 #[test]
 fn methods_of_two_types_are_compared_and_their_fields_kept() {
     let one = "impl A { fn shown(&self, a: &[&str]) -> String { a.iter().map(|b| format!(\"'{b}'\")).collect::<Vec<_>>().join(\", \") } }";
-    let other = "impl B { fn quoted(&self, x: &[&str]) -> String { x.iter().map(|y| format!(\"'{b}'\")).collect::<Vec<_>>().join(\", \") } }";
+    let other = "impl B { fn quoted(&self, x: &[&str]) -> String { x.iter().map(|y| format!(\"'{y}'\")).collect::<Vec<_>>().join(\", \") } }";
     assert_eq!(pairs(one, other), ["one.rs:A::shown ~ other.rs:B::quoted"]);
     let setter = |field: &str| {
         format!(
@@ -390,8 +390,8 @@ fn a_group_without_delimiters_is_written_as_its_tokens() {
     ));
     let (mut plain, mut grouped) = (Vec::new(), Vec::new());
     let kept = BTreeSet::new();
-    write(&tokens, &mut Names::new(&kept), &mut plain);
-    write(&[invisible], &mut Names::new(&kept), &mut grouped);
+    write(&tokens, None, &mut Names::new(&kept), &mut plain);
+    write(&[invisible], None, &mut Names::new(&kept), &mut grouped);
     assert_eq!(plain, ["$0", "+", "$1"]);
     assert_eq!(grouped, ["", "$0", "+", "$1", ""]);
 }

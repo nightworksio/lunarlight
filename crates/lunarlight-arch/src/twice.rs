@@ -19,6 +19,15 @@
 //! two functions that differ only in a message or a bound are two
 //! functions, and statements are read in their order.
 //!
+//! A format string names a local as the code around it does: `{text}`
+//! in `format!("{text}{piece}")` reads the local `text`. So in the format
+//! string of a macro of [`FORMATS`], each name it captures that the
+//! function binds is written as its place, the name before a `$` that
+//! gives a width or a precision too, and every other character of it is
+//! kept. A string that is no format string is kept whole, whatever braces
+//! it holds, and so is the format string of a macro the list does not
+//! name: two copies that differ in a name captured there stay two bodies.
+//!
 //! A call of a function of the same file, by its name, through `self.` or
 //! `Self::`, or by the path the file names it by below a module or a type
 //! of its own, `service::run`, is written with the mark of the callee's
@@ -70,6 +79,8 @@ use crate::source::{
     Attribute, group, is_cfg_test, is_ident, is_punct, item_end, line, read, shipped, trees,
 };
 use crate::workspace::{Package, ReadError, Workspace, entries};
+pub use captures::FORMATS;
+use captures::{captures, format_string};
 use marks::{Marks, marks, resolved};
 
 /// The fewest tokens of a body, in its normal form, that are compared. On
@@ -486,7 +497,7 @@ pub fn normal(parameters: &[TokenTree], body: &[TokenTree], kept: &BTreeSet<&str
         });
     }
     let mut written = Vec::new();
-    write(body, &mut names, &mut written);
+    write(body, None, &mut names, &mut written);
     written
 }
 
@@ -518,6 +529,18 @@ impl<'a> Names<'a> {
     /// function of the file.
     fn placed(&self, name: &str) -> bool {
         self.places.contains_key(name) || self.bound.contains(name) || !self.kept.contains(name)
+    }
+
+    /// `name` as a format string that captures it is written: the place it
+    /// has where the body before it has one for it, as a local has, which
+    /// is bound before it is read, and itself where it has none, as a
+    /// constant has.
+    fn captured(&mut self, name: &str) -> String {
+        if self.places.contains_key(name) {
+            self.place(name)
+        } else {
+            name.to_owned()
+        }
     }
 }
 
@@ -632,11 +655,17 @@ fn closure(tokens: &[TokenTree], at: usize) -> Option<Vec<Range<usize>>> {
     None
 }
 
-/// Writes one nesting level of a body. A name in a closure's parameter is
-/// read in the tokens up to its pattern's end, so `|name: Type|` binds
-/// `name` as `let name: Type` does, where `Self { name: value }` names a
-/// field.
-fn write(tokens: &[TokenTree], names: &mut Names<'_>, written: &mut Vec<String>) {
+/// Writes one nesting level of a body, whose token at `format`, if any, is
+/// the format string of the macro the level is handed to. A name in a
+/// closure's parameter is read in the tokens up to its pattern's end, so
+/// `|name: Type|` binds `name` as `let name: Type` does, where
+/// `Self { name: value }` names a field.
+fn write(
+    tokens: &[TokenTree],
+    format: Option<usize>,
+    names: &mut Names<'_>,
+    written: &mut Vec<String>,
+) {
     let mut patterns = Vec::new();
     for at in 0..tokens.len() {
         patterns.extend(closure(tokens, at).unwrap_or_default());
@@ -656,9 +685,14 @@ fn write(tokens: &[TokenTree], names: &mut Names<'_>, written: &mut Vec<String>)
                     Delimiter::Bracket => ("[", "]"),
                     Delimiter::None => ("", ""),
                 };
+                let inner = trees(inner.stream());
+                let format = format_string(tokens, at, &inner);
                 written.push(open.to_owned());
-                write(&trees(inner.stream()), names, written);
+                write(&inner, format, names, written);
                 written.push(close.to_owned());
+            }
+            TokenTree::Literal(literal) if format == Some(at) => {
+                written.push(captures(&literal.to_string(), names));
             }
             TokenTree::Ident(ident)
                 if binds(ident, read, at) && names.placed(&ident.to_string()) =>
@@ -945,6 +979,7 @@ fn collect(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> 
     Ok(())
 }
 
+mod captures;
 mod marks;
 
 #[cfg(test)]
