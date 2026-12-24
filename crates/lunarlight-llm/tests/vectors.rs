@@ -5,13 +5,13 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_encoding::decode_base64;
-    use lunarlight_http::{Headers, Response};
     use lunarlight_llm::{
         Api, Ask, ChatFormat, Decision, Error, Image, ImageType, Judgement, Limits, Message,
         Provider, Question, QuestionType, Questions, Schema, Usage,
     };
     use lunarlight_secret::Secret;
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::exchange::headers;
+    use lunarlight_testkit::vectors::{Answered, Vector};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -115,16 +115,6 @@ mod runner {
         #[serde(rename = "type")]
         kind: String,
         base64: String,
-    }
-
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Answered {
-        status: u16,
-        #[serde(default)]
-        headers: Vec<(String, String)>,
-        body: Json,
-        most_bytes: Option<usize>,
     }
 
     /// The ask of an `answer/` case that writes none.
@@ -247,11 +237,7 @@ mod runner {
 
     /// A request as a vector expects it.
     fn sent(request: &lunarlight_http::Request) -> Json {
-        let headers: Vec<String> = request
-            .headers
-            .iter()
-            .map(|(name, value)| format!("{name}: {}", value.expose().as_str()))
-            .collect();
+        let headers = headers(&request.headers);
         let body: Json = serde_json::from_slice(&request.body).unwrap();
         json!({
             "method": request.method.as_str(),
@@ -364,21 +350,6 @@ mod runner {
         Ok(api)
     }
 
-    fn response(answered: Answered) -> Response {
-        let headers = Headers::received(answered.headers);
-        match answered.body {
-            Json::Null => Response {
-                body: None,
-                most: answered
-                    .most_bytes
-                    .expect("a body longer than is read names the most bytes read"),
-                ..Response::new(answered.status, headers, "")
-            },
-            Json::String(text) => Response::new(answered.status, headers, text),
-            body => Response::new(answered.status, headers, body.to_string()),
-        }
-    }
-
     /// Whether the case's provider is a model its host runs.
     fn bound(input: &Input) -> bool {
         matches!(input.provider.as_deref(), Some("workers-ai" | "spin"))
@@ -411,7 +382,7 @@ mod runner {
                 let questions = questions(input.questions.take().unwrap());
                 let decide = api(&input)?.decide(&questions)?;
                 Ok(decided(
-                    &decide.read(&response(input.response.take().unwrap()))?,
+                    &decide.read(&input.response.take().unwrap().response())?,
                 ))
             }
             Some("answer") => {
@@ -435,7 +406,7 @@ mod runner {
                 } else {
                     api(&input)?
                         .call(&ask)?
-                        .read(&response(input.response.take().unwrap()))?
+                        .read(&input.response.take().unwrap().response())?
                 };
                 Ok(json!({
                     "value": answer.value(),
