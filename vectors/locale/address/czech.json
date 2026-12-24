@@ -1,0 +1,360 @@
+{
+  "component": "locale",
+  "case": "address/czech",
+  "input": {
+    "address_marks": [
+      "Děkujeme Vám za Vaši zprávu.",
+      "děkujeme vám",
+      "Vy",
+      "ty knihy",
+      "Mám tě rád, tvůj",
+      "TĚ",
+      "tý",
+      "ti",
+      "vaše",
+      "VAŠE",
+      "s tebou, o tobě, tebe",
+      "Vás, Vámi, Váš, Vaše, Vaší, Vašeho, Vašemu, Vašem, Vaším, Vašich, Vašim, Vašimi",
+      "tvoje, tvoji, tvojí, tvá, tvé, tvou, tví, tvého, tvému, tvém, tvým, tvých, tvými",
+      "tě̌"
+    ],
+    "language": "cs"
+  },
+  "expect": {
+    "ok": {
+      "Děkujeme Vám za Vaši zprávu.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Vám",
+            "ambiguous": false,
+            "start": 10,
+            "end": 14
+          },
+          {
+            "address": "formal",
+            "word": "Vaši",
+            "ambiguous": false,
+            "start": 18,
+            "end": 23
+          }
+        ]
+      },
+      "děkujeme vám": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "vám",
+            "ambiguous": true,
+            "start": 10,
+            "end": 14
+          }
+        ]
+      },
+      "Vy": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Vy",
+            "ambiguous": true,
+            "start": 0,
+            "end": 2
+          }
+        ]
+      },
+      "ty knihy": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "ty",
+            "ambiguous": true,
+            "start": 0,
+            "end": 2
+          }
+        ]
+      },
+      "Mám tě rád, tvůj": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "tě",
+            "ambiguous": false,
+            "start": 5,
+            "end": 8
+          },
+          {
+            "address": "informal",
+            "word": "tvůj",
+            "ambiguous": false,
+            "start": 15,
+            "end": 20
+          }
+        ]
+      },
+      "TĚ": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "tě",
+            "ambiguous": false,
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      "tý": {
+        "addressing": "words",
+        "marks": []
+      },
+      "ti": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "ti",
+            "ambiguous": true,
+            "start": 0,
+            "end": 2
+          }
+        ]
+      },
+      "vaše": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "vaše",
+            "ambiguous": true,
+            "start": 0,
+            "end": 5
+          }
+        ]
+      },
+      "VAŠE": {
+        "addressing": "words",
+        "marks": []
+      },
+      "s tebou, o tobě, tebe": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "tebou",
+            "ambiguous": false,
+            "start": 2,
+            "end": 7
+          },
+          {
+            "address": "informal",
+            "word": "tobě",
+            "ambiguous": false,
+            "start": 11,
+            "end": 16
+          },
+          {
+            "address": "informal",
+            "word": "tebe",
+            "ambiguous": false,
+            "start": 18,
+            "end": 22
+          }
+        ]
+      },
+      "Vás, Vámi, Váš, Vaše, Vaší, Vašeho, Vašemu, Vašem, Vaším, Vašich, Vašim, Vašimi": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Vás",
+            "ambiguous": true,
+            "start": 0,
+            "end": 4
+          },
+          {
+            "address": "formal",
+            "word": "Vámi",
+            "ambiguous": false,
+            "start": 6,
+            "end": 11
+          },
+          {
+            "address": "formal",
+            "word": "Váš",
+            "ambiguous": false,
+            "start": 13,
+            "end": 18
+          },
+          {
+            "address": "formal",
+            "word": "Vaše",
+            "ambiguous": false,
+            "start": 20,
+            "end": 25
+          },
+          {
+            "address": "formal",
+            "word": "Vaší",
+            "ambiguous": false,
+            "start": 27,
+            "end": 33
+          },
+          {
+            "address": "formal",
+            "word": "Vašeho",
+            "ambiguous": false,
+            "start": 35,
+            "end": 42
+          },
+          {
+            "address": "formal",
+            "word": "Vašemu",
+            "ambiguous": false,
+            "start": 44,
+            "end": 51
+          },
+          {
+            "address": "formal",
+            "word": "Vašem",
+            "ambiguous": false,
+            "start": 53,
+            "end": 59
+          },
+          {
+            "address": "formal",
+            "word": "Vaším",
+            "ambiguous": false,
+            "start": 61,
+            "end": 68
+          },
+          {
+            "address": "formal",
+            "word": "Vašich",
+            "ambiguous": false,
+            "start": 70,
+            "end": 77
+          },
+          {
+            "address": "formal",
+            "word": "Vašim",
+            "ambiguous": false,
+            "start": 79,
+            "end": 85
+          },
+          {
+            "address": "formal",
+            "word": "Vašimi",
+            "ambiguous": false,
+            "start": 87,
+            "end": 94
+          }
+        ]
+      },
+      "tvoje, tvoji, tvojí, tvá, tvé, tvou, tví, tvého, tvému, tvém, tvým, tvých, tvými": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "tvoje",
+            "ambiguous": false,
+            "start": 0,
+            "end": 5
+          },
+          {
+            "address": "informal",
+            "word": "tvoji",
+            "ambiguous": false,
+            "start": 7,
+            "end": 12
+          },
+          {
+            "address": "informal",
+            "word": "tvojí",
+            "ambiguous": false,
+            "start": 14,
+            "end": 20
+          },
+          {
+            "address": "informal",
+            "word": "tvá",
+            "ambiguous": false,
+            "start": 22,
+            "end": 26
+          },
+          {
+            "address": "informal",
+            "word": "tvé",
+            "ambiguous": false,
+            "start": 28,
+            "end": 32
+          },
+          {
+            "address": "informal",
+            "word": "tvou",
+            "ambiguous": false,
+            "start": 34,
+            "end": 38
+          },
+          {
+            "address": "informal",
+            "word": "tví",
+            "ambiguous": false,
+            "start": 40,
+            "end": 44
+          },
+          {
+            "address": "informal",
+            "word": "tvého",
+            "ambiguous": false,
+            "start": 46,
+            "end": 52
+          },
+          {
+            "address": "informal",
+            "word": "tvému",
+            "ambiguous": false,
+            "start": 54,
+            "end": 60
+          },
+          {
+            "address": "informal",
+            "word": "tvém",
+            "ambiguous": false,
+            "start": 62,
+            "end": 67
+          },
+          {
+            "address": "informal",
+            "word": "tvým",
+            "ambiguous": false,
+            "start": 69,
+            "end": 74
+          },
+          {
+            "address": "informal",
+            "word": "tvých",
+            "ambiguous": false,
+            "start": 76,
+            "end": 82
+          },
+          {
+            "address": "informal",
+            "word": "tvými",
+            "ambiguous": false,
+            "start": 84,
+            "end": 90
+          }
+        ]
+      },
+      "tě̌": {
+        "addressing": "words",
+        "marks": []
+      }
+    }
+  }
+}

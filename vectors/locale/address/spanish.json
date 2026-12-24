@@ -1,0 +1,344 @@
+{
+  "component": "locale",
+  "case": "address/spanish",
+  "input": {
+    "address_marks": [
+      "¿Tiene usted su cuenta?",
+      "¿Tienes tu cuenta? Tú decides.",
+      "tú",
+      "tú",
+      "TÚ",
+      "té",
+      "té",
+      "te",
+      "Ustedes y vosotros",
+      "Ud. y Uds.",
+      "Vd., Vds.",
+      "sus cosas y las tuyas, contigo",
+      "os damos vuestro",
+      "vos",
+      "USTED",
+      "tutor",
+      "para ti",
+      "tí",
+      "el suyo, la suya, los suyos, las suyas",
+      "vosotras, vuestra, vuestros, vuestras, tuyo, tuyos, tus"
+    ],
+    "language": "es"
+  },
+  "expect": {
+    "ok": {
+      "¿Tiene usted su cuenta?": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "usted",
+            "ambiguous": false,
+            "start": 8,
+            "end": 13
+          },
+          {
+            "address": "formal",
+            "word": "su",
+            "ambiguous": true,
+            "start": 14,
+            "end": 16
+          }
+        ]
+      },
+      "¿Tienes tu cuenta? Tú decides.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "tu",
+            "ambiguous": false,
+            "start": 9,
+            "end": 11
+          },
+          {
+            "address": "informal",
+            "word": "tú",
+            "ambiguous": false,
+            "start": 20,
+            "end": 23
+          }
+        ]
+      },
+      "tú": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "tú",
+            "ambiguous": false,
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      "tú": {
+        "addressing": "words",
+        "marks": []
+      },
+      "TÚ": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "tú",
+            "ambiguous": false,
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      "té": {
+        "addressing": "words",
+        "marks": []
+      },
+      "té": {
+        "addressing": "words",
+        "marks": []
+      },
+      "te": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "te",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          }
+        ]
+      },
+      "Ustedes y vosotros": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "ustedes",
+            "ambiguous": true,
+            "start": 0,
+            "end": 7
+          },
+          {
+            "address": "informal",
+            "word": "vosotros",
+            "ambiguous": false,
+            "start": 10,
+            "end": 18
+          }
+        ]
+      },
+      "Ud. y Uds.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "ud",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "address": "formal",
+            "word": "uds",
+            "ambiguous": true,
+            "start": 6,
+            "end": 9
+          }
+        ]
+      },
+      "Vd., Vds.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "vd",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "address": "formal",
+            "word": "vds",
+            "ambiguous": true,
+            "start": 5,
+            "end": 8
+          }
+        ]
+      },
+      "sus cosas y las tuyas, contigo": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "sus",
+            "ambiguous": true,
+            "start": 0,
+            "end": 3
+          },
+          {
+            "address": "informal",
+            "word": "tuyas",
+            "ambiguous": false,
+            "start": 16,
+            "end": 21
+          },
+          {
+            "address": "informal",
+            "word": "contigo",
+            "ambiguous": false,
+            "start": 23,
+            "end": 30
+          }
+        ]
+      },
+      "os damos vuestro": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "os",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "address": "informal",
+            "word": "vuestro",
+            "ambiguous": false,
+            "start": 9,
+            "end": 16
+          }
+        ]
+      },
+      "vos": {
+        "addressing": "words",
+        "marks": []
+      },
+      "USTED": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "usted",
+            "ambiguous": false,
+            "start": 0,
+            "end": 5
+          }
+        ]
+      },
+      "tutor": {
+        "addressing": "words",
+        "marks": []
+      },
+      "para ti": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "ti",
+            "ambiguous": false,
+            "start": 5,
+            "end": 7
+          }
+        ]
+      },
+      "tí": {
+        "addressing": "words",
+        "marks": []
+      },
+      "el suyo, la suya, los suyos, las suyas": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "suyo",
+            "ambiguous": true,
+            "start": 3,
+            "end": 7
+          },
+          {
+            "address": "formal",
+            "word": "suya",
+            "ambiguous": true,
+            "start": 12,
+            "end": 16
+          },
+          {
+            "address": "formal",
+            "word": "suyos",
+            "ambiguous": true,
+            "start": 22,
+            "end": 27
+          },
+          {
+            "address": "formal",
+            "word": "suyas",
+            "ambiguous": true,
+            "start": 33,
+            "end": 38
+          }
+        ]
+      },
+      "vosotras, vuestra, vuestros, vuestras, tuyo, tuyos, tus": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "vosotras",
+            "ambiguous": false,
+            "start": 0,
+            "end": 8
+          },
+          {
+            "address": "informal",
+            "word": "vuestra",
+            "ambiguous": false,
+            "start": 10,
+            "end": 17
+          },
+          {
+            "address": "informal",
+            "word": "vuestros",
+            "ambiguous": false,
+            "start": 19,
+            "end": 27
+          },
+          {
+            "address": "informal",
+            "word": "vuestras",
+            "ambiguous": false,
+            "start": 29,
+            "end": 37
+          },
+          {
+            "address": "informal",
+            "word": "tuyo",
+            "ambiguous": false,
+            "start": 39,
+            "end": 43
+          },
+          {
+            "address": "informal",
+            "word": "tuyos",
+            "ambiguous": false,
+            "start": 45,
+            "end": 50
+          },
+          {
+            "address": "informal",
+            "word": "tus",
+            "ambiguous": false,
+            "start": 52,
+            "end": 55
+          }
+        ]
+      }
+    }
+  }
+}

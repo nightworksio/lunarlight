@@ -1,0 +1,25 @@
+{
+  "component": "locale",
+  "case": "address/one-way",
+  "input": {
+    "address_marks": [
+      "You and thou.",
+      "Sie du vous tu",
+      ""
+    ],
+    "language": "en-GB"
+  },
+  "expect": {
+    "ok": {
+      "You and thou.": {
+        "addressing": "one_way"
+      },
+      "Sie du vous tu": {
+        "addressing": "one_way"
+      },
+      "": {
+        "addressing": "one_way"
+      }
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "component": "locale",
+  "case": "address/river-plate",
+  "input": {
+    "address_marks": [
+      "Vos tenés tu cuenta.",
+      "vos",
+      "¿Tiene usted su cuenta?"
+    ],
+    "language": "es-AR"
+  },
+  "expect": {
+    "ok": {
+      "Vos tenés tu cuenta.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "vos",
+            "ambiguous": false,
+            "start": 0,
+            "end": 3
+          },
+          {
+            "address": "informal",
+            "word": "tu",
+            "ambiguous": false,
+            "start": 11,
+            "end": 13
+          }
+        ]
+      },
+      "vos": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "vos",
+            "ambiguous": false,
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      "¿Tiene usted su cuenta?": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "usted",
+            "ambiguous": false,
+            "start": 8,
+            "end": 13
+          },
+          {
+            "address": "formal",
+            "word": "su",
+            "ambiguous": true,
+            "start": 14,
+            "end": 16
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,258 @@
+{
+  "component": "locale",
+  "case": "address/romanian",
+  "input": {
+    "address_marks": [
+      "Vă mulțumim, dumneavoastră.",
+      "dvs. și dv.",
+      "DUMNEAVOASTRĂ",
+      "dumneavoastra",
+      "dumneavoastră",
+      "ȚIE",
+      "ţie îți",
+      "îţi, ți, ţi",
+      "tu și ai tăi",
+      "casa ta",
+      "tata",
+      "te-am văzut",
+      "ți-am spus",
+      "voi",
+      "pentru tine, al tău, ale tale",
+      "vă",
+      "va"
+    ],
+    "language": "ro"
+  },
+  "expect": {
+    "ok": {
+      "Vă mulțumim, dumneavoastră.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "vă",
+            "ambiguous": true,
+            "start": 0,
+            "end": 3
+          },
+          {
+            "address": "formal",
+            "word": "dumneavoastră",
+            "ambiguous": false,
+            "start": 15,
+            "end": 29
+          }
+        ]
+      },
+      "dvs. și dv.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "dvs",
+            "ambiguous": false,
+            "start": 0,
+            "end": 3
+          },
+          {
+            "address": "formal",
+            "word": "dv",
+            "ambiguous": false,
+            "start": 9,
+            "end": 11
+          }
+        ]
+      },
+      "DUMNEAVOASTRĂ": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "dumneavoastră",
+            "ambiguous": false,
+            "start": 0,
+            "end": 14
+          }
+        ]
+      },
+      "dumneavoastra": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "dumneavoastra",
+            "ambiguous": false,
+            "start": 0,
+            "end": 13
+          }
+        ]
+      },
+      "dumneavoastră": {
+        "addressing": "words",
+        "marks": []
+      },
+      "ȚIE": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "ție",
+            "ambiguous": false,
+            "start": 0,
+            "end": 4
+          }
+        ]
+      },
+      "ţie îți": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "ţie",
+            "ambiguous": false,
+            "start": 0,
+            "end": 4
+          },
+          {
+            "address": "informal",
+            "word": "îți",
+            "ambiguous": false,
+            "start": 5,
+            "end": 10
+          }
+        ]
+      },
+      "îţi, ți, ţi": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "îţi",
+            "ambiguous": false,
+            "start": 0,
+            "end": 5
+          },
+          {
+            "address": "informal",
+            "word": "ți",
+            "ambiguous": false,
+            "start": 7,
+            "end": 10
+          },
+          {
+            "address": "informal",
+            "word": "ţi",
+            "ambiguous": false,
+            "start": 12,
+            "end": 15
+          }
+        ]
+      },
+      "tu și ai tăi": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "tu",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "address": "informal",
+            "word": "tăi",
+            "ambiguous": false,
+            "start": 10,
+            "end": 14
+          }
+        ]
+      },
+      "casa ta": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "ta",
+            "ambiguous": false,
+            "start": 5,
+            "end": 7
+          }
+        ]
+      },
+      "tata": {
+        "addressing": "words",
+        "marks": []
+      },
+      "te-am văzut": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "te",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          }
+        ]
+      },
+      "ți-am spus": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "ți",
+            "ambiguous": false,
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      "voi": {
+        "addressing": "words",
+        "marks": []
+      },
+      "pentru tine, al tău, ale tale": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "tine",
+            "ambiguous": false,
+            "start": 7,
+            "end": 11
+          },
+          {
+            "address": "informal",
+            "word": "tău",
+            "ambiguous": false,
+            "start": 16,
+            "end": 20
+          },
+          {
+            "address": "informal",
+            "word": "tale",
+            "ambiguous": false,
+            "start": 26,
+            "end": 30
+          }
+        ]
+      },
+      "vă": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "vă",
+            "ambiguous": true,
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      "va": {
+        "addressing": "words",
+        "marks": []
+      }
+    }
+  }
+}

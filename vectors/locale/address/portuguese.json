@@ -1,0 +1,180 @@
+{
+  "component": "locale",
+  "case": "address/portuguese",
+  "input": {
+    "address_marks": [
+      "O senhor tem a sua conta, a senhora também.",
+      "Tu tens a tua conta.",
+      "você",
+      "Você tem uma conta.",
+      "contigo e para ti",
+      "Vossa Excelência",
+      "tudo",
+      "os senhores e as senhoras",
+      "o teu, os teus, as tuas",
+      "vosso, vossos, vossas",
+      "senhorio"
+    ],
+    "language": "pt"
+  },
+  "expect": {
+    "ok": {
+      "O senhor tem a sua conta, a senhora também.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "senhor",
+            "ambiguous": true,
+            "start": 2,
+            "end": 8
+          },
+          {
+            "address": "formal",
+            "word": "senhora",
+            "ambiguous": true,
+            "start": 28,
+            "end": 35
+          }
+        ]
+      },
+      "Tu tens a tua conta.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "tu",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "address": "informal",
+            "word": "tua",
+            "ambiguous": false,
+            "start": 10,
+            "end": 13
+          }
+        ]
+      },
+      "você": {
+        "addressing": "words",
+        "marks": []
+      },
+      "Você tem uma conta.": {
+        "addressing": "words",
+        "marks": []
+      },
+      "contigo e para ti": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "contigo",
+            "ambiguous": false,
+            "start": 0,
+            "end": 7
+          },
+          {
+            "address": "informal",
+            "word": "ti",
+            "ambiguous": false,
+            "start": 15,
+            "end": 17
+          }
+        ]
+      },
+      "Vossa Excelência": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "vossa",
+            "ambiguous": true,
+            "start": 0,
+            "end": 5
+          }
+        ]
+      },
+      "tudo": {
+        "addressing": "words",
+        "marks": []
+      },
+      "os senhores e as senhoras": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "senhores",
+            "ambiguous": true,
+            "start": 3,
+            "end": 11
+          },
+          {
+            "address": "formal",
+            "word": "senhoras",
+            "ambiguous": true,
+            "start": 17,
+            "end": 25
+          }
+        ]
+      },
+      "o teu, os teus, as tuas": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "teu",
+            "ambiguous": false,
+            "start": 2,
+            "end": 5
+          },
+          {
+            "address": "informal",
+            "word": "teus",
+            "ambiguous": false,
+            "start": 10,
+            "end": 14
+          },
+          {
+            "address": "informal",
+            "word": "tuas",
+            "ambiguous": false,
+            "start": 19,
+            "end": 23
+          }
+        ]
+      },
+      "vosso, vossos, vossas": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "vosso",
+            "ambiguous": true,
+            "start": 0,
+            "end": 5
+          },
+          {
+            "address": "formal",
+            "word": "vossos",
+            "ambiguous": true,
+            "start": 7,
+            "end": 13
+          },
+          {
+            "address": "formal",
+            "word": "vossas",
+            "ambiguous": true,
+            "start": 15,
+            "end": 21
+          }
+        ]
+      },
+      "senhorio": {
+        "addressing": "words",
+        "marks": []
+      }
+    }
+  }
+}
