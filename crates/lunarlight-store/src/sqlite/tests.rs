@@ -1,13 +1,14 @@
 use super::*;
+use crate::FailedKind;
 
 #[test]
 fn a_primary_or_extended_code_of_the_disk_or_a_lock_may_work_later() {
     for code in MAY_WORK_LATER {
-        assert!(may_work_later(code.number), "{}", code.name);
-        assert!(may_work_later_named(code.name), "{}", code.name);
+        assert!(may_work_later(code.number()), "{}", code.name());
+        assert!(may_work_later_named(code.name()), "{}", code.name());
         // An extended code is the primary one with more above its low byte.
-        assert!(may_work_later(code.number | (1 << 8)), "{}", code.name);
-        assert!(may_work_later_named(&format!("{}_READ", code.name)));
+        assert!(may_work_later(code.number() | (1 << 8)), "{}", code.name());
+        assert!(may_work_later_named(&format!("{}_READ", code.name())));
     }
     for number in [0, 1, 19, 26, 275, 2067] {
         assert!(!may_work_later(number), "{number}");
@@ -27,10 +28,10 @@ fn a_primary_or_extended_code_of_the_disk_or_a_lock_may_work_later() {
 #[test]
 fn only_the_constraints_of_the_table_are_about_the_table() {
     for code in OF_THE_TABLE {
-        assert!(of_the_table(code.number), "{}", code.name);
-        assert!(of_the_table_named(code.name), "{}", code.name);
+        assert!(of_the_table(code.number()), "{}", code.name());
+        assert!(of_the_table_named(code.name()), "{}", code.name());
         // Every one is an extended code of SQLITE_CONSTRAINT.
-        assert_eq!(code.number & 0xff, 19, "{}", code.name);
+        assert_eq!(code.number() & 0xff, 19, "{}", code.name());
     }
     // SQLITE_CONSTRAINT itself, and SQLITE_CONSTRAINT_TRIGGER.
     for number in [19, 1811] {
@@ -48,10 +49,15 @@ fn only_the_constraints_of_the_table_are_about_the_table() {
 #[test]
 fn a_message_of_the_disk_or_a_lock_is_read_by_its_words() {
     for code in MAY_WORK_LATER {
-        assert_eq!(may_work_later_said(code.said), Some(&code), "{}", code.name);
-        let longer = format!("{}: main", code.said);
-        assert_eq!(may_work_later_said(&longer), Some(&code), "{}", code.name);
-        assert_eq!(of_the_table_said(code.said), None, "{}", code.name);
+        assert_eq!(
+            may_work_later_said(code.said()),
+            Some(&code),
+            "{}",
+            code.name()
+        );
+        let longer = format!("{}: main", code.said());
+        assert_eq!(may_work_later_said(&longer), Some(&code), "{}", code.name());
+        assert_eq!(of_the_table_said(code.said()), None, "{}", code.name());
     }
     for message in [
         "",
@@ -68,7 +74,7 @@ fn a_message_of_the_disk_or_a_lock_is_read_by_its_words() {
 
 #[test]
 fn a_constraint_of_the_table_is_read_by_its_words() {
-    let named = |message: &str| of_the_table_said(message).map(|code| code.name);
+    let named = |message: &str| of_the_table_said(message).map(Code::name);
     assert_eq!(
         named("UNIQUE constraint failed: notes.id"),
         Some("SQLITE_CONSTRAINT_UNIQUE")
@@ -94,7 +100,7 @@ fn a_constraint_of_the_table_is_read_by_its_words() {
         assert_eq!(named(message), None, "{message}");
     }
     for code in OF_THE_TABLE {
-        assert!(of_the_table_said(code.said).is_some(), "{}", code.name);
+        assert!(of_the_table_said(code.said()).is_some(), "{}", code.name());
     }
 }
 
@@ -152,7 +158,7 @@ fn a_statement_that_begins_or_ends_a_transaction_is_refused_by_its_place() {
     let one = Statement::change("INSERT INTO notes VALUES (1)", vec![]);
     for control in ["COMMIT", "begin immediate", "-- done\nEND", "SAVEPOINT a"] {
         let error = checked(&[one.clone(), Statement::change(control, vec![])]).unwrap_err();
-        assert_eq!(error.failed(), crate::FailedKind::Refused, "{control}");
+        assert_eq!(error.failed(), FailedKind::Refused, "{control}");
         assert_eq!(
             error.reason(),
             "statement 2: the statement begins or ends a transaction, \
@@ -202,7 +208,7 @@ fn a_count_that_is_not_an_integer_is_no_count() {
 fn a_fraction_is_refused_and_its_column_named() {
     let why = "a column holds a fraction; cast it to text in the statement";
     let error = fraction(2, "price");
-    assert_eq!(error.failed(), crate::FailedKind::Refused);
+    assert_eq!(error.failed(), FailedKind::Refused);
     assert_eq!(error.reason(), why);
     let said = error
         .said()
@@ -213,4 +219,21 @@ fn a_fraction_is_refused_and_its_column_named() {
         held: Unreadable::Fraction,
     };
     assert_eq!(said, Some((why.to_owned(), Some(column))));
+}
+
+#[test]
+fn a_code_is_read_by_its_number_its_name_and_the_words_it_says() {
+    let read = |code: &Code| (code.number(), code.name(), code.said());
+    assert_eq!(
+        MAY_WORK_LATER.first().map(read),
+        Some((5, "SQLITE_BUSY", "database is locked"))
+    );
+    assert_eq!(
+        OF_THE_TABLE.get(3).map(read),
+        Some((
+            1555,
+            "SQLITE_CONSTRAINT_PRIMARYKEY",
+            "UNIQUE constraint failed"
+        ))
+    );
 }

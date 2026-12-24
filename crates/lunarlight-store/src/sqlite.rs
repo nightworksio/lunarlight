@@ -38,6 +38,30 @@ pub struct Code {
     pub said: &'static str,
 }
 
+impl Code {
+    /// The number, primary in the low eight bits and, for an extended code,
+    /// what it adds to that above them.
+    #[must_use]
+    pub const fn number(&self) -> i32 {
+        self.number
+    }
+
+    /// The name, such as `SQLITE_BUSY` or `SQLITE_CONSTRAINT_UNIQUE`.
+    #[must_use]
+    pub const fn name(&self) -> &'static str {
+        self.name
+    }
+
+    /// The words SQLite's message begins with, such as `database is locked`
+    /// or `UNIQUE constraint failed`, which a host that hands over the
+    /// message without the code is read by. What follows them is a colon
+    /// and more, or nothing.
+    #[must_use]
+    pub const fn said(&self) -> &'static str {
+        self.said
+    }
+}
+
 /// What SQLite could not do this time, because of the disk or of another
 /// that was using the database: primary codes, each of which an extended
 /// code of its own is too, such as `SQLITE_IOERR_READ`.
