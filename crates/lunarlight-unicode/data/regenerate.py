@@ -59,6 +59,14 @@ from typing import NamedTuple
 
 LAST = 0x10FFFF
 
+# The files named more than once here, each by one name: Unicode's list of
+# every character, and the four tables of a class of characters.
+UNICODE_DATA = "UnicodeData.txt"
+ALPHABETIC = "alphabetic.txt"
+LOWERCASE = "lowercase.txt"
+NUMERIC = "numeric.txt"
+WHITE_SPACE = "white-space.txt"
+
 # The version of Unicode every property is read at.
 UNICODE = "17.0.0"
 
@@ -72,7 +80,7 @@ FILES = {
     "DerivedNormalizationProps.txt": "71fd6a206a2c0cdd41feb6b7f656aa31091db45e9cedc926985d718397f9e488",
     "PropList.txt": "130dcddcaadaf071008bdfce1e7743e04fdfbc910886f017d9f9ac931d8c64dd",
     "Scripts.txt": "9f5e50d3abaee7d6ce09480f325c706f485ae3240912527e651954d2d6b035bf",
-    "UnicodeData.txt": "2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c",
+    UNICODE_DATA: "2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c",
     "extracted/DerivedBidiClass.txt": "4867b4b7f0731ed1bfcd34cc6251211ff1542541fce0734b6fbda139ee80b3a4",
     "extracted/DerivedCombiningClass.txt": "191463abfbd202703c6fd6776a92a23ac44ec65e0476a7f95aa91ca492cef29b",
     "extracted/DerivedGeneralCategory.txt": "d62e5bab70ca74f099343f71224fa051cb1fdd61a1ab45c0488c44cfc0b6102e",
@@ -215,7 +223,7 @@ class Characters:
         # apart, which UnicodeData.txt marks with a tag such as `<wide>`, and the parts.
         self.decompositions = {}
         # A line of UnicodeData.txt holds no comment, and a name may hold any character.
-        for line in lines_of(Path(ucd, "UnicodeData.txt"), "UnicodeData.txt"):
+        for line in lines_of(Path(ucd, UNICODE_DATA), UNICODE_DATA):
             fields = line.split(";")
             parts = fields[5].split()
             if parts:
@@ -462,12 +470,12 @@ COPIES = [
                 "/** The marks: the version of Unicode they are of, then their runs of code points in hex. */\n",
             ),
             (
-                "alphabetic.txt",
+                ALPHABETIC,
                 "ALPHABETIC",
                 "/** Unicode's Alphabetic: the version it is of, then its runs of code points in hexadecimal. */\n",
             ),
             (
-                "numeric.txt",
+                NUMERIC,
                 "NUMERIC",
                 "/** The numbers of any kind: the version they are of, then their runs of code points. */\n",
             ),
@@ -481,17 +489,17 @@ COPIES = [
         "// writes the files and these copies of them, and a test holds each copy to its file.\n",
         [
             (
-                "alphabetic.txt",
+                ALPHABETIC,
                 "ALPHABETIC",
                 "/** Unicode's Alphabetic: the version it is of, then its runs of code points in hexadecimal. */\n",
             ),
             (
-                "lowercase.txt",
+                LOWERCASE,
                 "LOWERCASE",
                 "/** Unicode's Lowercase: the version it is of, then its runs of code points in hexadecimal. */\n",
             ),
             (
-                "numeric.txt",
+                NUMERIC,
                 "NUMERIC",
                 "/** The numbers of any kind: the version they are of, then their runs of code points. */\n",
             ),
@@ -564,20 +572,20 @@ UNICODE_VERSION: Final = "{unicode}"
 PYTHON_TABLES = [
     (
         "ALPHABETIC",
-        "alphabetic.txt",
+        ALPHABETIC,
         '"""Where Unicode\'s Alphabetic holds, which ``char::is_alphabetic`` reads: a\n'
         "letter, a letter number, or a mark that is a part of a letter, such as the\n"
         'vowel signs of the scripts of India."""\n',
     ),
-    ("LOWERCASE", "lowercase.txt", '"""Where Unicode\'s Lowercase holds, which ``char::is_lowercase`` reads."""\n'),
+    ("LOWERCASE", LOWERCASE, '"""Where Unicode\'s Lowercase holds, which ``char::is_lowercase`` reads."""\n'),
     (
         "NUMERIC",
-        "numeric.txt",
+        NUMERIC,
         '"""Where a character is a number of any kind (``Nd``, ``Nl`` or ``No``),\nwhich ``char::is_numeric`` reads."""\n',
     ),
     (
         "WHITE_SPACE",
-        "white-space.txt",
+        WHITE_SPACE,
         '"""Where Unicode\'s White_Space holds, which ``char::is_whitespace``\nreads."""\n',
     ),
 ]
@@ -609,10 +617,10 @@ import "unicode"
 const unicodeVersion = "{unicode}"
 '''
 GO_TABLES = [
-    ("alphabetic", "alphabetic.txt", "// alphabetic is where Unicode's Alphabetic holds.\n"),
-    ("lowercase", "lowercase.txt", "// lowercase is where Unicode's Lowercase holds.\n"),
-    ("numeric", "numeric.txt", "// numeric is where a character is a number of any kind.\n"),
-    ("whiteSpace", "white-space.txt", "// whiteSpace is where Unicode's White_Space holds.\n"),
+    ("alphabetic", ALPHABETIC, "// alphabetic is where Unicode's Alphabetic holds.\n"),
+    ("lowercase", LOWERCASE, "// lowercase is where Unicode's Lowercase holds.\n"),
+    ("numeric", NUMERIC, "// numeric is where a character is a number of any kind.\n"),
+    ("whiteSpace", WHITE_SPACE, "// whiteSpace is where Unicode's White_Space holds.\n"),
 ]
 
 
@@ -665,10 +673,10 @@ def tables(ucd, table, data):
     # What a label may hold, under IDNA2008 or once UTS #46 has mapped it.
     held = pvalid | context | taken
     written = {
-        "alphabetic.txt": set_lines("alphabetic", "Alphabetic", unicode.alphabetic),
-        "lowercase.txt": set_lines("lowercase", "Lowercase", unicode.lowercase),
-        "numeric.txt": set_lines("numeric", "N", (point for point in points if unicode.category(point) in NUMBERS)),
-        "white-space.txt": set_lines("white-space", "White_Space", unicode.white),
+        ALPHABETIC: set_lines("alphabetic", "Alphabetic", unicode.alphabetic),
+        LOWERCASE: set_lines("lowercase", "Lowercase", unicode.lowercase),
+        NUMERIC: set_lines("numeric", "N", (point for point in points if unicode.category(point) in NUMBERS)),
+        WHITE_SPACE: set_lines("white-space", "White_Space", unicode.white),
         "marks.txt": set_lines("marks", "mark", (point for point in points if unicode.category(point) in MARKS)),
         "idna.txt": idna_lines(unicode, points, pvalid, held),
         "uts46.txt": uts46_lines(status),
