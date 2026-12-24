@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/element-across-an-image-s-bracket-after-a-code-span",
+  "input": {
+    "text": "![`]`<X>a](</X>)\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "crossing"
+  }
+}
