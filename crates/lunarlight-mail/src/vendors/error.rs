@@ -2,10 +2,8 @@
 //! message was not taken.
 
 use std::fmt;
-use std::time::Duration;
 
 use lunarlight_http::{Credential, HttpError, ServiceAnswer, UnansweredKind};
-use lunarlight_secret::withheld::Quoted;
 
 use super::Provider;
 
@@ -216,24 +214,6 @@ impl Error {
         }
     }
 
-    /// The same error, the provider having answered `status` with its own
-    /// `code`, asked to wait `retry_after`, and said `said`.
-    pub(crate) fn answered(
-        self,
-        status: u16,
-        code: Option<&str>,
-        retry_after: Option<Duration>,
-        said: Option<Quoted>,
-    ) -> Self {
-        Self {
-            answered: ServiceAnswer::of(status)
-                .coded(code)
-                .waiting(retry_after)
-                .saying(said),
-            ..self
-        }
-    }
-
     /// What went wrong.
     #[must_use]
     pub const fn reason(&self) -> Kind {
@@ -253,42 +233,6 @@ impl Error {
         self.provider
     }
 
-    /// The status the provider answered with, where its answer is the
-    /// reason.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.answered.status()
-    }
-
-    /// The provider's own name for the refusal, such as Postmark's `406`,
-    /// Resend's `validation_error` or Amazon SES's `MessageRejected`, where
-    /// it named one of ASCII letters, digits and `_`, of at most
-    /// [`MOST_CODE`](super::MOST_CODE) bytes.
-    #[must_use]
-    pub fn code(&self) -> Option<&str> {
-        self.answered.code()
-    }
-
-    /// How long the provider asked to be left alone, by its `Retry-After`.
-    /// The wait is the provider's word, with no ceiling: whoever waits
-    /// decides how long is too long.
-    #[must_use]
-    pub const fn retry_after(&self) -> Option<Duration> {
-        self.answered.retry_after()
-    }
-
-    /// What the provider's answer said, at most
-    /// [`MOST_SAID`](lunarlight_http::call::MOST_SAID) characters of it
-    /// with every credential withheld, where it answered with a body that
-    /// was read.
-    ///
-    /// It is not part of the error's `Display`: a provider's words may name
-    /// a recipient's address, so a caller that logs them chooses to.
-    #[must_use]
-    pub fn said(&self) -> Option<&Quoted> {
-        self.answered.said()
-    }
-
     /// How many bytes the message is, or how many recipients it names, and
     /// how many it may, where its size is the reason.
     #[must_use]
@@ -301,15 +245,6 @@ impl Error {
     #[must_use]
     pub fn unanswered(&self) -> Option<UnansweredKind> {
         self.unanswered_by().map(HttpError::unanswered)
-    }
-
-    /// The client's account of why nothing answered, where nothing did:
-    /// the URL it tried and its own words, without any credential. The
-    /// error's own message leaves both out, and says only how far the
-    /// request got.
-    #[must_use]
-    pub fn unanswered_by(&self) -> Option<&HttpError> {
-        self.answered.unanswered_by()
     }
 
     /// Whether it is about a message sent before, whose `Message-ID` was
@@ -390,6 +325,31 @@ impl fmt::Display for Error {
         Ok(())
     }
 }
+
+lunarlight_http::answers!(Error.answered:
+    status,
+    /// A provider's own name for the refusal, such as Postmark's `406`,
+    /// Resend's `validation_error` or Amazon SES's `MessageRejected`, where
+    /// it named one of ASCII letters, digits and `_`, of at most
+    /// [`MOST_CODE`](super::MOST_CODE) bytes.
+    code,
+    /// By the provider's `Retry-After`. The wait is the provider's word,
+    /// with no ceiling: whoever waits decides how long is too long.
+    retry_after,
+    /// At most [`MOST_SAID`](lunarlight_http::call::MOST_SAID) characters
+    /// of the provider's answer, where it answered with a body that was
+    /// read.
+    ///
+    /// It is not part of the error's `Display`: a provider's words may name
+    /// a recipient's address, so a caller that logs them chooses to.
+    said,
+    /// The URL it tried and its own words, without any credential. The
+    /// error's own message leaves both out, and says only how far the
+    /// request got.
+    unanswered_by,
+);
+
+lunarlight_http::answers!(Error.answered where answered);
 
 impl std::error::Error for Error {}
 
