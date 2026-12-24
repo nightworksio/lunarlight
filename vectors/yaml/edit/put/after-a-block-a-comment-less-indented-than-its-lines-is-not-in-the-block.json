@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-a-block-a-comment-less-indented-than-its-lines-is-not-in-the-block",
+  "input": {
+    "text": "a:\n  k: |\n    x\n   # c\nb: 1\n",
+    "path": [
+      "a",
+      "new"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "a:\n  k: |\n    x\n  new: 1\n   # c\nb: 1\n"
+  }
+}

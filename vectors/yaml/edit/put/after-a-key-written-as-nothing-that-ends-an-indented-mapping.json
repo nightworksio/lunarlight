@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-a-key-written-as-nothing-that-ends-an-indented-mapping",
+  "input": {
+    "text": ".!: \n?#?.!: \n.:\n .:\n :",
+    "path": [
+      "new",
+      "\u0001é😀"
+    ],
+    "value": "\u0001é😀"
+  },
+  "expect": {
+    "ok": ".!: \n?#?.!: \n.:\n .:\n :\nnew:\n \"\\x01é😀\": \"\\x01é😀\"\n"
+  }
+}

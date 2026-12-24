@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-a-key-written-as-nothing-that-ends-the-mapping",
+  "input": {
+    "text": "a:\n  b: 1\n  :\nc: 2\n",
+    "path": [
+      "a",
+      "new"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "a:\n  b: 1\n  :\n  new: 1\nc: 2\n"
+  }
+}

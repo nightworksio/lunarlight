@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-an-explicit-key-whose-colon-is-on-a-line-of-its-own",
+  "input": {
+    "text": "x:\n  ? a\n  :\ny: 1\n",
+    "path": [
+      "x",
+      "new"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "x:\n  ? a\n  :\n  new: 1\ny: 1\n"
+  }
+}

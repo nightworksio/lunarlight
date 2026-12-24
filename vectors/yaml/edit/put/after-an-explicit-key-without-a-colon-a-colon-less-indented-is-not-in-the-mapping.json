@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-an-explicit-key-without-a-colon-a-colon-less-indented-is-not-in-the-mapping",
+  "input": {
+    "text": "x:\n  a:\n   ? k\n  : 1\n",
+    "path": [
+      "x",
+      "a",
+      "new"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "x:\n  a:\n   ? k\n   new: 1\n  : 1\n"
+  }
+}
