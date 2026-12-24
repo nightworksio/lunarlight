@@ -34,24 +34,14 @@
 //!   rows a statement changed itself, of SQLite's counts; and the refusal
 //!   of a column that holds a fraction, for every backend over SQLite to
 //!   read alike.
-//! - [`postgres`], which of Postgres's failures may work the next time, by
-//!   the class of its SQLSTATE; the words an error is told by in place of
-//!   what may quote a value, with what the server said kept beside them,
-//!   and the server's message before them where a backend is asked to
-//!   quote it and it names no row's data; how many parameters a statement
-//!   has, counted in its text; the refusal of a column of a type no value
-//!   holds; and the longest timeout Postgres holds, as a wait
-//!   ([`postgres::MOST_TIMEOUT`]) and as a span of time on a clock
-//!   ([`postgres::MOST_TIMEOUT_SIGNED`]), for every backend over Postgres
-//!   to read alike.
 //! - [`scan`], one reading of a text of SQL in either [`Dialect`]: where
 //!   each statement ends, where it names a parameter, `$n` in both and
 //!   `?n` in SQLite's, and what is text that ends nothing and names none,
 //!   its strings, Postgres's `E'…'` strings, quoted names, comments,
 //!   nested in Postgres, and bodies between dollar quotes. A file of
 //!   statements is cut by it, `$n` written as each dialect numbers its
-//!   parameters, and [`sqlite`] and [`postgres`] read each statement
-//!   through it.
+//!   parameters, and [`sqlite`] and what the backends over Postgres share
+//!   read each statement through it.
 //! - [`address`], the database an address names, a host's
 //!   `DATABASE_URL`, read alike by every host that is told which it keeps
 //!   its state in: a Postgres server, a SQLite database by its path or its
@@ -108,8 +98,10 @@
 //! `lunarlight-testkit` has for its port.
 //!
 //! Those behind a JavaScript binding share what they have in common through
-//! `lunarlight-store-js`. Every SQL backend is a key-value one as well,
-//! through [`SqlKv`].
+//! `lunarlight-store-js`, and those over Postgres what its failures mean
+//! and how its statements are counted through
+//! `lunarlight-store-postgres-dialect`. Every SQL backend is a key-value
+//! one as well, through [`SqlKv`].
 //!
 //! There are no tables here but the one [`migrate`] keeps its record in and
 //! the one [`SqlKv`] keeps its values in: the others belong to the
@@ -131,7 +123,6 @@ mod migrate;
 pub mod names;
 #[cfg(feature = "pieces")]
 mod pieced;
-pub mod postgres;
 #[cfg(feature = "problem")]
 mod problem;
 mod records;

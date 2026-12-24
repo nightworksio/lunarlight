@@ -10,6 +10,11 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+# Postgres's longest timeout as a span of time on a clock.
+# `lunarlight-secret` builds it in any case.
+jiff.workspace = true
+# The marker written where what the server said may quote a value.
+lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
 
 [lints]

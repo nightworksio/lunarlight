@@ -1,5 +1,6 @@
+use lunarlight_store::{FailedKind, Value};
+
 use super::*;
-use crate::{FailedKind, Value};
 
 #[test]
 fn an_error_of_a_class_about_the_moment_may_work_later() {
