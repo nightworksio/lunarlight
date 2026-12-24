@@ -115,6 +115,13 @@ impl<'p> Uses<'p> {
 /// `%2$d %1$s` take the same arguments alike. The source's missing come
 /// first, in its order, and then the rest, in the translation's.
 ///
+/// A placeholder is taken to end where its syntax says. Laravel's does not,
+/// since it has no end but that of its key, so [`Style::compare`] holds its
+/// messages by [`compare_laravel`].
+///
+/// [`Style::compare`]: super::Style::compare
+/// [`compare_laravel`]: super::compare_laravel
+///
 /// ```
 /// use lunarlight_messageformat::placeholder::{self, MismatchKind};
 ///

@@ -9,7 +9,8 @@
 //! written from the reference of that syntax, which reads a message as the
 //! program that formats it does. Each answers every placeholder with its
 //! bytes, what it refers to and how it is written, in the order of the
-//! message, and [`compare`] holds a translation's to its source's.
+//! message, and [`compare`] holds a translation's to its source's, as
+//! [`Style::compare`] does by the syntax's own rule.
 //!
 //! What every syntax shares:
 //!
@@ -181,6 +182,19 @@ impl Style {
         }
     }
 
+    /// What is wrong with `translation`'s placeholders as those of a
+    /// translation of `source`, both read in this syntax: what
+    /// [`compare_laravel`] finds for Laravel, which replaces a key and
+    /// leaves the text written against it, and what [`compare`] finds for
+    /// every other syntax, whose placeholders end where they say.
+    #[must_use]
+    pub fn compare(self, source: &[Placeholder], translation: &[Placeholder]) -> Vec<Mismatch> {
+        match self {
+            Self::Laravel => compare_laravel(source, translation),
+            _ => compare(source, translation),
+        }
+    }
+
     /// The placeholders of `text`, read in this syntax.
     ///
     /// # Errors
@@ -279,6 +293,47 @@ pub fn mf2(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// [`MOST_PLACEHOLDERS`] placeholders.
 pub fn laravel(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
     laravel::read(text)
+}
+
+/// What is wrong with `translation`'s placeholders as those of a
+/// translation of `source`, both read by [`laravel`]: what [`compare`]
+/// finds, with each placeholder named by the key Laravel replaces in it.
+///
+/// Laravel replaces a key wherever it is written after a colon, the longest
+/// key first, and leaves what follows it: with the key `n`, `:nmin` is the
+/// value and `min`, and its translation `:nм` the value and `м`. A message
+/// does not say its keys, so [`laravel`] reads each as one name, and the
+/// two are told to be one key here by this rule:
+///
+/// - A key is written in ASCII letters, digits and `_`. Where letters of
+///   another script follow them in a name, the name is that key and text:
+///   `:secondsс` is the key `seconds`.
+/// - A name in ASCII alone is the longest such key, of either message, that
+///   it begins with, and is its own key where there is none: `:nmin` is the
+///   key `n` beside `:nм`, and the key `nmin` beside `:n`.
+///
+/// So `:seconds` and `:secondsс` agree, as `:nmin` and `:nм` do, and
+/// `:name` and `:n` do not, nor `:n` and `:nmin`: nothing but the
+/// application's keys says whether `min` is text, so a translation that
+/// writes ASCII letters against a key is still found. What passes
+/// unfound is a key cut short with text of another script against it,
+/// `:nм` for `:name`.
+///
+/// ```
+/// use lunarlight_messageformat::placeholder::{self, MismatchKind};
+///
+/// let source = placeholder::laravel("Took :nmin")?;
+/// let translation = placeholder::laravel("Заняло :nм")?;
+/// assert!(placeholder::compare_laravel(&source, &translation).is_empty());
+///
+/// let cut = placeholder::laravel("Hello :n")?;
+/// let found = placeholder::compare_laravel(&placeholder::laravel("Hello :name")?, &cut);
+/// assert_eq!(found[0].kind, MismatchKind::Missing);
+/// # Ok::<(), placeholder::PlaceholderError>(())
+/// ```
+#[must_use]
+pub fn compare_laravel(source: &[Placeholder], translation: &[Placeholder]) -> Vec<Mismatch> {
+    laravel::compare(source, translation)
 }
 
 /// The placeholders of a Mustache template: `{{name}}`, `{{{name}}}`,

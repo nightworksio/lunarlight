@@ -512,7 +512,7 @@ mod runner {
     fn mismatches(style: Style, source: &str, translation: &str) -> Value {
         let asked = style.find(source).unwrap();
         let given = style.find(translation).unwrap();
-        let found = placeholder::compare(&asked, &given).into_iter();
+        let found = style.compare(&asked, &given).into_iter();
         found
             .map(|mismatch| {
                 let [kind, value] = refers(&mismatch.placeholder);
