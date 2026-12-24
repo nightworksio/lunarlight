@@ -9,6 +9,7 @@ import {
     type ScopeOptions,
     Unnamed,
 } from '../src/index.ts';
+import { source } from '../../tools/files.ts';
 import { Roll } from '../src/scope.ts';
 
 /** A scope of Rust's members, which tells names apart by every code unit. */
@@ -304,6 +305,57 @@ test('what ends a word beyond ASCII ends one as a full stop does', () => {
     ];
     for (const [text, name] of cases) {
         expect(members().reported(text, 'snake', text).name, text).toBe(name);
+    }
+});
+
+/** The runs of the crate's table of marks, each by its first and last code point. */
+function marks(): (readonly [number, number])[] {
+    const line = String(source('crates/lunarlight-unicode/data/marks.txt').split('\n')[1]);
+    return line
+        .split(' ')
+        .slice(1)
+        .map((word) => {
+            const ends = word.split('-').map((end) => Number.parseInt(end, 16));
+            return [Number(ends[0]), Number(ends.at(-1))];
+        });
+}
+
+test('a mark is held at each end of every run of the table, and nothing beside one', () => {
+    const runs = marks();
+    expect(runs).toHaveLength(327);
+    expect(runs[0]).toEqual([0x300, 0x36f]);
+    expect(runs.at(-1)).toEqual([0xe0100, 0xe01ef]);
+    const mark = (code: number): boolean =>
+        runs.some(([first, last]) => first <= code && code <= last);
+    for (const [first, last] of runs) {
+        for (const code of [first - 1, first, last, last + 1]) {
+            const character = String.fromCodePoint(code);
+            const text = `a${character}`;
+            // Beside a run stands a letter or a number, as the engine has them, or nothing a
+            // name would lose.
+            if (mark(code) || /[\p{Alphabetic}\p{N}]/u.test(character)) {
+                expect(unreported(members(), text, 'snake', 's'), text).toEqual({
+                    kind: 'malformed',
+                    name: text,
+                    source: 's',
+                    held: character,
+                });
+            } else {
+                expect(members().reported(text, 'snake', 's').name, text).toBe('a');
+            }
+        }
+    }
+    // One of each, said outright: the ends of a run, a run of one, and what stands beside them.
+    for (const code of [0x300, 0x36f, 0x9bc, 0x20d0, 0x20f0, 0xe0100, 0xe01ef]) {
+        const text = `a${String.fromCodePoint(code)}`;
+        expect(unreported(members(), text, 'snake', 's'), text).toHaveProperty(
+            'held',
+            String.fromCodePoint(code),
+        );
+    }
+    for (const code of [0x2ff, 0x20cf, 0x20f1, 0xe01f0]) {
+        const text = `a${String.fromCodePoint(code)}`;
+        expect(members().reported(text, 'snake', 's').name, text).toBe('a');
     }
 });
 

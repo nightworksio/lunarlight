@@ -334,6 +334,16 @@ COPIES = [
         "// holds the copy to the file.\n",
         "/** The tables, a table to a line: its name, then its runs of code points in hexadecimal. */\n",
     ),
+    Copy(
+        "packages/ts/codegen/src/data.ts",
+        "marks.txt",
+        "MARKS",
+        "// Every combining mark of Unicode, as the Rust crate `lunarlight-codegen` reads them through\n"
+        "// `lunarlight-unicode`: the file `crates/lunarlight-unicode/data/marks.txt`, whose README says\n"
+        "// what its lines hold. Its `regenerate.py` writes the file and this copy of it, and a test\n"
+        "// holds the copy to the file.\n",
+        "/** The marks: the version of Unicode they are of, then their runs of code points in hex. */\n",
+    ),
 ]
 
 
