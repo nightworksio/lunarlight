@@ -300,12 +300,8 @@ impl Walker<'_, '_> {
             Event::Scalar(said, style, anchor, tag) => {
                 let (depth, flow) = slot(&mut self.open, self.path);
                 let Some(depth) = depth else {
-                    // A block scalar ends past the blank lines after it,
-                    // which stay with it where a key is added after it: a
-                    // block that keeps its last line breaks reads them as
-                    // its own. The parser's goes on over the indentation
-                    // of the line after them too, which is that line's.
-                    ended(&mut self.open, unindented(self.text, end));
+                    let last = self.last(start, end);
+                    ended(&mut self.open, last);
                     return None;
                 };
                 if depth < self.path.len() {
@@ -360,6 +356,27 @@ impl Walker<'_, '_> {
             | Event::DocumentEnd
             | Event::Nothing => None,
         }
+    }
+
+    /// Where a value off the path, from `start` to `end`, ends in the
+    /// collection that holds it.
+    ///
+    /// A block scalar ends past the blank lines after it, which stay with
+    /// it where a key is added after it: a block that keeps its last line
+    /// breaks reads them as its own. The parser's goes on over the
+    /// indentation of the line after them too, which is that line's.
+    ///
+    /// A value written as nothing has no bytes, and the parser places it
+    /// at what is written next: its key's `:`, or, for a key without one,
+    /// whatever follows the key. What stands at the column of the mapping's
+    /// keys or deeper is the mapping's own, so the value ends there, on a
+    /// line of the mapping: the `:` of an empty key, and that of a key
+    /// after `?` on a line before it, has indentation alone before it.
+    /// What stands less deep is the line after the mapping.
+    fn last(&self, start: usize, end: usize) -> usize {
+        let keys = self.open.last().and_then(|frame| frame.column);
+        let own = start == end && keys.is_some_and(|keys| column(self.text, end) >= keys);
+        if own { end } else { unindented(self.text, end) }
     }
 
     /// The innermost mapping has the key `name`, which starts at `start`.
@@ -548,11 +565,12 @@ fn trimmed(text: &str, end: usize) -> usize {
 /// A scalar's `end` moved back over the indentation of its line, where
 /// something is written after it on that line: to the start of the line.
 ///
-/// Spaces before a scalar's end are always the indentation of a line: only a
+/// Spaces before a scalar's end are always the indentation of a line: a
 /// block scalar's span runs on past its last character, over line breaks and
-/// onto the next line's indentation, which is spaces alone. Every other
-/// scalar, an empty one too, ends on a character of its own, and stays where
-/// it is.
+/// onto the next line's indentation, which is spaces alone, and a value
+/// written as nothing stands where the next thing is written, which the
+/// walker tells from a line of the value's own mapping before it asks.
+/// Every other scalar ends on a character of its own, and stays where it is.
 fn unindented(text: &str, end: usize) -> usize {
     let written = text
         .get(end..)

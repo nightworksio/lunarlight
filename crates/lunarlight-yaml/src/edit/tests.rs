@@ -590,3 +590,91 @@ fn a_key_is_added_to_its_own_mapping_after_a_block_a_key_less_indented_follows()
         Ok("a:\n  k: |\n    x\n  \t# c\n  new: 1\nb: 1\n".to_owned())
     );
 }
+
+#[test]
+fn a_key_is_added_after_a_key_written_as_nothing_in_an_indented_mapping() {
+    // The text a fuzzer found: the last member of the mapping under `.` is
+    // a key written as nothing, whose `:` has indentation alone before it.
+    let text = ".!: \n?#?.!: \n.:\n .:\n :";
+    let said = "\u{1}é😀";
+    let options = Options::new()
+        .limits(Limits::default().bytes(4096).depth(16))
+        .values(1000)
+        .quoting(Quoting::Yaml11);
+    let written = put(text, &["new", said], Scalar::Text(said), &options).unwrap();
+    assert_eq!(
+        written,
+        format!("{text}\nnew:\n \"\\x01é😀\": \"\\x01é😀\"\n"),
+        "the keys go after the last line of the mapping before them"
+    );
+    let document = read(&written, &options).unwrap();
+    let root = document.root();
+    assert!(root.get(".!").is_some_and(crate::Node::is_null));
+    assert!(root.get("?#?.!").is_some_and(crate::Node::is_null));
+    let inner = root.get(".").unwrap();
+    assert!(inner.get(".").is_some_and(crate::Node::is_null));
+    assert!(
+        inner.get("").is_some_and(crate::Node::is_null),
+        "the key written as nothing stays in its own mapping"
+    );
+    let beside = root.get("new").and_then(|node| node.get(said));
+    assert_eq!(beside.and_then(crate::Node::as_str), Some(said));
+}
+
+#[test]
+fn a_key_is_added_after_a_value_written_as_nothing_on_a_line_of_the_mapping() {
+    // A key written as nothing, in the mapping the key is added to.
+    assert_eq!(
+        put_in("a:\n  b: 1\n  :\nc: 2\n", "a.new", Scalar::Integer(1)),
+        Ok("a:\n  b: 1\n  :\n  new: 1\nc: 2\n".to_owned())
+    );
+    // The `:` of a key after `?`, on a line of its own.
+    assert_eq!(
+        put_in("x:\n  ? a\n  :\ny: 1\n", "x.new", Scalar::Integer(1)),
+        Ok("x:\n  ? a\n  :\n  new: 1\ny: 1\n".to_owned())
+    );
+}
+
+#[test]
+fn a_key_is_added_before_what_is_less_indented_than_a_value_written_as_nothing() {
+    // A key without a `:` has its value where the next thing is written,
+    // which is a line of the mapping around its own.
+    assert_eq!(
+        put_in("x:\n  a:\n    ? k\n  b: 1\n", "x.a.new", Scalar::Integer(1)),
+        Ok("x:\n  a:\n    ? k\n    new: 1\n  b: 1\n".to_owned())
+    );
+    assert_eq!(
+        put_in("x:\n  a:\n   ? k\n  b: 1\n", "x.a.new", Scalar::Integer(1)),
+        Ok("x:\n  a:\n   ? k\n   new: 1\n  b: 1\n".to_owned()),
+        "one column less deep than the mapping's keys is outside it"
+    );
+    // So is a `:` there, which is the next mapping's key written as nothing
+    // and no `:` of the key before it.
+    assert_eq!(
+        put_in("x:\n  a:\n   ? k\n  : 1\n", "x.a.new", Scalar::Integer(1)),
+        Ok("x:\n  a:\n   ? k\n   new: 1\n  : 1\n".to_owned())
+    );
+    // An item written as nothing is in no mapping.
+    assert_eq!(
+        put_in(
+            "x:\n  a:\n    k:\n      -\n  b: 1\n",
+            "x.a.new",
+            Scalar::Integer(1)
+        ),
+        Ok("x:\n  a:\n    k:\n      -\n    new: 1\n  b: 1\n".to_owned())
+    );
+}
+
+#[test]
+fn a_key_is_added_before_a_comment_a_block_ends_at() {
+    // A block's span ends at a comment less indented than its lines, which
+    // is deeper than the mapping's keys and no line of the block.
+    assert_eq!(
+        put_in(
+            "a:\n  k: |\n    x\n   # c\nb: 1\n",
+            "a.new",
+            Scalar::Integer(1)
+        ),
+        Ok("a:\n  k: |\n    x\n  new: 1\n   # c\nb: 1\n".to_owned())
+    );
+}
