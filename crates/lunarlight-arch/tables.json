@@ -24,6 +24,7 @@
     "store-forge": "store",
     "store-js": "store",
     "store-postgres": "store",
+    "store-postgres-dialect": "store",
     "store-spin": "store",
     "store-sqlite": "store"
   },

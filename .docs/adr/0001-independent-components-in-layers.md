@@ -40,7 +40,7 @@ not bring the others with it.
    | L0 base | `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`, `calendar`, `idna`, `encoding`, `unicode` |
    | L1 values | `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `tar`, `gzip`, `schema`, `url`; `crypto`, and its adapters `crypto-rustcrypto` and `crypto-native` |
    | L2 engines | `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown`, `aws`, and its adapter `aws-lambda`; `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`, `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `registry`, `crawl`, `jsonld` |
-   | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-tokio`, `egress-fetch`, `egress-spin`, `egress-workers`, `egress-fastly`; `native`, what the native adapters share; `pace`; `store`, and its adapters `store-js` and `store-<backend>`, `store-fastly-kv` among them; `files`, and its adapter `files-std`; `activitypub`; `chat` |
+   | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-tokio`, `egress-fetch`, `egress-spin`, `egress-workers`, `egress-fastly`; `native`, what the native adapters share; `pace`; `store`, and its adapters `store-js`, `store-postgres-dialect` and `store-<backend>`, `store-fastly-kv` among them; `files`, and its adapter `files-std`; `activitypub`; `chat` |
    | L4 proof | `testkit`, `cassette`, `doctor` |
 
    Above the five stand Moth's three layers, its core `moth`, its feature

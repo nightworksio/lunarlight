@@ -13,7 +13,8 @@ lunarlight/
     lunarlight-statement/ -egress/ -egress-reqwest/ -egress-fetch/
     lunarlight-egress-spin/ -testkit/ -cassette/ -doctor/ -locale/
     lunarlight-messageformat/ -facts/ -markdown/ -pace/ -store/
-    lunarlight-store-js/ -store-<backend>/ -xml/ -lines/ -json/ -crypto/
+    lunarlight-store-js/ -store-postgres-dialect/
+    lunarlight-store-<backend>/ -xml/ -lines/ -json/ -crypto/
     lunarlight-crypto-rustcrypto/ -crypto-native/ -crypto-webcrypto/ -aws/ -aws-lambda/ -feed/ -signature/
     lunarlight-port/ -yaml/ -glob/ -sse/ -version/ -oauth/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -files-s3/ -files-r2/ -files-forge/ -shown/

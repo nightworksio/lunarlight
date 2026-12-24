@@ -319,6 +319,9 @@ pub use lunarlight_egress_workers as egress_workers;
 #[cfg(feature = "store-js")]
 pub use lunarlight_store_js as store_js;
 
+#[cfg(feature = "store-postgres-dialect")]
+pub use lunarlight_store_postgres_dialect as store_postgres_dialect;
+
 #[cfg(feature = "store-d1")]
 pub use lunarlight_store_d1 as store_d1;
 

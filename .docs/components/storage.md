@@ -146,6 +146,7 @@ See the
 | [`store-d1`](../../crates/lunarlight-store-d1/README.md) | `Sql` | Cloudflare D1 |
 | [`store-durable-object`](../../crates/lunarlight-store-durable-object/README.md) | `Sql` | a Durable Object's storage |
 | [`store-js`](../../crates/lunarlight-store-js/README.md) | `Sql` | what every SQLite behind a JavaScript binding shares |
+| [`store-postgres-dialect`](../../crates/lunarlight-store-postgres-dialect/README.md) | `Sql` | what every backend over Postgres shares |
 | [`store-spin`](../../crates/lunarlight-store-spin/README.md) | `Kv`, `Sql` | Spin's key-value store, SQLite and Postgres |
 | [`store-deno-kv`](../../crates/lunarlight-store-deno-kv/README.md) | `Kv` | Deno KV |
 | [`store-dynamodb`](../../crates/lunarlight-store-dynamodb/README.md) | `Kv` | a DynamoDB table |
