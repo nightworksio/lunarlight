@@ -60,6 +60,44 @@ mod typed {
                 types.add::<Owner>();
             }
         }
+
+        /// A member of a format of each family, each of which may be
+        /// left out.
+        #[derive(Deserialize)]
+        pub struct Formed {
+            #[serde(default)]
+            pub when: Option<String>,
+            #[serde(default)]
+            pub mail: Option<String>,
+            #[serde(default)]
+            pub host: Option<String>,
+            #[serde(default)]
+            pub address: Option<String>,
+            #[serde(default)]
+            pub link: Option<String>,
+            #[serde(default)]
+            pub id: Option<String>,
+            #[serde(default)]
+            pub place: Option<String>,
+            #[serde(default)]
+            pub pattern: Option<String>,
+        }
+
+        impl Typed for Formed {
+            const NAME: &str = "Formed";
+            const SCHEMA: &str = concat!(
+                r#"{"type":"object","properties":{"#,
+                r#""when":{"type":"string","format":"date-time"},"#,
+                r#""mail":{"type":"string","format":"email"},"#,
+                r#""host":{"type":"string","format":"hostname"},"#,
+                r#""address":{"type":"string","format":"ipv4"},"#,
+                r#""link":{"type":"string","format":"uri"},"#,
+                r#""id":{"type":"string","format":"uuid"},"#,
+                r#""place":{"type":"string","format":"json-pointer"},"#,
+                r#""pattern":{"type":"string","format":"regex"}"#,
+                r#"}}"#,
+            );
+        }
     }
 
     /// The same types, their schemas derived.
@@ -92,6 +130,34 @@ mod typed {
             #[schema(optional, minimum = 0, maximum = 1)]
             pub weight: f64,
             pub owner: Owner,
+        }
+
+        #[derive(Deserialize, Typed)]
+        pub struct Formed {
+            #[serde(default)]
+            #[schema(format = "date-time")]
+            pub when: Option<String>,
+            #[serde(default)]
+            #[schema(format = "email")]
+            pub mail: Option<String>,
+            #[serde(default)]
+            #[schema(format = "hostname")]
+            pub host: Option<String>,
+            #[serde(default)]
+            #[schema(format = "ipv4")]
+            pub address: Option<String>,
+            #[serde(default)]
+            #[schema(format = "uri")]
+            pub link: Option<String>,
+            #[serde(default)]
+            #[schema(format = "uuid")]
+            pub id: Option<String>,
+            #[serde(default)]
+            #[schema(format = "json-pointer")]
+            pub place: Option<String>,
+            #[serde(default)]
+            #[schema(format = "regex")]
+            pub pattern: Option<String>,
         }
     }
 
@@ -129,6 +195,55 @@ mod typed {
 
     handler!(write_by_hand, by_hand);
     handler!(write_derived, derived);
+
+    /// A handler that takes the formats of `$module`'s and says each
+    /// member it read.
+    macro_rules! formed {
+        ($name:ident, $module:ident) => {
+            async fn $name(Valid(read): Valid<$module::Formed>) -> String {
+                let members = [
+                    read.when,
+                    read.mail,
+                    read.host,
+                    read.address,
+                    read.link,
+                    read.id,
+                    read.place,
+                    read.pattern,
+                ];
+                members.into_iter().flatten().collect()
+            }
+        };
+    }
+
+    formed!(formed_by_hand, by_hand);
+    formed!(formed_derived, derived);
+
+    /// A member of a format of each family, with a text that is of the
+    /// format and one that is not, as the shared vectors of `schema`
+    /// have them.
+    const FORMS: [(&str, &str, &str); 8] = [
+        (
+            "when",
+            "1963-06-19T08:30:06Z",
+            "1990-02-31T15:59:59.123-08:00",
+        ),
+        ("mail", "joe.bloggs@example.com", ".test@example.com"),
+        ("host", "www.example.com", "not_a_valid_host_name"),
+        ("address", "192.168.0.1", "256.256.256.256"),
+        (
+            "link",
+            "http://foo.bar/?baz=qux#quux",
+            "//foo.bar/?baz=qux#quux",
+        ),
+        (
+            "id",
+            "2eb8aa08-aa98-11ea-b4aa-73b441d16380",
+            "2eb8aa08aa9811eab4aa73b441d16380",
+        ),
+        ("place", "/foo/bar~0/baz~1/%a", "/foo/bar~"),
+        ("pattern", "[a-z]+", "^(abc]"),
+    ];
 
     /// What `app` answers `body` posted to `/notes`: its status and its
     /// text.
@@ -247,5 +362,51 @@ mod typed {
             ),
             "{refused}"
         );
+    }
+
+    #[test]
+    fn a_format_is_held_by_either_alike() {
+        assert_eq!(derived::Formed::SCHEMA, by_hand::Formed::SCHEMA);
+        let written = App::new(()).post("/notes", formed_by_hand).unwrap();
+        let derived = App::new(()).post("/notes", formed_derived).unwrap();
+        // A member with a format that is left out holds.
+        assert_eq!(posted(&derived, "{}"), (200, String::new()));
+        assert_eq!(posted(&written, "{}"), (200, String::new()));
+        for (member, good, bad) in FORMS {
+            let body = format!(r#"{{"{member}":"{good}"}}"#);
+            assert_eq!(posted(&derived, &body), (200, good.to_owned()), "{member}");
+            assert_eq!(posted(&written, &body), (200, good.to_owned()), "{member}");
+
+            let body = format!(r#"{{"{member}":"{bad}"}}"#);
+            let (status, refused) = posted(&derived, &body);
+            assert_eq!(status, 422, "{member}");
+            let places = format!(
+                r#""errors":[{{"pointer":"/{member}","reason":"format"}}],"errors_cut":false}}"#
+            );
+            assert!(refused.ends_with(&places), "{refused}");
+            assert!(!refused.contains(bad), "{refused}");
+            assert_eq!(posted(&written, &body), (status, refused), "{member}");
+        }
+    }
+
+    #[test]
+    fn a_format_of_a_type_a_body_names_is_held() {
+        let derived = App::new(()).post("/notes", write_derived).unwrap();
+        let written = App::new(()).post("/notes", write_by_hand).unwrap();
+        let good = r#"{"text":"hi","stars":1,"owner":{"name":"Ada","email":"ada@example.com"}}"#;
+        let answer = (200, "hi 1 0  0 Ada ada@example.com".to_owned());
+        assert_eq!(posted(&derived, good), answer);
+        assert_eq!(posted(&written, good), answer);
+
+        let bad = r#"{"text":"hi","stars":1,"owner":{"name":"Ada","email":"ada at home"}}"#;
+        let (status, refused) = posted(&derived, bad);
+        assert_eq!(status, 422);
+        assert!(
+            refused.ends_with(
+                r#""errors":[{"pointer":"/owner/email","reason":"format"}],"errors_cut":false}"#
+            ),
+            "{refused}"
+        );
+        assert_eq!(posted(&written, bad), (status, refused));
     }
 }
