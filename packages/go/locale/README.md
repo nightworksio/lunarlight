@@ -24,6 +24,12 @@ A tag knows its parts, its canonical form, whether each subtag is
 registered, its likely script and region, its names in English and in its
 own language, and the way it is written.
 
+`Tag.Addressing` is the words its language addresses a reader with,
+formally and informally, as German `Sie` and `du`: or that it has one way
+only, or that nothing is known of it. `Tag.AddressMarks` finds them in a
+text, each with whether it is ambiguous and its `Start` and `End` in
+bytes, so that the word is `text[Start:End]`.
+
 A choice among the available tags, `Lookup`, `Filter` and
 `AcceptLanguage.Lookup`, answers with the very tags it was handed; an
 `Accept-Language` header is never refused. `ReadSpelled`, `ReadAnySpelled`
