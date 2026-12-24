@@ -1,6 +1,7 @@
 use super::class::LAST;
 use super::reference::reference;
 use super::*;
+use lunarlight_testkit::every_text;
 
 fn matches(glob: &str, path: &str) -> bool {
     Glob::new(glob).unwrap().matches(path)
@@ -489,8 +490,8 @@ fn reference_class(rest: &[char], escapes: bool) -> Option<ReferenceClass> {
 
 #[test]
 fn every_short_class_and_escape_matches_every_short_path_as_its_definition_says() {
-    let globs = every(&['a', 'b', '[', ']', '-', '!', '\\'], 5);
-    let paths = every(&['a', 'b', '-', ']', '\\', '/', '['], 2);
+    let globs = every_text(&["a", "b", "[", "]", "-", "!", "\\"], 5);
+    let paths = every_text(&["a", "b", "-", "]", "\\", "/", "["], 2);
     for (classes, escapes) in [(true, true), (true, false), (false, true), (false, false)] {
         let options = Options::new().classes(classes).escapes(escapes);
         for glob in &globs {
@@ -508,24 +509,10 @@ fn every_short_class_and_escape_matches_every_short_path_as_its_definition_says(
     }
 }
 
-/// Every text of `alphabet` up to `longest` characters long.
-fn every(alphabet: &[char], longest: usize) -> Vec<String> {
-    let mut all = vec![String::new()];
-    let mut last = vec![String::new()];
-    for _ in 0..longest {
-        last = last
-            .iter()
-            .flat_map(|text| alphabet.iter().map(move |c| format!("{text}{c}")))
-            .collect();
-        all.extend(last.iter().cloned());
-    }
-    all
-}
-
 #[test]
 fn every_short_glob_matches_every_short_path_as_its_definition_says() {
-    let globs = every(&['a', '/', '*', '?'], 5);
-    let paths = every(&['a', 'b', '/'], 4);
+    let globs = every_text(&["a", "/", "*", "?"], 5);
+    let paths = every_text(&["a", "b", "/"], 4);
     for deep in [true, false] {
         for glob in &globs {
             let read = Glob::with(glob, Options::new().deep(deep)).unwrap();
@@ -737,8 +724,8 @@ fn two_globs_overlap_where_one_path_matches_both() {
 
 #[test]
 fn two_globs_overlap_exactly_where_some_short_path_matches_both() {
-    let alphabet = ['a', 'b', '/'];
-    let wildcards = ['a', '*', '?', '/'];
+    let alphabet = ["a", "b", "/"];
+    let wildcards = ["a", "*", "?", "/"];
     for options in [
         Options::new(),
         Options::new().deep(false),
@@ -753,7 +740,7 @@ fn two_globs_overlap_exactly_where_some_short_path_matches_both() {
         // A shortest path both match takes a character of one glob or the
         // other at each step, so globs of two characters that share a path
         // share one of four at most, and the answer is exact.
-        let (short, paths) = (read(every(&wildcards, 2)), every(&alphabet, 4));
+        let (short, paths) = (read(every_text(&wildcards, 2)), every_text(&alphabet, 4));
         for one in &short {
             for other in &short {
                 let shared = paths
@@ -763,7 +750,7 @@ fn two_globs_overlap_exactly_where_some_short_path_matches_both() {
             }
         }
         // Longer globs that share a short path overlap.
-        let (longer, paths) = (read(every(&wildcards, 3)), every(&alphabet, 3));
+        let (longer, paths) = (read(every_text(&wildcards, 3)), every_text(&alphabet, 3));
         for one in &longer {
             for other in &longer {
                 if paths

@@ -900,6 +900,4 @@ pub use kept::kept_below;
 #[cfg(test)]
 mod reference;
 #[cfg(test)]
-mod short;
-#[cfg(test)]
 mod tests;
