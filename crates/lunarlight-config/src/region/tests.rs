@@ -1,4 +1,5 @@
 use super::*;
+use lunarlight_testkit::every_text;
 
 const FILE: &str = "watch.{$DOMAIN} {\n\treverse_proxy media:8096\n}\n";
 
@@ -208,17 +209,8 @@ fn cleared_again(text: &str, owner: &str) -> String {
 
 #[test]
 fn taking_out_every_region_in_one_pass_answers_as_taking_them_out_one_by_one() {
-    let pieces = ["> a", "> b", "< a", "< b", "", "x", "\r"];
-    let mut arrangements = vec![String::new()];
-    for _ in 0..5 {
-        let longer: Vec<String> = arrangements
-            .iter()
-            .flat_map(|text| pieces.iter().map(move |piece| format!("{text}{piece}\n")))
-            .collect();
-        arrangements.extend(longer);
-        arrangements.dedup();
-    }
-    for text in &arrangements {
+    let lines = ["> a\n", "> b\n", "< a\n", "< b\n", "\n", "x\n", "\r\n"];
+    for text in &every_text(&lines, 5) {
         for ended in [text.clone(), text.trim_end_matches('\n').to_owned()] {
             assert_eq!(
                 short().cleared(&ended, |owner| owner == "a"),
