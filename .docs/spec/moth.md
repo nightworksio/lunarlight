@@ -504,8 +504,34 @@ reaches no runtime, and builds for both wasm32 targets.
   that is not one of the program's ends with `2`, as `clap` writes it,
   and runs nothing.
 
+- **A project to start from.** `moth` is a program of its own, which
+  stands before any application: `moth new NAME [--host HOST]` writes a
+  small, complete project, through the files port, into a directory
+  named for it below the one it is handed. The project is an API with a
+  group of routes behind a middleware, a body held to its type, a table
+  with its migration and its row, a test over `TestHost`, and its
+  released contract. `--host` names what serves it: `tokio`, the default
+  and the one host a project is written for.
+- **Its name.** It is the project's directory and its crate at once, so
+  it is one both take on every platform: `a` to `z` first, then `a` to
+  `z`, `0` to `9`, `-` and `_`, 64 bytes at most, no word of Rust's or
+  of cargo's, no crate the project depends on, and no name Windows gives
+  a device. One that is not is refused with `2`, by its kind: `empty`,
+  `long`, `start`, `character`, `reserved` or `unportable`.
+- **Where it writes.** Every path is the name and a path below it, read
+  as a path every file system takes, so nothing is written beside the
+  project's own directory. The caller says whether that directory is
+  there and holds something, as the port lists none: one that does is
+  left as it is, and the command fails as `occupied`. A file the port
+  refuses fails it as `unwritten`.
+- **The project builds.** Its files are kept as the tokio host's test
+  `tests/starter/field-notes`, built and run there against the host as
+  it is, and a test holds each file `new field-notes` writes to the file
+  there.
+
 Its tests drive a program over the core's application and the kit's
-fakes, and its migrations over SQLite in memory.
+fakes, its migrations over SQLite in memory, and `new` over the kit's
+fake of the files port.
 
 ## Data
 

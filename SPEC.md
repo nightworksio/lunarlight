@@ -728,7 +728,8 @@ names the umbrella, a binding, a harness or a tool.
 `moth-cli`, a tool that drives an application, stands on the hosts' line,
 so that it names the feature crates whose commands it runs, the
 migrations of `moth-sql` among them. It names no runtime, and builds for
-both wasm32 targets as a core crate does.
+both wasm32 targets as a core crate does. The project it starts,
+`moth new`, is written through the files port.
 
 Each is published as a component is, as `lunarlight-` and its name:
 `lunarlight-moth`, `lunarlight-moth-sql`, `lunarlight-moth-tokio` and so
