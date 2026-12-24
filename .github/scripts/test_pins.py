@@ -238,6 +238,7 @@ class DataFiles(unittest.TestCase):
             "crates/d/data/special-use.txt": "special-use-domain-names 2026-05-22\nregistry alt\n",
             "crates/d/data/only.txt": "special-use-domain-names 2026-05-22\n",
             "crates/e/data/idna.txt": "idna unicode 16.0.0\npvalid 2d\n",
+            "crates/f/data/laravel.txt": "laravel-message-selector 2026-12-18\nen\tnplurals=1; plural=0;\n",
         })
         self.assertEqual(pins.data(root), [
             pins.Data("crates/a/data/likely.txt", "cldr", "49"),
@@ -248,6 +249,7 @@ class DataFiles(unittest.TestCase):
             pins.Data("crates/d/data/only.txt", "special-use-domain-names", "2026-05-22"),
             pins.Data("crates/d/data/special-use.txt", "special-use-domain-names", "2026-05-22"),
             pins.Data("crates/e/data/idna.txt", "unicode", "16.0.0"),
+            pins.Data("crates/f/data/laravel.txt", "laravel-message-selector", "2026-12-18"),
         ])
 
     def test_a_file_whose_first_lines_name_no_source_it_knows_is_refused(self):
@@ -255,7 +257,8 @@ class DataFiles(unittest.TestCase):
                      "registry special-use-domain-names 2026-05-22", "language-subtag-registry 2026-11",
                      "language-subtag-registry", "iana-ipv4-special-registry 2026-12-08\nipv6 2025-10-09",
                      "cldr", "cldr 49 and more", "unicode 16.0.0", "idna unicode 16.0",
-                     "idna unicode 16.0.0 and more", ""]:
+                     "idna unicode 16.0.0 and more", "laravel 2026-12-18",
+                     "laravel-message-selector c5f312c7", "laravel-message-selector 13.2.0", ""]:
             with self.subTest(head):
                 root = self.tree({"crates/a/data/subtags.txt": head + "\n"})
                 with self.assertRaises(ValueError):
@@ -324,6 +327,37 @@ class DataFiles(unittest.TestCase):
                 for text in ["<registry><title>x</title></registry>", "<updated>soon</updated>", ""]:
                     with self.subTest(text), self.assertRaises(ValueError):
                         pins.dated(name, text)
+
+
+class Sources(unittest.TestCase):
+    def test_a_file_is_asked_for_by_its_repository_and_its_path(self):
+        source = pins.Source("laravel/framework", "src/Illuminate/Translation/Message Selector.php")
+        self.assertEqual(pins.changed(source), [
+            "gh", "api",
+            "repos/laravel/framework/commits?path=src%2FIlluminate%2FTranslation%2FMessage+Selector.php&per_page=1",
+            "--jq", ".[0].commit.committer.date[:10]"])
+
+    def test_the_day_is_all_that_github_answers(self):
+        name = "laravel-message-selector"
+        self.assertEqual(pins.day(name, "2026-12-18\n"), "2026-12-18")
+        self.assertEqual(pins.day(name, "2026-12-18"), "2026-12-18")
+        for text in ["", "null\n", "2026-12-18T15:30:36Z\n", "on 2026-12-18\n", "2026-12\n"]:
+            with self.subTest(text), self.assertRaises(ValueError):
+                pins.day(name, text)
+
+    def test_no_name_is_both_a_registry_and_a_file(self):
+        self.assertEqual(set(pins.REGISTRIES) & set(pins.SOURCES), set())
+        for name, source in pins.SOURCES.items():
+            with self.subTest(name):
+                self.assertTrue(pins.REGISTERED.fullmatch(f"{name} 2026-12-18"))
+                self.assertRegex(source.repository, r"\A[\w.-]+/[\w.-]+\Z")
+                self.assertFalse(source.path.startswith("/"))
+
+    def test_a_file_changed_since_is_named_and_one_of_the_same_day_is_not(self):
+        table = pins.Data("laravel.txt", "laravel-message-selector", "2026-12-18")
+        self.assertEqual(pins.stale([table], {"laravel-message-selector": "2026-12-19"}, []),
+                         ["laravel.txt is of laravel-message-selector of 2026-12-18, which has changed on 2026-12-19"])
+        self.assertEqual(pins.stale([table], {"laravel-message-selector": "2026-12-18"}, []), [])
 
 
 class LatestUnicode(unittest.TestCase):
