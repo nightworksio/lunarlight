@@ -141,6 +141,9 @@
     "locale": [
       "problem"
     ],
+    "merge": [
+      "problem"
+    ],
     "rand": [
       "port"
     ],
