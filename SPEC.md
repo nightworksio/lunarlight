@@ -250,7 +250,7 @@ L2 engines   .0 slack · redact · webhook · statement · messageformat · fact
                 markdown · aws · feed · signature · oauth · codeowners · hls · ci
                 oci · mail · forge · config · llm · token · webpush · ical
                 webauthn · session · registry · crawl · jsonld · translate
-                mcp · browser
+                mcp · browser · prose
              .1 gateway · activitypub · aws-lambda · llm-workers · llm-spin
              .2 chat
 L3 edges     .0 egress · pace · store · files
@@ -404,7 +404,7 @@ Each layer's components are described in a file of their own:
   `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`,
   `gateway`, `forge`, `config`, `llm`, `llm-workers`, `llm-spin`, `token`,
   `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`,
-  `translate`, `mcp`, `browser`, `activitypub` and `chat`.
+  `translate`, `mcp`, `browser`, `prose`, `activitypub` and `chat`.
 - [L3 edges](.docs/spec/l3.md), and [those that keep
   data](.docs/spec/l3-storage.md): `egress`, `native`, `trace-grpc`, `pace`, `store`,
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `files`,
@@ -490,6 +490,7 @@ there, so no credential is written into the JSON either way.
 | `jsonld` | package | yes | no | no | no | no | A page is read once for each visit to it and a block written once for each page served, each a few kilobytes, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `mcp` | package | no | no | no | no | no | A message of a few kilobytes is read and answered once for each request of a client, which crossing into a binding costs more than. |
 | `browser` | package | no | no | no | no | no | A run is a few commands for each page and waits on the browser between them, which crossing into a binding costs more than. |
+| `prose` | package | yes | no | no | no | no | A label, a message or a key is a few dozen characters, asked once for each text a tool reads and many thousands in a run, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `hls` | package | no | no | no | no | no | A playlist is read once for each fetch of it and rewritten once for each one served, from a few kilobytes to a few megabytes, which crossing into a binding costs more than. |
 | every other component | no | no | no | no | no | no | Rust only (ADR-0007). |
 

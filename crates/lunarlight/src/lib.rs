@@ -145,6 +145,9 @@ pub use lunarlight_locale as locale;
 #[cfg(feature = "problem")]
 pub use lunarlight_problem as problem;
 
+#[cfg(feature = "prose")]
+pub use lunarlight_prose as prose;
+
 #[cfg(feature = "schedule")]
 pub use lunarlight_schedule as schedule;
 

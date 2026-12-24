@@ -1,14 +1,15 @@
 # Languages, messages and text
 
-Language tags, translated messages, Markdown, places in a text, globs,
-names and Unicode's tables, each read the same in every language that
-ships it.
+Language tags, translated messages, Markdown, what a text is, places in
+a text, globs, names and Unicode's tables, each read the same in every
+language that ships it.
 
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`locale`](#locale) | language tags, `Accept-Language` and the best match | yes | yes | yes |
 | [`messageformat`](#messageformat) | ICU MessageFormat 1 and 2, CLDR plurals, gettext | yes | yes | yes |
 | [`markdown`](#markdown) | Markdown and MDX with spans, front matter edited in place | yes | | |
+| [`prose`](#prose) | whether a text is prose or a token | yes | yes | yes |
 | [`lines`](#lines) | a byte offset as a line and a column, and back | yes | | yes |
 | [`glob`](#glob) | `*`, `?` and `**` matched in bounded time | yes | yes | yes |
 | [`named`](#named) | an enum written as one name, the name a typo meant, a name's words and case | yes | yes | yes |
@@ -168,6 +169,32 @@ Its `chat` module writes Markdown in the markup a chat service reads.
 See the
 [crate README](../../crates/lunarlight-markdown/README.md) and
 [the spec](../spec/l2-text.md).
+
+## `prose`
+
+Whether a text is written for a person or for a machine: a URL, a path,
+an identifier, class names, a number, a pattern. The first kind that
+fits is the answer:
+
+<!-- from: crates/lunarlight-prose/src/lib.rs -->
+
+```rust
+use lunarlight_prose::{Kind, PatternKind, Style, Thresholds, kind};
+
+let thresholds = Thresholds::new();
+assert_eq!(kind("Save changes", &thresholds), Kind::Prose);
+assert_eq!(kind("https://example.com/a", &thresholds), Kind::Url);
+assert_eq!(kind("user_id", &thresholds), Kind::Identifier(Style::Snake));
+assert_eq!(kind("yyyy-MM-dd", &thresholds), Kind::Pattern(PatternKind::Date));
+assert_eq!(kind("x", &thresholds), Kind::Other);
+```
+
+A text that fits no token is prose where it has enough letters and
+words, which `Thresholds` sets, and `Other` where it has not. Only the
+first 16 KiB of a text are read.
+
+See the [crate README](../../crates/lunarlight-prose/README.md),
+[the spec](../spec/l2-text.md) and [`vectors/prose`](../../vectors/prose).
 
 ## `lines`
 

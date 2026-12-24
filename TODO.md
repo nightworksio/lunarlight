@@ -693,7 +693,7 @@ What the projects that build on Lunarlight ask for next, each box with
 the owner's choices, is in a file of its own part:
 
 - [P9.1 to P9.63](.docs/todo/features.md): new components and modules.
-- [P9.64 to P9.129, P9.157 to P9.161 and P9.162](.docs/todo/adoption.md):
+- [P9.64 to P9.129, P9.157 to P9.162 and P9.187](.docs/todo/adoption.md):
   what adoption needs.
 - [P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.179 and P9.181 to P9.183](.docs/todo/growth.md): what a
   self-hosted application, its clients and its plugins need.

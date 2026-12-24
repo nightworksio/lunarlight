@@ -114,6 +114,7 @@ lunarlight-oci = { path = "crates/lunarlight-oci" }
 lunarlight-pace = { path = "crates/lunarlight-pace" }
 lunarlight-port = { path = "crates/lunarlight-port" }
 lunarlight-problem = { path = "crates/lunarlight-problem" }
+lunarlight-prose = { path = "crates/lunarlight-prose" }
 lunarlight-rand = { path = "crates/lunarlight-rand" }
 lunarlight-redact = { path = "crates/lunarlight-redact" }
 lunarlight-registry = { path = "crates/lunarlight-registry" }

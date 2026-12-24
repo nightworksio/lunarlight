@@ -91,8 +91,8 @@ discovered, so requiring the package changes no log on its own.
 `secret`, `clock`, `redact`, `webhook`, `statement`, `locale`,
 `messageformat`, `json`, `yaml`, `csv`, `cbor`, `problem`, `sse`,
 `schedule`, `codegen`, `crypto`, `crawl`, `jsonld`, `http`, `ident`,
-`trace`, `ip`, `glob`, `units`, `named`, `shown`, `backoff`, `socket`
-and `egress`. Each
+`trace`, `ip`, `glob`, `units`, `named`, `shown`, `backoff`, `socket`,
+`prose` and `egress`. Each
 [component page](../components/README.md) shows its PHP beside its Rust.
 
 - [packages/php/lunarlight](../../packages/php/lunarlight/README.md): the

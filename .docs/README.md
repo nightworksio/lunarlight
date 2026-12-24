@@ -91,6 +91,8 @@ the areas.
 - [`messageformat`](components/text.md#messageformat),
   [`markdown`](components/text.md#markdown): translated messages, and
   Markdown with spans.
+- [`prose`](components/text.md#prose): whether a text is prose or a
+  token.
 - [`config`](components/formats.md#config): `.env`, INI and TOML edited
   in place.
 - [`feed`](components/web.md#feed), [`crawl`](components/web.md#crawl),
