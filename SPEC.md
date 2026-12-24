@@ -236,7 +236,7 @@ L1 values    http · socket · problem · locale · xml · json · yaml · sse
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws (+ aws-lambda) · feed · signature · oauth · codeowners · hls · ci · oci
              mail · gateway · forge · config · llm (+ llm-workers, llm-spin) · token · webpush
-             ical · webauthn · session · registry · crawl · jsonld
+             ical · webauthn · session · registry · crawl · jsonld · prose
 L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin, egress-workers, egress-fastly)
              native · trace-grpc · pace
              store (+ store-js, store-<backend>, store-fastly-kv)
@@ -375,7 +375,7 @@ Each layer's components are described in a file of their own:
   `messageformat`, `facts`, `markdown`, `aws`, `aws-lambda`, `feed`, `signature`,
   `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,
   `config`, `llm`, `llm-workers`, `llm-spin`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
-  `crawl` and `jsonld`.
+  `crawl`, `jsonld` and `prose`.
 - [L3 edges](.docs/spec/l3.md), and [those that keep
   data](.docs/spec/l3-storage.md): `egress`, `native`, `trace-grpc`, `pace`, `store`,
   `store-js`, `files`, `files-std`, `files-s3`, `files-r2`, `activitypub`, which stands above the
@@ -458,6 +458,7 @@ there, so no credential is written into the JSON either way.
 | `ci` | package | no | no | no | no | no | Its parts are carried apart. The run's ID token (`id_token`) and JSON on one line of a log, within `json`'s limits or ones the caller sets (`inert_json`, `inert_json_within`): the TypeScript package, as a job in any language asks for its token in one request and writes what it found to its log. What a job's variables say of its run, the rest of what it writes to its log and summary, a workflow or an action's `action.yml` read (`workflow`), and GitHub Actions' results service: Rust alone. Each is a few kilobytes read once, which crossing into a binding costs more than, and the package answers the vectors of the parts it carries (`id-token/` and `json/`) and passes over the rest. |
 | `crawl` | package | yes | no | no | no | no | A robots.txt is read once for each site a crawl visits and asked a path at a time, and a sitemap is read or written once for each crawl, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `jsonld` | package | yes | no | no | no | no | A page is read once for each visit to it and a block written once for each page served, each a few kilobytes, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `prose` | package | yes | no | no | no | no | A label, a message or a key is a few dozen characters, asked once for each text a tool reads and many thousands in a run, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `hls` | package | no | no | no | no | no | A playlist is read once for each fetch of it and rewritten once for each one served, from a few kilobytes to a few megabytes, which crossing into a binding costs more than. |
 | every other component | no | no | no | no | no | no | Rust only (ADR-0007). |
 

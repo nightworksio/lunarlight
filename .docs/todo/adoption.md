@@ -418,3 +418,14 @@ which is taken when; each box earns its place by P8's rule.
       leaves the tally, for a caller that keeps its window in a record of
       its own with compare-and-set; and `Window::starting(Starts::AtFirst)`
       for windows that start at a subject's first request. Rust only.
+- [ ] **P9.130 `prose`: whether a text is prose or a token.** (agent:
+      `lunarlight-extractor`, M) A new L2 crate, `lunarlight-prose`:
+      `kind(text, &Thresholds)` answers `Prose`, `Url`, `Email`, `Path`,
+      `Identifier` with its style, `CssClasses`, `Number`, `Pattern` (a
+      date or printf), `Mime`, `Regex`, `Symbol`, `Blank` or `Other`, the
+      first that fits in one order. The owner's choices: its name; Rust,
+      TypeScript and PHP; a separate `Other` for a text that fits no kind
+      and is too short to call prose; and one capitalised word, `Save`,
+      is prose. Only the first 16 KiB are read. A pure TypeScript
+      package and the extension's `Lunarlight\Prose\Prose`, with vectors
+      under `vectors/prose/`.

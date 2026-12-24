@@ -103,6 +103,7 @@ engines = [
   "messageformat",
   "oauth",
   "oci",
+  "prose",
   "redact",
   "registry",
   "session",
@@ -292,6 +293,7 @@ problem = [
   "lunarlight-yaml?/problem",
 ]
 rand = ["dep:lunarlight-rand"]
+prose = ["dep:lunarlight-prose"]
 redact = ["dep:lunarlight-redact"]
 registry = ["dep:lunarlight-registry"]
 schedule = ["dep:lunarlight-schedule"]
@@ -392,6 +394,7 @@ lunarlight-oci = { workspace = true, optional = true }
 lunarlight-pace = { workspace = true, optional = true }
 lunarlight-port = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
+lunarlight-prose = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-registry = { workspace = true, optional = true }

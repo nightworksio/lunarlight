@@ -4,6 +4,7 @@ lunarlight-statement
 lunarlight-messageformat
 lunarlight-facts
 lunarlight-markdown
+lunarlight-prose
 lunarlight-aws
 lunarlight-aws-lambda
 lunarlight-feed

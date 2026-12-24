@@ -269,6 +269,10 @@ pub(super) const ROWS: &[Component] = &[
     core("lunarlight-messageformat", Layer::Engines),
     core("lunarlight-facts", Layer::Engines),
     core("lunarlight-markdown", Layer::Engines),
+    // Whether a text is prose or a token: a URL as `url` reads one, in the
+    // layer below, and a name's words as `named` finds them, in the base
+    // layer.
+    core("lunarlight-prose", Layer::Engines),
     // AWS's signatures and endpoints, over `http`'s request.
     core("lunarlight-aws", Layer::Engines),
     // A function run under Lambda's runtime API over any `Http`, each HTTP

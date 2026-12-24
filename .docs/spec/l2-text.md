@@ -3,8 +3,10 @@
 Part of [SPEC.md](../../SPEC.md), whose section 2.2 places every layer
 and says what a component of each may use. These are the engines that
 read and write what a person writes for others to read: a message in
-every language, source code, Markdown, and a CODEOWNERS file; the others
-are in [L2 engines](l2.md), [L2 engines that speak to
+every language, source code, Markdown, a CODEOWNERS file, and the texts
+of a program told apart as prose and tokens.
+
+The others are in [L2 engines](l2.md), [L2 engines that speak to
 services](l2-services.md) and [L2 engines that read the web](l2-web.md).
 
 ## L2 `lunarlight-messageformat` (Rust + TS + Go, ext + c + python)
@@ -250,3 +252,40 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
 - Whether an owner exists is the forge's to say. An `Error` holds numbers
   alone, and behind the `problem` feature it explains itself as a
   `Problem`. Vectors under `vectors/codeowners/`.
+
+## L2 `lunarlight-prose` (Rust + TS, ext)
+
+- Whether a text is prose or a token. `kind(text, &Thresholds)` answers
+  a `Kind`: `Prose`, `Url`, `Email`, `Path`, `Identifier` with its
+  `Style` (snake, SCREAMING, kebab, camel, Pascal or dotted),
+  `CssClasses`, `Number`, `Pattern` with its `PatternKind` (a date or
+  printf), `Mime`, `Regex`, `Symbol`, `Blank` or `Other`. Each has a
+  name in snake case, which the twins and the vectors write.
+- The kinds are asked in one order and the first that fits is the
+  answer: blank, URL, email address, media type, path, number, pattern,
+  regular expression, class names, identifier, symbol. So a text that
+  fits two has one answer in every language: `image/logo.png` is a media
+  type, `/usr/bin/` a path, `%d` printf's, `btn-a` an identifier and
+  `btn-a btn-b` class names.
+- A text that fits none is `Prose` where it meets the `Thresholds`: the
+  fewest letters (2), the fewest words (1) and the least share of its
+  characters that are letters (0.5), each of which a caller sets. So one
+  capitalised word, `Save`, is prose. A text that misses one is `Other`:
+  the reader is not sure, and says so.
+- A URL is one `url` reads, held first to the shape a person means by
+  one: no white space, and a scheme with `//` after it or one of the few
+  that take none, such as `mailto`. An identifier's words are those
+  `named` finds, so camel and Pascal case are two words or more.
+  Letters, digits and white space are Unicode's, so prose in any script
+  is prose.
+- A date pattern is read in the letters of `strftime`, of ICU and Java,
+  and of PHP's `date()`. Nearly every letter is a pattern letter in the
+  last two, so each asks for more than letters: no letter twice, two
+  fields of a date or a time, and runs or single letters set apart.
+- A regular expression is told by its delimiters, or by two constructs
+  of one in a text without white space. Nothing runs one: each reader
+  passes over the text a fixed number of times, and only the first
+  16 KiB of a text are read, so a hostile text costs no more than its
+  length.
+- The grammars' tables are in `tables.json`, which the twins' tests
+  read. Vectors under `vectors/prose/`.
