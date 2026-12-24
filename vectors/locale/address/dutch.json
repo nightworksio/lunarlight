@@ -1,0 +1,202 @@
+{
+  "component": "locale",
+  "case": "address/dutch",
+  "input": {
+    "address_marks": [
+      "Wilt u uw wachtwoord wijzigen?",
+      "Wil je jouw wachtwoord wijzigen?",
+      "een uur",
+      "zou",
+      "nu",
+      "U",
+      "Uw",
+      "UW",
+      "u2",
+      "µ",
+      "Heb jij jullie gegevens, voor jou en jezelf?",
+      "uzelf en de uwe",
+      "Dat is de jouwe.",
+      "je'",
+      "ju"
+    ],
+    "language": "nl"
+  },
+  "expect": {
+    "ok": {
+      "Wilt u uw wachtwoord wijzigen?": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "u",
+            "ambiguous": false,
+            "start": 5,
+            "end": 6
+          },
+          {
+            "address": "formal",
+            "word": "uw",
+            "ambiguous": false,
+            "start": 7,
+            "end": 9
+          }
+        ]
+      },
+      "Wil je jouw wachtwoord wijzigen?": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "je",
+            "ambiguous": false,
+            "start": 4,
+            "end": 6
+          },
+          {
+            "address": "informal",
+            "word": "jouw",
+            "ambiguous": false,
+            "start": 7,
+            "end": 11
+          }
+        ]
+      },
+      "een uur": {
+        "addressing": "words",
+        "marks": []
+      },
+      "zou": {
+        "addressing": "words",
+        "marks": []
+      },
+      "nu": {
+        "addressing": "words",
+        "marks": []
+      },
+      "U": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "u",
+            "ambiguous": false,
+            "start": 0,
+            "end": 1
+          }
+        ]
+      },
+      "Uw": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "uw",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          }
+        ]
+      },
+      "UW": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "uw",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          }
+        ]
+      },
+      "u2": {
+        "addressing": "words",
+        "marks": []
+      },
+      "µ": {
+        "addressing": "words",
+        "marks": []
+      },
+      "Heb jij jullie gegevens, voor jou en jezelf?": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "jij",
+            "ambiguous": false,
+            "start": 4,
+            "end": 7
+          },
+          {
+            "address": "informal",
+            "word": "jullie",
+            "ambiguous": false,
+            "start": 8,
+            "end": 14
+          },
+          {
+            "address": "informal",
+            "word": "jou",
+            "ambiguous": false,
+            "start": 30,
+            "end": 33
+          },
+          {
+            "address": "informal",
+            "word": "jezelf",
+            "ambiguous": false,
+            "start": 37,
+            "end": 43
+          }
+        ]
+      },
+      "uzelf en de uwe": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "uzelf",
+            "ambiguous": false,
+            "start": 0,
+            "end": 5
+          },
+          {
+            "address": "formal",
+            "word": "uwe",
+            "ambiguous": false,
+            "start": 12,
+            "end": 15
+          }
+        ]
+      },
+      "Dat is de jouwe.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "jouwe",
+            "ambiguous": false,
+            "start": 10,
+            "end": 15
+          }
+        ]
+      },
+      "je'": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "je",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          }
+        ]
+      },
+      "ju": {
+        "addressing": "words",
+        "marks": []
+      }
+    }
+  }
+}

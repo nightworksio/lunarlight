@@ -1,0 +1,313 @@
+{
+  "component": "locale",
+  "case": "address/whole",
+  "input": {
+    "address_marks": [
+      "du",
+      "",
+      " ",
+      " .,;-",
+      "durch",
+      "Kakadu",
+      "Dual",
+      "Industrie",
+      "du_",
+      "_du",
+      "du2",
+      "2du",
+      "du²",
+      "dudu",
+      "du du",
+      "Hast du's? Kannst-du",
+      "(du)",
+      "{du}",
+      "%du",
+      "du/dich",
+      "du.dir",
+      "«du»",
+      "du dich",
+      "du­rch",
+      "du​rch",
+      "dú",
+      "du‍",
+      "﻿du",
+      "dü",
+      "ｄｕ",
+      "Haben Sie Ihr Konto, hast du deins?"
+    ],
+    "language": "de"
+  },
+  "expect": {
+    "ok": {
+      "du": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          }
+        ]
+      },
+      "": {
+        "addressing": "words",
+        "marks": []
+      },
+      " ": {
+        "addressing": "words",
+        "marks": []
+      },
+      " .,;-": {
+        "addressing": "words",
+        "marks": []
+      },
+      "durch": {
+        "addressing": "words",
+        "marks": []
+      },
+      "Kakadu": {
+        "addressing": "words",
+        "marks": []
+      },
+      "Dual": {
+        "addressing": "words",
+        "marks": []
+      },
+      "Industrie": {
+        "addressing": "words",
+        "marks": []
+      },
+      "du_": {
+        "addressing": "words",
+        "marks": []
+      },
+      "_du": {
+        "addressing": "words",
+        "marks": []
+      },
+      "du2": {
+        "addressing": "words",
+        "marks": []
+      },
+      "2du": {
+        "addressing": "words",
+        "marks": []
+      },
+      "du²": {
+        "addressing": "words",
+        "marks": []
+      },
+      "dudu": {
+        "addressing": "words",
+        "marks": []
+      },
+      "du du": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 3,
+            "end": 5
+          }
+        ]
+      },
+      "Hast du's? Kannst-du": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 5,
+            "end": 7
+          },
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 18,
+            "end": 20
+          }
+        ]
+      },
+      "(du)": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 1,
+            "end": 3
+          }
+        ]
+      },
+      "{du}": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 1,
+            "end": 3
+          }
+        ]
+      },
+      "%du": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 1,
+            "end": 3
+          }
+        ]
+      },
+      "du/dich": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "address": "informal",
+            "word": "dich",
+            "ambiguous": false,
+            "start": 3,
+            "end": 7
+          }
+        ]
+      },
+      "du.dir": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "address": "informal",
+            "word": "dir",
+            "ambiguous": false,
+            "start": 3,
+            "end": 6
+          }
+        ]
+      },
+      "«du»": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 2,
+            "end": 4
+          }
+        ]
+      },
+      "du dich": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "address": "informal",
+            "word": "dich",
+            "ambiguous": false,
+            "start": 4,
+            "end": 8
+          }
+        ]
+      },
+      "du­rch": {
+        "addressing": "words",
+        "marks": []
+      },
+      "du​rch": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          }
+        ]
+      },
+      "dú": {
+        "addressing": "words",
+        "marks": []
+      },
+      "du‍": {
+        "addressing": "words",
+        "marks": []
+      },
+      "﻿du": {
+        "addressing": "words",
+        "marks": []
+      },
+      "dü": {
+        "addressing": "words",
+        "marks": []
+      },
+      "ｄｕ": {
+        "addressing": "words",
+        "marks": []
+      },
+      "Haben Sie Ihr Konto, hast du deins?": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": false,
+            "start": 6,
+            "end": 9
+          },
+          {
+            "address": "formal",
+            "word": "Ihr",
+            "ambiguous": false,
+            "start": 10,
+            "end": 13
+          },
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 26,
+            "end": 28
+          }
+        ]
+      }
+    }
+  }
+}

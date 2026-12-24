@@ -1,0 +1,154 @@
+{
+  "component": "locale",
+  "case": "address/german",
+  "input": {
+    "address_marks": [
+      "Sie haben gewonnen. Wir danken Ihnen für Ihre Nachricht!",
+      "Wie geht es dir? Dein Konto, deine Daten.",
+      "Wir haben euch eure Daten geschickt, damit ihr sie habt.",
+      "Bitte bestätigen Sie Ihre E-Mail-Adresse.",
+      "Melde dich an, um deinen Verlauf zu sehen.",
+      "Sie hat ihr Konto gelöscht."
+    ],
+    "language": "de-AT"
+  },
+  "expect": {
+    "ok": {
+      "Sie haben gewonnen. Wir danken Ihnen für Ihre Nachricht!": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 0,
+            "end": 3
+          },
+          {
+            "address": "formal",
+            "word": "Ihnen",
+            "ambiguous": false,
+            "start": 31,
+            "end": 36
+          },
+          {
+            "address": "formal",
+            "word": "Ihre",
+            "ambiguous": false,
+            "start": 42,
+            "end": 46
+          }
+        ]
+      },
+      "Wie geht es dir? Dein Konto, deine Daten.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "dir",
+            "ambiguous": false,
+            "start": 12,
+            "end": 15
+          },
+          {
+            "address": "informal",
+            "word": "dein",
+            "ambiguous": false,
+            "start": 17,
+            "end": 21
+          },
+          {
+            "address": "informal",
+            "word": "deine",
+            "ambiguous": false,
+            "start": 29,
+            "end": 34
+          }
+        ]
+      },
+      "Wir haben euch eure Daten geschickt, damit ihr sie habt.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "euch",
+            "ambiguous": false,
+            "start": 10,
+            "end": 14
+          },
+          {
+            "address": "informal",
+            "word": "eure",
+            "ambiguous": false,
+            "start": 15,
+            "end": 19
+          },
+          {
+            "address": "informal",
+            "word": "ihr",
+            "ambiguous": true,
+            "start": 43,
+            "end": 46
+          }
+        ]
+      },
+      "Bitte bestätigen Sie Ihre E-Mail-Adresse.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": false,
+            "start": 18,
+            "end": 21
+          },
+          {
+            "address": "formal",
+            "word": "Ihre",
+            "ambiguous": false,
+            "start": 22,
+            "end": 26
+          }
+        ]
+      },
+      "Melde dich an, um deinen Verlauf zu sehen.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "dich",
+            "ambiguous": false,
+            "start": 6,
+            "end": 10
+          },
+          {
+            "address": "informal",
+            "word": "deinen",
+            "ambiguous": false,
+            "start": 18,
+            "end": 24
+          }
+        ]
+      },
+      "Sie hat ihr Konto gelöscht.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 0,
+            "end": 3
+          },
+          {
+            "address": "informal",
+            "word": "ihr",
+            "ambiguous": true,
+            "start": 8,
+            "end": 11
+          }
+        ]
+      }
+    }
+  }
+}

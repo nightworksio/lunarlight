@@ -1,0 +1,215 @@
+{
+  "component": "locale",
+  "case": "address/case",
+  "input": {
+    "address_marks": [
+      "und du",
+      "und Du",
+      "und DU",
+      "und dU",
+      "und sie",
+      "und Sie",
+      "und SIE",
+      "und sIE",
+      "und ihnen",
+      "und IHNEN",
+      "und Ihnen",
+      "wenn ihr und Ihr",
+      "und IHR",
+      "und euch, Euch, EUCH",
+      "Dein, DEINE, deinem",
+      "und ſie",
+      "und Sıe",
+      "und dİch",
+      "und DİCH"
+    ],
+    "language": "de"
+  },
+  "expect": {
+    "ok": {
+      "und du": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 4,
+            "end": 6
+          }
+        ]
+      },
+      "und Du": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 4,
+            "end": 6
+          }
+        ]
+      },
+      "und DU": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 4,
+            "end": 6
+          }
+        ]
+      },
+      "und dU": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 4,
+            "end": 6
+          }
+        ]
+      },
+      "und sie": {
+        "addressing": "words",
+        "marks": []
+      },
+      "und Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": false,
+            "start": 4,
+            "end": 7
+          }
+        ]
+      },
+      "und SIE": {
+        "addressing": "words",
+        "marks": []
+      },
+      "und sIE": {
+        "addressing": "words",
+        "marks": []
+      },
+      "und ihnen": {
+        "addressing": "words",
+        "marks": []
+      },
+      "und IHNEN": {
+        "addressing": "words",
+        "marks": []
+      },
+      "und Ihnen": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Ihnen",
+            "ambiguous": false,
+            "start": 4,
+            "end": 9
+          }
+        ]
+      },
+      "wenn ihr und Ihr": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "ihr",
+            "ambiguous": true,
+            "start": 5,
+            "end": 8
+          },
+          {
+            "address": "formal",
+            "word": "Ihr",
+            "ambiguous": false,
+            "start": 13,
+            "end": 16
+          }
+        ]
+      },
+      "und IHR": {
+        "addressing": "words",
+        "marks": []
+      },
+      "und euch, Euch, EUCH": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "euch",
+            "ambiguous": false,
+            "start": 4,
+            "end": 8
+          },
+          {
+            "address": "informal",
+            "word": "euch",
+            "ambiguous": false,
+            "start": 10,
+            "end": 14
+          },
+          {
+            "address": "informal",
+            "word": "euch",
+            "ambiguous": false,
+            "start": 16,
+            "end": 20
+          }
+        ]
+      },
+      "Dein, DEINE, deinem": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "dein",
+            "ambiguous": false,
+            "start": 0,
+            "end": 4
+          },
+          {
+            "address": "informal",
+            "word": "deine",
+            "ambiguous": false,
+            "start": 6,
+            "end": 11
+          },
+          {
+            "address": "informal",
+            "word": "deinem",
+            "ambiguous": false,
+            "start": 13,
+            "end": 19
+          }
+        ]
+      },
+      "und ſie": {
+        "addressing": "words",
+        "marks": []
+      },
+      "und Sıe": {
+        "addressing": "words",
+        "marks": []
+      },
+      "und dİch": {
+        "addressing": "words",
+        "marks": []
+      },
+      "und DİCH": {
+        "addressing": "words",
+        "marks": []
+      }
+    }
+  }
+}

@@ -1,0 +1,451 @@
+{
+  "component": "locale",
+  "case": "address/sentence",
+  "input": {
+    "address_marks": [
+      "Sie",
+      " Sie",
+      "„Sie",
+      "(Sie",
+      "Gut. Sie",
+      "Gut! Sie",
+      "Gut? Sie",
+      "Gut… Sie",
+      "Gut: Sie",
+      "Gut. »Sie",
+      "Gut\nSie",
+      "Gut\n\n- Sie",
+      "1. Sie",
+      "z.B. Sie",
+      "Haben Sie",
+      "Gut, Sie",
+      "Gut; Sie",
+      "Gut - Sie",
+      "Gut (Sie",
+      "Gut „Sie",
+      "Gut\tSie",
+      "Gut\rSie",
+      "Gut. Haben Sie",
+      "a Sie",
+      "1 Sie",
+      "Sie haben. Sie! Haben Sie Ihr",
+      "Ihnen",
+      "Wir danken Ihnen. Ihnen und Ihrem Team",
+      "Ihr habt gewonnen",
+      "Du",
+      "wir und Du"
+    ],
+    "language": "de"
+  },
+  "expect": {
+    "ok": {
+      "Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      " Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 1,
+            "end": 4
+          }
+        ]
+      },
+      "„Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 3,
+            "end": 6
+          }
+        ]
+      },
+      "(Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 1,
+            "end": 4
+          }
+        ]
+      },
+      "Gut. Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 5,
+            "end": 8
+          }
+        ]
+      },
+      "Gut! Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 5,
+            "end": 8
+          }
+        ]
+      },
+      "Gut? Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 5,
+            "end": 8
+          }
+        ]
+      },
+      "Gut… Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 7,
+            "end": 10
+          }
+        ]
+      },
+      "Gut: Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 5,
+            "end": 8
+          }
+        ]
+      },
+      "Gut. »Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 8,
+            "end": 11
+          }
+        ]
+      },
+      "Gut\nSie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 4,
+            "end": 7
+          }
+        ]
+      },
+      "Gut\n\n- Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 7,
+            "end": 10
+          }
+        ]
+      },
+      "1. Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 3,
+            "end": 6
+          }
+        ]
+      },
+      "z.B. Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 5,
+            "end": 8
+          }
+        ]
+      },
+      "Haben Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": false,
+            "start": 6,
+            "end": 9
+          }
+        ]
+      },
+      "Gut, Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": false,
+            "start": 5,
+            "end": 8
+          }
+        ]
+      },
+      "Gut; Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": false,
+            "start": 5,
+            "end": 8
+          }
+        ]
+      },
+      "Gut - Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": false,
+            "start": 6,
+            "end": 9
+          }
+        ]
+      },
+      "Gut (Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": false,
+            "start": 5,
+            "end": 8
+          }
+        ]
+      },
+      "Gut „Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": false,
+            "start": 7,
+            "end": 10
+          }
+        ]
+      },
+      "Gut\tSie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": false,
+            "start": 4,
+            "end": 7
+          }
+        ]
+      },
+      "Gut\rSie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": false,
+            "start": 4,
+            "end": 7
+          }
+        ]
+      },
+      "Gut. Haben Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": false,
+            "start": 11,
+            "end": 14
+          }
+        ]
+      },
+      "a Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": false,
+            "start": 2,
+            "end": 5
+          }
+        ]
+      },
+      "1 Sie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": false,
+            "start": 2,
+            "end": 5
+          }
+        ]
+      },
+      "Sie haben. Sie! Haben Sie Ihr": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 0,
+            "end": 3
+          },
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": true,
+            "start": 11,
+            "end": 14
+          },
+          {
+            "address": "formal",
+            "word": "Sie",
+            "ambiguous": false,
+            "start": 22,
+            "end": 25
+          },
+          {
+            "address": "formal",
+            "word": "Ihr",
+            "ambiguous": false,
+            "start": 26,
+            "end": 29
+          }
+        ]
+      },
+      "Ihnen": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Ihnen",
+            "ambiguous": true,
+            "start": 0,
+            "end": 5
+          }
+        ]
+      },
+      "Wir danken Ihnen. Ihnen und Ihrem Team": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Ihnen",
+            "ambiguous": false,
+            "start": 11,
+            "end": 16
+          },
+          {
+            "address": "formal",
+            "word": "Ihnen",
+            "ambiguous": true,
+            "start": 18,
+            "end": 23
+          },
+          {
+            "address": "formal",
+            "word": "Ihrem",
+            "ambiguous": false,
+            "start": 28,
+            "end": 33
+          }
+        ]
+      },
+      "Ihr habt gewonnen": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Ihr",
+            "ambiguous": true,
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      "Du": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          }
+        ]
+      },
+      "wir und Du": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "du",
+            "ambiguous": false,
+            "start": 8,
+            "end": 10
+          }
+        ]
+      }
+    }
+  }
+}

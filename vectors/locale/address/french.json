@@ -1,0 +1,291 @@
+{
+  "component": "locale",
+  "case": "address/french",
+  "input": {
+    "address_marks": [
+      "Voulez-vous continuer ?",
+      "Je t'aime, t’as vu, a-t-il",
+      "Tu as ton compte, c'est le tien.",
+      "Vous avez votre compte et vos données.",
+      "le vôtre, les vôtres, la tienne, les tiennes",
+      "Tiens, te voilà avec ta sœur et tes amis",
+      "toi",
+      "TOI",
+      "VOUS",
+      "t",
+      "T'",
+      "et'",
+      "t'",
+      "t’",
+      "t`as",
+      "tutoyer",
+      "toit",
+      "vouvoyer",
+      "l'état",
+      "Y a-t-il ?",
+      "tû"
+    ],
+    "language": "fr"
+  },
+  "expect": {
+    "ok": {
+      "Voulez-vous continuer ?": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "vous",
+            "ambiguous": true,
+            "start": 7,
+            "end": 11
+          }
+        ]
+      },
+      "Je t'aime, t’as vu, a-t-il": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "t'",
+            "ambiguous": false,
+            "start": 3,
+            "end": 5
+          },
+          {
+            "address": "informal",
+            "word": "t’",
+            "ambiguous": false,
+            "start": 11,
+            "end": 15
+          }
+        ]
+      },
+      "Tu as ton compte, c'est le tien.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "tu",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "address": "informal",
+            "word": "ton",
+            "ambiguous": true,
+            "start": 6,
+            "end": 9
+          },
+          {
+            "address": "informal",
+            "word": "tien",
+            "ambiguous": false,
+            "start": 27,
+            "end": 31
+          }
+        ]
+      },
+      "Vous avez votre compte et vos données.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "vous",
+            "ambiguous": true,
+            "start": 0,
+            "end": 4
+          },
+          {
+            "address": "formal",
+            "word": "votre",
+            "ambiguous": true,
+            "start": 10,
+            "end": 15
+          },
+          {
+            "address": "formal",
+            "word": "vos",
+            "ambiguous": true,
+            "start": 26,
+            "end": 29
+          }
+        ]
+      },
+      "le vôtre, les vôtres, la tienne, les tiennes": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "vôtre",
+            "ambiguous": true,
+            "start": 3,
+            "end": 9
+          },
+          {
+            "address": "formal",
+            "word": "vôtres",
+            "ambiguous": true,
+            "start": 15,
+            "end": 22
+          },
+          {
+            "address": "informal",
+            "word": "tienne",
+            "ambiguous": false,
+            "start": 27,
+            "end": 33
+          },
+          {
+            "address": "informal",
+            "word": "tiennes",
+            "ambiguous": false,
+            "start": 39,
+            "end": 46
+          }
+        ]
+      },
+      "Tiens, te voilà avec ta sœur et tes amis": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "tiens",
+            "ambiguous": true,
+            "start": 0,
+            "end": 5
+          },
+          {
+            "address": "informal",
+            "word": "te",
+            "ambiguous": false,
+            "start": 7,
+            "end": 9
+          },
+          {
+            "address": "informal",
+            "word": "ta",
+            "ambiguous": false,
+            "start": 22,
+            "end": 24
+          },
+          {
+            "address": "informal",
+            "word": "tes",
+            "ambiguous": false,
+            "start": 34,
+            "end": 37
+          }
+        ]
+      },
+      "toi": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "toi",
+            "ambiguous": false,
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      "TOI": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "toi",
+            "ambiguous": false,
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      "VOUS": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "vous",
+            "ambiguous": true,
+            "start": 0,
+            "end": 4
+          }
+        ]
+      },
+      "t": {
+        "addressing": "words",
+        "marks": []
+      },
+      "T'": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "t'",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          }
+        ]
+      },
+      "et'": {
+        "addressing": "words",
+        "marks": []
+      },
+      "t'": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "t'",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          }
+        ]
+      },
+      "t’": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "t’",
+            "ambiguous": false,
+            "start": 0,
+            "end": 4
+          }
+        ]
+      },
+      "t`as": {
+        "addressing": "words",
+        "marks": []
+      },
+      "tutoyer": {
+        "addressing": "words",
+        "marks": []
+      },
+      "toit": {
+        "addressing": "words",
+        "marks": []
+      },
+      "vouvoyer": {
+        "addressing": "words",
+        "marks": []
+      },
+      "l'état": {
+        "addressing": "words",
+        "marks": []
+      },
+      "Y a-t-il ?": {
+        "addressing": "words",
+        "marks": []
+      },
+      "tû": {
+        "addressing": "words",
+        "marks": []
+      }
+    }
+  }
+}
