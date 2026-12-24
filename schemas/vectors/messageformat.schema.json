@@ -97,6 +97,21 @@
           "required": [
             "laravel_index"
           ]
+        },
+        {
+          "required": [
+            "laravel_read"
+          ]
+        },
+        {
+          "required": [
+            "laravel_segment"
+          ]
+        },
+        {
+          "required": [
+            "laravel_coverage"
+          ]
         }
       ],
       "type": "object"

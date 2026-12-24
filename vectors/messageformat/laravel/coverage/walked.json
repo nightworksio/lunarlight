@@ -1,0 +1,2587 @@
+{
+  "component": "messageformat",
+  "case": "laravel/coverage/walked",
+  "input": {
+    "laravel_coverage": {
+      "en": [
+        "a|{5} b",
+        "{12} a|{10} b",
+        "{25} a|{101} b|{21} c|{2} d",
+        "a|[5,8] b|[22,24] c"
+      ],
+      "pl": [
+        "a|{99} b",
+        "[4,104] a|[101,104] b|{3} c",
+        "[0,1] a|[111,*] b|[4,4] c|d|[21,185] e|f",
+        "[270,368] a|[25,*] b|c|{105} d|{4} e"
+      ],
+      "ru": [
+        "[3,*] a|b|[8,*] c",
+        "a|b|[20,25] c",
+        "[11,79] a|b|{111} c",
+        "{102} a|[2,102] b|[5,14] c|[21,*] d|[*,20] e"
+      ],
+      "ar": [
+        "a|{101} b|{3} c",
+        "[4,105] a|[99,*] b|{5} c",
+        "{0} a|[1,*] b|[19,*] c|[22,*] d|{1} e|[*,195] f|[4,*] g",
+        "[5,*] a|[99,99] b|{100} c"
+      ],
+      "lv": [
+        "[111,*] a|b|c|{25} d|e",
+        "a|[19,*] b|[8,107] c",
+        "[*,100] a|[102,111] b|[5,*] c",
+        "a|b|{0} c|[3,*] d"
+      ],
+      "cy": [
+        "a|[98,*] b|{3} c",
+        "[0,*] a|[*,0] b|c|[21,*] d",
+        "[22,*] a|[8,*] b|[20,*] c",
+        "[5,5] a|{11} b|[1,10] c|d"
+      ],
+      "sl": [
+        "{3} a|[160,165] b|[100,*] c",
+        "[*,*] a|[2,102] b|[21,*] c|{8} d|[20,70] e",
+        "[3,103] a|b",
+        "[20,118] a|[1,67] b|[*,292] c|d|{20} e|f|{20} g"
+      ],
+      "mt": [
+        "[11,*] a|[233,242] b",
+        "a|[0,50] b|[100,*] c",
+        "{8} a|b|[2,7] c",
+        "a|b|{0} c"
+      ],
+      "lt": [
+        "{20} a|b",
+        "a|{-1} b",
+        "a|b|[*,102] c",
+        "[25,123] a|{100} b|{-1} c|{21} d|[100,100] e"
+      ],
+      "he": [
+        "{21} a|b|[12,17] c|[21,*] d",
+        "{4} a|{21} b|{102} c|[101,111] d|[3,101] e",
+        "a|[22,121] b",
+        "{2} a|b|{99} c|[25,*] d"
+      ],
+      "ga": [
+        "{2} a|[3,13] b|[99,197] c",
+        "{100} a|{0} b",
+        "a|[19,*] b|[25,27] c|d|e|{102} f|{22} g",
+        "a|b|[0,100] c|d|e|[0,0] f"
+      ],
+      "cs": [
+        "[10,70] a|[4,4] b|{10} c|{19} d",
+        "[*,21] a|{21} b|c|d|{22} e|[197,202] f|[3,*] g",
+        "[21,22] a|[1,10] b|{22} c|[99,149] d",
+        "[8,*] a|[0,99] b"
+      ],
+      "ro": [
+        "[99,370] a|{5} b",
+        "{101} a|[*,100] b|[111,120] c",
+        "{5} a|b|c",
+        "[12,62] a|[11,109] b|c|[0.5,2.5] d"
+      ],
+      "mk": [
+        "[0.5,2.5] a|b|[101,*] c",
+        "{102} a|b",
+        "[22,*] a|{21} b|[225,*] c",
+        "[22,120] a|[20,30] b"
+      ],
+      "uk_UA": [
+        "a|[5,105] b|[20,*] c",
+        "a|b|{4} c|{5} d",
+        "{20} a|b",
+        "[20,*] a|{4} b|{129} c|[5,*] d|{111} e"
+      ],
+      "be": [
+        "a|[3,*] b|c|{8} d",
+        "a|b",
+        "[99,100] a|[1,11] b",
+        "a|{20} b|[-3,1] c|[199,*] d|[0,101] e|[100,199] f|{22} g"
+      ],
+      "hr": [
+        "[10,*] a|{3} b|c",
+        "[5,10] a|b",
+        "[102,*] a|{4} b|[2,*] c|{25} d",
+        "a|b|{101} c|[3,104] d"
+      ],
+      "ar_EG": [
+        "[20,*] a|[58,*] b|[3,4] c|[11,*] d|{101} e|[99,*] f",
+        "[25,126] a|[5,15] b|{19} c|[*,102] d|[1,101] e|[1,101] f|{100} g",
+        "[100,109] a|b|[1,4] c",
+        "[20,153] a|[0.5,2.5] b|[100,200] c|[53,54] d|{101} e|[*,5] f|[8,*] g"
+      ],
+      "sk": [
+        "a|{2} b|c|[19,69] d|e",
+        "[12,113] a|b|{99} c",
+        "a|[44,*] b|c|{2} d",
+        "a|{101} b"
+      ],
+      "dsb": [
+        "a|b",
+        "[111,*] a|{20} b|{2} c",
+        "[*,1] a|[0,50] b|c",
+        "[*,102] a|b|[132,141] c"
+      ],
+      "gd": [
+        "{101} a|[*,101] b|[22,22] c",
+        "a|[*,102] b|[*,22] c|d|e",
+        "[100,103] a|{0} b",
+        "[8,*] a|[*,1] b|{11} c|{5} d"
+      ],
+      "se": [
+        "[101,151] a|[81,83] b|[22,32] c|[12,21] d|[99,109] e",
+        "{19} a|{111} b|[21,21] c|[210,*] d|e",
+        "{19} a|[22,122] b|c|[100,110] d",
+        "a|{12} b|[3,103] c|[0,98] d|e"
+      ],
+      "is": [
+        "a|[25,125] b|c|[20,29] d|[*,22] e|{1.0} f|[21,122] g",
+        "[0,99] a|{4} b|[1,100] c|d",
+        "[5,*] a|[3,*] b|[*,5] c|d|{4} e|{22} f",
+        "[8,*] a|[111,111] b|{11} c"
+      ],
+      "tr": [
+        "[25,*] a|[22,*] b|{1} c",
+        "[11,*] a|{8} b",
+        "[111,*] a|{21} b|[10,10] c",
+        "[102,*] a|{102} b|[12,*] c|{3} d"
+      ],
+      "ja": [
+        "[101,151] a|[4,*] b|{8} c|[25,44] d|[10,11] e|[*,12] f",
+        "[100,201] a|{0} b|{21} c",
+        "[11,*] a|{229} b|[5,2] c|[80,178] d",
+        "a|{100} b|[102,*] c|{21} d|e|{12} f|{22} g"
+      ],
+      "lv_LV": [
+        "{20} a|{102} b|c|[289,*] d",
+        "[102,111] a|{10} b|[21,294] c|d",
+        "{101} a|[10,*] b|[102,395] c|d|{0} e",
+        "[100,*] a|b|[101,*] c|[2,*] d|{20} e|{22} f"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "en": {
+        "a|{5} b": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": []
+        },
+        "{12} a|{10} b": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0]
+          ]
+        },
+        "{25} a|{101} b|{21} c|{2} d": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0]
+          ]
+        },
+        "a|[5,8] b|[22,24] c": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": []
+        }
+      },
+      "pl": {
+        "a|{99} b": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "many",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "few", "2", 1],
+            ["partly_covered", "many", "0", 0],
+            ["missing_form", 2, "0"]
+          ]
+        },
+        "[4,104] a|[101,104] b|{3} c": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "many",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "many", "0", 2]
+          ]
+        },
+        "[0,1] a|[111,*] b|[4,4] c|d|[21,185] e|f": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "few", "2", 1],
+            ["partly_covered", "many", "5", 2],
+            ["unused_segment", 3],
+            ["unused_segment", 5]
+          ]
+        },
+        "[270,368] a|[25,*] b|c|{105} d|{4} e": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["partly_covered", "few", "2", 1],
+            ["partly_covered", "many", "0", 2],
+            ["unused_segment", 3]
+          ]
+        }
+      },
+      "ru": {
+        "[3,*] a|b|[8,*] c": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["partly_covered", "few", "2", 1],
+            ["partly_covered", "many", "5", 0]
+          ]
+        },
+        "a|b|[20,25] c": {
+          "categories": [
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "21", 2],
+            ["partly_covered", "few", "22", 2]
+          ]
+        },
+        "[11,79] a|b|{111} c": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "many",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "few", "2", 1]
+          ]
+        },
+        "{102} a|[2,102] b|[5,14] c|[21,*] d|[*,20] e": {
+          "categories": [
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "1", 4],
+            ["partly_covered", "few", "103", 3],
+            ["partly_covered", "many", "5", 1],
+            ["unused_segment", 2]
+          ]
+        }
+      },
+      "ar": {
+        "a|{101} b|{3} c": {
+          "categories": [
+            [
+              "zero",
+              "fully"
+            ],
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 1],
+            ["not_covered", "two", "2", 2],
+            ["partly_covered", "few", "4", 0],
+            ["not_covered", "many", "11", 0],
+            ["partly_covered", "other", "100", 0],
+            ["missing_form", 3, "4"],
+            ["missing_form", 4, "11"],
+            ["missing_form", 5, "100"]
+          ]
+        },
+        "[4,105] a|[99,*] b|{5} c": {
+          "categories": [
+            [
+              "zero",
+              "not_at_all"
+            ],
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "partly"
+            ],
+            [
+              "other",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "zero", "0", 0],
+            ["not_covered", "one", "1", 1],
+            ["not_covered", "two", "2", 2],
+            ["partly_covered", "few", "3", 0],
+            ["partly_covered", "many", "11", 0],
+            ["not_covered", "other", "100", 0],
+            ["missing_form", 3, "3"]
+          ]
+        },
+        "{0} a|[1,*] b|[19,*] c|[22,*] d|{1} e|[*,195] f|[4,*] g": {
+          "categories": [
+            [
+              "zero",
+              "fully"
+            ],
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "many",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "two", "2", 1],
+            ["not_covered", "few", "3", 1],
+            ["not_covered", "many", "11", 1],
+            ["not_covered", "other", "100", 1],
+            ["unused_segment", 2],
+            ["unused_segment", 3],
+            ["unused_segment", 4],
+            ["unused_segment", 5],
+            ["unused_segment", 6]
+          ]
+        },
+        "[5,*] a|[99,99] b|{100} c": {
+          "categories": [
+            [
+              "zero",
+              "not_at_all"
+            ],
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "zero", "0", 0],
+            ["not_covered", "one", "1", 1],
+            ["not_covered", "two", "2", 2],
+            ["partly_covered", "few", "3", 0],
+            ["not_covered", "many", "11", 0],
+            ["not_covered", "other", "100", 0],
+            ["missing_form", 3, "3"]
+          ]
+        }
+      },
+      "lv": {
+        "[111,*] a|b|c|{25} d|e": {
+          "categories": [
+            [
+              "zero",
+              "partly"
+            ],
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "zero", "10", 2],
+            ["not_covered", "one", "1", 1],
+            ["partly_covered", "other", "2", 2],
+            ["unused_segment", 4]
+          ]
+        },
+        "a|[19,*] b|[8,107] c": {
+          "categories": [
+            [
+              "zero",
+              "fully"
+            ],
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 1]
+          ]
+        },
+        "[*,100] a|[102,111] b|[5,*] c": {
+          "categories": [
+            [
+              "zero",
+              "fully"
+            ],
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0]
+          ]
+        },
+        "a|b|{0} c|[3,*] d": {
+          "categories": [
+            [
+              "zero",
+              "fully"
+            ],
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "21", 3],
+            ["partly_covered", "other", "2", 2],
+            ["unused_segment", 0]
+          ]
+        }
+      },
+      "cy": {
+        "a|[98,*] b|{3} c": {
+          "categories": [
+            [
+              "zero",
+              "not_at_all"
+            ],
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "many",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "zero", "0", 0],
+            ["not_covered", "two", "2", 1],
+            ["not_covered", "many", "6", 0],
+            ["partly_covered", "other", "4", 0],
+            ["missing_form", 3, "0"]
+          ]
+        },
+        "[0,*] a|[*,0] b|c|[21,*] d": {
+          "categories": [
+            [
+              "zero",
+              "fully"
+            ],
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "two", "2", 0],
+            ["partly_covered", "other", "8", 0],
+            ["unused_segment", 1],
+            ["unused_segment", 2],
+            ["unused_segment", 3]
+          ]
+        },
+        "[22,*] a|[8,*] b|[20,*] c": {
+          "categories": [
+            [
+              "zero",
+              "not_at_all"
+            ],
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "many",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "zero", "0", 0],
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "two", "2", 1],
+            ["not_covered", "few", "3", 0],
+            ["not_covered", "many", "6", 0],
+            ["partly_covered", "other", "4", 0],
+            ["missing_form", 3, "0"],
+            ["unused_segment", 2]
+          ]
+        },
+        "[5,5] a|{11} b|[1,10] c|d": {
+          "categories": [
+            [
+              "zero",
+              "not_at_all"
+            ],
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "zero", "0", 3],
+            ["not_covered", "two", "2", 2],
+            ["partly_covered", "other", "12", 3]
+          ]
+        }
+      },
+      "sl": {
+        "{3} a|[160,165] b|[100,*] c": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "two", "2", 1],
+            ["partly_covered", "few", "4", 2],
+            ["partly_covered", "other", "0", 0],
+            ["missing_form", 3, "0"]
+          ]
+        },
+        "[*,*] a|[2,102] b|[21,*] c|{8} d|[20,70] e": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "two", "2", 0],
+            ["not_covered", "few", "3", 0],
+            ["unused_segment", 1],
+            ["unused_segment", 2],
+            ["unused_segment", 3],
+            ["unused_segment", 4]
+          ]
+        },
+        "[3,103] a|b": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "other",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "two", "2", 1],
+            ["partly_covered", "few", "104", 0],
+            ["not_covered", "other", "0", 0],
+            ["missing_form", 2, "104"],
+            ["missing_form", 3, "0"]
+          ]
+        },
+        "[20,118] a|[1,67] b|[*,292] c|d|{20} e|f|{20} g": {
+          "categories": [
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "101", 0],
+            ["not_covered", "two", "2", 1],
+            ["not_covered", "few", "3", 1],
+            ["partly_covered", "other", "293", 3],
+            ["unused_segment", 4],
+            ["unused_segment", 5],
+            ["unused_segment", 6]
+          ]
+        }
+      },
+      "mt": {
+        "[11,*] a|[233,242] b": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "two", "2", 1],
+            ["not_covered", "few", "0", 1],
+            ["not_covered", "other", "20", 0]
+          ]
+        },
+        "a|[0,50] b|[100,*] c": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "fully"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 1],
+            ["partly_covered", "few", "103", 2],
+            ["not_covered", "many", "11", 1],
+            ["partly_covered", "other", "51", 0],
+            ["missing_form", 3, "51"]
+          ]
+        },
+        "{8} a|b|[2,7] c": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "fully"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["partly_covered", "few", "0", 1],
+            ["not_covered", "many", "11", 2],
+            ["not_covered", "other", "20", 0],
+            ["missing_form", 3, "20"]
+          ]
+        },
+        "a|b|{0} c": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "two",
+              "fully"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "many",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "many", "11", 2],
+            ["partly_covered", "other", "20", 0],
+            ["missing_form", 3, "20"]
+          ]
+        }
+      },
+      "lt": {
+        "{20} a|b": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "few", "2", 1],
+            ["partly_covered", "other", "0", 0],
+            ["missing_form", 2, "0"]
+          ]
+        },
+        "a|{-1} b": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "other",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["empty_condition", 1],
+            ["not_covered", "other", "0", 0],
+            ["missing_form", 2, "0"]
+          ]
+        },
+        "a|b|[*,102] c": {
+          "categories": [
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "1", 2]
+          ]
+        },
+        "[25,123] a|{100} b|{-1} c|{21} d|[100,100] e": {
+          "categories": [
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "other",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["empty_condition", 2],
+            ["partly_covered", "one", "1", 0],
+            ["partly_covered", "few", "2", 1],
+            ["not_covered", "other", "0", 2],
+            ["unused_segment", 4]
+          ]
+        }
+      },
+      "he": {
+        "{21} a|b|[12,17] c|[21,*] d": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "two", "2", 1],
+            ["partly_covered", "other", "0", 1]
+          ]
+        },
+        "{4} a|{21} b|{102} c|[101,111] d|[3,101] e": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0]
+          ]
+        },
+        "a|[22,121] b": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "two",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": []
+        },
+        "{2} a|b|{99} c|[25,*] d": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "fully"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["partly_covered", "other", "0", 1]
+          ]
+        }
+      },
+      "ga": {
+        "{2} a|[3,13] b|[99,197] c": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "fully"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0]
+          ]
+        },
+        "{100} a|{0} b": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "many",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "two", "2", 1],
+            ["not_covered", "few", "3", 0],
+            ["not_covered", "many", "7", 0],
+            ["partly_covered", "other", "11", 0],
+            ["missing_form", 2, "3"]
+          ]
+        },
+        "a|[19,*] b|[25,27] c|d|e|{102} f|{22} g": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "two", "2", 1],
+            ["unused_segment", 3],
+            ["unused_segment", 4],
+            ["unused_segment", 5],
+            ["unused_segment", 6]
+          ]
+        },
+        "a|b|[0,100] c|d|e|[0,0] f": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 2],
+            ["not_covered", "two", "2", 2],
+            ["unused_segment", 0],
+            ["unused_segment", 1],
+            ["unused_segment", 3],
+            ["unused_segment", 4],
+            ["unused_segment", 5]
+          ]
+        }
+      },
+      "cs": {
+        "[10,70] a|[4,4] b|{10} c|{19} d": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["unused_segment", 3]
+          ]
+        },
+        "[*,21] a|{21} b|c|d|{22} e|[197,202] f|[3,*] g": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "few", "2", 0],
+            ["partly_covered", "other", "23", 6],
+            ["unused_segment", 1],
+            ["unused_segment", 2],
+            ["unused_segment", 3]
+          ]
+        },
+        "[21,22] a|[1,10] b|{22} c|[99,149] d": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "few", "2", 1]
+          ]
+        },
+        "[8,*] a|[0,99] b": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 1],
+            ["not_covered", "few", "2", 1]
+          ]
+        }
+      },
+      "ro": {
+        "[99,370] a|{5} b": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["partly_covered", "few", "101", 0],
+            ["partly_covered", "other", "20", 0],
+            ["missing_form", 2, "20"]
+          ]
+        },
+        "{101} a|[*,100] b|[111,120] c": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 1]
+          ]
+        },
+        "{5} a|b|c": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "other",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["partly_covered", "few", "0", 1],
+            ["not_covered", "other", "20", 2]
+          ]
+        },
+        "[12,62] a|[11,109] b|c|[0.5,2.5] d": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "other", "63", 1]
+          ]
+        }
+      },
+      "mk": {
+        "[0.5,2.5] a|b|[101,*] c": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "other", "0", 1]
+          ]
+        },
+        "{102} a|b": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["partly_covered", "other", "0", 1]
+          ]
+        },
+        "[22,*] a|{21} b|[225,*] c": {
+          "categories": [
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "1", 0],
+            ["partly_covered", "other", "0", 1],
+            ["unused_segment", 2]
+          ]
+        },
+        "[22,120] a|[20,30] b": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0]
+          ]
+        }
+      },
+      "uk_UA": {
+        "a|[5,105] b|[20,*] c": {
+          "categories": [
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "many",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "21", 1],
+            ["not_covered", "few", "2", 1]
+          ]
+        },
+        "a|b|{4} c|{5} d": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "many",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "many", "0", 2]
+          ]
+        },
+        "{20} a|b": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "many",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "few", "2", 1],
+            ["partly_covered", "many", "0", 0],
+            ["missing_form", 2, "0"]
+          ]
+        },
+        "[20,*] a|{4} b|{129} c|[5,*] d|{111} e": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["partly_covered", "few", "22", 0],
+            ["unused_segment", 4]
+          ]
+        }
+      },
+      "be": {
+        "a|[3,*] b|c|{8} d": {
+          "categories": [
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "many",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "21", 1],
+            ["not_covered", "many", "0", 2],
+            ["unused_segment", 3]
+          ]
+        },
+        "a|b": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "many",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "many", "0", 0],
+            ["missing_form", 2, "0"]
+          ]
+        },
+        "[99,100] a|[1,11] b": {
+          "categories": [
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "many",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "21", 0],
+            ["not_covered", "few", "2", 1],
+            ["partly_covered", "many", "0", 0],
+            ["missing_form", 2, "0"]
+          ]
+        },
+        "a|{20} b|[-3,1] c|[199,*] d|[0,101] e|[100,199] f|{22} g": {
+          "categories": [
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "many",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "121", 5],
+            ["not_covered", "few", "2", 4],
+            ["unused_segment", 0],
+            ["unused_segment", 6]
+          ]
+        }
+      },
+      "hr": {
+        "[10,*] a|{3} b|c": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["partly_covered", "few", "22", 0],
+            ["partly_covered", "other", "0", 2]
+          ]
+        },
+        "[5,10] a|b": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "few", "2", 1],
+            ["partly_covered", "other", "0", 0],
+            ["missing_form", 2, "0"]
+          ]
+        },
+        "[102,*] a|{4} b|[2,*] c|{25} d": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "other",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "other", "0", 2],
+            ["unused_segment", 3]
+          ]
+        },
+        "a|b|{101} c|[3,104] d": {
+          "categories": [
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "other",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "21", 3],
+            ["not_covered", "other", "0", 2]
+          ]
+        }
+      },
+      "ar_EG": {
+        "[20,*] a|[58,*] b|[3,4] c|[11,*] d|{101} e|[99,*] f": {
+          "categories": [
+            [
+              "zero",
+              "not_at_all"
+            ],
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "zero", "0", 0],
+            ["not_covered", "one", "1", 1],
+            ["not_covered", "two", "2", 2],
+            ["partly_covered", "few", "5", 3],
+            ["not_covered", "other", "100", 0],
+            ["unused_segment", 4],
+            ["unused_segment", 5]
+          ]
+        },
+        "[25,126] a|[5,15] b|{19} c|[*,102] d|[1,101] e|[1,101] f|{100} g": {
+          "categories": [
+            [
+              "zero",
+              "fully"
+            ],
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "partly"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 3],
+            ["not_covered", "two", "2", 3],
+            ["partly_covered", "few", "3", 3],
+            ["partly_covered", "many", "16", 3],
+            ["partly_covered", "other", "100", 0],
+            ["unused_segment", 6]
+          ]
+        },
+        "[100,109] a|b|[1,4] c": {
+          "categories": [
+            [
+              "zero",
+              "not_at_all"
+            ],
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "zero", "0", 0],
+            ["not_covered", "two", "2", 2],
+            ["partly_covered", "few", "5", 0],
+            ["not_covered", "many", "11", 0],
+            ["partly_covered", "other", "200", 0],
+            ["missing_form", 3, "5"],
+            ["missing_form", 4, "11"],
+            ["missing_form", 5, "200"],
+            ["unused_segment", 1]
+          ]
+        },
+        "[20,153] a|[0.5,2.5] b|[100,200] c|[53,54] d|{101} e|[*,5] f|[8,*] g": {
+          "categories": [
+            [
+              "zero",
+              "fully"
+            ],
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "two",
+              "fully"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "partly"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "few", "6", 3],
+            ["partly_covered", "many", "11", 6],
+            ["partly_covered", "other", "100", 0],
+            ["unused_segment", 4]
+          ]
+        }
+      },
+      "sk": {
+        "a|{2} b|c|[19,69] d|e": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "other", "0", 2],
+            ["unused_segment", 4]
+          ]
+        },
+        "[12,113] a|b|{99} c": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "few", "2", 1]
+          ]
+        },
+        "a|[44,*] b|c|{2} d": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "few", "3", 1],
+            ["partly_covered", "other", "0", 2]
+          ]
+        },
+        "a|{101} b": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "few", "2", 1],
+            ["partly_covered", "other", "0", 0],
+            ["missing_form", 2, "0"]
+          ]
+        }
+      },
+      "dsb": {
+        "a|b": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "two",
+              "fully"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["unused_segment", 1]
+          ]
+        },
+        "[111,*] a|{20} b|{2} c": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "partly"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["partly_covered", "two", "102", 0],
+            ["not_covered", "few", "3", 0]
+          ]
+        },
+        "[*,1] a|[0,50] b|c": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "two", "2", 1],
+            ["not_covered", "few", "3", 1],
+            ["unused_segment", 2]
+          ]
+        },
+        "[*,102] a|b|[132,141] c": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "fully"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "few", "3", 0],
+            ["unused_segment", 1]
+          ]
+        }
+      },
+      "gd": {
+        "{101} a|[*,101] b|[22,22] c": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 1],
+            ["not_covered", "two", "2", 1],
+            ["not_covered", "few", "3", 1],
+            ["unused_segment", 2]
+          ]
+        },
+        "a|[*,102] b|[*,22] c|d|e": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 1],
+            ["not_covered", "two", "2", 1],
+            ["not_covered", "few", "3", 1],
+            ["unused_segment", 2],
+            ["unused_segment", 3],
+            ["unused_segment", 4]
+          ]
+        },
+        "[100,103] a|{0} b": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "two", "2", 0],
+            ["not_covered", "few", "3", 0]
+          ]
+        },
+        "[8,*] a|[*,1] b|{11} c|{5} d": {
+          "categories": [
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "11", 0],
+            ["not_covered", "two", "2", 0],
+            ["partly_covered", "other", "20", 0],
+            ["unused_segment", 2]
+          ]
+        }
+      },
+      "se": {
+        "[101,151] a|[81,83] b|[22,32] c|[12,21] d|[99,109] e": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "two", "2", 0]
+          ]
+        },
+        "{19} a|{111} b|[21,21] c|[210,*] d|e": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "two", "2", 0],
+            ["unused_segment", 4]
+          ]
+        },
+        "{19} a|[22,122] b|c|[100,110] d": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["not_covered", "two", "2", 0],
+            ["unused_segment", 2],
+            ["unused_segment", 3]
+          ]
+        },
+        "a|{12} b|[3,103] c|[0,98] d|e": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 3],
+            ["not_covered", "two", "2", 3],
+            ["unused_segment", 4]
+          ]
+        }
+      },
+      "is": {
+        "a|[25,125] b|c|[20,29] d|[*,22] e|{1.0} f|[21,122] g": {
+          "categories": [
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "1", 4],
+            ["unused_segment", 0],
+            ["unused_segment", 2],
+            ["unused_segment", 5],
+            ["unused_segment", 6]
+          ]
+        },
+        "[0,99] a|{4} b|[1,100] c|d": {
+          "categories": [
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "1", 0],
+            ["unused_segment", 3]
+          ]
+        },
+        "[5,*] a|[3,*] b|[*,5] c|d|{4} e|{22} f": {
+          "categories": [
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "1", 2],
+            ["unused_segment", 3],
+            ["unused_segment", 4],
+            ["unused_segment", 5]
+          ]
+        },
+        "[8,*] a|[111,111] b|{11} c": {
+          "categories": [
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "1", 0],
+            ["unused_segment", 2]
+          ]
+        }
+      },
+      "tr": {
+        "[25,*] a|[22,*] b|{1} c": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": []
+        },
+        "[11,*] a|{8} b": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0]
+          ]
+        },
+        "[111,*] a|{21} b|[10,10] c": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0]
+          ]
+        },
+        "[102,*] a|{102} b|[12,*] c|{3} d": {
+          "categories": [
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 0],
+            ["unused_segment", 1]
+          ]
+        }
+      },
+      "ja": {
+        "[101,151] a|[4,*] b|{8} c|[25,44] d|[10,11] e|[*,12] f": {
+          "categories": [
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["unused_segment", 2],
+            ["unused_segment", 3],
+            ["unused_segment", 4]
+          ]
+        },
+        "[100,201] a|{0} b|{21} c": {
+          "categories": [
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": []
+        },
+        "[11,*] a|{229} b|[5,2] c|[80,178] d": {
+          "categories": [
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["empty_condition", 2],
+            ["unused_segment", 1],
+            ["unused_segment", 2],
+            ["unused_segment", 3]
+          ]
+        },
+        "a|{100} b|[102,*] c|{21} d|e|{12} f|{22} g": {
+          "categories": [
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["unused_segment", 4]
+          ]
+        }
+      },
+      "lv_LV": {
+        "{20} a|{102} b|c|[289,*] d": {
+          "categories": [
+            [
+              "zero",
+              "partly"
+            ],
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "zero", "10", 2],
+            ["not_covered", "one", "1", 1],
+            ["partly_covered", "other", "2", 2]
+          ]
+        },
+        "[102,111] a|{10} b|[21,294] c|d": {
+          "categories": [
+            [
+              "zero",
+              "fully"
+            ],
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "1", 1],
+            ["unused_segment", 3]
+          ]
+        },
+        "{101} a|[10,*] b|[102,395] c|d|{0} e": {
+          "categories": [
+            [
+              "zero",
+              "fully"
+            ],
+            [
+              "one",
+              "partly"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "one", "1", 1],
+            ["unused_segment", 3]
+          ]
+        },
+        "[100,*] a|b|[101,*] c|[2,*] d|{20} e|{22} f": {
+          "categories": [
+            [
+              "zero",
+              "fully"
+            ],
+            [
+              "one",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "one", "1", 1],
+            ["unused_segment", 2],
+            ["unused_segment", 4],
+            ["unused_segment", 5]
+          ]
+        }
+      }
+    }
+  }
+}
