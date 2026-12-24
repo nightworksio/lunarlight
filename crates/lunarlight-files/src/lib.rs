@@ -23,6 +23,9 @@
 //!   each segment then a name Windows takes, and never a drive, a UNC or a
 //!   device path. A [`Reading`] is the two together, and
 //!   [`Below::or_root`] reads `.` as the directory itself.
+//! - A path is held to that rule both as it was written and as it is
+//!   kept: `./C:x` is `C:x` without its `.`, and leaves. So a [`Below`]
+//!   read again from what it is written as is itself.
 //! - [`Kept`], what a write makes: the mode of the file and of the
 //!   directories it makes on the way, whether it makes them, and whether
 //!   every directory on the way must be the writer's own. [`Kept::OWNER`] is

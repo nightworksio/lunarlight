@@ -323,3 +323,75 @@ fn the_directory_itself_is_read_where_it_is_meant() {
         Err(Error::Unportable { at: 0 })
     );
 }
+
+#[test]
+fn a_drive_that_passing_over_a_dot_leaves_first_leaves_in_every_reading() {
+    let readings = [
+        Reading::new(),
+        Reading::new().names(Names::Portable),
+        Reading::new().separators(Separators::Both),
+        Reading::new()
+            .names(Names::Portable)
+            .separators(Separators::Both),
+    ];
+    for reading in readings {
+        for hidden in ["./C:/Windows", ".//./c:x", "./C:x", "././/C:", "./z:/./a"] {
+            assert_eq!(
+                Below::with(hidden, reading),
+                Err(Error::Leaves(Left::Absolute)),
+                "{hidden} read as {reading:?}"
+            );
+            assert_eq!(
+                Below::or_root(hidden, reading),
+                Err(Error::Leaves(Left::Absolute)),
+                "{hidden} read as {reading:?}"
+            );
+        }
+    }
+    // Read as Windows parts a path, a `\` hides one as a `/` does.
+    for hidden in [".\\C:\\Windows", ".\\.\\c:x", "./.\\C:"] {
+        assert_eq!(
+            Below::with(hidden, Separators::Both),
+            Err(Error::Leaves(Left::Absolute)),
+            "{hidden}"
+        );
+    }
+    // A colon that is no drive's, and a drive's that is not first, are
+    // part of a name where any name is taken.
+    for (kept, path) in [
+        ("./ab:c", "ab:c"),
+        ("./a/C:x", "a/C:x"),
+        ("./:c", ":c"),
+        ("./1:x", "1:x"),
+    ] {
+        let below = Below::new(kept).unwrap();
+        assert_eq!(below.as_str(), path, "{kept}");
+    }
+    // It leaves before a segment is looked at, and before a path of
+    // nothing is said to be one.
+    assert_eq!(Below::new("./C:/\0"), Err(Error::Leaves(Left::Absolute)));
+    assert_eq!(
+        Below::with("./C:/CON", Names::Portable),
+        Err(Error::Leaves(Left::Absolute))
+    );
+    assert_eq!(Below::new("./"), Err(Error::Empty));
+    assert_eq!(Below::or_root("./", Names::Any), Ok(None));
+}
+
+#[test]
+fn a_path_below_read_again_from_what_it_is_written_as_is_itself() {
+    for path in [
+        "./a//b/./c/",
+        "a",
+        "./ab:c",
+        "./a/C:x",
+        ".hidden/...",
+        "./:c",
+        "caf\u{e9}/\u{65e5}",
+    ] {
+        let below = Below::new(path).unwrap();
+        assert_eq!(Below::new(below.as_str()), Ok(below), "{path}");
+    }
+    let written = Below::with("a\\.\\b", Separators::Both).unwrap();
+    assert_eq!(Below::new(written.as_str()), Ok(written));
+}

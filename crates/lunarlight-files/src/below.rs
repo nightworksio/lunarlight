@@ -128,8 +128,11 @@ impl From<Separators> for Reading {
 /// `lunarlight_glob::stays_below` says: `a/../b` is refused rather than
 /// worked out, since what `a` is, a link among them, is the file system's
 /// to say. Its empty and `.` segments stay where they are and are passed
-/// over, so `./a//b/` is `a/b`. At least one segment is left, and none holds
-/// a NUL. Read with [`Names::Portable`], every segment is also a name every
+/// over, so `./a//b/` is `a/b`. The path that is left is held to that rule
+/// as well as the one that was written: `./C:x` is `C:x` without its `.`, a
+/// place on a drive that the written path only hid, and leaves. So a
+/// `Below` read again from what it is written as is itself. At least one
+/// segment is left, and none holds a NUL. Read with [`Names::Portable`], every segment is also a name every
 /// file system takes. Read with [`Separators::Both`], a `\` parts it too,
 /// and every segment is a name Windows takes; it is kept parted by `/`.
 ///
@@ -163,7 +166,9 @@ impl Below {
     ///
     /// The first of [`Error::Leaves`], [`Error::Empty`], [`Error::Nul`] and
     /// [`Error::Unportable`] that `path` breaks, in that order, and of the
-    /// last two the one at the first segment that breaks either.
+    /// last two the one at the first segment that breaks either. A path
+    /// that leaves only once its empty and `.` segments are passed over
+    /// leaves, before any segment is looked at.
     pub fn with(path: &str, reading: impl Into<Reading>) -> Result<Self, Error> {
         let reading = reading.into();
         let windows = reading.separators == Separators::Both;
@@ -180,6 +185,10 @@ impl Below {
             .filter(|segment| !segment.is_empty() && *segment != ".")
             .map(str::to_owned)
             .collect();
+        // What is kept is held to the rule too: a drive that stood behind
+        // a `.` stands first once the `.` is passed over.
+        let written = segments.join("/");
+        lunarlight_glob::stays_below(&written)?;
         if segments.is_empty() {
             return Err(Error::Empty);
         }
@@ -195,10 +204,7 @@ impl Below {
                 return Err(Error::Unportable { at });
             }
         }
-        Ok(Self {
-            written: segments.join("/"),
-            segments,
-        })
+        Ok(Self { written, segments })
     }
 
     /// `path`, read as [`with`](Self::with) reads it, where it may name the

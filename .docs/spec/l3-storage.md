@@ -309,6 +309,10 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
 
 ## L3 `lunarlight-files` (+ `lunarlight-files-std`, `lunarlight-files-s3`, `lunarlight-files-r2`) (Rust only)
 
+- A `Below` is held to `stays_below` both as it was written and as it is
+  kept. `./C:x` is `C:x` once its `.` is passed over, so it is refused
+  as `absolute`, before any segment is looked at. A `Below` read again
+  from what it is written as is itself.
 - `Below` is a path checked to name a file below its directory: relative,
   parted by `/`, climbing through no `..` as `glob`'s `stays_below` says,
   with empty and `.` segments passed over, at least one segment, and no
