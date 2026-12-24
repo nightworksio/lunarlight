@@ -34,8 +34,8 @@ What Moth is not:
   application runs; every wire is checked by the compiler.
 - Not an ORM. SQL is written by hand, with its parameters typed, and
   its rows read into the application's own structs.
-- No procedural macros. An application is plain Rust: builders, and
-  declarative macros as the kit's `port!` is one.
+- No procedural macro an application needs. It is plain Rust: builders,
+  and declarative macros as the kit's `port!` is one.
 
 ## Crates
 
@@ -45,11 +45,19 @@ What Moth is not:
 | `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`, `moth-contract` | `moth`, kit components, and the outside crates its row lists |
 | `moth-<host>` | a host: `moth-tokio`, `moth-workers`, `moth-spin`, `moth-fastly`, `moth-lambda` | `moth`, the feature crates whose ports it gives, the kit's adapters for its host, and the outside crates its row lists |
 | `moth-cli` | the commands: a tool that drives an application, on the hosts' line | `moth`, the feature crates whose commands it runs, kit components, and the outside crates its row lists |
+| `moth-derive` | optional derives of `Named` and `Typed`, each an `impl` written by hand otherwise; no crate names it | kit components, and `proc-macro2`, `quote` and `syn` |
 
 Each crate is published as a component is, as `lunarlight-` and its
 name: `lunarlight-moth`, `lunarlight-moth-sql`, `lunarlight-moth-tokio`
 and so on, in a directory of that name under `crates/`. This file calls
 each by its name alone, as the specification calls the components.
+
+`moth-derive`, the fourth `moth` line of SPEC 2.2's diagram, holds
+Moth's only procedural macros: a derive for each `impl` an application
+writes a line of for each field of a struct. Each `impl` is written by
+hand against public API, and no crate of the workspace names
+`moth-derive`, for its tests either: it stands above every other crate
+of Moth, and is no core crate.
 
 Three rules hold the split, each enforced by `lunarlight-arch` as the
 kit's are:
@@ -571,7 +579,7 @@ its own.
   a `scalar`.
 - **Rows by name.** A struct of the application's is read from a row by
   the names of its columns, through a trait it implements by hand, a
-  line for each field, which a derive can write. The names are those
+  line for each field, which `moth-derive` can write. The names are those
   the port's answer carries, as the database reports them: the name a
   column is written as, the one `AS` gives it, and each column of a `*`
   by its own, so no order of a statement's columns is depended on. A
