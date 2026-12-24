@@ -1,10 +1,10 @@
-// Names split into words and joined again in a case.
+// A name split into its words, and the words joined again in a case.
 
 import { lower, upper } from '@nightworksio/lunarlight-bytes';
 
 /**
  * How the words of a name are joined: `snake` (`user_id`), `screaming_snake` (`USER_ID`), `kebab`
- * (`user-id`, which no language here takes as a name; it is for files, packages and addresses),
+ * (`user-id`, which few languages take as a name of code; it is for files, packages and addresses),
  * `camel` (`userId`) or `pascal` (`UserId`, an acronym among them: `HttpServer`). Each joins the
  * words {@link words} finds, and upper and lower case are those of ASCII, which is all a word holds.
  */
@@ -103,8 +103,8 @@ export function cased(text: string, casing: Casing): string {
 }
 
 /**
- * What stands between the word `before` and the word `after`. A scope joins the number of a name
- * that is taken by it, as the word after the name's last.
+ * What stands between the word `before` and the word `after`. A caller that adds a word to a name
+ * that is cased joins it by this, as a number is joined to a name that is taken.
  */
 export function between(casing: Casing, before: string, after: string): string {
     switch (casing) {

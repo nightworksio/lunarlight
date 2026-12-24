@@ -12,7 +12,7 @@ test('every vector is answered', async () => {
 
 test('an input this runner does not know is refused', () => {
     expect(() => answer({ kind: 'guess' })).toThrow('no kind of case guess');
-    expect(() => answer({ kind: 'words', text: 'a', more: 1 })).toThrow(
+    expect(() => answer({ kind: 'reserved', language: 'rust', place: 'type', more: 1 })).toThrow(
         'does not know how to answer more',
     );
     expect(() => answer({ kind: 'reserved', language: 'go', place: 'type' })).toThrow(

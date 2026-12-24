@@ -1,8 +1,9 @@
 # @nightworksio/lunarlight-named
 
 The known name a misspelt one most likely meant, within a budget of
-edits. It answers as the Rust crate `lunarlight-named` does, and the
-shared vectors in `vectors/named` hold both to that.
+edits, and a name split into its words and written in a case. It answers
+as the Rust crate `lunarlight-named` does, and the shared vectors in
+`vectors/named` hold both to that.
 
 ```ts
 import { Budget, edits, nearest, within } from '@nightworksio/lunarlight-named';
@@ -38,6 +39,25 @@ suggestion, since a far guess misleads more than none.
   characters, where it is at most a bound, or `undefined`. It counts only
   the cells of the table near its diagonal, so its work grows with the
   bound and not with the square of the length.
+
+```ts
+import { cased, words } from '@nightworksio/lunarlight-named';
+
+words('XMLHttpRequest'); // ['XML', 'Http', 'Request']
+cased('HTTPServer', 'snake'); // 'http_server'
+cased('user_id', 'pascal'); // 'UserId'
+```
+
+- `words` splits a name into words: a run of ASCII letters and digits,
+  split again where an upper-case letter follows a lower-case one
+  (`userId`) or starts a word after an acronym (`HTTPServer`), a digit
+  carrying on its word (`HTTP2`, `2fa`). Every other character parts
+  words, beyond ASCII among them.
+- `cased` joins them as `snake`, `screaming_snake`, `kebab`, `camel` or
+  `pascal` case, the names `CASINGS` lists, with `_` between two runs of
+  digits.
+- `between` is what a casing puts between two words, for a caller that
+  adds a word to a name that is cased.
 
 Half a character, which no UTF-8 can hold, is read as U+FFFD, as the
 Rust crate holds every text. A name whose length alone is too far from a

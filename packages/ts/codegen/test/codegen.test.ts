@@ -201,9 +201,3 @@ test('a comment shows what it holds beyond ASCII as it is, and names no encoding
     expect(new Writer('python').doc('é').text).toBe('"""é"""\n');
     expect(new Writer('typescript').doc('é').text).toBe('/** é */\n');
 });
-
-test('a word runs over every ASCII letter and digit, to the last of each', () => {
-    expect(words('a9Zz09')).toEqual(['a9', 'Zz09']);
-    expect(words('AZb')).toEqual(['A', 'Zb']);
-    expect(words('a@')).toEqual(['a']);
-});
