@@ -92,6 +92,27 @@ fn an_answer_nested_past_the_depth_is_too_deep() {
 }
 
 #[test]
+fn an_answer_either_reader_refuses_for_another_reason_is_malformed() {
+    let limits = Limits::default();
+    let refused = [
+        // A key twice, in the value itself and within it.
+        r#"{"a":1,"a":2}"#,
+        r#"[{"a":{"b":1,"b":2}}]"#,
+        // What the value's reader refuses of what the bounded one takes.
+        "\u{feff}{}",
+        "1e999",
+        // No JSON, and more than one value.
+        "",
+        "{",
+        "{} {}",
+    ];
+    for text in refused {
+        assert_eq!(json(text, &limits), Err(Kind::Malformed), "{text}");
+    }
+    assert_eq!(json(" {\"a\":[1.5]}\n", &limits), Ok(json!({ "a": [1.5] })));
+}
+
+#[test]
 fn a_quote_is_the_shared_excerpt_within_the_limits() {
     let limits = Limits::default().excerpt(20);
     let said = "the key is password=hunter2hunter2 and more";

@@ -1,6 +1,7 @@
 //! What a model answered: the JSON value it wrote, checked against the
 //! schema, the tokens it cost, and why it stopped.
 
+use lunarlight_json::strict::{self, Mark, Unread};
 use lunarlight_secret::withheld::Quoted;
 use serde_json::Value;
 
@@ -151,32 +152,32 @@ impl Said {
     }
 }
 
-/// `text` read as one JSON value within `limits`: first by the bounded
-/// reader, which no depth or length makes recurse and which refuses a key
-/// written twice, then as a value.
+/// `text` read as one JSON value within `limits`, by `json`'s reader of a
+/// stranger's text: first by the bounded reader, which no depth or length
+/// makes recurse and which refuses a key written twice, then as a value.
+///
+/// The depth is no more than the most a caller may set, which is less
+/// than the 128 arrays and objects the value's reader refuses.
 ///
 /// # Errors
 ///
 /// [`Kind::TooLong`] past the most bytes, [`Kind::TooDeep`] past the
-/// depth, and [`Kind::Malformed`] where it is no JSON or holds a key twice:
-/// two readers of such an object could each keep another value.
+/// depth, and [`Kind::Malformed`] where it is no JSON, starts with a byte
+/// order mark, holds a number no double does, or holds a key twice: two
+/// readers of such an object could each keep another value.
 pub(crate) fn json(text: &str, limits: &Limits) -> Result<Value, Kind> {
-    if text.len() > limits.most_answer() {
-        return Err(Kind::TooLong);
-    }
-    let options = lunarlight_json::Options::new().limits(
-        lunarlight_json::Limits::default()
-            .bytes(limits.most_answer())
-            .depth(limits.most_depth()),
-    );
-    lunarlight_json::parse_unique(text, &options).map_err(|error| match error.reason() {
-        lunarlight_json::Kind::TooDeep { .. } => Kind::TooDeep,
+    let within = lunarlight_json::Limits::default()
+        .bytes(limits.most_answer())
+        .depth(limits.most_depth());
+    strict::unique(text, within, Mark::Refused).map_err(|unread| match unread {
+        Unread::Json(error) => match error.reason() {
+            lunarlight_json::Kind::TooLarge { .. } => Kind::TooLong,
+            lunarlight_json::Kind::TooDeep { .. } => Kind::TooDeep,
+            _ => Kind::Malformed,
+        },
+        // What serde does not read of what the bounded reader took.
         _ => Kind::Malformed,
-    })?;
-    // The bounded reader took the text, and its depth is no more than the
-    // most a caller may set, which is less than the 128 containers this
-    // reader refuses.
-    serde_json::from_str(text).map_err(|_| Kind::Malformed)
+    })
 }
 
 /// What an error quotes of `said`: [`Quoted::excerpt`] of it, at most the
