@@ -1,4 +1,5 @@
 use super::*;
+use lunarlight_testkit::every_text;
 
 const EVERY: [Spelling; 4] = [
     Spelling::Posix,
@@ -233,16 +234,8 @@ fn a_long_text_is_refused_before_it_is_read() {
 /// and read back as the same tag.
 #[test]
 fn whatever_is_read_comes_back() {
-    let alphabet = ['a', 'B', 'r', 'c', '1', '_', '-', '+', '@', '.'];
-    let mut texts = vec![String::new()];
-    let mut longest = texts.clone();
-    for _ in 0..4 {
-        longest = longest
-            .iter()
-            .flat_map(|text| alphabet.map(|character| format!("{text}{character}")))
-            .collect();
-        texts.extend(longest.iter().cloned());
-    }
+    let alphabet = ["a", "B", "r", "c", "1", "_", "-", "+", "@", "."];
+    let texts = every_text(&alphabet, 4);
     let mut read = 0;
     for text in &texts {
         for spelling in EVERY {
@@ -422,16 +415,8 @@ fn a_long_name_is_refused_before_any_system_reads_it() {
 /// same tag.
 #[test]
 fn whatever_any_reads_one_system_reads() {
-    let alphabet = ['a', 'B', 'r', 'R', 'c', '1', '_', '-', '+', '@', '.'];
-    let mut texts = vec![String::new()];
-    let mut longest = texts.clone();
-    for _ in 0..4 {
-        longest = longest
-            .iter()
-            .flat_map(|text| alphabet.map(|character| format!("{text}{character}")))
-            .collect();
-        texts.extend(longest.iter().cloned());
-    }
+    let alphabet = ["a", "B", "r", "R", "c", "1", "_", "-", "+", "@", "."];
+    let texts = every_text(&alphabet, 4);
     let mut read = 0;
     for text in &texts {
         let Ok((tag, spelling)) = Spelling::read_any(text) else {
