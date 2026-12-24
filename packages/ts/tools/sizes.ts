@@ -264,10 +264,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // part was read from; the refusal and the limits are `bytes`', as is reading UTF-8. Raised for
     // a text shortened to a limit between graphemes, with an ellipsis.
     lines: 3_200,
-    // The five files every implementation reads, whole: IANA's subtag registry, and CLDR's likely
-    // subtags, aliases, and names of languages with the table a name is folded by. They are near
-    // 40,000 of it; the code that reads a tag is the rest.
-    locale: 47_100,
+    // The seven files every implementation reads, whole: IANA's subtag registry, CLDR's likely
+    // subtags, aliases, and names of languages with the table a name is folded by, the words of
+    // address and the characters Unicode makes a word of. They are near 45,600 of it; the code
+    // that reads a tag and finds a word is the rest.
+    locale: 54_000,
     // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
     mail: 8_900,
     // Each provider's request written and its answer read, Postmark, Resend, Mailgun, Microsoft

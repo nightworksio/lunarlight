@@ -40,6 +40,13 @@ Tag.parse('zh-Hant').minimize().text; // 'zh-TW'
   Subtags). Both first make the tag canonical as CLDR's aliases say: `iw` is
   `he`, `sh` is `sr-Latn`.
 
+- `Tag.addressing` is the words a language addresses its reader with,
+  formally and informally, as German `Sie` and `du`: or `'one_way'`, as for
+  English, or `'unknown'` where no list is held. Its `marks(text)` finds
+  them in a text, each with whether it is ambiguous, its `start` and `end`
+  in bytes of UTF-8 as every implementation counts them, and its `index`
+  and `length` in the string.
+
 Bytes, as a header, an environment variable or a file name hands them over,
 are read by `Tag.fromBytes`, `Range.fromBytes`, `Spelling.readBytes`,
 `Spelling.readAnyBytes` and `AcceptLanguage.readBytes`.
@@ -57,10 +64,11 @@ For `unspellable` that is the part a spelling cannot say, which the Rust
 crate calls `part`: `euro` of `de_DE@euro`. For `no_likely_subtags` it is the
 language CLDR knows nothing of, which the Rust crate calls `language`.
 
-The data is the four files of `crates/lunarlight-locale/data/`, built into the
-package, and a test holds the copy to them: the IANA registry, which IANA
-releases under CC0 1.0, and CLDR's likely subtags and aliases, which Unicode
-releases under the Unicode License v3.
+The data is the seven files of `crates/lunarlight-locale/data/`, built into
+the package, and a test holds the copy to them: the IANA registry, which
+IANA releases under CC0 1.0, CLDR's likely subtags, aliases and names and
+the Unicode Character Database, which Unicode releases under the Unicode
+License v3, and the words of address.
 
 Where the Rust crate turns a `TagError` into a `Problem` behind its `problem`
 feature, this package leaves that to the caller, so that it depends on no other
