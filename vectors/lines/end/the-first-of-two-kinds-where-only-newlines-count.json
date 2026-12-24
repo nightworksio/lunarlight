@@ -1,0 +1,11 @@
+{
+  "component": "lines",
+  "case": "end/the-first-of-two-kinds-where-only-newlines-count",
+  "input": {
+    "text": "a\nb\r\n",
+    "ends": "newline"
+  },
+  "expect": {
+    "ok": "lf"
+  }
+}

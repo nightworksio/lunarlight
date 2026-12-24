@@ -1,0 +1,11 @@
+{
+  "component": "lines",
+  "case": "end/a-carriage-return-before-a-crlf",
+  "input": {
+    "text": "\r\r\n",
+    "ends": "all"
+  },
+  "expect": {
+    "ok": "cr"
+  }
+}

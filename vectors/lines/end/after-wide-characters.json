@@ -1,0 +1,11 @@
+{
+  "component": "lines",
+  "case": "end/after-wide-characters",
+  "input": {
+    "text": "é👩\r\nx\n",
+    "ends": "all"
+  },
+  "expect": {
+    "ok": "crlf"
+  }
+}

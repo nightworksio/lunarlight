@@ -1,0 +1,11 @@
+{
+  "component": "lines",
+  "case": "end/a-crlf-before-a-newline",
+  "input": {
+    "text": "a\r\nb\n",
+    "ends": "all"
+  },
+  "expect": {
+    "ok": "crlf"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "lines",
+  "case": "end/one-line",
+  "input": {
+    "text": "a",
+    "ends": "all"
+  },
+  "expect": {
+    "ok": null
+  }
+}

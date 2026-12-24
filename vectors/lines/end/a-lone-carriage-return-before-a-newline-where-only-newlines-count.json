@@ -1,0 +1,11 @@
+{
+  "component": "lines",
+  "case": "end/a-lone-carriage-return-before-a-newline-where-only-newlines-count",
+  "input": {
+    "text": "a\rb\n",
+    "ends": "newline"
+  },
+  "expect": {
+    "ok": "lf"
+  }
+}
