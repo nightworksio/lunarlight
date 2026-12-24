@@ -9,8 +9,8 @@ test('every vector of parse/, edit/, session/, canonical/, number/, quoted/, poi
     expect(vectors.length).toBeGreaterThanOrEqual(268);
     expect(vectors.filter(({ path }) => path.startsWith('rpc/'))).toHaveLength(72);
     expect(vectors.filter(({ path }) => path.startsWith('where/'))).toHaveLength(17);
-    expect(vectors.filter(({ path }) => path.startsWith('edit/'))).toHaveLength(101);
-    expect(vectors.filter(({ path }) => path.startsWith('session/'))).toHaveLength(35);
+    expect(vectors.filter(({ path }) => path.startsWith('edit/'))).toHaveLength(103);
+    expect(vectors.filter(({ path }) => path.startsWith('session/'))).toHaveLength(37);
     expect(vectors.filter(({ path }) => path.startsWith('canonical/'))).toHaveLength(16);
     expect(await failures(vectors, answer)).toEqual([]);
 });

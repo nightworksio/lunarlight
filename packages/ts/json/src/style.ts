@@ -50,7 +50,7 @@ export function line(space: string): string {
 
 /** What a text shows of what is between its values. */
 export interface Shown {
-    /** Whether a line in it ends with `\n`, `\r\n` among them, and whether one ends with `\r\n`. */
+    /** Whether a line in it ends with `\n`, `\r\n` among them, and whether the first does with `\r\n`. */
     readonly newline: boolean;
     readonly crlf: boolean;
     /** The space before the first member or element of its own value. */

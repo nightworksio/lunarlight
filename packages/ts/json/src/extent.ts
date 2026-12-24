@@ -15,7 +15,11 @@ export interface Extent {
     readonly lines: number;
     /** Whether a line in it ends with `\n`, `\r\n` among them. */
     readonly newline: boolean;
-    /** Whether a line in it ends with `\r\n`. */
+    /**
+     * Whether the first of its lines that end with `\n` ends with `\r\n`: a text is written with
+     * the line end of its first line, as `firstLineEnd` of `bytes` reads it where a lone `\r`
+     * ends none.
+     */
     readonly crlf: boolean;
     /** Whether it starts with `\n`. */
     readonly starts: boolean;
@@ -38,7 +42,9 @@ export function after(one: Extent, next: Extent): Extent {
         // The two halves of a `\r\n` are counted as a line's end each.
         lines: one.lines + next.lines - Number(split),
         newline: one.newline || next.newline,
-        crlf: one.crlf || next.crlf || split,
+        // The first line end of both is that of `one`, or else the `\r\n` split between them, or
+        // else that of `next`.
+        crlf: one.newline ? one.crlf : split || next.crlf,
         starts: one.starts,
         returns: next.returns,
     };
@@ -61,8 +67,9 @@ export class Span implements Extent {
         for (let at = start; at < end; at += 1) {
             const byte = source[at];
             if (byte === 0x0a) {
+                // Only the first `\n` says how the piece's lines end.
+                crlf = newline ? crlf : returned;
                 newline = true;
-                crlf ||= returned;
                 lines += Number(!returned);
             }
             returned = byte === 0x0d;
