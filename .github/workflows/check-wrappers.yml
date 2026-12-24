@@ -36,6 +36,7 @@ on:
       - crates/lunarlight-rand/**
       - crates/lunarlight-secret/**
       - crates/lunarlight-shown/**
+      - crates/lunarlight-unicode/**
       - crates/lunarlight-units/**
       - crates/lunarlight-yaml/**
       - Cargo.toml

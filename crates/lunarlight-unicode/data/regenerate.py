@@ -1,15 +1,24 @@
 #!/usr/bin/env python3
-"""Writes idna.txt and uts46.txt beside it: what IDNA asks of each character of a label.
+"""Writes every table of Unicode's the components read, each at one version of Unicode.
 
-    python3 -I crates/lunarlight-idna/data/regenerate.py <ucd>
+    python3 -I crates/lunarlight-unicode/data/regenerate.py <ucd>
+    python3 -I crates/lunarlight-unicode/data/regenerate.py --copies
 
-A host name in another script is valid where each of its labels is a U-label (RFC 5890, section
-2.3.2.1): every character PVALID, or CONTEXTJ or CONTEXTO with its rule met (RFC 5892), the label
-in Normalization Form C, and, in a name with a right-to-left label, each label held to the Bidi
-rule (RFC 5893). UTS #46 maps a name before it checks it, and takes a few more characters than
-IDNA2008 does. Each of those asks a property of Unicode's of a character, and this writes the
-ones the checks read, for the characters a label may hold under either, every one of them at
-Unicode 17.0.0:
+The first writes the three files beside it, and then the copies; the second writes the copies
+alone, from the files as they are.
+
+`marks.txt` holds every combining mark: each character whose general category is Mn, Mc or Me,
+which Rust's standard library does not say of a character.
+
+`idna.txt` and `uts46.txt` hold what IDNA asks of each character of a label. A host name in
+another script is valid where each of its labels is a U-label (RFC 5890, section 2.3.2.1): every
+character PVALID, or CONTEXTJ or CONTEXTO with its rule met (RFC 5892), the label in Normalization
+Form C, and, in a name with a right-to-left label, each label held to the Bidi rule (RFC 5893).
+UTS #46 maps a name before it checks it, and takes a few more characters than IDNA2008 does. Each
+of those asks a property of Unicode's of a character, and this writes the ones the checks read,
+for the characters a label may hold under either.
+
+Every property is read at Unicode 17.0.0:
 
 - Python's `unicodedata`, which Python 3.15 holds at 17.0.0: the general category, the
   bidirectional class, the canonical combining class, the decomposition, NFKC and case folding;
@@ -21,19 +30,26 @@ Unicode 17.0.0:
 
 The first two are at https://www.unicode.org/Public/17.0.0/ucd/, the third at
 https://www.unicode.org/Public/17.0.0/idna/. This refuses a Python or a file of another version,
-so that the tables are never of two. For a newer Unicode, change UNICODE, run this with a Python
-of that version and that version's three files, and run the vectors. README.md says what the
-lines hold.
+so that the tables are never of two. For a newer Unicode, change UNICODE here and in the crate's
+`src/lib.rs`, run this with a Python of that version and that version's three files, and run the
+vectors. README.md says what the lines hold.
+
+A package in another language reads a table from a copy of its file, written as a module of that
+language. COPIES names each, and a test of its package holds it to the file.
 """
 
 import sys
 import unicodedata
 from pathlib import Path
+from typing import NamedTuple
 
 LAST = 0x10FFFF
 
 # The version of Unicode every property is read at.
 UNICODE = "17.0.0"
+
+DATA = Path(__file__).parent
+ROOT = DATA.parents[2]
 
 # RFC 5892, section 2.6: the characters whose property is set by hand.
 EXCEPTIONS_PVALID = {0x00DF, 0x03C2, 0x06FD, 0x06FE, 0x0F0B, 0x3007}
@@ -279,6 +295,12 @@ def idna_lines(ucd, points, pvalid, held):
     return lines
 
 
+def marks_lines(points):
+    """The lines of marks.txt: every combining mark, of the general category Mn, Mc or Me."""
+    marks = ranges(point for point in points if unicodedata.category(character(point)).startswith("M"))
+    return [f"marks unicode {UNICODE}", f"mark {marks}"]
+
+
 def uts46_lines(status):
     """The lines of uts46.txt."""
     return [
@@ -290,10 +312,54 @@ def uts46_lines(status):
     ]
 
 
-def main():
+class Copy(NamedTuple):
+    """A copy of a file of this directory as a module of TypeScript: where the module is from the
+    repository's root, the file, the constant the module exports it as, the comment at the
+    module's head and the comment on the constant."""
+    path: str
+    file: str
+    name: str
+    head: str
+    doc: str
+
+
+COPIES = [
+    Copy(
+        "packages/ts/schema/src/format/data.ts",
+        "idna.txt",
+        "IDNA",
+        "// What IDNA asks of each character a label may hold, as the Rust crate `lunarlight-schema` reads\n"
+        "// it through `lunarlight-idna`: the file `crates/lunarlight-unicode/data/idna.txt`, whose README\n"
+        "// says what its lines hold. Its `regenerate.py` writes the file and this copy of it, and a test\n"
+        "// holds the copy to the file.\n",
+        "/** The tables, a table to a line: its name, then its runs of code points in hexadecimal. */\n",
+    ),
+]
+
+
+def module(copy, text):
+    """The module of `copy`, which holds `text`, the file, a line of it to a line of the module.
+
+    A line of a file here holds letters, digits, spaces and `+`, `-` and `=`, so each is written
+    between quotes as it is.
+    """
+    lines = text.splitlines()
+    if not lines or any("'" in line or "\\" in line for line in lines):
+        sys.exit(f"{copy.file} cannot be written as the lines of a module")
+    quoted = " +\n".join(f"    '{line}\\n'" for line in lines)
+    return f"{copy.head}\n{copy.doc}export const {copy.name}: string =\n{quoted};\n"
+
+
+def copies(root, data):
+    """Writes each module of COPIES under `root`, from its file in `data`."""
+    for copy in COPIES:
+        Path(root, copy.path).write_text(module(copy, Path(data, copy.file).read_text("utf-8")), "utf-8")
+
+
+def tables(ucd, data):
+    """Writes the three files into `data`, from Python's tables and the files of `ucd`."""
     if unicodedata.unidata_version != UNICODE:
         sys.exit(f"this Python's unicodedata is of Unicode {unicodedata.unidata_version}, not {UNICODE}")
-    ucd = sys.argv[1]
     points = [point for point in range(LAST + 1) if assigned(point)]
     properties = {point: derived(point) for point in points}
     pvalid = {point for point, value in properties.items() if value == "PVALID"}
@@ -302,8 +368,24 @@ def main():
     taken = {point for point, (kind, _) in status.items() if kind in ("valid", "deviation")}
     # What a label may hold, under IDNA2008 or once UTS #46 has mapped it.
     held = pvalid | context | taken
-    Path(__file__).with_name("idna.txt").write_text("\n".join(idna_lines(ucd, points, pvalid, held)) + "\n", "utf-8")
-    Path(__file__).with_name("uts46.txt").write_text("\n".join(uts46_lines(status)) + "\n", "utf-8")
+    written = {
+        "marks.txt": marks_lines(points),
+        "idna.txt": idna_lines(ucd, points, pvalid, held),
+        "uts46.txt": uts46_lines(status),
+    }
+    for name, lines in written.items():
+        Path(data, name).write_text("\n".join(lines) + "\n", "utf-8")
 
 
-main()
+def main(argv):
+    if len(argv) != 1:
+        print(__doc__, file=sys.stderr)
+        return 2
+    if argv[0] != "--copies":
+        tables(argv[0], DATA)
+    copies(ROOT, DATA)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

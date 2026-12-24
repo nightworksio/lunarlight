@@ -1,0 +1,29 @@
+use lunarlight_testkit::tables::Tables;
+use serde_json::json;
+
+use super::*;
+use crate::testing::head;
+
+#[test]
+fn every_file_names_the_one_version() {
+    for (name, file) in [
+        ("marks", include_str!("../data/marks.txt")),
+        ("idna", include_str!("../data/idna.txt")),
+        ("uts46", include_str!("../data/uts46.txt")),
+    ] {
+        assert_eq!(head(file), format!("{name} unicode {UNICODE}"));
+    }
+}
+
+#[test]
+fn the_script_that_writes_the_files_names_the_same_version() {
+    let script = include_str!("../data/regenerate.py");
+    assert!(script.contains(&format!("\nUNICODE = \"{UNICODE}\"\n")));
+}
+
+#[test]
+fn the_tables_are_the_constants() {
+    Tables::new(env!("CARGO_MANIFEST_DIR"))
+        .check(&json!({ "UNICODE": UNICODE }))
+        .unwrap();
+}

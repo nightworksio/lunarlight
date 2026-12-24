@@ -10,7 +10,7 @@ component.
 
 | Layer | Components |
 |---|---|
-| base | `secret` · `clock` · `rand` · `lines` · `glob` · `port` · `shown` · `backoff` · `named` · `ip` · `cbor` · `units` · `slack` · `bytes` · `calendar` · `idna` · `encoding` |
+| base | `secret` · `clock` · `rand` · `lines` · `glob` · `port` · `shown` · `backoff` · `named` · `ip` · `cbor` · `units` · `slack` · `bytes` · `calendar` · `idna` · `encoding` · `unicode` |
 | values | `http` · `socket` · `problem` · `locale` · `xml` · `json` · `yaml` · `sse` · `version` · `schedule` · `codegen` · `csv` · `ident` · `gitconfig` · `tar` · `gzip` · `schema` · `url` · `trace` · `crypto` (+ three adapters) |
 | engines | `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` (+ Lambda's runtime API) · `feed` · `signature` · `oauth` · `codeowners` · `hls` · `ci` · `oci` · `mail` · `gateway` · `forge` · `config` · `llm` · `token` · `webpush` · `ical` · `webauthn` · `session` · `registry` · `crawl` · `jsonld` · `translate` |
 | edges | `egress` (+ reqwest, tokio connections, Workers fetch, Workers connections, Spin and Fastly adapters) · `pace` · `store` (+ an adapter per backend) · `files` (+ the host's file system) · `activitypub` · `chat` · `native` · `trace-grpc` |

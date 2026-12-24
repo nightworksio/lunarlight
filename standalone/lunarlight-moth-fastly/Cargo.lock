@@ -755,6 +755,9 @@ dependencies = [
 [[package]]
 name = "lunarlight-idna"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-unicode",
+]
 
 [[package]]
 name = "lunarlight-ip"
@@ -1013,6 +1016,10 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-secret",
 ]
+
+[[package]]
+name = "lunarlight-unicode"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-units"

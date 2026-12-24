@@ -1,9 +1,10 @@
 //! A label as IDNA2008 (RFC 5890 to 5893) takes one: a U-label, the
 //! A-label that writes one, and the Bidi rule a name's labels are held to.
 
+use lunarlight_unicode::idna::{Bidi, Joining, Tables};
+
 use crate::normal::is_nfc;
 use crate::punycode;
-use crate::table::{Bidi, Joining, Tables};
 
 /// What an A-label starts with, in either case (RFC 5890, section
 /// 2.3.2.1).
@@ -40,13 +41,13 @@ pub fn u_label(label: &[char]) -> bool {
     if *first == '-' || *last == '-' || hyphens_third_and_fourth(label) {
         return false;
     }
-    if tables.marks.contains(*first) {
+    if tables.is_mark(*first) {
         return false;
     }
     let holds = Holds::of(tables, label);
     let taken = (0..label.len()).all(|at| {
         label.get(at).is_some_and(|character| {
-            tables.pvalid.contains(*character) || contextual(tables, &holds, label, at, *character)
+            tables.is_pvalid(*character) || contextual(tables, &holds, label, at, *character)
         })
     });
     taken && is_nfc(label)

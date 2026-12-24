@@ -38,6 +38,8 @@ the areas.
 - [`glob`](components/text.md#glob), [`named`](components/text.md#named),
   [`lines`](components/text.md#lines): globs, closed sets of names, places
   in a text.
+- [`unicode`](components/text.md#unicode): what Unicode says of a
+  character, from one set of tables.
 - [`cbor`](components/formats.md#cbor), [`units`](components/formats.md#units),
   [`bytes`](components/formats.md#bytes): CBOR, sizes, binary fields.
 - [`encoding`](components/formats.md#encoding): base64, hexadecimal and

@@ -94,6 +94,7 @@
     "token": "Engines",
     "trace": "Values",
     "translate": "Engines",
+    "unicode": "Base",
     "units": "Base",
     "url": "Values",
     "version": "Values",
@@ -140,6 +141,9 @@
     ],
     "ident": [
       "problem"
+    ],
+    "idna": [
+      "unicode"
     ],
     "json": [
       "problem"

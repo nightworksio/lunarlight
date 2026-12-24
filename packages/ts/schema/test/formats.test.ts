@@ -18,7 +18,7 @@ function of(format: string, text: string): boolean | undefined {
 
 test("the formats and the tables are the crate's", () => {
     expect(tables('schema')['FORMATS']).toEqual(FORMATS);
-    expect(IDNA).toBe(source('crates/lunarlight-idna/data/idna.txt'));
+    expect(IDNA).toBe(source('crates/lunarlight-unicode/data/idna.txt'));
 });
 
 test('a schema asserts formats only where a caller asks', () => {

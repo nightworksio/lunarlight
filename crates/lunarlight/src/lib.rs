@@ -109,6 +109,9 @@ pub use lunarlight_shown as shown;
 #[cfg(feature = "slack")]
 pub use lunarlight_slack as slack;
 
+#[cfg(feature = "unicode")]
+pub use lunarlight_unicode as unicode;
+
 #[cfg(feature = "units")]
 pub use lunarlight_units as units;
 

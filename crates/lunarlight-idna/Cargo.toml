@@ -9,6 +9,11 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[dependencies]
+# What IDNA asks of each character, and UTS #46's mapping, from the one set
+# of Unicode's tables.
+lunarlight-unicode.workspace = true
+
 [dev-dependencies]
 # Every vector of a host's name answered, and every wrong answer named at
 # once.

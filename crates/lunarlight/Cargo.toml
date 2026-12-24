@@ -64,6 +64,7 @@ base = [
   "secret",
   "shown",
   "slack",
+  "unicode",
   "units",
 ]
 values = [
@@ -335,6 +336,7 @@ tar = ["dep:lunarlight-tar"]
 token = ["dep:lunarlight-token"]
 trace = ["dep:lunarlight-trace"]
 translate = ["dep:lunarlight-translate"]
+unicode = ["dep:lunarlight-unicode"]
 units = ["dep:lunarlight-units"]
 url = ["dep:lunarlight-url"]
 version = ["dep:lunarlight-version"]
@@ -433,6 +435,7 @@ lunarlight-tar = { workspace = true, optional = true }
 lunarlight-token = { workspace = true, optional = true }
 lunarlight-trace = { workspace = true, optional = true }
 lunarlight-translate = { workspace = true, optional = true }
+lunarlight-unicode = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
 lunarlight-url = { workspace = true, optional = true }
 lunarlight-version = { workspace = true, optional = true }

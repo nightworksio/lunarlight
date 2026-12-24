@@ -266,8 +266,6 @@ class DataFiles(unittest.TestCase):
         self.assertEqual([(item.path, item.source) for item in found], [
             ("crates/lunarlight-codegen/data/marks.txt", "unicode"),
             ("crates/lunarlight-http/data/special-use.txt", "special-use-domain-names"),
-            ("crates/lunarlight-idna/data/idna.txt", "unicode"),
-            ("crates/lunarlight-idna/data/uts46.txt", "unicode"),
             ("crates/lunarlight-ip/data/special.txt", "iana-ipv4-special-registry"),
             ("crates/lunarlight-ip/data/special.txt", "iana-ipv6-special-registry"),
             ("crates/lunarlight-locale/data/aliases.txt", "cldr"),
@@ -276,6 +274,9 @@ class DataFiles(unittest.TestCase):
             ("crates/lunarlight-locale/data/names.txt", "cldr"),
             ("crates/lunarlight-locale/data/subtags.txt", "language-subtag-registry"),
             ("crates/lunarlight-messageformat/data/locales.txt", "cldr"),
+            ("crates/lunarlight-unicode/data/idna.txt", "unicode"),
+            ("crates/lunarlight-unicode/data/marks.txt", "unicode"),
+            ("crates/lunarlight-unicode/data/uts46.txt", "unicode"),
         ])
 
     def test_the_script_beside_each_file_writes_the_registry_it_names(self):

@@ -87,8 +87,17 @@ pub(super) const ROWS: &[Component] = &[
     core("lunarlight-calendar", Layer::Base),
     // A domain name in any script, as IDNA2008 and UTS #46 read it, with
     // Punycode and Normalization Form C, which `schema` and `url` both read
-    // names by. It names nothing.
-    core("lunarlight-idna", Layer::Base),
+    // names by. It reads each character by `unicode`'s tables, a sideways
+    // edge SPEC 2.2 lists: `unicode` names nothing, so no circle can close
+    // through it.
+    Component {
+        siblings: &["lunarlight-unicode"],
+        ..core("lunarlight-idna", Layer::Base)
+    },
+    // What Unicode says of a character, from one set of tables at one
+    // version: the combining marks, the properties IDNA reads and UTS #46's
+    // mapping, which `idna` reads characters by. It names nothing.
+    core("lunarlight-unicode", Layer::Base),
     // Bytes written as text and read back, in base64, in hexadecimal and in
     // percent-encoding, which every component that writes or reads a key,
     // a digest, a body or a part of a URL does through. It names nothing.

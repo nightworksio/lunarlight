@@ -7,7 +7,7 @@
 //! characters. A Hangul syllable is composed and taken apart by arithmetic,
 //! as Unicode writes it (section 3.12), rather than by the tables.
 
-use crate::table::Tables;
+use lunarlight_unicode::idna::Tables;
 
 /// The first Hangul syllable, and the first leading consonant, vowel and
 /// trailing consonant of the conjoining jamo.
@@ -60,8 +60,8 @@ fn decomposed(tables: &Tables, text: &[char]) -> Vec<char> {
         }
         let mut pending = vec![*character];
         while let Some(next) = pending.pop() {
-            match tables.decomposed.get(&next) {
-                Some((first, second)) => pending.extend([*second, *first]),
+            match tables.decomposed(next) {
+                Some((first, second)) => pending.extend([second, first]),
                 None => decomposed.push(next),
             }
         }
@@ -124,9 +124,9 @@ fn composed(tables: &Tables, decomposed: &[char]) -> Vec<char> {
                 continue;
             }
             if (last < class || last == 0)
-                && let Some(composite) = tables.composed.get(&(*starting, *character))
+                && let Some(composite) = tables.composed(*starting, *character)
             {
-                *starting = *composite;
+                *starting = composite;
                 continue;
             }
         }
