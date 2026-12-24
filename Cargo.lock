@@ -3463,6 +3463,8 @@ dependencies = [
 name = "lunarlight-store-postgres-dialect"
 version = "0.0.0"
 dependencies = [
+ "jiff",
+ "lunarlight-secret",
  "lunarlight-store",
 ]
 

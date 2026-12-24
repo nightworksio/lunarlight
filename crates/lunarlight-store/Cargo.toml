@@ -33,8 +33,8 @@ limit = ["dep:lunarlight-backoff", "dep:lunarlight-clock", "dep:serde_json"]
 pieces = ["dep:lunarlight-bytes", "dep:lunarlight-rand"]
 
 [dependencies]
-# The instant a lease holds until, and Postgres's longest timeout as a span
-# of time on a clock. `lunarlight-secret` builds it in any case.
+# The instant a lease holds until and a window starts at.
+# `lunarlight-secret` builds it in any case.
 jiff.workspace = true
 # The token bucket each limit keeps for a subject, with its rate.
 lunarlight-backoff = { workspace = true, optional = true }
