@@ -82,6 +82,8 @@
 //!   otherwise, and reads and writes bytes in hex as a vector writes them.
 //! - [`Seeded`], numbers that are the same in every run, for a test that
 //!   tries many inputs.
+//! - [`crc32`], the CRC-32 of bytes, told a bit at a time: the sum a test
+//!   writes into a file it packs, and one a reader's own is held to.
 //! - [`schedule`], the schedule a test's jobs run on, on UTC's wall clock.
 //! - [`Scratch`], a directory of one test's own, under a name drawn for it
 //!   and made where nothing stood, so nothing an earlier run left is read
@@ -123,6 +125,7 @@ mod awaited;
 #[cfg(feature = "store-spin")]
 mod bucket;
 pub mod conformance;
+mod crc;
 #[cfg(feature = "crypto")]
 mod crypto;
 #[cfg(feature = "socket")]
@@ -206,6 +209,7 @@ mod testing;
 
 #[cfg(feature = "store-spin")]
 pub use bucket::FakeBucket;
+pub use crc::crc32;
 #[cfg(feature = "crypto")]
 pub use crypto::FakeCrypto;
 #[cfg(feature = "socket")]
