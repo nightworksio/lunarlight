@@ -1,0 +1,16 @@
+{
+  "component": "store",
+  "case": "page/cursor/written/a-key-under-another-prefix-is-refused",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "after": [
+      "drafts",
+      "a"
+    ]
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

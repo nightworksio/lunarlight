@@ -1,0 +1,44 @@
+{
+  "component": "store",
+  "case": "page/cut/the-first-page",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "keys": [
+      [
+        "notes",
+        "c"
+      ],
+      [
+        "notes",
+        "a"
+      ],
+      [
+        "notes",
+        "d"
+      ],
+      [
+        "notes",
+        "b"
+      ]
+    ],
+    "after": null,
+    "size": 2
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        [
+          "notes",
+          "a"
+        ],
+        [
+          "notes",
+          "b"
+        ]
+      ],
+      "next": "notes~.notes~b~"
+    }
+  }
+}

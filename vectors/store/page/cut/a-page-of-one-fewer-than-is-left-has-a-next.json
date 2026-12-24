@@ -1,0 +1,48 @@
+{
+  "component": "store",
+  "case": "page/cut/a-page-of-one-fewer-than-is-left-has-a-next",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "keys": [
+      [
+        "notes",
+        "c"
+      ],
+      [
+        "notes",
+        "a"
+      ],
+      [
+        "notes",
+        "d"
+      ],
+      [
+        "notes",
+        "b"
+      ]
+    ],
+    "after": null,
+    "size": 3
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        [
+          "notes",
+          "a"
+        ],
+        [
+          "notes",
+          "b"
+        ],
+        [
+          "notes",
+          "c"
+        ]
+      ],
+      "next": "notes~.notes~c~"
+    }
+  }
+}

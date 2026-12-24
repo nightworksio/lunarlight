@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:limit/take/|limit/kept/)"
+      "pattern": "^(?:limit/take/|limit/kept/|page/cursor/|page/cut/)"
     },
     "component": {
       "const": "store"

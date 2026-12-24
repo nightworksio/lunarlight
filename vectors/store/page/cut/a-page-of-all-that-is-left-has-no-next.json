@@ -1,0 +1,52 @@
+{
+  "component": "store",
+  "case": "page/cut/a-page-of-all-that-is-left-has-no-next",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "keys": [
+      [
+        "notes",
+        "c"
+      ],
+      [
+        "notes",
+        "a"
+      ],
+      [
+        "notes",
+        "d"
+      ],
+      [
+        "notes",
+        "b"
+      ]
+    ],
+    "after": null,
+    "size": 4
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        [
+          "notes",
+          "a"
+        ],
+        [
+          "notes",
+          "b"
+        ],
+        [
+          "notes",
+          "c"
+        ],
+        [
+          "notes",
+          "d"
+        ]
+      ],
+      "next": null
+    }
+  }
+}

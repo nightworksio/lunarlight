@@ -1,0 +1,13 @@
+{
+  "component": "store",
+  "case": "page/cursor/read/no-cursor/a-seam-alone",
+  "input": {
+    "text": ".",
+    "under": [
+      "notes"
+    ]
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

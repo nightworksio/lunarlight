@@ -1,0 +1,24 @@
+{
+  "component": "store",
+  "case": "page/cut/a-page-that-ends-at-a-key-not-under-the-prefix-is-refused",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "keys": [
+      [
+        "drafts",
+        "a"
+      ],
+      [
+        "drafts",
+        "b"
+      ]
+    ],
+    "after": null,
+    "size": 1
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

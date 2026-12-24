@@ -1,0 +1,44 @@
+{
+  "component": "store",
+  "case": "page/cut/the-page-after-a-cursor",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "keys": [
+      [
+        "notes",
+        "c"
+      ],
+      [
+        "notes",
+        "a"
+      ],
+      [
+        "notes",
+        "d"
+      ],
+      [
+        "notes",
+        "b"
+      ]
+    ],
+    "after": "notes~.notes~b~",
+    "size": 2
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        [
+          "notes",
+          "c"
+        ],
+        [
+          "notes",
+          "d"
+        ]
+      ],
+      "next": null
+    }
+  }
+}

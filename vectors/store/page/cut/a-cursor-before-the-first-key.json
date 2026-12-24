@@ -1,0 +1,40 @@
+{
+  "component": "store",
+  "case": "page/cut/a-cursor-before-the-first-key",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "keys": [
+      [
+        "notes",
+        "c"
+      ],
+      [
+        "notes",
+        "a"
+      ],
+      [
+        "notes",
+        "d"
+      ],
+      [
+        "notes",
+        "b"
+      ]
+    ],
+    "after": "notes~.notes~~",
+    "size": 1
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        [
+          "notes",
+          "a"
+        ]
+      ],
+      "next": "notes~.notes~a~"
+    }
+  }
+}

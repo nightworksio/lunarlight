@@ -1,0 +1,11 @@
+{
+  "component": "store",
+  "case": "page/cursor/written/no-key-is-refused",
+  "input": {
+    "prefix": [],
+    "after": []
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

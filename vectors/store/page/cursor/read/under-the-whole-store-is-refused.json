@@ -1,0 +1,11 @@
+{
+  "component": "store",
+  "case": "page/cursor/read/under-the-whole-store-is-refused",
+  "input": {
+    "text": "notes~.notes~a_2fb~",
+    "under": []
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

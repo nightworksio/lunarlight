@@ -1,0 +1,40 @@
+{
+  "component": "store",
+  "case": "page/cut/a-page-of-one-key",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "keys": [
+      [
+        "notes",
+        "c"
+      ],
+      [
+        "notes",
+        "a"
+      ],
+      [
+        "notes",
+        "d"
+      ],
+      [
+        "notes",
+        "b"
+      ]
+    ],
+    "after": "notes~.notes~b~",
+    "size": 1
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        [
+          "notes",
+          "c"
+        ]
+      ],
+      "next": "notes~.notes~c~"
+    }
+  }
+}

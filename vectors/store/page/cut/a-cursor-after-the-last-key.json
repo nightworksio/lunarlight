@@ -1,0 +1,35 @@
+{
+  "component": "store",
+  "case": "page/cut/a-cursor-after-the-last-key",
+  "input": {
+    "prefix": [
+      "notes"
+    ],
+    "keys": [
+      [
+        "notes",
+        "c"
+      ],
+      [
+        "notes",
+        "a"
+      ],
+      [
+        "notes",
+        "d"
+      ],
+      [
+        "notes",
+        "b"
+      ]
+    ],
+    "after": "notes~.notes~d~",
+    "size": 2
+  },
+  "expect": {
+    "ok": {
+      "keys": [],
+      "next": null
+    }
+  }
+}

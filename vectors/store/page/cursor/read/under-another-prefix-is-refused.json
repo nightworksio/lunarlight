@@ -1,0 +1,13 @@
+{
+  "component": "store",
+  "case": "page/cursor/read/under-another-prefix-is-refused",
+  "input": {
+    "text": "notes~.notes~a_2fb~",
+    "under": [
+      "note"
+    ]
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

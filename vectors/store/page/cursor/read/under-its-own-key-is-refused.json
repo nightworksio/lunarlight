@@ -1,0 +1,14 @@
+{
+  "component": "store",
+  "case": "page/cursor/read/under-its-own-key-is-refused",
+  "input": {
+    "text": "notes~.notes~a~",
+    "under": [
+      "notes",
+      "a"
+    ]
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

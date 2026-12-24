@@ -1,0 +1,35 @@
+{
+  "component": "store",
+  "case": "page/cut/the-whole-store",
+  "input": {
+    "prefix": [],
+    "keys": [
+      [
+        "b"
+      ],
+      [
+        "a",
+        "1"
+      ],
+      [
+        "a"
+      ]
+    ],
+    "after": null,
+    "size": 2
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        [
+          "a"
+        ],
+        [
+          "a",
+          "1"
+        ]
+      ],
+      "next": ".a~1~"
+    }
+  }
+}

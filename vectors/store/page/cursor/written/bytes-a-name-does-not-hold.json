@@ -1,0 +1,17 @@
+{
+  "component": "store",
+  "case": "page/cursor/written/bytes-a-name-does-not-hold",
+  "input": {
+    "prefix": [
+      "100%_"
+    ],
+    "after": [
+      "100%_",
+      "\u0000",
+      "\udbff\udfff"
+    ]
+  },
+  "expect": {
+    "ok": "100_25_5f~.100_25_5f~_00~_f4_8f_bf_bf~"
+  }
+}
