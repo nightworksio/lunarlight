@@ -448,6 +448,8 @@ struct Access {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_testkit::exchange::headers;
+
     use super::*;
 
     #[test]
@@ -545,14 +547,6 @@ mod tests {
         assert_eq!(api.read_within(), &set);
     }
 
-    fn shown(request: &Request) -> Vec<String> {
-        request
-            .headers
-            .iter()
-            .map(|(name, value)| format!("{name}: {}", value.expose().as_str()))
-            .collect()
-    }
-
     #[test]
     fn a_token_a_header_cannot_carry_as_it_is_is_refused_when_it_is_given() {
         for given in [
@@ -588,7 +582,7 @@ mod tests {
         let github = Api::github().token(Token::Access(token())).unwrap();
         let request = github.request(Method::Get, format!("{GITHUB_API}/x"));
         assert_eq!(
-            shown(&request),
+            headers(&request.headers),
             [
                 "Accept: application/vnd.github+json",
                 "X-GitHub-Api-Version: 2022-11-28",
@@ -599,7 +593,7 @@ mod tests {
         assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
         let job = Api::github().token(Token::Job(token())).unwrap();
         assert!(
-            shown(&job.request(Method::Get, "u"))
+            headers(&job.request(Method::Get, "u").headers)
                 .contains(&"Authorization: Bearer t0ken".to_owned())
         );
 
@@ -608,7 +602,7 @@ mod tests {
             .token(Token::Access(token()))
             .unwrap();
         assert_eq!(
-            shown(&gitlab.request(Method::Get, "u")),
+            headers(&gitlab.request(Method::Get, "u").headers),
             [
                 "Accept: application/json",
                 "User-Agent: bot/1",
@@ -617,7 +611,7 @@ mod tests {
         );
         let job = Api::gitlab().token(Token::Job(token())).unwrap();
         assert_eq!(
-            shown(&job.request(Method::Get, "u"))
+            headers(&job.request(Method::Get, "u").headers)
                 .last()
                 .map(String::as_str),
             Some("JOB-TOKEN: t0ken")
@@ -625,13 +619,16 @@ mod tests {
         for token in [Token::Access(token()), Token::Job(token())] {
             let forgejo = Api::codeberg().token(token).unwrap();
             assert_eq!(
-                shown(&forgejo.request(Method::Get, "u"))
+                headers(&forgejo.request(Method::Get, "u").headers)
                     .last()
                     .map(String::as_str),
                 Some("Authorization: token t0ken")
             );
             assert!(!format!("{forgejo:?}").contains("t0ken"));
         }
-        assert_eq!(shown(&Api::codeberg().request(Method::Get, "u")).len(), 2);
+        assert_eq!(
+            headers(&Api::codeberg().request(Method::Get, "u").headers).len(),
+            2
+        );
     }
 }
