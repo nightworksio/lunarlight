@@ -52,8 +52,10 @@ func shown(state fmt.State, redaction string) {
 }
 
 // Secret is a secret's value, with the name its configuration gives it
-// where it has one, and when it stops being good where it is issued for a
-// time. The zero Secret holds the empty value, no name and no expiry.
+// where it has one, when it stops being good where it is issued for a
+// time, and the hosts it may be sent to where it is bound to any
+// ([Secret.OnlyTo]). The zero Secret holds the empty value, no name and no
+// expiry, and is bound to no hosts.
 //
 // The value is held in a function's closure rather than in a field, so a
 // printer that walks a struct's fields, or follows its pointers, finds no
@@ -63,6 +65,7 @@ type Secret struct {
 	named   bool
 	expires time.Time
 	timed   bool
+	bound   *Bound
 	value   func() string
 }
 
@@ -141,13 +144,16 @@ func (s Secret) Redacted() string {
 	return Redacted
 }
 
-// SameAs answers whether other has the same name, the same expiry and the
-// same value. Every byte of the values is compared whatever the first
-// difference, so the time taken says nothing of where they differ.
+// SameAs answers whether other has the same name, the same expiry, the
+// same hosts it is bound to and the same value. Every byte of the values
+// is compared whatever the first difference, so the time taken says
+// nothing of where they differ.
 func (s Secret) SameAs(other Secret) bool {
 	same := subtle.ConstantTimeCompare([]byte(s.Expose()), []byte(other.Expose())) == 1
 	timed := s.timed == other.timed && s.expires.Equal(other.expires)
-	return same && timed && s.named == other.named && s.name == other.name
+	held, bound := s.Bound()
+	against, also := other.Bound()
+	return same && timed && bound == also && held.Equal(against) && s.named == other.named && s.name == other.name
 }
 
 // Matches answers whether presented, such as a token that came with a

@@ -24,6 +24,14 @@
 // crate reads, from tables of the package's own rather than by the
 // Unicode of the Go that builds it.
 //
-// The package is Go alone: what it holds is small, and crossing into the
-// engine would cost more than the work.
+// A secret may be bound to the hosts it may be sent to ([Secret.OnlyTo]),
+// and [Secret.Misdirected] refuses a request that would take it anywhere
+// else, or in the clear. A [Bound] is the hosts, a [Carried] what a request
+// keeps of a bound secret it writes into bytes, and a [Text] is held to
+// what every bound secret in it lets through.
+//
+// The package is Go's own: what it holds is small, and crossing into the
+// engine would cost more than the work. A host alone is read by the
+// engine, since an A-label is read with IDNA's tables, which the package
+// does not hold.
 package secret

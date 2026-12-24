@@ -2,8 +2,9 @@
 
 A secret's value, which nothing prints, and the rules that keep a
 credential out of what an operator is shown, in Go: a package of the module
-`github.com/nightworksio/lunarlight-go`, written in Go alone, with the
-answers of the Rust crate `lunarlight-secret`.
+`github.com/nightworksio/lunarlight-go`, written in Go, with the answers of
+the Rust crate `lunarlight-secret`. The engine reads a host a secret is
+bound to, and nothing else.
 
 ```go
 import "github.com/nightworksio/lunarlight-go/secret"
@@ -46,9 +47,43 @@ and never for a secret issued for no time.
 and never sent, a dry run's: its value, `StandIn`, is one every header takes
 and no credential, and it is shown by the name as the real secret would be.
 
-`SameAs` compares the expiry too. `Matches(presented)` answers whether
+`SameAs` compares the expiry and the hosts too. `Matches(presented)` answers whether
 what a request presented, such as a token, is the value, in time that
 tells neither where the two differ nor how long the value is.
+
+## Bound to hosts
+
+A key read under a name is sent to a URL the same configuration gives, and
+a change that keeps the name and writes another URL sends the real key to
+whoever answers there. So the code that reads a secret says where it may
+go, and the secret carries that with it:
+
+```go
+key, err := secret.NewNamed("API_KEY", read).OnlyTo("api.example")
+key.Misdirected("api.example", true) // nil: it may be sent
+err = key.Misdirected("api.evil.example", true)
+var refused *secret.Misdirected
+errors.As(err, &refused) // refused.Kind() is "unlisted"
+```
+
+A host is matched exactly, without wildcards: a host name, a name in
+another script in its A-labels, or an address. Case does not count, one dot
+of the root is left out, and a port is no part of a host. Plain `http` is
+refused unless the binding says `OverPlain()`.
+
+`OnlyTo` and `NewBound` refuse an entry that is no host on its own with a
+`*BoundError`: its `Place` in the list, its `Reason`, a `HostFault`, and the
+byte it is `At`, and never the entry, which may be a URL with a credential.
+A secret bound twice is narrowed to what both take, and `Derived(value)`
+keeps the name and the hosts.
+
+`Text.Bound()` is where a whole text may go, and `Text.Carried()` the name
+and hosts of each bound secret in it, each a `Carried`: what a request
+keeps of a secret it writes into bytes. An error of `Misdirected` that is
+no `*Misdirected` is the engine failing to read the host, and the secret is
+not sent then either.
+
+## Withholding
 
 `IsSecret` is the one rule for a setting's name that holds a credential,
 and `Withheld`, `WithheldText`, `Excerpt`, `WithoutQuery` and

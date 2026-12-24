@@ -1,6 +1,8 @@
 package secret_test
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -15,6 +17,9 @@ import (
 // the crate's tests/vectors.rs, and the constants of its tables.json. A
 // case's kind is told by its first directory.
 
+// unknownKey is how the runner refuses a key it does not know.
+const unknownKey = "does not know how to answer"
+
 // worded is a withholder of a marker of words, as the crate's runner
 // writes one.
 var worded, _ = secret.NewWithholder("(set, not shown)")
@@ -24,7 +29,7 @@ var worded, _ = secret.NewWithholder("(set, not shown)")
 func fields(given map[string]any, names ...string) ([]any, error) {
 	for key := range given {
 		if !slices.Contains(names, key) {
-			return nil, fmt.Errorf("does not know how to answer %q", key)
+			return nil, fmt.Errorf(unknownKey+" %q", key)
 		}
 	}
 	values := make([]any, len(names))
@@ -130,10 +135,124 @@ func expired(given map[string]any) (map[string]any, error) {
 	return map[string]any{"expired": held.ExpiredAt(at)}, nil
 }
 
+// boundRead is the hosts of a vector of bound/read/ in the form they are
+// matched in, or the refusal of the entry that is no host.
+func boundRead(given map[string]any) (any, error) {
+	values, err := fields(given, "hosts")
+	if err != nil {
+		return nil, err
+	}
+	hosts, ok := vectors.Texts(values[0])
+	if !ok {
+		return nil, fmt.Errorf("hosts are no texts")
+	}
+	bound, err := secret.NewBound(hosts...)
+	var refused *secret.BoundError
+	if errors.As(err, &refused) {
+		return map[string]any{"error": refused.Kind(), "place": refused.Place, "reason": string(refused.Reason), "at": refused.At}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": bound.Hosts()}, nil
+}
+
+// renderings is what the printers a value is most often shown by write of
+// each of shown: the verbs of fmt, and JSON.
+func renderings(shown ...any) []string {
+	var out []string
+	for _, one := range shown {
+		for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%q"} {
+			out = append(out, fmt.Sprintf(verb, one))
+		}
+		if written, err := json.Marshal(one); err == nil {
+			out = append(out, string(written))
+		}
+	}
+	return out
+}
+
+// optional is text where there is one, and JSON's null where there is
+// none.
+func optional(text string, ok bool) any {
+	if !ok {
+		return nil
+	}
+	return text
+}
+
+// binding is the binding one of a vector of bound/sent/ writes.
+func binding(one any) (secret.Bound, error) {
+	values, err := fields(vectors.Object(one), "hosts", "plain")
+	if err != nil {
+		return secret.Bound{}, err
+	}
+	hosts, ok := vectors.Texts(values[0])
+	if !ok {
+		return secret.Bound{}, fmt.Errorf("hosts are no texts")
+	}
+	bound, err := secret.NewBound(hosts...)
+	if err != nil {
+		return secret.Bound{}, err
+	}
+	if plain, _ := values[1].(bool); plain {
+		bound = bound.OverPlain()
+	}
+	return bound, nil
+}
+
+// boundSent is why the secret of a vector of bound/sent/, bound in turn to
+// each of its bindings, is not sent to its host, and whether any rendering
+// of the secret, of what a request keeps of it or of the refusal shows its
+// value.
+func boundSent(given map[string]any) (any, error) {
+	values, err := fields(given, "bound", "name", "value", "host", "secure")
+	if err != nil {
+		return nil, err
+	}
+	value, _ := values[2].(string)
+	held := secret.New(value)
+	if name, named := values[1].(string); named {
+		held = secret.NewNamed(name, value)
+	}
+	bindings, _ := values[0].([]any)
+	for _, one := range bindings {
+		bound, err := binding(one)
+		if err != nil {
+			return nil, err
+		}
+		held = held.BoundTo(bound)
+	}
+	host, _ := values[3].(string)
+	secure, _ := values[4].(bool)
+	bound, _ := held.Bound()
+	carried, _ := held.Carried()
+	shown := renderings(held, &held, bound, carried)
+	var told any
+	var refused *secret.Misdirected
+	if err := held.Misdirected(host, secure); errors.As(err, &refused) {
+		told = map[string]any{"kind": refused.Kind(), "secret": optional(refused.Secret()), "host": optional(refused.Host())}
+		shown = append(shown, renderings(refused, *refused)...)
+		shown = append(shown, refused.Error())
+	} else if err != nil {
+		return nil, err
+	}
+	printed := slices.ContainsFunc(shown, func(one string) bool { return strings.Contains(one, value) })
+	return map[string]any{"ok": map[string]any{"refused": told, "printed": printed}}, nil
+}
+
 // answer is what this package answers for the input of name.
 func answer(name string, given map[string]any) (any, error) {
-	kind, _, _ := strings.Cut(name, "/")
+	kind, rest, _ := strings.Cut(name, "/")
+	if kind == "bound" {
+		kind, _, _ = strings.Cut(rest, "/")
+		kind = "bound/" + kind
+	}
 	switch kind {
+	case "bound/read":
+		return boundRead(given)
+	case "bound/sent":
+		return boundSent(given)
 	case "setting":
 		values, err := fields(given, "name")
 		if err != nil {
@@ -198,17 +317,31 @@ func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
 		got, err := answer(one.Name, given)
 		return expected, got, err
 	})
-	if ran <= 20 {
+	if ran <= 140 {
 		t.Fatalf("only %d vectors were read", ran)
 	}
 }
 
 func TestAnInputTheRunnerDoesNotKnowIsRefused(t *testing.T) {
-	if _, err := answer("setting/a", map[string]any{"name": "a", "more": 1}); err == nil || !strings.Contains(err.Error(), "does not know how to answer") {
+	if _, err := answer("setting/a", map[string]any{"name": "a", "more": 1}); err == nil || !strings.Contains(err.Error(), unknownKey) {
 		t.Fatalf("a key the runner does not know was answered: %v", err)
 	}
-	if _, err := answer("guess/a", map[string]any{}); err == nil || !strings.Contains(err.Error(), "no such kind of case") {
-		t.Fatalf("a kind there is not was answered: %v", err)
+	for _, unknown := range []string{"guess/a", "bound/guess/a", "bound"} {
+		if _, err := answer(unknown, map[string]any{}); err == nil || !strings.Contains(err.Error(), unknown+": no such kind of case") {
+			t.Fatalf("the kind of %s, which there is not, was answered: %v", unknown, err)
+		}
+	}
+	if _, err := answer("bound/read/a", map[string]any{"hosts": []any{}, "more": 1}); err == nil || !strings.Contains(err.Error(), unknownKey) {
+		t.Fatalf("a key of bound/read/ the runner does not know was answered: %v", err)
+	}
+	more := map[string]any{"hosts": []any{}, "plain": false, "more": 1}
+	sent := map[string]any{"bound": []any{more}, "name": nil, "value": "v", "host": nil, "secure": true}
+	if _, err := answer("bound/sent/a", sent); err == nil || !strings.Contains(err.Error(), unknownKey) {
+		t.Fatalf("a key of a binding the runner does not know was answered: %v", err)
+	}
+	sent["more"] = 1
+	if _, err := answer("bound/sent/a", sent); err == nil || !strings.Contains(err.Error(), unknownKey) {
+		t.Fatalf("a key of bound/sent/ the runner does not know was answered: %v", err)
 	}
 }
 
