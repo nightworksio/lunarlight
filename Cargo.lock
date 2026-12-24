@@ -3383,6 +3383,7 @@ version = "0.0.0"
 dependencies = [
  "js-sys",
  "lunarlight-store",
+ "lunarlight-store-sqlite-dialect",
  "wasm-bindgen",
 ]
 

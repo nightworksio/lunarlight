@@ -25,12 +25,13 @@ mod value;
 
 pub use error::failed;
 /// Every binding runs each statement of a text it is given, so each holds
-/// its statements to being one as `store` says a backend over SQLite does.
-pub use lunarlight_store::sqlite::checked;
+/// its statements to being one as every backend over SQLite does.
+pub use lunarlight_store_sqlite_dialect::checked;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use value::{bound, member, message, read};
 
-use lunarlight_store::{Column, EXACT_INTEGER, Said, StoreError, Unreadable, sqlite};
+use lunarlight_store::{Column, EXACT_INTEGER, Said, StoreError, Unreadable};
+use lunarlight_store_sqlite_dialect as sqlite;
 
 /// `integer` as the one number JavaScript has.
 ///

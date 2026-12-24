@@ -410,14 +410,19 @@ pub(super) const ROWS: &[Component] = &[
     // What the backends behind a JavaScript binding share, out of the port
     // crate so that a change to it is no change to the ports. It reaches
     // nothing the workspace bans, and names `js-sys` and `wasm-bindgen` on
-    // wasm32-unknown-unknown alone.
-    Row::new(
-        STORE_JS,
-        Layer::Edges,
-        Role::Adapter {
-            of: "lunarlight-store",
-        },
-    ),
+    // wasm32-unknown-unknown alone. Every database behind such a binding is
+    // a SQLite, so it holds its statements to what the backends over SQLite
+    // share.
+    Component {
+        siblings: &[STORE_SQLITE_DIALECT],
+        ..Row::new(
+            STORE_JS,
+            Layer::Edges,
+            Role::Adapter {
+                of: "lunarlight-store",
+            },
+        )
+    },
     // What the backends over one database share, under a name of its own
     // so that a backend names it and not the port crate. Each reaches
     // nothing the workspace bans.
