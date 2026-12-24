@@ -98,7 +98,8 @@ in [L1 values](l1.md).
   and `insert_at`, `remove` (with every member of that key) and `rename`.
   Each is planned as `Edits`, the byte ranges to replace, which a caller
   applies or replays itself, and touches only the bytes it must. What is
-  added follows the document: its line end, indentation, colon, leading
+  added follows the document: the line end of its first line, as `lines`
+  reads it with a lone `\r` no line end, its indentation, colon, leading
   or trailing commas, its keys' order where they are in one, and its
   escapes (`\u` beyond ASCII, `\/`, punctuation it escapes, the case of
   hex digits). An edit that would make a text the limits refuse is
@@ -216,7 +217,8 @@ in [L1 values](l1.md).
   value was written in where that style holds the new one; `edit::put`
   also adds the keys on the way that a block mapping does not have, each
   on a line of its own after the mapping's last member, at the column of
-  its keys and with the text's own line end. A path to a key or an index
+  its keys and with the line end of the text's first line, as `lines`
+  reads it, a lone `\r` among them. A path to a key or an index
   that is not there, through a scalar, to a sequence or a mapping, through
   an alias or an anchor, or that would add a key to a flow mapping is
   refused, each by a kind of its own. `config` and `markdown`'s front
