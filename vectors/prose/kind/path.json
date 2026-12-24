@@ -1,0 +1,44 @@
+{
+  "component": "prose",
+  "case": "kind/path",
+  "input": {
+    "texts": [
+      "/usr/local/bin",
+      "/tmp/",
+      "./build.sh",
+      "./",
+      "../shared/config.json",
+      "~/notes.txt",
+      "C:\\Windows\\System32",
+      "C:/Users/me/file.txt",
+      "\\\\server\\share\\file.txt",
+      "..\\up\\file",
+      "src/main.rs",
+      "docs/guide/index.html",
+      ".github/workflows/ci.yml",
+      "/\u0434\u043e\u043c\u043e\u0439/\u0444\u0430\u0439\u043b.txt",
+      "/path with spaces/file",
+      "/"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "/usr/local/bin": "path",
+      "/tmp/": "path",
+      "./build.sh": "path",
+      "./": "path",
+      "../shared/config.json": "path",
+      "~/notes.txt": "path",
+      "C:\\Windows\\System32": "path",
+      "C:/Users/me/file.txt": "path",
+      "\\\\server\\share\\file.txt": "path",
+      "..\\up\\file": "path",
+      "src/main.rs": "path",
+      "docs/guide/index.html": "path",
+      ".github/workflows/ci.yml": "path",
+      "/\u0434\u043e\u043c\u043e\u0439/\u0444\u0430\u0439\u043b.txt": "path",
+      "/path with spaces/file": "prose",
+      "/": "symbol"
+    }
+  }
+}

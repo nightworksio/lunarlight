@@ -1,0 +1,25 @@
+{
+  "component": "prose",
+  "case": "thresholds/least-letter-share",
+  "input": {
+    "texts": [
+      "abc1",
+      "ab12",
+      "Hello!",
+      "Hello \ud83c\udf89\ud83c\udf89",
+      "abc 1"
+    ],
+    "thresholds": {
+      "least_letter_share": 0.75
+    }
+  },
+  "expect": {
+    "ok": {
+      "abc1": "prose",
+      "ab12": "other",
+      "Hello!": "prose",
+      "Hello \ud83c\udf89\ud83c\udf89": "other",
+      "abc 1": "prose"
+    }
+  }
+}
