@@ -274,6 +274,8 @@ class DataFiles(unittest.TestCase):
             ("crates/lunarlight-locale/data/subtags.txt", "language-subtag-registry"),
             ("crates/lunarlight-messageformat/data/locales.txt", "cldr"),
             ("crates/lunarlight-unicode/data/alphabetic.txt", "unicode"),
+            ("crates/lunarlight-unicode/data/grapheme-break-test.txt", "unicode"),
+            ("crates/lunarlight-unicode/data/graphemes.txt", "unicode"),
             ("crates/lunarlight-unicode/data/idna.txt", "unicode"),
             ("crates/lunarlight-unicode/data/lowercase.txt", "unicode"),
             ("crates/lunarlight-unicode/data/marks.txt", "unicode"),
