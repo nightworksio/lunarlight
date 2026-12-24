@@ -1,5 +1,6 @@
 use super::*;
 use crate::Step;
+use lunarlight_testkit::every_text;
 
 fn pattern(text: &str) -> BumpPattern {
     BumpPattern::new(text).unwrap()
@@ -389,26 +390,8 @@ fn searched(
 #[test]
 fn the_glob_answers_what_a_search_does_for_every_small_pattern_and_title() {
     let pieces = ["a", " ", "*", "?", "{package}", "{from}", "{to}"];
-    let mut patterns = vec![String::new()];
-    for _ in 0..4 {
-        let longer: Vec<String> = patterns
-            .iter()
-            .flat_map(|pattern| pieces.iter().map(move |piece| format!("{pattern}{piece}")))
-            .collect();
-        patterns.extend(longer);
-    }
-    patterns.sort();
-    patterns.dedup();
-    let mut titles = vec![String::new()];
-    for _ in 0..4 {
-        let longer: Vec<String> = titles
-            .iter()
-            .flat_map(|title| ["A", "b", " ", "?"].map(|letter| format!("{title}{letter}")))
-            .collect();
-        titles.extend(longer);
-    }
-    titles.sort();
-    titles.dedup();
+    let patterns = every_text(&pieces, 4);
+    let titles = every_text(&["A", "b", " ", "?"], 4);
     let mut read = 0_usize;
     for written in &patterns {
         let (Ok(pattern), Ok(parts)) = (BumpPattern::new(written), parts(written)) else {
