@@ -377,7 +377,13 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   (`refusing_hard_links(false)`). Windows and WASI have no
   flag that refuses a link on the way, so there each step is looked at
   first, a mode is not set and `Kept::OWNER`'s ownership is not asked;
-  the crate says so.
+  the crate says so. Each segment is held there to a name Windows takes
+  as a file's, so none names a stream or a device, and on Windows a file
+  is made new as the link standing at its name, which is a name taken.
+- `files-std`'s tests run on Linux and on Windows. The walk of a
+  platform that is not Unix is held on Unix through calls a test
+  answers, and on Windows to what the platform answers of a link, a
+  junction, a link that points at nothing and a name it does not take.
 - In `files-std` a file made new is written whole under a hidden name
   and given its name by a step that refuses to replace: a rename that
   does so on Linux, Android and Apple's systems, and a hard link on

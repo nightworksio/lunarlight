@@ -766,6 +766,10 @@ binding, package, vector and tool lives.
   Python packages and the Go module in a job of each, the mutants, and each
   of Moth's hosts built for the target it runs on (2.4), as
   `just moth-hosts` does.
+- `lunarlight-files-std`'s tests and clippy run on Windows too, in `ci`'s
+  `windows` job, where a change reaches the crate or one it builds from.
+  The way it walks a directory on a platform that is not Unix is held
+  there to what Windows itself answers.
 - The gate is the kit's reusable workflows, which any project calls
   pinned by commit; `kit.yml` holds each to `examples/ci` and to twins
   that each break one tier at the step that checks it. The release
