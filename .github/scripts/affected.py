@@ -38,8 +38,8 @@ LOCK = "Cargo.lock"
 MANIFEST = "Cargo.toml"
 STANDALONE = "standalone/"
 
-# The crates whose tests a job runs against a backend or a runtime of its
-# own, by the suite. test_affected.py holds each to the job.
+# The crates whose tests a job runs against a backend, a runtime or a
+# platform of its own, by the suite. test_affected.py holds each to the job.
 CRATES = {
     "postgres": {"lunarlight-store-postgres", "lunarlight-moth-tokio"},
     "dynamodb": {"lunarlight-store-dynamodb", "lunarlight-moth-lambda"},
@@ -54,6 +54,7 @@ CRATES = {
     "auth": {"lunarlight-wasm"},
     "c": {"lunarlight-c"},
     "go": {"lunarlight-c"},
+    "windows": {"lunarlight-files-std"},
 }
 # The suites that follow from what else is reached (`suites`).
 FOLLOWING = {"clippy", "rust", "coverage", "vectors", "ts", "wasmtime", "moth-hosts", "miri", "php",

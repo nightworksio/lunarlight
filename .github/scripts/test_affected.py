@@ -73,6 +73,16 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(set(re.findall(r"-p (lunarlight-[\w-]+)", adapters[suite])), affected.CRATES[suite])
         listed = re.search(r"(?ms)^crates=\((.*?)^\)", (HERE / "workerd.sh").read_text()).group(1)
         self.assertEqual(set(listed.split()), affected.CRATES["workerd"])
+        windows = jobs("ci")["windows"]
+        self.assertIn("    runs-on: windows-latest\n", windows)
+        commands = re.findall(r"(?m)^        run: (cargo .*)$", windows)
+        self.assertEqual([command.split()[1] for command in commands], ["test", "clippy"])
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertEqual(set(re.findall(r"-p (lunarlight-[\w-]+)", command)), affected.CRATES["windows"])
+                self.assertIn(" --locked ", command)
+                self.assertIn(" --all-features", command)
+        self.assertTrue(commands[1].endswith(" --all-targets -- -D warnings"))
 
     def test_a_pull_request_is_held_against_its_base_and_a_landed_push_against_itself(self):
         landed = {"ci": "needs.bases.outputs.landed", "php": "steps.landed.outputs.commit",
@@ -108,6 +118,14 @@ class Suites(unittest.TestCase):
     def test_a_host_s_adapter_reaches_its_backend_and_the_hosts(self):
         found = suites(["crates/lunarlight-moth-tokio/src/lib.rs"], "crate lunarlight-moth-tokio\n")
         self.assertEqual(found, {"clippy", "rust", "coverage", "postgres", "moth-hosts"})
+
+    def test_the_files_adapter_and_what_it_builds_from_reach_its_tests_on_windows(self):
+        found = suites(["crates/lunarlight-files-std/src/looked.rs"], "crate lunarlight-files-std\n")
+        self.assertEqual(found, {"clippy", "rust", "coverage", "windows"})
+        below = "crate lunarlight-glob\ncrate lunarlight-files\ncrate lunarlight-files-std\n"
+        self.assertIn("windows", suites(["crates/lunarlight-glob/src/lib.rs"], below))
+        self.assertNotIn("windows", suites(["crates/lunarlight-url/src/lib.rs"], "crate lunarlight-url\n"))
+        self.assertIn("windows", suites([".cargo/config.toml"], "everything\n"))
 
     def test_a_crate_run_under_wasmtime_reaches_that_suite(self):
         script = next(iter(sorted(ROOT.glob("crates/*/tests/wasmtime.mjs"))))
