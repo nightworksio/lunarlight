@@ -26,11 +26,14 @@
  * - {@link Glob.fill} writes a path back from what the wildcards took, each slot named in its
  *   values given a new one, and refuses a text a wildcard would not take.
  * - {@link staysBelow} says whether a path read from a directory stays in it.
+ * - {@link keptBelow} answers the segments such a path keeps, its empty and `.` segments passed
+ *   over, and holds what is kept to the same rule: `./C:x` is `C:x` without its `.`, a place on a
+ *   drive, and is refused. What it answers, joined by `/`, it answers as itself.
  *
  * A refusal is a {@link GlobError}, which says why by its `kind` and holds a number at most.
  */
 
 export { type Accepts, type Candidate, Capture, Captures, type Wildcard } from './captures.ts';
 export { GlobError, type Kind } from './error.ts';
-export { Glob, staysBelow } from './glob.ts';
+export { Glob, keptBelow, staysBelow } from './glob.ts';
 export { Limits, MOST_BYTES, MOST_PRODUCT, MOST_SLOT, Options } from './options.ts';

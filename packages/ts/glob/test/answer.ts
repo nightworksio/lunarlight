@@ -12,6 +12,7 @@ import {
     MOST_PRODUCT,
     MOST_SLOT,
     Options,
+    keptBelow,
     staysBelow,
 } from '../src/index.ts';
 
@@ -156,6 +157,16 @@ function overlap(input: Fields): boolean {
     return one.overlaps(other);
 }
 
+/** The segments `path` keeps, which joined are kept as themselves. */
+function kept(path: string): string[] {
+    const segments = keptBelow(path);
+    const again = keptBelow(segments.join('/'));
+    if (again.length !== segments.length || again.some((each, at) => each !== segments[at])) {
+        throw new Error(`${path} is kept as another path when it is read again`);
+    }
+    return segments;
+}
+
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
     const { kind, ...rest } = input;
@@ -176,6 +187,8 @@ export function answer(input: Fields): unknown {
         case 'below':
             staysBelow(text(fields(rest, ['path'])['path']));
             return null;
+        case 'kept':
+            return kept(text(fields(rest, ['path'])['path']));
         case 'captures':
         case 'word':
             return captures(fields(rest, [...READ, 'paths', 'accepts']));

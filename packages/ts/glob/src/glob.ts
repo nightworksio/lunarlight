@@ -196,9 +196,15 @@ function spelt(tokens: readonly Token[]): string[] {
     return characters;
 }
 
+/**
+ * A drive, such as `C:`, at the start of a text: a letter of ASCII and a `:`, which Windows reads
+ * as a place on that drive whatever follows.
+ */
+const DRIVE = /^[A-Za-z]:/u;
+
 /** Why `path`, read from a directory, does not stay below it, or nothing where it does. */
 function leaves(path: string): 'absolute' | 'backslash' | 'parent' | undefined {
-    if (/^[A-Za-z]:/u.test(path) || path.startsWith(SLASH) || path.startsWith(ESCAPE)) {
+    if (DRIVE.test(path) || path.startsWith(SLASH) || path.startsWith(ESCAPE)) {
         return 'absolute';
     }
     if (path.includes(ESCAPE)) {
@@ -215,7 +221,8 @@ function leaves(path: string): 'absolute' | 'backslash' | 'parent' | undefined {
  * with a `..` segment, even where a segment before it would take it back: `a/../b` is refused
  * rather than worked out, since what `a` is, a link among them, is the file system's to say. A `\`
  * anywhere is refused, as one file system reads it as a separator and another as a character of a
- * name. Empty and `.` segments stay where they are, and are let through.
+ * name. Empty and `.` segments stay where they are, and are let through: {@link keptBelow} is for
+ * a caller that passes them over.
  *
  * @throws {GlobError} the first of `absolute`, `backslash` and `parent` that `path` breaks, in that
  * order
@@ -225,6 +232,39 @@ export function staysBelow(path: string): void {
     if (kind !== undefined) {
         throw new GlobError(kind);
     }
+}
+
+/**
+ * The segments `path` keeps, where it stays below the directory it is read from: the path parted
+ * by `/`, its empty and `.` segments passed over, so `./a//b/` keeps `a` and `b`.
+ *
+ * Passing them over can bring a path out that nobody checked: `./C:x` stays below as it is
+ * written, and what it keeps, `C:x`, is a place on a drive that the `.` only hid. So the path is
+ * held to {@link staysBelow} as it is written, and what it keeps is held to it too. What is
+ * answered, joined by `/`, is then answered as itself when it is read again, which is what lets a
+ * path be kept, sent and read back as the same file.
+ *
+ * A path that names the directory itself, `.` and `./` among them, and an empty one keep no
+ * segment, and are answered as none: whether that is the directory, nothing or a mistake is the
+ * caller's to say, which has the path as it was written.
+ *
+ * A caller that reads `\` as a separator as well writes each as `/` before it asks, so a root and
+ * a `..` behind one are seen as they are.
+ *
+ * @throws {GlobError} the first of `absolute`, `backslash` and `parent` that `path` breaks as it
+ * is written, in that order, and `absolute` where it breaks none and what it keeps starts with a
+ * drive
+ */
+export function keptBelow(path: string): string[] {
+    staysBelow(path);
+    const kept = path.split(SLASH).filter((segment) => segment !== '' && segment !== '.');
+    // A path as written holds no `..`, no `\` and no `/` first, and what it keeps holds none
+    // either. A drive is the one thing a `.` can stand before, and it leaves only where it is
+    // first.
+    if (kept.slice(0, 1).some((first) => DRIVE.test(first))) {
+        throw new GlobError('absolute');
+    }
+    return kept;
 }
 
 /**

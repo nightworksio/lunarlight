@@ -17,6 +17,7 @@ import {
     staysBelow,
 } from '../src/index.ts';
 import { reference } from './every.ts';
+import { refused } from './refused.ts';
 
 function matches(glob: string, path: string): boolean {
     return Glob.new(glob).matches(path);
@@ -28,17 +29,6 @@ function read(glob: string, path: string): boolean {
 
 function within(glob: string, path: string): boolean {
     return Glob.with(glob, new Options().deep(false)).matches(path);
-}
-
-/** The kind `run` throws, or nothing where it throws none. */
-function refused(run: () => unknown): Kind | undefined {
-    try {
-        run();
-        return undefined;
-    } catch (error) {
-        expect(error).toBeInstanceOf(GlobError);
-        return (error as GlobError).kind;
-    }
 }
 
 test("the bounds and each kind's words are the Rust crate's", () => {
