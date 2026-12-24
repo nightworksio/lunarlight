@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/domain-two-dots-alone-is-a-dot",
+  "input": {
+    "text": "a=b; Domain=.."
+  },
+  "expect": {
+    "ok": {
+      "name": "a",
+      "value": "b",
+      "expires": null,
+      "max_age": null,
+      "domain": ".",
+      "path": null,
+      "secure": false,
+      "http_only": false,
+      "same_site": null
+    }
+  }
+}
