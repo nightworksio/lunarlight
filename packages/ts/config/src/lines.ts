@@ -1,7 +1,7 @@
 // The lines of a file, as the Rust crate reads them: a line ends at `\n`, a `\r` before which is
 // part of its end, and a lone `\r` is a character of its line.
 
-import { first, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
+import { first, firstLineEnd, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError, placed } from './error.ts';
 import type { Limits } from './limits.ts';
@@ -53,8 +53,8 @@ export function bytesBefore(text: string, at: number): number {
 
 /** The line end of the text's first line, `\r\n` or `\n`, or `\n` for a text of one line. */
 export function lineEnd(text: string): string {
-    // Before no `\n`, and before one that starts the text, is no character.
-    return text[text.indexOf('\n') - 1] === '\r' ? '\r\n' : '\n';
+    // A lone `\r` is a character of its line, in every format here.
+    return firstLineEnd(text, false) ?? '\n';
 }
 
 /** Where the line that `at` is on starts: past the last `\n` or `\r` before it. */
