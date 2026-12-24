@@ -119,6 +119,12 @@ impl Operator {
 }
 
 impl Node {
+    /// The most bytes a node is written in: the digits of the largest
+    /// number. An operator is written in fewer, with the space on each side
+    /// of it and the parentheses around it: `!` in 1, an operator between
+    /// two operands in 6 at most, and the `?` and `:` of a choice in 8.
+    pub(crate) const WIDEST: usize = 20;
+
     /// How tightly it binds, which says where it needs parentheses.
     fn level(&self) -> u8 {
         match self {

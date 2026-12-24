@@ -6,7 +6,7 @@ fn each_kind_has_a_name_and_says_what_is_wrong() {
         (
             PluralFormsErrorKind::TooLong,
             "too_long",
-            "the plural forms are longer than 1024 bytes",
+            "the plural forms are longer than 5140 bytes",
         ),
         (
             PluralFormsErrorKind::TooMany,

@@ -228,3 +228,41 @@ fn an_expression_has_a_bounded_depth() {
     let nots = format!("{}{}", open("!n + ", 40), "n");
     assert!(read(&nots).is_ok());
 }
+
+/// How many nodes `text` has, and what it is written as.
+fn counted(text: &str) -> (usize, String) {
+    let mut parser = Parser {
+        text,
+        at: 0,
+        base: 0,
+        nodes: 0,
+        open: 0,
+    };
+    let node = parser.choice().unwrap();
+    (parser.nodes, node.to_string())
+}
+
+#[test]
+fn no_node_is_written_in_more_bytes_than_the_largest_number() {
+    let largest = u64::MAX.to_string();
+    assert_eq!(largest.len(), Node::WIDEST);
+    for (text, nodes, grouped) in [
+        (largest.as_str(), 1, largest.as_str()),
+        ("n", 1, "n"),
+        ("!n", 2, "!n"),
+        ("n>=n", 3, "n >= n"),
+        ("n*(n>=n)", 5, "n * (n >= n)"),
+        ("(n||n)&&n", 5, "(n || n) && n"),
+        ("n?n:n", 4, "n ? n : n"),
+        ("(n?n:n)?n:n", 7, "(n ? n : n) ? n : n"),
+        ("!(n?n:n)", 5, "!(n ? n : n)"),
+        ("!!(n-(n-n))", 7, "!!(n - (n - n))"),
+    ] {
+        assert_eq!(counted(text), (nodes, grouped.to_owned()), "{text}");
+        assert!(grouped.len() <= Node::WIDEST * nodes, "{text}");
+    }
+    let operands = written("18446744073709551615*(18446744073709551615>=18446744073709551615)");
+    assert_eq!(operands.len(), 3 * Node::WIDEST + 3 + 6);
+    let branches = format!("({largest}?{largest}:{largest})?{largest}:{largest}");
+    assert_eq!(written(&branches).len(), 5 * Node::WIDEST + 6 + 8);
+}

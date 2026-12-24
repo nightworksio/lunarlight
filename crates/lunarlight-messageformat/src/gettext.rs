@@ -12,6 +12,9 @@ use std::fmt;
 
 use expression::{Node, Operator, Parser};
 
+/// What is written around an expression, with a number of forms in it.
+const FRAME: &str = "nplurals=1; plural=;";
+
 /// What separates the parts of a header, as gettext passes over them.
 const BLANKS: [char; 2] = [' ', '\t'];
 
@@ -64,9 +67,14 @@ pub struct PluralForms {
 }
 
 impl PluralForms {
-    /// The longest value that is read, in bytes. The longest header of a real
-    /// language, written out in full, is about a third of it.
-    pub const MOST_BYTES: usize = 1024;
+    /// The longest value that is read, in bytes: the room the largest
+    /// expression takes as it is written, so that what is read from a text
+    /// without a space is written as a text that is read too.
+    ///
+    /// No node is written in more than 20 bytes, the digits of the largest
+    /// number, and `nplurals=N; plural=` with the `;` at the end is 20 more.
+    /// The longest header of a real language is about a fifteenth of it.
+    pub const MOST_BYTES: usize = FRAME.len() + Node::WIDEST * Self::MOST_NODES;
 
     /// The most nodes an expression may have: each `n`, number and operator
     /// is one, and a parenthesis none.
@@ -259,7 +267,10 @@ impl Default for PluralForms {
 }
 
 /// The value of the field, with a space after each `;`, and the expression
-/// with the parentheses C needs and no others. It reads back as the same.
+/// with a space on each side of an operator, the parentheses C needs and no
+/// others. It reads back as the same: it has the nodes of what was read, no
+/// parenthesis that was not there, and at most
+/// [`MOST_BYTES`](PluralForms::MOST_BYTES) bytes.
 impl fmt::Display for PluralForms {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "nplurals={}; plural={};", self.nplurals, self.plural)

@@ -90,7 +90,34 @@ fn the_field_is_found_in_a_header_and_its_places_are_in_the_header() {
     assert_eq!((twice.kind(), twice.span()), ("duplicate_field", 38..50));
     let long = format!("Plural-Forms:{}", " ".repeat(PluralForms::MOST_BYTES + 1));
     let long = PluralForms::from_header(&format!("A: b\n{long}")).unwrap_err();
-    assert_eq!((long.kind(), long.span()), ("too_long", 18..1043));
+    let end = 18 + PluralForms::MOST_BYTES + 1;
+    assert_eq!((long.kind(), long.span()), ("too_long", 18..end));
+    let longest = format!(
+        "Plural-Forms:nplurals=1; plural=0{}",
+        " ".repeat(PluralForms::MOST_BYTES - 20)
+    );
+    let longest = PluralForms::from_header(&longest).unwrap().unwrap();
+    assert_eq!(longest.to_string(), "nplurals=1; plural=0;");
+}
+
+#[test]
+fn the_longest_value_has_room_for_the_largest_expression_as_it_is_written() {
+    assert_eq!(FRAME.len(), 20);
+    assert_eq!(PluralForms::MOST_BYTES, 5140);
+    for forms in 1..=PluralForms::MOST_FORMS {
+        let least = PluralForms::parse(&format!("nplurals={forms};plural=n")).unwrap();
+        assert_eq!(least.to_string().len(), FRAME.len() + 1);
+    }
+    let largest = u64::MAX.to_string();
+    assert_eq!(largest.len(), Node::WIDEST);
+    let either = format!("{largest}||").repeat(127);
+    let close = format!("nplurals=6;plural={either}{largest}");
+    assert_eq!(close.len(), 2832);
+    let read = PluralForms::parse(&close).unwrap();
+    let written = read.to_string();
+    assert_eq!(written.len(), 3088);
+    assert!(written.ends_with(" || 18446744073709551615 || 18446744073709551615;"));
+    assert_eq!(PluralForms::parse(&written), Ok(read));
 }
 
 #[test]
