@@ -56,6 +56,9 @@ describe('lines', () => {
             '\r\n',
             '\n',
         ]);
+        // A text of two line ends keeps its first, and a lone `\r` ends no line.
+        expect([lineEnd('a\nb\r\n'), lineEnd('a\rb\n')]).toEqual(['\n', '\n']);
+        expect([lineEnd('a\rb\r\n'), lineEnd('a\r')]).toEqual(['\r\n', '\n']);
     });
 
     test('a line starts past a `\\r` as past a `\\n`', () => {
