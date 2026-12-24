@@ -82,6 +82,8 @@
 //!   otherwise, and reads and writes bytes in hex as a vector writes them.
 //! - [`Seeded`], numbers that are the same in every run, for a test that
 //!   tries many inputs.
+//! - [`every_text`], every text of up to so many of a few pieces, the
+//!   shortest first, for a test that tries all of a small space.
 //! - [`schedule`], the schedule a test's jobs run on, on UTC's wall clock.
 //! - [`Scratch`], a directory of one test's own, under a name drawn for it
 //!   and made where nothing stood, so nothing an earlier run left is read
@@ -193,6 +195,7 @@ mod sql;
 pub mod tables;
 #[cfg(feature = "socket")]
 mod talk;
+mod texts;
 #[cfg(feature = "clock")]
 mod time;
 pub mod vectors;
@@ -249,6 +252,7 @@ pub use silent::SilentHost;
 pub use spin_sql::{ScriptedDatabase, ScriptedServer};
 #[cfg(feature = "store")]
 pub use sql::ScriptedSql;
+pub use texts::every_text;
 #[cfg(feature = "clock")]
 pub use time::{FakeClock, FakeTimer};
 #[cfg(feature = "socket")]
