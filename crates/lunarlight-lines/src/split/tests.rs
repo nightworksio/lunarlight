@@ -130,3 +130,36 @@ fn the_debug_of_the_lines_never_shows_the_text() {
 fn every_line_end_counts_by_default() {
     assert_eq!(Ends::default(), Ends::All);
 }
+
+#[test]
+fn a_text_is_written_with_the_line_end_of_its_first_line() {
+    for ends in [Ends::All, Ends::Newline] {
+        assert_eq!(first_end("a\nb\r\n", ends), Some(LineEnd::Lf));
+        assert_eq!(first_end("a\r\nb\n", ends), Some(LineEnd::CrLf));
+        assert_eq!(first_end("\n", ends), Some(LineEnd::Lf));
+        assert_eq!(first_end("\r\n", ends), Some(LineEnd::CrLf));
+        assert_eq!(first_end("a", ends), None);
+        assert_eq!(first_end("", ends), None);
+    }
+}
+
+#[test]
+fn a_lone_carriage_return_is_a_text_s_line_end_only_where_it_ends_a_line() {
+    assert_eq!(first_end("a\rb\n", Ends::All), Some(LineEnd::Cr));
+    assert_eq!(first_end("a\rb\n", Ends::Newline), Some(LineEnd::Lf));
+    assert_eq!(first_end("a\rb\r\n", Ends::All), Some(LineEnd::Cr));
+    assert_eq!(first_end("a\rb\r\n", Ends::Newline), Some(LineEnd::CrLf));
+    assert_eq!(first_end("a\r", Ends::All), Some(LineEnd::Cr));
+    assert_eq!(first_end("a\r", Ends::Newline), None);
+    // The `\r` just before the first `\n` is its line end's, whatever is
+    // before that.
+    assert_eq!(first_end("\r\r\n", Ends::All), Some(LineEnd::Cr));
+    assert_eq!(first_end("\r\r\n", Ends::Newline), Some(LineEnd::CrLf));
+}
+
+#[test]
+fn a_line_end_is_its_text_and_its_name_and_a_text_of_one_line_is_given_a_newline() {
+    let said = [LineEnd::Lf, LineEnd::CrLf, LineEnd::Cr].map(|end| (end.text(), end.name()));
+    assert_eq!(said, [("\n", "lf"), ("\r\n", "crlf"), ("\r", "cr")]);
+    assert_eq!(LineEnd::default(), LineEnd::Lf);
+}
