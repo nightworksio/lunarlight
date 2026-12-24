@@ -28,6 +28,38 @@ where another writer came first), and `migrate`, which brings a
 database to the layout a program knows once, however many copies start
 together.
 
+The keys under a prefix are read a page at a time by `Kv::page`: at most
+a `PageSize` of them, never more than 1000, and a `Cursor` the next page
+is asked with. A cursor crosses to another request as a text, and a
+store refuses one under another prefix than its own.
+
+<!-- from: crates/lunarlight-store/src/page.rs -->
+
+```rust
+use lunarlight_store::{Cursor, Page, PageSize};
+
+let notes = ["notes".to_owned()];
+let keys = ["b", "a", "c"].map(|note| vec!["notes".to_owned(), note.to_owned()]);
+let two = PageSize::new(2)?;
+
+let first = Page::cut(&notes, keys.to_vec(), None, two)?;
+assert_eq!(first.keys, [keys[1].clone(), keys[0].clone()]);
+
+// A cursor crosses to another request as a text, and is read back.
+let text = first.next.map(|cursor| cursor.expose()).unwrap_or_default();
+assert_eq!(text, "notes~.notes~b~");
+let next = Cursor::read(&text)?;
+
+let last = Page::cut(&notes, keys.to_vec(), Some(&next), two)?;
+assert_eq!(last.keys, [keys[2].clone()]);
+assert!(last.next.is_none());
+```
+
+Each store pages in an order of its own, and answers every key that
+stays under the prefix once. A SQL store and the store in memory read
+the page alone; every other store cuts it from all its keys, as
+`Page::cut` does here.
+
 A rate limit is kept in any `Kv`, as a token bucket or a window:
 
 <!-- from: crates/lunarlight-store/src/limit.rs -->
