@@ -12,7 +12,7 @@ use std::path::Path;
 
 use lunarlight_files::{FilesErrorKind, Kept};
 
-use super::{Calls, SYSTEM, plain, read, reading, remove, write, written};
+use super::{Calls, SYSTEM, plain, read, reading, remove, unfollowed, write, written};
 use crate::tests::{below, link_directory, link_file, names, scratch};
 use crate::{ATTEMPTS, Directory};
 
@@ -326,6 +326,45 @@ fn a_segment_is_one_step_down_as_the_platform_reads_it() {
     for name in ["C:", "C:x", "f:stream", "a\\b"] {
         assert_eq!(plain(name), cfg!(unix), "{name}");
     }
+}
+
+#[test]
+fn a_file_is_opened_and_made_as_the_platform_s_own_calls_do_where_no_link_stands() {
+    let dir = scratch("looked-unfollowed");
+    let at = dir.path().join("x.txt");
+    let absent = unfollowed(OpenOptions::new().read(true)).open(&at);
+    assert_eq!(absent.unwrap_err().kind(), std::io::ErrorKind::NotFound);
+    let made = unfollowed(OpenOptions::new().write(true).create_new(true)).open(&at);
+    assert!(made.is_ok());
+    let again = (SYSTEM.create)(&at).unwrap_err();
+    assert_eq!(again.kind(), std::io::ErrorKind::AlreadyExists);
+    assert!((SYSTEM.open)(&at).is_ok());
+}
+
+#[test]
+fn a_file_is_made_through_no_link_that_points_at_nothing() {
+    let dir = scratch("looked-dangling");
+    let root = dir.path().join("root");
+    let elsewhere = dir.path().join("elsewhere");
+    std::fs::create_dir(&root).unwrap();
+    std::fs::create_dir(&elsewhere).unwrap();
+    link_file(&elsewhere.join("made"), &root.join("pointer"));
+
+    // The link is what stands at the name, so the name is taken, and no
+    // file is made where the link points.
+    let taken = (SYSTEM.create)(&root.join("pointer")).unwrap_err();
+    assert_eq!(taken.kind(), std::io::ErrorKind::AlreadyExists);
+    assert_eq!(names(&elsewhere), Vec::<String>::new());
+
+    // A write puts its file in place of the link, and not where it points.
+    let files = Directory::new(&root);
+    write(&files, &below("pointer"), b"ours", Kept::SHARED, &|| ()).unwrap();
+    assert_eq!(
+        read(&files, &below("pointer"), 8, &|| ()),
+        Ok(Some(b"ours".to_vec()))
+    );
+    assert_eq!(names(&elsewhere), Vec::<String>::new());
+    assert_eq!(names(&root), ["pointer"]);
 }
 
 // Windows alone has a flag that opens a name as the link standing at it, so

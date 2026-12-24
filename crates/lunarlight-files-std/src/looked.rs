@@ -3,7 +3,9 @@
 //!
 //! A link put on the way between the look and the step is not seen. On
 //! Windows the file a read opens is opened as the link itself where one
-//! stands at its name, and refused, so the last step has no such moment.
+//! stands at its name, and refused, and a file is made new as the link
+//! itself too, which is a name that is taken, so the last step has no such
+//! moment.
 
 use std::fs::{File, Metadata, OpenOptions};
 use std::io::{ErrorKind, Read as _, Write as _};
@@ -34,12 +36,12 @@ const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
 struct Calls<'a> {
     /// What stands at a path, a link as itself.
     look: &'a dyn Fn(&Path) -> std::io::Result<Metadata>,
-    /// Opens a file to read, as [`unfollowed`] says.
+    /// Opens a file to read, as [`unfollowed`] opens one.
     open: &'a dyn Fn(&Path) -> std::io::Result<File>,
     /// Makes a directory, refusing where something stands at its name.
     make: &'a dyn Fn(&Path) -> std::io::Result<()>,
-    /// Makes a new file to write, refusing where something stands at its
-    /// name.
+    /// Makes a new file to write, as [`unfollowed`] opens one, refusing
+    /// where something stands at its name.
     create: &'a dyn Fn(&Path) -> std::io::Result<File>,
     /// Gives the file at the first path the second as a name too, refusing
     /// where something stands at it.
@@ -53,9 +55,9 @@ struct Calls<'a> {
 /// The calls as the platform makes them.
 const SYSTEM: Calls<'static> = Calls {
     look: &|at| std::fs::symlink_metadata(at),
-    open: &|at| unfollowed().open(at),
+    open: &|at| unfollowed(OpenOptions::new().read(true)).open(at),
     make: &|at| std::fs::create_dir(at),
-    create: &|at| OpenOptions::new().write(true).create_new(true).open(at),
+    create: &|at| unfollowed(OpenOptions::new().write(true).create_new(true)).open(at),
     link: &|from, to| std::fs::hard_link(from, to),
     plain: &plain,
 };
@@ -123,13 +125,17 @@ fn reading(
     Ok(Some(held))
 }
 
-/// How a file is opened to be read: on Windows as the link itself where one
-/// stands at its name.
-fn unfollowed() -> OpenOptions {
-    let mut options = OpenOptions::new();
-    options.read(true);
+/// `options`, opening a name as the link itself where one stands at it,
+/// which Windows alone has a flag for. A read then holds the link and
+/// refuses it, and a file made new finds its name taken. Followed, a link
+/// that points at nothing would have the file made where it points,
+/// outside the directory.
+fn unfollowed(options: &mut OpenOptions) -> &mut OpenOptions {
     #[cfg(windows)]
-    std::os::windows::fs::OpenOptionsExt::custom_flags(&mut options, OPEN_REPARSE_POINT);
+    {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        options.custom_flags(OPEN_REPARSE_POINT);
+    }
     options
 }
 

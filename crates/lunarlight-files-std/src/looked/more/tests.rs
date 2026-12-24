@@ -72,6 +72,23 @@ fn a_file_made_new_goes_through_no_link_and_makes_no_directory_it_is_not_to() {
     assert!(!root.join("missing").exists());
 }
 
+#[test]
+fn a_file_is_made_new_through_no_link_that_points_at_nothing() {
+    let (_dir, root, elsewhere) = project("looked-create-dangling");
+    link_file(&elsewhere.join("made"), &root.join("pointer"));
+    let files = Directory::new(&root);
+    let at = below("pointer");
+
+    // The link is what stands at the name: it is taken, and nothing is
+    // made where the link points.
+    assert_eq!(create(&files, &at, b"ours", Kept::OWNER, &|| ()), Ok(false));
+    let opened = create_open(&files, &at, Kept::OWNER, &|| ());
+    assert!(opened.unwrap().is_none());
+
+    assert!(untouched(&elsewhere));
+    assert_eq!(names(&root), ["config", "pointer"]);
+}
+
 /// A file made new at `config/claim` below `root`, through `calls`.
 fn created_through(root: &Path, calls: &Calls<'_>) -> Result<bool, FilesError> {
     claimed(root, calls, created_new)
