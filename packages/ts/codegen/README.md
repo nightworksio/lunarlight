@@ -18,7 +18,8 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
 // const NOTE = 'Say "$name"';
 ```
 
-- `words` splits a name into words: a run of ASCII letters and digits, split
+- `words` and `cased` are `@nightworksio/lunarlight-named`'s, exported here
+  too. `words` splits a name into words: a run of ASCII letters and digits, split
   again where an upper-case letter follows a lower-case one (`userId`) or
   starts a word after an acronym (`HTTPServer`), a digit carrying on its word
   (`HTTP2`, `2fa`). Every other character parts words, beyond ASCII among

@@ -31,9 +31,9 @@
 // value a union was not generated with, which yields to every type.
 
 import { lower } from '@nightworksio/lunarlight-bytes';
+import { type Casing, cased } from '@nightworksio/lunarlight-named';
 import type { Constant, Model, Shape, Struct, Type } from '@nightworksio/lunarlight-schema';
 
-import { type Casing, cased } from '../casing.ts';
 import { blockless, inert } from '../doc.ts';
 import type { Language } from '../escape.ts';
 import { type Place, spelled } from '../reserved.ts';

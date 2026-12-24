@@ -4,12 +4,11 @@ import { source, tables } from '../../tools/files.ts';
 import { ALPHABETIC, MARKS, NUMERIC } from '../src/data.ts';
 import { HEADER, NAMESPACE, ROOT } from '../src/generate/file.ts';
 import { widthOf } from '../src/generate/width.ts';
-import { CASINGS, indentOf, LANGUAGES, PLACES, reserved, Scope } from '../src/index.ts';
+import { indentOf, LANGUAGES, PLACES, reserved, Scope } from '../src/index.ts';
 
 test("the constants are the crate's", () => {
     const table = tables('codegen');
     expect(table['LANGUAGES']).toEqual(LANGUAGES);
-    expect(table['CASINGS']).toEqual(CASINGS);
     expect(table['PLACES']).toEqual(PLACES);
     expect(table['INDENTS']).toEqual(
         Object.fromEntries(LANGUAGES.map((language) => [language, indentOf(language)])),

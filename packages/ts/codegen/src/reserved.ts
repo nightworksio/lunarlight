@@ -3,7 +3,7 @@
 
 import { byBytes, lower } from '@nightworksio/lunarlight-bytes';
 
-import { type Casing, cased } from './casing.ts';
+import { type Casing, cased } from '@nightworksio/lunarlight-named';
 import type { Language } from './escape.ts';
 
 /**
