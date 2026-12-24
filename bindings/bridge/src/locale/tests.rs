@@ -149,6 +149,68 @@ fn a_language_is_named_and_says_its_direction() {
 }
 
 #[test]
+fn a_language_says_what_is_known_of_how_it_addresses_its_reader() {
+    assert_eq!(
+        read_json(&parsed("en-GB").addressing()),
+        json!({ "addressing": "one_way" })
+    );
+    assert_eq!(
+        read_json(&parsed("sv").addressing()),
+        json!({ "addressing": "unknown" })
+    );
+    let dutch = read_json(&parsed("nl-BE").addressing());
+    assert_eq!(dutch["addressing"], "words");
+    let plain = json!({ "exact": false, "ambiguous": false, "ambiguous_at_start": false });
+    let word = |text: &str| {
+        let mut word = plain.clone();
+        word["word"] = json!(text);
+        word
+    };
+    assert_eq!(
+        dutch["formal"],
+        json!([word("u"), word("uw"), word("uwe"), word("uzelf")])
+    );
+    assert_eq!(dutch["informal"][1], word("jij"));
+    assert_eq!(dutch["informal"].as_array().unwrap().len(), 7);
+    // Each mark of a word is told by its own name.
+    let german = read_json(&parsed("de").addressing());
+    assert_eq!(
+        german["formal"][0],
+        json!({ "word": "Sie", "exact": true, "ambiguous": false, "ambiguous_at_start": true })
+    );
+    let french = read_json(&parsed("fr").addressing());
+    assert_eq!(
+        french["formal"][0],
+        json!({ "word": "vous", "exact": false, "ambiguous": true, "ambiguous_at_start": false })
+    );
+}
+
+#[test]
+fn the_words_of_address_in_a_text_are_told_with_their_bytes() {
+    assert_eq!(
+        read_json(&parsed("de").address_marks("Sie haben für Sie, und du")),
+        json!({ "addressing": "words", "marks": [
+            { "address": "formal", "word": "Sie", "ambiguous": true, "start": 0, "end": 3 },
+            { "address": "formal", "word": "Sie", "ambiguous": false, "start": 15, "end": 18 },
+            { "address": "informal", "word": "du", "ambiguous": false, "start": 24, "end": 26 },
+        ] })
+    );
+    assert_eq!(
+        read_json(&parsed("de").address_marks("durch")),
+        json!({ "addressing": "words", "marks": [] })
+    );
+    // A language with one way, and one nothing is known of, have no list.
+    assert_eq!(
+        read_json(&parsed("en").address_marks("you")),
+        json!({ "addressing": "one_way" })
+    );
+    assert_eq!(
+        read_json(&parsed("sv").address_marks("du")),
+        json!({ "addressing": "unknown" })
+    );
+}
+
+#[test]
 fn a_code_of_iso_639_1_is_one_of_its_183() {
     assert!(is_iso_639_1(b"NL"));
     assert!(!is_iso_639_1(b"iw"));
