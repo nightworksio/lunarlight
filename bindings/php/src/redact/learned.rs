@@ -25,6 +25,7 @@ use serde_json::{Value, json};
 use super::rules::not_text;
 use super::{Gate, Redactor, Rules, invalid};
 use crate::failure::refused;
+use crate::number::held;
 use crate::secret::{Secret, SecretText};
 use crate::time;
 
@@ -74,7 +75,7 @@ impl Learned {
     /// it.
     pub fn __construct(shortest: i64, rules: Option<&Rules>) -> Result<Self, PhpException> {
         Rules::given(rules, |rules| {
-            let engine = bridge::Learned::new(rules.rules(), count(shortest), &rules.secrets())
+            let engine = bridge::Learned::new(rules.rules(), held(shortest), &rules.secrets())
                 .map_err(|failure| refused(&failure))?;
             Ok(Self {
                 engine,
@@ -167,7 +168,7 @@ impl Learned {
         let mut learned = self_.try_borrow_mut()?;
         learned.engine = learned
             .engine
-            .crowded_past(count(many))
+            .crowded_past(held(many))
             .map_err(|failure| refused(&failure))?;
         Ok(self_)
     }
@@ -310,11 +311,6 @@ impl Learned {
         }
         Ok(())
     }
-}
-
-/// `count` as the bridge counts, a number below 1 as 0, which it refuses.
-fn count(count: i64) -> u32 {
-    u32::try_from(count.max(0)).unwrap_or(u32::MAX)
 }
 
 /// `instant` in milliseconds since the Unix epoch, as the bridge reads one.
