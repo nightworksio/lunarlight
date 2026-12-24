@@ -10,10 +10,9 @@
 // the table `conformance`, which is made here as the store's documentation says.
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { createServer } from "node:net";
 import { join } from "node:path";
 
-import { conform, listening, said } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, hello, said, started } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const dynamodb = process.env.LUNARLIGHT_TEST_DYNAMODB;
 if (!dynamodb) throw new Error("LUNARLIGHT_TEST_DYNAMODB is not set");
@@ -57,28 +56,22 @@ const program = built
   .find((message) => message.reason === "compiler-artifact" && message.target?.name === "conformance")?.executable;
 if (!program) throw new Error("cargo built no example `conformance`");
 
-// A port that is free, which the emulator is then told to listen on.
-const port = await new Promise((found, failed) => {
-  const probe = createServer();
-  probe.on("error", failed);
-  probe.listen(0, "127.0.0.1", () => {
-    const { port } = probe.address();
-    probe.close(() => found(port));
-  });
-});
-const emulator = spawn("aws-lambda-rie", ["--runtime-interface-emulator-address", `127.0.0.1:${port}`, program], {
-  env: {
-    ...process.env,
-    AWS_REGION: "eu-west-1",
-    AWS_ACCESS_KEY_ID: "lunarlight",
-    AWS_SECRET_ACCESS_KEY: "lunarlight",
-    AWS_ENDPOINT_URL_DYNAMODB: `http://${dynamodb}`,
-  },
-  // The emulator writes a START, END and REPORT line of each invocation, which go
-  // where the script's failures go: its stdout says that the suite conforms, and
-  // nothing else.
-  stdio: ["ignore", 2, "inherit"],
-});
+// The emulator, told to listen on `port`, with the function as its program.
+let emulator;
+const emulated = (port) =>
+  (emulator = spawn("aws-lambda-rie", ["--runtime-interface-emulator-address", `127.0.0.1:${port}`, program], {
+    env: {
+      ...process.env,
+      AWS_REGION: "eu-west-1",
+      AWS_ACCESS_KEY_ID: "lunarlight",
+      AWS_SECRET_ACCESS_KEY: "lunarlight",
+      AWS_ENDPOINT_URL_DYNAMODB: `http://${dynamodb}`,
+    },
+    // The emulator writes a START, END and REPORT line of each invocation, which go
+    // where the script's failures go: its stdout says that the suite conforms, and
+    // nothing else.
+    stdio: ["ignore", 2, "inherit"],
+  }));
 
 // The event of payload 2.0 an HTTP API sends for `request`, from 127.0.0.1: a cookie
 // in `cookies`, each other header by its name in lower case, its values joined by
@@ -111,8 +104,9 @@ const event = ({ method, path, headers, body }) => {
   };
 };
 
-// Invokes the function with the event of `request`, and reads its answer.
-const send = async (request) => {
+// A way to invoke the function, through the emulator at `port`, with the event of a
+// request, and to read its answer.
+const through = (port) => async (request) => {
   const invoked = await fetch(`http://127.0.0.1:${port}/2015-03-31/functions/function/invocations`, {
     method: "POST",
     body: JSON.stringify(event(request)),
@@ -123,13 +117,11 @@ const send = async (request) => {
   return { status: answer.statusCode, headers: Object.entries(answer.headers ?? {}), body };
 };
 
+// The emulator on a free port, started again on another where it ends before the
+// function answers.
 try {
-  const gone = new Promise((_, failed) => {
-    emulator.on("error", failed);
-    emulator.on("exit", (code) => failed(new Error(`the emulator ended with ${code}`)));
-  });
-  await listening(send, gone);
-  said(await Promise.race([conform(send), gone]));
+  const { port, gone } = await started(emulated, (port) => hello(through(port)));
+  said(await Promise.race([conform(through(port)), gone]));
 } finally {
-  emulator.kill();
+  emulator?.kill();
 }
