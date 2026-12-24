@@ -28,6 +28,8 @@ Each component is behind a feature of its name, as in the bridge:
   value and a stream, and the values learned while the process runs,
   the gate, the spellings of a value, the matching by shape and whether
   a name is one left as a reference beside it;
+- `secret`: the hosts a secret is bound to, which are no secret, read
+  from a list as it is written and from the host of a request's URL;
 - `statement`: detecting and reading a bank's export, and its
   self-check;
 - `trace`: a span's context read and carried on, and a tracer, a meter
@@ -39,7 +41,7 @@ Each component is behind a feature of its name, as in the bridge:
   keys of the Bot Framework's set endorsed for a channel and those passed
   over, and with `webhook-sign`, signing a delivery as its vendor would.
 
-`secret` is not carried: a secret is a value of Python's own, which the
+A secret itself is not carried: it is a value of Python's own, which the
 `lunarlight-secret` package holds. Its value crosses only where an
 engine reads it, as text in a list handed beside the request, whose JSON
 names it by its place, `{ "secret": 0 }`. The module holds it as the

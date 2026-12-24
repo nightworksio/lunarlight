@@ -65,6 +65,7 @@ crate-type = ["cdylib"]
 # every component, and clippy reads every line.
 [features]
 default = [
+  "base",
   "engines",
   "values",
   "messageformat-dates",
@@ -73,6 +74,7 @@ default = [
   "webhook-id-token",
   "webhook-sign",
 ]
+base = ["secret"]
 values = ["locale", "trace"]
 engines = ["messageformat", "redact", "statement", "webhook"]
 locale = ["lunarlight-bridge/locale"]
@@ -81,6 +83,9 @@ messageformat-dates = ["messageformat", "lunarlight-bridge/messageformat-dates"]
 messageformat-lists = ["messageformat", "lunarlight-bridge/messageformat-lists"]
 messageformat-numbers = ["messageformat", "lunarlight-bridge/messageformat-numbers"]
 redact = ["lunarlight-bridge/redact"]
+# The hosts a secret is bound to, read as the engine reads them: a secret
+# itself is a value of Python's own, which no feature carries.
+secret = ["lunarlight-bridge/secret"]
 statement = ["lunarlight-bridge/statement"]
 # Every text of a trace passes through a redactor of `redact`.
 trace = ["redact", "lunarlight-bridge/trace"]

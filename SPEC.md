@@ -423,7 +423,7 @@ there, so no credential is written into the JSON either way.
 | `statement` | package | yes | yes | yes | yes | package | An engine: every reader of every bank's dialect, written once. |
 | `messageformat` | package | yes | no | yes | yes | package | An engine: two syntaxes, one validator and CLDR's plural rules. In TypeScript the package is the engine on its own, and the module carries no glue for it. The `placeholder` module is Rust alone, so its vectors (`placeholder/`) are the crate's only. |
 | `locale` | package | yes | no | yes | yes | package | The registry's and CLDR's data, read one way. In TypeScript it is small and fast on its own, and crossing into the module would cost more than the work. |
-| `secret` | package | yes | no | yes | no | package | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. In Python and in Go it is a package of the language's own, which no binding carries. |
+| `secret` | package | yes | no | yes | yes, the hosts a secret is bound to | package | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. In Python and in Go it is a package of the language's own, and no binding carries a secret. The Python extension reads the hosts one is bound to, which are no secret: an A-label is read with IDNA's tables, and the package holds none of them. |
 | `clock` | package | yes | no | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and its `Clock` is asked as PSR-20's is, so one class of an application's can be both. |
 | `shown` | package | yes | no | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `backoff` | package | yes | no | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and a breaker and a bucket are told the time by a clock, its `Clock` or PSR-20's. |
@@ -632,6 +632,8 @@ it.
   `repr`, `str`, `format` and every printer answer the redaction marker,
   which refuse to pickle and leave only through `expose()`, and the
   withholder, which takes credentials out of a text as the crate does.
+  A secret holds the hosts it is bound to itself, and asks the extension
+  what a list of hosts says and which host a request goes to.
 - Each package's tests answer `vectors/<component>/`, and hold its
   constants to the crate's `tables.json`. CI builds the wheels for
   manylinux and musllinux on x86_64 and aarch64, macOS on arm64 and x86_64

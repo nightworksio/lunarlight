@@ -15,6 +15,7 @@ pyo3::create_exception!(
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
+    feature = "secret",
     feature = "statement",
     feature = "webhook"
 ))]
@@ -25,6 +26,7 @@ pub(crate) use raising::{answered, guarded};
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
+    feature = "secret",
     feature = "statement",
     feature = "webhook"
 ))]
