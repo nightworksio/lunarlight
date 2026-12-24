@@ -11,8 +11,9 @@
 // report is answered to the operator alone.
 import { execFileSync, spawn } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
-import { createServer } from "node:net";
 import { join } from "node:path";
+
+import { started } from "../../../crates/lunarlight-moth/tests/hosts.mjs";
 
 // The key the service's bearer tokens are signed with, as its example holds it.
 const tokenKey = "the operator's key of the tests, 32 bytes or more";
@@ -36,40 +37,18 @@ const built = execFileSync(
 );
 const wasm = JSON.parse(built.match(/"[^"]*service\.wasm"/)[0]);
 
-// A port that is free, which Viceroy is then told to listen on.
-const port = await new Promise((found, failed) => {
-  const probe = createServer();
-  probe.on("error", failed);
-  probe.listen(0, "127.0.0.1", () => {
-    const { port } = probe.address();
-    probe.close(() => found(port));
-  });
-});
-const url = `http://127.0.0.1:${port}`;
-
 const config = join(crate, "tests", "viceroy.toml");
-const host = spawn("viceroy", ["serve", "-C", config, "--addr", `127.0.0.1:${port}`, wasm], {
-  stdio: ["ignore", "ignore", "inherit"],
-});
+let host;
 const failures = [];
 try {
-  const gone = new Promise((_, failed) => {
-    host.on("error", failed);
-    host.on("exit", (code) => failed(new Error(`viceroy ended with ${code}`)));
-  });
-  // Viceroy says it listens in words that are not the same in every version, so it is
-  // asked until it answers.
-  const listening = async () => {
-    for (let tried = 0; tried < 300; tried++) {
-      try {
-        return await fetch(`${url}/started`);
-      } catch {
-        await new Promise((waited) => setTimeout(waited, 200));
-      }
-    }
-    throw new Error("viceroy did not listen within a minute");
-  };
-  const first = await Promise.race([listening(), gone]);
+  // Viceroy, told to listen on a free port and asked until it answers: it says it
+  // listens in words that are not the same in every version. Where it ends before
+  // it answers it is started again on another port, and its first answer is the
+  // answer to the first request the one that runs was sent.
+  const serve = (port) =>
+    (host = spawn("viceroy", ["serve", "-C", config, "--addr", `127.0.0.1:${port}`, wasm], { stdio: ["ignore", "ignore", "inherit"] }));
+  const { port, first } = await started(serve, (port) => fetch(`http://127.0.0.1:${port}/started`));
+  const url = `http://127.0.0.1:${port}`;
 
   // Each answer to `request` on `path`, with its status, its headers and its body.
   const ask = async (path, request = {}) => {
@@ -159,7 +138,7 @@ try {
 } catch (error) {
   failures.push(String(error));
 } finally {
-  host.kill();
+  host?.kill();
 }
 
 if (failures.length === 0) {
