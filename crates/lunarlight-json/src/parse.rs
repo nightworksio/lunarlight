@@ -66,11 +66,6 @@ pub fn parse<'t>(text: &'t str, options: &Options) -> Result<Document<'t>, Error
 
 /// What `text`, read into `nodes`, shows of the space between its values.
 fn shown<'t>(text: &'t str, nodes: &[Slot], children: &[usize]) -> Shown<'t> {
-    let end = if text.contains("\r\n") {
-        Some(LineEnd::CrLf)
-    } else {
-        text.contains('\n').then_some(LineEnd::Lf)
-    };
     let first = nodes
         .first()
         .and_then(|root| match &root.what {
@@ -79,7 +74,7 @@ fn shown<'t>(text: &'t str, nodes: &[Slot], children: &[usize]) -> Shown<'t> {
         })
         .and_then(|first| nodes.get(*first));
     Shown {
-        end,
+        end: LineEnd::of(text),
         space: first.and_then(|first| text.get(first.gap..first.start())),
         colon: nodes.iter().find_map(|node| {
             let key = node.key.as_ref()?;

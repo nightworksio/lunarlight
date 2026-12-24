@@ -43,6 +43,17 @@ fn an_indent_and_a_line_end_are_written_as_they_say() {
 }
 
 #[test]
+fn a_text_s_line_end_is_that_of_its_first_line() {
+    assert_eq!(LineEnd::of("{\n}\r\n"), Some(LineEnd::Lf));
+    assert_eq!(LineEnd::of("{\r\n}\n"), Some(LineEnd::CrLf));
+    assert_eq!(LineEnd::of("{}"), None);
+    // A lone `\r` is space, and the one before a `\n` is its line end's.
+    assert_eq!(LineEnd::of("{\r}"), None);
+    assert_eq!(LineEnd::of("{\r}\n"), Some(LineEnd::Lf));
+    assert_eq!(LineEnd::of("{\r}\r\n"), Some(LineEnd::CrLf));
+}
+
+#[test]
 fn limits_are_debugged_as_their_bytes_and_their_depth() {
     assert_eq!(
         format!("{:?}", Limits::default()),
