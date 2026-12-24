@@ -53,6 +53,8 @@ const COMPONENTS: &[&str] = &[
     "MESSAGEFORMAT",
     #[cfg(feature = "problem")]
     "PROBLEM",
+    #[cfg(feature = "prose")]
+    "PROSE",
     #[cfg(feature = "redact")]
     "REDACT",
     #[cfg(feature = "schedule")]
