@@ -161,3 +161,10 @@ stack of them.
       Unicode's own files. `secret`, `codegen` and `idna` read through
       it, and their twins in TypeScript, Python and Go hold copies the
       script writes.
+- [ ] **P9.168 `unicode`: where a grapheme cluster ends.** (agent:
+      `lunarlight-architect`, M) UAX #29's extended grapheme clusters at
+      the crate's one version: their ends in bytes, their count, and
+      where the first so many end, which a text held to a limit in
+      characters is cut by. Every test Unicode publishes of the rules is
+      run, `vectors/unicode/graphemes/` holds the answers for any
+      language, and a fuzz target holds the ends of any text.
