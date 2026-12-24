@@ -6,8 +6,9 @@ use lunarlight_c::locale::{LunarlightRange, lunarlight_range_free};
 use lunarlight_c::locale::{
     lunarlight_accept_language_ranges, lunarlight_locale_read_any_spelled,
     lunarlight_locale_refused, lunarlight_range_matches, lunarlight_range_of,
-    lunarlight_range_text, lunarlight_tag_canonical, lunarlight_tag_direction, lunarlight_tag_free,
-    lunarlight_tag_named, lunarlight_tag_parse, lunarlight_tag_text, lunarlight_tag_validate,
+    lunarlight_range_text, lunarlight_tag_address_marks, lunarlight_tag_addressing,
+    lunarlight_tag_canonical, lunarlight_tag_direction, lunarlight_tag_free, lunarlight_tag_named,
+    lunarlight_tag_parse, lunarlight_tag_text, lunarlight_tag_validate,
 };
 
 use super::surface::locale::{AcceptLanguage, Range, Tag, read_any_spelled, read_spelled};
@@ -73,6 +74,29 @@ fn a_tag_answers_as_the_bridge_s_does() {
     assert_eq!(parsed.own_name(), bridged.own_name());
     assert_eq!(parsed.direction(), bridged.direction());
     assert_eq!(tag("ar").direction(), "rtl");
+    assert_eq!(parsed.addressing(), bridged.addressing());
+    assert_eq!(parsed.addressing(), r#"{"addressing":"one_way"}"#);
+    let (german, bridged_german) = (tag("de"), bridge::Tag::parse(b"de").unwrap());
+    assert_eq!(german.addressing(), bridged_german.addressing());
+    let text = "Haben Sie für dich";
+    assert_eq!(
+        german.address_marks(text),
+        bridged_german.address_marks(text)
+    );
+    assert!(german.address_marks(text).contains(r#""start":15"#));
+    assert_eq!(parsed.address_marks(text), r#"{"addressing":"one_way"}"#);
+    let unread = called(
+        |out: Option<&mut Out<lunarlight_c::LunarlightBuffer>>, failure| {
+            // SAFETY: the text is lent for the call.
+            unsafe {
+                lunarlight_tag_address_marks(german.0.lent(), NOT_UTF8.as_ptr(), 2, out, failure)
+            }
+        },
+    );
+    assert_eq!(
+        said(&declined(unread)),
+        ("request", "the text is not UTF-8")
+    );
     assert_eq!(parsed.validate(), bridged.validate());
     assert_eq!(
         tag("qqq").validate(),
@@ -112,6 +136,17 @@ fn a_tag_that_is_not_there_is_refused_by_every_call() {
             lunarlight_tag_direction(None, out, failure)
         })),
         declined(checked(|failure| lunarlight_tag_validate(None, failure))),
+    ] {
+        assert_eq!(said(&refused), ("request", "the tag is null"));
+    }
+    for refused in [
+        declined(called(|out, failure| {
+            lunarlight_tag_addressing(None, out, failure)
+        })),
+        declined(called(|out, failure| {
+            // SAFETY: the text is lent for the call.
+            unsafe { lunarlight_tag_address_marks(None, b"du".as_ptr(), 2, out, failure) }
+        })),
     ] {
         assert_eq!(said(&refused), ("request", "the tag is null"));
     }
