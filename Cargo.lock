@@ -3392,6 +3392,7 @@ dependencies = [
  "js-sys",
  "lunarlight-store",
  "lunarlight-store-js",
+ "lunarlight-store-sqlite-dialect",
  "lunarlight-testkit",
  "rusqlite",
  "send_wrapper",

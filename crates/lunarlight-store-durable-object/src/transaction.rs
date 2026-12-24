@@ -1,6 +1,7 @@
 //! The statements of one transaction, one after the other.
 
-use lunarlight_store::{Answer, Answers, Statement, StoreError, Value, sqlite};
+use lunarlight_store::{Answer, Answers, Statement, StoreError, Value};
+use lunarlight_store_sqlite_dialect as sqlite;
 
 /// The rows a statement returned.
 pub(crate) type Rows = Vec<Vec<Value>>;
