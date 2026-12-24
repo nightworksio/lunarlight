@@ -16,8 +16,9 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { join } from "node:path";
+
+import { started } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const MODE = process.argv[3] ?? "";
 
@@ -85,49 +86,34 @@ ${component("web")}
 ${component("tick")}`,
 );
 
-// A port that is free, which an instance of Spin is then told to listen on.
-const free = () =>
-  new Promise((found, failed) => {
-    const probe = createServer();
-    probe.on("error", failed);
-    probe.listen(0, "127.0.0.1", () => {
-      const { port } = probe.address();
-      probe.close(() => found(port));
-    });
-  });
-
 const waited = (ms) => new Promise((done) => setTimeout(done, ms));
 
+// Each instance of Spin that was started, the ones that ended among them.
 const hosts = [];
 try {
-  const ports = [await free(), await free()];
-  const gone = new Promise((_, failed) => {
-    for (const port of ports) {
-      const up = ["up", "--listen", `127.0.0.1:${port}`, "--env", `TOKEN_KEY=${tokenKey}`];
-      const host = spawn("spin", up, { cwd: home, stdio: ["ignore", "ignore", "inherit"] });
-      host.on("error", failed);
-      host.on("exit", (code) => failed(new Error(`spin ended with ${code}`)));
-      hosts.push(host);
-    }
-  });
-  const url = `http://127.0.0.1:${ports[0]}`;
+  // An instance of Spin, told to listen on a free port and asked until it
+  // answers: Spin does not say when it listens in a way that is the same in every
+  // version. One that ends before it answers is started again on another port,
+  // by itself: the other instance is not started again with it.
+  const instance = () =>
+    started(
+      (port) => {
+        const up = ["up", "--listen", `127.0.0.1:${port}`, "--env", `TOKEN_KEY=${tokenKey}`];
+        const host = spawn("spin", up, { cwd: home, stdio: ["ignore", "ignore", "inherit"] });
+        hosts.push(host);
+        return host;
+      },
+      async (port) => (await fetch(`http://127.0.0.1:${port}/hello`)).text(),
+    );
+  // The one after the other, so that a start that fails leaves none starting.
+  const instances = [await instance(), await instance()];
+  // Rejects when either ends; a check that does not wait on it is not ended by it.
+  const gone = Promise.race(instances.map((one) => one.gone));
+  gone.catch(() => {});
+  const url = `http://127.0.0.1:${instances[0].port}`;
   const ask = (path, init) => fetch(`${url}${path}`, init);
   const mark = async (name) => (await ask(`/marks/${name}`)).text();
-
-  // Spin does not say when it listens in a way that is the same in every version,
-  // so it is asked until it answers.
-  const listening = async () => {
-    for (let tried = 0; tried < 300; tried++) {
-      try {
-        return await (await ask("/hello")).text();
-      } catch {
-        await waited(200);
-      }
-    }
-    throw new Error("spin did not listen within a minute");
-  };
   const race = (work) => Promise.race([work, gone]);
-  await race(listening());
 
   const failures = [];
   // Notes where what was got is not what was wanted, so that the run tells each

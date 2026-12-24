@@ -3,10 +3,9 @@
 // prints that it conforms, or each answer that was not the one its case expects.
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { join } from "node:path";
 
-import { conform, listening, overHttp, said } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, hello, overHttp, said, started } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const built = execFileSync(
   "cargo",
@@ -36,25 +35,15 @@ key_value_stores = ["default"]
 `,
 );
 
-// A port that is free, which Spin is then told to listen on.
-const port = await new Promise((found, failed) => {
-  const probe = createServer();
-  probe.on("error", failed);
-  probe.listen(0, "127.0.0.1", () => {
-    const { port } = probe.address();
-    probe.close(() => found(port));
-  });
-});
-const host = spawn("spin", ["up", "--listen", `127.0.0.1:${port}`], { cwd: home, stdio: ["ignore", "ignore", "inherit"] });
+// Spin, told to listen on a free port, and started again on another where it
+// ends before it answers.
+let host;
 try {
-  const gone = new Promise((_, failed) => {
-    host.on("error", failed);
-    host.on("exit", (code) => failed(new Error(`spin ended with ${code}`)));
-  });
-  const send = overHttp(port);
-  await listening(send, gone);
-  said(await Promise.race([conform(send), gone]));
+  const up = (port) =>
+    (host = spawn("spin", ["up", "--listen", `127.0.0.1:${port}`], { cwd: home, stdio: ["ignore", "ignore", "inherit"] }));
+  const { port, gone } = await started(up, (port) => hello(overHttp(port)));
+  said(await Promise.race([conform(overHttp(port)), gone]));
 } finally {
-  host.kill();
+  host?.kill();
   rmSync(home, { recursive: true, force: true });
 }
