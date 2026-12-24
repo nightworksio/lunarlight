@@ -1,20 +1,18 @@
 //! The combining marks, read once from `data/marks.txt`.
 
-use std::sync::OnceLock;
-
-use crate::set::Set;
+use crate::set::Table;
 
 /// Every combining mark of Unicode, as `data/README.md` says the file
 /// holds them.
 const WRITTEN: &str = include_str!("../data/marks.txt");
 
+static MARKS: Table = Table::new(WRITTEN, "mark");
+
 /// Whether `character` is a combining mark: its general category is Mn,
 /// Mc or Me.
 ///
-/// Rust's standard library says whether a character is a letter or a
-/// number and not whether it is a mark, and a mark changes the character
-/// before it: `e` and U+0301 show as `é`. Whoever reads a text by its
-/// letters asks this of what is left.
+/// A mark changes the character before it: `e` and U+0301 show as `é`.
+/// Whoever reads a text by its letters asks this of what is left.
 ///
 /// ```
 /// use lunarlight_unicode::is_mark;
@@ -24,18 +22,7 @@ const WRITTEN: &str = include_str!("../data/marks.txt");
 /// ```
 #[must_use]
 pub fn is_mark(character: char) -> bool {
-    static MARKS: OnceLock<Set> = OnceLock::new();
-    MARKS.get_or_init(|| read(WRITTEN)).contains(character)
-}
-
-/// The marks `written` lists on its line `mark`.
-fn read(written: &str) -> Set {
-    Set::read(
-        written
-            .lines()
-            .filter_map(|line| line.strip_prefix("mark "))
-            .flat_map(|line| line.split(' ')),
-    )
+    MARKS.contains(character)
 }
 
 #[cfg(test)]
@@ -93,12 +80,5 @@ mod tests {
                 "{character:?}"
             );
         }
-    }
-
-    #[test]
-    fn only_the_line_of_marks_is_read() {
-        let set = read("marks unicode 1.0.0\nother 1 2\nmark 31-32 x 35\n");
-        assert!(set.contains('1') && set.contains('2') && set.contains('5'));
-        assert!(!set.contains('\u{1}') && !set.contains('3') && !set.contains('4'));
     }
 }

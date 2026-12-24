@@ -1,6 +1,8 @@
 //! A set of code points as a table writes it: runs in order, each
 //! `first-last` in hexadecimal or one code point alone.
 
+use std::sync::OnceLock;
+
 /// A set of code points, as runs in order that do not overlap.
 #[derive(Debug, Default)]
 pub(crate) struct Set(Vec<(u32, u32)>);
@@ -13,11 +15,48 @@ impl Set {
         Self(words.filter_map(run).collect())
     }
 
+    /// The runs of the line of `written` that `name` opens. A file's first
+    /// line names the file and its version, in a word no set is named.
+    pub(crate) fn line(written: &str, name: &str) -> Self {
+        Self::read(
+            written
+                .lines()
+                .filter_map(|line| line.strip_prefix(name)?.strip_prefix(' '))
+                .flat_map(|line| line.split(' ')),
+        )
+    }
+
     /// Whether it holds `character`.
     pub(crate) fn contains(&self, character: char) -> bool {
         let point = u32::from(character);
         let after = self.0.partition_point(|(_, last)| *last < point);
         self.0.get(after).is_some_and(|(first, _)| *first <= point)
+    }
+}
+
+/// One set of characters as a file of `data/` writes it, read the first
+/// time a character is asked of it, so a set never asked of reads nothing.
+pub(crate) struct Table {
+    written: &'static str,
+    name: &'static str,
+    read: OnceLock<Set>,
+}
+
+impl Table {
+    /// The set the line of `written` that `name` opens holds.
+    pub(crate) const fn new(written: &'static str, name: &'static str) -> Self {
+        Self {
+            written,
+            name,
+            read: OnceLock::new(),
+        }
+    }
+
+    /// Whether the set holds `character`.
+    pub(crate) fn contains(&self, character: char) -> bool {
+        self.read
+            .get_or_init(|| Set::line(self.written, self.name))
+            .contains(character)
     }
 }
 
@@ -72,5 +111,24 @@ mod tests {
             assert!(!set.contains(other), "{other:?}");
         }
         assert!(!Set::default().contains('\u{20}'));
+    }
+
+    #[test]
+    fn only_the_line_a_name_opens_is_read() {
+        let written = "marks unicode 1.0.0\nother 1 2\nmarker 7\nmark 31-32 x 35\nmark\n";
+        let set = Set::line(written, "mark");
+        assert_eq!(set.0, [(0x31, 0x32), (0x35, 0x35)]);
+        assert_eq!(Set::line(written, "other").0, [(1, 1), (2, 2)]);
+        assert_eq!(Set::line(written, "marke").0, Vec::<(u32, u32)>::new());
+        assert_eq!(Set::line(written, "none").0, Vec::<(u32, u32)>::new());
+    }
+
+    #[test]
+    fn a_table_holds_what_its_line_does_however_often_it_is_asked() {
+        let table = Table::new("set unicode 1.0.0\nset 31-32 35\nmore 39\n", "set");
+        for _ in 0..2 {
+            assert!(table.contains('1') && table.contains('2') && table.contains('5'));
+            assert!(!table.contains('0') && !table.contains('3') && !table.contains('9'));
+        }
     }
 }
