@@ -2830,6 +2830,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-moth",
  "lunarlight-moth-contract",
+ "lunarlight-moth-sql",
  "lunarlight-port",
  "lunarlight-schema",
  "proc-macro2",
