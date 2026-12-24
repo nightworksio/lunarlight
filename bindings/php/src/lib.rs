@@ -59,6 +59,8 @@
 //! - `problem`: a problem that says what happened, what it means and what
 //!   to do, under a code an application declares, written as a problem
 //!   document, folded where it repeats, and how often to try again;
+//! - `prose`: whether a text is prose or a token, such as a URL, a path, an
+//!   identifier or a pattern;
 //! - `redact`: keys, shapes, a redactor, its stream and its report;
 //! - `webhook`: verifying a delivery or a pushed token, checking an ID token
 //!   against the rules a caller states, and accepting either once;
@@ -229,6 +231,8 @@ mod php;
 #[cfg(feature = "problem")]
 mod problem;
 mod property;
+#[cfg(feature = "prose")]
+mod prose;
 #[cfg(feature = "redact")]
 mod redact;
 #[cfg(any(feature = "cbor", feature = "ident", feature = "ip", feature = "units"))]

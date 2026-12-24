@@ -78,6 +78,7 @@ use Lunarlight\Named\Casing;
 use Lunarlight\Named\Nearest;
 use Lunarlight\Native\Trace;
 use Lunarlight\Problem;
+use Lunarlight\Prose\Prose;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Schedule;
 use Lunarlight\Secret\Secret;
@@ -406,6 +407,8 @@ final class NothingPrintsTest extends TestCase
             Nearest::class => [null, self::SHOWN],
             // shown
             Shown::class => [null, self::SHOWN],
+            // prose
+            Prose::class => [null, self::SHOWN],
             // locale
             TagError::class => [static fn(): object => new TagError(Fault::Malformed, 'x'), self::SHOWN],
             Tag::class => [static fn(): object => Tag::parse('en-US'), self::SHOWN],

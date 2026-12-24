@@ -75,7 +75,7 @@ pub(crate) fn count<T: TryFrom<i64>>(
     T::try_from(given).or(Err(below))
 }
 
-#[cfg(feature = "redact")]
+#[cfg(any(feature = "prose", feature = "redact"))]
 /// `given`, a count PHP set that an engine holds in 32 bits: none below
 /// zero, and the most 32 bits hold above that.
 pub(crate) fn held(given: i64) -> u32 {

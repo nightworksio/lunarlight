@@ -1630,6 +1630,7 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-port",
  "lunarlight-problem",
+ "lunarlight-prose",
  "lunarlight-rand",
  "lunarlight-schedule",
  "lunarlight-schema",
@@ -1657,6 +1658,14 @@ dependencies = [
  "lunarlight-secret",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-prose"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-named",
+ "lunarlight-url",
 ]
 
 [[package]]
