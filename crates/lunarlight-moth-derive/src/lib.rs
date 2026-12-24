@@ -346,7 +346,7 @@ pub fn named(written: TokenStream) -> TokenStream {
 /// | `optional` | the member is not `required`, as one serde gives a default is not |
 /// | `min_length = 1`, `max_length = 80` | `minLength` and `maxLength`, of a `String` |
 /// | `minimum = 1`, `maximum = 5` | `minimum` and `maximum`, of a number, each a whole number |
-/// | `format = "email"` | `format`, of a `String`: one a schema asserts |
+/// | `format = "email"` | `format`, of a `String`: one a schema asserts, which `Valid` holds a body to |
 ///
 /// A member's name is the field's own unless `name` gives it, so a field
 /// serde renames is given the same name here.
