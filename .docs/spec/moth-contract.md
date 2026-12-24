@@ -74,8 +74,16 @@ refuses it through the pipeline, so an application's own code answers
 with the same members. It names 32 places at most, in 16 KiB at most.
 
 It asserts `format`: a string not of the format its schema names is a
-place of the reason `format`, for each format `schema` asserts. A
-format of another name, as an integer's width, holds nothing.
+place of the reason `format`, for each format `schema` asserts.
+
+A type an application declares names only a format the contract knows
+for a value of its type: a string's of `schema`'s `FORMATS`, a whole
+number's width of `codegen`'s `WIDTHS`, or a number's `float` or
+`double`. Another is refused as the contract is built, by the kind
+`format`, with the type, the pointer of the keyword and the nearest name.
+
+A `Valid` whose route is not described answers `500` `untyped_body` for
+such a type. A document read back keeps each format it names.
 
 A place is named by the body's own keys, so it is in the answer and
 nowhere else: the refusal's line in the log holds the number of places.
