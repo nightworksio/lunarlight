@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cookie/set/refused/control-in-unknown-attribute",
+  "input": {
+    "text": "a=1; Other=\u001f"
+  },
+  "expect": {
+    "ok": null
+  }
+}

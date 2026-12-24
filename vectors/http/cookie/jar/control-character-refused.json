@@ -5,17 +5,28 @@
     "steps": [
       {
         "at": 1700000000,
-        "url": "https://a.example/",
+        "url": "https://a.example/\u0001/x",
         "set": [
-          "n\u0002=1",
-          "a=1\u0001",
-          "b=1; Path=/\u007f",
-          "c=1; Domain=a\u0000.example",
-          "d=1\t2"
+          "a=1",
+          "b=1; Path=/"
         ]
       },
       {
         "at": 1700000001,
+        "url": "https://a.example/\u007f/x",
+        "set": [
+          "c=1"
+        ]
+      },
+      {
+        "at": 1700000002,
+        "url": "https://a.example/",
+        "set": [
+          "d=1\t2"
+        ]
+      },
+      {
+        "at": 1700000003,
         "url": "https://a.example/"
       }
     ]
@@ -24,12 +35,15 @@
     "ok": [
       [
         "character",
-        "character",
-        "character",
-        "character",
         "kept"
       ],
-      "d=1\t2"
+      [
+        "character"
+      ],
+      [
+        "kept"
+      ],
+      "b=1; d=1\t2"
     ]
   }
 }

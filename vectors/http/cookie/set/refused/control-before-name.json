@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cookie/set/refused/control-before-name",
+  "input": {
+    "text": "\u0001a=1"
+  },
+  "expect": {
+    "ok": null
+  }
+}

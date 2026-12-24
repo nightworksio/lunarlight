@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/not-as-a-server-writes-kept-as-written",
+  "input": {
+    "text": "a b=1, 2\\é; Domain=a_b.example"
+  },
+  "expect": {
+    "ok": {
+      "name": "a b",
+      "value": "1, 2\\é",
+      "expires": null,
+      "max_age": null,
+      "domain": "a_b.example",
+      "path": null,
+      "secure": false,
+      "http_only": false,
+      "same_site": null
+    }
+  }
+}

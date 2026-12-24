@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cookie/set/refused/carriage-return-in-value",
+  "input": {
+    "text": "a=1\rb"
+  },
+  "expect": {
+    "ok": null
+  }
+}

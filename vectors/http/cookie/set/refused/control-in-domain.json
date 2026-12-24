@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cookie/set/refused/control-in-domain",
+  "input": {
+    "text": "a=1; Domain=a\u0000.example"
+  },
+  "expect": {
+    "ok": null
+  }
+}
