@@ -1,4 +1,11 @@
 //! What a name says about the value after it.
+//!
+//! A word is read by Unicode's classes, a letter, a small letter, a number
+//! and white space, as `lunarlight-unicode` has them: the standard
+//! library's are of the Unicode of the toolchain, and a twin in another
+//! language has to read every word alike.
+
+use lunarlight_unicode::{is_alphabetic, is_alphanumeric, is_lowercase, is_white_space};
 
 /// The words that name a credential itself: a setting called by one is secret, and a
 /// path segment after one is the credential it names.
@@ -90,7 +97,7 @@ pub(super) fn reads_as_name(text: &str) -> bool {
     !text.is_empty()
         && text
             .chars()
-            .all(|character| character.is_alphanumeric() || matches!(character, '_' | '-' | '.'))
+            .all(|character| is_alphanumeric(character) || matches!(character, '_' | '-' | '.'))
 }
 
 /// Whether a word reads as the name of a field rather than as a word in a sentence.
@@ -106,7 +113,7 @@ pub(super) fn reads_as_name(text: &str) -> bool {
 pub(super) fn names_a_field(word: &str) -> bool {
     !word
         .char_indices()
-        .all(|(at, character)| character.is_alphabetic() && (at == 0 || character.is_lowercase()))
+        .all(|(at, character)| is_alphabetic(character) && (at == 0 || is_lowercase(character)))
 }
 
 /// Whether a name and what follows it read as a setting rather than as the front of a
@@ -125,7 +132,17 @@ pub(super) fn names_a_field(word: &str) -> bool {
 /// value with a space in it is a value still, so the second alone would print whatever
 /// part of it did not sit next to the separator.
 pub(super) fn reads_as_setting(name: &str, value: &str) -> bool {
-    names_a_field(name) || value.split_whitespace().count() == 1
+    names_a_field(name) || words(value).count() == 1
+}
+
+/// The words of `text`: what stands between its runs of white space.
+pub(super) fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(is_white_space).filter(|word| !word.is_empty())
+}
+
+/// `text` without the white space at either end.
+pub(super) fn trimmed(text: &str) -> &str {
+    text.trim_matches(is_white_space)
 }
 
 /// Whether a path segment names a credential, so the segment after it is that

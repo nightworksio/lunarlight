@@ -12,12 +12,18 @@ use crate::layout::{Bans, Readme, Role, Row};
 /// row whose crate no longer exists.
 pub(super) const ROWS: &[Component] = &[
     // The environment-backed `Secrets` reads the environment and the files
-    // it names. Its port is written by `port`, and the hosts a secret is
-    // bound to are read by `idna`'s grammar of a host's name and `ip`'s
-    // reading of an address, sideways edges SPEC 2.2 lists: none of the
-    // three names anything, so no circle can close through them.
+    // it names. Its port is written by `port`, the hosts a secret is bound
+    // to are read by `idna`'s grammar of a host's name and `ip`'s reading
+    // of an address, and a word is read by `unicode`'s classes: sideways
+    // edges SPEC 2.2 lists. None of the four names anything of `secret`'s,
+    // so no circle can close through them.
     Component {
-        siblings: &[PORT, "lunarlight-idna", "lunarlight-ip"],
+        siblings: &[
+            PORT,
+            "lunarlight-idna",
+            "lunarlight-ip",
+            "lunarlight-unicode",
+        ],
         ..ambient(
             "lunarlight-secret",
             Layer::Base,
@@ -96,8 +102,8 @@ pub(super) const ROWS: &[Component] = &[
     },
     // What Unicode says of a character, from one set of tables at one
     // version: the combining marks, the properties IDNA reads and UTS #46's
-    // mapping, which `idna` and `codegen` read characters by. It names
-    // nothing.
+    // mapping, which `idna`, `secret` and `codegen` read characters by. It
+    // names nothing.
     core("lunarlight-unicode", Layer::Base),
     // Bytes written as text and read back, in base64, in hexadecimal and in
     // percent-encoding, which every component that writes or reads a key,

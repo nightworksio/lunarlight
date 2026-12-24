@@ -452,6 +452,9 @@ dependencies = [
 [[package]]
 name = "lunarlight-idna"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-unicode",
+]
 
 [[package]]
 name = "lunarlight-ip"
@@ -477,6 +480,7 @@ dependencies = [
  "lunarlight-idna",
  "lunarlight-ip",
  "lunarlight-port",
+ "lunarlight-unicode",
  "serde",
  "zeroize",
 ]
@@ -514,6 +518,10 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-store",
 ]
+
+[[package]]
+name = "lunarlight-unicode"
+version = "0.0.0"
 
 [[package]]
 name = "memchr"

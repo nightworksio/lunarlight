@@ -19,6 +19,9 @@ lunarlight-idna.workspace = true
 lunarlight-ip.workspace = true
 # The twin and the forwards of `Secrets`, written by its macro.
 lunarlight-port.workspace = true
+# The classes a word is read by, of one version of Unicode in every
+# toolchain and in every twin.
+lunarlight-unicode.workspace = true
 serde.workspace = true
 zeroize.workspace = true
 

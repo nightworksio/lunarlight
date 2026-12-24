@@ -100,8 +100,9 @@ not bring the others with it.
    - `trace` names `http` and `json`, in its own layer, to send an export
      as a request and to write OTLP's JSON as `json` does: neither names a
      component of its layer but `problem`.
-   - `idna` names `unicode`, in its own layer, for what IDNA asks of each
-     character and for UTS #46's mapping: `unicode` names nothing either.
+   - `idna` and `secret` name `unicode`, in their own layer: `idna` for
+     what IDNA asks of each character and for UTS #46's mapping, `secret`
+     for the classes a word is read by. `unicode` names nothing either.
 
 4. **`problem` is always optional, and `testkit` is never shipped.** A
    dependency on `problem` sits behind a feature that is off by default. A

@@ -165,7 +165,8 @@
     "secret": [
       "port",
       "idna",
-      "ip"
+      "ip",
+      "unicode"
     ],
     "shown": [
       "lines"

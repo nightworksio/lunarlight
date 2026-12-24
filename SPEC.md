@@ -321,8 +321,9 @@ or a higher one, with thirteen exceptions:
     `ip` reads an address, so a list of hosts is read one way by every
     component that keeps one. Neither names anything, so no circle can
     close through them.
-13. `idna` uses `unicode`, in its own layer, for what IDNA asks of each
-    character and for UTS #46's mapping: `unicode` names nothing, so no
+13. `idna` and `secret` use `unicode`, in their own layer: `idna` for
+    what IDNA asks of each character and for UTS #46's mapping, `secret`
+    for the classes a word is read by. `unicode` names nothing, so no
     circle can close through it.
 
 What several components count alike is one component's, which each uses

@@ -938,3 +938,19 @@ fn a_long_run_of_what_starts_a_jwt_is_read_once() {
     assert_eq!(withheld(&run), run);
     assert_eq!(withheld(&format!("{run}.eyJ.x")), "[REDACTED]");
 }
+
+#[test]
+fn a_word_and_the_ends_of_a_text_are_told_by_unicode_s_white_space() {
+    // A next line, a no-break space, an ideographic space and a tab part
+    // words; a zero width space and U+FEFF are no white space.
+    let words: Vec<&str> = super::names::words("\u{85}a\u{a0}\u{3000}b c\t").collect();
+    assert_eq!(words, ["a", "b", "c"]);
+    assert_eq!(super::names::words(" \u{2028}").count(), 0);
+    assert_eq!(super::names::words("a\u{200b}b").count(), 1);
+    assert_eq!(super::names::trimmed("\u{2003} a b\u{a0}\n"), "a b");
+    assert_eq!(
+        super::names::trimmed("\u{200b}a\u{feff}"),
+        "\u{200b}a\u{feff}"
+    );
+    assert_eq!(super::names::trimmed(" \t"), "");
+}

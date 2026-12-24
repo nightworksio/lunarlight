@@ -3234,6 +3234,7 @@ dependencies = [
  "lunarlight-ip",
  "lunarlight-port",
  "lunarlight-testkit",
+ "lunarlight-unicode",
  "regex",
  "serde",
  "serde_json",
