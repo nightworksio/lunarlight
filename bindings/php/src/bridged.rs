@@ -12,6 +12,7 @@ use std::ops::Deref;
 use ext_php_rs::exception::PhpException;
 #[cfg(any(
     feature = "crypto",
+    feature = "locale",
     feature = "messageformat",
     feature = "redact",
     feature = "statement"
@@ -80,7 +81,7 @@ pub(crate) fn typed<T: DeserializeOwned>(answer: impl AsRef<[u8]>) -> Result<T, 
 /// What an answer of the bridge that cannot be read is refused with.
 const UNREAD: &str = "the bridge's answer cannot be read";
 
-#[cfg(feature = "messageformat")]
+#[cfg(any(feature = "locale", feature = "messageformat"))]
 /// The JSON the bridge answered, as `json_decode($json, true)` reads it.
 ///
 /// # Errors
@@ -92,6 +93,7 @@ pub(crate) fn answer(answer: &str) -> Result<Zval, PhpException> {
 
 #[cfg(any(
     feature = "crypto",
+    feature = "locale",
     feature = "messageformat",
     feature = "redact",
     feature = "statement"
