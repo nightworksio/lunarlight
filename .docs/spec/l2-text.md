@@ -51,7 +51,10 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   Laravel, Mustache, i18next, vue-i18n, printf, Android, Apple and both
   Python syntaxes, each with its bytes, kind, format and conversion,
   refusing an unterminated or unknown one at its place, and `compare`
-  holds a translation's to its source's; it is Rust alone. `android` reads
+  holds a translation's to its source's; it is Rust alone. `Style::compare`
+  holds Laravel's by their keys, since Laravel replaces a key and leaves
+  the text against it: `:nм` is the key `n` and text, and so is `:nmin`
+  beside it. `android` reads
   a string resource with its escapes and quotes, and `android_text` the text
   they give, for a caller that has read them.
 - `placeholder::i18next_with` reads i18next's with the delimiters a project
