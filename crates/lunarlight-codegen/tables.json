@@ -1,11 +1,4 @@
 {
-  "CASINGS": [
-    "camel",
-    "kebab",
-    "pascal",
-    "screaming_snake",
-    "snake"
-  ],
   "HEADER": "Generated from a JSON Schema. Edit the schema, not this file.",
   "INDENTS": {
     "php": 4,

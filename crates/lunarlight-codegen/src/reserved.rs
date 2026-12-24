@@ -6,7 +6,7 @@
 
 use std::borrow::Cow;
 
-use crate::casing::Casing;
+use crate::Casing;
 use crate::language::Language;
 
 #[cfg(test)]
