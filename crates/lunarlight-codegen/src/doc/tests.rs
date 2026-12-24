@@ -1,5 +1,6 @@
 use super::*;
 use crate::{Language, Writer};
+use lunarlight_testkit::every_text;
 
 /// `text` as `language` writes it in a doc comment.
 fn written(language: Language, text: &str) -> String {
@@ -248,26 +249,12 @@ fn a_span_is_one_line_and_escapes_nothing() {
     );
 }
 
-/// Every text of `length` characters of `alphabet` or fewer.
-fn texts(alphabet: &[char], length: usize) -> Vec<String> {
-    let mut all = vec![String::new()];
-    let mut longest = vec![String::new()];
-    for _ in 0..length {
-        longest = longest
-            .iter()
-            .flat_map(|text| alphabet.iter().map(move |next| format!("{text}{next}")))
-            .collect();
-        all.extend(longest.iter().cloned());
-    }
-    all
-}
-
 #[test]
 fn no_line_of_an_inert_text_opens_a_block_of_code() {
     // What Markdown opens a block of code with, and a quote and an item of
     // a list with, which a block could stand in: every text of them.
-    let alphabet = [' ', '\t', '\n', '`', '~', '>', '-', '1', '.', 'a'];
-    let all = texts(&alphabet, 5);
+    let alphabet = [" ", "\t", "\n", "`", "~", ">", "-", "1", ".", "a"];
+    let all = every_text(&alphabet, 5);
     assert_eq!(all.len(), 111_111);
     for text in all {
         for line in inert(&text).split('\n') {
@@ -332,7 +319,7 @@ fn no_line_is_left_indented_as_a_block_of_code() {
 
 #[test]
 fn nothing_of_a_text_made_blockless_opens_a_block_of_code() {
-    let all = texts(&[' ', '\t', '\n', '`', '~', 'a'], 6);
+    let all = every_text(&[" ", "\t", "\n", "`", "~", "a"], 6);
     assert_eq!(all.len(), 55_987);
     for text in all {
         let written = blockless(&text);
