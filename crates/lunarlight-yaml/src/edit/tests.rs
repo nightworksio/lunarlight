@@ -406,6 +406,15 @@ fn a_key_put_takes_the_text_s_line_end_and_ends_a_last_line_first() {
         put_in("a: 1", "b", Scalar::Integer(2)).unwrap(),
         "a: 1\nb: 2\n"
     );
+    // A text of two line ends takes its first line's.
+    assert_eq!(
+        put_in("a: 1\nc: 3\r\n", "b", Scalar::Integer(2)).unwrap(),
+        "a: 1\nc: 3\r\nb: 2\n"
+    );
+    assert_eq!(
+        put_in("a: 1\r\nc: 3\n", "b", Scalar::Integer(2)).unwrap(),
+        "a: 1\r\nc: 3\nb: 2\r\n"
+    );
     assert_eq!(
         put_in("a: 1 # c", "b", Scalar::Integer(2)).unwrap(),
         "a: 1 # c\nb: 2\n"
