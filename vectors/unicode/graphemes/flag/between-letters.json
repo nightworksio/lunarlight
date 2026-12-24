@@ -1,0 +1,15 @@
+{
+  "component": "unicode",
+  "case": "graphemes/flag/between-letters",
+  "input": {
+    "text": "a\ud83c\uddf3\ud83c\uddf1b\ud83c\udde7"
+  },
+  "expect": {
+    "ok": [
+      1,
+      9,
+      10,
+      14
+    ]
+  }
+}

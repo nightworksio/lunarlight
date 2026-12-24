@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/flag/tags",
+  "input": {
+    "text": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc7f!"
+  },
+  "expect": {
+    "ok": [
+      28,
+      29
+    ]
+  }
+}

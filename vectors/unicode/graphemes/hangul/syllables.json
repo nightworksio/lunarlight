@@ -1,0 +1,15 @@
+{
+  "component": "unicode",
+  "case": "graphemes/hangul/syllables",
+  "input": {
+    "text": "\uac00\u11a8\uac01\u11a8\uac01\u1161"
+  },
+  "expect": {
+    "ok": [
+      6,
+      12,
+      15,
+      18
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "unicode",
+  "case": "graphemes/emoji/joined",
+  "input": {
+    "text": "\ud83d\udc69\u200d\ud83d\udcbb"
+  },
+  "expect": {
+    "ok": [
+      11
+    ]
+  }
+}

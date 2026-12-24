@@ -1,0 +1,15 @@
+{
+  "component": "unicode",
+  "case": "graphemes/hangul/out-of-order",
+  "input": {
+    "text": "\u11a8\u1161\u1100\u11a8"
+  },
+  "expect": {
+    "ok": [
+      3,
+      6,
+      9,
+      12
+    ]
+  }
+}

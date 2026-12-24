@@ -1,0 +1,12 @@
+{
+  "component": "unicode",
+  "case": "graphemes/conjunct/devanagari",
+  "input": {
+    "text": "\u0915\u094d\u0937"
+  },
+  "expect": {
+    "ok": [
+      9
+    ]
+  }
+}

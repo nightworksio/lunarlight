@@ -1,0 +1,12 @@
+{
+  "component": "unicode",
+  "case": "graphemes/emoji/variation",
+  "input": {
+    "text": "\u2764\ufe0f\u200d\ud83d\udd25"
+  },
+  "expect": {
+    "ok": [
+      13
+    ]
+  }
+}

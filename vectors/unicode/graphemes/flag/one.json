@@ -1,0 +1,12 @@
+{
+  "component": "unicode",
+  "case": "graphemes/flag/one",
+  "input": {
+    "text": "\ud83c\uddf3\ud83c\uddf1"
+  },
+  "expect": {
+    "ok": [
+      8
+    ]
+  }
+}

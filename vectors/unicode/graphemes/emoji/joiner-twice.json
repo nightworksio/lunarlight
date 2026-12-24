@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/emoji/joiner-twice",
+  "input": {
+    "text": "\ud83d\udc69\u200d\u200d\ud83d\udcbb"
+  },
+  "expect": {
+    "ok": [
+      10,
+      14
+    ]
+  }
+}

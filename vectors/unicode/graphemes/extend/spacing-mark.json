@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/extend/spacing-mark",
+  "input": {
+    "text": "\u0915\u093e\u0903\u0915"
+  },
+  "expect": {
+    "ok": [
+      9,
+      12
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "unicode",
+  "case": "graphemes/prepend/twice",
+  "input": {
+    "text": "\u0600\u0600a b"
+  },
+  "expect": {
+    "ok": [
+      5,
+      6,
+      7
+    ]
+  }
+}

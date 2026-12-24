@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/emoji/joiner-then-mark",
+  "input": {
+    "text": "\ud83d\udc69\u200d\ufe0f\ud83d\udcbb"
+  },
+  "expect": {
+    "ok": [
+      10,
+      14
+    ]
+  }
+}

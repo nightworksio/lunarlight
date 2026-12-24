@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/prepend/number",
+  "input": {
+    "text": "\u0600\u0661\u0662"
+  },
+  "expect": {
+    "ok": [
+      4,
+      6
+    ]
+  }
+}

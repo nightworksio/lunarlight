@@ -1,0 +1,12 @@
+{
+  "component": "unicode",
+  "case": "graphemes/conjunct/three",
+  "input": {
+    "text": "\u0938\u094d\u0924\u094d\u0930\u0940"
+  },
+  "expect": {
+    "ok": [
+      18
+    ]
+  }
+}

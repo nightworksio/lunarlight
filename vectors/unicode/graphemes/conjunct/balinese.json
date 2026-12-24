@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/conjunct/balinese",
+  "input": {
+    "text": "\u1b13\u1b44\u1b13\u1b05"
+  },
+  "expect": {
+    "ok": [
+      9,
+      12
+    ]
+  }
+}

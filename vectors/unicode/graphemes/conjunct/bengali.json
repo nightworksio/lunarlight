@@ -1,0 +1,12 @@
+{
+  "component": "unicode",
+  "case": "graphemes/conjunct/bengali",
+  "input": {
+    "text": "\u0995\u09cd\u09b7"
+  },
+  "expect": {
+    "ok": [
+      9
+    ]
+  }
+}

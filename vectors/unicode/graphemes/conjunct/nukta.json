@@ -1,0 +1,12 @@
+{
+  "component": "unicode",
+  "case": "graphemes/conjunct/nukta",
+  "input": {
+    "text": "\u0915\u093c\u094d\u0937"
+  },
+  "expect": {
+    "ok": [
+      12
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "unicode",
+  "case": "graphemes/flag/joiner-between",
+  "input": {
+    "text": "\ud83c\uddf3\u200d\ud83c\uddf1\ud83c\udde7\ud83c\uddea"
+  },
+  "expect": {
+    "ok": [
+      7,
+      15,
+      19
+    ]
+  }
+}

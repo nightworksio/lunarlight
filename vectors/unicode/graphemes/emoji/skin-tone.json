@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/emoji/skin-tone",
+  "input": {
+    "text": "\ud83d\udc69\ud83c\udffd\u200d\ud83d\udcbb\ud83d\udc4d\ud83c\udffb"
+  },
+  "expect": {
+    "ok": [
+      15,
+      23
+    ]
+  }
+}

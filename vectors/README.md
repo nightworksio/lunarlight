@@ -251,6 +251,7 @@ validator, and is written from the row.
 | `store` | the head of `crates/lunarlight-store/tests/vectors.rs` | the directories: `limit/take/` or `limit/kept/` |
 | `token` | [`token/README.md`](token/README.md) | the directories: `mint/`, `read/`, `once/`, `hash/of/`, `hash/read/`, `random/`, `code/mint/`, `code/holds/`, `totp/code/`, `totp/check/` or `totp/base32/` |
 | `trace` | the head of `crates/lunarlight-trace/tests/vectors.rs` | the directories: `traceparent/`, `tracestate/`, `context/`, `traces/json/`, `traces/protobuf/`, `metrics/json/`, `metrics/protobuf/`, `metrics/prometheus/`, `logs/json/`, `logs/protobuf/` or `answers/json/` |
+| `unicode` | the head of `crates/lunarlight-unicode/tests/vectors.rs` | the directory: `graphemes/` |
 | `units` | the head of `crates/lunarlight-units/tests/vectors.rs` | the directories: `write/`, `read/`, `duration/read/`, `duration/write/`, `duration/decimal/`, `rate/read/` or `rate/exceeds/` |
 | `url` | the head of `crates/lunarlight-url/tests/vectors.rs` | the directories: `wpt/parse/`, `wpt/host/` or `shown/` |
 | `version` | the head of `crates/lunarlight-version/tests/vectors.rs` | the directory: `read/`, `compare/`, `mixed/`, `bump/`, `message/` or `pattern/` |

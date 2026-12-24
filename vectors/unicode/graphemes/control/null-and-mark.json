@@ -1,0 +1,15 @@
+{
+  "component": "unicode",
+  "case": "graphemes/control/null-and-mark",
+  "input": {
+    "text": "a\u0000\u0301b"
+  },
+  "expect": {
+    "ok": [
+      1,
+      2,
+      4,
+      5
+    ]
+  }
+}

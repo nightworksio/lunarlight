@@ -1,0 +1,12 @@
+{
+  "component": "unicode",
+  "case": "graphemes/emoji/copyright",
+  "input": {
+    "text": "\u00a9\u200d\u00ae"
+  },
+  "expect": {
+    "ok": [
+      7
+    ]
+  }
+}

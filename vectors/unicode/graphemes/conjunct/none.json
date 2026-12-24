@@ -1,0 +1,14 @@
+{
+  "component": "unicode",
+  "case": "graphemes/conjunct/none",
+  "input": {
+    "text": "\u0915\u0937\u093c\u0915"
+  },
+  "expect": {
+    "ok": [
+      3,
+      9,
+      12
+    ]
+  }
+}

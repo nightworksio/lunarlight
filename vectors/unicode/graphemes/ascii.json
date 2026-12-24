@@ -1,0 +1,14 @@
+{
+  "component": "unicode",
+  "case": "graphemes/ascii",
+  "input": {
+    "text": "abc"
+  },
+  "expect": {
+    "ok": [
+      1,
+      2,
+      3
+    ]
+  }
+}
