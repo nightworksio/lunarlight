@@ -162,7 +162,7 @@ jobs:
       actions: read
     outputs:
       repository: ${{ steps.kit.outputs.repository }}
-      commit: ${{ steps.kit.outputs.commit }}
+      revision: ${{ steps.kit.outputs.revision }}
     steps:
       - id: kit
         env:
@@ -182,7 +182,7 @@ jobs:
             exit 1
           fi
           read -r repository commit <<<"$found"
-          printf 'repository=%s\ncommit=%s\n' "$repository" "$commit" >> "$GITHUB_OUTPUT"
+          printf 'repository=%s\nrevision=%s\n' "$repository" "$commit" >> "$GITHUB_OUTPUT"
           echo "kit: ${WORKFLOW} of ${repository} at ${commit}"
 
   # The commit, the version, each CHANGELOG and the versions in the
@@ -217,7 +217,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ needs.kit.outputs.repository }}
-          ref: ${{ needs.kit.outputs.commit }}
+          ref: ${{ needs.kit.outputs.revision }}
           path: .lunarlight-kit
           sparse-checkout: .github
           persist-credentials: false

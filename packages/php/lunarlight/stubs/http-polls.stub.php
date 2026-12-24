@@ -45,13 +45,19 @@ namespace Lunarlight\Http {
          * `etag` and `last_modified`, each where an earlier answer gave it, as the caller kept them,
          * and where a request can carry it back; none where both are left out.
          */
-        public function __construct(?string $etag = null, ?string $last_modified = null) {}
+        public function __construct(?string $etag = null, ?string $last_modified = null)
+        {
+        }
 
         /** The validators `response` carries, each where a request can carry it back. */
-        public static function of(Response $response): Validators {}
+        public static function of(Response $response): Validators
+        {
+        }
 
         /** `request`, asking only for what changed since these. */
-        public function asked(Request $request): Request {}
+        public function asked(Request $request): Request
+        {
+        }
     }
 
     /** An item a page lists: its id, and when it was made or last changed, where the page says. */
@@ -67,17 +73,23 @@ namespace Lunarlight\Http {
          *
          * @throws TypeError where `at` is neither, or a date outside what the engine reads
          */
-        public function __construct(#[SensitiveParameter] string $id, DateTimeInterface|string|null $at = null) {}
+        public function __construct(#[SensitiveParameter] string $id, DateTimeInterface|string|null $at = null)
+        {
+        }
 
         /** Its id. */
-        public function id(): string {}
+        public function id(): string
+        {
+        }
 
         /**
          * What a dump shows of it: its time, and not its id.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -106,33 +118,44 @@ namespace Lunarlight\Http {
             DateTimeInterface|string|null $mark = null,
             #[SensitiveParameter]
             ?array $seen = null,
-        ) {}
+        ) {
+        }
 
         /**
          * The ids seen, newest first.
          *
          * @return list<string>
          */
-        public function seen(): array {}
+        public function seen(): array
+        {
+        }
 
         /** `request` for the first page, asking only for what changed since the poll before. */
-        public function asked(Request $request): Request {}
+        public function asked(Request $request): Request
+        {
+        }
 
         /**
          * Whether the poll before had read `item`: made or changed before the mark, or at it with an
          * id seen; or, with no time to compare, an id seen.
          */
-        public function knows(Stamped $item): bool {}
+        public function knows(Stamped $item): bool
+        {
+        }
 
         /** Whether a poll reads past the first page: not where the cursor has read nothing to reach. */
-        public function readsBack(): bool {}
+        public function readsBack(): bool
+        {
+        }
 
         /**
          * What a dump shows of it: its validators, its mark and how many ids it has seen.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -161,7 +184,9 @@ namespace Lunarlight\Http {
          *
          * @throws ValueError where `most_pages` is below zero
          */
-        public function __construct(Cursor $before, int $most_pages) {}
+        public function __construct(Cursor $before, int $most_pages)
+        {
+        }
 
         /**
          * The read of a listing in whatever order it is listed: every page up to `most_pages`,
@@ -169,10 +194,14 @@ namespace Lunarlight\Http {
          *
          * @throws ValueError where `most_pages` is below zero
          */
-        public static function whole(Cursor $before, int $most_pages): ReadBack {}
+        public static function whole(Cursor $before, int $most_pages): ReadBack
+        {
+        }
 
         /** `request` for the first page, asking only for what changed since the poll before. */
-        public function asked(Request $request): Request {}
+        public function asked(Request $request): Request
+        {
+        }
 
         /**
          * Weighs the page `response` answered, which lists `items`, and says whether to read the
@@ -181,22 +210,32 @@ namespace Lunarlight\Http {
          * @param list<Stamped> $items
          * @throws TypeError where an item is no `Stamped`
          */
-        public function page(Response $response, array $items): bool {}
+        public function page(Response $response, array $items): bool
+        {
+        }
 
         /** Whether `item`, which a page this read weighed lists, is fresh to this poll. */
-        public function fresh(Stamped $item): bool {}
+        public function fresh(Stamped $item): bool
+        {
+        }
 
         /** Whether a page this read weighed listed an item of the id `id`. */
-        public function listed(#[SensitiveParameter] string $id): bool {}
+        public function listed(#[SensitiveParameter] string $id): bool
+        {
+        }
 
         /** Cuts the read, where the caller finds nothing proves it reached what was read before. */
-        public function cutShort(): void {}
+        public function cutShort(): void
+        {
+        }
 
         /**
          * Whether to ask for the page after the one last weighed, as `after` names it. A next page
          * not followed, or one past the most pages, cuts the read.
          */
-        public function onward(After $after): bool {}
+        public function onward(After $after): bool
+        {
+        }
 
         /**
          * The cursor the next poll reads with, remembering the newest `remembered` ids, and those at
@@ -204,13 +243,17 @@ namespace Lunarlight\Http {
          *
          * @throws ValueError where `remembered` is below zero
          */
-        public function cursor(int $remembered): Cursor {}
+        public function cursor(int $remembered): Cursor
+        {
+        }
 
         /**
          * What a dump shows of it: how far it read, and no id.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 }

@@ -127,7 +127,7 @@ export function unescapedKey(written: string): string {
             return '/';
         }
         const digits = escape.slice(escape.length === 6 ? 2 : 1);
-        return String.fromCharCode(Number.parseInt(digits, 16));
+        return String.fromCodePoint(Number.parseInt(digits, 16));
     });
     return wellFormed(out);
 }
@@ -172,6 +172,8 @@ function itemsOf(raw: string): [string[] | undefined, string] {
     let inQuotes = false;
     let at = skipSpaces(raw, 0);
     let keep = 0;
+    // The item as it ends: as it is where it was quoted, else chopped back to `keep`.
+    const ended = (): string => (quoted ? item : chop(item, keep));
     while (at < raw.length) {
         // Within the value's length, so there is a unit.
         const unit = String(raw[at++]);
@@ -188,7 +190,7 @@ function itemsOf(raw: string): [string[] | undefined, string] {
                 at = skipSpaces(raw, at);
             }
         } else if (unit === ',' && !inQuotes) {
-            items.push(ended(item, quoted, keep));
+            items.push(ended());
             list = true;
             [item, quoted, keep] = ['', false, 0];
             at = skipSpaces(raw, at);
@@ -196,12 +198,7 @@ function itemsOf(raw: string): [string[] | undefined, string] {
             item += unit;
         }
     }
-    return [list ? items : undefined, ended(item, quoted, keep)];
-}
-
-/** The item `item` ends as: as it is where it was quoted, else chopped back to `keep`. */
-function ended(item: string, quoted: boolean, keep: number): string {
-    return quoted ? item : chop(item, keep);
+    return [list ? items : undefined, ended()];
 }
 
 const NAMED: Readonly<Record<string, string>> = {
@@ -246,7 +243,7 @@ function escape(raw: string, at: number, next: string): [string, number] {
         digit = digitOf(raw.charAt(at), radix);
     }
     // `\x` with no digit after it gives nothing.
-    return [digits > 0 ? String.fromCharCode(value) : '', at];
+    return [digits > 0 ? String.fromCodePoint(value) : '', at];
 }
 
 /**
@@ -445,7 +442,7 @@ function escapedString(text: string): string {
 
 /** The text whose characters are `bytes`, each the character of its code, as Qt takes a byte array's bytes. */
 function latin1(bytes: Uint8Array): string {
-    return bytes.reduce((text, byte) => text + String.fromCharCode(byte), '');
+    return bytes.reduce((text, byte) => text + String.fromCodePoint(byte), '');
 }
 
 /** `text` with each unpaired surrogate read as U+FFFD. */

@@ -51,19 +51,27 @@ namespace Lunarlight\Socket {
         /** What RFC 6455 does not allow of the frame, for {@see FrameFault::Protocol} alone. */
         public readonly ?string $why;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): FrameFault {}
+        public function reason(): FrameFault
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /**
          * This refusal, explained as the problem `code`: what happened, what it means and what to do,
          * with the refusal's message as its detail.
          */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /** Why a URL is no WebSocket's that a socket can be opened to. */
@@ -94,16 +102,24 @@ namespace Lunarlight\Socket {
         /** What is wrong. */
         public readonly NotASocketKind $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): NotASocketKind {}
+        public function reason(): NotASocketKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /** This refusal, explained as the problem `code`. */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /** What a dial was given that no connection can be made to. */
@@ -125,16 +141,24 @@ namespace Lunarlight\Socket {
         /** What is wrong. */
         public readonly NotADialKind $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): NotADialKind {}
+        public function reason(): NotADialKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /** This refusal, explained as the problem `code`. */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /** What a frame is: a message, whole, or a control frame. */
@@ -172,20 +196,26 @@ namespace Lunarlight\Socket {
         /** How many bytes it carried. */
         public readonly int $length;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * What it carried: a text message's UTF-8, a binary message's bytes or a ping's payload, and
          * nothing for a pong or a close.
          */
-        public function data(): string {}
+        public function data(): string
+        {
+        }
 
         /**
          * What a dump shows: its kind, its length and a close's code.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -206,7 +236,9 @@ namespace Lunarlight\Socket {
          *
          * @throws ValueError where `most` is below 0
          */
-        public function __construct(?int $most = null) {}
+        public function __construct(?int $most = null)
+        {
+        }
 
         /**
          * The frames a client sends, each masked, which a server reads, taking messages of up to
@@ -214,7 +246,9 @@ namespace Lunarlight\Socket {
          *
          * @throws ValueError where `most` is below 0
          */
-        public static function fromClient(?int $most = null): self {}
+        public static function fromClient(?int $most = null): self
+        {
+        }
 
         /**
          * Reads `bytes`, the next received, and answers what each completes, in order.
@@ -224,7 +258,9 @@ namespace Lunarlight\Socket {
          * @throws FrameError where they cannot be read: what arrived before the fault is handed by
          *                    `beforeFault()`, and nothing after it is read
          */
-        public function feed(#[SensitiveParameter] string $bytes): array {}
+        public function feed(#[SensitiveParameter] string $bytes): array
+        {
+        }
 
         /**
          * What the chunk last refused completed before its fault; each is handed once, and none
@@ -232,7 +268,9 @@ namespace Lunarlight\Socket {
          *
          * @return list<Arrived>
          */
-        public function beforeFault(): array {}
+        public function beforeFault(): array
+        {
+        }
     }
 
     /**
@@ -245,7 +283,9 @@ namespace Lunarlight\Socket {
         /** The most bytes of a control frame's payload: a close, a ping and a pong carry no more. */
         public const int CONTROL = 125;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `payload` as one whole frame a client sends, masked with `key`, four bytes drawn for it
@@ -259,32 +299,41 @@ namespace Lunarlight\Socket {
             #[SensitiveParameter]
             string $payload,
             string $key,
-        ): ?string {}
+        ): ?string {
+        }
 
         /**
          * `payload` as one whole frame a server sends, which it masks with no key; or `null` for a
          * control frame over {@see Frame::CONTROL} bytes.
          */
-        public static function unmasked(Opcode $opcode, #[SensitiveParameter] string $payload): ?string {}
+        public static function unmasked(Opcode $opcode, #[SensitiveParameter] string $payload): ?string
+        {
+        }
     }
 
     /** The codes a close carries, as RFC 6455 and IANA's registry number them. */
     final class Close
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * Whether `code` is one a close may carry: one the protocol or IANA's registry gives a
          * meaning, or one kept for libraries (3000 to 3999) or for applications (4000 to 4999).
          * `1005`, `1006` and `1015` say what happened to a connection and are never sent.
          */
-        public static function sendable(int $code): bool {}
+        public static function sendable(int $code): bool
+        {
+        }
 
         /**
          * The payload of a close that carries `code`: its two bytes where it is sendable, and
          * nothing otherwise.
          */
-        public static function payload(int $code): string {}
+        public static function payload(int $code): string
+        {
+        }
     }
 
     /**
@@ -307,17 +356,23 @@ namespace Lunarlight\Socket {
         /** The host and the port as the URL writes them, which is what the `Host` header carries. */
         public readonly string $authority;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The path and the query asked for, from the `/` that begins them, without the fragment. */
-        public function target(): string {}
+        public function target(): string
+        {
+        }
 
         /**
          * What a dump shows: whether it is secured, its host and its port.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -351,7 +406,9 @@ namespace Lunarlight\Socket {
          *
          * @throws TypeError where `url` is neither a text, a `Secret` nor a `SecretText`
          */
-        public function __construct(#[SensitiveParameter] string|Secret|SecretText $url) {}
+        public function __construct(#[SensitiveParameter] string|Secret|SecretText $url)
+        {
+        }
 
         /**
          * The same handshake, which also sends the header `name` with `value`, a text held as a
@@ -360,10 +417,14 @@ namespace Lunarlight\Socket {
          *
          * @throws TypeError where `value` is neither a text, a `Secret` nor a `SecretText`
          */
-        public function header(string $name, #[SensitiveParameter] string|Secret|SecretText $value): self {}
+        public function header(string $name, #[SensitiveParameter] string|Secret|SecretText $value): self
+        {
+        }
 
         /** The same handshake, which also offers the sub-protocol `name`, after any it offers already. */
-        public function protocol(string $name): self {}
+        public function protocol(string $name): self
+        {
+        }
 
         /**
          * The same handshake, reading no message longer than `most` bytes; a longer one closes the
@@ -371,23 +432,33 @@ namespace Lunarlight\Socket {
          *
          * @throws ValueError where `most` is below 0
          */
-        public function atMost(int $most): self {}
+        public function atMost(int $most): self
+        {
+        }
 
         /** The same handshake, which may send a secret over a socket that is not secured. */
-        public function cleartextAllowed(): self {}
+        public function cleartextAllowed(): self
+        {
+        }
 
         /** Its URL. */
-        public function url(): SecretText {}
+        public function url(): SecretText
+        {
+        }
 
         /** The headers it sends beside the protocol's own, in order. */
-        public function headers(): Headers {}
+        public function headers(): Headers
+        {
+        }
 
         /**
          * Where its URL leads, read as every reader reads it.
          *
          * @throws NotASocket where no socket is opened to the URL
          */
-        public function place(): Place {}
+        public function place(): Place
+        {
+        }
 
         /**
          * The `http:` or `https:` URL the socket shares a host and a port with, its secrets where
@@ -395,7 +466,9 @@ namespace Lunarlight\Socket {
          *
          * @throws NotASocket where no socket is opened to the URL
          */
-        public function web(): SecretText {}
+        public function web(): SecretText
+        {
+        }
 
         /**
          * The same handshake, to the socket URL the web URL `web` spells, as a policy that judged
@@ -404,23 +477,33 @@ namespace Lunarlight\Socket {
          * @throws NotASocket where `web` spells no socket URL
          * @throws TypeError where `web` is neither a text, a `Secret` nor a `SecretText`
          */
-        public function atWeb(#[SensitiveParameter] string|Secret|SecretText $web): self {}
+        public function atWeb(#[SensitiveParameter] string|Secret|SecretText $web): self
+        {
+        }
 
         /** Whether the socket is secured: whether its URL is a `wss:` one. */
-        public function secured(): bool {}
+        public function secured(): bool
+        {
+        }
 
         /** Whether its URL or a header's value holds a secret. */
-        public function holdsSecret(): bool {}
+        public function holdsSecret(): bool
+        {
+        }
 
         /** Whether it would send a secret over a socket that is not secured. */
-        public function exposesSecret(): bool {}
+        public function exposesSecret(): bool
+        {
+        }
 
         /**
          * Why it cannot be sent, or `null` where it can: a sub-protocol or a header's name that is
          * no token, a header's value that is no field-value, a header the protocol writes itself, or
          * a secret over a socket that is not secured.
          */
-        public function unsendable(): ?string {}
+        public function unsendable(): ?string
+        {
+        }
 
         /**
          * Why a server's answer that chose the sub-protocols `chosen` is refused, or `null` where it
@@ -430,7 +513,9 @@ namespace Lunarlight\Socket {
          *
          * @throws TypeError where a member of `chosen` is no text
          */
-        public function unchosen(array $chosen): ?string {}
+        public function unchosen(array $chosen): ?string
+        {
+        }
 
         /**
          * What a dump shows: its URL withheld, the names of its headers, its sub-protocols, its
@@ -438,7 +523,9 @@ namespace Lunarlight\Socket {
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -464,7 +551,9 @@ namespace Lunarlight\Socket {
         /** Whether a secret may be written over it before it is secured. */
         public readonly bool $allowsCleartext;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * A connection to `host` on `port`, secured with TLS from its first byte. `host` is a host
@@ -474,7 +563,9 @@ namespace Lunarlight\Socket {
          * @throws NotADial where `host` is neither, or `port` is 0
          * @throws ValueError where `port` is not from 0 to 65535
          */
-        public static function tls(string $host, int $port): self {}
+        public static function tls(string $host, int $port): self
+        {
+        }
 
         /**
          * A connection to `host` on `port` that opens plain, and may be turned to TLS in place by
@@ -483,13 +574,19 @@ namespace Lunarlight\Socket {
          * @throws NotADial where `host` is neither, or `port` is 0
          * @throws ValueError where `port` is not from 0 to 65535
          */
-        public static function plain(string $host, int $port): self {}
+        public static function plain(string $host, int $port): self
+        {
+        }
 
         /** The same dial, which may write a secret over the connection before it is secured. */
-        public function cleartextAllowed(): self {}
+        public function cleartextAllowed(): self
+        {
+        }
 
         /** Where it goes, as an error names it: the host and the port, an IPv6 address in brackets. */
-        public function place(): string {}
+        public function place(): string
+        {
+        }
     }
 
     /** What a WebSocket received. */
@@ -525,16 +622,22 @@ namespace Lunarlight\Socket {
         /** How many bytes the message carried, and 0 where it is none. */
         public readonly int $length;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What the message carried: a text's UTF-8 or a binary message's bytes, and nothing where it is no message. */
-        public function data(): string {}
+        public function data(): string
+        {
+        }
 
         /**
          * What a dump shows: its kind, its length and a close's code.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 }

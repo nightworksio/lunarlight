@@ -1,0 +1,58 @@
+{
+  "component": "codegen",
+  "case": "scope/typescript/numbered-reserved",
+  "input": {
+    "language": "typescript",
+    "place": "member",
+    "steps": [
+      {
+        "numbered": {
+          "name": "constructor",
+          "casing": "camel",
+          "source": "the first"
+        }
+      },
+      {
+        "numbered": {
+          "name": "constructor",
+          "casing": "camel",
+          "source": "the second"
+        }
+      },
+      {
+        "numbered": {
+          "name": "constructor",
+          "casing": "camel",
+          "source": "the third"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "constructor_",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "constructor2",
+            "wanted": "constructor_",
+            "first": "the first"
+          }
+        },
+        {
+          "named": {
+            "name": "constructor3",
+            "wanted": "constructor_",
+            "first": "the first"
+          }
+        }
+      ]
+    }
+  }
+}

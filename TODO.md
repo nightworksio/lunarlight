@@ -47,10 +47,10 @@ over the range, the PHP width check where PHP changed, and no CI run in
 progress. Build only in Lunarlight's own targets, and nothing below
 12 GiB free.
 
-Sonar: our check fails where SonarCloud's quality gate fails, and an
-approval in `.github/sonar-baseline.json` names its files. A finding that
-is right as written is approved there or marked Accepted in SonarCloud,
-with its reason. CodeQL alerts 114–118 are false positives (owner,
+Sonar: our check fails on any open issue and where SonarCloud's quality
+gate fails, on a pull request and on main. A finding that is right as
+written is marked Accepted in SonarCloud by the owner, with its reason;
+the repository holds no list of them. CodeQL alerts 114–118 are false positives (owner,
 2026-12-19).
 
 Consumer owes waiting (P8 ranks them):

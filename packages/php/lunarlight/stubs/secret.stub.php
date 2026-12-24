@@ -54,29 +54,41 @@ namespace Lunarlight\Secret {
         /** When it stops being good, in UTC, or null where it was issued for no time. */
         public readonly ?DateTimeImmutable $expires;
 
-        public function __construct(#[SensitiveParameter] string $value, ?string $name = null) {}
+        public function __construct(#[SensitiveParameter] string $value, ?string $name = null)
+        {
+        }
 
         /** A secret with no name. */
-        public static function of(#[SensitiveParameter] string $value): self {}
+        public static function of(#[SensitiveParameter] string $value): self
+        {
+        }
 
         /** The secret `name`, whose value is `value`. */
-        public static function named(string $name, #[SensitiveParameter] string $value): self {}
+        public static function named(string $name, #[SensitiveParameter] string $value): self
+        {
+        }
 
         /**
          * A stand-in for the secret `name`, for a request written and never sent, such as a dry
          * run's: its value is `STAND_IN`, and it is shown by its name, as the real secret is.
          */
-        public static function standIn(string $name): self {}
+        public static function standIn(string $name): self
+        {
+        }
 
         /** `[REDACTED:NAME]`, with the name as it is, or `[REDACTED]` where it is null. */
-        public static function redaction(?string $name = null): string {}
+        public static function redaction(?string $name = null): string
+        {
+        }
 
         /**
          * The same secret, good until `at` and not from then on.
          *
          * @throws TypeError where `at` is outside the instants the engines read
          */
-        public function withExpires(DateTimeInterface $at): self {}
+        public function withExpires(DateTimeInterface $at): self
+        {
+        }
 
         /**
          * Whether it is no longer good at `now`: from the instant it expires on, that instant
@@ -84,26 +96,40 @@ namespace Lunarlight\Secret {
          *
          * @throws TypeError where `now` is outside the instants the engines read
          */
-        public function expiredAt(DateTimeInterface $now): bool {}
+        public function expiredAt(DateTimeInterface $now): bool
+        {
+        }
 
         /** The value, for the code that sends it and nothing else. */
-        public function expose(): string {}
+        public function expose(): string
+        {
+        }
 
         /** `[REDACTED:NAME]`, or `[REDACTED]` where it has no name. */
-        public function redacted(): string {}
+        public function redacted(): string
+        {
+        }
 
         /** Whether `other` has the same name, expiry and value, the value compared in constant time. */
-        public function sameAs(Secret $other): bool {}
+        public function sameAs(Secret $other): bool
+        {
+        }
 
         /**
          * Whether `$presented`, such as a token that came with a request, is the value, compared in time
          * that tells neither where they differ nor how long the value is. Name and expiry are not asked.
          */
-        public function matches(#[SensitiveParameter] string $presented): bool {}
+        public function matches(#[SensitiveParameter] string $presented): bool
+        {
+        }
 
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
 
-        public function jsonSerialize(): string {}
+        public function jsonSerialize(): string
+        {
+        }
     }
 
     /**
@@ -118,36 +144,58 @@ namespace Lunarlight\Secret {
          * @param list<string|Secret> $segments
          * @throws ValueError where a piece is not UTF-8
          */
-        public function __construct(#[SensitiveParameter] array $segments = []) {}
+        public function __construct(#[SensitiveParameter] array $segments = [])
+        {
+        }
 
         /** The text with nothing in it, to be added to. */
-        public static function empty(): self {}
+        public static function empty(): self
+        {
+        }
 
         /** @throws ValueError where it is not UTF-8 */
-        public static function of(#[SensitiveParameter] string|Secret|SecretText $value): self {}
+        public static function of(#[SensitiveParameter] string|Secret|SecretText $value): self
+        {
+        }
 
         /** @throws ValueError where `text` is not UTF-8 */
-        public function and(#[SensitiveParameter] string $text): self {}
+        public function and(#[SensitiveParameter] string $text): self
+        {
+        }
 
         /** @throws ValueError where the secret is not UTF-8 */
-        public function andSecret(Secret $secret): self {}
+        public function andSecret(Secret $secret): self
+        {
+        }
 
         /** The text with every secret's value, for the code that sends it and nothing else. */
-        public function expose(): string {}
+        public function expose(): string
+        {
+        }
 
         /** The text with every secret redacted. */
-        public function redacted(): string {}
+        public function redacted(): string
+        {
+        }
 
         /** @param callable(Secret): string $marker what stands in for each secret */
-        public function redactedWith(callable $marker): string {}
+        public function redactedWith(callable $marker): string
+        {
+        }
 
         /** @return list<Secret> */
-        public function secrets(): array {}
+        public function secrets(): array
+        {
+        }
 
-        public function holdsSecret(): bool {}
+        public function holdsSecret(): bool
+        {
+        }
 
         /** @return list<string|Secret> its pieces, in order, a plain one as its text */
-        public function segments(): array {}
+        public function segments(): array
+        {
+        }
 
         /**
          * `text` with each of `secrets` in it replaced by what `marker` answers for it, the
@@ -163,11 +211,16 @@ namespace Lunarlight\Secret {
             #[SensitiveParameter]
             array $secrets,
             callable $marker,
-        ): string {}
+        ): string {
+        }
 
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
 
-        public function jsonSerialize(): string {}
+        public function jsonSerialize(): string
+        {
+        }
     }
 
     /**
@@ -189,32 +242,54 @@ namespace Lunarlight\Secret {
         public readonly string $marker;
 
         /** The rules, showing `[REDACTED]` in place of a value. */
-        public static function standard(): self {}
+        public static function standard(): self
+        {
+        }
 
         /** The rules, showing `marker` in place of a value; null where it is blank. */
-        public static function marking(string $marker): ?self {}
+        public static function marking(string $marker): ?self
+        {
+        }
 
         /** Whether a setting of this name holds a credential. */
-        public static function isSecret(string $name): bool {}
+        public static function isSecret(string $name): bool
+        {
+        }
 
         /** `name` as a setting's name is compared: lower case, without `_`, `-` and spaces. */
-        public static function plainName(#[SensitiveParameter] string $name): string {}
+        public static function plainName(#[SensitiveParameter] string $name): string
+        {
+        }
 
         /** @return array{string, string, string}|null what stands before `://`, the login, and the rest */
-        public static function login(#[SensitiveParameter] string $value): ?array {}
+        public static function login(#[SensitiveParameter] string $value): ?array
+        {
+        }
 
-        public function withheld(#[SensitiveParameter] string $line): string {}
+        public function withheld(#[SensitiveParameter] string $line): string
+        {
+        }
 
-        public function withheldText(#[SensitiveParameter] string $text): string {}
+        public function withheldText(#[SensitiveParameter] string $text): string
+        {
+        }
 
         /** @throws ValueError where `most` is below zero */
-        public function excerpt(#[SensitiveParameter] string $said, int $most): string {}
+        public function excerpt(#[SensitiveParameter] string $said, int $most): string
+        {
+        }
 
         /** @param callable(string): bool $vouches which names keep their values */
-        public function withheldBy(#[SensitiveParameter] string $line, callable $vouches): string {}
+        public function withheldBy(#[SensitiveParameter] string $line, callable $vouches): string
+        {
+        }
 
-        public function withoutQuery(#[SensitiveParameter] string $value): string {}
+        public function withoutQuery(#[SensitiveParameter] string $value): string
+        {
+        }
 
-        public function withoutCredentials(#[SensitiveParameter] string $value): string {}
+        public function withoutCredentials(#[SensitiveParameter] string $value): string
+        {
+        }
     }
 }

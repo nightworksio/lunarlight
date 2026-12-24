@@ -73,13 +73,19 @@ namespace Lunarlight\Glob {
         /** Where the `{` of a slot of an unknown form is in the glob, in bytes. */
         public readonly ?int $at;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): Reason {}
+        public function reason(): Reason
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
     }
 
     /**
@@ -100,14 +106,18 @@ namespace Lunarlight\Glob {
         public const int MOST_SLOT = 255;
 
         /** The reader's own limits. */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /**
          * The same limits, reading a glob of at most `bytes` bytes.
          *
          * @throws ValueError where `bytes` is below 0
          */
-        public function bytes(int $bytes): self {}
+        public function bytes(int $bytes): self
+        {
+        }
 
         /**
          * The same limits, comparing two globs where the product of their lengths, each one more, is
@@ -115,20 +125,30 @@ namespace Lunarlight\Glob {
          *
          * @throws ValueError where `product` is below 0
          */
-        public function product(int $product): self {}
+        public function product(int $product): self
+        {
+        }
 
         /**
          * The same limits, a named slot taking at most `bytes` bytes of a path.
          *
          * @throws ValueError where `bytes` is below 0
          */
-        public function slot(int $bytes): self {}
+        public function slot(int $bytes): self
+        {
+        }
 
-        public function mostBytes(): int {}
+        public function mostBytes(): int
+        {
+        }
 
-        public function mostProduct(): int {}
+        public function mostProduct(): int
+        {
+        }
 
-        public function mostSlot(): int {}
+        public function mostSlot(): int
+        {
+        }
     }
 
     /**
@@ -138,42 +158,60 @@ namespace Lunarlight\Glob {
      */
     final class Options
     {
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /**
          * Whether a segment that is `**` alone stands for any number of segments. Without it, `**` is a
          * `*`, and a path matches only where it has as many segments as the glob. On by default.
          */
-        public function deep(bool $deep): self {}
+        public function deep(bool $deep): self
+        {
+        }
 
         /**
          * Whether the glob is read over paths parted by `/`, or over a name, in which `/` is a
          * character like any other: a branch, an environment, a version. On by default.
          */
-        public function segments(bool $segments): self {}
+        public function segments(bool $segments): self
+        {
+        }
 
         /**
          * Whether a class written wrongly is refused rather than read as `fnmatch` reads it, and,
          * where slots are read, a slot of a form other than `word`. Off by default.
          */
-        public function strict(bool $strict): self {}
+        public function strict(bool $strict): self
+        {
+        }
 
-        public function limits(Limits $limits): self {}
+        public function limits(Limits $limits): self
+        {
+        }
 
         /**
          * Whether the glob is kept below its root: refused where it names a path that leaves it, and
          * matching no path that does. Off by default.
          */
-        public function confined(bool $confined): self {}
+        public function confined(bool $confined): self
+        {
+        }
 
         /** Whether `[...]` is a class, as `fnmatch` reads one. Off by default. */
-        public function classes(bool $classes): self {}
+        public function classes(bool $classes): self
+        {
+        }
 
         /** Whether a `\` takes the character after it as itself. Off by default. */
-        public function escapes(bool $escapes): self {}
+        public function escapes(bool $escapes): self
+        {
+        }
 
         /** Whether `{name}` is a named slot, and `{name:word}` a word. Off by default. */
-        public function slots(bool $slots): self {}
+        public function slots(bool $slots): self
+        {
+        }
     }
 
     /**
@@ -191,10 +229,14 @@ namespace Lunarlight\Glob {
          * @throws GlobError where `text` is longer than the limits take, leaves its root where it is
          *                   confined, or, read strictly, holds a class or a slot written wrongly
          */
-        public function __construct(string $text, ?Options $options = null) {}
+        public function __construct(string $text, ?Options $options = null)
+        {
+        }
 
         /** Whether the whole of `path` matches. A confined glob matches no path that leaves its root. */
-        public function matches(string $path): bool {}
+        public function matches(string $path): bool
+        {
+        }
 
         /**
          * What each wildcard took of `path`, where the whole of it matches, each, the first first,
@@ -206,7 +248,9 @@ namespace Lunarlight\Glob {
          * @throws TypeError where `accepts` is not callable or answers other than a bool, and
          *                   whatever `accepts` throws
          */
-        public function captures(string $path, ?callable $accepts = null): ?Captures {}
+        public function captures(string $path, ?callable $accepts = null): ?Captures
+        {
+        }
 
         /**
          * The path this glob matches whose wildcards take what `captures` took, each named slot in
@@ -219,25 +263,37 @@ namespace Lunarlight\Glob {
          * @throws GlobError at the first wildcard that cannot be written
          * @throws TypeError where a value is not a string
          */
-        public function fill(Captures $captures, ?array $values = null): string {}
+        public function fill(Captures $captures, ?array $values = null): string
+        {
+        }
 
         /**
          * Whether one path matches both globs, worked out exactly up to the lower bound of their
          * limits on the product of their lengths, past which they are said to, the cautious answer.
          */
-        public function overlaps(Glob $other): bool {}
+        public function overlaps(Glob $other): bool
+        {
+        }
 
         /** The directory every path the glob matches is in: the segments before its first wildcard. */
-        public function base(): string {}
+        public function base(): string
+        {
+        }
 
         /** How many segments every path the glob matches has, or null where that is not fixed. */
-        public function depth(): ?int {}
+        public function depth(): ?int
+        {
+        }
 
         /** Whether the glob holds no wildcard, and so matches one path alone. */
-        public function isLiteral(): bool {}
+        public function isLiteral(): bool
+        {
+        }
 
         /** How many characters every path the glob matches holds as the glob writes them. */
-        public function literalCharacters(): int {}
+        public function literalCharacters(): int
+        {
+        }
 
         /**
          * That `path`, read from a directory, stays in it: relative, parted by `/`, and climbing
@@ -246,10 +302,14 @@ namespace Lunarlight\Glob {
          * @throws GlobError of {@see Reason::Absolute}, {@see Reason::Backslash} or
          *                   {@see Reason::Parent} where it does not
          */
-        public static function staysBelow(string $path): void {}
+        public static function staysBelow(string $path): void
+        {
+        }
 
         /** The glob as it is written. */
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 
     /** What a wildcard of a glob is, by the name it has in every language. */
@@ -277,23 +337,33 @@ namespace Lunarlight\Glob {
      */
     final class Captures implements Countable
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** How many wildcards the glob has. */
-        public function count(): int {}
+        public function count(): int
+        {
+        }
 
         /** What the wildcard at `at` took, the first at 0, or null where the glob has none there. */
-        public function get(int $at): ?Capture {}
+        public function get(int $at): ?Capture
+        {
+        }
 
         /**
          * What each wildcard took, the first first.
          *
          * @return list<Capture>
          */
-        public function all(): array {}
+        public function all(): array
+        {
+        }
 
         /** What the first slot named `name` took, or null where no slot has that name. */
-        public function named(string $name): ?string {}
+        public function named(string $name): ?string
+        {
+        }
     }
 
     /** What one wildcard of a glob took of a path, and where, in bytes. Only the extension makes one. */
@@ -311,7 +381,9 @@ namespace Lunarlight\Glob {
 
         public readonly int $end;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
     }
 
     /**
@@ -332,6 +404,8 @@ namespace Lunarlight\Glob {
         /** The rest of the path after it, which the rest of the glob is to take. */
         public readonly string $after;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
     }
 }

@@ -1,0 +1,93 @@
+{
+  "component": "codegen",
+  "case": "scope/typescript/case-folded",
+  "input": {
+    "language": "typescript",
+    "place": "member",
+    "folded": true,
+    "steps": [
+      {
+        "numbered": {
+          "name": "Ab",
+          "casing": "pascal",
+          "source": "ab"
+        }
+      },
+      {
+        "numbered": {
+          "name": "AB",
+          "casing": "pascal",
+          "source": "a b"
+        }
+      },
+      {
+        "reported": {
+          "text": "a-b",
+          "casing": "camel",
+          "source": "a-b"
+        }
+      },
+      {
+        "numbered": {
+          "name": "ab",
+          "casing": "pascal",
+          "source": "a.b"
+        }
+      },
+      {
+        "reported": {
+          "text": "ab2",
+          "casing": "screaming_snake",
+          "source": "ab 2"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "Ab",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "AB2",
+            "wanted": "AB",
+            "first": "ab"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "aB",
+            "source": "a-b",
+            "first": "ab",
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "ab3",
+            "wanted": "ab",
+            "first": "ab"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "AB2",
+            "source": "ab 2",
+            "first": "a b",
+            "most": null,
+            "held": null
+          }
+        }
+      ]
+    }
+  }
+}

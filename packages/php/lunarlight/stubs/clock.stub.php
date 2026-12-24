@@ -30,9 +30,13 @@ namespace Lunarlight\Clock {
     /** The time of the host, in UTC, to the microsecond. */
     final class SystemClock implements Clock
     {
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
-        public function now(): DateTimeImmutable {}
+        public function now(): DateTimeImmutable
+        {
+        }
     }
 
     /**
@@ -43,9 +47,13 @@ namespace Lunarlight\Clock {
     final class StoppedClock implements Clock
     {
         /** @throws TypeError where `at` is no date or outside the instants it tells */
-        public function __construct(DateTimeInterface $at) {}
+        public function __construct(DateTimeInterface $at)
+        {
+        }
 
-        public function now(): DateTimeImmutable {}
+        public function now(): DateTimeImmutable
+        {
+        }
 
         /**
          * It tells `at` from now on, forwards or back, as a host does that sets its own clock.
@@ -53,7 +61,9 @@ namespace Lunarlight\Clock {
          * @throws TypeError where `at` is no date or outside the instants it tells, and then it
          *                   tells the time it told
          */
-        public function set(DateTimeInterface $at): void {}
+        public function set(DateTimeInterface $at): void
+        {
+        }
 
         /**
          * It tells the time `milliseconds` later, or earlier where that is below zero.
@@ -61,6 +71,8 @@ namespace Lunarlight\Clock {
          * @throws ValueError where that time is outside the instants it tells, and then it tells
          *                    the time it told
          */
-        public function advance(int $milliseconds): void {}
+        public function advance(int $milliseconds): void
+        {
+        }
     }
 }

@@ -36,7 +36,8 @@ final readonly class VerifyWebhook implements MiddlewareInterface
         #[SensitiveParameter]
         private ?string $url = null,
         private ?Closure $refused = null,
-    ) {}
+    ) {
+    }
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {

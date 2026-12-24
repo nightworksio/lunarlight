@@ -219,6 +219,22 @@ final class NothingPrintsTest extends TestCase
                 ),
                 self::SHOWN,
             ],
+            Codegen\Scope::class => [
+                static fn(): object => new Codegen\Scope(Codegen\Language::Php, Codegen\Place::Type),
+                self::SHOWN,
+            ],
+            Codegen\Named::class => [
+                static fn(): object => new Codegen\Scope(Codegen\Language::Php, Codegen\Place::Type)
+                    ->numbered('Pet', Codegen\Casing::Pascal, 'pet'),
+                self::SHOWN,
+            ],
+            Codegen\Unnamed::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => new Codegen\Scope(Codegen\Language::Php, Codegen\Place::Type)
+                        ->numbered('', Codegen\Casing::Pascal, 'list'),
+                ),
+                self::SHOWN,
+            ],
             // crawl: a robots.txt and a sitemap are a site's public files, and what is read of them is
             // shown as it is. What is made here holds a credential only where nothing is read of it,
             // a comment, and a refusal shows nothing of what it refused.

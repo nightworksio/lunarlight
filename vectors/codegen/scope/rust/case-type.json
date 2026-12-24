@@ -1,0 +1,72 @@
+{
+  "component": "codegen",
+  "case": "scope/rust/case-type",
+  "input": {
+    "language": "rust",
+    "place": "type",
+    "steps": [
+      {
+        "numbered": {
+          "name": "Pet",
+          "casing": "pascal",
+          "source": "pet"
+        }
+      },
+      {
+        "numbered": {
+          "name": "PET",
+          "casing": "pascal",
+          "source": "p e t"
+        }
+      },
+      {
+        "reported": {
+          "text": "pet",
+          "casing": "snake",
+          "source": "Pet"
+        }
+      },
+      {
+        "reported": {
+          "text": "p-Et",
+          "casing": "camel",
+          "source": "p-Et"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "Pet",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "PET",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "pet",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "pEt",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

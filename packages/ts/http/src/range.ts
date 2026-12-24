@@ -534,7 +534,7 @@ class Reader {
     number(): bigint {
         const start = this.at;
         let end = start;
-        while (isDigit(this.#field.charCodeAt(end))) {
+        while (isDigit(this.#field.codePointAt(end))) {
             end += 1;
         }
         const read = this.#field.slice(start, end);

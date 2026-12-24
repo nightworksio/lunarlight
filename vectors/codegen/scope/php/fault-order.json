@@ -1,0 +1,134 @@
+{
+  "component": "codegen",
+  "case": "scope/php/fault-order",
+  "input": {
+    "language": "php",
+    "place": "type",
+    "length": 3,
+    "names": 1,
+    "steps": [
+      {
+        "reported": {
+          "text": "9ab-",
+          "casing": "pascal",
+          "source": "malformed first"
+        }
+      },
+      {
+        "reported": {
+          "text": "List",
+          "casing": "pascal",
+          "source": "long before reserved"
+        }
+      },
+      {
+        "numbered": {
+          "name": "A",
+          "casing": "pascal",
+          "source": "first"
+        }
+      },
+      {
+        "reported": {
+          "text": "A",
+          "casing": "pascal",
+          "source": "taken before full"
+        }
+      },
+      {
+        "reported": {
+          "text": "B",
+          "casing": "pascal",
+          "source": "full"
+        }
+      },
+      {
+        "numbered": {
+          "name": "B-",
+          "casing": "pascal",
+          "source": "malformed before full"
+        }
+      },
+      {
+        "numbered": {
+          "name": "Abcd",
+          "casing": "pascal",
+          "source": "full before long"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "9ab",
+            "source": "malformed first",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "long",
+            "name": "List",
+            "source": "long before reserved",
+            "first": null,
+            "most": 3,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "A",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "A",
+            "source": "taken before full",
+            "first": "first",
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "full",
+            "name": null,
+            "source": "full",
+            "first": null,
+            "most": 1,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "B-",
+            "source": "malformed before full",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "full",
+            "name": null,
+            "source": "full before long",
+            "first": null,
+            "most": 1,
+            "held": null
+          }
+        }
+      ]
+    }
+  }
+}

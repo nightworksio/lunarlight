@@ -85,13 +85,13 @@ class Where(Scratch):
                 other = {"path": "acme/app/.github/workflows/build.yml@refs/heads/main", "sha": "c0ffee"}
                 run = self.where(workflow, [other, listed, listed])
                 self.assertEqual(run.returncode, 0, run.stderr)
-                self.assertEqual(outputs(self.root), {"repository": REPOSITORY, "commit": "abc123"})
+                self.assertEqual(outputs(self.root), {"repository": REPOSITORY, "revision": "abc123"})
                 (self.root / "outputs").unlink()
 
     def test_a_kit_called_from_its_own_repository_unlisted_is_the_run_s_own(self):
         run = self.where("kit-rust.yml", [])
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(outputs(self.root), {"repository": "acme/app", "commit": "c0ffee"})
+        self.assertEqual(outputs(self.root), {"repository": "acme/app", "revision": "c0ffee"})
 
     def test_a_kit_called_at_two_commits_is_refused(self):
         run = self.where("kit-ts.yml", [
@@ -118,7 +118,7 @@ class Where(Scratch):
                         self.assertRegex(job, re.compile(r"^    needs: (kit|\[kit, [a-z, -]+\])$", re.M), name)
                 checkouts = text.count("path: .lunarlight-kit\n")
                 self.assertEqual(text.count("          repository: ${{ needs.kit.outputs.repository }}\n"
-                                            "          ref: ${{ needs.kit.outputs.commit }}\n"
+                                            "          ref: ${{ needs.kit.outputs.revision }}\n"
                                             "          path: .lunarlight-kit\n"), checkouts)
                 self.assertGreater(checkouts, 0)
 

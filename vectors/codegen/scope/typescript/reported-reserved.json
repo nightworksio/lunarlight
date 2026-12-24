@@ -1,0 +1,47 @@
+{
+  "component": "codegen",
+  "case": "scope/typescript/reported-reserved",
+  "input": {
+    "language": "typescript",
+    "place": "member",
+    "steps": [
+      {
+        "reported": {
+          "text": "constructor",
+          "casing": "camel",
+          "source": "the first"
+        }
+      },
+      {
+        "reported": {
+          "text": "constructorx",
+          "casing": "camel",
+          "source": "the second"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "unnamed": {
+            "kind": "reserved",
+            "name": "constructor",
+            "source": "the first",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "constructorx",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

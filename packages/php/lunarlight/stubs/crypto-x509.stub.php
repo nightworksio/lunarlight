@@ -49,68 +49,106 @@ namespace Lunarlight\Crypto {
         /** The most extensions a certificate carries, and the most attributes a name holds. */
         public const int MOST_PARTS = 64;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The certificate `der` is, read as `reading` says, leniently where it is left out.
          *
          * @throws X509Error where it is not one certificate read here
          */
-        public static function read(#[SensitiveParameter] string $der, ?Reading $reading = null): self {}
+        public static function read(#[SensitiveParameter] string $der, ?Reading $reading = null): self
+        {
+        }
 
         /** The DER it was read from, which a party pins by its SHA-256. */
-        public function der(): string {}
+        public function der(): string
+        {
+        }
 
         /** Its version, 1 or 3. */
-        public function version(): int {}
+        public function version(): int
+        {
+        }
 
         /** The magnitude of its serial number, in its fewest bytes. */
-        public function serial(): string {}
+        public function serial(): string
+        {
+        }
 
         /** Whether its serial number is negative, which a lenient reading takes. */
-        public function negativeSerial(): bool {}
+        public function negativeSerial(): bool
+        {
+        }
 
-        public function issuer(): Name {}
+        public function issuer(): Name
+        {
+        }
 
-        public function subject(): Name {}
+        public function subject(): Name
+        {
+        }
 
         /** The first second it holds, in seconds since the Unix epoch. */
-        public function notBefore(): int {}
+        public function notBefore(): int
+        {
+        }
 
         /** The last second it holds, in seconds since the Unix epoch. */
-        public function notAfter(): int {}
+        public function notAfter(): int
+        {
+        }
 
         /**
          * Whether it holds at `now`, or at this moment where it is left out.
          *
          * @throws TypeError where `now` is no date
          */
-        public function holdsAt(?DateTimeInterface $now = null): bool {}
+        public function holdsAt(?DateTimeInterface $now = null): bool
+        {
+        }
 
-        public function key(): PublicKey {}
+        public function key(): PublicKey
+        {
+        }
 
         /** @return list<Extension> in the order it carries them */
-        public function extensions(): array {}
+        public function extensions(): array
+        {
+        }
 
         /** Its extension of the type `oid`, in dotted decimal. */
-        public function extension(string $oid): ?Extension {}
+        public function extension(string $oid): ?Extension
+        {
+        }
 
-        public function basicConstraints(): ?BasicConstraints {}
+        public function basicConstraints(): ?BasicConstraints
+        {
+        }
 
         /** Whether its key may sign certificates, by its key usage where it has one. */
-        public function maySignCertificates(): bool {}
+        public function maySignCertificates(): bool
+        {
+        }
 
         /** @return list<string>|null the purposes its extended key usage names, in dotted decimal */
-        public function purposes(): ?array {}
+        public function purposes(): ?array
+        {
+        }
 
         /**
          * The algorithm it is signed under with its issuer's `key`, or null where that is not one a
          * chain is checked under or does not fit the key.
          */
-        public function signedWith(PublicKey $key): ?Algorithm {}
+        public function signedWith(PublicKey $key): ?Algorithm
+        {
+        }
 
         /** Whether every extension it marks critical is one understood here. */
-        public function understood(): bool {}
+        public function understood(): bool
+        {
+        }
 
         /**
          * What a dump shows of it: its subject's and its issuer's attributes, each `[type, text]`, and
@@ -119,7 +157,9 @@ namespace Lunarlight\Crypto {
          * @return array{subject: list<array{string, ?string}>, issuer: list<array{string, ?string}>,
          *     not_before: int, not_after: int}
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -128,68 +168,104 @@ namespace Lunarlight\Crypto {
      */
     final class Name
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
-        public function der(): string {}
+        public function der(): string
+        {
+        }
 
         /** @return list<Attribute> in the order it holds them */
-        public function attributes(): array {}
+        public function attributes(): array
+        {
+        }
 
         /** The text of its first attribute of the type `oid`, in dotted decimal, where it is text. */
-        public function text(string $oid): ?string {}
+        public function text(string $oid): ?string
+        {
+        }
 
-        public function isEmpty(): bool {}
+        public function isEmpty(): bool
+        {
+        }
 
         /**
          * What a dump shows of it: its attributes, each `[type, text]`.
          *
          * @return array{attributes: list<array{string, ?string}>}
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** One attribute of a name: its type and its value. */
     final class Attribute
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Its type, in dotted decimal. */
-        public function oid(): string {}
+        public function oid(): string
+        {
+        }
 
         /** The tag its value is written under. */
-        public function tag(): Tag {}
+        public function tag(): Tag
+        {
+        }
 
         /** The content of its value. */
-        public function value(): string {}
+        public function value(): string
+        {
+        }
 
         /** Its value as text, where it is a UTF8String, a PrintableString or an IA5String of UTF-8. */
-        public function text(): ?string {}
+        public function text(): ?string
+        {
+        }
     }
 
     /** One extension of a certificate: its type, whether it is critical, and the bytes of its value. */
     final class Extension
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Its type, in dotted decimal. */
-        public function oid(): string {}
+        public function oid(): string
+        {
+        }
 
-        public function critical(): bool {}
+        public function critical(): bool
+        {
+        }
 
         /** The content of its value's OCTET STRING. */
-        public function value(): string {}
+        public function value(): string
+        {
+        }
     }
 
     /** What a certificate's basic constraints say. */
     final class BasicConstraints
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Whether the certificate is an authority's. */
-        public function authority(): bool {}
+        public function authority(): bool
+        {
+        }
 
         /** The most authorities it may sign below it, or null where it writes no bound. */
-        public function longestPath(): ?int {}
+        public function longestPath(): ?int
+        {
+        }
     }
 
     /**
@@ -207,7 +283,9 @@ namespace Lunarlight\Crypto {
          *
          * @throws TypeError where a root is no Certificate or `now` is no date
          */
-        public function __construct(array $roots, ?DateTimeInterface $now = null) {}
+        public function __construct(array $roots, ?DateTimeInterface $now = null)
+        {
+        }
 
         /**
          * The algorithms a chain is checked under unless it says otherwise: every one a certificate
@@ -215,7 +293,9 @@ namespace Lunarlight\Crypto {
          *
          * @return list<Algorithm>
          */
-        public static function accepted(): array {}
+        public static function accepted(): array
+        {
+        }
 
         /**
          * The same check under `accepted` alone: RSA over SHA-1 among them, for a chain an old
@@ -225,10 +305,14 @@ namespace Lunarlight\Crypto {
          *
          * @throws TypeError where one of them is no Algorithm
          */
-        public function accepting(array $accepted): self {}
+        public function accepting(array $accepted): self
+        {
+        }
 
         /** The same check, with the dates of the key's own certificate set aside. */
-        public function ignoringTheKeysDates(): self {}
+        public function ignoringTheKeysDates(): self
+        {
+        }
 
         /**
          * Checks that `chain`, the key's own certificate first, vouches for its key.
@@ -238,7 +322,9 @@ namespace Lunarlight\Crypto {
          * @throws ChainError of the first rule it breaks
          * @throws TypeError where one of them is no Certificate
          */
-        public function verify(array $chain): void {}
+        public function verify(array $chain): void
+        {
+        }
     }
 
     /** A purpose a certificate's key is for, which its extended key usage names. */
@@ -254,7 +340,9 @@ namespace Lunarlight\Crypto {
     /** A name a certificate is made out to: a host's name in DNS, or an address. */
     final class Named
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The host's name `name`: labels of letters, digits and hyphens joined by dots, the first of
@@ -262,14 +350,18 @@ namespace Lunarlight\Crypto {
          *
          * @throws MadeError of `name` where it is not one
          */
-        public static function dns(string $name): self {}
+        public static function dns(string $name): self
+        {
+        }
 
         /**
          * The address whose bytes are `octets`, as `inet_pton()` writes them.
          *
          * @throws ValueError where they are neither 4 nor 16 bytes
          */
-        public static function address(string $octets): self {}
+        public static function address(string $octets): self
+        {
+        }
     }
 
     /**
@@ -287,7 +379,9 @@ namespace Lunarlight\Crypto {
         /** The most characters of a common name. */
         public const int MOST_COMMON_NAME = 64;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * A certificate made out to `names`, in their order, for a server, holding from the Unix
@@ -298,10 +392,14 @@ namespace Lunarlight\Crypto {
          * @throws MadeError of `no_name` where there is none
          * @throws TypeError where one of them is no Named
          */
-        public static function of(array $names): self {}
+        public static function of(array $names): self
+        {
+        }
 
         /** @throws MadeError of `common_name` where it is empty, too long or holds a control character */
-        public function withCommonName(string $name): self {}
+        public function withCommonName(string $name): self
+        {
+        }
 
         /**
          * The same certificate, holding from the second `not_before` to the second `not_after`, both
@@ -309,7 +407,9 @@ namespace Lunarlight\Crypto {
          *
          * @throws MadeError of `dates`
          */
-        public function holding(int $not_before, int $not_after): self {}
+        public function holding(int $not_before, int $not_after): self
+        {
+        }
 
         /**
          * The same certificate, its key for `purposes`, and for no purpose named where there is none.
@@ -318,10 +418,14 @@ namespace Lunarlight\Crypto {
          *
          * @throws TypeError where one of them is no Purpose
          */
-        public function forPurposes(array $purposes): self {}
+        public function forPurposes(array $purposes): self
+        {
+        }
 
         /** The same certificate, signed under `algorithm`, which must fit the key. */
-        public function signedUnder(Algorithm $algorithm): self {}
+        public function signedUnder(Algorithm $algorithm): self
+        {
+        }
 
         /**
          * The certificate, signed by `key`, which it is made for.
@@ -330,7 +434,9 @@ namespace Lunarlight\Crypto {
          * @throws CryptoError where the key is refused
          * @throws X509Error of `too_large` where it would be larger than a certificate is read from
          */
-        public function sign(#[SensitiveParameter] PrivateKey $key): Certificate {}
+        public function sign(#[SensitiveParameter] PrivateKey $key): Certificate
+        {
+        }
     }
 
     /** Why a certificate is not read, by the name each has in every language. */
@@ -361,15 +467,23 @@ namespace Lunarlight\Crypto {
         /** Why the certificate is not read. */
         public readonly X509Reason $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
-        public function reason(): X509Reason {}
+        public function reason(): X509Reason
+        {
+        }
 
         /** Why, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /** This refusal, explained as the problem `code`, with its message as the detail. */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /** Why a chain does not vouch for its key, in the order the rules are asked. */
@@ -416,15 +530,23 @@ namespace Lunarlight\Crypto {
         /** Why the chain does not vouch for its key. */
         public readonly ChainReason $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
-        public function reason(): ChainReason {}
+        public function reason(): ChainReason
+        {
+        }
 
         /** Why, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /** This refusal, explained as the problem `code`, with its message as the detail. */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /** Why a certificate is not made, in the order they are asked. */
@@ -456,14 +578,22 @@ namespace Lunarlight\Crypto {
         /** Why the certificate is not made. */
         public readonly MadeReason $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
-        public function reason(): MadeReason {}
+        public function reason(): MadeReason
+        {
+        }
 
         /** Why, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /** This refusal, explained as the problem `code`, with its message as the detail. */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 }

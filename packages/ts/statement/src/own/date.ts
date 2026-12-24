@@ -106,8 +106,8 @@ export function patterned(pattern: string, text: string): Day | Flaw {
     for (const [at, wanted] of expected.entries()) {
         // As many characters were found as the pattern has.
         const glyph = String(found[at]);
-        // A character of more than one unit is no ASCII digit, by its first.
-        const digit = isDigit(glyph.charCodeAt(0));
+        // A character of more than one unit is no ASCII digit.
+        const digit = isDigit(glyph.codePointAt(0));
         if (wanted === 'Y' || wanted === 'M' || wanted === 'D') {
             if (!digit) {
                 return Flaw.DATE;

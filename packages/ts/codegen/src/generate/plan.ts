@@ -36,6 +36,7 @@ import type { Constant, Model, Shape, Struct, Type } from '@nightworksio/lunarli
 import { type Casing, cased } from '../casing.ts';
 import type { Language } from '../escape.ts';
 import { type Place, spelled } from '../reserved.ts';
+import { Roll } from '../scope.ts';
 import type { Collision } from './collision.ts';
 import { keys, opened } from './open.ts';
 import { unreserved } from './shapes.ts';
@@ -423,14 +424,14 @@ class Planner {
             case 'struct':
                 return { kind: 'struct', fields: this.fields(shape, name, this.members()) };
             case 'tagged': {
-                const called = new Members(this.language);
+                const called = new Members(this.language, 'type');
                 const variants: Choice[] = [];
                 for (const variant of shape.variants) {
                     const taken = this.take(`${name} ${variant.value}`, variant.doc);
                     // The field the tag is is named first, so that a field is named alike in
                     // every language, Rust's enum holding the tag all the same.
                     const members = this.members();
-                    const member = members.take(shape.tag, 'member', 'tag').name;
+                    const member = members.take(shape.tag, 'tag').name;
                     taken.body = {
                         kind: 'variant',
                         union: item,
@@ -441,7 +442,7 @@ class Planner {
                     };
                     variants.push({
                         value: variant.value,
-                        name: called.takeCased(variant.value, 'pascal', 'type', 'variant').name,
+                        name: called.takeCased(variant.value, 'pascal', 'variant').name,
                         item: taken,
                     });
                 }
@@ -474,14 +475,14 @@ class Planner {
     /** The names of one struct's members, in Python kept clear of the built-ins it refers to. */
     members(): Members {
         return this.language === 'python'
-            ? new Members(this.language, ...PYTHON_BUILT_INS)
-            : new Members(this.language);
+            ? Members.fields(this.language, ...PYTHON_BUILT_INS)
+            : Members.fields(this.language);
     }
 
     /** The fields of `fields`, named among `members`, the types in place in them after `base`. */
     fields(fields: Struct, base: string, members: Members): Fields {
         const written: Member[] = fields.fields.map((field) => {
-            const taken = members.take(field.name, 'member', 'field');
+            const taken = members.take(field.name, 'field');
             const name = this.member(base, field.name, taken);
             return {
                 json: field.name,
@@ -502,7 +503,7 @@ class Planner {
             case 'open':
                 return { kind: 'open' };
             case 'typed': {
-                const { name } = members.take('rest', 'member');
+                const { name } = members.take('rest');
                 const type = this.planned(fields.rest.type, `${base} value`);
                 return { kind: 'typed', name, type };
             }
@@ -517,13 +518,13 @@ class Planner {
      */
     words(values: readonly string[], within: string): Word[] {
         const written = this.language === 'rust' || this.language === 'php';
-        const called = new Members(this.language);
+        const called = new Members(this.language, 'member');
         const words: Word[] = [];
         for (const value of values) {
             if (words.some((word) => word.value === value)) {
                 continue;
             }
-            const taken = called.takeCased(value, 'pascal', 'member', 'value');
+            const taken = called.takeCased(value, 'pascal', 'value');
             const name = written ? this.member(within, value, taken) : taken.name;
             words.push({ value, name });
         }
@@ -682,58 +683,57 @@ export interface Name {
     readonly wanted: readonly [string, string] | undefined;
 }
 
-/** The names of the members of one struct, or the variants of one enum, as they are taken. */
-export class Members {
-    readonly #language: Language;
-    readonly #reserved: readonly string[];
-    readonly #taken = new Map<string, string>();
+/** The place a field's name stands in. */
+const FIELD: Readonly<Record<Language, Place>> = {
+    php: 'variable',
+    python: 'member',
+    rust: 'member',
+    typescript: 'member',
+};
 
-    /** The names of a struct or an enum in `language`, each kept clear of `reserved` by a `_`. */
-    constructor(language: Language, ...reserved: string[]) {
-        this.#language = language;
-        this.#reserved = reserved;
+/**
+ * The names of the members of one struct, or the variants of one enum, as they are taken: the names
+ * of a scope, which numbers one that is taken.
+ */
+export class Members {
+    readonly #taken: Roll;
+
+    /** The names of `place` in `language`, each kept clear of `reserved` by a `_`. */
+    constructor(language: Language, place: Place, ...reserved: string[]) {
+        this.#taken = new Roll(language, place, false, reserved);
+    }
+
+    /**
+     * The fields of a struct in `language`, each kept clear of `reserved`: members, and in PHP the
+     * parameters of a constructor that promotes them.
+     */
+    static fields(language: Language, ...reserved: string[]): Members {
+        return new Members(language, FIELD[language], ...reserved);
     }
 
     /**
      * The name of a field `text` names, or `fallback` names where `text` holds no word: in
      * TypeScript the JSON's own, which any text can be.
      */
-    take(text: string, place: Place, fallback: string = text): Name {
-        switch (this.#language) {
+    take(text: string, fallback: string = text): Name {
+        switch (this.#taken.language) {
             case 'typescript':
                 return { name: text, wanted: undefined };
             case 'php':
-                return this.takeCased(text, 'camel', 'variable', fallback);
+                return this.takeCased(text, 'camel', fallback);
             default:
-                return this.takeCased(text, 'snake', place, fallback);
+                return this.takeCased(text, 'snake', fallback);
         }
     }
 
     /**
-     * The name `text` gives in `casing` in `place`, or `fallback`, a word, gives where it holds no
-     * word, free among those taken: as it is, or with the first number from 2 that frees it. A text
-     * that is known to hold a word needs no fallback.
+     * The name `text` gives in `casing`, or `fallback`, a word, gives where it holds no word, free
+     * among those taken: as it is, or with the first number from 2 that frees it. A text that is
+     * known to hold a word needs no fallback.
      */
-    takeCased(
-        text: string,
-        casing: Exclude<Casing, 'kebab'>,
-        place: Place,
-        fallback: string = text,
-    ): Name {
-        const named = (said: string): string => {
-            const name = spelled(this.#language, cased(said, casing), place);
-            return this.#reserved.includes(name) ? `${name}_` : name;
-        };
-        const base = cased(text, casing) === '' ? fallback : text;
-        let name = named(base);
-        const before = this.#taken.get(name);
-        const wanted = before === undefined ? undefined : ([name, before] as const);
-        let number = 2;
-        while (this.#taken.has(name)) {
-            name = named(`${base} ${String(number)}`);
-            number++;
-        }
-        this.#taken.set(name, text);
-        return { name, wanted };
+    takeCased(text: string, casing: Exclude<Casing, 'kebab'>, fallback: string = text): Name {
+        const own = cased(text, casing);
+        const found = this.#taken.take(own === '' ? cased(fallback, casing) : own, casing, text);
+        return { name: found.name, wanted: found.yielded };
     }
 }

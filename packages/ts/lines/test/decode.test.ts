@@ -92,6 +92,25 @@ test('a file that is not utf-8 is read as windows-1252', () => {
     expect(decoded(exports, bytes([0xff, 0xfe, 0x61, 0]))[0]).toBe('ÿþa\u0000');
 });
 
+test('a number that is no byte is no character of windows-1252, and is refused by name', () => {
+    expect([windows1252(0), windows1252(255)]).toEqual(['\u0000', '\u00ff']);
+    for (const none of [-1, 256, 1.5, Number.NaN]) {
+        let refusal: unknown;
+        try {
+            windows1252(none);
+        } catch (error) {
+            refusal = error;
+        }
+        expect(refusal, String(none)).toBeInstanceOf(DecodeError);
+        const { kind, place, message } = refusal as DecodeError;
+        expect([kind, place, message], String(none)).toEqual([
+            'not_a_byte',
+            undefined,
+            `${none} is no byte, a whole number from 0 to 255`,
+        ]);
+    }
+});
+
 test('every byte is a character of windows-1252 as WHATWG reads it', () => {
     const whatwg = new TextDecoder('windows-1252');
     for (let byte = 0; byte < 256; byte++) {

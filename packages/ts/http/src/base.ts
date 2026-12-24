@@ -267,7 +267,7 @@ export function withoutLogin(url: string): string | undefined {
 const SPECIAL: ReadonlySet<string> = new Set(['http', 'https', 'ws', 'wss', 'ftp']);
 
 /** The C0 controls and the space, which a WHATWG reader drops at either end of a URL. */
-const C0_AND_SPACE = String.fromCharCode(...Array.from({ length: 0x21 }, (_, unit) => unit));
+const C0_AND_SPACE = String.fromCodePoint(...Array.from({ length: 0x21 }, (_, unit) => unit));
 
 /**
  * The authority a WHATWG reader of `url` finds in it, where it finds one, with a reference that

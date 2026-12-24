@@ -54,7 +54,9 @@ namespace Lunarlight\Ident {
         case NorthernIreland = 'XI';
 
         /** The country's code in ISO 3166-1, as an address writes it: `GR` for Greece, `GB` for Northern Ireland. */
-        public function iso(): string {}
+        public function iso(): string
+        {
+        }
     }
 
     /**
@@ -74,7 +76,9 @@ namespace Lunarlight\Ident {
         /** The number after its prefix: `000099998B57`. */
         public readonly string $number;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The VAT number `text` writes, its country's prefix first, in either case and with any
@@ -84,7 +88,9 @@ namespace Lunarlight\Ident {
          * @throws IdentError where it does not start with a country's prefix, or is no number of that
          *                    country by its length, its form, the parts it gives out or its check
          */
-        public static function read(#[SensitiveParameter] string $text): self {}
+        public static function read(#[SensitiveParameter] string $text): self
+        {
+        }
 
         /**
          * The VAT number of `country` that `text` writes, with its prefix or without it: what a form
@@ -93,18 +99,26 @@ namespace Lunarlight\Ident {
          *
          * @throws IdentError where it is no number of `country`
          */
-        public static function readIn(Country $country, #[SensitiveParameter] string $text): self {}
+        public static function readIn(Country $country, #[SensitiveParameter] string $text): self
+        {
+        }
 
         /** The country whose VAT numbers start with `prefix`, in either case: `EL` and not `GR` for Greece. */
-        public static function countryOfPrefix(string $prefix): ?Country {}
+        public static function countryOfPrefix(string $prefix): ?Country
+        {
+        }
 
         /**
          * The country of the ISO 3166-1 code `code`, in either case, as an address names it: `GR` for
          * Greece. `GB` is no country here: Northern Ireland is told by its numbers' `XI`.
          */
-        public static function countryOfIso(string $code): ?Country {}
+        public static function countryOfIso(string $code): ?Country
+        {
+        }
 
         /** The whole number, its prefix first. */
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 }

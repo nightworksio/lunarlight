@@ -24,6 +24,20 @@
 //! - `literal/…`: `input` is `{ "language", "text" }`, with `quote`
 //!   (`single` or `double`, `double` where it is left out) and `ascii`
 //!   (`false` where it is left out). `expect` is `{ "ok": { "literal" } }`.
+//! - `scope/<language>/…`: `input` is `{ "language", "place", "steps" }`,
+//!   with `folded` (`false` where it is left out), `keeping` (a list of
+//!   names, none where it is left out), and `names` and `length`, the
+//!   scope's bounds, its own where they are left out. Each step is an
+//!   object of one key, the scope's call: `numbered`, with `{ "name",
+//!   "casing", "source" }`, a name that is cased, or `reported`, with
+//!   `{ "text", "casing", "source" }`, a text the scope cases.
+//!   `expect` is `{ "ok": { "answers": [...] } }`, an answer for each step:
+//!   `{ "named": { "name", "wanted", "first" } }` for a name that is taken,
+//!   `wanted` and `first` null where it yielded to none, or `{ "unnamed":
+//!   { "kind", "name", "source", "first", "most", "held" } }` for one that
+//!   is not: `source` is the one given no name, `first` the one that has
+//!   it, `held` the character a name would lose, and each but `source` is
+//!   null where the kind has none.
 //! - `writer/…`: `input` is `{ "language", "steps" }`, with `indent`
 //!   (`{ "spaces": <n> }` or `"tab"`, the language's own where it is left
 //!   out). Each step is an object of one key, the writer's call: `line`,
@@ -49,8 +63,8 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_codegen::{
-        Casing, Collided, File, Generator, Indent, Language, Place, Quote, Style, Unkept, Writer,
-        words,
+        Casing, Collided, File, Generator, Indent, Language, Place, Quote, Scope, Style, Unkept,
+        Unnamed, Writer, words,
     };
     use lunarlight_schema::{Limits, Schema};
     use lunarlight_testkit::vectors::Vector;
@@ -105,6 +119,37 @@ mod runner {
         #[serde(default)]
         indent: Option<Json>,
         steps: Vec<Map<String, Json>>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Scoped {
+        language: String,
+        place: String,
+        #[serde(default)]
+        folded: bool,
+        #[serde(default)]
+        keeping: Vec<String>,
+        #[serde(default)]
+        names: Option<usize>,
+        #[serde(default)]
+        length: Option<usize>,
+        steps: Vec<Step>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields, rename_all = "snake_case")]
+    enum Step {
+        Numbered {
+            name: String,
+            casing: String,
+            source: String,
+        },
+        Reported {
+            text: String,
+            casing: String,
+            source: String,
+        },
     }
 
     #[derive(Deserialize)]
@@ -192,6 +237,59 @@ mod runner {
             };
         }
         json!({ "text": writer.finish() })
+    }
+
+    fn scoped(input: Json) -> Json {
+        let input: Scoped = serde_json::from_value(input).unwrap();
+        let (language, place) = (language(&input.language), place(&input.place));
+        let mut scope = if input.folded {
+            Scope::folded(language, place)
+        } else {
+            Scope::new(language, place)
+        };
+        let keeping: Vec<&str> = input.keeping.iter().map(String::as_str).collect();
+        scope = scope.keeping(&keeping).bounded(
+            input.names.unwrap_or(Scope::NAMES),
+            input.length.unwrap_or(Scope::LENGTH),
+        );
+        let answers: Vec<Json> = input
+            .steps
+            .iter()
+            .map(|step| {
+                let taken = match step {
+                    Step::Numbered {
+                        name,
+                        casing: joined,
+                        source,
+                    } => scope.numbered(name, casing(joined), source),
+                    Step::Reported {
+                        text,
+                        casing: cased,
+                        source,
+                    } => scope.reported(text, casing(cased), source),
+                };
+                match taken {
+                    Ok(named) => json!({ "named": {
+                        "name": named.name(),
+                        "wanted": named.wanted(),
+                        "first": named.first(),
+                    } }),
+                    Err(unnamed) => refused(&unnamed),
+                }
+            })
+            .collect();
+        json!({ "answers": answers })
+    }
+
+    fn refused(unnamed: &Unnamed) -> Json {
+        json!({ "unnamed": {
+            "kind": unnamed.kind(),
+            "name": unnamed.name(),
+            "source": unnamed.refused(),
+            "first": unnamed.first(),
+            "most": unnamed.most(),
+            "held": unnamed.held().map(String::from),
+        } })
     }
 
     fn generated(input: Json) -> Json {
@@ -315,6 +413,7 @@ mod runner {
                 json!({ "name": name })
             }
             Some("literal") => literal(input),
+            Some("scope") => scoped(input),
             Some("writer") => written(input),
             Some("generate") => return generated(input),
             _ => panic!("{case}: no such kind of case"),

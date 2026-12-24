@@ -69,7 +69,7 @@ export function capitals(text: string): boolean {
 
 /** The value of the digit `digit`: each caller has held its text to digits first. */
 function valueOf(digit: string): number {
-    return digit.charCodeAt(0) - 48;
+    return Number(digit.codePointAt(0)) - 48;
 }
 
 /** The value of each digit of `text`. */
@@ -146,7 +146,7 @@ export function elevenTest(digits: Uint8Array): boolean {
     return (
         digits.length === ELEVEN_TEST.length &&
         digits.every((byte) => byte >= 0x30 && byte <= 0x39) &&
-        weighted(String.fromCharCode(...digits), ELEVEN_TEST) % 11 === 0
+        weighted(String.fromCodePoint(...digits), ELEVEN_TEST) % 11 === 0
     );
 }
 

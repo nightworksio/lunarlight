@@ -26,7 +26,9 @@ namespace Lunarlight\Units {
         case TooLarge = 'too_large';
 
         /** What the reason means, in the crate's words. */
-        public function says(): string {}
+        public function says(): string
+        {
+        }
     }
 
     /**
@@ -45,19 +47,27 @@ namespace Lunarlight\Units {
          */
         public readonly ?Unit $meant;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): Reason {}
+        public function reason(): Reason
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /**
          * What follows the words of {@see Reason::Unit} where it names the symbol the unit most likely
          * meant, in the crate's words.
          */
-        public static function meantSays(string $meant): string {}
+        public static function meantSays(string $meant): string
+        {
+        }
     }
 
     /** A system of units, by the name it has in every language: steps of 1000 or of 1024. */
@@ -70,14 +80,18 @@ namespace Lunarlight\Units {
         case Binary = 'binary';
 
         /** How many of a unit the next one is: 1000 or 1024. */
-        public function step(): int {}
+        public function step(): int
+        {
+        }
 
         /**
          * Its units, bytes first.
          *
          * @return list<Unit>
          */
-        public function units(): array {}
+        public function units(): array
+        {
+        }
     }
 
     /** A unit of bytes, with one size and one symbol, its value. */
@@ -98,7 +112,9 @@ namespace Lunarlight\Units {
         case Exbibyte = 'EiB';
 
         /** How many bytes one of it is. */
-        public function bytes(): int {}
+        public function bytes(): int
+        {
+        }
     }
 
     /**
@@ -143,7 +159,9 @@ namespace Lunarlight\Units {
          *
          * @throws ValueError where `bytes` is below zero
          */
-        public static function write(int $bytes, System $system, ?Places $places = null): string {}
+        public static function write(int $bytes, System $system, ?Places $places = null): string
+        {
+        }
 
         /**
          * The count of bytes `text` writes, to the nearest byte: a number and a unit's symbol,
@@ -153,7 +171,9 @@ namespace Lunarlight\Units {
          *
          * @throws UnitsError that says why the text is no size
          */
-        public static function read(#[SensitiveParameter] string $text, ?Bare $bare = null): int {}
+        public static function read(#[SensitiveParameter] string $text, ?Bare $bare = null): int
+        {
+        }
     }
 
     /**
@@ -171,13 +191,19 @@ namespace Lunarlight\Units {
         /** How many places. */
         public readonly int $count;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** One place: enough to tell 1.4 GB from 1.5 GB. */
-        public static function one(): self {}
+        public static function one(): self
+        {
+        }
 
         /** `places` places, or null where it is not from 0 to {@see Places::MOST}. */
-        public static function of(int $places): ?self {}
+        public static function of(int $places): ?self
+        {
+        }
     }
 
     /**
@@ -199,7 +225,9 @@ namespace Lunarlight\Units {
         /** The places after the point, as one number: 5 for `1.5 GB`, and 50 for `1.050 GB`. */
         public readonly int $fraction;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `bytes` in the largest unit of `system` it fills at least one of, rounded to `places`
@@ -208,10 +236,14 @@ namespace Lunarlight\Units {
          *
          * @throws ValueError where `bytes` is below zero
          */
-        public static function of(int $bytes, System $system, ?Places $places = null): self {}
+        public static function of(int $bytes, System $system, ?Places $places = null): self
+        {
+        }
 
         /** The number with a point and its places, a space and the unit's symbol: `1.5 GB`. */
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 
     /** Why a text is not a length of time or a rate, by the name it has in every language. */
@@ -228,7 +260,9 @@ namespace Lunarlight\Units {
         case TooMany = 'too_many';
 
         /** What the reason means, in the crate's words. */
-        public function says(): string {}
+        public function says(): string
+        {
+        }
     }
 
     /**
@@ -247,13 +281,19 @@ namespace Lunarlight\Units {
          */
         public readonly ?TimeUnit $meant;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): TimeReason {}
+        public function reason(): TimeReason
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
     }
 
     /**
@@ -281,7 +321,9 @@ namespace Lunarlight\Units {
         case Week = 'w';
 
         /** How many milliseconds one of it is. */
-        public function milliseconds(): int {}
+        public function milliseconds(): int
+        {
+        }
     }
 
     /**
@@ -301,7 +343,9 @@ namespace Lunarlight\Units {
          *
          * @throws TimeError that says why the text is no length of time
          */
-        public static function read(#[SensitiveParameter] string $text): int {}
+        public static function read(#[SensitiveParameter] string $text): int
+        {
+        }
 
         /**
          * `milliseconds` in the largest unit that holds it whole, `90m` and not `1.5h`, so that
@@ -309,7 +353,9 @@ namespace Lunarlight\Units {
          *
          * @throws ValueError where it is below zero
          */
-        public static function write(int $milliseconds): string {}
+        public static function write(int $milliseconds): string
+        {
+        }
 
         /**
          * The nanoseconds `number` counts in `unit`, read exactly as it is written in decimal, a
@@ -320,7 +366,9 @@ namespace Lunarlight\Units {
          *
          * @return numeric-string|null
          */
-        public static function decimal(#[SensitiveParameter] string $number, TimeUnit $unit): ?string {}
+        public static function decimal(#[SensitiveParameter] string $number, TimeUnit $unit): ?string
+        {
+        }
     }
 
     /**
@@ -336,7 +384,9 @@ namespace Lunarlight\Units {
         /** In how long. */
         public readonly TimeUnit $per;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The rate `text` writes: a whole count, a slash and a unit, ASCII white space allowed around
@@ -344,12 +394,18 @@ namespace Lunarlight\Units {
          *
          * @throws TimeError that says why the text is no rate
          */
-        public static function read(#[SensitiveParameter] string $text): self {}
+        public static function read(#[SensitiveParameter] string $text): self
+        {
+        }
 
         /** Whether it allows more than `other` over any length of time: `3/s` exceeds `120/m`. */
-        public function exceeds(Rate $other): bool {}
+        public function exceeds(Rate $other): bool
+        {
+        }
 
         /** The count, a slash and the unit: `120/m`. */
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 }

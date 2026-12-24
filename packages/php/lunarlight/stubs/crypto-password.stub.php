@@ -36,7 +36,9 @@ namespace Lunarlight\Crypto {
         /** The fewest iterations of a Qt hash that is made. */
         public const int FLOOR_QT_ITERATIONS = 10000;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * Argon2id of `memory` KiB, `passes` passes and `lanes` lanes, each at OWASP's where it is left
@@ -44,62 +46,88 @@ namespace Lunarlight\Crypto {
          *
          * @throws ValueError where one is below zero or past 32 bits
          */
-        public static function argon2id(?int $memory = null, ?int $passes = null, ?int $lanes = null): self {}
+        public static function argon2id(?int $memory = null, ?int $passes = null, ?int $lanes = null): self
+        {
+        }
 
         /**
          * bcrypt at `cost`, 10 where it is left out, as PHP makes it.
          *
          * @throws ValueError where it is below zero or past 32 bits
          */
-        public static function bcrypt(?int $cost = null): self {}
+        public static function bcrypt(?int $cost = null): self
+        {
+        }
 
         /**
          * Qt's PBKDF2-SHA512 at `iterations`, the 100,000 a Qt program checks with where it is left out.
          *
          * @throws ValueError where it is below zero or past 32 bits
          */
-        public static function qtPbkdf2Sha512(?int $iterations = null): self {}
+        public static function qtPbkdf2Sha512(?int $iterations = null): self
+        {
+        }
 
         /** Its name, the same in every language: `argon2id`, `bcrypt` or `qt-pbkdf2-sha512`. */
-        public function name(): string {}
+        public function name(): string
+        {
+        }
 
         /** The memory of an Argon2id hash, in KiB, or null. */
-        public function memory(): ?int {}
+        public function memory(): ?int
+        {
+        }
 
         /** The passes of an Argon2id hash, or null. */
-        public function passes(): ?int {}
+        public function passes(): ?int
+        {
+        }
 
         /** The lanes of an Argon2id hash, or null. */
-        public function lanes(): ?int {}
+        public function lanes(): ?int
+        {
+        }
 
         /** The cost of a bcrypt hash, or null. */
-        public function cost(): ?int {}
+        public function cost(): ?int
+        {
+        }
 
         /** The iterations of a Qt hash, or null. */
-        public function iterations(): ?int {}
+        public function iterations(): ?int
+        {
+        }
 
         /**
          * Whether a hash made this way costs at least the floor. A hash that is read is not held to
          * it, so that a password set long ago still checks; asked of {@see PasswordHash::hashing()}
          * once the password checks, it says whether to make the hash again at today's cost.
          */
-        public function meetsFloor(): bool {}
+        public function meetsFloor(): bool
+        {
+        }
 
         /**
          * The same way of hashing, made even where it costs less than the floor: for a test, and for a
          * program that writes hashes another system checks at a lower cost it cannot change.
          */
-        public function belowFloor(): self {}
+        public function belowFloor(): self
+        {
+        }
 
         /** Whether a hash made this way is refused below the floor. */
-        public function floored(): bool {}
+        public function floored(): bool
+        {
+        }
 
         /**
          * What a dump shows of it: its name, its parameters and whether it is held to the floor.
          *
          * @return array<string, bool|int|string>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -109,29 +137,47 @@ namespace Lunarlight\Crypto {
     final class PasswordLimits
     {
         /** The bounds by default: Argon2id of at most 256 MiB, 32 passes and 16 lanes, bcrypt of cost 16. */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /** @throws ValueError where it is below zero or past 32 bits */
-        public function memory(int $memory): self {}
+        public function memory(int $memory): self
+        {
+        }
 
         /** @throws ValueError where it is below zero or past 32 bits */
-        public function passes(int $passes): self {}
+        public function passes(int $passes): self
+        {
+        }
 
         /** @throws ValueError where it is below zero or past 32 bits */
-        public function lanes(int $lanes): self {}
+        public function lanes(int $lanes): self
+        {
+        }
 
         /** @throws ValueError where it is below zero or past 32 bits */
-        public function cost(int $cost): self {}
+        public function cost(int $cost): self
+        {
+        }
 
         /** The most memory of an Argon2id hash that is read, in KiB. */
-        public function mostMemory(): int {}
+        public function mostMemory(): int
+        {
+        }
 
-        public function mostPasses(): int {}
+        public function mostPasses(): int
+        {
+        }
 
-        public function mostLanes(): int {}
+        public function mostLanes(): int
+        {
+        }
 
         /** The highest cost of a bcrypt hash that is read. */
-        public function mostCost(): int {}
+        public function mostCost(): int
+        {
+        }
     }
 
     /**
@@ -153,7 +199,9 @@ namespace Lunarlight\Crypto {
         /** The most bytes of a hash's text that is read. */
         public const int MOST_WRITTEN_BYTES = 256;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The hash `text` writes, in any of the three forms, held to `limits`, and a Qt hash read at
@@ -167,7 +215,8 @@ namespace Lunarlight\Crypto {
             string $text,
             ?PasswordLimits $limits = null,
             ?int $qt_iterations = null,
-        ): self {}
+        ): self {
+        }
 
         /**
          * The hash of `password` made as `hashing` says, salted with {@see self::SALT_LENGTH} bytes
@@ -181,7 +230,8 @@ namespace Lunarlight\Crypto {
             #[SensitiveParameter]
             Secret $password,
             ?Randomizer $random = null,
-        ): self {}
+        ): self {
+        }
 
         /**
          * The hash of `password` made as `hashing` says with `salt`: the same hash every time.
@@ -195,7 +245,8 @@ namespace Lunarlight\Crypto {
             Secret $password,
             #[SensitiveParameter]
             string $salt,
-        ): self {}
+        ): self {
+        }
 
         /**
          * Whether `password` is the one it was made of, compared in time that says nothing of where it
@@ -203,23 +254,33 @@ namespace Lunarlight\Crypto {
          *
          * @throws ValueError where the password is not UTF-8
          */
-        public function verifies(#[SensitiveParameter] Secret $password): bool {}
+        public function verifies(#[SensitiveParameter] Secret $password): bool
+        {
+        }
 
         /** How it was made, held to the floor. */
-        public function hashing(): Hashing {}
+        public function hashing(): Hashing
+        {
+        }
 
         /** The hash in its form, as the program that reads it reads it: a secret. */
-        public function written(): Secret {}
+        public function written(): Secret
+        {
+        }
 
         /** Whether `other` is the same hash, its hash compared in time that says nothing of where. */
-        public function sameAs(#[SensitiveParameter] self $other): bool {}
+        public function sameAs(#[SensitiveParameter] self $other): bool
+        {
+        }
 
         /**
          * What a dump shows of it: how it was made, and nothing of its salt or its hash.
          *
          * @return array<string, int|string>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** Why a hash is not read or made. */
@@ -260,14 +321,22 @@ namespace Lunarlight\Crypto {
         /** Why the hash is not read or made. */
         public readonly PasswordReason $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
-        public function reason(): PasswordReason {}
+        public function reason(): PasswordReason
+        {
+        }
 
         /** Why, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /** This refusal, explained as the problem `code`, with its message as the detail. */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 }

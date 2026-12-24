@@ -61,14 +61,18 @@ namespace Lunarlight\Backoff {
          *
          * @throws ValueError where `first` or `longest` is below 0 or above {@see Backoff::MOST}
          */
-        public function __construct(int $first, int $longest, bool $jitter = false) {}
+        public function __construct(int $first, int $longest, bool $jitter = false)
+        {
+        }
 
         /**
          * A second at first, a minute at most, jittered: a client that lost its connection is back
          * within a second, and a service that is down is asked once a minute by each client, spread
          * across the minute.
          */
-        public static function standard(): self {}
+        public static function standard(): self
+        {
+        }
 
         /**
          * The wait, in milliseconds, after `failures` failures in a row, less one: 0 for the first,
@@ -77,7 +81,9 @@ namespace Lunarlight\Backoff {
          * @throws ValueError where `failures` is below 0 or above {@see Backoff::MOST_FAILURES}, or
          *                    `draw` is not from 0 to 65,535
          */
-        public function wait(int $failures, ?int $draw = null): int {}
+        public function wait(int $failures, ?int $draw = null): int
+        {
+        }
     }
 
     /**
@@ -100,19 +106,25 @@ namespace Lunarlight\Backoff {
         /** The share of the wait it moves it by, in percent. */
         public readonly int $percent;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * A tenth of the wait either way: enough to spread clients that failed together, and too
          * little to change how long a run waits in all.
          */
-        public static function tenth(): self {}
+        public static function tenth(): self
+        {
+        }
 
         /**
          * `percent` of the wait either way, where that is from none to all of it: a wait is never
          * moved to below nothing. Null otherwise.
          */
-        public static function percent(int $percent): ?self {}
+        public static function percent(int $percent): ?self
+        {
+        }
 
         /**
          * `wait` milliseconds, moved as `draw` says, and held to {@see Backoff::MOST}.
@@ -120,7 +132,9 @@ namespace Lunarlight\Backoff {
          * @throws ValueError where `wait` is below 0 or above {@see Backoff::MOST}, or `draw` is not
          *                    from 0 to 65,535
          */
-        public function spread(int $wait, int $draw): int {}
+        public function spread(int $wait, int $draw): int
+        {
+        }
     }
 
     /**
@@ -129,7 +143,9 @@ namespace Lunarlight\Backoff {
      */
     final class Draw
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The share of `whole` milliseconds that `draw` is of 65,536, rounded down: from nothing for
@@ -138,7 +154,9 @@ namespace Lunarlight\Backoff {
          * @throws ValueError where `whole` is below 0 or above {@see Backoff::MOST}, or `draw` is
          *                    not from 0 to 65,535
          */
-        public static function share(int $whole, int $draw): int {}
+        public static function share(int $whole, int $draw): int
+        {
+        }
     }
 
     /**
@@ -162,17 +180,23 @@ namespace Lunarlight\Backoff {
         /** Its hash. */
         public readonly int $hash;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The target `name` stands for, read as UTF-8 with each piece that is none as U+FFFD. */
-        public static function of(#[SensitiveParameter] string $name): self {}
+        public static function of(#[SensitiveParameter] string $name): self
+        {
+        }
 
         /**
          * The target whose hash is `hash`, as a breaker kept elsewhere holds it.
          *
          * @throws ValueError where `hash` is not from 0 to {@see Target::MOST}
          */
-        public static function hashed(int $hash): self {}
+        public static function hashed(int $hash): self
+        {
+        }
     }
 
     /**
@@ -207,16 +231,22 @@ namespace Lunarlight\Backoff {
          * @throws ValueError where `failures` is not from 0 to {@see Backoff::MOST_FAILURES}, or
          *                    `trial` from 0 to {@see Backoff::MOST}
          */
-        public function __construct(int $failures, Backoff $pause, int $trial) {}
+        public function __construct(int $failures, Backoff $pause, int $trial)
+        {
+        }
 
         /**
          * Five failures in a row, a pause of half a minute doubling to half an hour, jittered, and a
          * minute for a trial.
          */
-        public static function standard(): self {}
+        public static function standard(): self
+        {
+        }
 
         /** The longest pause, in milliseconds: the pause's longest, or its first where that is longer. */
-        public function longest(): int {}
+        public function longest(): int
+        {
+        }
     }
 
     /** Which way an {@see Admission} went, by the name it has in every language. */
@@ -275,7 +305,9 @@ namespace Lunarlight\Backoff {
         /** The breaker after it was asked, to be kept. */
         public readonly Breaker $breaker;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
     }
 
     /**
@@ -293,16 +325,24 @@ namespace Lunarlight\Backoff {
         /** How long a rate limit asked to wait, in milliseconds, where it named a wait. */
         public readonly ?int $after;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The service answered, whatever it answered, short of a failure or a rate limit. */
-        public static function answered(): self {}
+        public static function answered(): self
+        {
+        }
 
         /** The service failed, about `target` where there was one. */
-        public static function failed(?Target $target = null): self {}
+        public static function failed(?Target $target = null): self
+        {
+        }
 
         /** The service failed, about the target `name` stands for. */
-        public static function failedAbout(#[SensitiveParameter] string $name): self {}
+        public static function failedAbout(#[SensitiveParameter] string $name): self
+        {
+        }
 
         /**
          * The service refused it for its rate limit, naming a wait of `after` milliseconds where it
@@ -310,10 +350,14 @@ namespace Lunarlight\Backoff {
          *
          * @throws ValueError where `after` is below 0 or above {@see Backoff::MOST}
          */
-        public static function throttled(?int $after = null): self {}
+        public static function throttled(?int $after = null): self
+        {
+        }
 
         /** The request was never sent, or was given up before it was answered. */
-        public static function untold(): self {}
+        public static function untold(): self
+        {
+        }
     }
 
     /**
@@ -370,10 +414,14 @@ namespace Lunarlight\Backoff {
         /** What the last counted failure was about, where it was about anything. */
         public readonly ?Target $target;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** A breaker that has seen nothing: closed. */
-        public static function closed(): self {}
+        public static function closed(): self
+        {
+        }
 
         /**
          * The breaker a store kept as `kept`: the JSON object it was written as, decoded into an
@@ -381,17 +429,23 @@ namespace Lunarlight\Backoff {
          *
          * @throws UnreadableBreaker where it is not a breaker
          */
-        public static function fromArray(#[SensitiveParameter] mixed $kept): self {}
+        public static function fromArray(#[SensitiveParameter] mixed $kept): self
+        {
+        }
 
         /**
          * The breaker as a store keeps it, to be written as a JSON object.
          *
          * @return array{failures: int, trips: int, open_until_ms: ?int, trial_until_ms: ?int, target: ?int}
          */
-        public function toArray(): array {}
+        public function toArray(): array
+        {
+        }
 
         /** @return array{failures: int, trips: int, open_until_ms: ?int, trial_until_ms: ?int, target: ?int} */
-        public function jsonSerialize(): array {}
+        public function jsonSerialize(): array
+        {
+        }
 
         /**
          * Whether a request may go at the time `clock` tells, as `trip` says, with the breaker after
@@ -400,7 +454,9 @@ namespace Lunarlight\Backoff {
          * @throws TypeError where `clock` answers no date, or a date outside the years the engine
          *                   reads
          */
-        public function admit(Trip $trip, Clock|ClockInterface|null $clock = null): Admission {}
+        public function admit(Trip $trip, Clock|ClockInterface|null $clock = null): Admission
+        {
+        }
 
         /**
          * The breaker after the request `admission` let through came to `outcome`, at the time
@@ -417,7 +473,8 @@ namespace Lunarlight\Backoff {
             Outcome $outcome,
             Clock|ClockInterface|null $clock = null,
             ?int $draw = null,
-        ): self {}
+        ): self {
+        }
     }
 
     /**
@@ -427,10 +484,14 @@ namespace Lunarlight\Backoff {
      */
     final class UnreadableBreaker extends UnexpectedValueException
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The kind of the error, in `snake_case`: the name it has in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
     }
 
     /**
@@ -458,10 +519,14 @@ namespace Lunarlight\Backoff {
          * @throws ValueError where `every` is below 0 or above {@see Backoff::MOST}, or `burst` is
          *                    not from 0 to 4,294,967,295
          */
-        public function __construct(int $every, int $burst = 1) {}
+        public function __construct(int $every, int $burst = 1)
+        {
+        }
 
         /** No pace at all. */
-        public static function unpaced(): self {}
+        public static function unpaced(): self
+        {
+        }
     }
 
     /**
@@ -492,7 +557,9 @@ namespace Lunarlight\Backoff {
         /** The bucket after it, to be kept. */
         public readonly Bucket $bucket;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
     }
 
     /**
@@ -515,10 +582,14 @@ namespace Lunarlight\Backoff {
         /** When it is full again, in milliseconds since 1970, where it is not full before then. */
         public readonly int $fullAt;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** A bucket that has let nothing through: full. */
-        public static function full(): self {}
+        public static function full(): self
+        {
+        }
 
         /**
          * The bucket a store kept as `kept`: the JSON object it was written as, decoded into an
@@ -526,17 +597,23 @@ namespace Lunarlight\Backoff {
          *
          * @throws UnreadableBucket where it is not a bucket
          */
-        public static function fromArray(#[SensitiveParameter] mixed $kept): self {}
+        public static function fromArray(#[SensitiveParameter] mixed $kept): self
+        {
+        }
 
         /**
          * The bucket as a store keeps it, to be written as a JSON object.
          *
          * @return array{full_at_ms: int}
          */
-        public function toArray(): array {}
+        public function toArray(): array
+        {
+        }
 
         /** @return array{full_at_ms: int} */
-        public function jsonSerialize(): array {}
+        public function jsonSerialize(): array
+        {
+        }
 
         /**
          * Takes `cost` requests from it at the time `clock` tells, as `rate` says, where it holds
@@ -547,7 +624,9 @@ namespace Lunarlight\Backoff {
          * @throws TypeError where `clock` answers no date, or a date outside the years the engine
          *                   reads
          */
-        public function take(Rate $rate, Clock|ClockInterface|null $clock = null, int $cost = 1): Taken {}
+        public function take(Rate $rate, Clock|ClockInterface|null $clock = null, int $cost = 1): Taken
+        {
+        }
 
         /**
          * What {@see Bucket::take()} would answer, with the bucket as it is.
@@ -555,7 +634,9 @@ namespace Lunarlight\Backoff {
          * @throws ValueError as {@see Bucket::take()} throws
          * @throws TypeError as {@see Bucket::take()} throws
          */
-        public function peek(Rate $rate, Clock|ClockInterface|null $clock = null, int $cost = 1): Taken {}
+        public function peek(Rate $rate, Clock|ClockInterface|null $clock = null, int $cost = 1): Taken
+        {
+        }
 
         /**
          * The bucket with `cost` requests given back, as `rate` counts them: requests it let through
@@ -563,7 +644,9 @@ namespace Lunarlight\Backoff {
          *
          * @throws ValueError where `cost` is not from 0 to 4,294,967,295
          */
-        public function giveBack(Rate $rate, int $cost): self {}
+        public function giveBack(Rate $rate, int $cost): self
+        {
+        }
     }
 
     /**
@@ -573,9 +656,13 @@ namespace Lunarlight\Backoff {
      */
     final class UnreadableBucket extends UnexpectedValueException
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The kind of the error, in `snake_case`: the name it has in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
     }
 }

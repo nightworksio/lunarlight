@@ -816,6 +816,67 @@ fn names_that_case_alike_are_numbered_and_a_name_of_no_word_falls_back() {
     );
 }
 
+/// Two fields, and two words of a set, that differ in case alone.
+const CASED: &str = r#"{"$defs": {
+    "Owner": {"type": "object", "properties": {
+        "userId": {"type": "string"}, "userid": {"type": "string"}
+    }},
+    "Mode": {"enum": ["userId", "userid"]}
+}}"#;
+
+#[test]
+fn names_that_differ_in_case_alone_are_two_names_where_the_language_reads_two() {
+    // A variant of Rust and a variable or a case of PHP are read by every
+    // byte: neither is numbered, and nothing collided where none may be.
+    let rust = files(Language::Rust, CASED);
+    assert!(text(&rust, "mode.rs").contains(
+        "    #[serde(rename = \"userId\")]\n    UserId,\n    #[serde(rename = \"userid\")]\n    Userid,\n}\n"
+    ));
+    let php = files(Language::Php, CASED);
+    assert!(text(&php, "Owner.php").contains(
+        "        public string|_Unset $userId = _Unset::Unset,\n        public string|_Unset $userid = _Unset::Unset,\n"
+    ));
+    assert!(
+        text(&php, "Mode.php")
+            .contains("    case UserId = 'userId';\n    case Userid = 'userid';\n")
+    );
+    for language in Language::ALL {
+        let strict = Generator::new(language).files(&model(CASED));
+        assert!(strict.is_ok(), "{language:?}");
+    }
+}
+
+#[test]
+fn names_that_differ_in_case_alone_are_one_name_of_a_type_in_php() {
+    let mut types = plan::Members::new(Language::Php, Place::Type, &[]);
+    assert_eq!(
+        types.take_cased("userId", "x", Casing::Pascal).name,
+        "UserId"
+    );
+    assert_eq!(
+        types.take_cased("userid", "x", Casing::Pascal).name,
+        "Userid2"
+    );
+    let mut exact = plan::Members::new(Language::Rust, Place::Type, &[]);
+    assert_eq!(
+        exact.take_cased("userId", "x", Casing::Pascal).name,
+        "UserId"
+    );
+    assert_eq!(
+        exact.take_cased("userid", "x", Casing::Pascal).name,
+        "Userid"
+    );
+    let mut cases = plan::Members::new(Language::Php, Place::Member, &[]);
+    assert_eq!(
+        cases.take_cased("userId", "x", Casing::Pascal).name,
+        "UserId"
+    );
+    assert_eq!(
+        cases.take_cased("userid", "x", Casing::Pascal).name,
+        "Userid"
+    );
+}
+
 #[test]
 fn a_doc_follows_a_python_type_and_opens_a_class_of_no_members() {
     let python = files(Language::Python, EDGES);
@@ -878,4 +939,16 @@ fn a_language_with_no_shapes_of_its_own_writes_what_it_does_without_them() {
         let shapes = Generator::new(language).numbered().shapes();
         assert_eq!(shapes.files(&model(text)), Ok(plain));
     }
+}
+
+#[test]
+fn a_field_of_php_is_named_as_the_parameter_that_is_promoted_to_it() {
+    // `$this` is no parameter, and `$class` is one, though no constant of a
+    // class may be named `class`.
+    let schema = r#"{"type": "object", "required": ["this", "class"],
+        "properties": {"this": {"type": "string"}, "class": {"type": "string"}}}"#;
+    let php = files(Language::Php, schema);
+    let root = text(&php, "Root.php");
+    assert!(root.contains("public string $this_,"), "{root}");
+    assert!(root.contains("public string $class,"), "{root}");
 }

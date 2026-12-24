@@ -1,0 +1,98 @@
+{
+  "component": "codegen",
+  "case": "scope/php/reported-empty",
+  "input": {
+    "language": "php",
+    "place": "variable",
+    "steps": [
+      {
+        "reported": {
+          "text": "--",
+          "casing": "camel",
+          "source": "--"
+        }
+      },
+      {
+        "reported": {
+          "text": "",
+          "casing": "camel",
+          "source": ""
+        }
+      },
+      {
+        "reported": {
+          "text": "\u2026 \u2013",
+          "casing": "camel",
+          "source": "beyond ASCII"
+        }
+      },
+      {
+        "numbered": {
+          "name": "",
+          "casing": "camel",
+          "source": "+"
+        }
+      },
+      {
+        "reported": {
+          "text": "a",
+          "casing": "camel",
+          "source": "after"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "unnamed": {
+            "kind": "empty",
+            "name": null,
+            "source": "--",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "empty",
+            "name": null,
+            "source": "",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "empty",
+            "name": null,
+            "source": "beyond ASCII",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "empty",
+            "name": null,
+            "source": "+",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "a",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

@@ -15,12 +15,14 @@
 //! its calls answers the writer itself, so calls chain as they do in every
 //! language. A `Generator` takes the schema's documents and reads them
 //! through the schema crate inside the extension, as the crate's own
-//! vectors read them, so PHP needs no schema of its own.
+//! vectors read them, so PHP needs no schema of its own. A `Scope` holds the
+//! names of one scope as the crate's does, and takes one a call at a time.
 
 mod casing;
 mod collided;
 mod generate;
 mod language;
+mod scope;
 mod writer;
 
 use std::fmt::Display;
@@ -33,6 +35,7 @@ pub(crate) use casing::Casing;
 pub(crate) use collided::{Collided, Collision};
 pub(crate) use generate::{File, Generator, Unread};
 pub(crate) use language::{Language, Place, Quote, Style};
+pub(crate) use scope::{Named, Scope, Unnamed};
 pub(crate) use writer::{Indent, Writer};
 
 use crate::cases;
@@ -57,6 +60,9 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Collision>()
         .class::<Collided>()
         .class::<Generator>()
+        .class::<Named>()
+        .class::<Unnamed>()
+        .class::<Scope>()
 }
 
 /// Registers the enums whose cases have methods, and `Place`, whose cases

@@ -31,7 +31,9 @@ namespace Lunarlight\Locale {
         /** The subtag it is about, which is empty where two hyphens meet, or null for a tag too long. */
         public readonly ?string $subtag;
 
-        public function __construct(Fault $fault, #[SensitiveParameter] ?string $subtag = null) {}
+        public function __construct(Fault $fault, #[SensitiveParameter] ?string $subtag = null)
+        {
+        }
     }
 
     /** Which way a language is written, by the name it has in every language. */
@@ -53,7 +55,9 @@ namespace Lunarlight\Locale {
         case Bcp47 = 'bcp47';
 
         /** @throws TagError */
-        public function read(#[SensitiveParameter] string $text): Tag {}
+        public function read(#[SensitiveParameter] string $text): Tag
+        {
+        }
 
         /**
          * The language `text` spells in whichever system wrote it, and that system.
@@ -62,10 +66,14 @@ namespace Lunarlight\Locale {
          *
          * @throws TagError
          */
-        public static function readAny(#[SensitiveParameter] string $text): array {}
+        public static function readAny(#[SensitiveParameter] string $text): array
+        {
+        }
 
         /** @throws TagError */
-        public function write(Tag $tag): string {}
+        public function write(Tag $tag): string
+        {
+        }
     }
 
     /**
@@ -77,61 +85,107 @@ namespace Lunarlight\Locale {
         /** The longest tag that is read, in bytes. */
         public const int MOST_BYTES = 128;
 
-        public static function parse(#[SensitiveParameter] string $text): self {}
+        public static function parse(#[SensitiveParameter] string $text): self
+        {
+        }
 
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
 
-        public function language(): ?string {}
+        public function language(): ?string
+        {
+        }
 
-        public function extlang(): ?string {}
+        public function extlang(): ?string
+        {
+        }
 
-        public function script(): ?string {}
+        public function script(): ?string
+        {
+        }
 
-        public function region(): ?string {}
+        public function region(): ?string
+        {
+        }
 
         /** @return list<string> */
-        public function variants(): array {}
+        public function variants(): array
+        {
+        }
 
-        public function extensions(): ?string {}
+        public function extensions(): ?string
+        {
+        }
 
-        public function privateUse(): ?string {}
+        public function privateUse(): ?string
+        {
+        }
 
-        public function canonical(): self {}
+        public function canonical(): self
+        {
+        }
 
-        public function validate(): void {}
+        public function validate(): void
+        {
+        }
 
-        public function maximize(): self {}
+        public function maximize(): self
+        {
+        }
 
-        public function minimize(): self {}
+        public function minimize(): self
+        {
+        }
 
-        public function englishName(): ?string {}
+        public function englishName(): ?string
+        {
+        }
 
-        public function ownName(): ?string {}
+        public function ownName(): ?string
+        {
+        }
 
-        public static function named(#[SensitiveParameter] string $name): ?self {}
+        public static function named(#[SensitiveParameter] string $name): ?self
+        {
+        }
 
         /** Which way the language is written. */
-        public function direction(): Direction {}
+        public function direction(): Direction
+        {
+        }
     }
 
     /** What someone asks for: a language tag, or a pattern of one. */
     final class Range
     {
-        public static function parse(#[SensitiveParameter] string $text): self {}
+        public static function parse(#[SensitiveParameter] string $text): self
+        {
+        }
 
-        public static function of(Tag $tag): self {}
+        public static function of(Tag $tag): self
+        {
+        }
 
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
 
-        public function matches(Tag $tag): bool {}
+        public function matches(Tag $tag): bool
+        {
+        }
     }
 
     final class Languages
     {
-        public static function isIso6391(#[SensitiveParameter] string $code): bool {}
+        public static function isIso6391(#[SensitiveParameter] string $code): bool
+        {
+        }
 
         /** @return list<string> */
-        public static function shortened(#[SensitiveParameter] string $text): array {}
+        public static function shortened(#[SensitiveParameter] string $text): array
+        {
+        }
 
         /**
          * @param list<Range> $ranges
@@ -144,7 +198,8 @@ namespace Lunarlight\Locale {
             array $ranges,
             #[SensitiveParameter]
             array $available,
-        ): array {}
+        ): array {
+        }
 
         /**
          * @param list<Range> $ranges
@@ -155,14 +210,17 @@ namespace Lunarlight\Locale {
             array $ranges,
             #[SensitiveParameter]
             array $available,
-        ): ?Tag {}
+        ): ?Tag {
+        }
 
         /**
          * @param list<Tag> $tags
          *
          * @return list<Tag>
          */
-        public static function fallbacks(#[SensitiveParameter] array $tags): array {}
+        public static function fallbacks(#[SensitiveParameter] array $tags): array
+        {
+        }
     }
 
     /** What an `Accept-Language` header asks for (RFC 9110, 12.5.4). */
@@ -171,15 +229,23 @@ namespace Lunarlight\Locale {
         /** How many entries of a header are read. */
         public const int MOST_ENTRIES = 32;
 
-        public static function read(#[SensitiveParameter] string $header): self {}
+        public static function read(#[SensitiveParameter] string $header): self
+        {
+        }
 
         /** @return list<Range> */
-        public function ranges(): array {}
+        public function ranges(): array
+        {
+        }
 
         /** @return list<Range> */
-        public function refused(): array {}
+        public function refused(): array
+        {
+        }
 
         /** @param list<Tag> $available */
-        public function lookup(#[SensitiveParameter] array $available): ?Tag {}
+        public function lookup(#[SensitiveParameter] array $available): ?Tag
+        {
+        }
     }
 }

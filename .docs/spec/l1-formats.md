@@ -371,6 +371,30 @@ others are in [L1 values](l1.md).
   writes a raw identifier in Rust where one can be and `_` after the word
   elsewhere; `identifier` cases a text, puts `_` before a leading digit,
   and gives none for a text without a word or in kebab case.
+- `Scope` holds the names of one scope, of one place in one language, and
+  no two of them are one name. `numbered` writes a name as `identifier`
+  does and gives one that is taken the first number from 2 that frees it,
+  a word after it as the casing joins one (`user_id_2`, `UserId2`, `V1_2`);
+  the generator names its own fields and variants through it.
+- `reported` cases a text itself and takes the name as it is, or refuses
+  it as an `Unnamed`, the first that holds of: `empty`, `malformed`,
+  `long`, `reserved`, `taken`, which names the first source beside the
+  second, and `full`. `a.b` and `a_b` are one name in snake case, so the
+  second is `taken`. A call that is refused takes nothing.
+- Before any of those, `reported` refuses as `malformed` a text that
+  holds a letter of any script, a number or a combining mark beyond
+  ASCII, and names the first of them as `held`: `café` is not `caf`, and
+  `e` with U+0301 is not `cafe`. Punctuation, a symbol or a space beyond
+  ASCII ends a word as `.` does. The letters and numbers are the standard
+  library's and the marks `data/marks.txt`'s; the TypeScript package asks
+  its engine. Every character Unicode 6 has is answered alike.
+- A scope's name is ASCII letters, digits and `_`: Rust reads names in NFC,
+  Python in NFKC, ECMAScript and PHP as written, and which characters each
+  takes changes with its version of Unicode, so no name beyond ASCII is
+  one. Two names differ by every byte, but in PHP's types and functions and
+  in a scope asked to fold case, for PHP's methods and for files. A scope
+  holds 1024 names of 255 bytes unless bounded otherwise, and does not
+  nest: the names around it are handed to `keeping`.
 - `literal` writes a string literal the language reads back as exactly its
   text: the quote, the backslash and PHP's `$` escaped, and every control
   character, every character `shown` calls invisible and every space other
@@ -498,7 +522,10 @@ others are in [L1 values](l1.md).
   read them through `schema` inside the extension. `kept()` hands each
   `File` to a callable grammar, and a file it does not read back is an
   `Unread`; names written alike are a `Collided`, whose `collisions()` are
-  each a `Collision`, and both refusals implement `Problem\Explain` where
+  each a `Collision`. A `Scope` of a `Language` and a `Place` answers a
+  `Named` from `numbered()` and throws an `Unnamed` from either call,
+  which says its `kind()`, the `$source` it refuses and the `$first` that
+  has the name. The three refusals implement `Problem\Explain` where
   the build carries `problem`. Documents that are not a schema are a `ValueError` that says
   why and where, as `schema` does.
 

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import { HEADER, NAMESPACE, ROOT } from '../src/generate/file.ts';
-import { CASINGS, indentOf, LANGUAGES, PLACES } from '../src/index.ts';
+import { CASINGS, indentOf, LANGUAGES, PLACES, reserved, Scope } from '../src/index.ts';
 
 test("the constants are the crate's", () => {
     const table = tables('codegen');
@@ -15,4 +15,28 @@ test("the constants are the crate's", () => {
     expect(table['HEADER']).toBe(HEADER);
     expect(table['ROOT']).toBe(ROOT);
     expect(table['NAMESPACE']).toBe(NAMESPACE);
+});
+
+test("the words each language keeps are the crate's", () => {
+    const kept = Object.fromEntries(
+        LANGUAGES.map((language) => [
+            language,
+            Object.fromEntries(PLACES.map((place) => [place, reserved(language, place)])),
+        ]),
+    );
+    expect(tables('codegen')['RESERVED']).toEqual(kept);
+});
+
+test("what a scope holds, and where it folds case, are the crate's", () => {
+    const folded = LANGUAGES.flatMap((language) =>
+        PLACES.filter((place) => new Scope(language, place).folds).map((place) => [
+            language,
+            place,
+        ]),
+    );
+    expect(tables('codegen')['SCOPE']).toEqual({
+        NAMES: Scope.NAMES,
+        LENGTH: Scope.LENGTH,
+        FOLDED: folded,
+    });
 });

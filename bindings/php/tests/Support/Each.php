@@ -17,7 +17,9 @@ final class Each implements Flow
     private array $found = [];
 
     /** @param list<string> $urls */
-    public function __construct(private readonly array $urls) {}
+    public function __construct(private readonly array $urls)
+    {
+    }
 
     public function start(): Request
     {

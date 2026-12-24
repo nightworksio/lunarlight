@@ -42,10 +42,14 @@ namespace Lunarlight\Crypto {
         case Sha512 = 'SHA-512';
 
         /** How many bytes its digest is. */
-        public function length(): int {}
+        public function length(): int
+        {
+        }
 
         /** The digest of `bytes` by it, as many bytes as its {@see Hash::length()}. */
-        public function digest(#[SensitiveParameter] string $bytes): string {}
+        public function digest(#[SensitiveParameter] string $bytes): string
+        {
+        }
     }
 
     /**
@@ -77,19 +81,27 @@ namespace Lunarlight\Crypto {
          * A digest under `tag`, which names what is digested and the version of how, such as
          * `app/fingerprint/1`, and is framed as the first part.
          */
-        public function __construct(Framing $framing, string $tag) {}
+        public function __construct(Framing $framing, string $tag)
+        {
+        }
 
         /**
          * A digest of the parts alone, under no tag: only for a program that keeps digests it took
          * before it named a tag.
          */
-        public static function untagged(Framing $framing): self {}
+        public static function untagged(Framing $framing): self
+        {
+        }
 
         /** Adds `part`, its bytes as they are, after those before it, and answers the same parts. */
-        public function part(#[SensitiveParameter] string $part): self {}
+        public function part(#[SensitiveParameter] string $part): self
+        {
+        }
 
         /** The SHA-256 of the tag and the parts added so far. More parts may be added after it. */
-        public function digest(): Digest {}
+        public function digest(): Digest
+        {
+        }
     }
 
     /**
@@ -101,26 +113,38 @@ namespace Lunarlight\Crypto {
         /** How many bytes a digest is. */
         public const int LENGTH = 32;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The SHA-256 of `bytes` as they are, with no tag and no framing. */
-        public static function of(#[SensitiveParameter] string $bytes): self {}
+        public static function of(#[SensitiveParameter] string $bytes): self
+        {
+        }
 
         /**
          * The digest whose 32 bytes are `bytes`, such as one kept as bytes.
          *
          * @throws ValueError where they are not 32 bytes
          */
-        public static function fromBytes(string $bytes): self {}
+        public static function fromBytes(string $bytes): self
+        {
+        }
 
         /** The digest's 32 bytes. */
-        public function bytes(): string {}
+        public function bytes(): string
+        {
+        }
 
         /** The digest as 64 lower-case hexadecimal digits. */
-        public function hex(): string {}
+        public function hex(): string
+        {
+        }
 
         /** Its first 16 bytes as 32 lower-case hexadecimal digits, the first half of {@see hex()}. */
-        public function halfHex(): string {}
+        public function halfHex(): string
+        {
+        }
 
         /**
          * The digest read as a number from 0 to `count` - 1 with no bias: its eight 32-bit words,
@@ -129,10 +153,14 @@ namespace Lunarlight\Crypto {
          *
          * @throws ValueError where `count` is not from 1 to 4,294,967,295
          */
-        public function bucket(int $count): int {}
+        public function bucket(int $count): int
+        {
+        }
 
         /** The digest as 64 lower-case hexadecimal digits, as {@see hex()}. */
-        public function __toString(): string {}
+        public function __toString(): string
+        {
+        }
     }
 
     /**
@@ -141,7 +169,9 @@ namespace Lunarlight\Crypto {
      */
     final class Bucket
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The bucket of `subject` in `experiment`, from 0 to `count` - 1, each as likely as every
@@ -149,7 +179,9 @@ namespace Lunarlight\Crypto {
          *
          * @throws ValueError where `count` is not from 1 to 4,294,967,295
          */
-        public static function of(string $experiment, #[SensitiveParameter] string $subject, int $count): int {}
+        public static function of(string $experiment, #[SensitiveParameter] string $subject, int $count): int
+        {
+        }
 
         /**
          * Whether `subject` is among the `percent` of subjects the rollout `name` reaches: none at 0,
@@ -157,7 +189,9 @@ namespace Lunarlight\Crypto {
          *
          * @throws ValueError where `percent` is below 0
          */
-        public static function rollout(string $name, #[SensitiveParameter] string $subject, int $percent): bool {}
+        public static function rollout(string $name, #[SensitiveParameter] string $subject, int $percent): bool
+        {
+        }
     }
 
     /**
@@ -167,34 +201,50 @@ namespace Lunarlight\Crypto {
      */
     final class Encoding
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** `bytes` in standard base64, padded. */
-        public static function base64(#[SensitiveParameter] string $bytes): string {}
+        public static function base64(#[SensitiveParameter] string $bytes): string
+        {
+        }
 
         /**
          * The bytes `text` writes in standard base64, padded, with no other character and no bit set
          * past the last byte, or null where it is not written so.
          */
-        public static function fromBase64(#[SensitiveParameter] string $text): ?string {}
+        public static function fromBase64(#[SensitiveParameter] string $text): ?string
+        {
+        }
 
         /** `bytes` in base64url without padding, as a JWS writes them. */
-        public static function base64url(#[SensitiveParameter] string $bytes): string {}
+        public static function base64url(#[SensitiveParameter] string $bytes): string
+        {
+        }
 
         /** The bytes `text` writes in base64url without padding, or null where it is not written so. */
-        public static function fromBase64url(#[SensitiveParameter] string $text): ?string {}
+        public static function fromBase64url(#[SensitiveParameter] string $text): ?string
+        {
+        }
 
         /** `bytes` in lower-case hexadecimal. */
-        public static function hex(#[SensitiveParameter] string $bytes): string {}
+        public static function hex(#[SensitiveParameter] string $bytes): string
+        {
+        }
 
         /**
          * The bytes `text` writes as an even number of hexadecimal digits in either case and nothing
          * else, or null where it is not.
          */
-        public static function fromHex(#[SensitiveParameter] string $text): ?string {}
+        public static function fromHex(#[SensitiveParameter] string $text): ?string
+        {
+        }
 
         /** Whether every character of `text` is a hexadecimal digit in lower case, an empty text among them. */
-        public static function isLowerHex(#[SensitiveParameter] string $text): bool {}
+        public static function isLowerHex(#[SensitiveParameter] string $text): bool
+        {
+        }
     }
 
     /** Why a key could not be read, by the name each has in every language. */
@@ -232,16 +282,24 @@ namespace Lunarlight\Crypto {
         /** The name of the secret the key was read from, or null where it has none. */
         public readonly ?string $name;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Why the key could not be read. */
-        public function reason(): Reason {}
+        public function reason(): Reason
+        {
+        }
 
         /** Why, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /** This refusal, explained as the problem `code`, with its message as the detail. */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -259,23 +317,33 @@ namespace Lunarlight\Crypto {
          *
          * @throws KeyError of {@see Reason::Invalid} where `key` is empty
          */
-        public function __construct(#[SensitiveParameter] string $key, ?string $name = null) {}
+        public function __construct(#[SensitiveParameter] string $key, ?string $name = null)
+        {
+        }
 
         /**
          * The key whose bytes are `secret`'s, named after it.
          *
          * @throws KeyError of {@see Reason::Invalid} where the secret is empty
          */
-        public static function of(#[SensitiveParameter] Secret $secret): self {}
+        public static function of(#[SensitiveParameter] Secret $secret): self
+        {
+        }
 
         /** How it is shown wherever its bytes would be: `[REDACTED:NAME]`, or `[REDACTED]`. */
-        public function redacted(): string {}
+        public function redacted(): string
+        {
+        }
 
         /** The key's bytes, for the code that signs with them and nothing else. */
-        public function exposeBytes(): string {}
+        public function exposeBytes(): string
+        {
+        }
 
         /** The HMAC of `message` under the key, over `hash`: as many bytes as the hash's digest. */
-        public function hmac(Hash $hash, #[SensitiveParameter] string $message): string {}
+        public function hmac(Hash $hash, #[SensitiveParameter] string $message): string
+        {
+        }
 
         /**
          * Whether `tag` is the HMAC of `message` under the key over `hash`, compared in time that
@@ -287,7 +355,8 @@ namespace Lunarlight\Crypto {
             string $message,
             #[SensitiveParameter]
             string $tag,
-        ): bool {}
+        ): bool {
+        }
 
         /**
          * `plain` sealed under the key as `sealing` says: a nonce drawn for it from `random`, PHP's
@@ -304,7 +373,8 @@ namespace Lunarlight\Crypto {
             #[SensitiveParameter]
             string $plain,
             ?Randomizer $random = null,
-        ): string {}
+        ): string {
+        }
 
         /**
          * What `sealed` holds, sealed under the key as `sealing` says, as a secret with no name.
@@ -313,7 +383,9 @@ namespace Lunarlight\Crypto {
          *                     another purpose, bound to other data, with another cipher, or
          *                     changed since
          */
-        public function open(Sealing $sealing, #[SensitiveParameter] string $sealed): Secret {}
+        public function open(Sealing $sealing, #[SensitiveParameter] string $sealed): Secret
+        {
+        }
 
         /**
          * `plain` coded under the key, the keying material, in RFC 8188's `aes128gcm` as `coding`
@@ -330,7 +402,8 @@ namespace Lunarlight\Crypto {
             #[SensitiveParameter]
             string $plain,
             ?Randomizer $random = null,
-        ): string {}
+        ): string {
+        }
 
         /**
          * What the coded body `sealed` holds under the key, as a secret with no name.
@@ -338,13 +411,17 @@ namespace Lunarlight\Crypto {
          * @throws CryptoError of {@see Failure::Unsealed} where it was coded under other keying
          *                     material, changed since, cut short, or is not a coded body
          */
-        public function openCoded(#[SensitiveParameter] string $sealed): Secret {}
+        public function openCoded(#[SensitiveParameter] string $sealed): Secret
+        {
+        }
 
         /**
          * What a dump shows of it: its name and its redaction.
          *
          * @return array{name: ?string, key: string}
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 }

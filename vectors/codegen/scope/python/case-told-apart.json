@@ -1,0 +1,72 @@
+{
+  "component": "codegen",
+  "case": "scope/python/case-told-apart",
+  "input": {
+    "language": "python",
+    "place": "member",
+    "steps": [
+      {
+        "numbered": {
+          "name": "Ab",
+          "casing": "pascal",
+          "source": "ab"
+        }
+      },
+      {
+        "numbered": {
+          "name": "AB",
+          "casing": "pascal",
+          "source": "a b"
+        }
+      },
+      {
+        "reported": {
+          "text": "a-b",
+          "casing": "camel",
+          "source": "a-b"
+        }
+      },
+      {
+        "reported": {
+          "text": "AB",
+          "casing": "snake",
+          "source": "AB"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "Ab",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "AB",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "aB",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "ab",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

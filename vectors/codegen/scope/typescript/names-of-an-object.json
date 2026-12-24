@@ -1,0 +1,117 @@
+{
+  "component": "codegen",
+  "case": "scope/typescript/names-of-an-object",
+  "input": {
+    "language": "typescript",
+    "place": "member",
+    "steps": [
+      {
+        "numbered": {
+          "name": "__proto__",
+          "casing": "camel",
+          "source": "__proto__"
+        }
+      },
+      {
+        "numbered": {
+          "name": "constructor",
+          "casing": "camel",
+          "source": "constructor"
+        }
+      },
+      {
+        "numbered": {
+          "name": "toString",
+          "casing": "camel",
+          "source": "toString"
+        }
+      },
+      {
+        "reported": {
+          "text": "hasOwnProperty",
+          "casing": "camel",
+          "source": "hasOwnProperty"
+        }
+      },
+      {
+        "reported": {
+          "text": "valueOf",
+          "casing": "camel",
+          "source": "valueOf"
+        }
+      },
+      {
+        "numbered": {
+          "name": "__proto__",
+          "casing": "camel",
+          "source": "again"
+        }
+      },
+      {
+        "reported": {
+          "text": "toString",
+          "casing": "camel",
+          "source": "again"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "__proto___",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "constructor_",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "toString",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "hasOwnProperty",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "valueOf",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "__proto__2",
+            "wanted": "__proto___",
+            "first": "__proto__"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "toString",
+            "source": "again",
+            "first": "toString",
+            "most": null,
+            "held": null
+          }
+        }
+      ]
+    }
+  }
+}

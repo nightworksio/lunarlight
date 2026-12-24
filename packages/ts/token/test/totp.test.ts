@@ -113,6 +113,7 @@ test('a drawn secret is twenty bytes, and digits are six to eight', () => {
         expect(() => totp.digits(digits)).toThrow(new TokenError('bad_digits'));
     }
     expect(() => Totp.stepOf(new Date(-1000))).toThrow(new TokenError('bad_time'));
+    expect(() => Totp.stepOf(new Date(Number.NaN))).toThrow(new TokenError('bad_time'));
     expect(Totp.stepOf(new Date(-500))).toBe(0);
 });
 

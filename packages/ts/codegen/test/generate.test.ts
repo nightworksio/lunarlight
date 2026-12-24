@@ -6,7 +6,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { Fields } from '../../tools/vectors.ts';
 import { kinds } from '../src/generate/open.ts';
-import { type Body, type Item, keyed, Plan, type Planned } from '../src/generate/plan.ts';
+import { type Body, type Item, keyed, Members, Plan, type Planned } from '../src/generate/plan.ts';
 import { prose, warned } from '../src/generate/rust.ts';
 import { typescriptFiles } from '../src/generate/typescript.ts';
 import {
@@ -719,6 +719,49 @@ test('a name taken twice over takes the next number, and a text of no word its f
     );
 });
 
+test('names that differ in case alone are two names where the language reads two', () => {
+    const cased = JSON.stringify({
+        $defs: {
+            Owner: {
+                type: 'object',
+                properties: { userId: { type: 'string' }, userid: { type: 'string' } },
+            },
+            Mode: { enum: ['userId', 'userid'] },
+        },
+    });
+    // A variant of Rust and a variable or a case of PHP are read by every byte: neither is
+    // numbered, and nothing collided where none may be.
+    expect(find(files('rust', cased), 'mode.rs')).toContain(
+        '    #[serde(rename = "userId")]\n    UserId,\n    #[serde(rename = "userid")]\n    Userid,\n}\n',
+    );
+    const php = files('php', cased);
+    expect(find(php, 'Owner.php')).toContain(
+        '        public string|_Unset $userId = _Unset::Unset,\n' +
+            '        public string|_Unset $userid = _Unset::Unset,\n',
+    );
+    expect(find(php, 'Mode.php')).toContain(
+        "    case UserId = 'userId';\n    case Userid = 'userid';\n",
+    );
+    for (const language of LANGUAGES) {
+        expect(() => new Generator(language).files(model(cased)), language).not.toThrow();
+    }
+});
+
+test('names that differ in case alone are one name of a type in PHP', () => {
+    const types = new Members('php', 'type');
+    expect(types.takeCased('userId', 'pascal')).toEqual({ name: 'UserId', wanted: undefined });
+    expect(types.takeCased('userid', 'pascal')).toEqual({
+        name: 'Userid2',
+        wanted: ['Userid', 'userId'],
+    });
+    const exact = new Members('rust', 'type');
+    expect(exact.takeCased('userId', 'pascal').name).toBe('UserId');
+    expect(exact.takeCased('userid', 'pascal')).toEqual({ name: 'Userid', wanted: undefined });
+    const cases = new Members('php', 'member');
+    expect(cases.takeCased('userId', 'pascal').name).toBe('UserId');
+    expect(cases.takeCased('userid', 'pascal')).toEqual({ name: 'Userid', wanted: undefined });
+});
+
 test('a set of null alone is written as its value', () => {
     const schema = JSON.stringify({ const: null });
     expect(find(files('rust', schema), 'root.rs')).toContain(
@@ -726,4 +769,17 @@ test('a set of null alone is written as its value', () => {
     );
     expect(find(files('typescript', schema), 'root.ts')).toContain('export type Root = null;\n');
     expect(find(files('python', schema), 'root.py')).toContain('\ntype Root = None\n');
+});
+
+test('a field of PHP is named as the parameter that is promoted to it', () => {
+    // `$this` is no parameter, and `$class` is one, though no constant of a class may be named
+    // `class`.
+    const schema = JSON.stringify({
+        type: 'object',
+        required: ['this', 'class'],
+        properties: { this: { type: 'string' }, class: { type: 'string' } },
+    });
+    const root = find(files('php', schema), 'Root.php');
+    expect(root).toContain('public string $this_,');
+    expect(root).toContain('public string $class,');
 });

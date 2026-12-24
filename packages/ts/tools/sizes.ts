@@ -73,8 +73,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // 4,500 of it; the model is `schema`'s. Raised for open types, which types can hold a value
     // the schema does not say yet and the type of one in each language, near 2,300 of it; and for
     // phpstan's types of the arrays json_decode gives in PHP, near 900; for options named by their
-    // one member, near 100; and for a type's name kept as it is, near 50.
-    codegen: 14_950,
+    // one member, near 100; and for a type's name kept as it is, near 50. Raised near 1,000 for a
+    // scope of names: the names taken and the number that frees one, a text cased and reported,
+    // each refusal with what it says, and the character beyond ASCII a name would lose.
+    codegen: 16_100,
     // A robots.txt read line by line, its groups gathered for a crawler, a path and a rule
     // percent-encoded alike and matched with one place to go back to, its steps counted; a sitemap
     // read through the XML reader and written with its escapes. UTF-8, the XML reader and a
@@ -261,7 +263,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // four measures of a length, and bytes read as UTF-8, UTF-16 or Windows-1252 with the bytes each
     // part was read from; the refusal and the limits are `bytes`', as is reading UTF-8. Raised for
     // a text shortened to a limit between graphemes, with an ellipsis.
-    lines: 3_100,
+    lines: 3_200,
     // The five files every implementation reads, whole: IANA's subtag registry, and CLDR's likely
     // subtags, aliases, and names of languages with the table a name is folded by. They are near
     // 40,000 of it; the code that reads a tag is the rest.

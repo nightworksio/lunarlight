@@ -186,7 +186,9 @@ final class CryptoSealingTest extends TestCase
     {
         $inner = new Randomizer(new Xoshiro256StarStar(5));
         $engine = new class ($inner) implements \Random\Engine {
-            public function __construct(private readonly Randomizer $inner) {}
+            public function __construct(private readonly Randomizer $inner)
+            {
+            }
 
             public function generate(): string
             {

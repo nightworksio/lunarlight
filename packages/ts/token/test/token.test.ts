@@ -134,6 +134,13 @@ test('a leeway is whole seconds from none to 400 days', async () => {
     );
 });
 
+test('a clock that reads no time reads a token as expired', async () => {
+    const token = (await invite()).expose();
+    const stopped = new StoppedClock(new Date(Number.NaN));
+    const read = Keys.none().hmac('k1', key()).read(stopped, token, { purpose: 'invite' });
+    expect(await kind(read)).toBe('expired');
+});
+
 test('a token lasts whole seconds and names a whole subject, and a clock that reads no time mints nothing', async () => {
     const signing = Signing.hmac('k1', key());
     const fraction = await signing.mint(clock(), { purpose: 'invite', lasts: 1.999 }, zeros);

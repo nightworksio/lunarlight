@@ -28,14 +28,18 @@ namespace Lunarlight\Crypto {
      */
     final class VapidKey
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The VAPID key of `key`, which carries its public point.
          *
          * @throws VapidError of `curve` where it is not on P-256, and of `unpaired` where it carries no point
          */
-        public static function of(#[SensitiveParameter] PrivateKey $key): self {}
+        public static function of(#[SensitiveParameter] PrivateKey $key): self
+        {
+        }
 
         /**
          * The VAPID key of `point`, the uncompressed public point, and `scalar`, the secret whose text is
@@ -43,42 +47,60 @@ namespace Lunarlight\Crypto {
          *
          * @throws KeyError where either is not base64url or the two are no key on P-256
          */
-        public static function fromBase64url(string $point, #[SensitiveParameter] Secret $scalar): self {}
+        public static function fromBase64url(string $point, #[SensitiveParameter] Secret $scalar): self
+        {
+        }
 
-        public function private(): PrivateKey {}
+        public function private(): PrivateKey
+        {
+        }
 
-        public function public(): PublicKey {}
+        public function public(): PublicKey
+        {
+        }
 
         /** The public half as a browser subscribes with it: its uncompressed point in base64url. */
-        public function applicationServerKey(): string {}
+        public function applicationServerKey(): string
+        {
+        }
 
         /**
          * What a dump shows of it: its public half, and the private half's redaction.
          *
          * @return array{public: string, private: string}
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** Whom the push service reaches about the application server: a `mailto:` or an `https:` address. */
     final class Subject
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The contact `text`.
          *
          * @throws VapidError of `subject` where it is neither, or longer than {@see Vapid::MOST_SUBJECT_BYTES}
          */
-        public static function of(string $text): self {}
+        public static function of(string $text): self
+        {
+        }
 
-        public function text(): string {}
+        public function text(): string
+        {
+        }
     }
 
     /** What a token says: the push service's origin it is for, when it expires, and the contact. */
     final class VapidClaims
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The claims of a token for `audience`, the push service's origin, reaching `subject`, made at
@@ -95,14 +117,21 @@ namespace Lunarlight\Crypto {
             Subject $subject,
             ?DateTimeInterface $now = null,
             ?int $lifetime = null,
-        ): self {}
+        ): self {
+        }
 
-        public function audience(): string {}
+        public function audience(): string
+        {
+        }
 
         /** When the token expires, in seconds since the Unix epoch. */
-        public function expires(): int {}
+        public function expires(): int
+        {
+        }
 
-        public function subject(): Subject {}
+        public function subject(): Subject
+        {
+        }
     }
 
     /** The token an application server signs, and the `Authorization` value that carries it. */
@@ -123,7 +152,9 @@ namespace Lunarlight\Crypto {
         /** The header of every token, as it is signed. */
         public const string HEADER = '{"typ":"JWT","alg":"ES256"}';
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The token `claims` make, signed by `key` under ES256: a bearer's credential, so a Secret.
@@ -131,7 +162,9 @@ namespace Lunarlight\Crypto {
          *
          * @throws CryptoError of `refused` where the key's public half is not its own
          */
-        public static function token(#[SensitiveParameter] VapidKey $key, VapidClaims $claims): Secret {}
+        public static function token(#[SensitiveParameter] VapidKey $key, VapidClaims $claims): Secret
+        {
+        }
 
         /**
          * The `Authorization` value of `token` and `key`: `vapid t=`, the token, `, k=` and the
@@ -144,7 +177,8 @@ namespace Lunarlight\Crypto {
             Secret $token,
             #[SensitiveParameter]
             VapidKey $key,
-        ): SecretText {}
+        ): SecretText {
+        }
     }
 
     /** Why a key, a contact or a claim is not one a token is signed with. */
@@ -176,14 +210,22 @@ namespace Lunarlight\Crypto {
         /** Why it is not one a token is signed with. */
         public readonly VapidReason $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
-        public function reason(): VapidReason {}
+        public function reason(): VapidReason
+        {
+        }
 
         /** Why, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /** This refusal, explained as the problem `code`, with its message as the detail. */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 }

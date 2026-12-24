@@ -433,7 +433,9 @@ final class SecretClassesTest extends TestCase
     public function testAClassOfTheApplicationsIsShownAsTheSecretItHolds(): void
     {
         $key = new class (Secret::named('SIGNING_KEY', self::VALUE)) implements HoldsSecret {
-            public function __construct(private readonly Secret $secret) {}
+            public function __construct(private readonly Secret $secret)
+            {
+            }
 
             public function name(): ?string
             {

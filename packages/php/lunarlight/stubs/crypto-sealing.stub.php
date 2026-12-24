@@ -71,16 +71,24 @@ namespace Lunarlight\Crypto {
         /** The name of the secret the key was read from, or null where it has none. */
         public readonly ?string $name;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Why it could not be done. */
-        public function failure(): Failure {}
+        public function failure(): Failure
+        {
+        }
 
         /** Why, in `snake_case`: the name of the failure, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /** This refusal, explained as the problem `code`, with its message as the detail. */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -117,16 +125,22 @@ namespace Lunarlight\Crypto {
          * A value sealed for `purpose`, such as `app/token/1`, bound to `bound`, with `cipher`,
          * AES-256-GCM where it is left out.
          */
-        public function __construct(string $purpose, string $bound = '', ?Cipher $cipher = null) {}
+        public function __construct(string $purpose, string $bound = '', ?Cipher $cipher = null)
+        {
+        }
 
         /** The same sealing, with `cipher`. */
-        public function withCipher(Cipher $cipher): self {}
+        public function withCipher(Cipher $cipher): self
+        {
+        }
 
         /**
          * The info HKDF-SHA256 derives the sealing's key with: the purpose, and for
          * ChaCha20-Poly1305 a zero byte and the cipher's name.
          */
-        public function info(): string {}
+        public function info(): string
+        {
+        }
     }
 
     /**
@@ -154,7 +168,9 @@ namespace Lunarlight\Crypto {
         public readonly string $keyId;
 
         /** Records of `record_size` bytes, under the key id `key_id`. Each is asked when a body is coded. */
-        public function __construct(int $record_size, string $key_id = '') {}
+        public function __construct(int $record_size, string $key_id = '')
+        {
+        }
     }
 
     /**
@@ -172,10 +188,14 @@ namespace Lunarlight\Crypto {
         /** The bytes after the header, the records. */
         public readonly string $records;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The header of `sealed`, or null where it is cut short or names a record size below 18. */
-        public static function read(string $sealed): ?self {}
+        public static function read(string $sealed): ?self
+        {
+        }
     }
 
     /**
@@ -195,10 +215,14 @@ namespace Lunarlight\Crypto {
          *
          * @throws KeyError of {@see Reason::Invalid} where they are not 32 bytes
          */
-        public function __construct(#[SensitiveParameter] string $bytes) {}
+        public function __construct(#[SensitiveParameter] string $bytes)
+        {
+        }
 
         /** The key's 32 bytes. */
-        public function bytes(): string {}
+        public function bytes(): string
+        {
+        }
 
         /**
          * `plain` sealed in a box only the private half opens, under a key pair drawn for it from
@@ -208,7 +232,9 @@ namespace Lunarlight\Crypto {
          *                     of {@see Failure::Unsealable} where the randomizer gives no bytes
          * @throws TypeError for a randomizer of another type
          */
-        public function seal(#[SensitiveParameter] string $plain, ?Randomizer $random = null): string {}
+        public function seal(#[SensitiveParameter] string $plain, ?Randomizer $random = null): string
+        {
+        }
     }
 
     /**
@@ -229,23 +255,33 @@ namespace Lunarlight\Crypto {
          *
          * @throws KeyError of {@see Reason::Invalid} where they are not 32 bytes
          */
-        public function __construct(#[SensitiveParameter] string $key, ?string $name = null) {}
+        public function __construct(#[SensitiveParameter] string $key, ?string $name = null)
+        {
+        }
 
         /**
          * The key whose bytes are `secret`'s, named after it.
          *
          * @throws KeyError of {@see Reason::Invalid} where they are not 32 bytes
          */
-        public static function of(#[SensitiveParameter] Secret $secret): self {}
+        public static function of(#[SensitiveParameter] Secret $secret): self
+        {
+        }
 
         /** How it is shown wherever its bytes would be: `[REDACTED:NAME]`, or `[REDACTED]`. */
-        public function redacted(): string {}
+        public function redacted(): string
+        {
+        }
 
         /** The key's bytes, for the code that opens with them and nothing else. */
-        public function exposeBytes(): string {}
+        public function exposeBytes(): string
+        {
+        }
 
         /** The public half: what is published so that others can seal values for it. */
-        public function public(): BoxPublicKey {}
+        public function public(): BoxPublicKey
+        {
+        }
 
         /**
          * What the box `sealed` holds, as a secret with no name.
@@ -253,14 +289,18 @@ namespace Lunarlight\Crypto {
          * @throws CryptoError of {@see Failure::Unsealed} where it was sealed for another key, is
          *                     shorter than a box, or was changed since
          */
-        public function open(#[SensitiveParameter] string $sealed): Secret {}
+        public function open(#[SensitiveParameter] string $sealed): Secret
+        {
+        }
 
         /**
          * What a dump shows of it: its name and its redaction.
          *
          * @return array{name: ?string, key: string}
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -279,7 +319,9 @@ namespace Lunarlight\Crypto {
          * @throws KeyError of {@see Reason::Invalid} where they are not 65 bytes, and of
          *                  {@see Reason::Unsupported} where they do not start with `0x04`
          */
-        public function __construct(#[SensitiveParameter] string $bytes) {}
+        public function __construct(#[SensitiveParameter] string $bytes)
+        {
+        }
 
         /**
          * The key whose point `text` writes in base64url without padding, as `p256dh` is written.
@@ -287,13 +329,19 @@ namespace Lunarlight\Crypto {
          * @throws KeyError of {@see Reason::Encoding} where it is not so written, and as the
          *                  constructor refuses
          */
-        public static function fromBase64url(#[SensitiveParameter] string $text): self {}
+        public static function fromBase64url(#[SensitiveParameter] string $text): self
+        {
+        }
 
         /** The point's 65 bytes. */
-        public function bytes(): string {}
+        public function bytes(): string
+        {
+        }
 
         /** The point in base64url without padding. */
-        public function base64url(): string {}
+        public function base64url(): string
+        {
+        }
     }
 
     /**
@@ -314,14 +362,18 @@ namespace Lunarlight\Crypto {
          *
          * @throws KeyError of {@see Reason::Invalid} where it is not 32 bytes
          */
-        public function __construct(#[SensitiveParameter] string $key, ?string $name = null) {}
+        public function __construct(#[SensitiveParameter] string $key, ?string $name = null)
+        {
+        }
 
         /**
          * The key whose scalar is `secret`'s bytes, named after it.
          *
          * @throws KeyError of {@see Reason::Invalid} where they are not 32 bytes
          */
-        public static function of(#[SensitiveParameter] Secret $secret): self {}
+        public static function of(#[SensitiveParameter] Secret $secret): self
+        {
+        }
 
         /**
          * The key whose scalar `secret` writes in base64url without padding, named after it.
@@ -329,13 +381,19 @@ namespace Lunarlight\Crypto {
          * @throws KeyError of {@see Reason::Encoding} where it is not so written, and of
          *                  {@see Reason::Invalid} where it is not 32 bytes
          */
-        public static function fromBase64url(#[SensitiveParameter] Secret $secret): self {}
+        public static function fromBase64url(#[SensitiveParameter] Secret $secret): self
+        {
+        }
 
         /** How it is shown wherever its bytes would be: `[REDACTED:NAME]`, or `[REDACTED]`. */
-        public function redacted(): string {}
+        public function redacted(): string
+        {
+        }
 
         /** The scalar's bytes, for the code that agrees or opens with them and nothing else. */
-        public function exposeBytes(): string {}
+        public function exposeBytes(): string
+        {
+        }
 
         /**
          * The public half: what is handed out so that others can agree a secret with it.
@@ -343,7 +401,9 @@ namespace Lunarlight\Crypto {
          * @throws CryptoError of {@see Failure::Refused} where the scalar is zero or not below the
          *                     curve's order
          */
-        public function public(): AgreementPublicKey {}
+        public function public(): AgreementPublicKey
+        {
+        }
 
         /**
          * The secret the key agrees with `with`: the `x` coordinate of the point they make together,
@@ -352,7 +412,9 @@ namespace Lunarlight\Crypto {
          * @throws CryptoError of {@see Failure::Refused} where `with` is not on the curve, or the
          *                     scalar is not one of the curve's
          */
-        public function agree(AgreementPublicKey $with): Secret {}
+        public function agree(AgreementPublicKey $with): Secret
+        {
+        }
 
         /**
          * What the push message `sealed` holds, for the browser whose private key this is and whose
@@ -362,14 +424,18 @@ namespace Lunarlight\Crypto {
          *                     changed since, or is not a coded body, and of {@see Failure::Refused}
          *                     where the scalar is not one of the curve's
          */
-        public function openPush(AuthSecret $auth, #[SensitiveParameter] string $sealed): Secret {}
+        public function openPush(AuthSecret $auth, #[SensitiveParameter] string $sealed): Secret
+        {
+        }
 
         /**
          * What a dump shows of it: its name and its redaction.
          *
          * @return array{name: ?string, key: string}
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -390,14 +456,18 @@ namespace Lunarlight\Crypto {
          *
          * @throws KeyError of {@see Reason::Invalid} where they are not 16 bytes
          */
-        public function __construct(#[SensitiveParameter] string $secret, ?string $name = null) {}
+        public function __construct(#[SensitiveParameter] string $secret, ?string $name = null)
+        {
+        }
 
         /**
          * The secret whose bytes are `secret`'s, named after it.
          *
          * @throws KeyError of {@see Reason::Invalid} where they are not 16 bytes
          */
-        public static function of(#[SensitiveParameter] Secret $secret): self {}
+        public static function of(#[SensitiveParameter] Secret $secret): self
+        {
+        }
 
         /**
          * The secret `secret` writes in base64url without padding, as a browser hands out `auth`.
@@ -405,20 +475,28 @@ namespace Lunarlight\Crypto {
          * @throws KeyError of {@see Reason::Encoding} where it is not so written, and of
          *                  {@see Reason::Invalid} where it is not 16 bytes
          */
-        public static function fromBase64url(#[SensitiveParameter] Secret $secret): self {}
+        public static function fromBase64url(#[SensitiveParameter] Secret $secret): self
+        {
+        }
 
         /** How it is shown wherever its bytes would be: `[REDACTED:NAME]`, or `[REDACTED]`. */
-        public function redacted(): string {}
+        public function redacted(): string
+        {
+        }
 
         /** Its bytes, for the code that seals or opens with them and nothing else. */
-        public function exposeBytes(): string {}
+        public function exposeBytes(): string
+        {
+        }
 
         /**
          * What a dump shows of it: its name and its redaction.
          *
          * @return array{name: ?string, key: string}
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -431,7 +509,9 @@ namespace Lunarlight\Crypto {
         public readonly AgreementPublicKey $public;
 
         /** The subscription of the browser whose key is `public` and whose `auth` secret is `auth`. */
-        public function __construct(AgreementPublicKey $public, #[SensitiveParameter] AuthSecret $auth) {}
+        public function __construct(AgreementPublicKey $public, #[SensitiveParameter] AuthSecret $auth)
+        {
+        }
 
         /**
          * The subscription a browser's `p256dh` and `auth` write, each in base64url without padding,
@@ -444,10 +524,13 @@ namespace Lunarlight\Crypto {
             string $p256dh,
             #[SensitiveParameter]
             Secret $auth,
-        ): self {}
+        ): self {
+        }
 
         /** The browser's `auth` secret, which shows nothing of itself. */
-        public function auth(): AuthSecret {}
+        public function auth(): AuthSecret
+        {
+        }
 
         /**
          * `plain` sealed as a push message for the browser, followed by `padding` zero bytes: one
@@ -466,13 +549,16 @@ namespace Lunarlight\Crypto {
             string $plain,
             int $padding = 0,
             ?Randomizer $random = null,
-        ): string {}
+        ): string {
+        }
 
         /**
          * What a dump shows of it: the browser's key in base64url, and its `auth` secret's redaction.
          *
          * @return array{public: string, auth: string}
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 }

@@ -15,7 +15,9 @@ use Monolog\Logger as Monolog;
  */
 final readonly class RedactsLogs
 {
-    public function __construct(private Redactor $redactor) {}
+    public function __construct(private Redactor $redactor)
+    {
+    }
 
     public function __invoke(Logger $logger): void
     {

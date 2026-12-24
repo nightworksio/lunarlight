@@ -203,7 +203,10 @@ jobs:
   # list, the run's own. Every job checks the kit's actions and scripts out
   # from there, so they are the ones of the workflow that runs them, and no
   # input, which a run started by hand sets, chooses the code a job runs
-  # where it can write the caches the default branch restores.
+  # where it can write the caches the default branch restores. The commit
+  # is the output `revision`: CodeQL takes a checkout whose ref is an
+  # output named for a head, a sha, a commit, a branch or a ref for a pull
+  # request's head, whatever it holds.
   kit:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -211,7 +214,7 @@ jobs:
       actions: read
     outputs:
       repository: ${{ steps.kit.outputs.repository }}
-      commit: ${{ steps.kit.outputs.commit }}
+      revision: ${{ steps.kit.outputs.revision }}
     steps:
       - id: kit
         env:
@@ -231,7 +234,7 @@ jobs:
             exit 1
           fi
           read -r repository commit <<<"$found"
-          printf 'repository=%s\ncommit=%s\n' "$repository" "$commit" >> "$GITHUB_OUTPUT"
+          printf 'repository=%s\nrevision=%s\n' "$repository" "$commit" >> "$GITHUB_OUTPUT"
           echo "kit: ${WORKFLOW} of ${repository} at ${commit}"
 
   # The commit mutants and vectors hold a change against (kit-base.sh), as
@@ -258,7 +261,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ needs.kit.outputs.repository }}
-          ref: ${{ needs.kit.outputs.commit }}
+          ref: ${{ needs.kit.outputs.revision }}
           path: .lunarlight-kit
           sparse-checkout: .github
           persist-credentials: false
@@ -470,7 +473,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ needs.kit.outputs.repository }}
-          ref: ${{ needs.kit.outputs.commit }}
+          ref: ${{ needs.kit.outputs.revision }}
           path: .lunarlight-kit
           sparse-checkout: .github
           persist-credentials: false
@@ -480,7 +483,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ needs.kit.outputs.repository }}
-          ref: ${{ needs.kit.outputs.commit }}
+          ref: ${{ needs.kit.outputs.revision }}
           path: .lunarlight-kit
           sparse-checkout: |
             .github

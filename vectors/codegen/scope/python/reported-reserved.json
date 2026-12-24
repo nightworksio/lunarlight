@@ -1,0 +1,47 @@
+{
+  "component": "codegen",
+  "case": "scope/python/reported-reserved",
+  "input": {
+    "language": "python",
+    "place": "member",
+    "steps": [
+      {
+        "reported": {
+          "text": "class",
+          "casing": "snake",
+          "source": "the first"
+        }
+      },
+      {
+        "reported": {
+          "text": "classx",
+          "casing": "snake",
+          "source": "the second"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "unnamed": {
+            "kind": "reserved",
+            "name": "class",
+            "source": "the first",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "classx",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

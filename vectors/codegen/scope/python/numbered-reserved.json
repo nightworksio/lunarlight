@@ -1,0 +1,58 @@
+{
+  "component": "codegen",
+  "case": "scope/python/numbered-reserved",
+  "input": {
+    "language": "python",
+    "place": "member",
+    "steps": [
+      {
+        "numbered": {
+          "name": "class",
+          "casing": "snake",
+          "source": "the first"
+        }
+      },
+      {
+        "numbered": {
+          "name": "class",
+          "casing": "snake",
+          "source": "the second"
+        }
+      },
+      {
+        "numbered": {
+          "name": "class",
+          "casing": "snake",
+          "source": "the third"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "class_",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "class_2",
+            "wanted": "class_",
+            "first": "the first"
+          }
+        },
+        {
+          "named": {
+            "name": "class_3",
+            "wanted": "class_",
+            "first": "the first"
+          }
+        }
+      ]
+    }
+  }
+}

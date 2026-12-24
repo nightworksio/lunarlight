@@ -147,19 +147,27 @@ namespace Lunarlight\Yaml {
          */
         public readonly ?int $limit;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): Reason {}
+        public function reason(): Reason
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /**
          * This refusal, explained as the problem `code`: what happened, what it means and what to do,
          * with its line as the detail.
          */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -175,27 +183,37 @@ namespace Lunarlight\Yaml {
         public const int MOST_DEPTH = 64;
 
         /** The reader's own limits. */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /**
          * The same limits, reading a text of at most `bytes` bytes.
          *
          * @throws ValueError where `bytes` is below 0
          */
-        public function bytes(int $bytes): self {}
+        public function bytes(int $bytes): self
+        {
+        }
 
         /**
          * The same limits, reading sequences and mappings at most `depth` within each other.
          *
          * @throws ValueError where `depth` is below 0
          */
-        public function depth(int $depth): self {}
+        public function depth(int $depth): self
+        {
+        }
 
         /** The most bytes of a text that are read. */
-        public function mostBytes(): int {}
+        public function mostBytes(): int
+        {
+        }
 
         /** The deepest sequences and mappings nest. */
-        public function mostDepth(): int {}
+        public function mostDepth(): int
+        {
+        }
     }
 
     /**
@@ -227,35 +245,49 @@ namespace Lunarlight\Yaml {
          * The reader's own options: its limits, {@see Options::VALUES} values, no tag, `<<` refused,
          * and a text quoted for the core schema.
          */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /** The same options, with `limits` in place of these. */
-        public function limits(Limits $limits): self {}
+        public function limits(Limits $limits): self
+        {
+        }
 
         /**
          * The same options, with at most `values` values, each alias counted as the value it names.
          *
          * @throws ValueError where `values` is below 0
          */
-        public function values(int $values): self {}
+        public function values(int $values): self
+        {
+        }
 
         /**
          * The same options, reading a tagged scalar as the text it says, with its tag as written,
          * where `take` is true. A tag is not followed, and a tag on a collection is refused still.
          */
-        public function tags(bool $take): self {}
+        public function tags(bool $take): self
+        {
+        }
 
         /** The same options, reading a plain `<<` key as `keys` says. */
-        public function mergeKeys(MergeKeys $keys): self {}
+        public function mergeKeys(MergeKeys $keys): self
+        {
+        }
 
         /** The same options, {@see Edit} quoting a text for the readers `quoting` says. */
-        public function quoting(Quoting $quoting): self {}
+        public function quoting(Quoting $quoting): self
+        {
+        }
     }
 
     /** YAML read as the crate reads it. Its methods are static, and nothing makes one. */
     final class Yaml
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The one document `text` holds, read within `options`, or the reader's own.
@@ -267,7 +299,9 @@ namespace Lunarlight\Yaml {
          *                   and the reason of the first value or key it does not take, or that passes
          *                   a bound, each alias counted as the value it names
          */
-        public static function read(#[SensitiveParameter] string $text, ?Options $options = null): Document {}
+        public static function read(#[SensitiveParameter] string $text, ?Options $options = null): Document
+        {
+        }
 
         /**
          * Every document `text` holds, in order: none for a text that is empty, or comments alone.
@@ -275,7 +309,9 @@ namespace Lunarlight\Yaml {
          * @return list<Document>
          * @throws YamlError as {@see Yaml::read()}, but for `empty` and `documents`
          */
-        public static function readAll(#[SensitiveParameter] string $text, ?Options $options = null): array {}
+        public static function readAll(#[SensitiveParameter] string $text, ?Options $options = null): array
+        {
+        }
     }
 
     /**
@@ -285,7 +321,9 @@ namespace Lunarlight\Yaml {
      */
     final class Edit
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `text` with the scalar `path` names written as `value`, in the style the old one was written
@@ -309,7 +347,8 @@ namespace Lunarlight\Yaml {
             #[SensitiveParameter]
             bool|int|string|null $value,
             ?Options $options = null,
-        ): string {}
+        ): string {
+        }
 
         /**
          * `text` with the scalar `path` names written as `value`, as {@see Edit::set()} writes it, and
@@ -331,19 +370,26 @@ namespace Lunarlight\Yaml {
             #[SensitiveParameter]
             bool|int|string|null $value,
             ?Options $options = null,
-        ): string {}
+        ): string {
+        }
     }
 
     /** One YAML document, read. Only the extension makes one. */
     final class Document implements Countable
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The document's own value. */
-        public function root(): Node {}
+        public function root(): Node
+        {
+        }
 
         /** How many values are written in the document: an alias writes none, nor does a key. */
-        public function count(): int {}
+        public function count(): int
+        {
+        }
     }
 
     /**
@@ -374,59 +420,87 @@ namespace Lunarlight\Yaml {
         /** How a text value is written: plainly, in quotes or as a block. Null for any other value. */
         public readonly ?Style $style;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * What the value is. A scalar written without quotes is what the core schema of YAML 1.2
          * says it is; one written in quotes or as a block is text.
          */
-        public function value(): bool|int|float|string|Sequence|Mapping|null {}
+        public function value(): bool|int|float|string|Sequence|Mapping|null
+        {
+        }
 
         /**
          * Where the value's own text starts in `text`, the text the document was read from: past its
          * anchor, its tag and what stands between them and it. Any value but text is at `$at`.
          */
-        public function textAt(#[SensitiveParameter] string $text): int {}
+        public function textAt(#[SensitiveParameter] string $text): int
+        {
+        }
 
         /** Whether the value is a null. */
-        public function isNull(): bool {}
+        public function isNull(): bool
+        {
+        }
 
         /** The boolean, where the value is one. */
-        public function asBool(): ?bool {}
+        public function asBool(): ?bool
+        {
+        }
 
         /** The integer, where the value is one: a float is none, whatever it says. */
-        public function asInt(): ?int {}
+        public function asInt(): ?int
+        {
+        }
 
         /** The float, where the value is one: an integer is none. */
-        public function asFloat(): ?float {}
+        public function asFloat(): ?float
+        {
+        }
 
         /** The text, where the value is text: a number or a boolean is none. */
-        public function asString(): ?string {}
+        public function asString(): ?string
+        {
+        }
 
         /** The value of the key `name`, where this is a mapping that has it. */
-        public function get(#[SensitiveParameter] string $name): ?Node {}
+        public function get(#[SensitiveParameter] string $name): ?Node
+        {
+        }
 
         /** The item at `index`, from 0, where this is a sequence that has it. */
-        public function item(int $index): ?Node {}
+        public function item(int $index): ?Node
+        {
+        }
     }
 
     /** The items of a sequence, in the order they are written. Only the extension makes one. */
     final class Sequence implements Countable
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** How many items it has. */
-        public function count(): int {}
+        public function count(): int
+        {
+        }
 
         /** The item at `index`, from 0, where it has one. */
-        public function get(int $index): ?Node {}
+        public function get(int $index): ?Node
+        {
+        }
 
         /**
          * Every item, in the order they are written.
          *
          * @return list<Node>
          */
-        public function items(): array {}
+        public function items(): array
+        {
+        }
     }
 
     /**
@@ -435,20 +509,28 @@ namespace Lunarlight\Yaml {
      */
     final class Mapping implements Countable
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** How many members it has. */
-        public function count(): int {}
+        public function count(): int
+        {
+        }
 
         /** The value of the key `name`, found by halving the keys, however many the mapping has. */
-        public function get(#[SensitiveParameter] string $name): ?Node {}
+        public function get(#[SensitiveParameter] string $name): ?Node
+        {
+        }
 
         /**
          * Every member, in the order they are written: its key and its value.
          *
          * @return list<array{Key, Node}>
          */
-        public function members(): array {}
+        public function members(): array
+        {
+        }
     }
 
     /**
@@ -460,9 +542,13 @@ namespace Lunarlight\Yaml {
         /** Where the key starts, in bytes from the start of the text. */
         public readonly int $at;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What the key says. */
-        public function name(): string {}
+        public function name(): string
+        {
+        }
     }
 }

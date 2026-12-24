@@ -53,23 +53,33 @@ namespace Lunarlight\Http {
          *
          * @throws TypeError where `url` is neither a text, a `Secret` nor a `SecretText`
          */
-        public function __construct(Method $method, #[SensitiveParameter] string|Secret|SecretText $url) {}
+        public function __construct(Method $method, #[SensitiveParameter] string|Secret|SecretText $url)
+        {
+        }
 
         /** Its URL. */
-        public function url(): SecretText {}
+        public function url(): SecretText
+        {
+        }
 
         /** Its headers, in order. */
-        public function headers(): Headers {}
+        public function headers(): Headers
+        {
+        }
 
         /** Its body, empty where it has none, as a `Secret`: a body may carry a credential. */
-        public function payload(): Secret {}
+        public function payload(): Secret
+        {
+        }
 
         /**
          * The same request with the header `name` added, as `Headers::with()` adds it.
          *
          * @throws TypeError where `value` is neither a text, a `Secret` nor a `SecretText`
          */
-        public function header(string $name, #[SensitiveParameter] string|Secret|SecretText $value): Request {}
+        public function header(string $name, #[SensitiveParameter] string|Secret|SecretText $value): Request
+        {
+        }
 
         /**
          * The same request with the header `name` set to `value` alone, as `Headers::replacing()`
@@ -77,22 +87,32 @@ namespace Lunarlight\Http {
          *
          * @throws TypeError where `value` is neither a text, a `Secret` nor a `SecretText`
          */
-        public function replacing(string $name, #[SensitiveParameter] string|Secret|SecretText $value): Request {}
+        public function replacing(string $name, #[SensitiveParameter] string|Secret|SecretText $value): Request
+        {
+        }
 
         /** The same request carrying `token` as its bearer token. */
-        public function bearer(Credential $token): Request {}
+        public function bearer(Credential $token): Request
+        {
+        }
 
         /** The same request asking for a body of the media type `kind`, by its `Accept`. */
-        public function accepting(string $kind): Request {}
+        public function accepting(string $kind): Request
+        {
+        }
 
         /** The same request saying who sends it, by its `User-Agent`. */
-        public function identified(string $agent): Request {}
+        public function identified(string $agent): Request
+        {
+        }
 
         /**
          * The same request, asking only for what changed since `etag` and `last_modified`, each
          * where an earlier answer gave it and a header can carry it back.
          */
-        public function conditional(?string $etag = null, ?string $last_modified = null): Request {}
+        public function conditional(?string $etag = null, ?string $last_modified = null): Request
+        {
+        }
 
         /**
          * The same request with `body`: a text, sent and shown as it is, or a `Secret`, sent as it
@@ -100,20 +120,26 @@ namespace Lunarlight\Http {
          *
          * @throws TypeError where `body` is neither
          */
-        public function body(#[SensitiveParameter] string|Secret $body): Request {}
+        public function body(#[SensitiveParameter] string|Secret $body): Request
+        {
+        }
 
         /**
          * The same request sending `body`, which is JSON, saying so by its `Content-Type` and asking
          * for JSON back by its `Accept`.
          */
-        public function json(#[SensitiveParameter] string $body): Request {}
+        public function json(#[SensitiveParameter] string $body): Request
+        {
+        }
 
         /**
          * The same request reading at most `bytes` of its answer's body.
          *
          * @throws ValueError where `bytes` is below zero
          */
-        public function atMost(int $bytes): Request {}
+        public function atMost(int $bytes): Request
+        {
+        }
 
         /**
          * The same request reading no more than `bytes` of its answer's body, nor more than the
@@ -121,41 +147,57 @@ namespace Lunarlight\Http {
          *
          * @throws ValueError where `bytes` is below zero
          */
-        public function within(int $bytes): Request {}
+        public function within(int $bytes): Request
+        {
+        }
 
         /** The most bytes of its answer's body it reads: its ceiling, or `MOST` where it asked for none. */
-        public function reads(): int {}
+        public function reads(): int
+        {
+        }
 
         /** The same request, said to change nothing when it is sent again. */
-        public function repeatable(): Request {}
+        public function repeatable(): Request
+        {
+        }
 
         /** The same request carrying `key` as its `Idempotency-Key`, and said to be repeatable. */
-        public function idempotent(IdempotencyKey $key): Request {}
+        public function idempotent(IdempotencyKey $key): Request
+        {
+        }
 
         /**
          * Whether it may be sent again where it failed in a way that may pass: a `GET` or a `HEAD`,
          * or one said to be repeatable.
          */
-        public function repeats(): bool {}
+        public function repeats(): bool
+        {
+        }
 
         /**
          * Why no client sends it, as the `HttpError` of `unsendable` every client answers it with,
          * or `null` where one may.
          */
-        public function unsendable(): ?HttpError {}
+        public function unsendable(): ?HttpError
+        {
+        }
 
         /**
          * The request as HTTP writes it, each secret redacted, its body shown by its length, or in
          * full where `with_body` says so and it is not sealed: for a dry run.
          */
-        public function shown(bool $with_body = false): string {}
+        public function shown(bool $with_body = false): string
+        {
+        }
 
         /**
          * What a dump shows of it.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -187,13 +229,18 @@ namespace Lunarlight\Http {
             #[SensitiveParameter]
             string|Secret|null $body = '',
             ?int $most = null,
-        ) {}
+        ) {
+        }
 
         /** Its headers, in the order they arrived. */
-        public function headers(): Headers {}
+        public function headers(): Headers
+        {
+        }
 
         /** Its body, as a `Secret`, or `null` where it was longer than was read. */
-        public function body(): ?Secret {}
+        public function body(): ?Secret
+        {
+        }
 
         /**
          * The same response read within `most` bytes of its body: without its body where that is
@@ -201,67 +248,95 @@ namespace Lunarlight\Http {
          *
          * @throws ValueError where `most` is below zero
          */
-        public function within(int $most): Response {}
+        public function within(int $most): Response
+        {
+        }
 
         /** Whether the status is a success, `2xx`. */
-        public function succeeded(): bool {}
+        public function succeeded(): bool
+        {
+        }
 
         /**
          * The length its body is announced as by its `Content-Length`, as its decimal digits, or
          * `null` where none is: a status with no content, a coded body, or a length that cannot be
          * read.
          */
-        public function announcedLength(): ?string {}
+        public function announcedLength(): ?string
+        {
+        }
 
         /**
          * The cookies it sets, one for each `Set-Cookie` that reads as one.
          *
          * @return list<SetCookie>
          */
-        public function cookies(): array {}
+        public function cookies(): array
+        {
+        }
 
         /** What its body is, as its `Content-Type` read as `reading` says, or `null`. */
-        public function mediaType(MediaReading $reading = MediaReading::Strict): ?MediaType {}
+        public function mediaType(MediaReading $reading = MediaReading::Strict): ?MediaType
+        {
+        }
 
         /** When it was sent, as its `Date` names it, or `null`. */
-        public function date(): ?DateTimeImmutable {}
+        public function date(): ?DateTimeImmutable
+        {
+        }
 
         /** When what was asked for is to stop answering, as its `Sunset` names it, or `null`. */
-        public function sunset(): ?DateTimeImmutable {}
+        public function sunset(): ?DateTimeImmutable
+        {
+        }
 
         /** When what was asked for was or will be deprecated, as its `Deprecation` names it, or `null`. */
-        public function deprecation(): ?DateTimeImmutable {}
+        public function deprecation(): ?DateTimeImmutable
+        {
+        }
 
         /** How long its `Retry-After` asks to wait, in milliseconds, or `null`. */
-        public function retryAfter(): ?int {}
+        public function retryAfter(): ?int
+        {
+        }
 
         /**
          * How long until the service's rate limit lets another request through, in milliseconds,
          * as its rate-limit fields say, or `null`.
          */
-        public function rateLimitReset(): ?int {}
+        public function rateLimitReset(): ?int
+        {
+        }
 
         /** How many more requests the rate limit lets through before it resets, or `null`. */
-        public function rateLimitRemaining(): ?int {}
+        public function rateLimitRemaining(): ?int
+        {
+        }
 
         /**
          * Whether it refuses the request for the service's rate limit: a `429`, or a `403` that asks
          * for a wait or says none is left.
          */
-        public function rateLimited(): bool {}
+        public function rateLimited(): bool
+        {
+        }
 
         /**
          * The kind of refusal it is, by its status and headers alone, or `null` where it succeeded:
          * what a client of a service falls back on where the service's own words name no kind it
          * knows.
          */
-        public function refusal(): ?Refusal {}
+        public function refusal(): ?Refusal
+        {
+        }
 
         /**
          * How long to wait before asking again for a rate limit, in milliseconds: its
          * `Retry-After`, or else until the limit resets, or `null` where it says neither.
          */
-        public function rateLimitWait(): ?int {}
+        public function rateLimitWait(): ?int
+        {
+        }
 
         /**
          * The milliseconds from its `Date` to `at`, where `at` is not before it: a wait by the
@@ -269,7 +344,9 @@ namespace Lunarlight\Http {
          *
          * @throws TypeError where `at` is no date
          */
-        public function until(DateTimeInterface $at): ?int {}
+        public function until(DateTimeInterface $at): ?int
+        {
+        }
 
         /**
          * Each link of its `Link` fields, read strictly, in order.
@@ -277,7 +354,9 @@ namespace Lunarlight\Http {
          * @return list<Link>
          * @throws LinkError where the fields are refused
          */
-        public function links(): array {}
+        public function links(): array
+        {
+        }
 
         /**
          * As `links()`, but each link that cannot be read is passed over.
@@ -285,7 +364,9 @@ namespace Lunarlight\Http {
          * @return list<Link>
          * @throws LinkError of `too_long` or `too_many`
          */
-        public function linksLenient(): array {}
+        public function linksLenient(): array
+        {
+        }
 
         /**
          * Each link of its `Link` fields read as written, its target unchecked.
@@ -293,7 +374,9 @@ namespace Lunarlight\Http {
          * @return list<WrittenLink>
          * @throws LinkError as `links()`
          */
-        public function linksAsWritten(): array {}
+        public function linksAsWritten(): array
+        {
+        }
 
         /**
          * The next page of the listing this response is a page of, as its first `next` link names
@@ -302,7 +385,9 @@ namespace Lunarlight\Http {
          *
          * @throws NextPageError where the links cannot be read or the next page is elsewhere
          */
-        public function nextPage(#[SensitiveParameter] string $page): ?SecretText {}
+        public function nextPage(#[SensitiveParameter] string $page): ?SecretText
+        {
+        }
 
         /**
          * The next page, its links read as written, for a caller that judges a target itself: a
@@ -310,7 +395,9 @@ namespace Lunarlight\Http {
          *
          * @throws LinkError where the fields are longer or hold more links than are read
          */
-        public function nextPageAsWritten(#[SensitiveParameter] string $page): ?NextPage {}
+        public function nextPageAsWritten(#[SensitiveParameter] string $page): ?NextPage
+        {
+        }
 
         /**
          * The body of an answer to a JSON call, as a `Secret`, for the caller's own JSON reader. An
@@ -318,7 +405,9 @@ namespace Lunarlight\Http {
          *
          * @throws CallError of `status`, `too_long` or `not_json`
          */
-        public function jsonBody(MediaReading $reading = MediaReading::Strict): Secret {}
+        public function jsonBody(MediaReading $reading = MediaReading::Strict): Secret
+        {
+        }
 
         /**
          * The part that came back, held to `asked`, the one range the request asked for, or `null`
@@ -326,14 +415,18 @@ namespace Lunarlight\Http {
          *
          * @throws PartError where what came back is not what was asked for
          */
-        public function received(?ByteRange $asked = null): ?ContentRange {}
+        public function received(?ByteRange $asked = null): ?ContentRange
+        {
+        }
 
         /**
          * What a dump shows of it.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** Why the next page a response names, read as written, is not taken. */
@@ -359,20 +452,28 @@ namespace Lunarlight\Http {
         /** The origin a link not taken leads to, where it is elsewhere and at one. */
         public readonly ?string $origin;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The next page's URL, or `null` where the link is not taken. */
-        public function url(): ?SecretText {}
+        public function url(): ?SecretText
+        {
+        }
 
         /** The `next` link as it was written, or `null` where it is taken. */
-        public function link(): ?WrittenLink {}
+        public function link(): ?WrittenLink
+        {
+        }
 
         /**
          * What a dump shows of it: why it is not taken and its origin.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** Why the next page a response names is not followed. */
@@ -400,15 +501,23 @@ namespace Lunarlight\Http {
         /** The origin the next page is at, where it is elsewhere and at one. */
         public readonly ?string $origin;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): NextPageFault {}
+        public function reason(): NextPageFault
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 
     /** Why the answer to a JSON call is not the JSON it should be. */
@@ -445,15 +554,23 @@ namespace Lunarlight\Http {
         /** For `too_long`, the most bytes of the body that were read, or `null`. */
         public readonly ?int $most;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): CallKind {}
+        public function reason(): CallKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 
     /** What came back that is not the part asked for. */
@@ -484,15 +601,23 @@ namespace Lunarlight\Http {
         /** What is wrong. */
         public readonly PartKind $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): PartKind {}
+        public function reason(): PartKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 
     /** The kind of refusal a service's answer is, by its status and headers alone. */
@@ -526,7 +651,9 @@ namespace Lunarlight\Http {
          * Whether a wait may cure it: a rate limit, a service that cannot answer now, or one that
          * failed on its side.
          */
-        public function passes(): bool {}
+        public function passes(): bool
+        {
+        }
     }
 
     /** How far a request got before it went unanswered. */
@@ -548,13 +675,19 @@ namespace Lunarlight\Http {
         case TimedOut = 'timed_out';
 
         /** Whether the request provably never left, so one that must not be made twice may be made again. */
-        public function unsent(): bool {}
+        public function unsent(): bool
+        {
+        }
 
         /** Whether it was refused before it left, which asking again does not answer. */
-        public function refusedBeforeSending(): bool {}
+        public function refusedBeforeSending(): bool
+        {
+        }
 
         /** Whether a connection was made before it failed. */
-        public function connected(): bool {}
+        public function connected(): bool
+        {
+        }
     }
 
     /**
@@ -579,7 +712,9 @@ namespace Lunarlight\Http {
         /** Whether a connection was made before it failed. */
         public readonly bool $connected;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The request to `url` went unanswered as `unanswered` says, for the `reason` the client
@@ -596,18 +731,25 @@ namespace Lunarlight\Http {
             #[SensitiveParameter]
             string $reason,
             int $attempts = 1,
-        ): HttpError {}
+        ): HttpError {
+        }
 
         /** How far the request got, in `snake_case`: the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /**
          * The same failure, after `attempts` in all: for what asks again before it gives up.
          *
          * @throws ValueError where `attempts` is below zero
          */
-        public function after(int $attempts): HttpError {}
+        public function after(int $attempts): HttpError
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 }

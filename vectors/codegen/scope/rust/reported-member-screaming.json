@@ -1,0 +1,157 @@
+{
+  "component": "codegen",
+  "case": "scope/rust/reported-member-screaming",
+  "input": {
+    "language": "rust",
+    "place": "member",
+    "steps": [
+      {
+        "reported": {
+          "text": "a.b",
+          "casing": "screaming_snake",
+          "source": "a.b"
+        }
+      },
+      {
+        "reported": {
+          "text": "a_b",
+          "casing": "screaming_snake",
+          "source": "a_b"
+        }
+      },
+      {
+        "reported": {
+          "text": "A B",
+          "casing": "screaming_snake",
+          "source": "a third spelling"
+        }
+      },
+      {
+        "reported": {
+          "text": "...",
+          "casing": "screaming_snake",
+          "source": "..."
+        }
+      },
+      {
+        "reported": {
+          "text": "2.b",
+          "casing": "screaming_snake",
+          "source": "2.b"
+        }
+      },
+      {
+        "reported": {
+          "text": "type",
+          "casing": "screaming_snake",
+          "source": "type"
+        }
+      },
+      {
+        "reported": {
+          "text": "a.b.c",
+          "casing": "screaming_snake",
+          "source": "a.b.c"
+        }
+      },
+      {
+        "reported": {
+          "text": "a_b",
+          "casing": "screaming_snake",
+          "source": "again"
+        }
+      },
+      {
+        "reported": {
+          "text": "c.d",
+          "casing": "screaming_snake",
+          "source": "c.d"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "A_B",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "A_B",
+            "source": "a_b",
+            "first": "a.b",
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "A_B",
+            "source": "a third spelling",
+            "first": "a.b",
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "empty",
+            "name": null,
+            "source": "...",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "2_B",
+            "source": "2.b",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "TYPE",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "A_B_C",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "A_B",
+            "source": "again",
+            "first": "a.b",
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "C_D",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "component": "codegen",
+  "case": "scope/php/case-function",
+  "input": {
+    "language": "php",
+    "place": "function",
+    "steps": [
+      {
+        "reported": {
+          "text": "get name",
+          "casing": "camel",
+          "source": "get name"
+        }
+      },
+      {
+        "reported": {
+          "text": "getname",
+          "casing": "camel",
+          "source": "getname"
+        }
+      },
+      {
+        "numbered": {
+          "name": "GETNAME",
+          "casing": "camel",
+          "source": "GETNAME"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "getName",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "getname",
+            "source": "getname",
+            "first": "get name",
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "GETNAME2",
+            "wanted": "GETNAME",
+            "first": "get name"
+          }
+        }
+      ]
+    }
+  }
+}

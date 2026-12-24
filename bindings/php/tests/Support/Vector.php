@@ -17,7 +17,8 @@ final readonly class Vector
     private function __construct(
         public Input $input,
         public mixed $expect,
-    ) {}
+    ) {
+    }
 
     /**
      * The kind of the vector of `component` at `path`, where the component's kinds are told by

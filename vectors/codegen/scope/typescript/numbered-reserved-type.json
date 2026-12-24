@@ -1,0 +1,44 @@
+{
+  "component": "codegen",
+  "case": "scope/typescript/numbered-reserved-type",
+  "input": {
+    "language": "typescript",
+    "place": "type",
+    "steps": [
+      {
+        "numbered": {
+          "name": "string",
+          "casing": "pascal",
+          "source": "the first"
+        }
+      },
+      {
+        "numbered": {
+          "name": "string",
+          "casing": "pascal",
+          "source": "the second"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "string_",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "string2",
+            "wanted": "string_",
+            "first": "the first"
+          }
+        }
+      ]
+    }
+  }
+}

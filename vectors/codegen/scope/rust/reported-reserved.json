@@ -1,0 +1,47 @@
+{
+  "component": "codegen",
+  "case": "scope/rust/reported-reserved",
+  "input": {
+    "language": "rust",
+    "place": "member",
+    "steps": [
+      {
+        "reported": {
+          "text": "type",
+          "casing": "snake",
+          "source": "the first"
+        }
+      },
+      {
+        "reported": {
+          "text": "typex",
+          "casing": "snake",
+          "source": "the second"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "unnamed": {
+            "kind": "reserved",
+            "name": "type",
+            "source": "the first",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "typex",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

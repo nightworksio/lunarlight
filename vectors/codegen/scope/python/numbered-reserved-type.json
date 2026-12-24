@@ -1,0 +1,44 @@
+{
+  "component": "codegen",
+  "case": "scope/python/numbered-reserved-type",
+  "input": {
+    "language": "python",
+    "place": "type",
+    "steps": [
+      {
+        "numbered": {
+          "name": "None",
+          "casing": "pascal",
+          "source": "the first"
+        }
+      },
+      {
+        "numbered": {
+          "name": "None",
+          "casing": "pascal",
+          "source": "the second"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "None_",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "None2",
+            "wanted": "None_",
+            "first": "the first"
+          }
+        }
+      ]
+    }
+  }
+}

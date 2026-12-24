@@ -1,0 +1,248 @@
+{
+  "component": "codegen",
+  "case": "scope/typescript/beyond-ascii",
+  "input": {
+    "language": "typescript",
+    "place": "member",
+    "steps": [
+      {
+        "reported": {
+          "text": "caf\u00e9",
+          "casing": "camel",
+          "source": "NFC"
+        }
+      },
+      {
+        "reported": {
+          "text": "cafe\u0301",
+          "casing": "camel",
+          "source": "NFD"
+        }
+      },
+      {
+        "numbered": {
+          "name": "caf\u00e9",
+          "casing": "camel",
+          "source": "NFC"
+        }
+      },
+      {
+        "numbered": {
+          "name": "cafe\u0301",
+          "casing": "camel",
+          "source": "NFD"
+        }
+      },
+      {
+        "reported": {
+          "text": "\u0430",
+          "casing": "camel",
+          "source": "Cyrillic a"
+        }
+      },
+      {
+        "reported": {
+          "text": "\uff21",
+          "casing": "camel",
+          "source": "fullwidth A"
+        }
+      },
+      {
+        "reported": {
+          "text": "\ufb01le",
+          "casing": "camel",
+          "source": "fi ligature"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\u200db",
+          "casing": "camel",
+          "source": "zero width joiner"
+        }
+      },
+      {
+        "reported": {
+          "text": "\u212a",
+          "casing": "camel",
+          "source": "Kelvin sign"
+        }
+      },
+      {
+        "reported": {
+          "text": "\u00aa",
+          "casing": "camel",
+          "source": "ordinal a"
+        }
+      },
+      {
+        "reported": {
+          "text": "\u4e2d\u6587",
+          "casing": "camel",
+          "source": "Han"
+        }
+      },
+      {
+        "reported": {
+          "text": "\ud835\udc00",
+          "casing": "camel",
+          "source": "mathematical bold A"
+        }
+      },
+      {
+        "numbered": {
+          "name": "\u03c0",
+          "casing": "camel",
+          "source": "pi"
+        }
+      },
+      {
+        "reported": {
+          "text": "a",
+          "casing": "camel",
+          "source": "Latin a"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "caf\u00e9",
+            "source": "NFC",
+            "first": null,
+            "most": null,
+            "held": "\u00e9"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "cafe\u0301",
+            "source": "NFD",
+            "first": null,
+            "most": null,
+            "held": "\u0301"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "caf\u00e9",
+            "source": "NFC",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "cafe\u0301",
+            "source": "NFD",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "\u0430",
+            "source": "Cyrillic a",
+            "first": null,
+            "most": null,
+            "held": "\u0430"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "\uff21",
+            "source": "fullwidth A",
+            "first": null,
+            "most": null,
+            "held": "\uff21"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "\ufb01le",
+            "source": "fi ligature",
+            "first": null,
+            "most": null,
+            "held": "\ufb01"
+          }
+        },
+        {
+          "named": {
+            "name": "aB",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "\u212a",
+            "source": "Kelvin sign",
+            "first": null,
+            "most": null,
+            "held": "\u212a"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "\u00aa",
+            "source": "ordinal a",
+            "first": null,
+            "most": null,
+            "held": "\u00aa"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "\u4e2d\u6587",
+            "source": "Han",
+            "first": null,
+            "most": null,
+            "held": "\u4e2d"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "\ud835\udc00",
+            "source": "mathematical bold A",
+            "first": null,
+            "most": null,
+            "held": "\ud835\udc00"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "\u03c0",
+            "source": "pi",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "a",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

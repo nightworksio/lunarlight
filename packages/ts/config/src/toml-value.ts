@@ -273,7 +273,8 @@ const SHORT: Readonly<Record<string, string>> = {
 export function quoted(text: string): string {
     const escaped = text.replace(
         /["\\\0-\u001F\u007F]/gu,
-        (character) => SHORT[character] ?? String.raw`\u00${upperHex(character.charCodeAt(0), 2)}`,
+        (character) =>
+            SHORT[character] ?? String.raw`\u00${upperHex(Number(character.codePointAt(0)), 2)}`,
     );
     return `"${escaped}"`;
 }

@@ -48,6 +48,7 @@ use super::width::Width;
 use crate::casing::Casing;
 use crate::language::Language;
 use crate::reserved::Place;
+use crate::scope::Scope;
 
 /// The built-in names a Python dataclass the generator writes refers to,
 /// which a field of the same name would hide from the fields after it.
@@ -529,7 +530,7 @@ impl<'m> Planner<'m> {
                 Body::Struct(self.fields(fields, name, members))
             }
             Shape::Tagged(tagged) => {
-                let mut called = Members::new(self.language, &[]);
+                let mut called = Members::new(self.language, Place::Type, &[]);
                 let mut variants = Vec::with_capacity(tagged.variants.len());
                 for variant in &tagged.variants {
                     let taken =
@@ -538,7 +539,7 @@ impl<'m> Planner<'m> {
                     // is named alike in every language, Rust's enum holding
                     // the tag all the same.
                     let mut members = self.members();
-                    let member = members.take(&tagged.tag, "tag", Place::Member).name;
+                    let member = members.take(&tagged.tag, "tag").name;
                     let fields = self.fields(&variant.fields, &taken.name, members);
                     self.set(
                         &taken,
@@ -551,7 +552,7 @@ impl<'m> Planner<'m> {
                         },
                     );
                     let value = &variant.value;
-                    let called = called.take_cased(value, "variant", Casing::Pascal, Place::Type);
+                    let called = called.take_cased(value, "variant", Casing::Pascal);
                     variants.push(Choice {
                         value: value.clone(),
                         name: called.name,
@@ -602,12 +603,12 @@ impl<'m> Planner<'m> {
     /// The names of one struct's members, in Python kept clear of the
     /// built-in types the generator refers to.
     fn members(&self) -> Members {
-        let reserved: &'static [&'static str] = if self.language == Language::Python {
+        let reserved: &[&str] = if self.language == Language::Python {
             &PYTHON_BUILT_INS
         } else {
             &[]
         };
-        Members::new(self.language, reserved)
+        Members::fields(self.language, reserved)
     }
 
     /// The fields of `fields`, named among `members`, the types in place in
@@ -615,7 +616,7 @@ impl<'m> Planner<'m> {
     fn fields(&mut self, fields: &'m Struct, base: &str, mut members: Members) -> Fields {
         let mut written = Vec::with_capacity(fields.fields.len());
         for field in &fields.fields {
-            let taken = members.take(&field.name, "field", Place::Member);
+            let taken = members.take(&field.name, "field");
             let name = self.member(base, &field.name, taken);
             let ty = self.planned(&field.ty, &format!("{base} {}", field.name));
             written.push(Member {
@@ -630,7 +631,7 @@ impl<'m> Planner<'m> {
             Rest::Closed => Remaining::Closed,
             Rest::Open => Remaining::Open,
             Rest::Typed(ty) => Remaining::Typed {
-                name: members.take("rest", "rest", Place::Member).name,
+                name: members.take("rest", "rest").name,
                 ty: self.planned(ty, &format!("{base} value")),
             },
         };
@@ -649,13 +650,13 @@ impl<'m> Planner<'m> {
         } else {
             Place::Type
         };
-        let mut names = Members::new(self.language, &[]);
+        let mut names = Members::new(self.language, place, &[]);
         let mut words: Vec<Word> = Vec::with_capacity(values.len());
         for value in values {
             if words.iter().any(|word| word.value == value) {
                 continue;
             }
-            let mut taken = names.take_cased(&value, "value", Casing::Pascal, place);
+            let mut taken = names.take_cased(&value, "value", Casing::Pascal);
             taken.wanted = taken.wanted.filter(|_| written);
             let name = self.member(within, &value, taken);
             words.push(Word { value, name });
@@ -828,74 +829,56 @@ pub(super) struct Name {
 }
 
 /// The names of the members of one struct, or the variants of one enum, as
-/// they are taken.
+/// they are taken: a [`Scope`] of them, which numbers one that is taken.
 pub(super) struct Members {
-    language: Language,
-    /// The names none of them may be, which each is kept clear of by a `_`.
-    reserved: &'static [&'static str],
-    /// Each name taken, and the text that took it.
-    taken: Vec<(String, String)>,
+    scope: Scope,
 }
 
 impl Members {
-    /// Members of `language`, none of which may be one of `reserved`.
-    pub(super) const fn new(language: Language, reserved: &'static [&'static str]) -> Self {
+    /// Members of `place` in `language`, none of which may be one of
+    /// `reserved`.
+    pub(super) fn new(language: Language, place: Place, reserved: &[&str]) -> Self {
         Self {
-            language,
-            reserved,
-            taken: Vec::new(),
+            scope: Scope::new(language, place).keeping(reserved),
         }
+    }
+
+    /// The fields of a struct in `language`, none of which may be one of
+    /// `reserved`: members, and in PHP the parameters of a constructor
+    /// that promotes them.
+    pub(super) fn fields(language: Language, reserved: &[&str]) -> Self {
+        let place = match language {
+            Language::Php => Place::Variable,
+            Language::Rust | Language::TypeScript | Language::Python => Place::Member,
+        };
+        Self::new(language, place, reserved)
     }
 
     /// The name of a field `text` names, in the casing the language names
     /// a field in: the JSON's own in TypeScript, which any text can be.
-    pub(super) fn take(&mut self, text: &str, fallback: &str, place: Place) -> Name {
-        match self.language {
+    pub(super) fn take(&mut self, text: &str, fallback: &str) -> Name {
+        match self.scope.language() {
             Language::TypeScript => Name {
                 name: text.to_owned(),
                 wanted: None,
             },
-            Language::Rust | Language::Python => {
-                self.take_cased(text, fallback, Casing::Snake, place)
-            }
-            Language::Php => self.take_cased(text, fallback, Casing::Camel, Place::Variable),
+            Language::Rust | Language::Python => self.take_cased(text, fallback, Casing::Snake),
+            Language::Php => self.take_cased(text, fallback, Casing::Camel),
         }
     }
 
-    /// The name `text` gives in `casing` in `place`, or `fallback`, a word,
-    /// gives where it holds no word, free among those taken: as it is, or
-    /// with the first number from 2 that frees it.
-    pub(super) fn take_cased(
-        &mut self,
-        text: &str,
-        fallback: &str,
-        casing: Casing,
-        place: Place,
-    ) -> Name {
-        let named = |text: &str| {
-            let name = self.language.spelled(&casing.of(text), place);
-            if self.reserved.contains(&name.as_str()) {
-                format!("{name}_")
-            } else {
-                name
-            }
-        };
-        let has = |name: &str| self.taken.iter().find(|(taken, _)| taken == name);
-        let base = if casing.of(text).is_empty() {
-            fallback
-        } else {
-            text
-        };
-        let first = named(base);
-        let wanted = has(&first).cloned();
-        // Each number makes a name of its own, so of one more than are taken
-        // one is free.
-        let name = std::iter::once(first.clone())
-            .chain((2_usize..).map(|number| named(&format!("{base} {number}"))))
-            .take(self.taken.len().saturating_add(1))
-            .find(|name| has(name).is_none())
-            .unwrap_or(first);
-        self.taken.push((name.clone(), text.to_owned()));
-        Name { name, wanted }
+    /// The name `text` gives in `casing`, or `fallback`, a word, gives
+    /// where it holds no word, free among those taken: as it is, or with
+    /// the first number from 2 that frees it.
+    pub(super) fn take_cased(&mut self, text: &str, fallback: &str, casing: Casing) -> Name {
+        let mut cased = casing.of(text);
+        if cased.is_empty() {
+            cased = casing.of(fallback);
+        }
+        let named = self.scope.take(&cased, casing, text);
+        Name {
+            name: named.name,
+            wanted: named.wanted,
+        }
     }
 }

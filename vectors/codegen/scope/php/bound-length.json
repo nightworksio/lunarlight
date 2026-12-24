@@ -1,0 +1,127 @@
+{
+  "component": "codegen",
+  "case": "scope/php/bound-length",
+  "input": {
+    "language": "php",
+    "place": "variable",
+    "length": 4,
+    "steps": [
+      {
+        "reported": {
+          "text": "abc",
+          "casing": "camel",
+          "source": "under"
+        }
+      },
+      {
+        "reported": {
+          "text": "abcd",
+          "casing": "camel",
+          "source": "at"
+        }
+      },
+      {
+        "reported": {
+          "text": "abcde",
+          "casing": "camel",
+          "source": "over"
+        }
+      },
+      {
+        "numbered": {
+          "name": "wxyz",
+          "casing": "camel",
+          "source": "at"
+        }
+      },
+      {
+        "numbered": {
+          "name": "vwxyz",
+          "casing": "camel",
+          "source": "over"
+        }
+      },
+      {
+        "numbered": {
+          "name": "wxyz",
+          "casing": "camel",
+          "source": "the number is over"
+        }
+      },
+      {
+        "reported": {
+          "text": "9bcde",
+          "casing": "camel",
+          "source": "malformed before long"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "abc",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "abcd",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "long",
+            "name": "abcde",
+            "source": "over",
+            "first": null,
+            "most": 4,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "wxyz",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "long",
+            "name": "vwxyz",
+            "source": "over",
+            "first": null,
+            "most": 4,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "long",
+            "name": "wxyz2",
+            "source": "the number is over",
+            "first": null,
+            "most": 4,
+            "held": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "9bcde",
+            "source": "malformed before long",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        }
+      ]
+    }
+  }
+}

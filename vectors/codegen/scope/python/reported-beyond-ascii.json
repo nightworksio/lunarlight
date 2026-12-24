@@ -1,0 +1,228 @@
+{
+  "component": "codegen",
+  "case": "scope/python/reported-beyond-ascii",
+  "input": {
+    "language": "python",
+    "place": "member",
+    "steps": [
+      {
+        "reported": {
+          "text": "caf\u00e9",
+          "casing": "snake",
+          "source": "caf\u00e9"
+        }
+      },
+      {
+        "reported": {
+          "text": "\u0438\u043c\u044f",
+          "casing": "snake",
+          "source": "Cyrillic alone"
+        }
+      },
+      {
+        "reported": {
+          "text": "\u540d\u524d",
+          "casing": "snake",
+          "source": "CJK"
+        }
+      },
+      {
+        "reported": {
+          "text": "cafe\u0301",
+          "casing": "snake",
+          "source": "a decomposed letter"
+        }
+      },
+      {
+        "reported": {
+          "text": "a \u0661",
+          "casing": "snake",
+          "source": "an Arabic-Indic digit"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\ud835\udc00",
+          "casing": "snake",
+          "source": "a letter beyond the first plane"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\u2026\u0431\u00e9",
+          "casing": "snake",
+          "source": "the first of two"
+        }
+      },
+      {
+        "reported": {
+          "text": "\u00e9",
+          "casing": "snake",
+          "source": "one alone"
+        }
+      },
+      {
+        "numbered": {
+          "name": "caf\u00e9",
+          "casing": "snake",
+          "source": "numbered"
+        }
+      },
+      {
+        "reported": {
+          "text": "It\u2019s done\u2026",
+          "casing": "snake",
+          "source": "It\u2019s done\u2026"
+        }
+      },
+      {
+        "reported": {
+          "text": "a \u2013 b",
+          "casing": "snake",
+          "source": "a \u2013 b"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\u00a0b",
+          "casing": "snake",
+          "source": "a no-break space"
+        }
+      },
+      {
+        "reported": {
+          "text": "caf",
+          "casing": "snake",
+          "source": "caf"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "caf\u00e9",
+            "source": "caf\u00e9",
+            "first": null,
+            "most": null,
+            "held": "\u00e9"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "\u0438\u043c\u044f",
+            "source": "Cyrillic alone",
+            "first": null,
+            "most": null,
+            "held": "\u0438"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "\u540d\u524d",
+            "source": "CJK",
+            "first": null,
+            "most": null,
+            "held": "\u540d"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "cafe\u0301",
+            "source": "a decomposed letter",
+            "first": null,
+            "most": null,
+            "held": "\u0301"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a \u0661",
+            "source": "an Arabic-Indic digit",
+            "first": null,
+            "most": null,
+            "held": "\u0661"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a\ud835\udc00",
+            "source": "a letter beyond the first plane",
+            "first": null,
+            "most": null,
+            "held": "\ud835\udc00"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a\u2026\u0431\u00e9",
+            "source": "the first of two",
+            "first": null,
+            "most": null,
+            "held": "\u0431"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "\u00e9",
+            "source": "one alone",
+            "first": null,
+            "most": null,
+            "held": "\u00e9"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "caf\u00e9",
+            "source": "numbered",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "it_s_done",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "a_b",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "taken",
+            "name": "a_b",
+            "source": "a no-break space",
+            "first": "a \u2013 b",
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "caf",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

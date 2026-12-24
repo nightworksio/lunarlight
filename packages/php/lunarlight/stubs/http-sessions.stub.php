@@ -36,23 +36,33 @@ namespace Lunarlight\Http {
     /** What a flow asks for after an answer. Only the extension makes one, by `send()` or `done()`. */
     final class Step
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Send `request`, and hand its answer to the flow. */
-        public static function send(Request $request): Step {}
+        public static function send(Request $request): Step
+        {
+        }
 
         /** The flow is done, and `found` is what it found. */
-        public static function done(#[SensitiveParameter] mixed $found = null): Step {}
+        public static function done(#[SensitiveParameter] mixed $found = null): Step
+        {
+        }
 
         /** Whether it asks for nothing more. */
-        public function isDone(): bool {}
+        public function isDone(): bool
+        {
+        }
 
         /**
          * What a dump shows of it: whether it is done, and nothing it carries.
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -69,7 +79,9 @@ namespace Lunarlight\Http {
         /** The status of the answer that hands a session over, unless it is told otherwise. */
         public const int HANDED = 409;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * A session opened by sending `sign_in`, whose answer sets it, over `jar`, which keeps its
@@ -84,7 +96,8 @@ namespace Lunarlight\Http {
             Request $sign_in,
             ?string $carried_in = null,
             ?int $refused_with = null,
-        ): Session {}
+        ): Session {
+        }
 
         /**
          * A session handed over in the header `header` of the answer that refuses a request, by the
@@ -93,13 +106,19 @@ namespace Lunarlight\Http {
          *
          * @throws ValueError as `signingIn()`
          */
-        public static function handed(Jar $jar, string $header, ?int $refused_with = null): Session {}
+        public static function handed(Jar $jar, string $header, ?int $refused_with = null): Session
+        {
+        }
 
         /** Whether it is open: signed in to or handed over, and not ended since. */
-        public function isOpen(): bool {}
+        public function isOpen(): bool
+        {
+        }
 
         /** Ends it here: its token and the cookies its sign-in set are let go of. */
-        public function forget(): void {}
+        public function forget(): void
+        {
+        }
 
         /**
          * What `flow` finds, sent through the session: each request carries the session, opened
@@ -113,7 +132,9 @@ namespace Lunarlight\Http {
          * @throws HttpError of `unsendable` where a request is one no client sends, which is not sent
          * @throws SessionError where the session is not opened
          */
-        public function run(Flow $flow, callable $send): mixed {}
+        public function run(Flow $flow, callable $send): mixed
+        {
+        }
 
         /**
          * What a dump shows of it: how it is opened and carried, the status that ends it and
@@ -121,7 +142,9 @@ namespace Lunarlight\Http {
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** Why a session is not opened. */
@@ -143,14 +166,22 @@ namespace Lunarlight\Http {
         /** The status of the answer that opened no session. */
         public readonly int $status;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): SessionKind {}
+        public function reason(): SessionKind
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
-        public function explain(Problem\Code $code): Problem\Problem {}
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
     }
 }

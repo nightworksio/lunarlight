@@ -23,6 +23,11 @@ They are written once here, for `Language::Rust`,
 - `Language::reserved`, `Language::unreserved` and
   `Language::identifier`: the words a name cannot be in each
   `Place`, each list cited, and a name kept clear of them.
+- `Scope`: the names of one scope, each of its own. A name that is
+  taken is numbered as the generator numbers one, or a text is cased
+  and reported as a typed `Unnamed`: a text that gives no name, two
+  sources that give one, a word the language keeps, a letter beyond
+  ASCII that a name would leave out.
 - `Language::literal`: a string literal that reads back as exactly its
   text, in a `Style` where the language leaves a choice.
 - `Writer`: lines indented by an `Indent`, with doc comments and
@@ -44,8 +49,8 @@ The answers are in `vectors/codegen/`, for every implementation that
 reads them, and the TypeScript package gives the same.
 
 With the `problem` feature, which is off by default, a `Collided`, an
-`Unread` and an `Unkept` each explain themselves as a
-`lunarlight_problem::Problem`.
+`Unread`, an `Unkept` and an `Unnamed` each explain themselves as
+a `lunarlight_problem::Problem`.
 
 ```rust
 use lunarlight_codegen::{Casing, Language, Place, Style, Writer};

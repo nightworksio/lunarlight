@@ -572,52 +572,39 @@ Every **(owner)** item below is decided; take it as written here.
       `lunarlight-architect`, S) `justfile:19`, `justfile:216`. A change that
       breaks rule 4 passes `just ci` and fails only in CI. Change: `ci` runs
       `vectors-touched` against `origin/main`.
-- [ ] **Q10.4 SonarCloud holds 1097 open issues on `main`.** (agent: a
-      fixer per language, L; **(owner)** for the quality profile)
-      `.github/scripts/sonar-open.sh` fails a pull request on any open
-      issue, and `main` on a new issue or a rule past the baseline. 650
-      are PHP formatting: S1808 (234) asks for a layout `@PER-CS` in
-      `bindings/php/tests/format.php` forbids, such as an empty body's
-      `{}` on the line of its signature, and S103 (416) is a line over
-      120 characters, which php-cs-fixer does not check. The rest are
-      smells in TS (395 of them), Rust, shell and Python, and the RFC test
-      keys in `crates/lunarlight-crypto/fixtures/` and the wasm binding's webhook
-      tests, which the secret rules take for real ones. Change: S1808 is
-      deactivated in the SonarCloud PHP profile, since the layout is
-      php-cs-fixer's; a PHP line stays within 120 characters, which the
-      PHP guard checks; a fixture that holds a published key is left out
-      of the analysis by its file, as `.sonarcloud.properties` leaves out
-      the others; every other issue is fixed in the code, and where a rule
-      is wrong for code that is deliberate, the owner deactivates that
-      rule in the profile, from a list with the reason for each. No
-      `NOSONAR`, for the reason there is no `#[allow]` in `src/`. The owner approved
-      (2026-12-13) these rules the code is right to break. A profile cannot
-      be given to one project on the organization's plan, and a default
-      would change every project of the organization, so the `sonar`
-      check passes over them by the list in `.github/sonar-baseline.json`,
-      which names each as approved, with the files it is approved in, and
-      holds the rule anywhere else:
-      - php:S1808: the layout is `@PER-CS`'s, `for (;;)` among it.
-      - php:S101: a class is named as its standard spells it (`Base64`,
-        `Ed25519`, `Mt940`, `Utf8`, `Mf1`, `U64`), several of them public
-        and named so in Rust and TS too.
-      - typescript:S2301: a flag that is the PHP twin's (`json(indented)`
-        in `doctor`) or that each caller works out from precedence
-        (`within(parenthesised)` in `messageformat/src/forms.ts`, and
-        `fold(folding, broken)` in `yaml/src/styles.ts`, whose callers
-        each learn it from the white space they skipped).
-      - typescript:S1940: `!(a <= b)` in `webhook/src/id-token.ts`, so a
-        claim that is not a number is refused.
-      - typescript:S7758: UTF-16 units read as such where that is the
-        point: a lead surrogate (`cassette/src/matching.ts`), UTF-16
-        reordered into UTF-8 order (`redact/src/comparison.ts`), a lone
-        surrogate counted as two bytes (`statement/src/own/text.ts`).
+- [ ] **Q10.4 SonarCloud holds no open issue.** (agent: a fixer per
+      language, L; **(owner)** to mark what the code is right to raise)
+      `.github/scripts/sonar-open.sh` fails a pull request and `main` on
+      any open issue, and where the quality gate is not OK. The
+      repository holds no list of exceptions and no `NOSONAR`, for the
+      reason there is no `#[allow]` in `src/`.
+      An issue is fixed in the code. PHP follows php:S1808: the
+      formatter (`bindings/php/tests/format.php`) writes an empty body's
+      brace on a line of its own, and a PHP line stays within 120
+      characters, which the PHP guard checks. A fixture that holds a
+      published key is left out of the analysis by its file, as
+      `.sonarcloud.properties` leaves out the others.
+      Where the code is right to raise an issue, the owner marks it
+      Accepted in SonarCloud, which holds the reason and resolves it.
+      These wait for that mark:
+      - php:S101: `Pkcs12` and `X509Error` are named as their standards
+        spell them, as in Rust and TS.
+      - typescript:S1313: IANA's blocks in `ip/src/address.ts` are ip's
+        subject, and `1.3.101.112` in `crypto/src/x509.ts` is Ed25519's
+        OID, no address.
+      - typescript:S2301: `within(parenthesised)` in
+        `messageformat/src/forms.ts`, which each caller works out from
+        precedence, and `fold(folding, broken)` in `yaml/src/styles.ts`,
+        whose callers each learn it from the white space they skipped.
       - typescript:S6564: `Day` in `statement/src/own/date.ts` names the
         `YYYY-MM-DD` form at each of its uses.
-      - typescript:S5332: NodeInfo's schema relation, the sitemap image
-        extension's namespace and a system identifier HTML puts in quirks
-        mode are identifiers written with `http:`, compared and never
-        fetched.
+      - typescript:S7758: UTF-16 units read as such where that is the
+        point: the order of UTF-8 worked out from units
+        (`bytes/src/text.ts`), a `\u` escape for each unit
+        (`ci/src/json.ts`, `json/src/style.ts`), Qt's units and bytes
+        (`config/src/qt.ts`), a pair written from its two units
+        (`lines/src/decode.ts`), and a text read as bytes
+        (`redact/src/layers.ts`).
       - typescript:S7739, `then` on `SecretText` in `secret/src/text.ts`,
         is not on this list: it is the name the Rust and PHP twins use,
         and it makes a `SecretText` look like a promise, so
@@ -939,9 +926,8 @@ the items they decide.
       exact flag sets of cargo-mutants and Infection asked of each tool in
       the `scripts` job.
 - [x] **Q14.8 Sonar blocks what is new.** (agent: `lunarlight-architect`,
-      S) Change: `sonar-open.sh` fails on an issue opened since the green
-      base and on a rule whose count rises past `.github/sonar-baseline.json`,
-      and reports the rules waiting on the owner (Q10.4) without failing.
+      S) Change: `sonar-open.sh` fails on any open issue and on a quality
+      gate that is not OK, on a pull request and on `main` (Q10.4).
 - [x] **Q14.9 CodeQL gates shipped code.** (agent: `lunarlight-architect`,
       S) The owner's choice: a `codeql-config.yml` leaves test code and
       fixtures out, said once with its reason, and an open alert in shipped

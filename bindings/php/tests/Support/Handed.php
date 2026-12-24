@@ -14,7 +14,9 @@ use RuntimeException;
  */
 final class Handed implements Engine
 {
-    public function __construct(private string $bytes) {}
+    public function __construct(private string $bytes)
+    {
+    }
 
     public function generate(): string
     {

@@ -27,37 +27,53 @@ namespace Lunarlight\Crypto {
      */
     final class Bundling
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * A bundle under `password`, filed under no name, its keys derived with {@see Pkcs12::ITERATIONS}.
          *
          * @throws ValueError where the password is not UTF-8
          */
-        public static function of(#[SensitiveParameter] Secret $password): self {}
+        public static function of(#[SensitiveParameter] Secret $password): self
+        {
+        }
 
         /** The same bundling, the certificate and its key filed under `name`. */
-        public function named(string $name): self {}
+        public function named(string $name): self
+        {
+        }
 
         /**
          * The same bundling, each of its keys derived with `iterations`.
          *
          * @throws ValueError where it is below zero or past 32 bits
          */
-        public function iterated(int $iterations): self {}
+        public function iterated(int $iterations): self
+        {
+        }
 
         /**
          * The same bundling, written even where its iterations are fewer than the floor: for a test,
          * and for a reader that takes fewer and cannot be changed.
          */
-        public function belowFloor(): self {}
+        public function belowFloor(): self
+        {
+        }
 
-        public function name(): ?string {}
+        public function name(): ?string
+        {
+        }
 
-        public function iterations(): int {}
+        public function iterations(): int
+        {
+        }
 
         /** Whether a bundle is refused below the floor. */
-        public function floored(): bool {}
+        public function floored(): bool
+        {
+        }
 
         /**
          * What a dump shows of it: the password's redaction, its name, its iterations and whether it
@@ -65,7 +81,9 @@ namespace Lunarlight\Crypto {
          *
          * @return array{password: string, name: ?string, iterations: int, floored: bool}
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** A certificate and its private key written in a PKCS#12 bundle (RFC 7292). */
@@ -83,7 +101,9 @@ namespace Lunarlight\Crypto {
         /** The bytes of each salt and each IV a bundle is written with. */
         public const int SALT_LENGTH = 16;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * `certificate` and `key` in a bundle written as `bundling` says, its salts and IVs drawn from
@@ -101,7 +121,8 @@ namespace Lunarlight\Crypto {
             #[SensitiveParameter]
             Bundling $bundling,
             ?Randomizer $random = null,
-        ): Secret {}
+        ): Secret {
+        }
     }
 
     /** Why a bundle is not written. */
@@ -129,11 +150,17 @@ namespace Lunarlight\Crypto {
         /** Why the bundle is not written. */
         public readonly BundleReason $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
-        public function reason(): BundleReason {}
+        public function reason(): BundleReason
+        {
+        }
 
         /** Why, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
     }
 }

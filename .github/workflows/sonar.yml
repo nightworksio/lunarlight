@@ -1,13 +1,11 @@
-# SonarCloud's quality gate and its issues block what is new. Each run
-# answers for the gate of its analysis, which fails it where it is not OK.
-# A pull request answers for the issues on it; a push to main answers for
-# the issues opened since the last green run on main, and for a rule whose
-# count rises past .github/sonar-baseline.json, which is what notices a
-# rule that changed. A rule's issues in the files the owner approved it in
-# are reported and block nothing (sonar-open.sh). SonarCloud analyses the
-# repository itself (automatic analysis, .sonarcloud.properties), so this
-# workflow holds no Sonar token and uploads nothing: it reads the public
-# answer, and asks GitHub for this workflow's runs.
+# No open SonarCloud issue, on a pull request and on main alike. Each run
+# answers for the analysis of its commit: any open issue fails it, and so
+# does SonarCloud's quality gate where it is not OK (sonar-open.sh). The
+# repository holds no list of exceptions: an issue the code is right to
+# raise is marked Accepted in SonarCloud by the owner, and is open no more.
+# SonarCloud analyses the repository itself (automatic analysis,
+# .sonarcloud.properties), so this workflow holds no token and uploads
+# nothing: it reads the public answer.
 name: sonar
 
 on:
@@ -27,8 +25,6 @@ jobs:
     timeout-minutes: 40
     permissions:
       contents: read
-      # The last green run of this workflow on main.
-      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,6 +33,4 @@ jobs:
           PROJECT: nightworksio_lunarlight
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
-          BASE: ${{ github.event.before }}
-          GH_TOKEN: ${{ github.token }}
         run: .github/scripts/sonar-open.sh

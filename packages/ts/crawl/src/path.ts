@@ -68,16 +68,16 @@ export function encoded(text: string, path: boolean, most: number): string {
     // first `3 * most` bytes and reads none past the first `3 * (most + 1)`: the bytes after them
     // are never made characters.
     const bytes = Array.from(utf8(text).subarray(0, 3 * (most + 1)), (byte) =>
-        String.fromCharCode(byte),
+        String.fromCodePoint(byte),
     ).join('');
     let written = '';
     let at = 0;
     while (written.length <= most && at < bytes.length) {
-        const byte = bytes.charCodeAt(at);
+        const byte = Number(bytes.codePointAt(at));
         const next = at + 1;
         const value = byte === 0x25 ? hexAt(bytes, next) : undefined;
         if (value !== undefined) {
-            written += unreserved(value) ? String.fromCharCode(value) : percent(value);
+            written += unreserved(value) ? String.fromCodePoint(value) : percent(value);
             at += 3;
             continue;
         }
@@ -89,7 +89,7 @@ export function encoded(text: string, path: boolean, most: number): string {
         } else {
             special = byte >= 0x80;
         }
-        written += special ? percent(byte) : String.fromCharCode(byte);
+        written += special ? percent(byte) : String.fromCodePoint(byte);
         at = next;
     }
     return written;

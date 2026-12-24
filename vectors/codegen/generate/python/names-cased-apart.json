@@ -1,0 +1,35 @@
+{
+  "component": "codegen",
+  "case": "generate/python/names-cased-apart",
+  "input": {
+    "language": "python",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Owner\": {\"type\": \"object\", \"properties\": {\"userId\": {\"type\": \"string\"}, \"userid\": {\"type\": \"string\"}}}, \"Mode\": {\"enum\": [\"userId\", \"userid\"]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "__init__.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom ._unset import _UNSET as _UNSET\nfrom ._unset import _Unset as _Unset\nfrom .mode import Mode as Mode\nfrom .owner import Owner as Owner\n"
+        },
+        {
+          "path": "_unset.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nimport enum as _enum\nimport typing as _typing\n\n\nclass _Unset(_enum.Enum):\n    \"\"\"The value of a field that is left out, which no JSON value is.\"\"\"\n\n    UNSET = _enum.auto()\n\n\n_UNSET: _typing.Final = _Unset.UNSET\n\"\"\"A field that is left out.\"\"\"\n"
+        },
+        {
+          "path": "mode.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\ntype Mode = _typing.Literal[\"userId\", \"userid\"]\n"
+        },
+        {
+          "path": "owner.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\n\nfrom ._unset import _UNSET, _Unset\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass Owner:\n    user_id: str | _Unset = _dataclasses.field(default=_UNSET, metadata={\"json\": \"userId\"})\n    userid: str | _Unset = _UNSET\n"
+        }
+      ]
+    }
+  }
+}

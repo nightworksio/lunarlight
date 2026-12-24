@@ -1,0 +1,86 @@
+{
+  "component": "codegen",
+  "case": "scope/php/numbered",
+  "input": {
+    "language": "php",
+    "place": "variable",
+    "steps": [
+      {
+        "numbered": {
+          "name": "userId",
+          "casing": "camel",
+          "source": "user-id"
+        }
+      },
+      {
+        "numbered": {
+          "name": "userId",
+          "casing": "camel",
+          "source": "userId"
+        }
+      },
+      {
+        "numbered": {
+          "name": "userId",
+          "casing": "camel",
+          "source": "USER_ID"
+        }
+      },
+      {
+        "numbered": {
+          "name": "v1",
+          "casing": "camel",
+          "source": "v1"
+        }
+      },
+      {
+        "numbered": {
+          "name": "v1",
+          "casing": "camel",
+          "source": "V1"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "userId",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "userId2",
+            "wanted": "userId",
+            "first": "user-id"
+          }
+        },
+        {
+          "named": {
+            "name": "userId3",
+            "wanted": "userId",
+            "first": "user-id"
+          }
+        },
+        {
+          "named": {
+            "name": "v1",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "v1_2",
+            "wanted": "v1",
+            "first": "v1"
+          }
+        }
+      ]
+    }
+  }
+}

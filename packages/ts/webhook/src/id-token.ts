@@ -397,9 +397,9 @@ async function believed(
     meant(claims, rules);
     const until = timely(claims, rules, now);
     if (rules.maxAge !== undefined) {
-        const signedIn = instant(held(claims, 'auth_time')) ?? Number.NaN;
-        // Asked this way around, what is no number is too long ago.
-        if (!(now <= signedIn + rules.maxAge + rules.leeway)) {
+        const signedIn = instant(held(claims, 'auth_time'));
+        // A token that names no time it signed in at signed in too long ago.
+        if (signedIn === undefined || now > signedIn + rules.maxAge + rules.leeway) {
             throw new Refused('stale_sign_in');
         }
     }

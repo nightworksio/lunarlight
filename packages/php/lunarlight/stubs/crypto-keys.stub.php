@@ -55,31 +55,49 @@ namespace Lunarlight\Crypto {
         case MlDsa87 = 'MlDsa87';
 
         /** The algorithm JWS names `name`, as it is written; `Ed25519` is read as well as `EdDSA`. */
-        public static function fromJws(string $name): ?self {}
+        public static function fromJws(string $name): ?self
+        {
+        }
 
         /** The algorithm HTTP Message Signatures name `name`. */
-        public static function fromHttp(string $name): ?self {}
+        public static function fromHttp(string $name): ?self
+        {
+        }
 
         /** The algorithm COSE numbers `number`, those RFC 9864 gives by curve among them. */
-        public static function fromCose(int $number): ?self {}
+        public static function fromCose(int $number): ?self
+        {
+        }
 
         /** The kind of key it signs and checks with. */
-        public function key(): KeyKind {}
+        public function key(): KeyKind
+        {
+        }
 
         /** Whether a signature is made under it here, and not only checked. */
-        public function signs(): bool {}
+        public function signs(): bool
+        {
+        }
 
         /** The name JWS gives it, or null where it gives none. */
-        public function jws(): ?string {}
+        public function jws(): ?string
+        {
+        }
 
         /** The name HTTP Message Signatures give it, or null where their registry has none. */
-        public function http(): ?string {}
+        public function http(): ?string
+        {
+        }
 
         /** The number COSE gives it, ECDSA's by its hash, or null where it gives none. */
-        public function cose(): ?int {}
+        public function cose(): ?int
+        {
+        }
 
         /** Whether a key of `kind` is one it takes. */
-        public function fits(KeyKind $kind): bool {}
+        public function fits(KeyKind $kind): bool
+        {
+        }
     }
 
     /** The kind of key a signature is made or checked with, by its name in every language. */
@@ -95,7 +113,9 @@ namespace Lunarlight\Crypto {
         case MlDsa87 = 'ml_dsa_87';
 
         /** The curve a key of the kind is on, or null where it is on none. */
-        public function curve(): ?Curve {}
+        public function curve(): ?Curve
+        {
+        }
     }
 
     /** An elliptic curve a key is on, by the name a JWK's `crv` gives it. */
@@ -105,16 +125,24 @@ namespace Lunarlight\Crypto {
         case P384 = 'P-384';
 
         /** The bytes of one coordinate of a point, and of a private key, on the curve. */
-        public function length(): int {}
+        public function length(): int
+        {
+        }
 
         /** The kind of a key on the curve. */
-        public function kind(): KeyKind {}
+        public function kind(): KeyKind
+        {
+        }
 
         /** The ECDSA signature `der`, as X.509 writes one, as `r` and `s` at the length of the curve. */
-        public function signatureFromDer(string $der): ?string {}
+        public function signatureFromDer(string $der): ?string
+        {
+        }
 
         /** The ECDSA signature `fixed`, `r` and `s` at the length of the curve, as DER. */
-        public function signatureToDer(string $fixed): ?string {}
+        public function signatureToDer(string $fixed): ?string
+        {
+        }
     }
 
     /**
@@ -123,15 +151,23 @@ namespace Lunarlight\Crypto {
      */
     final class CoseKey
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
-        public function key(): PublicKey {}
+        public function key(): PublicKey
+        {
+        }
 
         /** The algorithm the key is for. */
-        public function algorithm(): Algorithm {}
+        public function algorithm(): Algorithm
+        {
+        }
 
         /** The bytes the key was read from: where what follows it begins. */
-        public function length(): int {}
+        public function length(): int
+        {
+        }
     }
 
     /**
@@ -150,16 +186,24 @@ namespace Lunarlight\Crypto {
         public const int MOST_KEY_BYTES = 32768;
         public const int MOST_TEXT_BYTES = 65536;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** @throws KeyError where `der` is no `SubjectPublicKeyInfo` of a key read here */
-        public static function fromSpki(#[SensitiveParameter] string $der): self {}
+        public static function fromSpki(#[SensitiveParameter] string $der): self
+        {
+        }
 
         /** @throws KeyError where `der` is no PKCS#1 `RSAPublicKey` */
-        public static function fromPkcs1(#[SensitiveParameter] string $der): self {}
+        public static function fromPkcs1(#[SensitiveParameter] string $der): self
+        {
+        }
 
         /** @throws KeyError where `text` is not one `PUBLIC KEY` or `RSA PUBLIC KEY` block */
-        public static function fromPem(#[SensitiveParameter] string $text): self {}
+        public static function fromPem(#[SensitiveParameter] string $text): self
+        {
+        }
 
         /**
          * The key of the `COSE_Key` that `bytes` start with, in CTAP2's canonical CBOR, with the
@@ -167,57 +211,89 @@ namespace Lunarlight\Crypto {
          *
          * @throws KeyError past its bounds, for no key read here, or an algorithm that does not fit
          */
-        public static function fromCose(#[SensitiveParameter] string $bytes): CoseKey {}
+        public static function fromCose(#[SensitiveParameter] string $bytes): CoseKey
+        {
+        }
 
         /**
          * The key of `kind` whose bytes a peer hands over as `raw`.
          *
          * @throws KeyError of {@see Reason::Unsupported} for a shared secret
          */
-        public static function raw(KeyKind $kind, #[SensitiveParameter] string $raw): self {}
+        public static function raw(KeyKind $kind, #[SensitiveParameter] string $raw): self
+        {
+        }
 
         /** @throws KeyError of {@see Reason::Invalid} where `key` is not 32 bytes */
-        public static function ed25519(string $key): self {}
+        public static function ed25519(string $key): self
+        {
+        }
 
         /** @throws KeyError where the modulus is zero or too long, or the exponent zero */
-        public static function rsa(string $modulus, string $exponent): self {}
+        public static function rsa(string $modulus, string $exponent): self
+        {
+        }
 
         /** @throws KeyError where `point` is no uncompressed point of the curve's length */
-        public static function ec(Curve $curve, string $point): self {}
+        public static function ec(Curve $curve, string $point): self
+        {
+        }
 
         /** @throws KeyError where `kind` is not ML-DSA's, or `key` not as long as a key of it */
-        public static function mlDsa(KeyKind $kind, string $key): self {}
+        public static function mlDsa(KeyKind $kind, string $key): self
+        {
+        }
 
-        public function kind(): KeyKind {}
+        public function kind(): KeyKind
+        {
+        }
 
         /** The size of the key in bits. */
-        public function bits(): int {}
+        public function bits(): int
+        {
+        }
 
         /** Whether a signature is made or checked with the key here. */
-        public function takes(): bool {}
+        public function takes(): bool
+        {
+        }
 
         /** Whether the key is taken, with an RSA modulus of `fewest_bits` bits or more. */
-        public function takesFrom(int $fewest_bits): bool {}
+        public function takesFrom(int $fewest_bits): bool
+        {
+        }
 
         /** Whether `other` is the same key, however each was written. */
-        public function equals(PublicKey $other): bool {}
+        public function equals(PublicKey $other): bool
+        {
+        }
 
-        public function toSpki(): string {}
+        public function toSpki(): string
+        {
+        }
 
         /** An RSA key as PKCS#1, or null for a key of another kind. */
-        public function toPkcs1(): ?string {}
+        public function toPkcs1(): ?string
+        {
+        }
 
-        public function toPem(): string {}
+        public function toPem(): string
+        {
+        }
 
         /** The key as the JWK RFC 7638 hashes for its thumbprint, or null for an ML-DSA key. */
-        public function toJwk(): ?string {}
+        public function toJwk(): ?string
+        {
+        }
 
         /**
          * What a dump shows of it: its kind and its size.
          *
          * @return array{kind: string, bits: int}
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -233,19 +309,29 @@ namespace Lunarlight\Crypto {
         /** The name of the secret the key was read from, or null where it has none. */
         public readonly ?string $name;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** @throws KeyError where `pem` is not one private key's block, or is encrypted */
-        public static function fromPem(#[SensitiveParameter] Secret $pem): self {}
+        public static function fromPem(#[SensitiveParameter] Secret $pem): self
+        {
+        }
 
         /** @throws KeyError where `der` is no PKCS#8 key read here */
-        public static function fromPkcs8(#[SensitiveParameter] Secret $der): self {}
+        public static function fromPkcs8(#[SensitiveParameter] Secret $der): self
+        {
+        }
 
         /** @throws KeyError where `der` is no PKCS#1 key of two primes */
-        public static function fromPkcs1(#[SensitiveParameter] Secret $der): self {}
+        public static function fromPkcs1(#[SensitiveParameter] Secret $der): self
+        {
+        }
 
         /** @throws KeyError where `der` is no SEC1 key that names P-256 or P-384 */
-        public static function fromSec1(#[SensitiveParameter] Secret $der): self {}
+        public static function fromSec1(#[SensitiveParameter] Secret $der): self
+        {
+        }
 
         /** @throws KeyError where `point` or `private` is not of the curve's length */
         public static function ec(
@@ -254,10 +340,13 @@ namespace Lunarlight\Crypto {
             Secret $private,
             #[SensitiveParameter]
             string $point,
-        ): self {}
+        ): self {
+        }
 
         /** @throws KeyError of {@see Reason::Invalid} where `seed` is not 32 bytes */
-        public static function ed25519(#[SensitiveParameter] Secret $seed): self {}
+        public static function ed25519(#[SensitiveParameter] Secret $seed): self
+        {
+        }
 
         /**
          * A key of `kind` drawn from `random`, PHP's own where it is left out: the same bytes draw
@@ -268,44 +357,64 @@ namespace Lunarlight\Crypto {
          *                   and of {@see DrawReason::OutOfRange} where no draw is a scalar
          * @throws TypeError for a randomizer of another type
          */
-        public static function drawn(KeyKind $kind, ?Randomizer $random = null): self {}
+        public static function drawn(KeyKind $kind, ?Randomizer $random = null): self
+        {
+        }
 
         /**
          * An RSA key of 2048, 3072, 4096 or 8192 bits, with the exponent 65537.
          *
          * @throws DrawError of {@see DrawReason::UnsupportedBits} for any other size
          */
-        public static function drawnRsa(int $bits): self {}
+        public static function drawnRsa(int $bits): self
+        {
+        }
 
-        public function kind(): KeyKind {}
+        public function kind(): KeyKind
+        {
+        }
 
         /** How it is shown wherever its bytes would be: `[REDACTED:NAME]`, or `[REDACTED]`. */
-        public function redacted(): string {}
+        public function redacted(): string
+        {
+        }
 
         /** The key as PKCS#8 DER, for the code that hands it on and nothing else. */
-        public function exposePkcs8(): string {}
+        public function exposePkcs8(): string
+        {
+        }
 
         /** The key as a `PRIVATE KEY` PEM block, for the file a server reads it from and nothing else. */
-        public function exposePem(): string {}
+        public function exposePem(): string
+        {
+        }
 
         /** @throws CryptoError of {@see Failure::Refused} where the key's public point is not its own */
-        public function public(): PublicKey {}
+        public function public(): PublicKey
+        {
+        }
 
         /** The public key the key carries beside it, as written, or null where it carries none. */
-        public function carried(): ?PublicKey {}
+        public function carried(): ?PublicKey
+        {
+        }
 
         /**
          * What a dump shows of it: its kind, its name and its redaction.
          *
          * @return array{kind: string, name: ?string, key: string}
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /** What reads the key a secret holds for signing under an algorithm. */
     final class Key
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The key `text` holds for `algorithm`, named after the secret: for an HMAC, the bytes of the
@@ -313,13 +422,17 @@ namespace Lunarlight\Crypto {
          *
          * @throws KeyError as {@see SharedKey} or {@see PrivateKey::fromPem()} refuses the text
          */
-        public static function read(Algorithm $algorithm, #[SensitiveParameter] Secret $text): SharedKey|PrivateKey {}
+        public static function read(Algorithm $algorithm, #[SensitiveParameter] Secret $text): SharedKey|PrivateKey
+        {
+        }
     }
 
     /** What makes a signature, with aws-lc, as a native process makes one. */
     final class Signer
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * The signature of `message` by `key` under `algorithm`, a secret's key read for it in the
@@ -336,13 +449,16 @@ namespace Lunarlight\Crypto {
             SharedKey|PrivateKey|Secret $key,
             #[SensitiveParameter]
             string $message,
-        ): string {}
+        ): string {
+        }
     }
 
     /** What checks a signature, with aws-lc, as a native process checks one. */
     final class Verifier
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * Whether `signature` is the signature of `message` by `key` under `algorithm`.
@@ -358,7 +474,8 @@ namespace Lunarlight\Crypto {
             string $message,
             #[SensitiveParameter]
             string $signature,
-        ): bool {}
+        ): bool {
+        }
     }
 
     /** Why no key was drawn, by the name each has in every language. */
@@ -386,11 +503,17 @@ namespace Lunarlight\Crypto {
         /** Why no key was drawn. */
         public readonly DrawReason $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
-        public function reason(): DrawReason {}
+        public function reason(): DrawReason
+        {
+        }
 
         /** Why, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
     }
 }

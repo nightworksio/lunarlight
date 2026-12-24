@@ -77,13 +77,19 @@ namespace Lunarlight\Egress {
         /** What is wrong with the entry, in `snake_case`: a host name's fault, `address`, or `unreached`. */
         public readonly string $fault;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The kind of the refusal, `not_a_host`, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /** This refusal, explained as the problem `code`. */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -101,13 +107,19 @@ namespace Lunarlight\Egress {
          */
         public readonly ?int $listLine;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The kind of the refusal: what is wrong, as `fault` says it. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /** This refusal, explained as the problem `code`. */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -119,16 +131,24 @@ namespace Lunarlight\Egress {
         /** What is wrong with the URL. */
         public readonly ProxyFault $reason;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong with the URL. */
-        public function reason(): ProxyFault {}
+        public function reason(): ProxyFault
+        {
+        }
 
         /** The kind of the refusal, `not_a_proxy`, the same in every language; `reason` says what is wrong. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /** This refusal, explained as the problem `code`. */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -147,10 +167,14 @@ namespace Lunarlight\Egress {
         /** Whether it is reached over TLS: whether its URL is an `https` one. */
         public readonly bool $secured;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** Who asks, as a `Proxy-Authorization` value of HTTP Basic, or `null` where the URL carries no user. */
-        public function authorization(): ?SecretText {}
+        public function authorization(): ?SecretText
+        {
+        }
 
         /**
          * What a dump shows: where it is, whether over TLS, and whether who asks is told, never its
@@ -158,7 +182,9 @@ namespace Lunarlight\Egress {
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 
     /**
@@ -193,10 +219,14 @@ namespace Lunarlight\Egress {
          * The standard policy: the internet alone, directly, on the word of the public authorities.
          * A URL anybody else may choose is opened under it, and an internal address is refused.
          */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /** The same policy, letting a connection lead where `outward` says. */
-        public function outward(Outward $outward): self {}
+        public function outward(Outward $outward): self
+        {
+        }
 
         /**
          * The same policy, letting a connection lead to `hosts` alone, each a host name or an
@@ -207,7 +237,9 @@ namespace Lunarlight\Egress {
          * @throws TypeError where an entry is no text
          * @throws NotAHost where an entry is no host on its own
          */
-        public function only(array $hosts): self {}
+        public function only(array $hosts): self
+        {
+        }
 
         /**
          * The same policy, refusing a connection to any of `addresses`, this host's own.
@@ -216,24 +248,32 @@ namespace Lunarlight\Egress {
          *
          * @throws TypeError where an entry is no address
          */
-        public function own(array $addresses): self {}
+        public function own(array $addresses): self
+        {
+        }
 
         /** The same policy, looking a special-use name up as any other name is, and judging it by where it leads. */
-        public function specialUseLookedUp(): self {}
+        public function specialUseLookedUp(): self
+        {
+        }
 
         /**
          * The same policy, letting a connection take `milliseconds` to open.
          *
          * @throws ValueError where it is not above 0
          */
-        public function connect(int $milliseconds): self {}
+        public function connect(int $milliseconds): self
+        {
+        }
 
         /**
          * The same policy, letting a connection go `milliseconds` with nothing coming back.
          *
          * @throws ValueError where it is not above 0
          */
-        public function idle(int $milliseconds): self {}
+        public function idle(int $milliseconds): self
+        {
+        }
 
         /**
          * The same policy, reaching every host through the proxy at `url`, an `http` or `https` one
@@ -241,22 +281,30 @@ namespace Lunarlight\Egress {
          *
          * @throws TypeError where `url` is neither a text, a `Secret` nor a `SecretText`
          */
-        public function proxy(#[SensitiveParameter] string|Secret|SecretText $url): self {}
+        public function proxy(#[SensitiveParameter] string|Secret|SecretText $url): self
+        {
+        }
 
         /** The same policy, reaching every host through the proxy the environment names, as a client reads it. */
-        public function proxyFromEnvironment(): self {}
+        public function proxyFromEnvironment(): self
+        {
+        }
 
         /**
          * The same policy, telling a proxy at an `http` URL who asks, in the clear: whoever reads the
          * network on the way to the proxy reads it.
          */
-        public function proxyCredentialsInTheClear(): self {}
+        public function proxyCredentialsInTheClear(): self
+        {
+        }
 
         /**
          * The same policy, trusting the certificate authorities in `pem` beside the public ones.
          * `origin` says where they were read from, as a refusal of them names it.
          */
-        public function roots(string $origin, string $pem): self {}
+        public function roots(string $origin, string $pem): self
+        {
+        }
 
         /**
          * The same policy, accepting the certificates `list` pins in place of any an authority
@@ -264,10 +312,14 @@ namespace Lunarlight\Egress {
          *
          * @throws NotAPinList where the list cannot be read
          */
-        public function pins(string $list): self {}
+        public function pins(string $list): self
+        {
+        }
 
         /** The same policy, showing the certificates `chain`, in PEM, with their key, to a service that asks. */
-        public function identity(string $chain, #[SensitiveParameter] Secret $key): self {}
+        public function identity(string $chain, #[SensitiveParameter] Secret $key): self
+        {
+        }
 
         /**
          * The proxy at `url`, as this policy reaches it: where it is, whether over TLS, and who asks.
@@ -275,7 +327,9 @@ namespace Lunarlight\Egress {
          * @throws TypeError where `url` is neither a text, a `Secret` nor a `SecretText`
          * @throws NotAProxy where this policy reaches no proxy there
          */
-        public function proxyAt(#[SensitiveParameter] string|Secret|SecretText $url): ProxyAt {}
+        public function proxyAt(#[SensitiveParameter] string|Secret|SecretText $url): ProxyAt
+        {
+        }
 
         /**
          * What a dump shows: where a connection may lead and how long it may take, the proxy with
@@ -284,6 +338,8 @@ namespace Lunarlight\Egress {
          *
          * @return array<string, mixed>
          */
-        public function __debugInfo(): array {}
+        public function __debugInfo(): array
+        {
+        }
     }
 }

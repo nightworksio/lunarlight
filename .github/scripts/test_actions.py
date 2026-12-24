@@ -7,7 +7,11 @@ and names neither the step nor the action. This finds it before a push.
 
 The caches of a repository share 10 GB, and what is over it is evicted,
 main's with the rest. So a cache is saved from main alone: a run on a pull
-request restores main's and saves none."""
+request restores main's and saves none.
+
+A run of main can write the caches every branch restores, whatever its
+steps save, so the code it runs is its own commit's: a checkout takes the
+run's commit or the kit's, and a job that takes any other keeps no cache."""
 import fnmatch
 import pathlib
 import re
@@ -237,6 +241,137 @@ class Caches(unittest.TestCase):
         pnpm, php = [(ROOT / f".github/actions/{name}/action.yml").read_text() for name in ["pnpm", "php"]]
         self.assertIn("        restore-keys: pnpm-\n", pnpm)
         self.assertNotIn("restore-keys", php)
+
+
+# What a checkout takes: with no `ref`, or with this one, the commit its run
+# is of.
+OWN = "${{ github.sha }}"
+# The kit's actions and scripts, at the commit the workflow that runs them
+# was called at, which is as much the run's own as the workflow is
+# (test_kit.py's Where).
+KIT = "${{ needs.kit.outputs.revision }}"
+# Every other commit a checkout takes, and why it holds what the run may
+# run. A job that takes one keeps no cache.
+ELSEWHERE = {
+    "main": "red.yml reads its one script from main, for a run of any branch",
+    "${{ github.event.pull_request.head.sha || github.sha }}":
+        "a pull request's own head, in a run of that pull request, which writes no cache of main's",
+    "${{ inputs.tag || github.event.release.tag_name || github.sha }}":
+        "the tag a release's run is of, which release.yml's `ref` job holds a run started by hand to",
+    "${{ inputs.tag }}": "the same tag, in a job that runs only with one",
+}
+# A step that restores or saves a cache.
+KEEPS = re.compile(r"actions/cache(/|$)|Swatinem/rust-cache$"
+                   r"|^\./(\.lunarlight-kit/)?\.github/actions/(rust-cache|rust-cache-save|pnpm|php|kit-setup)$")
+# The words CodeQL takes for a pull request's head in the name of an output
+# a checkout's `ref` reads (actions/cache-poisoning/poisonable-step), whatever
+# the output holds.
+HEAD = re.compile(r"head|sha|commit|branch|ref")
+
+
+def action(keys: list[str]) -> str:
+    """The action a step of these keys uses, without what it is pinned to."""
+    return next(key.split()[1].rsplit("@", 1)[0] for key in keys if key.startswith("uses: "))
+
+
+def jobs(text: str) -> list[tuple[str, str]]:
+    """Each job of a workflow, by name; an action's steps are one, unnamed."""
+    if "\njobs:\n" not in text:
+        return [("its steps", text)]
+    return re.findall(r"^  ([\w-]+):\n((?:    .*\n|\n)*)", text[text.index("\njobs:\n"):], re.M)
+
+
+def keeps(job: str) -> bool:
+    """Whether a step of `job` restores or saves a cache. A step taken from
+    another job by its anchor is not read here, and so may. The php action
+    keeps the Composer tools it is told to install, and none when told none."""
+    if re.search(r"(?m)^ +- \*", job):
+        return True
+    return any(KEEPS.search(action(keys))
+               and not (action(keys).endswith("/php") and re.search(r'(?m)^ +tools: ""$', block))
+               for keys, block in steps(job))
+
+
+def astray(text: str) -> list[str]:
+    """Each job of `text` that checks out a commit that is neither its
+    run's, the kit's nor one ELSEWHERE names, and each that checks out one
+    of those and keeps a cache, with why."""
+    found = []
+    for name, job in jobs(text):
+        refs = [ref[1].strip() for keys, block in steps(job) if action(keys) == "actions/checkout"
+                and (ref := re.search(r"(?m)^ +ref: (.+)$", block)) and ref[1].strip() not in (OWN, KIT)]
+        found += [f"{name} checks out {ref}, which is neither its run's commit nor the kit's"
+                  for ref in refs if ref not in ELSEWHERE]
+        if refs and keeps(job):
+            found.append(f"{name} checks out {refs[0]} and keeps a cache")
+    return found
+
+
+class Checkouts(unittest.TestCase):
+    COMMIT = "a" * 40
+
+    def found(self, ref: str | None, *lines: str) -> list[str]:
+        given = [] if ref is None else ["        with:", f"          ref: {ref}"]
+        return astray("on: push\n\njobs:\n  one:\n    steps:\n" + "".join(f"{line}\n" for line in [
+            f"      - uses: actions/checkout@{self.COMMIT}", *given, *lines, "      - run: after"])
+            + f"\n  other:\n    steps:\n      - uses: actions/cache/restore@{self.COMMIT}\n")
+
+    def test_the_run_s_own_commit_and_the_kit_s_are_taken_with_a_cache(self):
+        for ref in [None, OWN, KIT]:
+            with self.subTest(ref=ref):
+                self.assertEqual(self.found(ref, "      - uses: ./.github/actions/rust-cache-save"), [])
+
+    def test_a_commit_no_rule_names_is_refused(self):
+        for ref in ["${{ needs.kit.outputs.commit }}", "${{ inputs.ref }}", "next", "${{ inputs.ref || github.sha }}"]:
+            with self.subTest(ref=ref):
+                self.assertEqual(self.found(ref), [f"one checks out {ref}, which is neither its run's commit "
+                                                   "nor the kit's"])
+
+    def test_another_commit_is_taken_where_no_cache_is_kept(self):
+        for ref in ELSEWHERE:
+            with self.subTest(ref=ref):
+                # Another job of the workflow keeps one, which is its own.
+                self.assertEqual(self.found(ref, "      - run: cargo build"), [])
+
+    def test_a_job_that_takes_another_commit_and_keeps_a_cache_is_refused(self):
+        for step in [f"actions/cache@{self.COMMIT}", f"actions/cache/restore@{self.COMMIT}",
+                     f"actions/cache/save@{self.COMMIT}", f"Swatinem/rust-cache@{self.COMMIT}",
+                     "./.github/actions/rust-cache", "./.github/actions/rust-cache-save", "./.github/actions/pnpm",
+                     "./.github/actions/php", "./.lunarlight-kit/.github/actions/rust-cache",
+                     "./.lunarlight-kit/.github/actions/kit-setup"]:
+            with self.subTest(step=step):
+                self.assertEqual(self.found("main", f"      - uses: {step}"), ["one checks out main and keeps a cache"])
+        self.assertEqual(self.found("main", f"      - uses: actions/cache-fork@{self.COMMIT}"), [])
+
+    def test_a_step_taken_by_its_anchor_may_keep_a_cache(self):
+        self.assertEqual(self.found("main", "      - *save"), ["one checks out main and keeps a cache"])
+
+    def test_the_php_action_keeps_no_cache_when_it_installs_no_tools(self):
+        step = ["      - uses: ./.github/actions/php", "        with:"]
+        self.assertEqual(self.found("main", *step, '          tools: ""'), [])
+        self.assertEqual(self.found("main", *step, "          tools: tools"), ["one checks out main and keeps a cache"])
+        self.assertEqual(self.found("main", "      - uses: ./.github/actions/pnpm", "        with:",
+                                    '          tools: ""'), ["one checks out main and keeps a cache"])
+
+    def test_an_action_s_steps_are_read_as_one_job(self):
+        self.assertEqual(astray("runs:\n  using: composite\n  steps:\n"
+                                f"    - uses: actions/checkout@{self.COMMIT}\n      with:\n        ref: next\n"),
+                         ["its steps checks out next, which is neither its run's commit nor the kit's"])
+
+    def test_the_kit_s_commit_is_named_by_no_word_taken_for_a_pull_request_s_head(self):
+        self.assertIsNone(HEAD.search(KIT.split(".")[-1]))
+        self.assertIsNotNone(HEAD.search("${{ needs.kit.outputs.commit }}".split(".")[-1]))
+
+    def test_every_checkout_takes_its_run_s_commit_the_kit_s_or_one_a_rule_names(self):
+        files = [*sorted((ROOT / ".github/workflows").glob("*.yml")),
+                 *sorted((ROOT / ".github/actions").glob("*/action.yml"))]
+        texts = {str(path.relative_to(ROOT)): path.read_text() for path in files}
+        self.assertEqual([f"{name}: {why}" for name, text in texts.items() for why in astray(text)], [])
+        refs = [ref for text in texts.values() for ref in re.findall(r"(?m)^ +ref: (.+)$", text)]
+        self.assertGreater(refs.count(OWN), 20)
+        self.assertGreater(refs.count(KIT), 8)
+        # A rule is of a checkout that is there.
+        self.assertEqual(sorted(set(refs) - {OWN, KIT}), sorted(ELSEWHERE))
 
 
 class Policy(unittest.TestCase):

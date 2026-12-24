@@ -47,7 +47,9 @@ namespace Lunarlight\Codegen {
          * digit runs into the one before it, and `_` stands between a word that ends in a digit and
          * one that starts with one, so that `v1.2` is `v1_2`.
          */
-        public function of(#[SensitiveParameter] string $text): string {}
+        public function of(#[SensitiveParameter] string $text): string
+        {
+        }
 
         /**
          * The words of `text`, each as it is written there: runs of ASCII letters and digits, split
@@ -57,7 +59,9 @@ namespace Lunarlight\Codegen {
          *
          * @return list<string>
          */
-        public static function words(#[SensitiveParameter] string $text): array {}
+        public static function words(#[SensitiveParameter] string $text): array
+        {
+        }
     }
 
     /**
@@ -82,7 +86,9 @@ namespace Lunarlight\Codegen {
          * How a level of the language's code is indented where nothing else is asked for: four spaces
          * in Rust, PHP and Python, and two in TypeScript, as Prettier writes it.
          */
-        public function indent(): Indent {}
+        public function indent(): Indent
+        {
+        }
 
         /**
          * Every word a name in `place` cannot be, each list written out from the source it cites, in
@@ -90,23 +96,31 @@ namespace Lunarlight\Codegen {
          *
          * @return list<string>
          */
-        public function reserved(Place $place): array {}
+        public function reserved(Place $place): array
+        {
+        }
 
         /** Whether a name in `place` cannot be `word`. PHP's words are read in any case. */
-        public function isReserved(string $word, Place $place): bool {}
+        public function isReserved(string $word, Place $place): bool
+        {
+        }
 
         /**
          * `word` as a name in `place`, kept clear of the words reserved there: a raw identifier in
          * Rust where one can be, and `_` after it elsewhere.
          */
-        public function unreserved(string $word, Place $place): string {}
+        public function unreserved(string $word, Place $place): string
+        {
+        }
 
         /**
          * The name `text` gives in `casing` in `place`: cased, with `_` before a leading digit, and
          * kept clear of the words reserved there; or null where it holds no word, or `casing` is
          * kebab case, which no language takes as a name.
          */
-        public function identifier(#[SensitiveParameter] string $text, Casing $casing, Place $place): ?string {}
+        public function identifier(#[SensitiveParameter] string $text, Casing $casing, Place $place): ?string
+        {
+        }
 
         /**
          * `text` as a string literal of the language, quotes included, which the language reads back
@@ -114,7 +128,9 @@ namespace Lunarlight\Codegen {
          * control character, every character that shows as nothing and every space that is not U+0020
          * as the language's escape, in `style`, or the default one where it is left out.
          */
-        public function literal(#[SensitiveParameter] string $text, ?Style $style = null): string {}
+        public function literal(#[SensitiveParameter] string $text, ?Style $style = null): string
+        {
+        }
     }
 
     /** Where a name stands, which decides the words it cannot be, by the name every language gives it. */
@@ -157,13 +173,19 @@ namespace Lunarlight\Codegen {
         public readonly bool $ascii;
 
         /** The style where nothing else is asked for. */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /** This style, preferring `quote`. Rust has one quote for a string, and writes it whatever is preferred. */
-        public function prefer(Quote $quote): self {}
+        public function prefer(Quote $quote): self
+        {
+        }
 
         /** This style, writing every character beyond ASCII as an escape where `ascii` is true. */
-        public function ascii(bool $ascii): self {}
+        public function ascii(bool $ascii): self
+        {
+        }
     }
 
     /**
@@ -175,17 +197,23 @@ namespace Lunarlight\Codegen {
         /** How many spaces a level is, or null where it is a tab. */
         public readonly ?int $spaces;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * A level of `spaces` spaces.
          *
          * @throws ValueError where `spaces` is not from 0 to 255
          */
-        public static function spaces(int $spaces): self {}
+        public static function spaces(int $spaces): self
+        {
+        }
 
         /** A level of one tab. */
-        public static function tab(): self {}
+        public static function tab(): self
+        {
+        }
     }
 
     /**
@@ -201,43 +229,67 @@ namespace Lunarlight\Codegen {
     final class Writer
     {
         /** A writer of `language`, indenting each level by `indent`, or as {@see Language::indent()} says. */
-        public function __construct(Language $language, ?Indent $indent = null) {}
+        public function __construct(Language $language, ?Indent $indent = null)
+        {
+        }
 
         /** Writes `code`, each of its lines at the current depth. */
-        public function line(#[SensitiveParameter] string $code): static {}
+        public function line(#[SensitiveParameter] string $code): static
+        {
+        }
 
         /** Writes a line with nothing on it. */
-        public function blank(): static {}
+        public function blank(): static
+        {
+        }
 
         /** Writes `code`, such as `fn main() {`, and indents what follows one level deeper. */
-        public function open(#[SensitiveParameter] string $code): static {}
+        public function open(#[SensitiveParameter] string $code): static
+        {
+        }
 
         /** Indents what follows one level less, and writes `code`, such as `}`. */
-        public function close(#[SensitiveParameter] string $code): static {}
+        public function close(#[SensitiveParameter] string $code): static
+        {
+        }
 
         /** Indents what follows one level deeper. */
-        public function indent(): static {}
+        public function indent(): static
+        {
+        }
 
         /** Indents what follows one level less, and no less than not at all. */
-        public function dedent(): static {}
+        public function dedent(): static
+        {
+        }
 
         /** Writes `text` as the doc comment of what follows, or in Python, of what it follows. */
-        public function doc(#[SensitiveParameter] string $text): static {}
+        public function doc(#[SensitiveParameter] string $text): static
+        {
+        }
 
         /**
          * Writes `text` as the doc comment of the module or file it is in: in Rust after `//!`, and in
          * the other languages as {@see Writer::doc()} writes it.
          */
-        public function moduleDoc(#[SensitiveParameter] string $text): static {}
+        public function moduleDoc(#[SensitiveParameter] string $text): static
+        {
+        }
 
         /** Writes `text` as a comment, a line of comment for each of its lines. */
-        public function comment(#[SensitiveParameter] string $text): static {}
+        public function comment(#[SensitiveParameter] string $text): static
+        {
+        }
 
         /** How many levels the next line is indented. */
-        public function depth(): int {}
+        public function depth(): int
+        {
+        }
 
         /** What has been written. */
-        public function text(): string {}
+        public function text(): string
+        {
+        }
     }
 
     /**
@@ -249,10 +301,14 @@ namespace Lunarlight\Codegen {
         /** Where it goes, under the directory of the types. */
         public readonly string $path;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What it says. */
-        public function text(): string {}
+        public function text(): string
+        {
+        }
     }
 
     /**
@@ -266,19 +322,27 @@ namespace Lunarlight\Codegen {
         /** The file's path. */
         public readonly string $path;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What the grammar said of it. */
-        public function reason(): string {}
+        public function reason(): string
+        {
+        }
 
         /** Its kind, `unread`: the same in every language whatever the grammar said. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /**
          * This refusal, explained as the problem `code`: what happened, what it means and what to do,
          * with its message as the detail.
          */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -303,7 +367,9 @@ namespace Lunarlight\Codegen {
         /** The one that has none. */
         public readonly string $second;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
     }
 
     /**
@@ -312,7 +378,9 @@ namespace Lunarlight\Codegen {
      */
     final class Collided extends RuntimeException implements Explain
     {
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /**
          * Each two names written alike, in the order they are found: the schema's own types, then what
@@ -320,16 +388,22 @@ namespace Lunarlight\Codegen {
          *
          * @return non-empty-list<Collision>
          */
-        public function collisions(): array {}
+        public function collisions(): array
+        {
+        }
 
         /** Its kind, `collided`: the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /**
          * This refusal, explained as the problem `code`: what happened, what it means and what to do,
          * with its message as the detail.
          */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -345,23 +419,31 @@ namespace Lunarlight\Codegen {
         public readonly Language $language;
 
         /** A generator of `language`, which names the document's type `Root` and writes PHP in `Types`. */
-        public function __construct(Language $language) {}
+        public function __construct(Language $language)
+        {
+        }
 
         /** This generator, naming the document's type after `name` where the schema names it nothing. */
-        public function root(string $name): self {}
+        public function root(string $name): self
+        {
+        }
 
         /**
          * This generator, writing PHP in `namespace`: its segments, parted by `\`, each cased as a
          * class's name is. A namespace with no segment of words is `Types`.
          */
-        public function namespace(string $namespace): self {}
+        public function namespace(string $namespace): self
+        {
+        }
 
         /**
          * This generator, numbering a name its language writes as it writes another, rather than
          * refusing the schema: the first number from 2 that frees it. Which of two has the number can
          * change as the schema gains a third, so this is for a schema a caller reads and cannot change.
          */
-        public function numbered(): self {}
+        public function numbered(): self
+        {
+        }
 
         /**
          * This generator, writing types that hold what a later version of the schema may say, for a
@@ -372,7 +454,9 @@ namespace Lunarlight\Codegen {
          * other untagged union is as it is, and so is what its options hold where two of them are one
          * kind of JSON value: it is read by the first that takes a value.
          */
-        public function open(): self {}
+        public function open(): self
+        {
+        }
 
         /**
          * This generator, writing PHP as phpstan's types of the arrays `json_decode` makes of the JSON,
@@ -384,7 +468,9 @@ namespace Lunarlight\Codegen {
          * value is, and types that name one another in a circle are `mixed` where it closes. The other
          * languages write what they do without it.
          */
-        public function shapes(): self {}
+        public function shapes(): self
+        {
+        }
 
         /**
          * The files of the types of the schema `documents` hold, each its name and its text, read from
@@ -397,7 +483,9 @@ namespace Lunarlight\Codegen {
          * @throws ValueError where the documents are not a schema, or a text is not UTF-8
          * @throws TypeError where a document's text is no string
          */
-        public function files(#[SensitiveParameter] array $documents, ?string $entry = null): array {}
+        public function files(#[SensitiveParameter] array $documents, ?string $entry = null): array
+        {
+        }
 
         /**
          * The files of {@see Generator::files()}, each read back by `grammar`, the language's own,
@@ -413,6 +501,167 @@ namespace Lunarlight\Codegen {
          * @throws TypeError where a document's text is no string, `grammar` is no callable, or it
          *                   answers neither null nor a string
          */
-        public function kept(#[SensitiveParameter] array $documents, callable $grammar, ?string $entry = null): array {}
+        public function kept(#[SensitiveParameter] array $documents, callable $grammar, ?string $entry = null): array
+        {
+        }
+    }
+    /**
+     * The names of one scope of generated code, the constants of a class or the fields of a struct:
+     * no two of them are one name. A name that is taken is numbered ({@see Scope::numbered()}) or
+     * refused with why ({@see Scope::reported()}), as each call asks. The first is handed a name its
+     * caller cased, and the second a text that it cases itself.
+     *
+     * A name is ASCII letters, digits and `_`, as no two languages take the same names beyond them.
+     * Two names differ as the language tells them apart in the place: by every byte, but in PHP's
+     * types and functions. A scope does not nest: the names an inner one must stay clear of are
+     * handed to {@see Scope::keeping()}.
+     */
+    final class Scope
+    {
+        /** How many names a scope holds where nothing else is asked for. */
+        public const int NAMES = 1024;
+
+        /** How many bytes a name is at most where nothing else is asked for. */
+        public const int LENGTH = 255;
+
+        /** The language its names are of. */
+        public readonly Language $language;
+
+        /** The place its names stand in. */
+        public readonly Place $place;
+
+        /** Whether two names that differ in the case of ASCII alone are one. */
+        public readonly bool $folds;
+
+        /** A scope of the names of `place` in `language`. */
+        public function __construct(Language $language, Place $place)
+        {
+        }
+
+        /**
+         * A scope in which two names that differ in the case of ASCII alone are one, also where the
+         * language tells them apart: for PHP's methods, and for names that files are named after, on a
+         * disk that folds case.
+         */
+        public static function folded(Language $language, Place $place): self
+        {
+        }
+
+        /**
+         * This scope, with `names` kept for the caller beside the words the language keeps: what the
+         * generated code names for itself, or the names of a scope around this one. One is numbered
+         * with `_` after it, and reported as reserved.
+         *
+         * @param list<string> $names
+         */
+        public function keeping(array $names): self
+        {
+        }
+
+        /**
+         * This scope, holding `names` names and a name of `length` bytes at most.
+         *
+         * @throws ValueError where a bound is below zero
+         */
+        public function bounded(int $names, int $length): self
+        {
+        }
+
+        /**
+         * Takes the name that `name` gives, which `source` is cased as in `casing`: written with `_`
+         * before a digit it starts with and clear of the words that are kept, as
+         * {@see Language::identifier()} writes one, and with the first number from 2 that frees it
+         * where it is taken, a word after it as `casing` joins one (`user_id_2`, `userId2`).
+         *
+         * @throws Unnamed of kind `empty`, `malformed`, `full` or `long`, and nothing is taken then
+         */
+        public function numbered(
+            #[SensitiveParameter]
+            string $name,
+            Casing $casing,
+            #[SensitiveParameter]
+            string $source,
+        ): Named {
+        }
+
+        /**
+         * Takes the name that `text` is in `casing`, for `source`, as it is: nothing is numbered and
+         * nothing respelled. The text is cased here, so `a.b` and `a_b` are one name in snake case, and
+         * the second is refused with the first's source beside its own.
+         *
+         * @throws Unnamed of the first kind that holds: `malformed` with the character it `held`, for
+         *                 a text that holds a letter, a number or a combining mark beyond ASCII,
+         *                 then `empty`, `malformed`, `long`, `reserved`, `taken` or `full`. Nothing
+         *                 is taken then: the scope is as it was
+         */
+        public function reported(
+            #[SensitiveParameter]
+            string $text,
+            Casing $casing,
+            #[SensitiveParameter]
+            string $source,
+        ): Named {
+        }
+    }
+
+    /** A name a {@see Scope} took, and what it yielded to where it was numbered. */
+    final class Named
+    {
+        /** The name that was taken. */
+        public readonly string $name;
+
+        /** The name it would have had, where another source had it, and null where it has no number. */
+        public readonly ?string $wanted;
+
+        /** The source that has the name this one wanted. */
+        public readonly ?string $first;
+
+        private function __construct()
+        {
+        }
+    }
+
+    /**
+     * A source a {@see Scope} gives no name, and why, by its kind: `empty` (the text gives a name of
+     * nothing), `taken` (another source has the name), `reserved` (a word the language or the caller
+     * keeps), `malformed` (no name in every language, or a text that holds a character beyond ASCII
+     * a name would leave out), `long` or `full` (over a bound of the scope).
+     */
+    final class Unnamed extends RuntimeException implements Explain
+    {
+        /** The name that is not taken, as it was handed over or would be written, where there is one. */
+        public readonly ?string $name;
+
+        /** The source that is given no name. */
+        public readonly string $source;
+
+        /** The source that has the name, where the name is taken. */
+        public readonly ?string $first;
+
+        /** The bound the name or the scope is over, where it is over one. */
+        public readonly ?int $most;
+
+        /**
+         * The first character of a reported text that a name would leave out, where that is why it
+         * is malformed: a letter, a number or a combining mark beyond ASCII.
+         */
+        public readonly ?string $held;
+
+        private function __construct()
+        {
+        }
+
+        /** Its kind, the same in every language. */
+        public function kind(): string
+        {
+        }
+
+        /**
+         * This refusal, explained as the problem `code`: what happened, what it means and what to do,
+         * with its message as the detail.
+         */
+        public function explain(Code $code): Problem
+        {
+        }
     }
 }

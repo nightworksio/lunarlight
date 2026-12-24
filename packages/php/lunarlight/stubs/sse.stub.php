@@ -63,19 +63,27 @@ namespace Lunarlight\Sse {
          */
         public readonly ?int $limit;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** What is wrong. */
-        public function reason(): Reason {}
+        public function reason(): Reason
+        {
+        }
 
         /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string {}
+        public function kind(): string
+        {
+        }
 
         /**
          * This refusal, explained as the problem `code`: what happened, what it means and what to do,
          * with the refusal's message as its detail.
          */
-        public function explain(Code $code): Problem {}
+        public function explain(Code $code): Problem
+        {
+        }
     }
 
     /**
@@ -89,14 +97,18 @@ namespace Lunarlight\Sse {
          * The parser's own limits: sixteen MiB in one line and in one event's data, and thirty-two
          * held at once.
          */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /**
          * The same limits, with at most `line` bytes in one line, its end not counted.
          *
          * @throws ValueError where `line` is below 0
          */
-        public function line(int $line): self {}
+        public function line(int $line): self
+        {
+        }
 
         /**
          * The same limits, with at most `event` bytes of data in one event, its lines joined with
@@ -104,7 +116,9 @@ namespace Lunarlight\Sse {
          *
          * @throws ValueError where `event` is below 0
          */
-        public function event(int $event): self {}
+        public function event(int $event): self
+        {
+        }
 
         /**
          * The same limits, holding at most `held` bytes at once: the line being read and the data and
@@ -112,16 +126,24 @@ namespace Lunarlight\Sse {
          *
          * @throws ValueError where `held` is below 0
          */
-        public function held(int $held): self {}
+        public function held(int $held): self
+        {
+        }
 
         /** The most bytes a line may have. */
-        public function mostLine(): int {}
+        public function mostLine(): int
+        {
+        }
 
         /** The most bytes an event's data may have. */
-        public function mostEvent(): int {}
+        public function mostEvent(): int
+        {
+        }
 
         /** The most bytes held at once. */
-        public function mostHeld(): int {}
+        public function mostHeld(): int
+        {
+        }
     }
 
     /**
@@ -140,10 +162,14 @@ namespace Lunarlight\Sse {
          */
         public readonly ?string $id;
 
-        private function __construct() {}
+        private function __construct()
+        {
+        }
 
         /** The event's data: each of its `data` lines, joined with `\n`. */
-        public function data(): string {}
+        public function data(): string
+        {
+        }
     }
 
     /**
@@ -173,7 +199,9 @@ namespace Lunarlight\Sse {
         public readonly ?int $retry;
 
         /** No event id seen and no wait asked for: a first connection. */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /**
          * Resuming from `id`, the last event id the caller kept, as from a store across a restart, with no wait asked
@@ -182,7 +210,9 @@ namespace Lunarlight\Sse {
          * @throws SseError where the id holds a line break or NUL, or anything else a
          *                  `Last-Event-ID` header cannot carry
          */
-        public static function resuming(#[SensitiveParameter] string $id): self {}
+        public static function resuming(#[SensitiveParameter] string $id): self
+        {
+        }
 
         /**
          * The same state, with the wait a stream asked for before, in milliseconds.
@@ -190,7 +220,9 @@ namespace Lunarlight\Sse {
          * @throws ValueError where it is below 0
          * @throws SseError where it is longer than {@see Reconnect::MOST_RETRY}
          */
-        public function withRetry(int $milliseconds): self {}
+        public function withRetry(int $milliseconds): self
+        {
+        }
 
         /**
          * The header a reconnection sends, its name and its value, or null where there is no id to
@@ -198,7 +230,9 @@ namespace Lunarlight\Sse {
          *
          * @return array{string, string}|null
          */
-        public function header(): ?array {}
+        public function header(): ?array
+        {
+        }
 
         /**
          * How long to wait before reconnecting, in milliseconds: what the stream asked for, or
@@ -206,7 +240,9 @@ namespace Lunarlight\Sse {
          *
          * @throws ValueError where `otherwise` is below 0
          */
-        public function wait(int $otherwise): int {}
+        public function wait(int $otherwise): int
+        {
+        }
     }
 
     /**
@@ -220,7 +256,9 @@ namespace Lunarlight\Sse {
          * A parser within `limits`, the parser's own where they are left out, for a first
          * connection, or for one that resumes from `reconnect`.
          */
-        public function __construct(?Limits $limits = null, ?Reconnect $reconnect = null) {}
+        public function __construct(?Limits $limits = null, ?Reconnect $reconnect = null)
+        {
+        }
 
         /**
          * Reads `chunk`, the next bytes of the stream, and answers each event it completes, in order.
@@ -230,7 +268,9 @@ namespace Lunarlight\Sse {
          *                  before that place are handed by {@see Parser::beforeRefusal()}, and each later call
          *                  throws the same refusal
          */
-        public function feed(#[SensitiveParameter] string $chunk): array {}
+        public function feed(#[SensitiveParameter] string $chunk): array
+        {
+        }
 
         /**
          * The events the chunk last refused completed before the place it was refused, each handed
@@ -238,16 +278,22 @@ namespace Lunarlight\Sse {
          *
          * @return list<Event>
          */
-        public function beforeRefusal(): array {}
+        public function beforeRefusal(): array
+        {
+        }
 
         /** What the next connection needs: the last event id dispatched and the wait asked for. */
-        public function reconnect(): Reconnect {}
+        public function reconnect(): Reconnect
+        {
+        }
 
         /**
          * The stream has ended: an event that no blank line completed is dropped, and what the next
          * connection needs is handed back.
          */
-        public function finish(): Reconnect {}
+        public function finish(): Reconnect
+        {
+        }
     }
 
     /**
@@ -259,33 +305,47 @@ namespace Lunarlight\Sse {
     final class Frame
     {
         /** A frame with nothing in it yet. */
-        public function __construct() {}
+        public function __construct()
+        {
+        }
 
         /** A frame carrying `data`, which a reader dispatches as a `message`. */
-        public static function message(#[SensitiveParameter] string $data): self {}
+        public static function message(#[SensitiveParameter] string $data): self
+        {
+        }
 
         /** A frame of a comment alone, which every reader passes over. */
-        public static function commentOnly(#[SensitiveParameter] string $comment): self {}
+        public static function commentOnly(#[SensitiveParameter] string $comment): self
+        {
+        }
 
         /** The same frame, carrying `data`; data that is empty is still dispatched. */
-        public function data(#[SensitiveParameter] string $data): self {}
+        public function data(#[SensitiveParameter] string $data): self
+        {
+        }
 
         /** The same frame, with `comment` before its fields. */
-        public function comment(#[SensitiveParameter] string $comment): self {}
+        public function comment(#[SensitiveParameter] string $comment): self
+        {
+        }
 
         /**
          * The same frame, setting the last event id to `id`; an empty id sets it to nothing.
          *
          * @throws SseError where `id` holds a line break or NUL
          */
-        public function id(#[SensitiveParameter] string $id): self {}
+        public function id(#[SensitiveParameter] string $id): self
+        {
+        }
 
         /**
          * The same frame, naming its event `name`; an empty name is the default, `message`.
          *
          * @throws SseError where `name` holds a line break
          */
-        public function name(string $name): self {}
+        public function name(string $name): self
+        {
+        }
 
         /**
          * The same frame, asking the client to wait `milliseconds` before it reconnects.
@@ -293,9 +353,13 @@ namespace Lunarlight\Sse {
          * @throws ValueError where it is below 0
          * @throws SseError where it is longer than {@see Reconnect::MOST_RETRY}
          */
-        public function retry(int $milliseconds): self {}
+        public function retry(int $milliseconds): self
+        {
+        }
 
         /** The frame as the stream carries it, ending with the blank line that dispatches it. */
-        public function write(): string {}
+        public function write(): string
+        {
+        }
     }
 }

@@ -1,0 +1,44 @@
+{
+  "component": "codegen",
+  "case": "scope/php/numbered-reserved-type",
+  "input": {
+    "language": "php",
+    "place": "type",
+    "steps": [
+      {
+        "numbered": {
+          "name": "List",
+          "casing": "pascal",
+          "source": "the first"
+        }
+      },
+      {
+        "numbered": {
+          "name": "List",
+          "casing": "pascal",
+          "source": "the second"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "named": {
+            "name": "List_",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "List2",
+            "wanted": "List_",
+            "first": "the first"
+          }
+        }
+      ]
+    }
+  }
+}

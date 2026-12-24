@@ -27,7 +27,7 @@ export function decode(text: string): number[] | undefined {
     if (!/^[\u0000-\u007f]*$/u.test(basic)) {
         return undefined;
     }
-    const output = Array.from(basic, (character) => character.charCodeAt(0));
+    const output = Array.from(basic, (character) => Number(character.codePointAt(0)));
     let n = INITIAL_N;
     let i = 0;
     let bias = INITIAL_BIAS;
@@ -66,7 +66,7 @@ function variable(
     let next = from;
     let weight = 1;
     for (let k = BASE; ; k += BASE) {
-        const digit = digitOf(encoded.charCodeAt(next));
+        const digit = digitOf(Number(encoded.codePointAt(next)));
         next += 1;
         if (digit === undefined) {
             return undefined;
@@ -98,7 +98,7 @@ function scalar(n: number): boolean {
 export function encode(codes: readonly number[]): string | undefined {
     let output = codes
         .filter((code) => code < 0x80)
-        .map((code) => String.fromCharCode(code))
+        .map((code) => String.fromCodePoint(code))
         .join('');
     const basic = output.length;
     if (basic > 0) {
@@ -182,5 +182,7 @@ function digitOf(code: number): number | undefined {
 
 /** The digit of a value below `BASE`, in lower case. */
 function digitFor(value: number): string {
-    return value < 26 ? String.fromCharCode(0x61 + value) : String.fromCharCode(0x30 + value - 26);
+    return value < 26
+        ? String.fromCodePoint(0x61 + value)
+        : String.fromCodePoint(0x30 + value - 26);
 }

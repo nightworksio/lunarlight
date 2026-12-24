@@ -1,0 +1,47 @@
+{
+  "component": "codegen",
+  "case": "scope/rust/numbered-kebab",
+  "input": {
+    "language": "rust",
+    "place": "member",
+    "steps": [
+      {
+        "numbered": {
+          "name": "user",
+          "casing": "kebab",
+          "source": "User"
+        }
+      },
+      {
+        "numbered": {
+          "name": "user",
+          "casing": "snake",
+          "source": "user"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "user",
+            "source": "User",
+            "first": null,
+            "most": null,
+            "held": null
+          }
+        },
+        {
+          "named": {
+            "name": "user",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

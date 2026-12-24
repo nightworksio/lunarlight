@@ -371,7 +371,9 @@ final class TraceVectorsTest extends VectorsTestCase
 /** A source of random bytes that hands the bytes it was given, eight at a time. */
 final class Handed implements Engine
 {
-    public function __construct(private string $bytes) {}
+    public function __construct(private string $bytes)
+    {
+    }
 
     public function generate(): string
     {
