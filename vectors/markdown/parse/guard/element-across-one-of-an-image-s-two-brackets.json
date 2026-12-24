@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/element-across-one-of-an-image-s-two-brackets",
+  "input": {
+    "text": "![a <X>[b](c)</X>](d)\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "crossing"
+  }
+}
