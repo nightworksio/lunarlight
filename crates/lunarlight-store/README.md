@@ -29,21 +29,14 @@ What is here:
   it held; `Closing`, why the connection an error came after closed,
   whether something was said or nothing was; and `RecordError`, why a
   record was not read or changed.
-- `sqlite`, which of SQLite's failures may work the next time, and
-  which say what they say about the table alone, by a code's number, by
-  its name and by the words of its message; which of SQLite's messages
-  quote a statement's own text; a statement held to being one; how many
-  rows a statement changed itself, of SQLite's counts; and the refusal
-  of a column that holds a fraction, for every backend over SQLite to
-  read alike.
 - `scan`, one reading of a text of SQL in either `Dialect`: where
   each statement ends, where it names a parameter, `$n` in both and
   `?n` in SQLite's, and what is text that ends nothing and names none,
   its strings, Postgres's `E'…'` strings, quoted names, comments,
   nested in Postgres, and bodies between dollar quotes. A file of
   statements is cut by it, `$n` written as each dialect numbers its
-  parameters, and `sqlite` and what the backends over Postgres share
-  read each statement through it.
+  parameters, and what the backends of a dialect share reads each
+  statement through it.
 - `address`, the database an address names, a host's
   `DATABASE_URL`, read alike by every host that is told which it keeps
   its state in: a Postgres server, a SQLite database by its path or its
@@ -100,10 +93,11 @@ that a runtime stays out of this one, and each passes the suite
 `lunarlight-testkit` has for its port.
 
 Those behind a JavaScript binding share what they have in common through
-`lunarlight-store-js`, and those over Postgres what its failures mean
-and how its statements are counted through
-`lunarlight-store-postgres-dialect`. Every SQL backend is a key-value
-one as well, through `SqlKv`.
+`lunarlight-store-js`, and those over one database what its failures
+mean and how its statements are counted through
+`lunarlight-store-sqlite-dialect` and `lunarlight-store-postgres-dialect`,
+so nothing here is of one database. Every SQL backend is a key-value one
+as well, through `SqlKv`.
 
 There are no tables here but the one `migrate` keeps its record in and
 the one `SqlKv` keeps its values in: the others belong to the
