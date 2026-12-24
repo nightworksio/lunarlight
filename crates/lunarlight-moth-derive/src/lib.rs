@@ -5,6 +5,53 @@
 //! against public API, as the documentation of its own crate shows first,
 //! and a derive writes that same `impl` and nothing else.
 //!
+//! # A row by the names of its columns
+//!
+//! `lunarlight-moth-sql` reads a row into a struct by the names of its
+//! columns, a line for each field:
+//!
+//! ```
+//! use lunarlight_moth_sql::{Columns, Named, SqlError};
+//!
+//! struct Note {
+//!     id: i64,
+//!     owner: String,
+//!     rank: Option<i32>,
+//! }
+//!
+//! impl Named for Note {
+//!     fn named(columns: &mut Columns<'_>) -> Result<Self, SqlError> {
+//!         Ok(Self {
+//!             id: columns.get("id")?,
+//!             owner: columns.get("owner_name")?,
+//!             rank: columns.get("rank")?,
+//!         })
+//!     }
+//! }
+//! ```
+//!
+//! [`Named`] writes those lines, each column by its field's name unless
+//! the field's `#[column(…)]` names another:
+//!
+//! ```
+//! use lunarlight_moth_derive::Named;
+//! use lunarlight_moth_sql::{Columns, Named, SqlError, Value};
+//!
+//! #[derive(Debug, PartialEq, Named)]
+//! struct Note {
+//!     id: i64,
+//!     #[column(name = "owner_name")]
+//!     owner: String,
+//!     rank: Option<i32>,
+//! }
+//!
+//! let names = ["rank".to_owned(), "id".to_owned(), "owner_name".to_owned()];
+//! let row = vec![Value::Null, Value::Integer(7), Value::Text("ada".to_owned())];
+//! let note = Note::named(&mut Columns::new(&names, row)?)?;
+//! assert_eq!(note, Note { id: 7, owner: "ada".to_owned(), rank: None });
+//! # Ok::<(), SqlError>(())
+//! ```
+//!
 //! # A type's schema
 //!
 //! `lunarlight-moth-contract` holds a body to the JSON Schema its type
@@ -80,18 +127,192 @@
 //! wasm32 build compiles it, and it is in no application that runs.
 //!
 //! The `impl` a derive writes names its trait by the crate's own name,
-//! `::lunarlight_moth_contract::Typed`, so the application names that
-//! crate in its manifest under the name it is published by.
+//! `::lunarlight_moth_sql::Named` and `::lunarlight_moth_contract::Typed`,
+//! so the application names that crate in its manifest under the name it
+//! is published by.
 
 #![forbid(unsafe_code)]
 
 use proc_macro::TokenStream;
 
 mod input;
+mod row;
 mod schema;
 #[cfg(test)]
 mod testing;
 mod words;
+
+/// Writes `lunarlight_moth_sql::Named` for a struct: each field read from
+/// the column of its name, as `Columns::get` reads it.
+///
+/// The names are those the database reports for the rows a statement
+/// answers, compared whatever the case of their ASCII letters, so the
+/// order the statement lists its columns in is none the struct depends
+/// on. A field's type is any `Columns::get` reads, and an `Option` reads
+/// a column that holds `NULL`.
+///
+/// The words of a field's `#[column(…)]`, parted by commas:
+///
+/// | The word | What it says |
+/// |---|---|
+/// | `name = "…"` | the column's name, where it is not the field's |
+/// | `optional` | a row with no such column is read, the field as `None` |
+///
+/// A field marked `optional` is an `Option`, read as `None` from a row
+/// of a statement that leaves the column out, as one of two statements
+/// that share the struct does. A column that is there is read as any
+/// other is, and refused as any other where it is off.
+///
+/// ```
+/// use lunarlight_moth_derive::Named;
+/// use lunarlight_moth_sql::{Columns, Named, SqlError, Value};
+///
+/// #[derive(Debug, PartialEq, Named)]
+/// struct Note {
+///     id: i64,
+///     #[column(optional)]
+///     rank: Option<i32>,
+/// }
+///
+/// let names = ["id".to_owned(), "rank".to_owned()];
+/// let with = Note::named(&mut Columns::new(&names, vec![Value::Integer(7), Value::Integer(2)])?)?;
+/// assert_eq!(with, Note { id: 7, rank: Some(2) });
+///
+/// let without = Note::named(&mut Columns::new(&names[..1], vec![Value::Integer(7)])?)?;
+/// assert_eq!(without, Note { id: 7, rank: None });
+///
+/// // The same line written by hand.
+/// #[derive(Debug, PartialEq)]
+/// struct ByHand {
+///     id: i64,
+///     rank: Option<i32>,
+/// }
+///
+/// impl Named for ByHand {
+///     fn named(columns: &mut Columns<'_>) -> Result<Self, SqlError> {
+///         Ok(Self {
+///             id: columns.get("id")?,
+///             rank: match columns.get("rank") {
+///                 Err(SqlError::Missing { .. }) => None,
+///                 read => read?,
+///             },
+///         })
+///     }
+/// }
+///
+/// let by_hand = ByHand::named(&mut Columns::new(&names[..1], vec![Value::Integer(7)])?)?;
+/// assert_eq!(by_hand, ByHand { id: 7, rank: None });
+/// # Ok::<(), SqlError>(())
+/// ```
+///
+/// A word that is off is an error of the compiler's at that word.
+/// `optional` on a field that is no `Option`:
+///
+/// ```compile_fail
+/// #[derive(lunarlight_moth_derive::Named)]
+/// struct Note {
+///     #[column(optional)]
+///     rank: i32,
+/// }
+/// ```
+///
+/// Two fields that read one column, whatever the case of its letters:
+///
+/// ```compile_fail
+/// #[derive(lunarlight_moth_derive::Named)]
+/// struct Note {
+///     id: i64,
+///     #[column(name = "ID")]
+///     key: i64,
+/// }
+/// ```
+///
+/// A name of no character, and one that is no text:
+///
+/// ```compile_fail
+/// #[derive(lunarlight_moth_derive::Named)]
+/// struct Note {
+///     #[column(name = "")]
+///     id: i64,
+/// }
+/// ```
+///
+/// ```compile_fail
+/// #[derive(lunarlight_moth_derive::Named)]
+/// struct Note {
+///     #[column(name = id)]
+///     id: i64,
+/// }
+/// ```
+///
+/// A word the derive does not know, one written twice, one given what it
+/// does not take, and an attribute of no word:
+///
+/// ```compile_fail
+/// #[derive(lunarlight_moth_derive::Named)]
+/// struct Note {
+///     #[column(rename = "key")]
+///     id: i64,
+/// }
+/// ```
+///
+/// ```compile_fail
+/// #[derive(lunarlight_moth_derive::Named)]
+/// struct Note {
+///     #[column(optional, optional)]
+///     id: Option<i64>,
+/// }
+/// ```
+///
+/// ```compile_fail
+/// #[derive(lunarlight_moth_derive::Named)]
+/// struct Note {
+///     #[column(optional = true)]
+///     id: Option<i64>,
+/// }
+/// ```
+///
+/// ```compile_fail
+/// #[derive(lunarlight_moth_derive::Named)]
+/// struct Note {
+///     #[column]
+///     id: i64,
+/// }
+/// ```
+///
+/// A struct the derive does not read: one with no named field, one that
+/// takes a parameter, an attribute on the struct, and an `enum`:
+///
+/// ```compile_fail
+/// #[derive(lunarlight_moth_derive::Named)]
+/// struct Note(i64);
+/// ```
+///
+/// ```compile_fail
+/// #[derive(lunarlight_moth_derive::Named)]
+/// struct Note<T> {
+///     id: T,
+/// }
+/// ```
+///
+/// ```compile_fail
+/// #[derive(lunarlight_moth_derive::Named)]
+/// #[column(name = "notes")]
+/// struct Note {
+///     id: i64,
+/// }
+/// ```
+///
+/// ```compile_fail
+/// #[derive(lunarlight_moth_derive::Named)]
+/// enum Note {
+///     One,
+/// }
+/// ```
+#[proc_macro_derive(Named, attributes(column))]
+pub fn named(written: TokenStream) -> TokenStream {
+    input::handed(row::derive(written.into())).into()
+}
 
 /// Writes `lunarlight_moth_contract::Typed` for a struct: its name, and
 /// the JSON Schema of an object with a member for each field.

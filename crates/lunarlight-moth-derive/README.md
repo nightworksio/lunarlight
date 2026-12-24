@@ -7,6 +7,52 @@ Nothing needs this crate. Each trait a derive writes is written by hand
 against public API, as the documentation of its own crate shows first,
 and a derive writes that same `impl` and nothing else.
 
+## A row by the names of its columns
+
+`lunarlight-moth-sql` reads a row into a struct by the names of its
+columns, a line for each field:
+
+```rust
+use lunarlight_moth_sql::{Columns, Named, SqlError};
+
+struct Note {
+    id: i64,
+    owner: String,
+    rank: Option<i32>,
+}
+
+impl Named for Note {
+    fn named(columns: &mut Columns<'_>) -> Result<Self, SqlError> {
+        Ok(Self {
+            id: columns.get("id")?,
+            owner: columns.get("owner_name")?,
+            rank: columns.get("rank")?,
+        })
+    }
+}
+```
+
+`Named` writes those lines, each column by its field's name unless
+the field's `#[column(…)]` names another:
+
+```rust
+use lunarlight_moth_derive::Named;
+use lunarlight_moth_sql::{Columns, Named, SqlError, Value};
+
+#[derive(Debug, PartialEq, Named)]
+struct Note {
+    id: i64,
+    #[column(name = "owner_name")]
+    owner: String,
+    rank: Option<i32>,
+}
+
+let names = ["rank".to_owned(), "id".to_owned(), "owner_name".to_owned()];
+let row = vec![Value::Null, Value::Integer(7), Value::Text("ada".to_owned())];
+let note = Note::named(&mut Columns::new(&names, row)?)?;
+assert_eq!(note, Note { id: 7, owner: "ada".to_owned(), rank: None });
+```
+
 ## A type's schema
 
 `lunarlight-moth-contract` holds a body to the JSON Schema its type
@@ -82,8 +128,9 @@ application and runs in the compiler, so this is no core crate: no
 wasm32 build compiles it, and it is in no application that runs.
 
 The `impl` a derive writes names its trait by the crate's own name,
-`::lunarlight_moth_contract::Typed`, so the application names that
-crate in its manifest under the name it is published by.
+`::lunarlight_moth_sql::Named` and `::lunarlight_moth_contract::Typed`,
+so the application names that crate in its manifest under the name it
+is published by.
 
 ## Moth
 
