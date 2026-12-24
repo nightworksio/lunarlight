@@ -93,6 +93,8 @@ assert_eq!(response.body(), b"Buy milk");
 
 - [Getting started](getting-started.md): a minimal application on a
   native process, and its first test.
+- [A first API](tutorial.md): the project `moth new` writes, from the
+  command to a deployed endpoint.
 - [Routing and handlers](routing.md): routes, extractors, answers,
   refusals, the pipeline, guards, health and the audit log.
 - [Forms and uploads](forms.md): a form's fields read into a type, and

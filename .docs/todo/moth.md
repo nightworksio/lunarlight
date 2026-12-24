@@ -162,6 +162,20 @@ P9.96 and P9.100. Before P10.18: P9.97.
       request made as an `Actor`, which `moth-auth` gives as a session
       behind its `testing` feature.
 
+## A first project
+
+- [ ] **P10.33 A starter.** (M) `moth-cli`'s `moth new NAME [--host
+      HOST]`: a small, complete project written through the files port
+      into a directory of its own, for the tokio host: a group of routes
+      behind a middleware, a checked body, a table with its migration
+      and its row, a test over `TestHost` and its released contract. Its
+      name is held to a crate's and to a directory's on every platform,
+      a directory that holds something is left as it is, and the project
+      is built and run as the tokio host's test `tests/starter`.
+- [ ] **P10.34 A tutorial.** (S) `.docs/moth/tutorial.md`: from `moth
+      new` to a deployed endpoint, each block a run of lines of the
+      project `new` writes, which `docs.py` and a test of it hold.
+
 ## Adoption
 
 - [ ] **P10.25 The first application.** (M, `lunarlight-adopter`) A draft

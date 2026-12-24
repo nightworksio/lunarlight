@@ -84,6 +84,24 @@ Each `migrate` command takes `--history` to name one list, and runs
 without starting the application. These names are the program's
 (`RESERVED`), so no command of yours takes one.
 
+## A project to start from
+
+`moth` is a program of its own, the crate's example, which stands before
+any application. Its one command writes a small, complete project into a
+directory named for it:
+
+<!-- from: crates/lunarlight-moth-cli/examples/moth.rs -->
+
+```bash
+cargo install --git https://github.com/nightworksio/lunarlight lunarlight-moth-cli --example moth
+moth new field-notes
+```
+
+The name is the directory's and the crate's at once, so it is one both
+take on every platform. A directory of that name that holds something is
+left as it is. `--host` names what serves the project, and `tokio` is
+the default. [A first API](tutorial.md) walks through what it writes.
+
 ## Exit codes
 
 | Code | When |
