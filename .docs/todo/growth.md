@@ -119,3 +119,8 @@ stack of them.
       `lunarlight-extractor`, M) Two builds of one release put in order,
       and `oci`, `registry`, `version` and `forge` for a script in
       Python.
+- [ ] **P9.166 `unicode`: Unicode's tables in one crate.** (agent:
+      `lunarlight-architect`, M) The combining marks, what IDNA reads of
+      a character and UTS #46's mapping, each at one version, written by
+      one script, with `idna` and `codegen` reading through it and the
+      TypeScript packages holding copies the script writes.
