@@ -85,3 +85,17 @@ test('the characters of a text are read as the text is', () => {
     expect(firstLineEnd(['é', '👩', '\r', '\n', 'x', '\n'])).toBe('\r\n');
     expect(firstLineEnd(['a', '\r'], false)).toBeUndefined();
 });
+
+test('a return and the line feed after it are one line end, and the other way round two', () => {
+    for (const lone of [true, false]) {
+        expect(firstLineEnd('a\r\nb', lone)).toBe('\r\n');
+        expect(firstLineEnd('a\r\n', lone)).toBe('\r\n');
+        expect(firstLineEnd('a\n\rb', lone)).toBe('\n');
+    }
+});
+
+test('a text with no line end shows none, and a return at its end is one where it ends a line', () => {
+    expect([firstLineEnd('ab c'), firstLineEnd('ab c', false)]).toEqual([undefined, undefined]);
+    expect([firstLineEnd('\r'), firstLineEnd('\r', false)]).toEqual(['\r', undefined]);
+    expect([firstLineEnd('a\rb'), firstLineEnd('a\rb', false)]).toEqual(['\r', undefined]);
+});
