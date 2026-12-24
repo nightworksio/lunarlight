@@ -1,0 +1,510 @@
+{
+  "component": "locale",
+  "case": "address/polish",
+  "input": {
+    "address_marks": [
+      "Czy chce Pan kontynuować?",
+      "Pan",
+      "pan Kowalski",
+      "PAN",
+      "Proszę Państwa, dziękujemy Pani.",
+      "Czy masz swoje konto? Twoje dane, dla ciebie.",
+      "ci ludzie",
+      "ty i wy",
+      "państwo",
+      "Panie i Panowie",
+      "Kocham cię",
+      "CIĘ",
+      "panna",
+      "Dziękujemy Panu za Pana list.",
+      "z tobą, o tobie, twój, twoją",
+      "dla was, wam, z wami, wasz, wasza, wasze, wasi",
+      "Paniom, Pań, Paniami, Paniach, Panom, Panów, Panami, Panach, Panem, Panią, Państwu, Państwem",
+      "twojego, twojej, twojemu, twoim, twoich, twoimi, twoi, twoja",
+      "waszego, waszej, waszemu, waszą, waszym, waszych, waszymi"
+    ],
+    "language": "pl"
+  },
+  "expect": {
+    "ok": {
+      "Czy chce Pan kontynuować?": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Pan",
+            "ambiguous": false,
+            "start": 9,
+            "end": 12
+          }
+        ]
+      },
+      "Pan": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Pan",
+            "ambiguous": true,
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      "pan Kowalski": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "pan",
+            "ambiguous": true,
+            "start": 0,
+            "end": 3
+          }
+        ]
+      },
+      "PAN": {
+        "addressing": "words",
+        "marks": []
+      },
+      "Proszę Państwa, dziękujemy Pani.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Państwa",
+            "ambiguous": false,
+            "start": 8,
+            "end": 16
+          },
+          {
+            "address": "formal",
+            "word": "Pani",
+            "ambiguous": false,
+            "start": 30,
+            "end": 34
+          }
+        ]
+      },
+      "Czy masz swoje konto? Twoje dane, dla ciebie.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "twoje",
+            "ambiguous": false,
+            "start": 22,
+            "end": 27
+          },
+          {
+            "address": "informal",
+            "word": "ciebie",
+            "ambiguous": false,
+            "start": 38,
+            "end": 44
+          }
+        ]
+      },
+      "ci ludzie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "ci",
+            "ambiguous": true,
+            "start": 0,
+            "end": 2
+          }
+        ]
+      },
+      "ty i wy": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "ty",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "address": "informal",
+            "word": "wy",
+            "ambiguous": false,
+            "start": 5,
+            "end": 7
+          }
+        ]
+      },
+      "państwo": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "państwo",
+            "ambiguous": true,
+            "start": 0,
+            "end": 8
+          }
+        ]
+      },
+      "Panie i Panowie": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Panie",
+            "ambiguous": true,
+            "start": 0,
+            "end": 5
+          },
+          {
+            "address": "formal",
+            "word": "Panowie",
+            "ambiguous": false,
+            "start": 8,
+            "end": 15
+          }
+        ]
+      },
+      "Kocham cię": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "cię",
+            "ambiguous": false,
+            "start": 7,
+            "end": 11
+          }
+        ]
+      },
+      "CIĘ": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "cię",
+            "ambiguous": false,
+            "start": 0,
+            "end": 4
+          }
+        ]
+      },
+      "panna": {
+        "addressing": "words",
+        "marks": []
+      },
+      "Dziękujemy Panu za Pana list.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Panu",
+            "ambiguous": false,
+            "start": 12,
+            "end": 16
+          },
+          {
+            "address": "formal",
+            "word": "Pana",
+            "ambiguous": false,
+            "start": 20,
+            "end": 24
+          }
+        ]
+      },
+      "z tobą, o tobie, twój, twoją": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "tobą",
+            "ambiguous": false,
+            "start": 2,
+            "end": 7
+          },
+          {
+            "address": "informal",
+            "word": "tobie",
+            "ambiguous": false,
+            "start": 11,
+            "end": 16
+          },
+          {
+            "address": "informal",
+            "word": "twój",
+            "ambiguous": false,
+            "start": 18,
+            "end": 23
+          },
+          {
+            "address": "informal",
+            "word": "twoją",
+            "ambiguous": false,
+            "start": 25,
+            "end": 31
+          }
+        ]
+      },
+      "dla was, wam, z wami, wasz, wasza, wasze, wasi": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "was",
+            "ambiguous": false,
+            "start": 4,
+            "end": 7
+          },
+          {
+            "address": "informal",
+            "word": "wam",
+            "ambiguous": false,
+            "start": 9,
+            "end": 12
+          },
+          {
+            "address": "informal",
+            "word": "wami",
+            "ambiguous": false,
+            "start": 16,
+            "end": 20
+          },
+          {
+            "address": "informal",
+            "word": "wasz",
+            "ambiguous": false,
+            "start": 22,
+            "end": 26
+          },
+          {
+            "address": "informal",
+            "word": "wasza",
+            "ambiguous": false,
+            "start": 28,
+            "end": 33
+          },
+          {
+            "address": "informal",
+            "word": "wasze",
+            "ambiguous": false,
+            "start": 35,
+            "end": 40
+          },
+          {
+            "address": "informal",
+            "word": "wasi",
+            "ambiguous": false,
+            "start": 42,
+            "end": 46
+          }
+        ]
+      },
+      "Paniom, Pań, Paniami, Paniach, Panom, Panów, Panami, Panach, Panem, Panią, Państwu, Państwem": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Paniom",
+            "ambiguous": true,
+            "start": 0,
+            "end": 6
+          },
+          {
+            "address": "formal",
+            "word": "Pań",
+            "ambiguous": false,
+            "start": 8,
+            "end": 12
+          },
+          {
+            "address": "formal",
+            "word": "Paniami",
+            "ambiguous": false,
+            "start": 14,
+            "end": 21
+          },
+          {
+            "address": "formal",
+            "word": "Paniach",
+            "ambiguous": false,
+            "start": 23,
+            "end": 30
+          },
+          {
+            "address": "formal",
+            "word": "Panom",
+            "ambiguous": false,
+            "start": 32,
+            "end": 37
+          },
+          {
+            "address": "formal",
+            "word": "Panów",
+            "ambiguous": false,
+            "start": 39,
+            "end": 45
+          },
+          {
+            "address": "formal",
+            "word": "Panami",
+            "ambiguous": false,
+            "start": 47,
+            "end": 53
+          },
+          {
+            "address": "formal",
+            "word": "Panach",
+            "ambiguous": false,
+            "start": 55,
+            "end": 61
+          },
+          {
+            "address": "formal",
+            "word": "Panem",
+            "ambiguous": false,
+            "start": 63,
+            "end": 68
+          },
+          {
+            "address": "formal",
+            "word": "Panią",
+            "ambiguous": false,
+            "start": 70,
+            "end": 76
+          },
+          {
+            "address": "formal",
+            "word": "Państwu",
+            "ambiguous": false,
+            "start": 78,
+            "end": 86
+          },
+          {
+            "address": "formal",
+            "word": "Państwem",
+            "ambiguous": false,
+            "start": 88,
+            "end": 97
+          }
+        ]
+      },
+      "twojego, twojej, twojemu, twoim, twoich, twoimi, twoi, twoja": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "twojego",
+            "ambiguous": false,
+            "start": 0,
+            "end": 7
+          },
+          {
+            "address": "informal",
+            "word": "twojej",
+            "ambiguous": false,
+            "start": 9,
+            "end": 15
+          },
+          {
+            "address": "informal",
+            "word": "twojemu",
+            "ambiguous": false,
+            "start": 17,
+            "end": 24
+          },
+          {
+            "address": "informal",
+            "word": "twoim",
+            "ambiguous": false,
+            "start": 26,
+            "end": 31
+          },
+          {
+            "address": "informal",
+            "word": "twoich",
+            "ambiguous": false,
+            "start": 33,
+            "end": 39
+          },
+          {
+            "address": "informal",
+            "word": "twoimi",
+            "ambiguous": false,
+            "start": 41,
+            "end": 47
+          },
+          {
+            "address": "informal",
+            "word": "twoi",
+            "ambiguous": false,
+            "start": 49,
+            "end": 53
+          },
+          {
+            "address": "informal",
+            "word": "twoja",
+            "ambiguous": false,
+            "start": 55,
+            "end": 60
+          }
+        ]
+      },
+      "waszego, waszej, waszemu, waszą, waszym, waszych, waszymi": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "waszego",
+            "ambiguous": false,
+            "start": 0,
+            "end": 7
+          },
+          {
+            "address": "informal",
+            "word": "waszej",
+            "ambiguous": false,
+            "start": 9,
+            "end": 15
+          },
+          {
+            "address": "informal",
+            "word": "waszemu",
+            "ambiguous": false,
+            "start": 17,
+            "end": 24
+          },
+          {
+            "address": "informal",
+            "word": "waszą",
+            "ambiguous": false,
+            "start": 26,
+            "end": 32
+          },
+          {
+            "address": "informal",
+            "word": "waszym",
+            "ambiguous": false,
+            "start": 34,
+            "end": 40
+          },
+          {
+            "address": "informal",
+            "word": "waszych",
+            "ambiguous": false,
+            "start": 42,
+            "end": 49
+          },
+          {
+            "address": "informal",
+            "word": "waszymi",
+            "ambiguous": false,
+            "start": 51,
+            "end": 58
+          }
+        ]
+      }
+    }
+  }
+}

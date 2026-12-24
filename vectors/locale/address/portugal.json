@@ -1,0 +1,95 @@
+{
+  "component": "locale",
+  "case": "address/portugal",
+  "input": {
+    "address_marks": [
+      "Você tem uma conta.",
+      "você",
+      "VOCÊ",
+      "vocês",
+      "você",
+      "Tu tens a tua conta.",
+      "O senhor tem a sua conta."
+    ],
+    "language": "pt-PT"
+  },
+  "expect": {
+    "ok": {
+      "Você tem uma conta.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "você",
+            "ambiguous": false,
+            "start": 0,
+            "end": 5
+          }
+        ]
+      },
+      "você": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "você",
+            "ambiguous": false,
+            "start": 0,
+            "end": 5
+          }
+        ]
+      },
+      "VOCÊ": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "você",
+            "ambiguous": false,
+            "start": 0,
+            "end": 5
+          }
+        ]
+      },
+      "vocês": {
+        "addressing": "words",
+        "marks": []
+      },
+      "você": {
+        "addressing": "words",
+        "marks": []
+      },
+      "Tu tens a tua conta.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "tu",
+            "ambiguous": false,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "address": "informal",
+            "word": "tua",
+            "ambiguous": false,
+            "start": 10,
+            "end": 13
+          }
+        ]
+      },
+      "O senhor tem a sua conta.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "senhor",
+            "ambiguous": true,
+            "start": 2,
+            "end": 8
+          }
+        ]
+      }
+    }
+  }
+}

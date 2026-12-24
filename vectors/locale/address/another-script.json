@@ -1,0 +1,21 @@
+{
+  "component": "locale",
+  "case": "address/another-script",
+  "input": {
+    "address_marks": [
+      "Vy i ty",
+      "Вы и ты"
+    ],
+    "language": "ru-Latn"
+  },
+  "expect": {
+    "ok": {
+      "Vy i ty": {
+        "addressing": "unknown"
+      },
+      "Вы и ты": {
+        "addressing": "unknown"
+      }
+    }
+  }
+}
