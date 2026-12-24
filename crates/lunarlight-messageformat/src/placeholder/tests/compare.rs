@@ -7,7 +7,8 @@ use super::*;
 fn mismatches(style: Style, source: &str, translation: &str) -> Vec<String> {
     let asked = style.find(source).unwrap();
     let given = style.find(translation).unwrap();
-    compare(&asked, &given)
+    style
+        .compare(&asked, &given)
         .iter()
         .map(|mismatch| {
             let text = if mismatch.kind == MismatchKind::Missing {
@@ -104,4 +105,105 @@ fn a_translation_keeps_its_sources_arguments_in_any_order() {
         mismatches(Style::Mf2, "{#b}x{/b}", "{#b}x"),
         ["other_conversion Markup(\"b\") {#b}"]
     );
+}
+
+#[test]
+fn a_laravel_key_is_one_with_text_of_another_script_written_against_it() {
+    for (source, translation) in [
+        (":n", ":n"),
+        ("Took :nmin", "Заняло :nм"),
+        ("Заняло :nм", "Took :nmin"),
+        (":durationms", ":durationмс"),
+        (":seconds seconds", ":secondsс"),
+        (":secondsс", ":seconds seconds"),
+        (":nм", ":nс"),
+        (":Days", ":DAYSс"),
+        (":name", ":Nameс"),
+        (":n_1", ":n_1м"),
+        // The longest key a name begins with is its key.
+        (":nmin of :n", ":nmм из :nм"),
+        (":имя", ":Имя"),
+        (":é", ":é"),
+    ] {
+        assert_eq!(
+            mismatches(Style::Laravel, source, translation),
+            Vec::<String>::new(),
+            "{source} {translation}"
+        );
+    }
+}
+
+#[test]
+fn a_laravel_name_in_ascii_alone_is_no_key_cut_short() {
+    let found = |source, translation| mismatches(Style::Laravel, source, translation);
+    assert_eq!(
+        found(":n", ":m"),
+        ["missing Named(\"n\") :n", "unknown Named(\"m\") :m"]
+    );
+    assert_eq!(
+        found(":name", ":n"),
+        ["missing Named(\"name\") :name", "unknown Named(\"n\") :n"]
+    );
+    assert_eq!(
+        found(":n", ":nmin"),
+        ["missing Named(\"n\") :n", "unknown Named(\"nmin\") :nmin"]
+    );
+    assert_eq!(
+        found(":nmin", ":mм"),
+        ["missing Named(\"nmin\") :nmin", "unknown Named(\"m\") :mм"]
+    );
+    // A key the translation leaves out is missing, whatever it begins with.
+    assert_eq!(
+        found(":count of :n", ":nм и :nм"),
+        [
+            "missing Named(\"count\") :count",
+            "other_count Named(\"n\") :nм"
+        ]
+    );
+    assert_eq!(found(":n", ":nм и :nм"), ["other_count Named(\"n\") :nм"]);
+    assert_eq!(found(":n", ":n :xм"), ["unknown Named(\"x\") :xм"]);
+    // The capitals of a key are told from those of its first letter.
+    assert_eq!(
+        found(":name", ":NaMEс"),
+        [
+            "missing Named(\"name\") :name",
+            "unknown Named(\"naME\") :NaMEс"
+        ]
+    );
+    assert_eq!(
+        found(":name", ":nAMEс"),
+        [
+            "missing Named(\"name\") :name",
+            "unknown Named(\"nAME\") :nAMEс"
+        ]
+    );
+    // A name of another script alone is its own key.
+    assert_eq!(
+        found(":имя", ":город"),
+        [
+            "missing Named(\"имя\") :имя",
+            "unknown Named(\"город\") :город"
+        ]
+    );
+    // What passes unfound: a key cut short with such text against it.
+    assert_eq!(found(":name", ":nм"), Vec::<String>::new());
+}
+
+#[test]
+fn every_other_syntax_is_compared_by_its_names_whole() {
+    let asked = mustache("{{n}}").unwrap();
+    let given = mustache("{{nм}}").unwrap();
+    assert_eq!(compare(&asked, &given).len(), 2);
+    for style in Style::ALL {
+        let found = style.compare(&asked, &given).len();
+        assert_eq!(
+            found,
+            if style == Style::Laravel { 0 } else { 2 },
+            "{style:?}"
+        );
+    }
+    // What is no name is compared as it is.
+    let asked = printf("%s :nм").unwrap();
+    assert_eq!(compare_laravel(&asked, &[]), compare(&asked, &[]));
+    assert_eq!(compare_laravel(&asked, &asked), Vec::new());
 }
