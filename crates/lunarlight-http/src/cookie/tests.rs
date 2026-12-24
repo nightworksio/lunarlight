@@ -109,6 +109,53 @@ fn a_domain_of_a_dot_alone_is_no_domain_in_the_place_of_the_one_before() {
 }
 
 #[test]
+fn a_text_with_a_control_character_is_no_cookie_wherever_it_stands() {
+    let controls = (0..=0x1f_u8).chain([0x7f]).filter(|byte| *byte != b'\t');
+    for control in controls.map(char::from) {
+        for text in [
+            format!("a{control}c=b"),
+            format!("a=b{control}c"),
+            format!("a=b; Domain=a{control}.example"),
+            format!("a=b; Path=/x{control}y"),
+            format!("a=b; Expires=Wed, 09 Jun 2021 10:18:14 GMT{control}"),
+            format!("a=b; Other={control}"),
+            format!("a=b;{control}"),
+            format!("{control}a=b"),
+        ] {
+            assert_eq!(SetCookie::parse(&text), None, "{text:?}");
+        }
+    }
+    // A tab is none of them, and the first byte past them is kept.
+    assert_eq!(read("a=1\t2").value().expose(), "1\t2");
+    assert_eq!(read("a=1 2").value().expose(), "1 2");
+    assert_eq!(read("a=\u{80}").value().expose(), "\u{80}");
+    assert_eq!(read("a=~").value().expose(), "~");
+}
+
+#[test]
+fn what_is_read_is_written_as_one_line_and_made_again_where_a_server_writes_it() {
+    // What a server may not write and a user agent reads all the same: it
+    // is kept as written, and ends no header and begins no attribute.
+    let lenient = read("a b=\"1, 2\\\u{e9}\t3\"; Domain=a_b.example; Path=/x\ty");
+    assert_eq!(lenient.name(), "a b");
+    assert_eq!(lenient.domain_named(), Some("a_b.example"));
+    assert_eq!(lenient.path_named(), Some("/x\ty"));
+    let written = lenient.header();
+    assert_eq!(
+        written.expose().as_str(),
+        "a b=\"1, 2\\\u{e9}\t3\"; Domain=a_b.example; Path=/x\ty"
+    );
+    assert_eq!(SetCookie::parse(&written.expose()), Some(lenient));
+    // What a server may write is made again through the builder, the same.
+    let strict = read("SID=31d4; Max-Age=60; Domain=.A.example; Path=/docs; Secure");
+    let made = SetCookie::new(strict.name(), strict.value().clone())
+        .and_then(|cookie| cookie.domain(strict.domain_named().unwrap()))
+        .and_then(|cookie| cookie.path(strict.path_named().unwrap()))
+        .map(|cookie| cookie.max_age(60).secure());
+    assert_eq!(made, Ok(strict));
+}
+
+#[test]
 fn a_text_without_a_name_or_past_the_bound_is_no_cookie() {
     for refused in ["", "a", "=b", "  =b", "; a=b", "a; b=c"] {
         assert_eq!(SetCookie::parse(refused), None, "{refused:?}");

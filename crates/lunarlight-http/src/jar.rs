@@ -34,7 +34,7 @@ use lunarlight_idna::host::is_number;
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::base::{agreed, origin_of};
-use crate::cookie::{MOST_BYTES, MOST_MAX_AGE, SameSite, SetCookie};
+use crate::cookie::{MOST_BYTES, MOST_MAX_AGE, SameSite, SetCookie, is_control};
 use crate::reference::split;
 use crate::response::Response;
 use crate::shared::Shared;
@@ -257,11 +257,9 @@ impl<C: Clock> Jar<C> {
         let name = cookie.name();
         let value = cookie.value().expose();
         let path = path_of(&place, cookie);
-        let written = cookie.domain_named().unwrap_or_default();
-        let controlled = [name, value.as_str(), path.as_str(), written]
-            .iter()
-            .any(|part| part.chars().any(|c| c.is_ascii_control() && c != '\t'));
-        if controlled {
+        // A cookie holds no control character as it is read or made, so
+        // only the path the URL gives one without a `Path` can.
+        if path.bytes().any(is_control) {
             return Err(JarError(JarKind::Character));
         }
         if name.len().saturating_add(value.len()) > MOST_BYTES {
@@ -570,7 +568,8 @@ fn is_address(host: &str) -> bool {
 pub enum JarKind {
     /// The URL is no `http` or `https` URL with a host.
     Url,
-    /// A name, a value, a path or a domain holds a control character.
+    /// The path it would go below, which the URL gives a cookie without
+    /// a `Path`, holds a control character.
     Character,
     /// The name and the value are longer than 4096 bytes together.
     TooLong,
