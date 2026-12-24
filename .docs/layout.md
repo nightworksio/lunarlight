@@ -26,10 +26,11 @@ lunarlight/
     lunarlight-webauthn/ -session/ -registry/ -native/ -egress-tokio/
     lunarlight-egress-workers/ -chat/ -url/ -trace/ -trace-grpc/ -tar/ -gzip/ -translate/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
-    lunarlight-moth/      Moth's core (2.4), and its feature crates and hosts:
+    lunarlight-moth/      Moth's core (2.4), its feature crates, hosts and derives:
     lunarlight-moth-sql/ -moth-queue/ -moth-workflow/ -moth-auth/
     lunarlight-moth-otel/ -moth-contract/ -moth-cli/
     lunarlight-moth-tokio/ -moth-workers/ -moth-spin/ -moth-lambda/
+    lunarlight-moth-derive/
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a
                           binary that prints the core crates, the engines,

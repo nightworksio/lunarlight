@@ -248,6 +248,7 @@ moth features moth-sql · moth-queue · moth-workflow · moth-auth · moth-otel
              moth-contract
 moth hosts   moth-tokio · moth-workers · moth-spin · moth-fastly · moth-lambda
              moth-cli
+moth derive  moth-derive
 umbrella     lunarlight
 bindings     php (ext-lunarlight) · bridge · c (lunarlight.h) · python (lunarlight-native) · wasm (@nightworksio/lunarlight-wasm)
 harnesses    fuzz · redact-probe
@@ -737,17 +738,16 @@ Each of its crates names in its row of the architecture table the outside crates
 it may use, and no crate of the kit, binding, harness or tool names a
 crate of Moth.
 
-Its core, its feature crates and its host crates are the three `moth`
-lines of 2.2's diagram, above the five layers and beside the umbrella.
-Each names the components and adapters of the five, a feature crate names
-`moth` too and a host the feature crates whose ports it gives, and none
-names the umbrella, a binding, a harness or a tool.
+Its core, its feature crates, its host crates and its derives are the
+four `moth` lines of 2.2's diagram, above the five layers and beside the
+umbrella. Each names the components and adapters of the five, a feature
+crate names `moth` too and a host the feature crates whose ports it
+gives, and none names the umbrella, a binding, a harness or a tool.
 
-`moth-cli`, a tool that drives an application, stands on the hosts' line,
-so that it names the feature crates whose commands it runs, the
-migrations of `moth-sql` among them. It names no runtime, and builds for
-both wasm32 targets as a core crate does. The project it starts,
-`moth new`, is written through the files port.
+`moth-cli`, a tool that drives an application, stands on the hosts' line
+to name the feature crates whose commands it runs, `moth-sql`'s migrations
+among them. It names no runtime and builds for both wasm32 targets as a
+core crate does. `moth new`'s project is written through the files port.
 
 Each is published as a component is, as `lunarlight-` and its name:
 `lunarlight-moth`, `lunarlight-moth-sql`, `lunarlight-moth-tokio` and so

@@ -69,6 +69,14 @@ pub enum Layer {
     /// which names the feature crates whose commands it runs and is a core
     /// crate, reaching no runtime.
     MothHosts,
+    /// Moth's derives, `moth-derive`: the procedural macros that write an
+    /// `impl` an application otherwise writes by hand, each against public
+    /// API. It stands above every other crate of Moth, so that none of them
+    /// names it, for its tests either: an application takes it or leaves
+    /// it, and Moth is whole without it. It is no core crate, since a
+    /// procedural macro is built for the machine that compiles and never
+    /// for where an application runs.
+    MothDerive,
     /// Above the five layers: the `lunarlight` crate, which re-exports
     /// every component behind a feature of its own (ADR-0011). It names
     /// every component and nothing else, and only a binding or a harness
@@ -137,7 +145,12 @@ pub const COMPONENTS: &[Component] = rows::ROWS;
 /// crate of the kit, binding, harness or tool names a crate of them, and
 /// each of their crates keeps a list of the outside crates it may name in
 /// its own row, so a host's runtime is its alone.
-pub const FRAMEWORK: &[Layer] = &[Layer::Moth, Layer::MothFeatures, Layer::MothHosts];
+pub const FRAMEWORK: &[Layer] = &[
+    Layer::Moth,
+    Layer::MothFeatures,
+    Layer::MothHosts,
+    Layer::MothDerive,
+];
 
 /// The target each of Moth's hosts runs on, by its crate, which the CI job
 /// of the hosts builds it for: `host` is the machine's own. A host reaches
@@ -537,6 +550,11 @@ pub const SPEC: Spec<Layer> = Spec {
         Part {
             layer: Layer::MothHosts,
             label: "moth hosts",
+            files: &[],
+        },
+        Part {
+            layer: Layer::MothDerive,
+            label: "moth derive",
             files: &[],
         },
         Part {

@@ -685,6 +685,18 @@ pub(super) const ROWS: &[Component] = &[
         outside: Some(&["clap", "jiff"]),
         ..core("lunarlight-moth-cli", Layer::MothHosts)
     },
+    // Its derives: procedural macros, built for the machine that compiles an
+    // application and never for where it runs, so no core crate. The crate
+    // is a layer of its own above every other crate of Moth, so that none
+    // of them names it, for its tests either: the `impl` a derive writes is
+    // written by hand against public API everywhere in Moth, and only an
+    // application takes the shorter spelling. Its own tests name the
+    // feature crates whose traits it writes. `syn` reads the struct and
+    // `quote` writes the `impl`, over `proc-macro2`'s tokens.
+    Component {
+        outside: Some(&["proc-macro2", "quote", "syn"]),
+        ..Row::new("lunarlight-moth-derive", Layer::MothDerive, Role::Host)
+    },
     // The engines as a PHP extension: glue to PHP through ext-php-rs, built
     // against a PHP and run there by its own step. A workspace of its own,
     // `bindings/php`, which the architecture tests read beside this one. The

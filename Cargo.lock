@@ -2823,6 +2823,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-moth-derive"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-moth-lambda"
 version = "0.0.0"
 dependencies = [
