@@ -19,8 +19,11 @@
 
 #![no_main]
 
+#[path = "service_response.rs"]
+mod service_response;
+
 use libfuzzer_sys::fuzz_target;
-use lunarlight_http::{Headers, Response};
+use lunarlight_http::Response;
 use lunarlight_locale::Tag;
 use lunarlight_secret::Secret;
 use lunarlight_translate::{Api, Dictionary, Error, Glossary, Kind, Limits, Text, Translate};
@@ -184,21 +187,8 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let status = STATUSES[usize::from(*second) % STATUSES.len()];
-    // A response's headers are held as they arrived, as a client holds them.
-    let (headers, body) = match HEADERS.get(usize::from(*third) % 3) {
-        Some(name) => {
-            let split = rest
-                .iter()
-                .position(|byte| *byte == b'\n')
-                .unwrap_or(rest.len());
-            let (value, body) = rest.split_at(split);
-            let value = String::from_utf8_lossy(value).into_owned();
-            let headers = Headers::received([(*name, value)]);
-            (headers, body.get(1..).unwrap_or_default())
-        }
-        None => (Headers::new(), rest),
-    };
-    let response = Response::new(status, headers, body);
+    let response =
+        service_response::response(status, HEADERS.get(usize::from(*third) % 3).copied(), rest);
     if *first >= 240 {
         managed(*first, &response);
         return;
@@ -216,6 +206,7 @@ fuzz_target!(|data: &[u8]| {
             // A translation is what the service wrote with its markup read,
             // which is no longer than it, and each kept part in place of
             // the element it numbers, once.
+            let body = response.body.as_deref().unwrap_or_default();
             let most = body.len() + KEPT.iter().map(|part| part.len()).sum::<usize>();
             match marked.text() {
                 Ok(text) => {

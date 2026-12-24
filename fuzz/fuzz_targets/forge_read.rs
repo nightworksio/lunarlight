@@ -21,9 +21,12 @@
 
 #![no_main]
 
+#[path = "service_response.rs"]
+mod service_response;
+
 use libfuzzer_sys::fuzz_target;
 use lunarlight_forge::{Api, Error, Flow, Limits, Repository, Step, VariableOptions, Which};
-use lunarlight_http::{Headers, Response};
+use lunarlight_http::Response;
 
 /// The statuses the second byte picks from.
 const STATUSES: [u16; 11] = [200, 201, 304, 400, 401, 403, 404, 409, 412, 422, 429];
@@ -145,22 +148,7 @@ fuzz_target!(|data: &[u8]| {
     };
     let repository = repository(*first);
     let status = STATUSES[usize::from(*second) % STATUSES.len()];
-    // A response's headers are held as they arrived, as a client holds them.
-    let (headers, body) = if first & 0x80 != 0 {
-        let split = rest
-            .iter()
-            .position(|byte| *byte == b'\n')
-            .unwrap_or(rest.len());
-        let (link, body) = rest.split_at(split);
-        let link = String::from_utf8_lossy(link).into_owned();
-        (
-            Headers::received([("Link", link)]),
-            body.get(1..).unwrap_or_default(),
-        )
-    } else {
-        (Headers::new(), rest)
-    };
-    let response = Response::new(status, headers, body);
+    let response = service_response::response(status, (first & 0x80 != 0).then_some("Link"), rest);
     let base = repository.api().base().to_owned();
     let revision = || lunarlight_forge::Revision::new(SHA);
     let one = lunarlight_forge::Change::new("m").update("a/b", b"x", revision());
