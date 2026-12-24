@@ -170,7 +170,10 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   reaches for `Sql`; Deno KV,
   Fastly KV, DynamoDB, Spin's key-value store and a branch on GitHub,
   GitLab or Forgejo for `Kv`. Those behind a JavaScript binding are written with
-  `lunarlight-store-js`, so they answer as the native ones do.
+  `lunarlight-store-js`, so they answer as the native ones do, and those
+  over one database with `lunarlight-store-sqlite-dialect` or
+  `lunarlight-store-postgres-dialect`, so the ports hold nothing of one
+  database.
   `store-durable-object` serves the code in an object, and a Worker through
   a stub of the object made in each transaction, as a stub made in one
   request cannot be used in another: the object's class hands what its
@@ -215,7 +218,7 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   constraint of the table is told without what follows its words, which a
   trigger could have written, what quotes the statement's own text is told
   whole, and any other is refused in the store's own words, with all that
-  was said kept in its `Said`. `store`'s `sqlite` module holds those words
+  was said kept in its `Said`. `store-sqlite-dialect` holds those words
   beside each code, and the statement check, for every backend over SQLite.
   Over a Postgres server Spin reaches, through `spin:postgres@4.1.0`, which
   Spin 4.3.1 has, each transaction is a connection of the host's pool of
@@ -229,12 +232,12 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   held to TLS. `SpinPostgres::within(connect, statement)` writes the two
   timeouts into the address as a caller would, `connect_timeout` in whole
   seconds and `options=-c statement_timeout=…` in whole milliseconds, each
-  rounded up and held to `store`'s `postgres::MOST_TIMEOUT`, which
+  rounded up and held to `store-postgres-dialect`'s `MOST_TIMEOUT`, which
   `store-postgres`'s `Timeout::MOST` is too, and which
-  `postgres::MOST_TIMEOUT_SIGNED` writes as a `jiff::SignedDuration` for a
+  `MOST_TIMEOUT_SIGNED` writes as a `jiff::SignedDuration` for a
   caller that holds its deadlines as times; what the address sets itself
-  wins, its own `options` kept after the statement timeout. `store`'s
-  `postgres` module holds the classes of SQLSTATE that may work later, the
+  wins, its own `options` kept after the statement timeout.
+  `store-postgres-dialect` holds the classes of SQLSTATE that may work later, the
   words an error is told by with what the server said, and with the
   server's message before them where a backend is asked to and the message
   names no row's data (`Quoting`, `QUOTED`), the count of a statement's
@@ -293,6 +296,18 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   worded without a value it said it about, integers carried exactly or not
   at all, and `member`, which reads a member of what a binding answers. It
   is an adapter of `store`, so a change to it is no change to the ports.
+- `lunarlight-store-sqlite-dialect` and `lunarlight-store-postgres-dialect`
+  are what the backends over one database have in common. Of SQLite: the
+  result codes that may work later and those that speak of the table
+  alone, each a `Code` read by its number, its name and the words its
+  message begins with; the messages that quote a statement's own text; a
+  statement held to being one; a statement's own count of rows; and the
+  refusal of a fraction. Of Postgres: the classes of SQLSTATE that may
+  work later, a server's error as `Reported` and how it is worded
+  (`Quoting`, `QUOTED`), a statement's count of parameters, the refusal of
+  a column no value holds, and the longest timeout. Each is an adapter of
+  `store`, which keeps the ports, `scan` and the two dialects' names, and
+  nothing of one database.
 - `kv_conformance` and `sql_conformance` are in `testkit`, and every backend
   passes the one for its port. `sql_conformance` asks that a store name
   the column it would not read. Every `Kv` backend passes

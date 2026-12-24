@@ -149,6 +149,7 @@ Not now, with what would change that:
 - [x] **P3.9 `store`: Fastly KV** (agent: `lunarlight-extractor`). In a workspace of its own, passing `kv_conformance()`.
 - [x] **P3.8 Freeze `cassette` v1.** Frozen by the owner.
 - [x] **P3.10 `pace`** (agent: `lunarlight-extractor`). A token bucket and a run's budget over any `Http`.
+- [ ] **P3.11 `store`: a glue crate per dialect** (agent: `lunarlight-extractor`). `store-sqlite-dialect` and `store-postgres-dialect` hold what the backends over one database share, placed as `store-js` is, and `store` keeps nothing of one database.
 
 ---
 

@@ -61,7 +61,10 @@ not bring the others with it.
    - An adapter names the component it adapts, in its own layer. The
      adapter exists to keep a runtime, or a library that does not build
      everywhere, out of that component. The backends behind a JavaScript
-     binding name `store-js`, the glue they share; `egress-reqwest`,
+     binding name `store-js`, the glue they share; the backends over
+     SQLite and over Postgres name `store-sqlite-dialect` and
+     `store-postgres-dialect`, what the backends over each share;
+     `egress-reqwest`,
      `egress-tokio` and `store-postgres` name `native`, what the native
      adapters share; `crypto-native` names `crypto-rustcrypto` for what
      neither of its libraries carries out; and `crypto` names
