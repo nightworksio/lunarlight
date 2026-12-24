@@ -158,6 +158,12 @@ others are in [L1 values](l1.md).
   `Node::to_serde` hands a value read here over as one, so a caller that
   holds its values in serde neither writes them as text nor reads them
   again.
+- With the same feature, `strict::unique` reads a stranger's text in one
+  call: within `Limits` and with each key of an object once, as
+  `parse_unique` reads it, then through serde as `strict` does. It is
+  refused as `strict::Unread`: the bounded reader's error, or the line
+  and column serde stopped at. A byte order mark is refused or passed
+  over as the caller's `strict::Mark` says.
 - A TypeScript package reads as the crate reads, with each value's
   bytes, a key written twice noticed and the same refusals by the same
   kinds, writes `quoted`, `compact` and `indented` as `quoted`,
