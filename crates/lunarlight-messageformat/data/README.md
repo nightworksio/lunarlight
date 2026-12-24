@@ -34,3 +34,25 @@ entry is the first number the category is for.
 
 Which way a locale is written is `lunarlight-locale`'s to say, from the
 script its likely subtags give.
+
+## Laravel's plural rules
+
+`laravel.txt` holds the rule by which Laravel's translator takes a form
+for a count in each locale it names. It is written by hand from
+`MessageSelector::getPluralIndex` of `illuminate/translation`, which is
+under the MIT licence and says its rules are derived from the Zend
+Framework's, under the new BSD licence.
+
+Its first line is `laravel-message-selector` and the day
+`src/Illuminate/Translation/MessageSelector.php` of `laravel/framework`
+was last changed when the table was read from it: the commit
+`c5f312c7eabe2d25928ead821ac4fbd997dff38e` of the `13.x` branch, where
+the file is the blob `48c9b3bef52fe3a555b5d913c94df46cabf32e75`.
+
+`pins.py` names the table once the file has changed since. Read the
+file again then, and write the day and the commit here.
+
+Each line after it is the locales of one rule, as Laravel writes them and
+with spaces between them, a tab, and the rule as a gettext `Plural-Forms`
+value. The lines are in the order of Laravel's branches. A locale on no
+line has one form.
