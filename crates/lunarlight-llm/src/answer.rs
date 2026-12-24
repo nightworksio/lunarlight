@@ -179,15 +179,11 @@ pub(crate) fn json(text: &str, limits: &Limits) -> Result<Value, Kind> {
     serde_json::from_str(text).map_err(|_| Kind::Malformed)
 }
 
-/// What an error quotes of `said`: [`Quoted::excerpt`] of it, at most the
-/// characters `limits` quote, withheld before and after it is cut.
+/// What an error quotes of `said`, as [`Quoted::of`] keeps it: at most
+/// the characters `limits` quote, withheld before and after it is cut.
 /// Nothing where nothing is quoted or nothing was said.
 pub(crate) fn quoted(said: &str, limits: &Limits) -> Option<Quoted> {
-    let most = limits.most_excerpt();
-    if most == 0 || said.trim().is_empty() {
-        return None;
-    }
-    Some(Quoted::excerpt(said, most))
+    Quoted::of(said, limits.most_excerpt())
 }
 
 #[cfg(test)]
