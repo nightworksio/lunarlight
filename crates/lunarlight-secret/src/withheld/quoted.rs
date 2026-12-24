@@ -36,6 +36,21 @@ impl Quoted {
         Self(Withholder::default().excerpt(said, most_characters))
     }
 
+    /// What `said` holds that an error quotes: its [`excerpt`](Self::excerpt)
+    /// of at most `most_characters`, or nothing where no character is
+    /// quoted or `said` is empty or white space alone.
+    ///
+    /// An error holds words or holds none, so a reader of one never shows
+    /// an empty quote, and a caller that sets its excerpt to no characters
+    /// is handed nothing of what the other side said.
+    #[must_use]
+    pub fn of(said: &str, most_characters: usize) -> Option<Self> {
+        if most_characters == 0 || said.trim().is_empty() {
+            return None;
+        }
+        Some(Self::excerpt(said, most_characters))
+    }
+
     /// The words, as they were kept.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -106,6 +121,26 @@ mod tests {
         assert_eq!(
             Withholder::default().excerpt("token: a b", 8),
             Quoted::excerpt("token: a b", 8).as_str()
+        );
+    }
+
+    #[test]
+    fn what_was_said_is_quoted_where_there_are_words_and_characters_to_quote() {
+        assert_eq!(
+            Quoted::of("refused", 3),
+            Some(Quoted::excerpt("refused", 3))
+        );
+        assert_eq!(Quoted::of("a", 1).as_ref().map(Quoted::as_str), Some("a"));
+        assert_eq!(
+            Quoted::of(" a ", usize::MAX),
+            Some(Quoted::excerpt(" a ", 3))
+        );
+        assert_eq!(Quoted::of("refused", 0), None);
+        assert_eq!(Quoted::of("", 8), None);
+        assert_eq!(Quoted::of(" \t\r\n", 8), None);
+        assert_eq!(
+            Quoted::of("token: a b", 8).as_ref().map(Quoted::as_str),
+            Some(format!("token: {REDACTED}").as_str())
         );
     }
 
