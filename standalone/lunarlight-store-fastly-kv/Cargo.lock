@@ -447,6 +447,7 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-port",
+ "lunarlight-unicode",
  "serde",
  "zeroize",
 ]
@@ -483,6 +484,10 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-store",
 ]
+
+[[package]]
+name = "lunarlight-unicode"
+version = "0.0.0"
 
 [[package]]
 name = "memchr"

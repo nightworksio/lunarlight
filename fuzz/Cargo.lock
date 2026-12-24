@@ -1244,6 +1244,7 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-port",
+ "lunarlight-unicode",
  "serde",
  "zeroize",
 ]

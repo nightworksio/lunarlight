@@ -3184,6 +3184,7 @@ dependencies = [
  "jiff",
  "lunarlight-port",
  "lunarlight-testkit",
+ "lunarlight-unicode",
  "regex",
  "serde",
  "serde_json",

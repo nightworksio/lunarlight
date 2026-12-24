@@ -1,5 +1,7 @@
 //! Where an address can carry a credential, read out of the URI syntax.
 
+use lunarlight_unicode::is_white_space;
+
 /// The shortest run that reads as a key where it stands as a path segment of its own.
 ///
 /// Longer than any word or version a path is built from, and shorter than the keys
@@ -54,14 +56,14 @@ pub(super) fn login_ends(rest: &str) -> Option<usize> {
     // An offset into `rest` is within it, so the sums cannot pass its length.
     let at = ends.saturating_add(after.find('@')?);
     let between = rest.get(ends..at)?;
-    if between.contains(char::is_whitespace) || between.contains("://") {
+    if between.contains(is_white_space) || between.contains("://") {
         return None;
     }
     // From there the host is read as an authority is, within the word: the last `@`
     // in front of it is the one that closes the login.
     let host = rest.get(at.saturating_add(1)..)?;
     let host_ends = host
-        .find(|character: char| matches!(character, '/' | '?' | '#') || character.is_whitespace())
+        .find(|character: char| matches!(character, '/' | '?' | '#') || is_white_space(character))
         .unwrap_or(host.len());
     let host = host.get(..host_ends)?;
     Some(

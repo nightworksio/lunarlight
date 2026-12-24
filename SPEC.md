@@ -316,8 +316,9 @@ or a higher one, with twelve exceptions:
     writes a double in OTLP's JSON as `json` does. Neither names a
     component of its layer but `problem`, which names none, so no circle
     can close through them.
-12. `idna` uses `unicode`, in its own layer, for what IDNA asks of each
-    character and for UTS #46's mapping: `unicode` names nothing, so no
+12. `idna` and `secret` use `unicode`, in their own layer: `idna` for
+    what IDNA asks of each character and for UTS #46's mapping, `secret`
+    for the classes a word is read by. `unicode` names nothing, so no
     circle can close through it.
 
 What several components count alike is one component's, which each uses

@@ -72,7 +72,7 @@ impl<'a> Withholder<'a> {
     /// never there, and a later pass could not tell what an earlier one had taken.
     #[must_use]
     pub fn new(marker: &'a str) -> Option<Self> {
-        (!marker.trim().is_empty()).then_some(Self { marker })
+        (!names::trimmed(marker).is_empty()).then_some(Self { marker })
     }
 
     /// What is shown in place of a value.
@@ -163,10 +163,10 @@ impl<'a> Withholder<'a> {
         // A name with nothing after it opens a block rather than setting a value: there
         // is nothing to withhold, and blanking it would corrupt the shape. Nor is there
         // anything left to do where an earlier pass already withheld the value.
-        if value.trim().is_empty() || self.already_withheld(value) {
+        if names::trimmed(value).is_empty() || self.already_withheld(value) {
             return line.to_owned();
         }
-        let named = name.trim();
+        let named = names::trimmed(name);
         let marker = self.marker;
         if names::hides_the_line(named) {
             return format!("{name}{separator} {marker}");
@@ -305,7 +305,7 @@ impl<'a> Withholder<'a> {
     /// `api_key: (set, not shown)` comes back as `api_key: (set, not shown) not shown)`
     /// on every pass after the first. So the front of the marker is the marker.
     fn already_withheld(&self, value: &str) -> bool {
-        self.marker.starts_with(value.trim())
+        self.marker.starts_with(names::trimmed(value))
     }
 
     /// A line of prose, with any credential embedded in it withheld.
@@ -353,7 +353,7 @@ impl<'a> Withholder<'a> {
     fn withheld_within(&self, line: &str) -> String {
         let mut safe: Vec<String> = Vec::new();
         let mut redact_next = false;
-        for token in line.split_whitespace() {
+        for token in names::words(line) {
             if redact_next {
                 redact_next = false;
                 safe.push(self.marked(token));

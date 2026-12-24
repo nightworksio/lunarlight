@@ -12,10 +12,10 @@ use crate::layout::{Bans, Readme, Role, Row};
 /// row whose crate no longer exists.
 pub(super) const ROWS: &[Component] = &[
     // The environment-backed `Secrets` reads the environment and the files
-    // it names. Its port is written by `port`, a sideways edge SPEC 2.2
-    // lists.
+    // it names. Its port is written by `port`, and a word is read by
+    // `unicode`'s classes: sideways edges SPEC 2.2 lists.
     Component {
-        siblings: &[PORT],
+        siblings: &[PORT, "lunarlight-unicode"],
         ..ambient(
             "lunarlight-secret",
             Layer::Base,
@@ -94,8 +94,8 @@ pub(super) const ROWS: &[Component] = &[
     },
     // What Unicode says of a character, from one set of tables at one
     // version: the combining marks, the properties IDNA reads and UTS #46's
-    // mapping, which `idna` and `codegen` read characters by. It names
-    // nothing.
+    // mapping, which `idna`, `secret` and `codegen` read characters by. It
+    // names nothing.
     core("lunarlight-unicode", Layer::Base),
     Component {
         // `http` converts its error into a `Problem` behind its `problem`

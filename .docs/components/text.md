@@ -240,6 +240,6 @@ assert_eq!(idna::Tables::get().composed('e', '\u{301}'), Some('\u{e9}'));
 assert_eq!(uts46::Mapping::get().status('A'), uts46::Status::Mapped(&['a']));
 ```
 
-`codegen` and `idna` read characters through it. See the
+`secret`, `codegen` and `idna` read characters through it. See the
 [crate README](../../crates/lunarlight-unicode/README.md) and
 [the spec](../spec/l0.md).

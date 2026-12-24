@@ -155,7 +155,8 @@
       "http"
     ],
     "secret": [
-      "port"
+      "port",
+      "unicode"
     ],
     "shown": [
       "lines"

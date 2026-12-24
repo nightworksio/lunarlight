@@ -4,10 +4,9 @@
 //! headers whose value is a credential, the shortest key a path carries,
 //! and the one rule a JWT is told by, with the pieces its near misses are
 //! made of. With them go the classes of
-//! characters a word is read by, as the pinned Rust's Unicode has them: the
-//! twins hold tables of their own, and their tests hold every code point of
-//! those tables to these, so a Unicode the toolchain moves to fails there
-//! rather than answering otherwise.
+//! characters a word is read by, as `lunarlight-unicode`'s tables have them
+//! at its one version: each twin reads a copy of those tables, and its tests
+//! hold every code point of the copy to these.
 
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
@@ -37,24 +36,23 @@ fn ranges(holds: fn(char) -> bool) -> Vec<String> {
 
 #[test]
 fn the_tables_are_the_constants() {
-    let (major, minor, update) = char::UNICODE_VERSION;
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
             "ACCOUNT_WORDS": ACCOUNT_WORDS,
-            "ALPHABETIC": ranges(char::is_alphabetic),
+            "ALPHABETIC": ranges(lunarlight_unicode::is_alphabetic),
             "CREDENTIAL_WORDS": CREDENTIAL_WORDS,
             "JWT": JWT,
             "JWT_PIECES": JWT_PIECES,
             "KEY_LENGTH": KEY_LENGTH,
-            "LOWERCASE": ranges(char::is_lowercase),
+            "LOWERCASE": ranges(lunarlight_unicode::is_lowercase),
             "NAMED": NAMED,
-            "NUMERIC": ranges(char::is_numeric),
+            "NUMERIC": ranges(lunarlight_unicode::is_numeric),
             "REDACTED": REDACTED,
             "REDACTED_PREFIX": REDACTED_PREFIX,
             "SECRET_HEADERS": SECRET_HEADERS,
             "STAND_IN": STAND_IN,
-            "UNICODE_VERSION": format!("{major}.{minor}.{update}"),
-            "WHITE_SPACE": ranges(char::is_whitespace),
+            "UNICODE_VERSION": lunarlight_unicode::UNICODE,
+            "WHITE_SPACE": ranges(lunarlight_unicode::is_white_space),
             "WHOLE_WORDS": WHOLE_WORDS,
         }))
         .unwrap();
