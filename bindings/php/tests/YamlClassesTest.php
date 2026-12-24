@@ -282,6 +282,22 @@ final class YamlClassesTest extends TestCase
         self::assertSame("# kept\na: 1 # here\nc:\n  d: e\n", Edit::put($text, ['c', 'd'], 'e', new Options()));
     }
 
+    /** @return iterable<string, array{string, string}> */
+    public static function textsByTheirLineEnds(): iterable
+    {
+        yield 'a line feed first, of two kinds' => ["a: 1\nc: 3\r\n", "a: 1\nc: 3\r\nb: 2\n"];
+        yield 'a CRLF first, of two kinds' => ["a: 1\r\nc: 3\n", "a: 1\r\nc: 3\nb: 2\r\n"];
+        yield 'a lone return, which YAML reads as a line end' => ["a: 1\rc: 3", "a: 1\rc: 3\rb: 2\r"];
+        yield 'no line end' => ['a: 1', "a: 1\nb: 2\n"];
+        yield 'a CRLF alone' => ["a: 1\r\n", "a: 1\r\nb: 2\r\n"];
+    }
+
+    #[DataProvider('textsByTheirLineEnds')]
+    public function testAKeyPutTakesTheLineEndOfTheTextsFirstLine(string $text, string $added): void
+    {
+        self::assertSame($added, Edit::put($text, ['b'], 2));
+    }
+
     /** @return array<string, array{Closure(): mixed, class-string, string}> */
     public static function miswritten(): array
     {
