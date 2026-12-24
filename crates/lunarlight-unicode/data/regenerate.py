@@ -48,7 +48,8 @@ to that version's file's, which the refusal names, run this, and run the vectors
 what the lines hold.
 
 A package in another language reads a table from a copy of its file, written as a module of that
-language. COPIES names each, and a test of its package holds it to the file.
+language. COPIES and PYTHON name each, and a test of its package holds it to the file, or every
+code point of it to the ranges a crate writes into its `tables.json`.
 """
 
 import hashlib
@@ -472,10 +473,82 @@ def module(copy, text):
     return f"{copy.head}\n{copy.doc}export const {copy.name}: string =\n{quoted};\n"
 
 
+def runs_of(data, file):
+    """The runs of the one set `file` of `data` holds, each as its first and last code point."""
+    words = Path(data, file).read_text("utf-8").splitlines()[1].split(" ")[1:]
+    return [(int(first, 16), int(last or first, 16)) for first, _, last in (word.partition("-") for word in words)]
+
+
+def filled(items, indent, width):
+    """`items` as lines of `indent` and then as many of them as `width` takes, each with a comma
+    after it and a space between two."""
+    lines = []
+    for item in items:
+        if lines and len(lines[-1]) + len(item) + 2 <= width:
+            lines[-1] += f" {item},"
+        else:
+            lines.append(f"{indent}{item},")
+    return "\n".join(lines) + "\n"
+
+
+# The module of Python that holds the classes a word is read by, and each table of it: the
+# constant, the file and the constant's docstring.
+PYTHON = "packages/python/secret/src/lunarlight/secret/_tables.py"
+PYTHON_HEAD = '''"""The classes of characters a word is read by, each where Unicode says it holds.
+
+The tables are the crate ``lunarlight-unicode``'s, the files of
+``crates/lunarlight-unicode/data``, whose ``regenerate.py`` writes this
+module from them. Never edit it: a test holds every code point of each table
+to the ranges the crate writes into its ``tables.json``.
+"""
+
+from __future__ import annotations
+
+from typing import Final
+
+UNICODE_VERSION: Final = "{unicode}"
+"""The version of Unicode the tables are."""
+
+# The tables keep the layout they are written in, several ranges to a line.
+# fmt: off
+'''
+PYTHON_TABLES = [
+    (
+        "ALPHABETIC",
+        "alphabetic.txt",
+        '"""Where Unicode\'s Alphabetic holds, which ``char::is_alphabetic`` reads: a\n'
+        "letter, a letter number, or a mark that is a part of a letter, such as the\n"
+        'vowel signs of the scripts of India."""\n',
+    ),
+    ("LOWERCASE", "lowercase.txt", '"""Where Unicode\'s Lowercase holds, which ``char::is_lowercase`` reads."""\n'),
+    (
+        "NUMERIC",
+        "numeric.txt",
+        '"""Where a character is a number of any kind (``Nd``, ``Nl`` or ``No``),\nwhich ``char::is_numeric`` reads."""\n',
+    ),
+    (
+        "WHITE_SPACE",
+        "white-space.txt",
+        '"""Where Unicode\'s White_Space holds, which ``char::is_whitespace``\nreads."""\n',
+    ),
+]
+
+
+def python(data):
+    """The module of Python, from the files of `data`."""
+    tables = []
+    for name, file, doc in PYTHON_TABLES:
+        pairs = [f"(0x{first:X}, 0x{last:X})" for first, last in runs_of(data, file)]
+        tables.append(f"{name}: Final[tuple[tuple[int, int], ...]] = (\n{filled(pairs, '    ', 99)})\n{doc}")
+    return PYTHON_HEAD.format(unicode=UNICODE) + "\n".join(tables) + "# fmt: on\n"
+
+
 def copies(root, data):
-    """Writes each module of COPIES under `root`, from its file in `data`."""
+    """Writes each module of COPIES under `root`, from its file in `data`, and the module of
+    Python."""
     for copy in COPIES:
         Path(root, copy.path).write_text(module(copy, Path(data, copy.file).read_text("utf-8")), "utf-8")
+    Path(root, PYTHON).write_text(python(data), "utf-8")
 
 
 def tables(ucd, table, data):
