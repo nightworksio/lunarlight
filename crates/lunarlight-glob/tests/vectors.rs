@@ -32,6 +32,10 @@
 //!   same answer either way round.
 //! - `below/…`: `input` is `{ "path" }`. `expect` is `{ "ok": null }` where
 //!   the path stays below its root.
+//! - `kept/…`: `input` is `{ "path" }`. `expect` is `{ "ok": [ … ] }`, the
+//!   segments the path keeps, its empty and `.` segments passed over, where
+//!   it stays below its root both as it is written and as it is kept; none
+//!   where it names the directory itself or is empty.
 //! - `captures/…`: `input` is `{ "glob", "paths", "accepts" }` and the
 //!   options of `match/`. `accepts` holds, for a slot's name,
 //!   `{ "texts", "after" }`: the texts a slot of that name may take, and
@@ -74,7 +78,7 @@ mod runner {
 
     use lunarlight_glob::{
         Candidate, Captures, Error, Glob, Limits, MOST_BYTES, MOST_PRODUCT, MOST_SLOT, Options,
-        Wildcard, stays_below,
+        Wildcard, kept_below, stays_below,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
@@ -251,6 +255,13 @@ mod runner {
         } else if case.starts_with("below/") {
             let path = input.path.as_deref().expect("the vector names a path");
             stays_below(path).map(|()| Json::Null)
+        } else if case.starts_with("kept/") {
+            let path = input.path.as_deref().expect("the vector names a path");
+            kept_below(path).map(|kept| {
+                // What is kept, joined, is kept as itself.
+                assert_eq!(kept_below(&kept.join("/")).as_ref(), Ok(&kept), "{path}");
+                json!(kept)
+            })
         } else {
             panic!("{case} is no kind of case this runner knows");
         };
