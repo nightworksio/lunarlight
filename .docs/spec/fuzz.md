@@ -77,6 +77,10 @@ this is what each of them holds:
 - Two of `locale`: `locale_read` over every reader and a name in any
   spelling read by the system told, and `locale_address`, each word of
   address in any text read back alone.
+- `prose_kind`: any text told what it is under any thresholds, the same
+  however often it is asked and for the bytes it reads alone, with and without
+  the white space around them, the thresholds deciding between prose and other
+  alone.
 - Two of `http`: `http_challenge` over `WWW-Authenticate`, and `http_host`,
   any text held to the host-name grammar and to the special-use names it ends
   in.

@@ -70,6 +70,7 @@ lunarlight-oauth = { path = "../crates/lunarlight-oauth" }
 lunarlight-oci = { path = "../crates/lunarlight-oci" }
 # How a target polls a future once, where its implementations answer at once.
 lunarlight-port = { path = "../crates/lunarlight-port" }
+lunarlight-prose = { path = "../crates/lunarlight-prose" }
 lunarlight-redact = { path = "../crates/lunarlight-redact" }
 lunarlight-registry = { path = "../crates/lunarlight-registry" }
 lunarlight-schedule = { path = "../crates/lunarlight-schedule" }
@@ -384,6 +385,16 @@ bench = false
 [[bin]]
 name = "ip_read"
 path = "fuzz_targets/ip_read.rs"
+test = false
+doc = false
+bench = false
+
+# `prose::kind` asked what any text is under any thresholds: one answer
+# however often it is asked, the same for the bytes it reads alone, and the
+# thresholds deciding between prose and other only.
+[[bin]]
+name = "prose_kind"
+path = "fuzz_targets/prose_kind.rs"
 test = false
 doc = false
 bench = false
