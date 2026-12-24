@@ -169,6 +169,11 @@ P9.96 and P9.100. Before P10.18: P9.97.
       form, and refuses what it cannot write at the place that is off.
       The owner's choice: one crate for both, and no core crate depends
       on it.
+- [ ] **P10.36 A checked body's formats.** (S) `Valid<T>` in
+      `moth-contract` holds a body to each `format` its schema names
+      that `schema` asserts: a string not of it is a place of the
+      reason `format` in the `422`, and a format of another name holds
+      nothing. The owner's choice: `Valid` enforces formats.
 
 ## A first project
 
