@@ -273,9 +273,13 @@ class DataFiles(unittest.TestCase):
             ("crates/lunarlight-locale/data/names.txt", "cldr"),
             ("crates/lunarlight-locale/data/subtags.txt", "language-subtag-registry"),
             ("crates/lunarlight-messageformat/data/locales.txt", "cldr"),
+            ("crates/lunarlight-unicode/data/alphabetic.txt", "unicode"),
             ("crates/lunarlight-unicode/data/idna.txt", "unicode"),
+            ("crates/lunarlight-unicode/data/lowercase.txt", "unicode"),
             ("crates/lunarlight-unicode/data/marks.txt", "unicode"),
+            ("crates/lunarlight-unicode/data/numeric.txt", "unicode"),
             ("crates/lunarlight-unicode/data/uts46.txt", "unicode"),
+            ("crates/lunarlight-unicode/data/white-space.txt", "unicode"),
         ])
 
     def test_every_table_of_unicode_s_is_one_crate_s_at_one_version(self):

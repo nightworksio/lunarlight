@@ -7,6 +7,10 @@ use crate::testing::head;
 #[test]
 fn every_file_names_the_one_version() {
     for (name, file) in [
+        ("alphabetic", include_str!("../data/alphabetic.txt")),
+        ("lowercase", include_str!("../data/lowercase.txt")),
+        ("numeric", include_str!("../data/numeric.txt")),
+        ("white-space", include_str!("../data/white-space.txt")),
         ("marks", include_str!("../data/marks.txt")),
         ("idna", include_str!("../data/idna.txt")),
         ("uts46", include_str!("../data/uts46.txt")),

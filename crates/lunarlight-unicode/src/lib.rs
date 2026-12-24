@@ -1,12 +1,15 @@
 //! Layer 0, base: what Unicode says of a character, from one set of tables.
 //!
-//! A component that asks whether a character is a combining mark, and one
-//! that asks what IDNA makes of it, read the same standard. Tables written
-//! in two crates are of two versions within a year, and the two then
-//! disagree on what a character is. So the tables are here once, every one
-//! of them at the Unicode [`UNICODE`] names, and each component asks its
-//! question of them:
+//! A component that asks whether a character is a letter, and one that
+//! asks what IDNA makes of it, read the same standard. Tables written in
+//! two crates are of two versions within a year, as a standard library's
+//! and another language's engine's are, and the two then disagree. So the
+//! tables are here once, every one at the Unicode [`UNICODE`] names, and
+//! each component asks its question of them:
 //!
+//! - [`is_alphabetic`], [`is_lowercase`], [`is_numeric`],
+//!   [`is_alphanumeric`] and [`is_white_space`], the classes a word is
+//!   read by.
 //! - [`is_mark`], whether a character is a combining mark, of any script.
 //! - [`idna`], the properties IDNA2008's rules read of a character a label
 //!   may hold: whether it is PVALID, its Bidi class, its joining type, its
@@ -16,8 +19,9 @@
 //!   takes it out or writes it as others, and whether a label may hold it.
 //!
 //! ```
-//! use lunarlight_unicode::{idna, is_mark, uts46};
+//! use lunarlight_unicode::{idna, is_alphabetic, is_mark, uts46};
 //!
+//! assert!(is_alphabetic('é') && !is_alphabetic('\u{301}'));
 //! assert!(is_mark('\u{301}') && !is_mark('e'));
 //! assert_eq!(idna::Tables::get().composed('e', '\u{301}'), Some('\u{e9}'));
 //! assert_eq!(uts46::Mapping::get().status('A'), uts46::Status::Mapped(&['a']));
@@ -37,6 +41,7 @@
 // here adds: a code point is only compared.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod class;
 pub mod idna;
 mod mark;
 mod set;
@@ -44,6 +49,7 @@ mod set;
 mod testing;
 pub mod uts46;
 
+pub use class::{is_alphabetic, is_alphanumeric, is_lowercase, is_numeric, is_white_space};
 pub use mark::is_mark;
 
 /// The version of Unicode every table is read at, which the first line of

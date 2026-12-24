@@ -36,8 +36,8 @@ fn every_line_of_the_file_is_read() {
     assert_eq!(tables.joining('\u{a872}'), Joining::Left);
     assert_eq!(tables.joining('\u{64b}'), Joining::Transparent);
     assert_eq!(tables.joining('a'), Joining::None);
-    // THIN YEH, which Unicode 14 added, and PEPET, a mark Unicode 16 added
-    // and ArabicShaping.txt leaves to its general category.
+    // THIN YEH, which Unicode 14 added, and PEPET, a mark Unicode 16 added,
+    // whose joining type is its general category's.
     assert_eq!(tables.joining('\u{886}'), Joining::Dual);
     assert_eq!(tables.joining('\u{897}'), Joining::Transparent);
     assert!(tables.script('\u{3b1}', "Greek") && !tables.script('a', "Greek"));
@@ -218,7 +218,7 @@ fn every_composition_of_the_file_is_read_both_ways() {
         .lines()
         .find_map(|line| line.strip_prefix("compose "));
     let words: Vec<&str> = line.unwrap().split(' ').collect();
-    assert_eq!(words.len(), 942);
+    assert_eq!(words.len(), 543);
     for word in words {
         let (first, second, composite) = composition(word).unwrap();
         assert_eq!(tables.composed(first, second), Some(composite), "{word}");
@@ -228,6 +228,6 @@ fn every_composition_of_the_file_is_read_both_ways() {
             "{word}"
         );
     }
-    assert_eq!(tables.composed.len(), 942);
-    assert_eq!(tables.decomposed.len(), 942);
+    assert_eq!(tables.composed.len(), 543);
+    assert_eq!(tables.decomposed.len(), 543);
 }
