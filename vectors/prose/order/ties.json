@@ -1,0 +1,52 @@
+{
+  "component": "prose",
+  "case": "order/ties",
+  "input": {
+    "texts": [
+      "image/logo.png",
+      "src/logo.png",
+      "/foo/i",
+      "/fo+/i",
+      "%d",
+      "%d.%m.%Y",
+      "100%",
+      "mailto:someone@example.com",
+      "someone@example.com",
+      "btn-a btn-b",
+      "btn-a",
+      "sign-in required",
+      "well-known",
+      "example.com",
+      "JavaScript",
+      "iPhone",
+      "^.*$",
+      ".*",
+      "1.2.3",
+      "Save"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "image/logo.png": "mime",
+      "src/logo.png": "path",
+      "/foo/i": "path",
+      "/fo+/i": "regex",
+      "%d": "pattern:printf",
+      "%d.%m.%Y": "pattern:date",
+      "100%": "number",
+      "mailto:someone@example.com": "url",
+      "someone@example.com": "email",
+      "btn-a btn-b": "css_classes",
+      "btn-a": "identifier:kebab",
+      "sign-in required": "css_classes",
+      "well-known": "identifier:kebab",
+      "example.com": "identifier:dotted",
+      "JavaScript": "identifier:pascal",
+      "iPhone": "identifier:camel",
+      "^.*$": "regex",
+      ".*": "symbol",
+      "1.2.3": "number",
+      "Save": "prose"
+    }
+  }
+}

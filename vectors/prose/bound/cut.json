@@ -1,0 +1,89 @@
+{
+  "component": "prose",
+  "case": "bound/cut",
+  "input": {
+    "built": [
+      [
+        [
+          "a",
+          16384
+        ]
+      ],
+      [
+        [
+          "a",
+          65536
+        ]
+      ],
+      [
+        [
+          "1",
+          16384
+        ],
+        [
+          "abcde",
+          1
+        ]
+      ],
+      [
+        [
+          "1",
+          16380
+        ],
+        [
+          "abcde",
+          1
+        ]
+      ],
+      [
+        [
+          "1",
+          16379
+        ],
+        [
+          "abcde",
+          1
+        ]
+      ],
+      [
+        [
+          "https://example.com/",
+          1
+        ],
+        [
+          "a",
+          16365
+        ],
+        [
+          " is no address",
+          1
+        ]
+      ],
+      [
+        [
+          "https://example.com/",
+          1
+        ],
+        [
+          "a",
+          16362
+        ],
+        [
+          " is no address",
+          1
+        ]
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      "prose",
+      "prose",
+      "number",
+      "number",
+      "other",
+      "url",
+      "prose"
+    ]
+  }
+}

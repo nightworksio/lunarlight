@@ -1,0 +1,24 @@
+{
+  "component": "prose",
+  "case": "kind/blank",
+  "input": {
+    "texts": [
+      "",
+      " ",
+      " \t\r\n",
+      "\u00a0",
+      "\u3000",
+      "\u200b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": "blank",
+      " ": "blank",
+      " \t\r\n": "blank",
+      "\u00a0": "blank",
+      "\u3000": "blank",
+      "\u200b": "symbol"
+    }
+  }
+}

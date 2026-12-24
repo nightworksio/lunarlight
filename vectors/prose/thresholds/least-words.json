@@ -1,0 +1,29 @@
+{
+  "component": "prose",
+  "case": "thresholds/least-words",
+  "input": {
+    "texts": [
+      "Save",
+      "Save changes",
+      "Don't",
+      "\u3053\u3093\u306b\u3061\u306f\u4e16\u754c",
+      "Save \u2014 it",
+      "well-known",
+      "https://example.com"
+    ],
+    "thresholds": {
+      "least_words": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "Save": "other",
+      "Save changes": "prose",
+      "Don't": "other",
+      "\u3053\u3093\u306b\u3061\u306f\u4e16\u754c": "other",
+      "Save \u2014 it": "prose",
+      "well-known": "identifier:kebab",
+      "https://example.com": "url"
+    }
+  }
+}
