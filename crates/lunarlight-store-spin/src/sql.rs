@@ -5,7 +5,8 @@ use std::future::{Future, poll_fn};
 use std::task::Poll;
 use std::time::Duration;
 
-use lunarlight_store::{Answer, Answers, Dialect, Said, Sql, Statement, StoreError, Value, sqlite};
+use lunarlight_store::{Answer, Answers, Dialect, Said, Sql, Statement, StoreError, Value};
+use lunarlight_store_sqlite_dialect as sqlite;
 
 use crate::database::{Answered, Database, Stored, Unanswered};
 
@@ -192,9 +193,9 @@ fn told(unanswered: Unanswered, statements: &[Statement]) -> StoreError {
         Unanswered::Io(message) => message,
     };
     let told = if let Some(code) = sqlite::may_work_later_said(&message) {
-        StoreError::unavailable(code.said)
+        StoreError::unavailable(code.said())
     } else if let Some(code) = sqlite::of_the_table_said(&message) {
-        StoreError::refused(code.said)
+        StoreError::refused(code.said())
     } else if sqlite::quotes_the_text(&message, statements)
         || OF_THE_HOST.iter().any(|own| message.starts_with(own))
     {

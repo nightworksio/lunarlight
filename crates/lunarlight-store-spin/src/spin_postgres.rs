@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use lunarlight_clock::{NoTimeout, Timeout};
 use lunarlight_secret::Secret;
-use lunarlight_store::postgres::MOST_TIMEOUT;
+use lunarlight_store_postgres_dialect::MOST_TIMEOUT;
 
 use crate::address;
 

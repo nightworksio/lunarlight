@@ -3424,6 +3424,8 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-store",
+ "lunarlight-store-postgres-dialect",
+ "lunarlight-store-sqlite-dialect",
  "lunarlight-testkit",
  "rusqlite",
  "wasip2 2.0.2+wasi-0.2.12",

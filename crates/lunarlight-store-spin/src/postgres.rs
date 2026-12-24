@@ -4,10 +4,10 @@ use std::fmt;
 use std::future::{Future, poll_fn};
 use std::task::Poll;
 
-use lunarlight_store::postgres::Quoting;
 use lunarlight_store::{
-    Answer, Answers, Column, Dialect, Said, Sql, Statement, StoreError, Unreadable, Value, postgres,
+    Answer, Answers, Column, Dialect, Said, Sql, Statement, StoreError, Unreadable, Value,
 };
+use lunarlight_store_postgres_dialect::{self as postgres, Quoting};
 
 use crate::server::{Field, Held, Returned, Server, Unserved};
 

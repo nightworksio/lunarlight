@@ -2,7 +2,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lunarlight_store::FailedKind;
-use lunarlight_store::postgres::Reported;
+use lunarlight_store_postgres_dialect::Reported;
 
 use super::*;
 

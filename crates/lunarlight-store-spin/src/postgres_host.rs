@@ -1,7 +1,7 @@
 //! The calls to the host's Postgres. This file compiles only for a component.
 
 use lunarlight_store::Value;
-use lunarlight_store::postgres::Reported;
+use lunarlight_store_postgres_dialect::Reported;
 
 use crate::server::{Field, Held, Returned, Server, Unserved};
 use crate::spin_postgres::SpinPostgres;

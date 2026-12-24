@@ -4,7 +4,7 @@ use std::fmt;
 
 use lunarlight_secret::REDACTED;
 use lunarlight_store::Value;
-use lunarlight_store::postgres::Reported;
+use lunarlight_store_postgres_dialect::Reported;
 
 /// A Postgres server that a component's host reaches. A port of its own, so
 /// that all but the calls to the host runs, and is tested, anywhere.
