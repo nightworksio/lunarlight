@@ -864,9 +864,10 @@ binding, package, vector and tool lives.
   checked and written, `messageformat_plural_forms`, the `Plural-Forms`
   reader alone and in a PO header, and `messageformat_placeholders`, every
   syntax, each placeholder read back alone from its own bytes, and
-  compared), `locale_read` over
-  every reader of `locale` and a name in any spelling read by the system
-  told, two of `http` (`http_challenge` over
+  compared), two of `locale` (`locale_read` over
+  every reader and a name in any spelling read by the system told, and
+  `locale_address`, the words of address of every language in any text,
+  each in its place and read back alone), two of `http` (`http_challenge` over
   `WWW-Authenticate`, and `http_host`, any text held to the host-name
   grammar and to the special-use names it ends in), two of `yaml` (`yaml_read` within its bounds however its
   aliases multiply, and `yaml_edit`, every `set` and `put` read again

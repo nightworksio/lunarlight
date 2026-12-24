@@ -447,6 +447,15 @@ test = false
 doc = false
 bench = false
 
+# The words of address `locale` finds in any text, for every language that
+# has them and for the tag the text starts with.
+[[bin]]
+name = "locale_address"
+path = "fuzz_targets/locale_address.rs"
+test = false
+doc = false
+bench = false
+
 # `glob::Glob` read and matched, against a matcher worked out from its
 # definition.
 [[bin]]
