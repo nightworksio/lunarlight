@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:edits/|within/|budget/|nearest/)"
+      "pattern": "^(?:edits/|within/|budget/|nearest/|words/|casing/)"
     },
     "component": {
       "const": "named"
