@@ -548,6 +548,9 @@ fn the_helpers_answer_at_the_edges_of_a_text() {
     assert_eq!(after_line("a", 0), 0);
     assert_eq!(after_line("a\nb", 1), 2);
     assert_eq!(line_end("a"), "\n");
+    assert_eq!(line_end("a\nb\r\n"), "\n");
+    assert_eq!(line_end("a\r\nb\n"), "\r\n");
+    assert_eq!(line_end("a\rb\r\n"), "\r");
     assert_eq!(column("ab\ncd", 4), 1);
     assert_eq!(
         column("\u{feff}ab", 4),
