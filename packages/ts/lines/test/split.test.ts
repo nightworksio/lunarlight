@@ -3,8 +3,10 @@ import { expect, test } from 'vitest';
 
 import {
     type Ends,
+    LINE_ENDS,
     MEASURES,
     Place,
+    firstEnd,
     fits,
     lineOf,
     linesIn,
@@ -176,4 +178,15 @@ test('a text fits up to and at its limit and not past it', () => {
 test('each measure has one name, in the order of the crate', () => {
     expect(MEASURES).toEqual(['bytes', 'utf16', 'chars', 'graphemes']);
     expect(Object.isFrozen(MEASURES)).toBe(true);
+});
+
+test('a text is written with the line end of its first line', () => {
+    for (const ends of ['all', 'newline'] as const) {
+        expect(firstEnd('a\nb\r\n', ends)).toBe('lf');
+        expect(firstEnd('a\r\nb\n', ends)).toBe('crlf');
+        expect(firstEnd('a', ends)).toBeUndefined();
+    }
+    expect([firstEnd('a\rb\r\n'), firstEnd('a\rb\r\n', 'newline')]).toEqual(['cr', 'crlf']);
+    expect([firstEnd('a\r', 'all'), firstEnd('a\r', 'newline')]).toEqual(['cr', undefined]);
+    expect(LINE_ENDS).toEqual({ lf: '\n', crlf: '\r\n', cr: '\r' });
 });

@@ -16,6 +16,7 @@ import {
     Position,
     Refusal,
     type Unit,
+    firstEnd,
     fits,
     lineOf,
     measured,
@@ -68,6 +69,8 @@ export function answer(input: Fields): unknown {
             agree(indexed, lineOf(source, ends, offset), 'the index and the walk');
             return indexed;
         }
+        case 'end':
+            return firstEnd(source, ends) ?? null;
         case 'measure':
             return Object.fromEntries(
                 MEASURES.map((measure) => {

@@ -1,6 +1,6 @@
 // Where a text's lines are, one after another, without an index.
 
-import { lineAt, utf8 } from '@nightworksio/lunarlight-bytes';
+import { firstLineEnd, lineAt, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /**
  * Which line ends a text's lines end at.
@@ -20,6 +20,39 @@ import { lineAt, utf8 } from '@nightworksio/lunarlight-bytes';
  * counts none of them, so an editor's line numbers do not either.
  */
 export type Ends = 'all' | 'newline';
+
+/**
+ * The line end a line ends in, by its name: `lf` for `\n`, `crlf` for `\r\n`, and `cr` for a lone
+ * `\r`, which only the ends `all` read as a line end.
+ */
+export type LineEnd = 'lf' | 'crlf' | 'cr';
+
+/** Each line end itself, by its name. */
+export const LINE_ENDS: Readonly<Record<LineEnd, string>> = { lf: '\n', crlf: '\r\n', cr: '\r' };
+
+/**
+ * The line end the first line of `text` ends in, as `ends` ends it, or nothing for a text of one
+ * line.
+ *
+ * This is the one answer to which line end a text is written with, for every editor that adds a
+ * line to one. A text whose lines end in more than one way is written with its first, which a
+ * reader sees without reading the rest and which stays the answer however much is added below it.
+ * A text of one line shows none, and the caller says what it is given. Under `newline` a lone `\r`
+ * is a character of its line, so the answer is never `cr`, and a `\r` just before the first `\n`
+ * is that line end's own.
+ */
+export function firstEnd(text: string, ends: Ends = 'all'): LineEnd | undefined {
+    switch (firstLineEnd(text, ends === 'all')) {
+        case '\n':
+            return 'lf';
+        case '\r\n':
+            return 'crlf';
+        case '\r':
+            return 'cr';
+        default:
+            return undefined;
+    }
+}
 
 /** A part of a text, its bytes of UTF-8 from `start` up to `end`, as `[start, end]`. */
 export type Range = readonly [start: number, end: number];
