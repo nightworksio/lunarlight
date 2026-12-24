@@ -106,6 +106,10 @@ holds it to its type's schema with every type the schema uses, and
 refuses it through the pipeline, so an application's own code answers
 with the same members. It names 32 places at most, in 16 KiB at most.
 
+It asserts `format`: a string not of the format its schema names is a
+place of the reason `format`, for each format `schema` asserts. A
+format of another name, as an integer's width, holds nothing.
+
 A place is named by the body's own keys, so it is in the answer and
 nowhere else: the refusal's line in the log holds the number of places.
 
