@@ -74,6 +74,56 @@ final class LocaleAnswersTest extends TestCase
         self::assertSame('pt_BR', Spelling::Posix->write(Tag::parse('pt-BR')));
     }
 
+    public function testATagSaysWhatIsKnownOfHowItsLanguageAddressesItsReader(): void
+    {
+        self::assertSame(['addressing' => 'one_way'], Tag::parse('en-GB')->addressing());
+        self::assertSame(['addressing' => 'unknown'], Tag::parse('sv')->addressing());
+
+        $dutch = Tag::parse('nl-BE')->addressing();
+        self::assertSame('words', $dutch['addressing']);
+        self::assertSame(['u', 'uw', 'uwe', 'uzelf'], array_column($dutch['formal'] ?? [], 'word'));
+        self::assertSame(
+            ['je', 'jij', 'jou', 'jouw', 'jouwe', 'jezelf', 'jullie'],
+            array_column($dutch['informal'] ?? [], 'word'),
+        );
+        // Equal whatever order the engine writes a word's keys in.
+        self::assertEquals(
+            ['word' => 'Sie', 'exact' => true, 'ambiguous' => false, 'ambiguous_at_start' => true],
+            (Tag::parse('de')->addressing()['formal'] ?? [])[0] ?? null,
+        );
+        self::assertEquals(
+            ['word' => 'vous', 'exact' => false, 'ambiguous' => true, 'ambiguous_at_start' => false],
+            (Tag::parse('fr')->addressing()['formal'] ?? [])[0] ?? null,
+        );
+    }
+
+    public function testTheWordsOfAddressInATextAreToldWithTheirBytes(): void
+    {
+        $text = 'Sie haben für Sie, und du';
+        $found = Tag::parse('de')->addressMarks($text);
+
+        self::assertEquals(
+            [
+                'addressing' => 'words',
+                'marks' => [
+                    ['address' => 'formal', 'word' => 'Sie', 'ambiguous' => true, 'start' => 0, 'end' => 3],
+                    ['address' => 'formal', 'word' => 'Sie', 'ambiguous' => false, 'start' => 15, 'end' => 18],
+                    ['address' => 'informal', 'word' => 'du', 'ambiguous' => false, 'start' => 24, 'end' => 26],
+                ],
+            ],
+            $found,
+        );
+        // A string is bytes, so a mark's place is the place of its word.
+        $written = [];
+        foreach ($found['marks'] ?? [] as $mark) {
+            $written[] = substr($text, $mark['start'], $mark['end'] - $mark['start']);
+        }
+        self::assertSame(['Sie', 'Sie', 'du'], $written);
+        self::assertEquals(['addressing' => 'words', 'marks' => []], Tag::parse('de')->addressMarks('durch'));
+        self::assertSame(['addressing' => 'one_way'], Tag::parse('en')->addressMarks('you'));
+        self::assertSame(['addressing' => 'unknown'], Tag::parse('sv')->addressMarks('du'));
+    }
+
     public function testARangeSaysWhatItIsAndWhatItMatches(): void
     {
         // A wildcard past the first subtag matches what any does, so the range is written without it.
