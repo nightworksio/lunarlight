@@ -3,6 +3,8 @@
 
 use std::fmt;
 
+use crate::format::Unknown;
+
 /// What is wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -52,11 +54,16 @@ pub enum Kind {
     /// A credential's header is not named as RFC 9110 names a field, or is
     /// one a client or HTTP writes itself, `accept` or `content-type`.
     Header,
+    /// A type's schema names a `format` that is not one the contract knows
+    /// for a value of its type: a string's is one a body is held to, a
+    /// whole number's a width a client reads, a number's `float` or
+    /// `double`.
+    Format,
 }
 
 impl Kind {
     /// Every kind, in the order they are declared.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::Unrouted,
         Self::Repeated,
         Self::Name,
@@ -72,6 +79,7 @@ impl Kind {
         Self::Body,
         Self::Collided,
         Self::Header,
+        Self::Format,
     ];
 
     /// The kind's name, in `snake_case`: what a caller logs and matches on.
@@ -93,6 +101,7 @@ impl Kind {
             Self::Body => "body",
             Self::Collided => "collided",
             Self::Header => "header",
+            Self::Format => "format",
         }
     }
 }
@@ -115,6 +124,7 @@ impl fmt::Display for Kind {
             Self::Body => "the method or the status carries no body",
             Self::Collided => "two names are written alike",
             Self::Header => "the header is not one a credential can be sent in",
+            Self::Format => "the format is not one the contract knows",
         })
     }
 }
@@ -124,11 +134,16 @@ impl fmt::Display for Kind {
 /// type's name, a parameter's, a place in a document, or each two names
 /// that a client would write alike. It names what the
 /// application wrote, and never a value a request carries.
+///
+/// One of the kind [`Kind::Format`] says the format, where it is in its
+/// type's schema, and the one it most likely meant, in place of the type's
+/// name alone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     reason: Kind,
     at: String,
     schema: Option<Box<lunarlight_schema::Error>>,
+    format: Option<Box<Unknown>>,
 }
 
 impl Error {
@@ -138,6 +153,7 @@ impl Error {
             reason,
             at: at.to_owned(),
             schema: None,
+            format: None,
         }
     }
 
@@ -147,6 +163,18 @@ impl Error {
             reason: Kind::Schema,
             at: at.to_owned(),
             schema: Some(Box::new(error)),
+            format: None,
+        }
+    }
+
+    /// The format `unknown` says a type's schema names, which the contract
+    /// does not know.
+    pub(crate) fn unknown(unknown: Unknown) -> Self {
+        Self {
+            reason: Kind::Format,
+            at: unknown.of().to_owned(),
+            schema: None,
+            format: Some(Box::new(unknown)),
         }
     }
 
@@ -175,11 +203,21 @@ impl Error {
     pub fn schema_error(&self) -> Option<&lunarlight_schema::Error> {
         self.schema.as_deref()
     }
+
+    /// The format the contract does not know, where the error is of the
+    /// kind [`Kind::Format`].
+    #[must_use]
+    pub fn format(&self) -> Option<&Unknown> {
+        self.format.as_deref()
+    }
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.reason, self.at)
+        match &self.format {
+            Some(unknown) => write!(f, "{}: {unknown}", self.reason),
+            None => write!(f, "{}: {}", self.reason, self.at),
+        }
     }
 }
 

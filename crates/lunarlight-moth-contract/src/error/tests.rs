@@ -25,6 +25,7 @@ fn each_kind_has_its_name_and_its_sentence() {
             "body",
             "collided",
             "header",
+            "format",
         ]
     );
     let said: Vec<String> = Kind::ALL.iter().map(ToString::to_string).collect();
@@ -46,6 +47,7 @@ fn each_kind_has_its_name_and_its_sentence() {
             "the method or the status carries no body",
             "two names are written alike",
             "the header is not one a credential can be sent in",
+            "the format is not one the contract knows",
         ]
     );
 }
@@ -61,7 +63,27 @@ fn an_error_says_its_kind_and_where() {
         "the operation names no route of the application: GET /notes"
     );
     assert!(error.schema_error().is_none());
+    assert!(error.format().is_none());
     assert!(error.source().is_none());
+}
+
+#[test]
+fn a_format_no_one_knows_is_said_with_where_it_is() {
+    let schema = r#"{"properties": {"mail": {"type": "string", "format": "emali"}}}"#;
+    let unknown = crate::format::unknown("Contact", schema).unwrap();
+    let error = Error::unknown(unknown.clone());
+    assert_eq!(error.reason(), Kind::Format);
+    assert_eq!(error.kind(), "format");
+    assert_eq!(error.at(), "Contact");
+    assert_eq!(error.format(), Some(&unknown));
+    assert_eq!(
+        error.to_string(),
+        "the format is not one the contract knows: `emali` at `/properties/mail/format` of \
+         `Contact`; did you mean `email`?"
+    );
+    assert!(error.schema_error().is_none());
+    assert!(error.source().is_none());
+    assert_ne!(error, Error::new(Kind::Format, "Contact"));
 }
 
 #[test]

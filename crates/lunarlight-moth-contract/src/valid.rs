@@ -11,6 +11,7 @@ use lunarlight_json::{New, Pointer};
 use lunarlight_moth::{Extract, FeatureRefusal, Incoming, Json, Refusal};
 use lunarlight_schema::{Every, Failure, Schema};
 
+use crate::format::{Unknown, unknown};
 use crate::typed::{Typed, Types};
 
 /// The most places of a body that one answer names.
@@ -81,9 +82,20 @@ pub const UNTYPED: &str = "untyped_body";
 /// A `format` is held as every other keyword is: a string that is not of
 /// the format its schema names is a place of the reason `format`, for
 /// each of `lunarlight-schema`'s `FORMATS`, an `email` or a `uuid` among
-/// them. A format of any other name holds nothing, as the `int32` that
-/// says how wide a whole number is. A place says where and by which
-/// keyword, and never what the value was.
+/// them. A place says where and by which keyword, and never what the
+/// value was.
+///
+/// A format no reader knows holds nothing, so a body would pass by a word
+/// that is misspelt. A type whose schema, or the schema of a type it uses,
+/// names one has therefore no schema a body can be held to: `emali`, or
+/// the `int32` of a string. What a schema may name is a string's
+/// `FORMATS`, a whole number's width of `lunarlight-codegen`'s `WIDTHS`,
+/// which says how a client holds it and holds no value, and a number's
+/// `float` or `double`. [`Contract::with`](crate::Contract::with) refuses
+/// such a type as the application is built, where the route is described.
+/// A route that is not described is answered `500` of the kind
+/// [`UNTYPED`] at each body, and the refusal says the format, where it is
+/// and the one it most likely meant.
 ///
 /// The refusal is a [`FeatureRefusal`] of the kind [`INVALID`], made of an
 /// [`Invalid`], and passes through the application's pipeline as any
@@ -205,10 +217,12 @@ impl fmt::Display for Unchecked {
 }
 
 /// What a body whose type has no schema it can be held to is refused as:
-/// the type, by the name its [`Typed`] gives it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// the type, by the name its [`Typed`] gives it, and the format that keeps
+/// its schema from being one, where that is why.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Untyped {
     name: &'static str,
+    format: Option<Arc<Unknown>>,
 }
 
 impl Untyped {
@@ -217,14 +231,25 @@ impl Untyped {
     pub const fn name(&self) -> &'static str {
         self.name
     }
+
+    /// The format a schema of the type names that the contract does not
+    /// know, where that is why it has no schema a body can be held to.
+    #[must_use]
+    pub fn format(&self) -> Option<&Unknown> {
+        self.format.as_deref()
+    }
 }
 
 impl fmt::Display for Untyped {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // One write, so that a writer that fails is met at one place.
+        let format = self.format.as_ref();
+        let why = format.map(|unknown| format!(": it names the format {unknown}"));
         write!(
             f,
-            "the type `{}` has no schema a body can be held to",
-            self.name
+            "the type `{}` has no schema a body can be held to{}",
+            self.name,
+            why.unwrap_or_default()
         )
     }
 }
@@ -245,9 +270,7 @@ where
         }
         let text = std::str::from_utf8(incoming.body()).map_err(|_| Refusal::Text)?;
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-        let Some(schema) = schema::<T>() else {
-            return Err(untyped(T::NAME).into());
-        };
+        let schema = schema::<T>().map_err(|error| Refusal::from(untyped(error)))?;
         match schema.check_every(text, MOST_PLACES) {
             Ok(every) if every.holds() => read.map(|Json(value)| Self(value)),
             Ok(every) => Err(invalid(&every).into()),
@@ -256,14 +279,16 @@ where
     }
 }
 
-/// The schema of each type a body was held to, by the type, or none where
-/// its schema cannot be read. A type's schema is a constant of the
-/// program, so it is read once, and there are as many as the program has
-/// types.
-static SCHEMAS: Mutex<BTreeMap<TypeId, Option<Arc<Schema>>>> = Mutex::new(BTreeMap::new());
+/// A type's schema read, or why it has none a body can be held to.
+type Read = Result<Arc<Schema>, Untyped>;
 
-/// The schema a body of a `T` is held to: none where it cannot be read.
-fn schema<T: Typed + 'static>() -> Option<Arc<Schema>> {
+/// The schema of each type a body was held to, by the type, or why its
+/// schema cannot be read. A type's schema is a constant of the program, so
+/// it is read once, and there are as many as the program has types.
+static SCHEMAS: Mutex<BTreeMap<TypeId, Read>> = Mutex::new(BTreeMap::new());
+
+/// The schema a body of a `T` is held to, or why it cannot be read.
+fn schema<T: Typed + 'static>() -> Read {
     let id = TypeId::of::<T>();
     // Nothing panics while the lock is held, and what a holder that did
     // would leave is a whole map all the same.
@@ -287,17 +312,31 @@ fn schema<T: Typed + 'static>() -> Option<Arc<Schema>> {
 }
 
 /// `T`'s schema read, with each type it uses under its name in `$defs`,
-/// as the contract holds them: none where two of them have one name, or
-/// the document is no schema.
+/// as the contract holds them: none where two of them have one name, one
+/// names a format the contract does not know, or the document is no
+/// schema.
 ///
 /// It asserts its formats. A schema reads `format` as a word about a
 /// value until it is asked to hold it, and a body that says it is an
 /// address and is none is one the handler was promised it would not see.
-fn read<T: Typed + ?Sized>() -> Option<Schema> {
+/// A format it would hold nothing by is refused here as a contract refuses
+/// it, so that a body is never passed by a word that is misspelt.
+fn read<T: Typed + ?Sized>() -> Result<Schema, Untyped> {
+    let untyped = |format| Untyped {
+        name: T::NAME,
+        format,
+    };
     let mut types = Types::default();
     types.add::<T>();
     if !types.doubled.is_empty() {
-        return None;
+        return Err(untyped(None));
+    }
+    let misnamed = types
+        .held
+        .iter()
+        .find_map(|(name, schema)| unknown(name, schema));
+    if let Some(misnamed) = misnamed {
+        return Err(untyped(Some(Arc::new(misnamed))));
     }
     let token = Pointer::root().child(T::NAME);
     let place = format!("#/$defs{token}");
@@ -310,7 +349,9 @@ fn read<T: Typed + ?Sized>() -> Option<Schema> {
         ("$defs", New::Object(members.collect())),
     ])
     .compact();
-    Schema::read(&text).ok().map(Schema::asserting_formats)
+    Schema::read(&text)
+        .map(Schema::asserting_formats)
+        .map_err(|_| untyped(None))
 }
 
 /// The refusal of a body that is off at `every`'s places: each of them in
@@ -403,13 +444,10 @@ fn unchecked() -> FeatureRefusal {
         .member(ERRORS_CUT, &New::Bool(true))
 }
 
-/// The refusal of a body of the type `name`, whose schema cannot be read.
-fn untyped(name: &'static str) -> FeatureRefusal {
-    FeatureRefusal::new(
-        Untyped { name },
-        UNTYPED,
-        StatusCode::INTERNAL_SERVER_ERROR,
-    )
+/// The refusal of a body of a type whose schema cannot be read, as `why`
+/// says.
+fn untyped(why: Untyped) -> FeatureRefusal {
+    FeatureRefusal::new(why, UNTYPED, StatusCode::INTERNAL_SERVER_ERROR)
     .explained(
         "The application cannot check a request's body against its type.",
         "Nothing was done: the application is at fault, not the request.",
