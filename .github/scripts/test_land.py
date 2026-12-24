@@ -22,6 +22,13 @@ print(json.dumps([answer] if "--slurp" in sys.argv else answer))
 """
 
 
+def run(name: str, ended: str | None, second: int, app: int | None = None) -> dict:
+    """A completed check run as the API lists one, started `second` seconds
+    into a minute; the helper that answers fills in the head it is on."""
+    return {"name": name, "status": "completed", "conclusion": ended,
+            "started_at": f"2026-01-02T03:04:{second:02d}Z", **({} if app is None else {"app": {"id": app}})}
+
+
 class Land(unittest.TestCase):
     def setUp(self):
         self.root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -57,8 +64,9 @@ class Land(unittest.TestCase):
             f"repos/{REPOSITORY}/pulls?state=open&base=main&per_page=100": more.pop("pulls", [pull]),
             f"repos/{REPOSITORY}/rules/branches/main?per_page=100": rules,
             f"repos/{REPOSITORY}/commits/{self.head}/check-runs?per_page=100": {"check_runs": [
-                {"name": "test", "status": "completed", "conclusion": "success"},
-                {"name": "docs", "status": "completed", "conclusion": "skipped"}] if runs is None else runs},
+                {"head_sha": self.head, **run} for run in ([
+                    {"name": "test", "status": "completed", "conclusion": "success"},
+                    {"name": "docs", "status": "completed", "conclusion": "skipped"}] if runs is None else runs)]},
             f"repos/{REPOSITORY}/commits/{self.head}/status": {"statuses": statuses or []},
         }
         return subprocess.run([sys.executable, str(SCRIPT), "5"], cwd=self.clone, capture_output=True, text=True,
@@ -101,6 +109,86 @@ class Land(unittest.TestCase):
                          {"name": "docs", "status": "completed", "conclusion": "skipped"}])
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(self.remote_main(), self.head)
+
+    def test_a_cancelled_run_that_a_later_run_of_its_check_replaced_does_not_count(self):
+        # The later run is listed first and last, so the list's order says nothing.
+        for runs in [
+            [run("test", "cancelled", 1), run("test", "success", 2), run("docs", "skipped", 0)],
+            [run("docs", "skipped", 0), run("test", "success", 2), run("test", "cancelled", 1)],
+            [run("test", "cancelled", 1), run("test", "cancelled", 1), run("test", "success", 2)],
+            [run("test", "success", 3), run("lint", "cancelled", 1), run("lint", "neutral", 2)],
+            [run("test", "cancelled", 1, app=7), run("test", "success", 2, app=7), run("test", "success", 0, app=8)],
+        ]:
+            with self.subTest(runs=runs):
+                done = self.land(runs)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(self.remote_main(), self.head)
+                self.git(self.root / "remote.git", "update-ref", "refs/heads/main", self.base)
+
+    def test_a_cancelled_run_that_no_later_run_replaced_holds_it_back_and_is_named(self):
+        again = "test is cancelled and no run of it started later; run it again"
+        elsewhere = {**run("test", "success", 2), "head_sha": "f" * 40}
+        for name, runs, said in [
+            ("only cancelled", [run("test", "cancelled", 1)], again),
+            ("passed, then cancelled", [run("test", "success", 1), run("test", "cancelled", 2)], again),
+            ("a tie", [run("test", "cancelled", 1), run("test", "success", 1)], again),
+            ("the later run is another check's", [run("test", "success", 0), run("lint", "cancelled", 1),
+                                                  run("docs", "success", 2)],
+             "lint is cancelled and no run of it started later; run it again"),
+            ("the later run is another app's", [run("test", "cancelled", 1, app=7), run("test", "success", 2, app=8)],
+             again),
+            ("the later run is another commit's", [run("test", "cancelled", 1), elsewhere], again),
+            ("the cancelled run tells no time", [{**run("test", "cancelled", 1), "started_at": None},
+                                                 run("test", "success", 2)], again),
+            ("the other run tells no time", [run("test", "cancelled", 1),
+                                             {**run("test", "success", 2), "started_at": None}], again),
+            ("a time that is no time", [run("test", "cancelled", 1),
+                                        {**run("test", "success", 2), "started_at": "soon"}], again),
+        ]:
+            with self.subTest(name):
+                done = self.land(runs)
+                self.assertEqual(done.returncode, 1)
+                self.assertIn(said, done.stderr)
+                self.assertEqual(self.remote_main(), self.base)
+
+    def test_the_run_that_replaced_a_cancelled_one_is_judged_as_any_other(self):
+        for name, runs, said in [
+            ("it failed", [run("test", "cancelled", 1), run("test", "failure", 2)], "test is failure"),
+            ("it timed out", [run("test", "cancelled", 1), run("test", "timed_out", 2)], "test is timed_out"),
+            ("it runs yet", [run("test", "cancelled", 1), {**run("test", None, 2), "status": "in_progress"}],
+             "test is in_progress"),
+            ("it is queued", [run("test", "cancelled", 1), {**run("test", None, 2), "status": "queued"}],
+             "test is queued"),
+            ("main requires it and it was skipped", [run("test", "cancelled", 1), run("test", "skipped", 2)],
+             "test is skipped"),
+            ("the cancelled one has not completed", [{**run("test", "cancelled", 1), "status": "in_progress"},
+                                                     run("test", "success", 2)], "test is cancelled"),
+        ]:
+            with self.subTest(name):
+                done = self.land(runs)
+                self.assertEqual(done.returncode, 1)
+                self.assertIn(said, done.stderr)
+                self.assertNotIn("run it again", done.stderr)
+                self.assertEqual(self.remote_main(), self.base)
+
+    def test_a_run_that_failed_holds_it_back_whatever_ran_after_it(self):
+        for ended in ["failure", "timed_out", "action_required", "stale"]:
+            with self.subTest(ended=ended):
+                done = self.land([run("test", ended, 1), run("test", "success", 2)])
+                self.assertEqual(done.returncode, 1)
+                self.assertIn(f"test is {ended}", done.stderr)
+                self.assertEqual(self.remote_main(), self.base)
+
+    def test_a_run_of_another_commit_neither_passes_for_this_one_nor_lands_with_it(self):
+        elsewhere = {**run("test", "success", 2), "head_sha": "f" * 40}
+        done = self.land([elsewhere])
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("test, which main requires, has not run on it", done.stderr)
+        done = self.land([run("test", "success", 1), elsewhere])
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("test ran on another commit", done.stderr)
+        self.assertNotIn("has not run on it", done.stderr)
+        self.assertEqual(self.remote_main(), self.base)
 
     def test_the_checks_required_are_required_s_lines_where_it_is_given(self):
         run = self.land(REQUIRED="test\nreport\n")
