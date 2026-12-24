@@ -111,6 +111,17 @@
 //!   `NUL` or `con.txt`, and one that ends in `.` or a space, which Windows
 //!   drops.
 //!
+//! # Where it is tested
+//!
+//! The tests run on Linux and on Windows, so what Windows does is held on
+//! Windows itself: a link and a junction on the way and at a name, a link
+//! that points at nothing, and the names it does not take as a file's.
+//!
+//! The way Windows is walked is tested on Unix too, with what the platform
+//! answers there given by the test. Modes, whose a directory is, pipes, a
+//! file's names counted and a move are Unix's, and tested there alone.
+//! Nothing is run on WASI.
+//!
 //! # Waiting
 //!
 //! The work is done when a method of the port is called, on the thread that
