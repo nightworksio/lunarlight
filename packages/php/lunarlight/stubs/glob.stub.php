@@ -306,6 +306,23 @@ namespace Lunarlight\Glob {
         {
         }
 
+        /**
+         * The segments `path` keeps, where it stays in the directory it is read from: the path
+         * parted by `/`, its empty and `.` segments passed over, so `./a//b/` keeps `a` and `b`.
+         * What is kept is held to the same rule as what was written, so `./C:x`, a place on a
+         * drive without its `.`, is refused; and what is answered, joined by `/`, is answered as
+         * itself. A path that names the directory itself, or is empty, keeps none.
+         *
+         * @return list<string>
+         *
+         * @throws GlobError of {@see Reason::Absolute}, {@see Reason::Backslash} or
+         *                   {@see Reason::Parent} where it leaves as it is written, and of
+         *                   {@see Reason::Absolute} where what it keeps starts with a drive
+         */
+        public static function keptBelow(string $path): array
+        {
+        }
+
         /** The glob as it is written. */
         public function __toString(): string
         {

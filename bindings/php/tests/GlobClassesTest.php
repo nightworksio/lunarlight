@@ -135,6 +135,23 @@ final class GlobClassesTest extends TestCase
         self::assertSame(RuntimeException::class, get_parent_class(self::refused($refusals['parent'])));
     }
 
+    public function testAPathKeepsItsSegmentsAndADriveBehindADotLeaves(): void
+    {
+        self::assertSame(['a', 'b'], Glob::keptBelow('./a//b/'));
+        self::assertSame(['ab:c'], Glob::keptBelow('./ab:c'));
+        self::assertSame(['a', 'C:x'], Glob::keptBelow('./a/C:x'));
+        // The directory itself and an empty path keep no segment.
+        self::assertSame([], Glob::keptBelow('./'));
+        self::assertSame([], Glob::keptBelow(''));
+        $hidden = self::refused(static fn(): array => Glob::keptBelow('./C:/Windows'));
+        self::assertSame(Reason::Absolute, $hidden->reason);
+        // What the path breaks as it is written is said before the drive it keeps.
+        $climbing = self::refused(static fn(): array => Glob::keptBelow('./C:/..'));
+        self::assertSame(Reason::Parent, $climbing->reason);
+        $parted = self::refused(static fn(): array => Glob::keptBelow('./C:\\x'));
+        self::assertSame(Reason::Backslash, $parted->reason);
+    }
+
     public function testAGlobSaysWhereItsPathsAreAndHowItIsWritten(): void
     {
         $rust = new Glob('src/**/*.rs');
