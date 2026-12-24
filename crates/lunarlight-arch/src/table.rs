@@ -457,12 +457,14 @@ pub const TABLE: Table<Layer> = Table {
     // every crate at once.
     unpublished: false,
     // The placeholders of the other syntaxes catalogs write messages in are
-    // the crate's alone: no binding or twin carries them. Nor does any carry
-    // the drivers that hold a protocol over a connection port, which are
-    // shapes of a Rust program.
+    // the crate's alone, as is what Laravel's translator does with a plain
+    // message: no binding or twin carries them. Nor does any carry the
+    // drivers that hold a protocol over a connection port, which are shapes
+    // of a Rust program.
     crate_only: &[
         "gateway/driven",
         "mail/conversation",
+        "messageformat/laravel",
         "messageformat/placeholder",
     ],
 };
