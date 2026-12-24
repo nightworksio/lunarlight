@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "words/digits-first-before-an-acronym-and-a-word",
+  "input": {
+    "text": "3DSecure"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "3D",
+        "Secure"
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "named",
+  "case": "words/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": {
+      "words": []
+    }
+  }
+}
