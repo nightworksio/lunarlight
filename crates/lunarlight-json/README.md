@@ -76,6 +76,9 @@ no copy of it left behind here.
   struct, at any depth, from an object alone: serde would read one from
   an array as well, item by item, where every other language's reader
   asks for an object.
+- With the same feature, `strict::unique` reads a stranger's text in
+  one call: within `Limits` and with each key of an object once, as
+  `parse_unique` reads it, and then through serde as `strict` does.
 - With the same feature, `canonical()` writes a `serde_json::Value` as
   RFC 8785 writes it, as `Document::canonical` writes the value read
   from text, and `Node::to_serde` hands a value read here over as a
