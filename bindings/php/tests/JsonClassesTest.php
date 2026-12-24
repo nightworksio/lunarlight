@@ -346,6 +346,26 @@ final class JsonClassesTest extends TestCase
         new Session('{');
     }
 
+    /** @return iterable<string, array{string, string}> */
+    public static function textsByTheirLineEnds(): iterable
+    {
+        yield 'a line feed first, of two kinds' => ["{\n}\r\n", "{\n  \"a\": null\n}\r\n"];
+        yield 'a CRLF first, of two kinds' => ["{\r\n}\n", "{\r\n  \"a\": null\r\n}\n"];
+        yield 'a lone return, which is no line end' => ["{\r}\n", "{\n  \"a\": null\n}\n"];
+        yield 'a lone return before a CRLF' => ["{\r}\r\n", "{\r\n  \"a\": null\r\n}\r\n"];
+        yield 'no line end' => ['{}', "{\n  \"a\": null\n}"];
+        yield 'a return at the very end' => ["{}\r", "{\n  \"a\": null\n}\r"];
+        yield 'a return and a line feed after the value' => ["{}\r\n", "{\r\n  \"a\": null\r\n}\r\n"];
+    }
+
+    #[DataProvider('textsByTheirLineEnds')]
+    public function testWhatIsAddedTakesTheLineEndOfTheTextsFirstLine(string $text, string $filled): void
+    {
+        $session = new Session($text);
+        $session->put(['a'], NewValue::null());
+        self::assertSame($filled, $session->text());
+    }
+
     public function testJsonRpcsOwnMethods(): void
     {
         $call = new RpcCall(RpcVersion::Two, 'sum');
