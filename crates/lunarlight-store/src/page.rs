@@ -134,6 +134,11 @@ impl Cursor {
     /// The cursor of a listing under `prefix` that answered `key` last: a
     /// store makes one for the page it answers.
     ///
+    /// A caller makes none from a key it was answered. A store whose pages
+    /// are another's stands its cursors after that store's keys, which the
+    /// caller never sees, so the place after one of the caller's own is
+    /// not one that store reads on from.
+    ///
     /// # Errors
     ///
     /// Where `key` is not under `prefix` and longer than it. A cursor's
