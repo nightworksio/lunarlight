@@ -34,7 +34,6 @@ use lunarlight_http::{
     Base, CallError, Credential, HttpError, MediaReading, Method, Plain, Request, Response,
     ServiceAnswer, base,
 };
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
@@ -719,33 +718,6 @@ impl ResultsError {
     pub const fn kind(&self) -> &'static str {
         self.kind.name()
     }
-
-    /// The status the service answered with, where it answered.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.answered.status()
-    }
-
-    /// What the service said of a refusal, with every credential withheld.
-    #[must_use]
-    pub fn said(&self) -> Option<&Quoted> {
-        self.answered.said()
-    }
-
-    /// The client's account of why nothing answered, where nothing did.
-    #[must_use]
-    pub fn unanswered_by(&self) -> Option<&HttpError> {
-        self.answered.unanswered_by()
-    }
-
-    /// The most bytes of an answer too long that were read: the limit that
-    /// held as the client read it, which may be less than the request asked
-    /// for where an egress policy reads less, and nothing where the answer
-    /// names none. A message names it.
-    #[must_use]
-    pub fn most(&self) -> Option<usize> {
-        self.answered.most()
-    }
 }
 
 impl From<HttpError> for ResultsError {
@@ -797,6 +769,14 @@ impl fmt::Display for ResultsError {
         }
     }
 }
+
+lunarlight_http::answers!(ResultsError.answered:
+    status,
+    said,
+    unanswered_by,
+    /// Nothing where the answer names no limit. A message names it.
+    most,
+);
 
 impl std::error::Error for ResultsError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
