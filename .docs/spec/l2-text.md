@@ -57,6 +57,11 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   beside it. `android` reads
   a string resource with its escapes and quotes, and `android_text` the text
   they give, for a caller that has read them.
+- `messageformat::laravel` has the forms Laravel's translator chooses
+  between for a count in each locale it names, by the table of its
+  `MessageSelector` and not CLDR's, as a `PluralForms`; a locale is matched
+  whole, as Laravel matches it, and one it does not name has one form. It
+  is Rust alone.
 - `placeholder::i18next_with` reads i18next's with the delimiters a project
   sets for its values; an empty one is i18next's own, `{{` or `}}`.
 - `placeholder::lenient` reads a text of no known syntax for every span
