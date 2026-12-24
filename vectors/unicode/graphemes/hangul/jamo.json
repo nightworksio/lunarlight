@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/hangul/jamo",
+  "input": {
+    "text": "\u1100\u1161\u11a8\u1100\u1161"
+  },
+  "expect": {
+    "ok": [
+      9,
+      15
+    ]
+  }
+}

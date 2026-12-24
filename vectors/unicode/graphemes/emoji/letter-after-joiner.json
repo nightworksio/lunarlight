@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/emoji/letter-after-joiner",
+  "input": {
+    "text": "\ud83d\udc69\u200da"
+  },
+  "expect": {
+    "ok": [
+      7,
+      8
+    ]
+  }
+}

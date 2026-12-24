@@ -1,0 +1,15 @@
+{
+  "component": "unicode",
+  "case": "graphemes/bytes/one-to-four",
+  "input": {
+    "text": "a\u00e9\u20ac\ud83d\ude00"
+  },
+  "expect": {
+    "ok": [
+      1,
+      3,
+      6,
+      10
+    ]
+  }
+}

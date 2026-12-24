@@ -1,0 +1,12 @@
+{
+  "component": "unicode",
+  "case": "graphemes/conjunct/khmer",
+  "input": {
+    "text": "\u179f\u17d2\u178f\u17d2\u179a\u17b8"
+  },
+  "expect": {
+    "ok": [
+      18
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/emoji/two",
+  "input": {
+    "text": "\ud83d\udc69\ud83d\udcbb"
+  },
+  "expect": {
+    "ok": [
+      4,
+      8
+    ]
+  }
+}

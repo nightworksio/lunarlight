@@ -1,0 +1,12 @@
+{
+  "component": "unicode",
+  "case": "graphemes/emoji/family",
+  "input": {
+    "text": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66"
+  },
+  "expect": {
+    "ok": [
+      25
+    ]
+  }
+}

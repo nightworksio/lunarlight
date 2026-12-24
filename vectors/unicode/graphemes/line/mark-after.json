@@ -1,0 +1,16 @@
+{
+  "component": "unicode",
+  "case": "graphemes/line/mark-after",
+  "input": {
+    "text": "a\r\u0301\n\u0301"
+  },
+  "expect": {
+    "ok": [
+      1,
+      2,
+      4,
+      5,
+      7
+    ]
+  }
+}

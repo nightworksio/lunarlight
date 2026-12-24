@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/extend/first",
+  "input": {
+    "text": "\u0301a"
+  },
+  "expect": {
+    "ok": [
+      2,
+      3
+    ]
+  }
+}

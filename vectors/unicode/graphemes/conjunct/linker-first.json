@@ -1,0 +1,15 @@
+{
+  "component": "unicode",
+  "case": "graphemes/conjunct/linker-first",
+  "input": {
+    "text": "\u094d\u0915a\u094d\u0915"
+  },
+  "expect": {
+    "ok": [
+      3,
+      6,
+      10,
+      13
+    ]
+  }
+}

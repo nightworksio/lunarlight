@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/extend/keycap",
+  "input": {
+    "text": "1\ufe0f\u20e3#\ufe0f\u20e3"
+  },
+  "expect": {
+    "ok": [
+      7,
+      14
+    ]
+  }
+}

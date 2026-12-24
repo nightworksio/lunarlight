@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/extend/non-joiner",
+  "input": {
+    "text": "a\u200cb"
+  },
+  "expect": {
+    "ok": [
+      4,
+      5
+    ]
+  }
+}

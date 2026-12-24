@@ -1,0 +1,14 @@
+{
+  "component": "unicode",
+  "case": "graphemes/control/joiner-after",
+  "input": {
+    "text": "\u0000\u200d\ud83d\ude00"
+  },
+  "expect": {
+    "ok": [
+      1,
+      4,
+      8
+    ]
+  }
+}

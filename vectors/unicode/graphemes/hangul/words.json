@@ -1,0 +1,16 @@
+{
+  "component": "unicode",
+  "case": "graphemes/hangul/words",
+  "input": {
+    "text": "\ud55c\uad6d\uc5b4 \u1112\u1161\u11ab"
+  },
+  "expect": {
+    "ok": [
+      3,
+      6,
+      9,
+      10,
+      19
+    ]
+  }
+}

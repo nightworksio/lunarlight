@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/line/lf-cr",
+  "input": {
+    "text": "\n\r"
+  },
+  "expect": {
+    "ok": [
+      1,
+      2
+    ]
+  }
+}

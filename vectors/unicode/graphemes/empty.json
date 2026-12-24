@@ -1,0 +1,10 @@
+{
+  "component": "unicode",
+  "case": "graphemes/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": []
+  }
+}

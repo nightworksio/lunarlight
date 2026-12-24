@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/prepend/before-line",
+  "input": {
+    "text": "\u0600\r\n"
+  },
+  "expect": {
+    "ok": [
+      2,
+      4
+    ]
+  }
+}

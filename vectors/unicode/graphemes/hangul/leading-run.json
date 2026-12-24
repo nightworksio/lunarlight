@@ -1,0 +1,12 @@
+{
+  "component": "unicode",
+  "case": "graphemes/hangul/leading-run",
+  "input": {
+    "text": "\u1100\u1100\uac01\u11a8\u11a8"
+  },
+  "expect": {
+    "ok": [
+      15
+    ]
+  }
+}

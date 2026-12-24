@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/prepend/last",
+  "input": {
+    "text": "a\u0600"
+  },
+  "expect": {
+    "ok": [
+      1,
+      3
+    ]
+  }
+}

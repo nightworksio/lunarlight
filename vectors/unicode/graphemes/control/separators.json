@@ -1,0 +1,15 @@
+{
+  "component": "unicode",
+  "case": "graphemes/control/separators",
+  "input": {
+    "text": "\u2028\u2029\u00ad\u200b"
+  },
+  "expect": {
+    "ok": [
+      3,
+      6,
+      8,
+      11
+    ]
+  }
+}

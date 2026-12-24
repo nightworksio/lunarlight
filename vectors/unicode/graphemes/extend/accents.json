@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/extend/accents",
+  "input": {
+    "text": "e\u0301\u0302x\u0323"
+  },
+  "expect": {
+    "ok": [
+      5,
+      8
+    ]
+  }
+}

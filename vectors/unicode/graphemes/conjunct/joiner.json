@@ -1,0 +1,12 @@
+{
+  "component": "unicode",
+  "case": "graphemes/conjunct/joiner",
+  "input": {
+    "text": "\u0915\u094d\u200d\u0937"
+  },
+  "expect": {
+    "ok": [
+      12
+    ]
+  }
+}
