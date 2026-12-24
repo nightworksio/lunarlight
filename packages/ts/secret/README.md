@@ -70,7 +70,10 @@ await connect(url.expose()); // the one place the password is written out
   and `withoutCredentials`, takes credentials out of another service's words
   before an operator is shown them, by the rules of the Rust crate's
   `withheld` module; `login` finds the login an address carries.
-  `@nightworksio/lunarlight-problem` re-exports them.
+  `@nightworksio/lunarlight-problem` re-exports them. A word is read by
+  Unicode's letters, small letters and numbers as the crate
+  `lunarlight-unicode` has them, which the package holds a copy of, so
+  it is read alike in every runtime.
 - `sameAs` compares two secrets, or two secrets' bytes, by their name, a
   secret's expiry, the hosts a `Secret` is bound to and every byte of their
   values, whatever the first difference. `matches(presented)` tells whether bytes a request presented

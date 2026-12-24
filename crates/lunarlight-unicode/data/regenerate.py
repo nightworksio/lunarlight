@@ -426,51 +426,90 @@ def uts46_lines(status):
 
 
 class Copy(NamedTuple):
-    """A copy of a file of this directory as a module of TypeScript: where the module is from the
-    repository's root, the file, the constant the module exports it as, the comment at the
-    module's head and the comment on the constant."""
+    """A module of TypeScript that holds copies of files of this directory: where the module is
+    from the repository's root, the comment at its head, and each file with the constant the
+    module exports it as and the comment on the constant."""
     path: str
-    file: str
-    name: str
     head: str
-    doc: str
+    tables: list
 
 
 COPIES = [
     Copy(
         "packages/ts/schema/src/format/data.ts",
-        "idna.txt",
-        "IDNA",
         "// What IDNA asks of each character a label may hold, as the Rust crate `lunarlight-schema` reads\n"
         "// it through `lunarlight-idna`: the file `crates/lunarlight-unicode/data/idna.txt`, whose README\n"
         "// says what its lines hold. Its `regenerate.py` writes the file and this copy of it, and a test\n"
         "// holds the copy to the file.\n",
-        "/** The tables, a table to a line: its name, then its runs of code points in hexadecimal. */\n",
+        [
+            (
+                "idna.txt",
+                "IDNA",
+                "/** The tables, a table to a line: its name, then its runs of code points in hexadecimal. */\n",
+            ),
+        ],
     ),
     Copy(
         "packages/ts/codegen/src/data.ts",
-        "marks.txt",
-        "MARKS",
         "// Every combining mark of Unicode, as the Rust crate `lunarlight-codegen` reads them through\n"
         "// `lunarlight-unicode`: the file `crates/lunarlight-unicode/data/marks.txt`, whose README says\n"
         "// what its lines hold. Its `regenerate.py` writes the file and this copy of it, and a test\n"
         "// holds the copy to the file.\n",
-        "/** The marks: the version of Unicode they are of, then their runs of code points in hex. */\n",
+        [
+            (
+                "marks.txt",
+                "MARKS",
+                "/** The marks: the version of Unicode they are of, then their runs of code points in hex. */\n",
+            ),
+        ],
+    ),
+    Copy(
+        "packages/ts/secret/src/data.ts",
+        "// The classes a word is read by, as the Rust crate `lunarlight-secret` reads them through\n"
+        "// `lunarlight-unicode`: the files `alphabetic.txt`, `lowercase.txt` and `numeric.txt` of\n"
+        "// `crates/lunarlight-unicode/data`, whose README says what their lines hold. Its `regenerate.py`\n"
+        "// writes the files and these copies of them, and a test holds each copy to its file.\n",
+        [
+            (
+                "alphabetic.txt",
+                "ALPHABETIC",
+                "/** Unicode's Alphabetic: the version it is of, then its runs of code points in hexadecimal. */\n",
+            ),
+            (
+                "lowercase.txt",
+                "LOWERCASE",
+                "/** Unicode's Lowercase: the version it is of, then its runs of code points in hexadecimal. */\n",
+            ),
+            (
+                "numeric.txt",
+                "NUMERIC",
+                "/** The numbers of any kind: the version they are of, then their runs of code points. */\n",
+            ),
+        ],
     ),
 ]
 
 
-def module(copy, text):
-    """The module of `copy`, which holds `text`, the file, a line of it to a line of the module.
+def constant(file, name, doc, text):
+    """The constant `name` of a module, which holds `text`, the file, a line of it to a line of
+    the module, under its comment `doc`.
 
-    A line of a file here holds letters, digits, spaces and `+`, `-` and `=`, so each is written
-    between quotes as it is.
+    A line of a file here holds letters, digits, spaces and `+`, `-`, `_` and `=`, so each is
+    written between quotes as it is.
     """
     lines = text.splitlines()
     if not lines or any("'" in line or "\\" in line for line in lines):
-        sys.exit(f"{copy.file} cannot be written as the lines of a module")
+        sys.exit(f"{file} cannot be written as the lines of a module")
     quoted = " +\n".join(f"    '{line}\\n'" for line in lines)
-    return f"{copy.head}\n{copy.doc}export const {copy.name}: string =\n{quoted};\n"
+    return f"{doc}export const {name}: string =\n{quoted};\n"
+
+
+def module(copy, data):
+    """The module of `copy`, from the files of `data`."""
+    constants = [
+        constant(file, name, doc, Path(data, file).read_text("utf-8")) for file, name, doc in copy.tables
+    ]
+    return f"{copy.head}\n" + "\n".join(constants)
 
 
 def runs_of(data, file):
@@ -599,7 +638,7 @@ def copies(root, data):
     """Writes each module of COPIES under `root`, from its file in `data`, and the modules of
     Python and Go."""
     for copy in COPIES:
-        Path(root, copy.path).write_text(module(copy, Path(data, copy.file).read_text("utf-8")), "utf-8")
+        Path(root, copy.path).write_text(module(copy, data), "utf-8")
     Path(root, PYTHON).write_text(python(data), "utf-8")
     Path(root, GO).write_text(go(data), "utf-8")
 
