@@ -1,0 +1,36 @@
+{
+  "component": "prose",
+  "case": "kind/near-misses",
+  "input": {
+    "texts": [
+      "~\\x",
+      "ab/c",
+      "a/b\\c.d",
+      "a+/i",
+      "^a|b",
+      "(ab)+",
+      "x)(a|b)+",
+      "yy''M",
+      "Y\\am",
+      "yMM",
+      "https://example.com/a b",
+      "text/plain; \"a\""
+    ]
+  },
+  "expect": {
+    "ok": {
+      "~\\x": "path",
+      "ab/c": "prose",
+      "a/b\\c.d": "prose",
+      "a+/i": "prose",
+      "^a|b": "prose",
+      "(ab)+": "other",
+      "x)(a|b)+": "regex",
+      "yy''M": "pattern:date",
+      "Y\\am": "pattern:date",
+      "yMM": "identifier:camel",
+      "https://example.com/a b": "prose",
+      "text/plain; \"a\"": "prose"
+    }
+  }
+}

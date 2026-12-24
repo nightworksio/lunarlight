@@ -1,0 +1,36 @@
+{
+  "component": "prose",
+  "case": "kind/mime",
+  "input": {
+    "texts": [
+      "text/plain",
+      "application/json",
+      "image/svg+xml",
+      "application/vnd.api+json",
+      "TEXT/HTML",
+      "text/html; charset=utf-8",
+      "text/html;charset=UTF-8;q=0.8",
+      "multipart/form-data; boundary=\"a b\"",
+      "image/*",
+      "*/*",
+      "and/or",
+      "yes/no"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text/plain": "mime",
+      "application/json": "mime",
+      "image/svg+xml": "mime",
+      "application/vnd.api+json": "mime",
+      "TEXT/HTML": "mime",
+      "text/html; charset=utf-8": "mime",
+      "text/html;charset=UTF-8;q=0.8": "mime",
+      "multipart/form-data; boundary=\"a b\"": "mime",
+      "image/*": "mime",
+      "*/*": "mime",
+      "and/or": "prose",
+      "yes/no": "prose"
+    }
+  }
+}

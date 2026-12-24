@@ -1,0 +1,23 @@
+{
+  "component": "prose",
+  "case": "thresholds/letters-only",
+  "input": {
+    "texts": [
+      "Hello",
+      "Hello!",
+      "a b  c\td",
+      "Don't"
+    ],
+    "thresholds": {
+      "least_letter_share": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "Hello": "prose",
+      "Hello!": "other",
+      "a b  c\td": "prose",
+      "Don't": "other"
+    }
+  }
+}

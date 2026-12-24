@@ -1,0 +1,22 @@
+{
+  "component": "prose",
+  "case": "kind/other",
+  "input": {
+    "texts": [
+      "x",
+      "A",
+      "a",
+      "\u00e9",
+      "+1 (555) 010-9999"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "x": "other",
+      "A": "other",
+      "a": "other",
+      "\u00e9": "other",
+      "+1 (555) 010-9999": "other"
+    }
+  }
+}
