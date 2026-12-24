@@ -52,7 +52,8 @@ file names with the newest.
 
 A package in another language reads a table from a copy of its file,
 which the same script writes: `python3 -I regenerate.py --copies` writes
-the copies alone. A test of each package holds its copy to the file.
+the copies alone. A test of each package holds its copy to the file, or
+every code point of it to the ranges a crate's `tables.json` holds.
 
 A line is a name, then runs of code points in hexadecimal, `first-last`
 or one alone.
