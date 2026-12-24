@@ -116,6 +116,58 @@ test('a domain of a dot alone is no domain, in the place of the one before', () 
     expect(SetCookie.parse('a=b; Domain=x; Domain=.')?.header().expose()).toBe('a=b');
 });
 
+test('a text with a control character is no cookie, wherever it stands', () => {
+    const codes = [...Array.from({ length: 0x20 }, (_, code) => code), 0x7f];
+    const controls = codes.filter((code) => code !== 9).map((code) => String.fromCodePoint(code));
+    expect(controls).toHaveLength(32);
+    for (const control of controls) {
+        const texts = [
+            `a${control}c=b`,
+            `a=b${control}c`,
+            `a=b; Domain=a${control}.example`,
+            `a=b; Path=/x${control}y`,
+            `a=b; Expires=Wed, 09 Jun 2021 10:18:14 GMT${control}`,
+            `a=b; Other=${control}`,
+            `a=b;${control}`,
+            `${control}a=b`,
+        ];
+        expect(texts.map((text) => SetCookie.parse(text))).toEqual(texts.map(() => undefined));
+    }
+    // A tab is none of them, and the first character past them is kept.
+    const value = (text: string): string | undefined => SetCookie.parse(text)?.value().expose();
+    expect(['a=1\t2', 'a=1 2', 'a=~', 'a=\u0080', 'a=\uffff', 'a=😀'].map(value)).toEqual([
+        '1\t2',
+        '1 2',
+        '~',
+        '\u0080',
+        '\uffff',
+        '😀',
+    ]);
+});
+
+test('what is read is written as one line, and made again where a server writes it', () => {
+    // What a server may not write and a user agent reads all the same is kept as written.
+    const text = 'a b="1, 2\\é\t3"; Domain=a_b.example; Path=/x\ty';
+    const lenient = SetCookie.parse(text);
+    expect([lenient?.name(), lenient?.domainNamed(), lenient?.pathNamed()]).toEqual([
+        'a b',
+        'a_b.example',
+        '/x\ty',
+    ]);
+    expect(lenient?.header().expose()).toBe(text);
+    // What a server may write is made again through the builder, the same.
+    const strict = SetCookie.parse('SID=31d4; Max-Age=60; Domain=.A.example; Path=/docs; Secure');
+    const made = SetCookie.new('SID', Secret.of('31d4'))
+        .maxAge(60)
+        .domain(strict?.domainNamed() ?? '')
+        .path(strict?.pathNamed() ?? '')
+        .secure();
+    expect(made.header().expose()).toBe(
+        'SID=31d4; Max-Age=60; Domain=a.example; Path=/docs; Secure',
+    );
+    expect(strict?.header().expose()).toBe(made.header().expose());
+});
+
 test('a cookie refused says why, and a moment or a lifetime past what Rust holds is refused', () => {
     const named = new CookieError('name');
     expect([named.name, named.message]).toEqual(['CookieError', "a cookie's name is a token"]);

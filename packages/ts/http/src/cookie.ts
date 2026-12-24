@@ -96,14 +96,17 @@ export class SetCookie {
 
     /**
      * One `Set-Cookie` value read as a user agent reads it (RFC 6265, section 5.2); nothing where it
-     * is longer than {@link MOST_COOKIE_BYTES}, or has no `=` or an empty name before its first `;`.
+     * is longer than {@link MOST_COOKIE_BYTES}, holds a control character that is no tab anywhere in
+     * it (RFC 6265bis, section 5.6), or has no `=` or an empty name before its first `;`. A cookie
+     * read is often set again, and a line feed held in one would end the header it is written to, so
+     * {@link SetCookie.header} writes one line, whatever was read.
      * An attribute that cannot be read is read past, as an empty `Domain` is, and the last that can
      * holds, but a `Path` that does not start with `/`, a `SameSite` that is none of the three and a
      * `Domain` of a `.` alone are the default, read as none in the place of the one before; a
      * `Max-Age` is 0 for none or less and at most {@link MOST_MAX_AGE}.
      */
     static parse(text: string): SetCookie | undefined {
-        if (longerThan(text, MOST_COOKIE_BYTES)) {
+        if (longerThan(text, MOST_COOKIE_BYTES) || controlled(text)) {
             return undefined;
         }
         // A text split holds one part at least.
@@ -222,7 +225,11 @@ export class SetCookie {
         return this.#attributes.sameSite;
     }
 
-    /** The cookie as a `Set-Cookie` writes it, its value held as a secret. */
+    /**
+     * The cookie as a `Set-Cookie` writes it, its value held as a secret. It is one line and one
+     * cookie: none read or made here holds a control character but a tab, or a `;` in its name,
+     * value, domain or path.
+     */
     header(): SecretText {
         const { expires, maxAge, domain, path, secure, httpOnly, sameSite } = this.#attributes;
         const attributes = [
@@ -240,6 +247,19 @@ export class SetCookie {
     #with(changed: Partial<Attributes>): SetCookie {
         return new SetCookie(this.#name, this.#value, { ...this.#attributes, ...changed });
     }
+}
+
+/** Anything but a tab, printable ASCII and what is past ASCII: a control character. */
+const CONTROL = /[^\t -~\u0080-\uffff]/;
+
+/**
+ * Whether `text` holds a control character no cookie is read or kept with (RFC 6265bis, section
+ * 5.6): any but a tab, which a field value may hold.
+ *
+ * @internal
+ */
+export function controlled(text: string): boolean {
+    return CONTROL.test(text);
 }
 
 /**
