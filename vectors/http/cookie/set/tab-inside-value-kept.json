@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/tab-inside-value-kept",
+  "input": {
+    "text": "d=1\t2"
+  },
+  "expect": {
+    "ok": {
+      "name": "d",
+      "value": "1\t2",
+      "expires": null,
+      "max_age": null,
+      "domain": null,
+      "path": null,
+      "secure": false,
+      "http_only": false,
+      "same_site": null
+    }
+  }
+}

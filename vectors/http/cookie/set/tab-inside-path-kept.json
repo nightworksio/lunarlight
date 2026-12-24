@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/tab-inside-path-kept",
+  "input": {
+    "text": "a=b; Path=/x\ty"
+  },
+  "expect": {
+    "ok": {
+      "name": "a",
+      "value": "b",
+      "expires": null,
+      "max_age": null,
+      "domain": null,
+      "path": "/x\ty",
+      "secure": false,
+      "http_only": false,
+      "same_site": null
+    }
+  }
+}

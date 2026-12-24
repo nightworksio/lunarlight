@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cookie/set/refused/line-feed-in-value",
+  "input": {
+    "text": "a=1\nSet-Cookie: b=2"
+  },
+  "expect": {
+    "ok": null
+  }
+}

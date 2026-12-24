@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cookie/set/refused/del-in-path",
+  "input": {
+    "text": "a=1; Path=/\u007f"
+  },
+  "expect": {
+    "ok": null
+  }
+}

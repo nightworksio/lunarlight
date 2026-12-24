@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cookie/set/refused/del-in-value",
+  "input": {
+    "text": "a=1\u007f"
+  },
+  "expect": {
+    "ok": null
+  }
+}
