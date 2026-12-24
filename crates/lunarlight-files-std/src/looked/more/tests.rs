@@ -1,11 +1,11 @@
 //! The rest of the port as a platform with no flag that refuses a link
 //! does it, held on Unix as well.
+//!
+//! Every test here runs on Windows and on Unix, but the one marked for
+//! Unix alone.
 
 use std::cell::Cell;
-use std::ffi::OsStr;
 use std::io::{Error, ErrorKind, Write as _};
-use std::os::unix::ffi::OsStrExt as _;
-use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -17,7 +17,7 @@ use super::{
 };
 use crate::Directory;
 use crate::looked::{Calls, SYSTEM};
-use crate::tests::{below, claimed, names, project, scratch, shown, untouched};
+use crate::tests::{below, claimed, link_directory, link_file, names, project, shown, untouched};
 
 fn reason<T: std::fmt::Debug>(answered: Result<T, FilesError>) -> FilesErrorKind {
     answered.unwrap_err().reason()
@@ -31,7 +31,7 @@ fn denied<T>() -> std::io::Result<T> {
 #[test]
 fn a_file_is_made_only_where_none_is_and_what_is_there_is_left() {
     let (_dir, root, elsewhere) = project("looked-create");
-    symlink(elsewhere.join("kept.json"), root.join("pointer")).unwrap();
+    link_file(&elsewhere.join("kept.json"), &root.join("pointer"));
     let files = Directory::new(&root);
     let at = below("made/deep/claim");
 
@@ -61,7 +61,7 @@ fn a_file_is_made_only_where_none_is_and_what_is_there_is_left() {
 #[test]
 fn a_file_made_new_goes_through_no_link_and_makes_no_directory_it_is_not_to() {
     let (_dir, root, elsewhere) = project("looked-create-refused");
-    symlink(&elsewhere, root.join("linked")).unwrap();
+    link_directory(&elsewhere, &root.join("linked"));
     let files = Directory::new(&root);
     let through = create(&files, &below("linked/claim"), b"x", Kept::SHARED, &|| ());
     assert_eq!(reason(through), FilesErrorKind::Escaped);
@@ -139,7 +139,7 @@ fn each_answer_of_the_link_is_read_as_taken_unsupported_or_refused() {
 #[test]
 fn a_handle_is_handed_back_for_a_file_made_new_and_none_where_one_is() {
     let (_dir, root, elsewhere) = project("looked-open");
-    symlink(elsewhere.join("kept.json"), root.join("pointer")).unwrap();
+    link_file(&elsewhere.join("kept.json"), &root.join("pointer"));
     let files = Directory::new(&root);
     let at = below("streamed/big.tar");
 
@@ -225,7 +225,7 @@ fn a_move_is_refused_as_one_the_platform_has_no_step_for() {
 #[test]
 fn a_directory_is_made_once_and_never_where_a_file_or_a_link_stands() {
     let (_dir, root, elsewhere) = project("looked-mkdir");
-    symlink(&elsewhere, root.join("linked")).unwrap();
+    link_directory(&elsewhere, &root.join("linked"));
     let files = Directory::new(&root);
 
     assert_eq!(
@@ -327,8 +327,8 @@ fn a_directory_put_at_the_name_as_it_is_made_or_refused_by_the_platform_is_said(
 #[test]
 fn a_file_and_a_directory_stand_at_their_names_and_a_link_is_refused() {
     let (_dir, root, elsewhere) = project("looked-exists");
-    symlink(elsewhere.join("kept.json"), root.join("pointer")).unwrap();
-    symlink(&elsewhere, root.join("linked")).unwrap();
+    link_file(&elsewhere.join("kept.json"), &root.join("pointer"));
+    link_directory(&elsewhere, &root.join("linked"));
     let files = Directory::new(&root);
     assert_eq!(exists(&files, &below("config/kept.json"), &|| ()), Ok(true));
     assert_eq!(exists(&files, &below("config"), &|| ()), Ok(true));
@@ -381,10 +381,15 @@ fn a_time_is_told_as_the_platform_keeps_it_and_refused_where_it_tells_none() {
     );
 }
 
+// A name on Unix is any bytes, and one that is no text is written from
+// them. A name on Windows is UTF-16, which nothing here writes one from.
+#[cfg(unix)]
 #[test]
 fn a_name_that_is_no_text_refuses_the_listing_here_too() {
-    let dir = scratch("looked-list-no-text");
-    let unnamed = dir.path().join(OsStr::from_bytes(b"caf\xe9"));
+    use std::os::unix::ffi::OsStrExt as _;
+
+    let dir = crate::tests::scratch("looked-list-no-text");
+    let unnamed = dir.path().join(std::ffi::OsStr::from_bytes(b"caf\xe9"));
     // A file system that takes only text has no such name to list.
     if std::fs::write(unnamed, "x").is_err() {
         return;
@@ -401,7 +406,7 @@ fn a_directory_is_listed_by_name_within_its_bound_and_nothing_followed() {
     for name in ["c.txt", "a.txt", "b.txt"] {
         std::fs::write(root.join(name), name).unwrap();
     }
-    symlink(&elsewhere, root.join("linked")).unwrap();
+    link_directory(&elsewhere, &root.join("linked"));
     let files = Directory::new(&root);
 
     let listed = list(&files, Place::Root, 5, &|| ()).unwrap().unwrap();
