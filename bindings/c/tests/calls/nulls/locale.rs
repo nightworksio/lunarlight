@@ -7,7 +7,8 @@ use lunarlight_c::locale::{
     lunarlight_locale_is_iso_639_1, lunarlight_locale_lookup, lunarlight_locale_read_any_spelled,
     lunarlight_locale_read_spelled, lunarlight_locale_refused, lunarlight_locale_shortened,
     lunarlight_locale_write_spelled, lunarlight_range_free, lunarlight_range_matches,
-    lunarlight_range_of, lunarlight_range_parse, lunarlight_range_text, lunarlight_tag_canonical,
+    lunarlight_range_of, lunarlight_range_parse, lunarlight_range_text,
+    lunarlight_tag_address_marks, lunarlight_tag_addressing, lunarlight_tag_canonical,
     lunarlight_tag_direction, lunarlight_tag_english_name, lunarlight_tag_free,
     lunarlight_tag_maximize, lunarlight_tag_minimize, lunarlight_tag_named,
     lunarlight_tag_own_name, lunarlight_tag_parse, lunarlight_tag_parts, lunarlight_tag_text,
@@ -40,6 +41,11 @@ fn every_call_refuses_an_answer_with_nowhere_to_go() {
     unplaced(|failure| lunarlight_tag_english_name(tagged, None, failure));
     unplaced(|failure| lunarlight_tag_own_name(tagged, None, failure));
     unplaced(|failure| lunarlight_tag_direction(tagged, None, failure));
+    unplaced(|failure| lunarlight_tag_addressing(tagged, None, failure));
+    unplaced(|failure| {
+        // SAFETY: the text is lent for the call.
+        unsafe { lunarlight_tag_address_marks(tagged, b"du".as_ptr(), 2, None, failure) }
+    });
     unplaced(|failure| {
         // SAFETY: the code is lent for the call.
         unsafe { lunarlight_locale_is_iso_639_1(b"nl".as_ptr(), 2, None, failure) }
@@ -141,6 +147,13 @@ fn every_call_refuses_a_null_handle_and_frees_one() {
     });
     unheld("the tag", |out, failure| {
         lunarlight_tag_direction(None, out, failure)
+    });
+    unheld("the tag", |out, failure| {
+        lunarlight_tag_addressing(None, out, failure)
+    });
+    unheld("the tag", |out, failure| {
+        // SAFETY: the text is lent for the call.
+        unsafe { lunarlight_tag_address_marks(None, b"du".as_ptr(), 2, out, failure) }
     });
     let unvalidated = checked(|failure| lunarlight_tag_validate(None, failure));
     assert_eq!(unvalidated.unwrap_err().message, "the tag is null");
