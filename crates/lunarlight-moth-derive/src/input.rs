@@ -131,7 +131,7 @@ pub(crate) fn inner<'t>(ty: &'t Type, wrapper: &str) -> Option<&'t Type> {
     };
     let mut given = given.args.iter();
     match (given.next(), given.next()) {
-        (Some(GenericArgument::Type(wrapped)), None) if last.ident == wrapper => Some(wrapped),
+        (Some(GenericArgument::Type(held)), None) if last.ident == wrapper => Some(held),
         _ => None,
     }
 }
