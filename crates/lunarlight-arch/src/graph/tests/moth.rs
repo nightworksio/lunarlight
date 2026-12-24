@@ -193,3 +193,87 @@ fn a_crate_of_moth_names_only_the_outside_crates_its_row_lists() {
     let tested = with("lunarlight-moth-sql", dependency("tokio", Kind::Dev));
     assert_eq!(violations(&TABLE, &tested), [], "its tests may name any");
 }
+
+/// The owner's decision: the derives are one optional crate, and no crate
+/// of the workspace names it, for its tests either. A crate of Moth is
+/// refused by the layers, the derives standing above each, and a crate of
+/// the kit by the framework's rule.
+#[test]
+fn no_crate_names_the_derives_and_they_name_the_crates_whose_traits_they_write() {
+    let derive = "lunarlight-moth-derive";
+    for kind in [Kind::Normal, Kind::Dev, Kind::Build] {
+        for from in [
+            "lunarlight-moth",
+            "lunarlight-moth-sql",
+            "lunarlight-moth-contract",
+            "lunarlight-moth-auth",
+            "lunarlight-moth-tokio",
+            "lunarlight-moth-workers",
+            "lunarlight-moth-cli",
+        ] {
+            let workspace = with(from, dependency(derive, kind));
+            assert_eq!(
+                violations(&TABLE, &workspace),
+                [upward(from, derive)],
+                "{from} -> {derive} as {kind}"
+            );
+        }
+        for from in [
+            "lunarlight-json",
+            "lunarlight-schema",
+            "lunarlight-testkit",
+            "lunarlight",
+            "lunarlight-bridge",
+            "lunarlight-fuzz",
+            "lunarlight-check",
+        ] {
+            let workspace = with(from, dependency(derive, kind));
+            assert_eq!(
+                violations(&TABLE, &workspace),
+                [Violation::Framework {
+                    from: from.to_owned(),
+                    to: derive.to_owned(),
+                }],
+                "{from} -> {derive} as {kind}"
+            );
+        }
+    }
+    let named = with_each(&[
+        (derive, "lunarlight-json"),
+        (derive, "proc-macro2"),
+        (derive, "quote"),
+        (derive, "syn"),
+    ]);
+    assert_eq!(violations(&TABLE, &named), []);
+    let mut tested = placed();
+    for package in &mut tested.packages {
+        if package.name == derive {
+            for to in [
+                "lunarlight-moth",
+                "lunarlight-moth-sql",
+                "lunarlight-moth-contract",
+                "serde",
+            ] {
+                package.dependencies.push(dependency(to, Kind::Dev));
+            }
+            // A procedural macro runs in the compiler, so what it reaches
+            // is in no application: it is held to no rule about runtimes.
+            package
+                .reaches
+                .insert("tokio".to_owned(), vec!["tokio".to_owned()]);
+        }
+    }
+    assert_eq!(violations(&TABLE, &tested), []);
+    for kind in [Kind::Normal, Kind::Build] {
+        let workspace = with(derive, dependency("serde", kind));
+        assert_eq!(
+            violations(&TABLE, &workspace),
+            [unlisted_by_row(derive, "serde")],
+            "{derive} -> serde as {kind}"
+        );
+    }
+    for above in ["lunarlight", "lunarlight-bridge", "lunarlight-check"] {
+        let workspace = with_each(&[(derive, above)]);
+        assert_eq!(violations(&TABLE, &workspace), [upward(derive, above)]);
+    }
+}

@@ -10,7 +10,8 @@ fn the_layers_are_ordered_as_spec_2_2_orders_them() {
     assert!(Layer::Proof < Layer::Moth);
     assert!(Layer::Moth < Layer::MothFeatures);
     assert!(Layer::MothFeatures < Layer::MothHosts);
-    assert!(Layer::MothHosts < Layer::Umbrella);
+    assert!(Layer::MothHosts < Layer::MothDerive);
+    assert!(Layer::MothDerive < Layer::Umbrella);
     assert!(Layer::Umbrella < Layer::Bindings);
     assert!(Layer::Bindings < Layer::Harnesses);
     assert!(Layer::Harnesses < Layer::Tools);
@@ -185,6 +186,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-moth-spin",
             "lunarlight-moth-fastly",
             "lunarlight-moth-lambda",
+            "lunarlight-moth-derive",
             "lunarlight-php",
             "lunarlight-bridge",
             "lunarlight-c",
@@ -195,7 +197,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-redact-probe",
             "lunarlight-check",
         ],
-        "every other crate that is not core adapts a component, is the native client `trace` sends gRPC through, is what the native adapters share, or is one of Moth's hosts"
+        "every other crate that is not core adapts a component, is the native client `trace` sends gRPC through, is what the native adapters share, is one of Moth's hosts, or is Moth's derives"
     );
     let by_hand: Vec<&str> = COMPONENTS
         .iter()
@@ -410,13 +412,20 @@ fn moth() -> impl Iterator<Item = &'static Component> {
 
 /// ADR-0012: Moth is the framework, its core and its feature crates are core
 /// crates, which the wasm32 builds compile and the rule about runtimes
-/// holds, and its hosts are host crates, which may reach a runtime.
+/// holds, and its hosts are host crates, which may reach a runtime. Its
+/// derives are procedural macros, built for the machine that compiles, so
+/// no core crate either.
 #[test]
 fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
     assert_eq!(TABLE.framework, FRAMEWORK);
     assert_eq!(
         FRAMEWORK,
-        [Layer::Moth, Layer::MothFeatures, Layer::MothHosts]
+        [
+            Layer::Moth,
+            Layer::MothFeatures,
+            Layer::MothHosts,
+            Layer::MothDerive
+        ]
     );
     let placed: Vec<(&str, Layer, Role)> =
         moth().map(|row| (row.name, row.layer, row.role)).collect();
@@ -436,6 +445,7 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
             ("lunarlight-moth-fastly", Layer::MothHosts, Role::Host),
             ("lunarlight-moth-lambda", Layer::MothHosts, Role::Host),
             ("lunarlight-moth-cli", Layer::MothHosts, Role::Core),
+            ("lunarlight-moth-derive", Layer::MothDerive, Role::Host),
         ]
     );
     let core: Vec<&str> = core_crates().collect();
@@ -513,6 +523,10 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
             ("lunarlight-moth-fastly", &["fastly", "http"][..]),
             ("lunarlight-moth-lambda", &["http", "jiff", "tokio"][..]),
             ("lunarlight-moth-cli", &["clap", "jiff"][..]),
+            (
+                "lunarlight-moth-derive",
+                &["proc-macro2", "quote", "syn"][..]
+            ),
         ]
     );
     assert!(
@@ -551,4 +565,35 @@ fn every_host_of_moth_names_the_target_it_runs_on() {
     for (name, target) in TARGETS {
         assert!(places.contains(target), "{name} is built for {target}");
     }
+}
+
+/// The owner's decision: one optional crate of derives, which no crate of
+/// Moth names. It is alone in the highest layer of the framework, so the
+/// layers refuse an edge to it from every crate of Moth, and the framework
+/// one from every crate outside; it is no core crate, so no wasm32 build
+/// compiles it; and the outside crates it lists are those a procedural
+/// macro is written with.
+#[test]
+fn the_derives_stand_alone_above_every_other_crate_of_moth() {
+    let derive = component("lunarlight-moth-derive").expect("the derives have a row");
+    assert_eq!(derive.layer, Layer::MothDerive);
+    assert_eq!(derive.role, Role::Host);
+    assert_eq!(derive.outside, Some(&["proc-macro2", "quote", "syn"][..]));
+    assert_eq!(derive.siblings.len(), 0);
+    assert_eq!(derive.adapters.len(), 0);
+    let beside: Vec<&str> = COMPONENTS
+        .iter()
+        .filter(|row| row.layer == Layer::MothDerive)
+        .map(|row| row.name)
+        .collect();
+    assert_eq!(beside, ["lunarlight-moth-derive"]);
+    for row in moth().filter(|row| row.name != derive.name) {
+        assert!(
+            row.layer < derive.layer,
+            "{} is below the derives",
+            row.name
+        );
+    }
+    assert!(!core_crates().any(|name| name == derive.name));
+    assert!(!TARGETS.iter().any(|(name, _)| *name == derive.name));
 }
