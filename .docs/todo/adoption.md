@@ -411,6 +411,13 @@ which is taken when; each box earns its place by P8's rule.
       is percent-encoded and held to the schemes. A plain `fn` keeps
       `Options` `Copy` and `Debug`; it has no equality. Rust only, as the
       crate is, with vectors that name the function by a word.
+- [ ] **P9.166 `markdown`: the links of a document.** (agent:
+      `lunarlight-extractor`, M) `links(text, &Options)` lists each link
+      and image with its kind, destination, title, label and the bytes of
+      all of it and of its text, and each link reference definition, read
+      from the parser's tree by the reader the JSX guard finds brackets
+      with. Rust only, as the crate is, with vectors under `links/` and
+      the properties in the `markdown_parse` fuzz target.
 - [ ] **P9.129 `store`: a fixed window stepped over a caller's tally.**
       (agent: `lunarlight-extractor`, S) `Tally` public and
       `Tally::take(window, now, cost)` the limiter's pure step, which
