@@ -61,8 +61,9 @@ pub struct PluralForms(bridge::PluralForms);
 
 #[php_impl]
 impl PluralForms {
-    /// The longest expression that is read, in bytes.
-    const MOST_BYTES: i64 = 1024;
+    /// The longest value that is read, in bytes: the room the largest
+    /// expression takes as it is written.
+    const MOST_BYTES: i64 = 5140;
 
     /// The most nodes an expression has.
     const MOST_NODES: i64 = 256;

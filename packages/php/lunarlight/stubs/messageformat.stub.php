@@ -256,8 +256,8 @@ namespace Lunarlight\MessageFormat {
 
     final class PluralForms
     {
-        /** The longest expression that is read, in bytes. */
-        public const int MOST_BYTES = 1024;
+        /** The longest value that is read, in bytes: the room the largest expression takes as it is written. */
+        public const int MOST_BYTES = 5140;
 
         /** The most nodes an expression has. */
         public const int MOST_NODES = 256;
