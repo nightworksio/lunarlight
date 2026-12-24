@@ -489,39 +489,10 @@ impl SecretsError {
         self.kind.name()
     }
 
-    /// The status of a refusal.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.answered.status()
-    }
-
-    /// The type of error a refusal names, such as
-    /// `ResourceNotFoundException` or `ThrottlingException`, where it names
-    /// one of ASCII letters and digits.
-    #[must_use]
-    pub fn code(&self) -> Option<&str> {
-        self.answered.code()
-    }
-
-    /// What a refusal said, at most [`MOST_SAID`] characters of it with
-    /// every credential withheld.
-    #[must_use]
-    pub fn said(&self) -> Option<&Quoted> {
-        self.answered.said()
-    }
-
     /// The name of the member whose value is not text.
     #[must_use]
     pub fn name(&self) -> Option<&str> {
         self.name.as_deref()
-    }
-
-    /// The most bytes of an answer that were read, where it was longer:
-    /// the limit that held, the least of the request's as its client read
-    /// it and [`MOST_ANSWER_BYTES`].
-    #[must_use]
-    pub fn most(&self) -> Option<usize> {
-        self.answered.most()
     }
 }
 
@@ -573,6 +544,19 @@ impl fmt::Display for SecretsError {
         }
     }
 }
+
+lunarlight_http::answers!(SecretsError.answered:
+    status,
+    /// The type of error a refusal names, such as
+    /// `ResourceNotFoundException` or `ThrottlingException`, where it names
+    /// one of ASCII letters and digits.
+    code,
+    /// At most [`MOST_SAID`] characters of it.
+    said,
+    /// The limit that held is the least of the request's as its client
+    /// read it and [`MOST_ANSWER_BYTES`].
+    most,
+);
 
 impl std::error::Error for SecretsError {}
 
