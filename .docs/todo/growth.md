@@ -37,6 +37,14 @@ stack of them.
       inline code. A schema's description is written through `inert` in
       every language, unless the generator's `live_markdown` keeps its
       Markdown for a schema the caller vouches for.
+- [ ] **P9.169 `messageformat`: Laravel's plain messages.** (agent:
+      `lunarlight-extractor`, M) A module, Rust only as the placeholders
+      are, for a translation tool: the forms Laravel's translator chooses
+      between in each locale, by its own table, as a `PluralForms`; a
+      plain message read into its segments and their conditions, with the
+      segment a count takes; and what the conditions cover of CLDR's
+      categories in a locale. Laravel's placeholders are compared by
+      their keys.
 - [ ] **P9.134 `moth-contract`: the whole of an API.** (agent:
       `lunarlight-extractor`, L) A schema made at run time; several
       answers to an operation, and one written in place; a credential in
