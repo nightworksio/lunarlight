@@ -69,7 +69,7 @@ application's to write so that both read it, or to write twice by
 ## Rows by the names of their columns
 
 A tuple reads a row by the order of its columns. A struct reads one by
-their names, a line for each field, with no macro:
+their names, a line for each field, written by hand:
 
 ```rust
 use lunarlight_moth_sql::{Columns, Named, SqlError};
@@ -96,6 +96,9 @@ answers, and a row is read by those names: the name a column is written
 as, `id` of `notes.id`, the one it is given with `AS`, and each column
 of a `*` by its own. So the order a statement lists its columns in is
 none a struct depends on.
+
+The `Named` derive of `lunarlight-moth-derive`, an optional crate that
+this one does not name, writes those lines from the struct's fields.
 
 A name is compared whatever the case of its letters. An expression
 given no name is called what each database likes, so one a field reads
