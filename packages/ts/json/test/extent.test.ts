@@ -31,3 +31,21 @@ test('a piece of nothing beside another changes nothing, on either side', () => 
     expect(said(after(after(first, nothing), second))).toEqual([4, 1, true, true, false, false]);
     expect(said(after(first, after(nothing, second)))).toEqual([4, 1, true, true, false, false]);
 });
+
+test('a piece ends its lines as its first line that ends with a line feed does', () => {
+    const crlf = (text: string): boolean => new Span(bytes(text)).crlf;
+    expect([crlf('a\nb\r\n'), crlf('a\r\nb\n'), crlf('a\rb\r\n'), crlf('a\rb\n')]).toEqual([
+        false,
+        true,
+        true,
+        false,
+    ]);
+    const text = bytes('a\nb\r\nc');
+    // The line feed of a later `\r\n` that starts a piece is not its first line's.
+    expect(after(new Span(text, 0, 4), new Span(text, 4, 6)).crlf).toBe(false);
+    expect(after(new Span(text, 0, 1), new Span(text, 1, 6)).crlf).toBe(false);
+    expect(after(new Span(text, 2, 3), new Span(text, 3, 6)).crlf).toBe(true);
+    const later = bytes('ab\r\nc\n');
+    expect(after(new Span(later, 0, 1), new Span(later, 1, 6)).crlf).toBe(true);
+    expect(after(new Span(later, 0, 4), new Span(later, 4, 6)).crlf).toBe(true);
+});
