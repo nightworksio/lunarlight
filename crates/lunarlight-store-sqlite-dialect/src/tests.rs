@@ -1,5 +1,6 @@
+use lunarlight_store::FailedKind;
+
 use super::*;
-use crate::FailedKind;
 
 #[test]
 fn a_primary_or_extended_code_of_the_disk_or_a_lock_may_work_later() {
