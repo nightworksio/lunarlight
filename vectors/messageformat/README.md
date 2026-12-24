@@ -28,6 +28,9 @@ is about messages: `mf1` or `mf2`; `style` stands beside `placeholders` and
 | `placeholder_lenient` | Texts, of no syntax that is said. | The marks of each text, read leniently, under it. |
 | `laravel_forms` | Locales, as Laravel writes them. | The forms Laravel chooses between in each, as a `Plural-Forms` value, under it. |
 | `laravel_index` | Counts, under each locale. | The index of the form Laravel takes for each count, under it. |
+| `laravel_read` | Plain messages of Laravel. | The segments of each, under it. |
+| `laravel_segment` | Counts, under each message, under each locale. | The index of the segment Laravel takes for each count, under it. |
+| `laravel_coverage` | Plain messages, under each locale. | Under each message, `categories`, what it covers of each, and `findings`. |
 
 A place is the first byte of the message in UTF-8, and the one after the last.
 
@@ -250,3 +253,21 @@ crate's alone, as `placeholder/` is.
 - The forms are written as the `Plural-Forms` value of the same rule for a
   whole count that is not below 0, and a count is decimal text, as for
   `plural_evaluate`.
+- A segment is where it begins and ends in the message, where its text
+  begins, and the name of its condition: `bare`, `counts`, `no_count` or
+  `unread`. One of `counts` has its first and its last count after that,
+  as decimal text, and `*` is the largest count there is.
+- A category is its name and how far the message covers it: `fully`,
+  `partly` or `not_at_all`. Only the categories a whole count has are
+  there, in CLDR's order.
+- A finding is its name and what it is about. `too_many_segments` has how
+  many there are, `too_many_counts` how many would be tried, as decimal
+  text, and `empty_condition` and `unused_segment` the segment.
+  `partly_covered` and `not_covered` have the category, the first count
+  that strays, and the segment it takes. `missing_form` has the form and
+  the first count of it that no condition holds.
+
+The answers of `laravel/coverage/walked.json` and
+`laravel/coverage/categories.json` were found by trying every count up to
+a few thousand, one by one. Those of `laravel/coverage/wide.json` have
+ranges and rules too long for that.

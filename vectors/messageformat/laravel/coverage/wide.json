@@ -1,0 +1,468 @@
+{
+  "component": "messageformat",
+  "case": "laravel/coverage/wide",
+  "input": {
+    "laravel_coverage": {
+      "pl": [
+        "{1} a|[2,4] b|[5,1000000000] c|[1000000001,*] d",
+        "{1} a|[2,4] b|[5,18446744073709551614] c|{18446744073709551615} d",
+        "{1} a|[2,4] b|[5,1000000021] c|[1000000022,*] d"
+      ],
+      "fr": [
+        "{0} a|{1} b|[2,*] c",
+        "un|plusieurs",
+        "{1} un|[2,1000000] x|[1000001,*] y"
+      ],
+      "pt_BR": [
+        "[0,1] um|[2,*] muitos",
+        "a|b"
+      ],
+      "pt-BR": [
+        "{0} a|{1} b|[2,*] c",
+        "a|b",
+        "{0} a|{1} b|[2,1000000] x|[1000001,*] y",
+        "{0} a|{1} b|[2,999999] x|[1000000,*] y",
+        "{0} a|{1} b|[2,1000000000] x|[1000000001,*] y"
+      ],
+      "es": [
+        "{1} a|[2,*] b",
+        "{1} a|[2,999999] b|{1000000} c|[1000001,*] d"
+      ],
+      "kw": [
+        "{1} a|[2,*] b",
+        "a|b",
+        "{0} a|{1} b|{2} c|{3} d|{21} e|[4,*] f",
+        "[1,2000000] a|[4000001,6000000] a|[8000001,10000000] a|[12000001,14000000] a|[16000001,18000000] a|[20000001,22000000] a|[24000001,26000000] a|[28000001,30000000] a|[32000001,34000000] a|[36000001,38000000] a"
+      ],
+      "br": [
+        "[1,2000000] a|[4000001,6000000] a|[8000001,10000000] a|[12000001,14000000] a|[16000001,18000000] a|[20000001,22000000] a|[24000001,26000000] a|[28000001,30000000] a|[32000001,34000000] a|[36000001,38000000] a|[40000001,42000000] a|[44000001,46000000] a|[48000001,50000000] a|[52000001,54000000] a|[56000001,58000000] a|[60000001,62000000] a"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "pl": {
+        "{1} a|[2,4] b|[5,1000000000] c|[1000000001,*] d": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "few", "22", 2]
+          ]
+        },
+        "{1} a|[2,4] b|[5,18446744073709551614] c|{18446744073709551615} d": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "few", "22", 2]
+          ]
+        },
+        "{1} a|[2,4] b|[5,1000000021] c|[1000000022,*] d": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "few", "22", 2],
+            ["partly_covered", "many", "1000000025", 3]
+          ]
+        }
+      },
+      "fr": {
+        "{0} a|{1} b|[2,*] c": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": []
+        },
+        "un|plusieurs": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": []
+        },
+        "{1} un|[2,1000000] x|[1000001,*] y": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": []
+        }
+      },
+      "pt_BR": {
+        "[0,1] um|[2,*] muitos": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": []
+        },
+        "a|b": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": []
+        }
+      },
+      "pt-BR": {
+        "{0} a|{1} b|[2,*] c": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "many",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "many", "1000000", 2]
+          ]
+        },
+        "a|b": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["unused_segment", 1]
+          ]
+        },
+        "{0} a|{1} b|[2,1000000] x|[1000001,*] y": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "many",
+              "partly"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "many", "2000000", 3]
+          ]
+        },
+        "{0} a|{1} b|[2,999999] x|[1000000,*] y": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "partly"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "other", "1000001", 3]
+          ]
+        },
+        "{0} a|{1} b|[2,1000000000] x|[1000000001,*] y": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "many",
+              "partly"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "many", "1001000000", 3]
+          ]
+        }
+      },
+      "es": {
+        "{1} a|[2,*] b": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": []
+        },
+        "{1} a|[2,999999] b|{1000000} c|[1000001,*] d": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": []
+        }
+      },
+      "kw": {
+        "{1} a|[2,*] b": {
+          "categories": [
+            [
+              "zero",
+              "not_at_all"
+            ],
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "two",
+              "fully"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "many",
+              "not_at_all"
+            ],
+            [
+              "other",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "zero", "0", 0],
+            ["not_covered", "few", "3", 1],
+            ["not_covered", "many", "21", 1],
+            ["not_covered", "other", "4", 1]
+          ]
+        },
+        "a|b": {
+          "categories": [
+            [
+              "zero",
+              "fully"
+            ],
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "two",
+              "fully"
+            ],
+            [
+              "few",
+              "fully"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["unused_segment", 1]
+          ]
+        },
+        "{0} a|{1} b|{2} c|{3} d|{21} e|[4,*] f": {
+          "categories": [
+            [
+              "zero",
+              "fully"
+            ],
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "two",
+              "partly"
+            ],
+            [
+              "few",
+              "partly"
+            ],
+            [
+              "many",
+              "partly"
+            ],
+            [
+              "other",
+              "fully"
+            ]
+          ],
+          "findings": [
+            ["partly_covered", "two", "22", 5],
+            ["partly_covered", "few", "23", 5],
+            ["partly_covered", "many", "41", 5]
+          ]
+        },
+        "[1,2000000] a|[4000001,6000000] a|[8000001,10000000] a|[12000001,14000000] a|[16000001,18000000] a|[20000001,22000000] a|[24000001,26000000] a|[28000001,30000000] a|[32000001,34000000] a|[36000001,38000000] a": {
+          "categories": [],
+          "findings": [
+            [
+              "too_many_counts",
+              "1040581"
+            ]
+          ]
+        }
+      },
+      "br": {
+        "[1,2000000] a|[4000001,6000000] a|[8000001,10000000] a|[12000001,14000000] a|[16000001,18000000] a|[20000001,22000000] a|[24000001,26000000] a|[28000001,30000000] a|[32000001,34000000] a|[36000001,38000000] a|[40000001,42000000] a|[44000001,46000000] a|[48000001,50000000] a|[52000001,54000000] a|[56000001,58000000] a|[60000001,62000000] a": {
+          "categories": [
+            [
+              "one",
+              "fully"
+            ],
+            [
+              "two",
+              "not_at_all"
+            ],
+            [
+              "few",
+              "not_at_all"
+            ],
+            [
+              "many",
+              "fully"
+            ],
+            [
+              "other",
+              "not_at_all"
+            ]
+          ],
+          "findings": [
+            ["not_covered", "two", "2", 0],
+            ["not_covered", "few", "3", 0],
+            ["not_covered", "other", "0", 0]
+          ]
+        }
+      }
+    }
+  }
+}
