@@ -18,8 +18,10 @@
 
 #![no_main]
 
+#[path = "service_response.rs"]
+mod service_response;
+
 use libfuzzer_sys::fuzz_target;
-use lunarlight_http::{Headers, Response};
 use lunarlight_llm::{
     Api, Ask, ChatFormat, Error, Judgement, Limits, Message, Question, QuestionType, Questions,
     Schema,
@@ -206,21 +208,8 @@ fuzz_target!(|data: &[u8]| {
         return;
     }
     let status = STATUSES[usize::from(*second) % STATUSES.len()];
-    // A response's headers are held as they arrived, as a client holds them.
-    let (headers, body) = match HEADERS.get(usize::from(*third) % 3) {
-        Some(name) => {
-            let split = rest
-                .iter()
-                .position(|byte| *byte == b'\n')
-                .unwrap_or(rest.len());
-            let (value, body) = rest.split_at(split);
-            let value = String::from_utf8_lossy(value).into_owned();
-            let headers = Headers::received([(*name, value)]);
-            (headers, body.get(1..).unwrap_or_default())
-        }
-        None => (Headers::new(), rest),
-    };
-    let response = Response::new(status, headers, body);
+    let response =
+        service_response::response(status, HEADERS.get(usize::from(*third) % 3).copied(), rest);
     if first % 11 == 7 {
         let decide = Api::typesafe()
             .limits(limits())
