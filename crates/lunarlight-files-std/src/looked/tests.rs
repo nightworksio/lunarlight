@@ -12,7 +12,7 @@ use std::path::Path;
 
 use lunarlight_files::{FilesErrorKind, Kept};
 
-use super::{Calls, SYSTEM, plain, read, reading, remove, unfollowed, write, written};
+use super::{Calls, SYSTEM, named, plain, read, reading, remove, unfollowed, write, written};
 use crate::tests::{below, link_directory, link_file, names, scratch};
 use crate::{ATTEMPTS, Directory};
 
@@ -321,10 +321,55 @@ fn a_segment_is_one_step_down_as_the_platform_reads_it() {
     for name in ["", ".", "..", "/", "a/b", "/a", "a/", "a/.", "./a"] {
         assert!(!plain(name), "{name}");
     }
-    // What Windows reads as a drive, a drive and a name, a stream's file
-    // and two steps is one name on Unix, and never one there.
-    for name in ["C:", "C:x", "f:stream", "a\\b"] {
+    // What Windows reads as a drive, a drive and a name, a stream of a
+    // file, a device, a name it cuts the end of and two steps is one name
+    // on Unix, and never one there.
+    for name in [
+        "C:",
+        "C:x",
+        "f:stream",
+        "kept.json:hidden",
+        "kept.json::$DATA",
+        "NUL",
+        "con.txt",
+        "kept.json.",
+        "kept.json ",
+        "a\\b",
+    ] {
         assert_eq!(plain(name), cfg!(unix), "{name}");
+    }
+}
+
+#[test]
+fn a_name_windows_takes_as_a_file_s_holds_no_stream_no_device_and_no_end_it_drops() {
+    for name in [
+        "a",
+        "kept.json",
+        ".hidden",
+        "..b",
+        "a b",
+        "caf\u{e9}",
+        "nul0",
+    ] {
+        assert!(named(name), "{name}");
+    }
+    for name in [
+        "kept.json:hidden",
+        "kept.json::$DATA",
+        "C:",
+        "NUL",
+        "nul",
+        "con.txt",
+        "COM1",
+        "kept.json.",
+        "kept.json ",
+        "...",
+        "a\\b",
+        ".\\a",
+        "a?",
+        "",
+    ] {
+        assert!(!named(name), "{name:?}");
     }
 }
 
@@ -428,5 +473,54 @@ fn a_junction_on_the_way_or_at_the_name_is_refused_for_every_call() {
     assert_eq!(
         std::fs::read(elsewhere.join("kept.json")).unwrap(),
         b"SECRET=kept"
+    );
+}
+
+// On Unix each of these is one name, and a file's: Windows alone reads
+// them as a drive, a stream, a device or another name.
+#[cfg(windows)]
+#[test]
+fn what_windows_reads_as_more_than_a_name_is_refused_before_it_is_reached() {
+    let dir = scratch("looked-windows-names");
+    // A root as a program names one, so Windows reads each name as it
+    // reads any.
+    let root = crate::tests::spoken(dir.path());
+    std::fs::create_dir(root.join("config")).unwrap();
+    std::fs::write(root.join("config/kept.json"), "state").unwrap();
+    let files = Directory::new(&root);
+    for path in [
+        "config/C:/kept.json",
+        "./C:kept.json",
+        "config/kept.json:hidden",
+        "config/kept.json::$DATA",
+        "config:hidden/kept.json",
+        "config/NUL",
+        "config/con.txt",
+        "COM1",
+        "config/kept.json.",
+        "config/kept.json ",
+        "config./kept.json",
+    ] {
+        let at = below(path);
+        let unread = read(&files, &at, 64, &|| ()).unwrap_err();
+        assert_eq!(unread.reason(), FilesErrorKind::Escaped, "{path}");
+        assert_eq!(
+            unread.detail(),
+            "a segment is not one name below its directory",
+            "{path}"
+        );
+        let wrote = write(&files, &at, b"x", Kept::SHARED, &|| ());
+        assert_eq!(reason(wrote), FilesErrorKind::Escaped, "{path}");
+        assert_eq!(
+            reason(remove(&files, &at, &|| ())),
+            FilesErrorKind::Escaped,
+            "{path}"
+        );
+    }
+    assert_eq!(names(&root), ["config"]);
+    assert_eq!(names(&root.join("config")), ["kept.json"]);
+    assert_eq!(
+        read(&files, &below("config/kept.json"), 64, &|| ()),
+        Ok(Some(b"state".to_vec()))
     );
 }
