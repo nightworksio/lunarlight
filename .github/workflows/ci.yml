@@ -6,8 +6,9 @@
 # themselves, the adapters against their real backends and runtimes, the
 # TypeScript packages, the Go module, the Fastly workspaces, the C ABI's
 # header and its native and wasm32 builds, Miri over the C ABI, Moth's hosts
-# built for their targets, each crate built by itself, and mutation testing
-# in shards. Formatting, spelling, the workflows, the
+# built for their targets, the files adapter's tests on Windows, each crate
+# built by itself, and mutation testing in shards. Formatting, spelling,
+# the workflows, the
 # suite, coverage, the dependency audits, the mutants and the vectors are
 # the kit's tiers (kit-rust.yml, kit-ts.yml), which the rust and ts jobs
 # call as a project that builds on Lunarlight calls them. The
@@ -707,6 +708,41 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/c.sh miri
 
+  # The files adapter over the standard library, lunarlight-files-std, on
+  # Windows. The way it walks a directory there, each step looked at before
+  # it is taken, is what ships for a platform that is not Unix, and Unix
+  # builds it for its tests alone. So the suite holds that way to what a
+  # test answers in the platform's place, and this job to what Windows
+  # itself answers: a link, a junction, a link that points at nothing, a
+  # name that is a device's or a stream's. No other job builds the crate
+  # for such a platform, so clippy reads it here too, with every warning an
+  # error, whatever the tests said.
+  #
+  # The runner's user is an administrator, who may make the symbolic links
+  # the tests put in the way. .gitattributes has git check every text file
+  # out with LF and the vectors byte for byte, whatever the runner's git is
+  # set to, and no tracked path holds a name Windows refuses
+  # (test_paths.py). Nothing is cached: the crate builds on a handful of
+  # others, and a cache of them would be this job's alone.
+  windows:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'windows') }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      # The toolchain rust-toolchain.toml pins, which rustup reads here.
+      - shell: bash
+        run: rustup toolchain install
+      - shell: bash
+        run: cargo test --locked -p lunarlight-files-std --all-features
+      - if: ${{ !cancelled() }}
+        shell: bash
+        run: cargo clippy --locked -p lunarlight-files-std --all-features --all-targets -- -D warnings
+
   # The Go module (SPEC 2.3): the engine built for wasm32-unknown-unknown as
   # the c job builds it, whose cache it reads, and written where the module
   # embeds it; then gofmt, go vet, staticcheck, the tests, which answer the
@@ -921,7 +957,7 @@ jobs:
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.
   report:
-    needs: [bases, clippy, reach, commits, rust, adapters, ts, temporal, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, go, alone, unused, links, markdown, lines, signed-off, package-age, scripts, auth]
+    needs: [bases, clippy, reach, commits, rust, adapters, ts, temporal, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, windows, go, alone, unused, links, markdown, lines, signed-off, package-age, scripts, auth]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
