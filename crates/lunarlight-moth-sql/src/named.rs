@@ -18,9 +18,10 @@ use crate::value::Field;
 /// A type a row is read as by the names of its columns: a struct of the
 /// application's, each field read from the column it names.
 ///
-/// It is written by hand, a line for each field, and is the one thing a
-/// derive would write: it asks [`Columns::get`] for each column by its
-/// name, in any order, and reads no column it does not name.
+/// It is written by hand, a line for each field: it asks [`Columns::get`]
+/// for each column by its name, in any order, and reads no column it does
+/// not name. The `Named` derive of `lunarlight-moth-derive`, a crate this
+/// one does not name, writes those lines and nothing else.
 ///
 /// ```
 /// use lunarlight_moth_sql::{Columns, Named, SqlError, Value};
