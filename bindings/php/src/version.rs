@@ -7,6 +7,8 @@
 
 use ext_php_rs::constant::IntoConst;
 
+use crate::module::{FAILURE, SUCCESS};
+
 /// The components this build carries, by the name in their constant.
 const COMPONENTS: &[&str] = &[
     #[cfg(feature = "backoff")]
@@ -82,11 +84,6 @@ const COMPONENTS: &[&str] = &[
 /// this crate's too; a test of the extension holds every component's manifest
 /// to it.
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-
-/// What the engine counts as a module or a request that started, and a
-/// module that did not, as its own headers spell them.
-pub(crate) const SUCCESS: i32 = ext_php_rs::ffi::ZEND_RESULT_CODE_SUCCESS;
-pub(crate) const FAILURE: i32 = ext_php_rs::ffi::ZEND_RESULT_CODE_FAILURE;
 
 /// Registers each component's version when PHP starts the extension. PHP
 /// refuses a constant only for a name in use, and then the module does not
