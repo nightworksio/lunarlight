@@ -106,9 +106,12 @@ stays: unpack into a directory of its own, then move it into place.
 - **Any other platform**, WASI among them, is read the way Windows is,
   with no flag for the last step either.
 - **Every platform but Unix** also holds each segment of a path, as it
-  steps down, to what the platform reads as one name: one it reads as a
-  drive, as a drive and a name or as two steps is refused, whatever
-  checked the path before.
+  steps down, to what the platform reads as one name, whatever checked
+  the path before. One it reads as a drive, as a drive and a name or as
+  two steps is refused. So is one Windows does not take as a file's: one
+  with a `:`, which names a stream of a file, a device's name, such as
+  `NUL` or `con.txt`, and one that ends in `.` or a space, which Windows
+  drops.
 
 ## Waiting
 

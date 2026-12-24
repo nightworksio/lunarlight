@@ -1,8 +1,8 @@
 //! The rest of the port as a platform with no flag that refuses a link
 //! does it, held on Unix as well.
 //!
-//! Every test here runs on Windows and on Unix, but the one marked for
-//! Unix alone.
+//! Every test here runs on Windows and on Unix, but those marked for
+//! one of the two alone.
 
 use std::cell::Cell;
 use std::io::{Error, ErrorKind, Write as _};
@@ -479,4 +479,61 @@ fn each_call_runs_what_is_to_happen_meanwhile() {
     modified(&files, &below("claim"), &meanwhile).unwrap();
     list(&files, Place::Root, 8, &meanwhile).unwrap();
     assert_eq!(ran.get(), 6);
+}
+
+// On Unix each of these is one name, and a file's: Windows alone reads
+// them as a drive, a stream, a device or another name.
+#[cfg(windows)]
+#[test]
+fn what_windows_reads_as_more_than_a_name_is_neither_made_nor_looked_at() {
+    let (dir, _root, _elsewhere) = project("looked-more-windows-names");
+    // A root as a program names one, so Windows reads each name as it
+    // reads any.
+    let root = crate::tests::spoken(&dir.path().join("root"));
+    let files = Directory::new(&root);
+    // A drive that stands first once its `.` is passed over is no path a
+    // call takes, on any platform: it is refused as it is read, and the
+    // same drive below a directory is the adapter's to refuse.
+    let first = lunarlight_files::Below::new("./C:kept.json").unwrap_err();
+    assert!(matches!(first, lunarlight_files::Error::Leaves(_)));
+    assert_eq!(first.kind(), "absolute");
+    for path in [
+        "config/C:/kept.json",
+        "config/C:kept.json",
+        "config/kept.json:hidden",
+        "config/kept.json::$DATA",
+        "config::$INDEX_ALLOCATION/kept.json",
+        "config/NUL",
+        "config/con.txt",
+        "COM1",
+        "config/kept.json.",
+        "config/kept.json ",
+        "config./kept.json",
+    ] {
+        let at = below(path);
+        let made = create(&files, &at, b"x", Kept::SHARED, &|| ());
+        assert_eq!(reason(made), FilesErrorKind::Escaped, "{path}");
+        let opened = create_open(&files, &at, Kept::SHARED, &|| ());
+        assert_eq!(reason(opened), FilesErrorKind::Escaped, "{path}");
+        let directory = make_directory(&files, &at, Kept::SHARED, &|| ());
+        assert_eq!(reason(directory), FilesErrorKind::Escaped, "{path}");
+        assert_eq!(
+            reason(exists(&files, &at, &|| ())),
+            FilesErrorKind::Escaped,
+            "{path}"
+        );
+        assert_eq!(
+            reason(modified(&files, &at, &|| ())),
+            FilesErrorKind::Escaped,
+            "{path}"
+        );
+        let listed = list(&files, Place::Below(&at), 8, &|| ());
+        assert_eq!(reason(listed), FilesErrorKind::Escaped, "{path}");
+    }
+    assert_eq!(names(&root), ["config"]);
+    assert_eq!(names(&root.join("config")), ["kept.json"]);
+    assert_eq!(
+        std::fs::read(root.join("config/kept.json")).unwrap(),
+        b"state"
+    );
 }

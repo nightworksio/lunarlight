@@ -11,7 +11,7 @@ use std::fs::{File, Metadata, OpenOptions};
 use std::io::{ErrorKind, Read as _, Write as _};
 use std::path::{Component, Path, PathBuf};
 
-use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place};
+use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place, Separators};
 
 use crate::{ATTEMPTS, Directory, failed, found, larger, staging};
 
@@ -227,11 +227,23 @@ fn walked(
 
 /// Whether the platform reads `name` as one step down and nothing else:
 /// not a drive, as Windows reads `C:`, not a drive and a name, as it reads
-/// `C:x`, and not two steps, as it reads `a\b`.
+/// `C:x`, and not two steps, as it reads `a\b`. On a platform that is not
+/// Unix it is also a name Windows takes as a file's, as [`named`] says.
 pub(crate) fn plain(name: &str) -> bool {
     let mut read = Path::new(name).components();
     let one = matches!(read.next(), Some(Component::Normal(step)) if step == name);
-    one && read.next().is_none()
+    one && read.next().is_none() && (cfg!(unix) || named(name))
+}
+
+/// Whether Windows takes `name` as the name of a file. It reads a `:` as
+/// what parts a file from a stream of it, so `kept.json:hidden` is kept
+/// where no listing names it and `kept.json::$DATA` is `kept.json`. It
+/// opens a device in place of a file named as one in any directory, as
+/// `NUL`, `COM1` and `con.txt` are. And it drops a `.` or a space that
+/// ends a name, so `kept.json.` is `kept.json`. None of those is one name
+/// below its directory, and a path whose `\` parts it holds none of them.
+fn named(name: &str) -> bool {
+    Below::with(name, Separators::Both).is_ok_and(|read| read.as_str() == name)
 }
 
 /// The directory `names` lead to from the root, as [`walked`] reaches one,
