@@ -74,8 +74,9 @@ this is what each of them holds:
   and in a PO header, `messageformat_placeholders`, every syntax, each
   placeholder read back alone from its own bytes, and compared, and
   `messageformat_pseudo`, one written pseudo-localised and read back.
-- `locale_read` over every reader of `locale` and a name in any spelling read
-  by the system told.
+- Two of `locale`: `locale_read` over every reader and a name in any
+  spelling read by the system told, and `locale_address`, each word of
+  address in any text read back alone.
 - Two of `http`: `http_challenge` over `WWW-Authenticate`, and `http_host`,
   any text held to the host-name grammar and to the special-use names it ends
   in.
