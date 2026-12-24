@@ -414,13 +414,10 @@ in [L1 values](l1.md).
 ## L1 `lunarlight-codegen` (Rust + TS, ext)
 
 - `codegen` is what a code generator writes for Rust, TypeScript (which
-  JavaScript reads alike), PHP and Python. `words` splits a name into runs
-  of ASCII letters and digits, and again where an upper-case letter follows
-  a lower-case one or begins a word after an acronym, a digit carrying on
-  its word; every other character, beyond ASCII among them, parts words, so
-  a generated name holds no letter that looks like another. `Casing` joins
-  the words in five cases, the same in every language (`HttpServer`, never
-  `HTTPServer`), with `_` between two runs of digits.
+  JavaScript reads alike), PHP and Python. A name is split by `words` and
+  joined by a `Casing`, which are `named`'s and exported here too, so a
+  generated name holds no letter that looks like another and is cased the
+  same in every language.
 - Each language's reserved words for a type, a function, a variable and a
   member are written out from the source each cites: the Rust Reference
   (edition 2024), ECMAScript 2025 and TypeScript's checker, the PHP Manual
@@ -531,8 +528,8 @@ in [L1 values](l1.md).
   one member that is always there, no two of one member, as serde writes an
   enum tagged by its variants' names, names each of those after its member
   (`Answer` and `indexer-protocol` make `AnswerIndexerProtocol`), by the
-  casing the vectors of `casing/` hold. Any other union names an option by
-  its place (`AnswerOption2`).
+  casing the vectors of `named`'s `casing/` hold. Any other union names an
+  option by its place (`AnswerOption2`).
 - `names` (Rust alone, for a writer of clients) answers the name a
   language writes each named type by.
 - `objects` (Rust alone, for a writer of clients) answers the name a
@@ -632,10 +629,10 @@ in [L1 values](l1.md).
   vectors under `generate/` hold the files each language writes for a
   schema.
 - The extension's `Lunarlight\Codegen\…` answers every kind of
-  `vectors/codegen/` over the crate: the enums `Language`, `Casing`,
-  `Place` and `Quote`, each language's and casing's operations a method of
-  its case (`Language::Rust->identifier()`, `Casing::Snake->of()`,
-  `Casing::words()`), a `Style` and an `Indent`, a `Writer` whose calls
+  `vectors/codegen/` over the crate: the enums `Language`, `Place` and
+  `Quote`, each language's operations a method of its case
+  (`Language::Rust->identifier()`, which takes `Lunarlight\Named\Casing`),
+  a `Style` and an `Indent`, a `Writer` whose calls
   each answer the writer itself, so they chain, with `Writer::inert()` and
   `Writer::span()` for what a doc comment is handed and
   `Writer::property()` for a property's name, and a `Generator` of a
