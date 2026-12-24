@@ -17,6 +17,7 @@ crate-type = ["cdylib"]
 [dependencies]
 lunarlight-store.workspace = true
 lunarlight-store-js.workspace = true
+lunarlight-store-sqlite-dialect.workspace = true
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 js-sys.workspace = true
