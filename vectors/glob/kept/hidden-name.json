@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "kept/hidden-name",
+  "input": {
+    "path": ".hidden/x"
+  },
+  "expect": {
+    "ok": [
+      ".hidden",
+      "x"
+    ]
+  }
+}

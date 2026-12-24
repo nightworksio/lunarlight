@@ -1,0 +1,12 @@
+{
+  "component": "glob",
+  "case": "kept/one-name",
+  "input": {
+    "path": "a"
+  },
+  "expect": {
+    "ok": [
+      "a"
+    ]
+  }
+}

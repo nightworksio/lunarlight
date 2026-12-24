@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "kept/backslash-before-a-drive-after-a-dot",
+  "input": {
+    "path": "./C:\\x"
+  },
+  "expect": {
+    "error": "backslash"
+  }
+}

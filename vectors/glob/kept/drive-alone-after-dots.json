@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "kept/drive-alone-after-dots",
+  "input": {
+    "path": "././/C:"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

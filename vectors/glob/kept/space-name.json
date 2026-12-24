@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "kept/space-name",
+  "input": {
+    "path": "a/ /b"
+  },
+  "expect": {
+    "ok": [
+      "a",
+      " ",
+      "b"
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "kept/absolute",
+  "input": {
+    "path": "/etc/passwd"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

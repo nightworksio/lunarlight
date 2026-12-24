@@ -1,0 +1,12 @@
+{
+  "component": "glob",
+  "case": "kept/at-sign-before-a-colon-after-a-dot",
+  "input": {
+    "path": "./@:x"
+  },
+  "expect": {
+    "ok": [
+      "@:x"
+    ]
+  }
+}

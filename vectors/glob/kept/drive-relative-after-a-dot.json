@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "kept/drive-relative-after-a-dot",
+  "input": {
+    "path": "./C:x"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

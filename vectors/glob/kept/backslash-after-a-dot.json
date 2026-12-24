@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "kept/backslash-after-a-dot",
+  "input": {
+    "path": "./a\\b"
+  },
+  "expect": {
+    "error": "backslash"
+  }
+}

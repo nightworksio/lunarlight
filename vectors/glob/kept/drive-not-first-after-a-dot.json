@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "kept/drive-not-first-after-a-dot",
+  "input": {
+    "path": "./a/C:x"
+  },
+  "expect": {
+    "ok": [
+      "a",
+      "C:x"
+    ]
+  }
+}
