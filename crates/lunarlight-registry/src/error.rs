@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{Credential, HttpError, ServiceAnswer, TooLong, UnansweredKind};
+use lunarlight_http::{Credential, ServiceAnswer, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 /// What went wrong.
@@ -173,16 +173,6 @@ impl Error {
         }
     }
 
-    /// The client's `error`: nothing answered.
-    #[must_use]
-    pub fn unanswered(error: HttpError) -> Self {
-        let kind = Kind::Unanswered(error.unanswered());
-        Self {
-            answered: ServiceAnswer::unanswered(error),
-            ..Self::new(kind)
-        }
-    }
-
     /// What went wrong.
     #[must_use]
     pub const fn reason(&self) -> Kind {
@@ -196,65 +186,10 @@ impl Error {
         self.kind.name()
     }
 
-    /// The status the registry answered with, where it answered one that is
-    /// part of the reason.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.answered.status()
-    }
-
     /// The origin a listing's next page led to, where that is the reason.
     #[must_use]
     pub fn origin(&self) -> Option<&str> {
         self.origin.as_deref()
-    }
-
-    /// How long the registry asked to be left alone, by its `Retry-After`
-    /// or the reset of its rate limit, where its rate limit was reached and
-    /// it said.
-    #[must_use]
-    pub const fn retry_after(&self) -> Option<Duration> {
-        self.answered.retry_after()
-    }
-
-    /// The most bytes of an answer that were read, where it was longer:
-    /// the limit that held as the client read it, which may be less than
-    /// the request asked for where an egress policy reads less.
-    #[must_use]
-    pub fn most(&self) -> Option<usize> {
-        self.answered.most()
-    }
-
-    /// What the registry said of a refusal, with anything that reads as a
-    /// credential withheld: a reason a person can act on, such as crates.io
-    /// saying who it wants a request to name.
-    #[must_use]
-    pub fn said(&self) -> Option<&Quoted> {
-        self.answered.said()
-    }
-
-    /// The client's account of why nothing answered, where nothing did.
-    #[must_use]
-    pub fn unanswered_by(&self) -> Option<&HttpError> {
-        self.answered.unanswered_by()
-    }
-}
-
-/// Nothing answered: the client's error, as [`Error::unanswered`] keeps it,
-/// so that [`run`](crate::run) hands it on as a flow's own.
-impl From<HttpError> for Error {
-    fn from(error: HttpError) -> Self {
-        Self::unanswered(error)
-    }
-}
-
-/// An answer longer than is read, named by the limit that held.
-impl From<TooLong> for Error {
-    fn from(long: TooLong) -> Self {
-        Self {
-            answered: long.into(),
-            ..Self::new(Kind::TooLong)
-        }
     }
 }
 
@@ -262,15 +197,9 @@ impl From<TooLong> for Error {
 /// the wait and what the registry said, where there are any.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.kind)?;
-        if let Some(error) = self.answered.unanswered_by() {
-            return write!(f, ": {error}");
-        }
-        if let Some(long) = self.answered.too_long() {
-            write!(f, "{}", long.clause())?;
-        }
-        if let Some(status) = self.answered.status() {
-            write!(f, " ({status})")?;
+        self.answered.fmt_after(&self.kind, f)?;
+        if self.answered.unanswered_by().is_some() {
+            return Ok(());
         }
         if let Some(origin) = &self.origin {
             write!(f, " at {origin}")?;
@@ -284,6 +213,25 @@ impl fmt::Display for Error {
         }
     }
 }
+
+lunarlight_http::answers!(Error.answered:
+    status,
+    /// By its `Retry-After` or the reset of its rate limit, where the
+    /// registry's rate limit was reached and it said.
+    retry_after,
+    most,
+    /// A reason a person can act on, such as crates.io saying who it wants
+    /// a request to name.
+    said,
+    unanswered_by,
+);
+
+// A flow hands a client's error on as its own, and an answer longer than
+// is read is named by the limit that held.
+lunarlight_http::answers!(Error.answered where
+    unanswered => Kind::Unanswered,
+    too_long => Kind::TooLong,
+);
 
 impl std::error::Error for Error {}
 
