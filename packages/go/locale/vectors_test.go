@@ -208,9 +208,9 @@ func optional(text string, found bool, err error) (any, error) {
 	return text, err
 }
 
-// asks is what each question answers of one text, for available and
-// spelling.
-func asks(available []string, spelling locale.Spelling) map[string]func(string) (any, error) {
+// asks is what each question answers of one text, for available, spelling
+// and language.
+func asks(available []string, spelling locale.Spelling, language string) map[string]func(string) (any, error) {
 	return map[string]func(string) (any, error){
 		"parse":     parse,
 		"canonical": canonical,
@@ -286,7 +286,34 @@ func asks(available []string, spelling locale.Spelling) map[string]func(string) 
 			return string(direction), err
 		},
 		"iso_639_1": func(text string) (any, error) { return locale.IsISO6391(text) },
+		"address_words": func(text string) (any, error) {
+			tag, err := locale.ParseTag(text)
+			if err != nil {
+				return nil, err
+			}
+			return tag.Addressing()
+		},
+		"address_marks": func(text string) (any, error) { return addressMarks(language, text) },
 	}
+}
+
+// addressMarks is the words of address in text for language, each of which
+// is where its bytes say: the text there is the word, in any case.
+func addressMarks(language, text string) (any, error) {
+	tag, err := locale.ParseTag(language)
+	if err != nil {
+		return nil, err
+	}
+	found, err := tag.AddressMarks(text)
+	if err != nil {
+		return nil, err
+	}
+	for _, mark := range found.Marks {
+		if there := text[mark.Start:mark.End]; !strings.EqualFold(there, mark.Word) {
+			return nil, fmt.Errorf("%q at %d is not %q", there, mark.Start, mark.Word)
+		}
+	}
+	return found, nil
 }
 
 // textsOfTags is the text of each tag.
@@ -329,7 +356,7 @@ func answer(given map[string]any) (any, error) {
 	spelling := locale.Spelling(written)
 	var asked []string
 	for key := range given {
-		if key != "available" && key != "spelling" && key != "base64" {
+		if key != "available" && key != "spelling" && key != "base64" && key != "language" {
 			asked = append(asked, key)
 		}
 	}
@@ -337,7 +364,8 @@ func answer(given map[string]any) (any, error) {
 		return nil, fmt.Errorf("%v asks other than one thing", asked)
 	}
 	question, held := asked[0], given[asked[0]]
-	every := asks(available, spelling)
+	language, _ := given["language"].(string)
+	every := asks(available, spelling, language)
 	if given["base64"] == true {
 		answer, ok := map[string]func(string) (any, error){
 			"parse": parse, "accept": every["accept"], "read": every["read"], "spelled": spelled,

@@ -9,4 +9,7 @@
 // part of the tag it is refused for where it names one. A choice among the
 // available tags, [Lookup], [Filter] and [AcceptLanguage.Lookup], answers
 // with the very tags it was handed.
+//
+// [Tag.Addressing] is the words a language addresses its reader with,
+// formally and informally, and [Tag.AddressMarks] those a text has.
 package locale
