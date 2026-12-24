@@ -1760,6 +1760,7 @@ dependencies = [
  "lunarlight-pace",
  "lunarlight-port",
  "lunarlight-problem",
+ "lunarlight-prose",
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-registry",

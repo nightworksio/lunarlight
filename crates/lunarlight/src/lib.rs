@@ -151,6 +151,9 @@ pub use lunarlight_merge as merge;
 #[cfg(feature = "problem")]
 pub use lunarlight_problem as problem;
 
+#[cfg(feature = "prose")]
+pub use lunarlight_prose as prose;
+
 #[cfg(feature = "schedule")]
 pub use lunarlight_schedule as schedule;
 

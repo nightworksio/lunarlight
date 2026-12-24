@@ -512,3 +512,14 @@ which is taken when; each box earns its place by P8's rule.
       such and never dropped. `facts` hands over the comments of the
       languages it reads and puts each directive on the facts it covers.
       Vectors under `vectors/directive/`, fuzz target `directive_read`.
+- [ ] **P9.187 `prose`: whether a text is prose or a token.** (agent:
+      `lunarlight-extractor`, M) A new L2 crate, `lunarlight-prose`:
+      `kind(text, &Thresholds)` answers `Prose`, `Url`, `Email`, `Path`,
+      `Identifier` with its style, `CssClasses`, `Number`, `Pattern` (a
+      date or printf), `Mime`, `Regex`, `Symbol`, `Blank` or `Other`, the
+      first that fits in one order. The owner's choices: its name; Rust,
+      TypeScript and PHP; a separate `Other` for a text that fits no kind
+      and is too short to call prose; and one capitalised word, `Save`,
+      is prose. Only the first 16 KiB are read. A pure TypeScript
+      package and the extension's `Lunarlight\Prose\Prose`, with vectors
+      under `vectors/prose/`.

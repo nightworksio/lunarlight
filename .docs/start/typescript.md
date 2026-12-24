@@ -69,7 +69,7 @@ and sized.
   `oauth`.
 - Formats: `json`, `yaml`, `toml`, `csv`, `cbor`, `schema`, `codegen`,
   `config`, `units`, `bytes`.
-- Text: `locale`, `messageformat`, `lines`, `merge`, `glob`, `named`.
+- Text: `locale`, `messageformat`, `prose`, `lines`, `merge`, `glob`, `named`.
 - Time: `clock`, `backoff`, `pace`, `calendar`, `schedule`, `ical`.
 - Data and the web: `statement`, `ident`, `crawl`, `jsonld`, `hls`,
   `activitypub`, `browser`.
