@@ -226,16 +226,17 @@ See the [crate README](../../crates/lunarlight-named/README.md),
 
 What Unicode says of a character, at one version of Unicode for every
 component that asks: whether it is a letter, a small letter, a number,
-white space or a combining mark, the properties IDNA's rules read, and
-UTS #46's mapping.
+white space or a combining mark, where a grapheme cluster ends, the
+properties IDNA's rules read, and UTS #46's mapping.
 
 <!-- from: crates/lunarlight-unicode/src/lib.rs -->
 
 ```rust
-use lunarlight_unicode::{idna, is_alphabetic, is_mark, uts46};
+use lunarlight_unicode::{grapheme, idna, is_alphabetic, is_mark, uts46};
 
 assert!(is_alphabetic('é') && !is_alphabetic('\u{301}'));
 assert!(is_mark('\u{301}') && !is_mark('e'));
+assert_eq!(grapheme::count("e\u{301}🇳🇱"), 2);
 assert_eq!(idna::Tables::get().composed('e', '\u{301}'), Some('\u{e9}'));
 assert_eq!(uts46::Mapping::get().status('A'), uts46::Status::Mapped(&['a']));
 ```

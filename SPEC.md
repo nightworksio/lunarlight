@@ -820,6 +820,9 @@ binding, package, vector and tool lives.
   every tunnel read again from its head alone and judged without waiting,
   one to the host's own address refused in any spelling, and every
   refusal answered with its status and its sentence alone),
+  `unicode_graphemes` (the ends of any text's grapheme clusters rising
+  to its length, none between a CR and its LF, and a text cut where a
+  cluster ends read as its two parts are),
   `ip_read` (any text read as an address and as a range, each written back
   and read as itself, and every range around an address holding it),
   `ident_phone` (any text read as a phone number under any plan of
