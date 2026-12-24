@@ -94,7 +94,8 @@ pub(super) const ROWS: &[Component] = &[
     },
     // What Unicode says of a character, from one set of tables at one
     // version: the combining marks, the properties IDNA reads and UTS #46's
-    // mapping, which `idna` reads characters by. It names nothing.
+    // mapping, which `idna` and `codegen` read characters by. It names
+    // nothing.
     core("lunarlight-unicode", Layer::Base),
     Component {
         // `http` converts its error into a `Problem` behind its `problem`

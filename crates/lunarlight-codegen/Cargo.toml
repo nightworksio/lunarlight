@@ -23,6 +23,9 @@ lunarlight-schema.workspace = true
 # The one list of the characters that show as nothing, which a literal and a
 # comment write as escapes.
 lunarlight-shown.workspace = true
+# Whether a character is a combining mark, which the standard library does
+# not say.
+lunarlight-unicode.workspace = true
 
 [dev-dependencies]
 # Every vector answered, every wrong answer named at once, and the constants

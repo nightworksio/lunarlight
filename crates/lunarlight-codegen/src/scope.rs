@@ -49,10 +49,11 @@ mod tests;
 ///   `–`, a no-break space). A letter of any script, a number or a
 ///   combining mark beyond ASCII is not left out: `café` would be `caf`,
 ///   and `e` with U+0301 after it `cafe`. Such a text is refused, with the
-///   first such character named. Which characters those are is the Unicode
-///   of each reader: the standard library's and `data/marks.txt` here, and
-///   the engine's in the TypeScript package. Every character Unicode 6 has
-///   is answered alike by all of them.
+///   first such character named. The marks are `lunarlight-unicode`'s
+///   table in every language. The letters and the numbers are the Unicode
+///   of each reader: the standard library's here, and the engine's in the
+///   TypeScript package. Every character Unicode 6 has is answered alike
+///   by all of them.
 /// - **Bounds.** A scope holds [`Scope::NAMES`] names and a name is
 ///   [`Scope::LENGTH`] bytes at most, unless [`bounded`](Self::bounded)
 ///   says otherwise. A name that is taken tries each number in turn, so

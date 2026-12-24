@@ -2031,6 +2031,7 @@ dependencies = [
  "lunarlight-schema",
  "lunarlight-shown",
  "lunarlight-testkit",
+ "lunarlight-unicode",
  "oxc_allocator",
  "oxc_parser",
  "oxc_span",

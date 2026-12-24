@@ -264,7 +264,6 @@ class DataFiles(unittest.TestCase):
     def test_the_crates_own_data_files_are_read(self):
         found = pins.data(pins.ROOT)
         self.assertEqual([(item.path, item.source) for item in found], [
-            ("crates/lunarlight-codegen/data/marks.txt", "unicode"),
             ("crates/lunarlight-http/data/special-use.txt", "special-use-domain-names"),
             ("crates/lunarlight-ip/data/special.txt", "iana-ipv4-special-registry"),
             ("crates/lunarlight-ip/data/special.txt", "iana-ipv6-special-registry"),

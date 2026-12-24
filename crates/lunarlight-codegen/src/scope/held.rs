@@ -1,10 +1,6 @@
 //! The characters beyond ASCII that a name cannot leave out.
 
-use std::sync::OnceLock;
-
-/// Every combining mark of Unicode, as `data/README.md` says the file
-/// holds them.
-const WRITTEN: &str = include_str!("../../data/marks.txt");
+use lunarlight_unicode::is_mark;
 
 /// The first character of `text` that a name of ASCII would lose the
 /// meaning of: beyond ASCII, a letter of any script, a number, or a
@@ -20,42 +16,12 @@ const WRITTEN: &str = include_str!("../../data/marks.txt");
 /// A letter is what Unicode calls Alphabetic, a number its general
 /// categories Nd, Nl and No, and a mark Mn, Mc and Me. The first two are
 /// the standard library's, of the Unicode it was built with, and the marks
-/// are of the version `data/marks.txt` names.
+/// are `lunarlight-unicode`'s, of the version its `UNICODE` names.
 pub(super) fn held(text: &str) -> Option<char> {
     text.chars().find(|character| {
         !character.is_ascii()
-            && (character.is_alphabetic() || character.is_numeric() || mark(*character))
+            && (character.is_alphabetic() || character.is_numeric() || is_mark(*character))
     })
-}
-
-/// Whether `character` is a combining mark.
-fn mark(character: char) -> bool {
-    static MARKS: OnceLock<Vec<(u32, u32)>> = OnceLock::new();
-    let marks = MARKS.get_or_init(|| runs(WRITTEN));
-    let point = u32::from(character);
-    let after = marks.partition_point(|(_, last)| *last < point);
-    marks.get(after).is_some_and(|(first, _)| *first <= point)
-}
-
-/// The runs of marks `written` lists, in its order, each by its first and
-/// its last code point. The file is this crate's own, and a word that is
-/// no run is left out, which the tests of the table would show.
-fn runs(written: &str) -> Vec<(u32, u32)> {
-    written
-        .lines()
-        .filter_map(|line| line.strip_prefix("mark "))
-        .flat_map(|line| line.split(' '))
-        .filter_map(run)
-        .collect()
-}
-
-/// A run written `first-last`, or one code point alone, in hexadecimal.
-fn run(word: &str) -> Option<(u32, u32)> {
-    let (first, last) = word.split_once('-').unwrap_or((word, word));
-    Some((
-        u32::from_str_radix(first, 16).ok()?,
-        u32::from_str_radix(last, 16).ok()?,
-    ))
 }
 
 #[cfg(test)]
@@ -138,32 +104,5 @@ mod tests {
         assert_eq!(held("a\u{301}é\u{661}"), Some('\u{301}'));
         assert_eq!(held("\u{661}é"), Some('\u{661}'));
         assert_eq!(held("a…бé"), Some('б'));
-    }
-
-    #[test]
-    fn every_run_of_the_file_is_read() {
-        let marks = runs(WRITTEN);
-        let words = WRITTEN.lines().nth(1).unwrap().split(' ').skip(1);
-        assert_eq!(marks.len(), words.count());
-        assert_eq!(marks.first(), Some(&(0x300, 0x36f)));
-        assert_eq!(marks.last(), Some(&(0xe0100, 0xe01ef)));
-        assert!(marks.contains(&(0x9bc, 0x9bc)));
-        // In order and apart, as the search of them needs.
-        assert!(marks.windows(2).all(|pair| pair[0].1 < pair[1].0));
-        assert!(marks.iter().all(|(first, last)| first <= last));
-        assert_eq!(WRITTEN.lines().next(), Some("marks unicode 17.0.0"));
-    }
-
-    #[test]
-    fn a_run_is_two_code_points_or_one() {
-        assert_eq!(run("300-36f"), Some((0x300, 0x36f)));
-        assert_eq!(run("9bc"), Some((0x9bc, 0x9bc)));
-        assert_eq!(run("mark"), None);
-        assert_eq!(run("300-"), None);
-        assert_eq!(run("-36f"), None);
-        assert_eq!(
-            runs("marks unicode 1.0.0\nother 1 2\nmark 1-2 x 5\n"),
-            [(1, 2), (5, 5)]
-        );
     }
 }

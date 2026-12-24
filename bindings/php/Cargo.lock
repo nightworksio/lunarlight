@@ -1379,6 +1379,7 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-schema",
  "lunarlight-shown",
+ "lunarlight-unicode",
 ]
 
 [[package]]
