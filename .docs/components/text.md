@@ -50,6 +50,21 @@ self::assertSame([Direction::Ltr, Direction::Rtl], [$dutch->direction(), Tag::pa
 self::assertSame('pt_BR', Spelling::Posix->write(Tag::parse('pt-BR')));
 ```
 
+The words a language addresses its reader with, formally and
+informally, found in a text with their bytes:
+
+<!-- from: crates/lunarlight-locale/src/address.rs -->
+
+```rust
+use lunarlight_locale::{Address, Tag};
+
+let german = "de".parse::<Tag>()?.addressing().words().expect("German has both");
+let marks = german.marks("Haben Sie dein Konto?");
+assert_eq!(marks[0].range(), 6..9);
+assert_eq!(marks[0].address(), Address::Formal);
+assert_eq!(marks[1].word().as_str(), "dein");
+```
+
 Also here: `maximize` and `minimize` by CLDR's likely subtags, the
 English and own names, the direction a script is written in, and
 `shortened`, the tags a lookup falls back through. See the
