@@ -945,6 +945,7 @@ dependencies = [
  "lunarlight-oauth",
  "lunarlight-oci",
  "lunarlight-port",
+ "lunarlight-prose",
  "lunarlight-redact",
  "lunarlight-registry",
  "lunarlight-schedule",
@@ -1175,6 +1176,14 @@ dependencies = [
 [[package]]
 name = "lunarlight-port"
 version = "0.0.0"
+
+[[package]]
+name = "lunarlight-prose"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-named",
+ "lunarlight-url",
+]
 
 [[package]]
 name = "lunarlight-rand"

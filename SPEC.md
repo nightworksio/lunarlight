@@ -818,6 +818,10 @@ binding, package, vector and tool lives.
   refusal answered with its status and its sentence alone),
   `ip_read` (any text read as an address and as a range, each written back
   and read as itself, and every range around an address holding it),
+  `prose_kind` (any text told what it is under any thresholds, the same
+  however often it is asked and for the bytes it reads alone, with and
+  without the white space around them, and the thresholds deciding
+  between prose and other only),
   `ident_phone` (any text read as a phone number under any plan of
   dialling, every number within E.164's bound and read again as itself,
   and every refusal by the kind its text calls for),

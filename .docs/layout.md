@@ -75,7 +75,7 @@ lunarlight/
                           schedule, config, llm, token, ip, ci, lines, csv,
                           units, registry, socket, aws, xml, crawl, jsonld,
                           schema, backoff, cbor, chat, gitconfig, ical, ident,
-                          webauthn, webpush
+                          webauthn, webpush, prose
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
