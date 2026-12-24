@@ -100,6 +100,22 @@ test('a path or a same-site that cannot be read is the default, in the place of 
     expect([read?.pathNamed(), read?.sameSiteNamed()]).toEqual([undefined, undefined]);
 });
 
+test('a domain of a dot alone is no domain, in the place of the one before', () => {
+    const domain = (text: string): string | undefined => SetCookie.parse(text)?.domainNamed();
+    expect(domain('a=b; Domain=.Example.COM')).toBe('example.com');
+    expect(SetCookie.parse('a=b; Domain=.')).toBeDefined();
+    expect(domain('a=b; Domain=.')).toBeUndefined();
+    expect(domain('a=b; Domain=a.example; Domain=.')).toBeUndefined();
+    expect(domain('a=b; Domain=.Shop.Example; Domain=. \t ;')).toBeUndefined();
+    // An empty one is read past, and the one before it holds.
+    expect(domain('a=b; Domain=a.example; Domain=')).toBe('a.example');
+    expect(domain('a=b; Domain=.; Domain=A.example')).toBe('a.example');
+    // One `.` is taken off, and no more.
+    expect(domain('a=b; Domain=..Example')).toBe('.example');
+    expect(domain('a=b; Domain=..')).toBe('.');
+    expect(SetCookie.parse('a=b; Domain=x; Domain=.')?.header().expose()).toBe('a=b');
+});
+
 test('a cookie refused says why, and a moment or a lifetime past what Rust holds is refused', () => {
     const named = new CookieError('name');
     expect([named.name, named.message]).toEqual(['CookieError', "a cookie's name is a token"]);
