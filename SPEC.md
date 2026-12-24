@@ -239,7 +239,7 @@ L2 engines   redact · webhook · statement · messageformat · facts · markdow
              ical · webauthn · session · registry · crawl · jsonld
 L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin, egress-workers, egress-fastly)
              native · trace-grpc · pace
-             store (+ store-js, store-<backend>, store-fastly-kv)
+             store (+ store-js, store-postgres-dialect, store-<backend>, store-fastly-kv)
              files (+ files-std, files-s3, files-r2)
              activitypub · chat
 L4 proof     testkit · cassette · doctor
@@ -258,7 +258,7 @@ A component may use anything in a lower layer, and nothing in its own layer
 or a higher one, with eleven exceptions:
 
 1. An adapter (`crypto-rustcrypto`, `crypto-native`, `crypto-webcrypto`, `aws-lambda`, `egress-reqwest`, `egress-tokio`,
-   `egress-fetch`, `egress-spin`, `egress-workers`, `store-js`, `store-<backend>`, `egress-fastly` and `store-fastly-kv` each in a
+   `egress-fetch`, `egress-spin`, `egress-workers`, `store-js`, `store-postgres-dialect`, `store-<backend>`, `egress-fastly` and `store-fastly-kv` each in a
    workspace of its own, `files-std`, `files-s3`, `files-r2`, `llm-workers`, `llm-spin`) uses the component it adapts, `crypto`,
    `aws`, `llm`, `egress`, `store` or `files`, in its own layer, and `store-d1`, `store-deno-kv` and
    `store-durable-object` use `store-js`, the glue they share, and
@@ -378,7 +378,7 @@ Each layer's components are described in a file of their own:
   `crawl` and `jsonld`.
 - [L3 edges](.docs/spec/l3.md), and [those that keep
   data](.docs/spec/l3-storage.md): `egress`, `native`, `trace-grpc`, `pace`, `store`,
-  `store-js`, `files`, `files-std`, `files-s3`, `files-r2`, `activitypub`, which stands above the
+  `store-js`, `store-postgres-dialect`, `files`, `files-std`, `files-s3`, `files-r2`, `activitypub`, which stands above the
   engines because it checks a signature through `signature`, and `chat`,
   which writes a post through `markdown`'s chat profiles and reads what a
   chat sends in once `webhook` has vouched for it.

@@ -1773,6 +1773,7 @@ dependencies = [
  "lunarlight-store-forge",
  "lunarlight-store-js",
  "lunarlight-store-postgres",
+ "lunarlight-store-postgres-dialect",
  "lunarlight-store-spin",
  "lunarlight-store-sqlite",
  "lunarlight-token",
@@ -3399,6 +3400,13 @@ dependencies = [
  "tokio",
  "tokio-postgres",
  "tokio-rustls",
+]
+
+[[package]]
+name = "lunarlight-store-postgres-dialect"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-store",
 ]
 
 [[package]]
