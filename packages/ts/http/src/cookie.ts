@@ -99,7 +99,9 @@ export class SetCookie {
      * is longer than {@link MOST_COOKIE_BYTES}, holds a control character that is no tab anywhere in
      * it (RFC 6265bis, section 5.6), or has no `=` or an empty name before its first `;`. A cookie
      * read is often set again, and a line feed held in one would end the header it is written to, so
-     * {@link SetCookie.header} writes one line, whatever was read.
+     * {@link SetCookie.header} writes one line, whatever was read. It is nothing too where the
+     * `Domain` that holds, the last one, still starts with a `.`, a space or a tab once its one `.`
+     * is off: no host is within it, and written again it would read as another domain.
      * An attribute that cannot be read is read past, as an empty `Domain` is, and the last that can
      * holds, but a `Path` that does not start with `/`, a `SameSite` that is none of the three and a
      * `Domain` of a `.` alone are the default, read as none in the place of the one before; a
@@ -119,6 +121,10 @@ export class SetCookie {
         for (const part of parts) {
             const [attribute, value] = cut(part, '=') ?? [part, ''];
             read = { ...read, ...attributeOf(lower(blankless(attribute)), blankless(value), read) };
+        }
+        // The last `Domain` is the one that holds, so it is judged here and not as each is read.
+        if (read.domain !== undefined && !readsBack(read.domain)) {
+            return undefined;
         }
         return new SetCookie(blankless(named[0]), Secret.of(blankless(named[1])), read);
     }
@@ -151,7 +157,7 @@ export class SetCookie {
      */
     domain(domain: string): SetCookie {
         const held = named(domain);
-        if (held === undefined || !/^[A-Za-z0-9.-]+$/.test(held)) {
+        if (held === undefined || !readsBack(held) || !/^[A-Za-z0-9.-]+$/.test(held)) {
             throw new CookieError('attribute');
         }
         return this.#with({ domain: held });
@@ -320,6 +326,15 @@ function attributeOf(attribute: string, value: string, read: Attributes): Partia
 function named(value: string): string | undefined {
     const bare = lower(value.startsWith('.') ? value.slice(1) : value);
     return bare === '' ? undefined : bare;
+}
+
+/**
+ * Whether `domain`, as {@link named} gives one, is written and read again as itself: it starts with
+ * no `.`, which a reader takes off, and with no space or tab, which a reader reads past. One that
+ * does is within no host, and written again it would name another domain.
+ */
+function readsBack(domain: string): boolean {
+    return !/^[. \t]/.test(domain);
 }
 
 /** A `Max-Age` as a user agent reads it: digits after an optional `-`; 0 for none or less, capped. */
