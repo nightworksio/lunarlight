@@ -4,7 +4,9 @@
 //! choice among tags answers with the very objects it was handed. A case of
 //! `Spelling` reads and writes a tag in its system's spelling. An error is a
 //! `TagError`, of the same `Fault` in every language, and which way a
-//! language is written a `Direction`.
+//! language is written a `Direction`. The words a language addresses its
+//! reader with, and those a text has, are arrays as the engine describes
+//! them.
 
 mod fault;
 mod spelling;
@@ -216,6 +218,31 @@ impl Tag {
         let written = self.0.direction();
         let unknown = failure::failed("a direction", format_args!("no case is {written:?}"));
         Direction::try_from(written).or(Err(unknown))
+    }
+
+    /// What is known of how the language addresses its reader:
+    /// `addressing`, which is `words`, `one_way` or `unknown`, and with
+    /// `words` the lists `formal` and `informal` of its words. `unknown`
+    /// says no list is held, and nothing of the language.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: the bridge answers JSON an array is made of.
+    pub fn addressing(&self) -> Result<Zval, PhpException> {
+        bridged::answer(&self.0.addressing())
+    }
+
+    /// The words of `text` that address its reader: `addressing`, and with
+    /// `words` the list `marks`, each with its `start` and `end` in the
+    /// text's bytes, which is how PHP counts a string. The text is UTF-8,
+    /// and may say who someone is, so no trace shows it.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: the bridge answers JSON an array is made of.
+    #[php(sensitive(text))]
+    pub fn address_marks(&self, text: &str) -> Result<Zval, PhpException> {
+        bridged::answer(&self.0.address_marks(text))
     }
 }
 

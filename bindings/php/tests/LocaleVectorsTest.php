@@ -42,6 +42,16 @@ final class LocaleVectorsTest extends VectorsTestCase
         if ($input->has('likely')) {
             return ['ok' => self::each($input->texts('likely'), self::likely(...))];
         }
+        if ($input->has('address_words')) {
+            $words = static fn(string $text): array => Tag::parse($text)->addressing();
+
+            return ['ok' => self::each($input->texts('address_words'), $words)];
+        }
+        if ($input->has('address_marks')) {
+            $language = Tag::parse($input->text('language'));
+
+            return ['ok' => self::each($input->texts('address_marks'), $language->addressMarks(...))];
+        }
         foreach (['names', 'named', 'direction', 'iso_639_1'] as $asked) {
             if ($input->has($asked)) {
                 return ['ok' => self::each($input->texts($asked), self::language($asked))];

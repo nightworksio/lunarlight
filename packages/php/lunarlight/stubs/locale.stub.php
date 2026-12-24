@@ -154,6 +154,38 @@ namespace Lunarlight\Locale {
         public function direction(): Direction
         {
         }
+
+        /**
+         * What is known of how the language addresses its reader. `unknown` says no list is held,
+         * and nothing of the language.
+         *
+         * @return array{
+         *     addressing: 'words'|'one_way'|'unknown',
+         *     formal?: list<array{word: string, exact: bool, ambiguous: bool, ambiguous_at_start: bool}>,
+         *     informal?: list<array{word: string, exact: bool, ambiguous: bool, ambiguous_at_start: bool}>,
+         * }
+         */
+        public function addressing(): array
+        {
+        }
+
+        /**
+         * The words of a text that address its reader, each with where it is in the text's bytes.
+         *
+         * @return array{
+         *     addressing: 'words'|'one_way'|'unknown',
+         *     marks?: list<array{
+         *         address: 'formal'|'informal',
+         *         word: string,
+         *         ambiguous: bool,
+         *         start: int<0, max>,
+         *         end: int<0, max>,
+         *     }>,
+         * }
+         */
+        public function addressMarks(#[SensitiveParameter] string $text): array
+        {
+        }
     }
 
     /** What someone asks for: a language tag, or a pattern of one. */
