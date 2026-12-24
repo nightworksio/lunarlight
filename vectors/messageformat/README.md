@@ -224,6 +224,11 @@ the bridge do not carry it, and their runners pass over this directory.
   the first of them, in the source for `missing` and in the translation
   otherwise. The source's `missing` come first, in its order, and then the
   rest, in the translation's.
+- Laravel replaces a key and leaves the text written against it, so its
+  placeholders are compared by their keys. A name that letters of another
+  script follow is the key before them: `:secondsс` is `seconds`. A name
+  in ASCII alone is the longest such key of either message that it begins
+  with, or its own: `:nmin` is `n` beside `:nм`, and `nmin` beside `:n`.
 - A mark of a text read leniently is a placeholder, `[start, end, style,
   kind, refers, format, conversion]`, with the syntax that reads it and
   the rest as a placeholder says it; or a tag, `[start, end, "tag", kind,
