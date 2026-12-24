@@ -16,7 +16,9 @@
 //! where it holds white space, which a quote reads as itself and the rest
 //! of a resource as one space. The placeholders of a text compared with
 //! themselves differ in nothing, and compared with those of another text of
-//! the same syntax give each mismatch a place within the text it is about.
+//! the same syntax give each mismatch a place within the text it is about,
+//! as many whichever of the two is the source, by the rule of every syntax
+//! and by that of its own.
 //! Read leniently, the text gives marks in its order, none overlapping
 //! another, each within it on the boundaries of its characters.
 //! Read as i18next with its first two characters for the delimiters of a
@@ -70,19 +72,26 @@ fuzz_target!(|data: &[u8]| {
     }
     let other = &text[..half];
     if let Some(given) = read(other, style.find(other)) {
-        for mismatch in compare(&found, &given) {
-            let within = if mismatch.kind == MismatchKind::Missing {
-                text
-            } else {
-                other
-            };
-            let span = &mismatch.span;
-            assert!(
-                span.start < span.end && span.end <= within.len(),
-                "{span:?}"
-            );
-            assert!(!mismatch.kind.name().is_empty());
+        for mismatches in [compare(&found, &given), style.compare(&found, &given)] {
+            for mismatch in mismatches {
+                let within = if mismatch.kind == MismatchKind::Missing {
+                    text
+                } else {
+                    other
+                };
+                let span = &mismatch.span;
+                assert!(
+                    span.start < span.end && span.end <= within.len(),
+                    "{span:?}"
+                );
+                assert!(!mismatch.kind.name().is_empty());
+            }
         }
+        assert_eq!(compare(&found, &given).len(), compare(&given, &found).len());
+        assert_eq!(
+            style.compare(&found, &given).len(),
+            style.compare(&given, &found).len()
+        );
     }
 });
 
@@ -139,4 +148,5 @@ fn held(style: Style, text: &str, found: &[Placeholder]) {
         assert_eq!(alone.conversion, placeholder.conversion, "{written:?}");
     }
     assert!(compare(found, found).is_empty());
+    assert!(style.compare(found, found).is_empty());
 }
