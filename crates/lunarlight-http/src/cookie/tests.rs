@@ -97,15 +97,52 @@ fn a_domain_of_a_dot_alone_is_no_domain_in_the_place_of_the_one_before() {
     assert_eq!(empty.domain_named(), Some("a.example"));
     let later = read("a=b; Domain=.; Domain=A.example");
     assert_eq!(later.domain_named(), Some("a.example"));
-    // One `.` is taken off, and no more.
-    assert_eq!(
-        read("a=b; Domain=..Example").domain_named(),
-        Some(".example")
-    );
-    assert_eq!(read("a=b; Domain=..").domain_named(), Some("."));
     // Whatever is read is written back as it is held.
     let written = read("a=b; Domain=x; Domain=.").header();
     assert_eq!(written.expose().as_str(), "a=b");
+}
+
+#[test]
+fn a_domain_no_host_is_within_makes_the_text_no_cookie_where_it_is_the_one_that_holds() {
+    // One `.` is taken off and no more, and what is left reads back as
+    // another domain where it starts with a `.` or a blank.
+    for text in [
+        "a=b; Domain=..Example",
+        "a=b; Domain=..",
+        "a=b; Domain=...",
+        "a=b; Domain=. x",
+        "a=b; Domain=.\tx",
+        "a=b; Domain=b.example; Domain=..a",
+        "a=b; Domain=..a; Domain=",
+        "a=b; Domain=..a; Path=/; Secure",
+    ] {
+        assert_eq!(SetCookie::parse(text), None, "{text:?}");
+    }
+    // The last is the one that holds, so one before it is not judged.
+    let later = read("a=b; Domain=..a; Domain=b.example");
+    assert_eq!(later.domain_named(), Some("b.example"));
+    assert_eq!(read("a=b; Domain=..a; Domain=.").domain_named(), None);
+    assert_eq!(read("a=b; Domain=. x; Domain=.x").domain_named(), Some("x"));
+    // A `.` or a blank past the first character is kept.
+    assert_eq!(read("a=b; Domain=a..b").domain_named(), Some("a..b"));
+    assert_eq!(read("a=b; Domain=a b.").domain_named(), Some("a b."));
+}
+
+#[test]
+fn what_is_read_is_read_the_same_from_what_it_writes() {
+    for text in [
+        "a=b",
+        " a b = \"1, 2\" ; Domain=.A_b.Example ; Path=/x y ; Secure ; HttpOnly ; SameSite=none",
+        "a==; Expires=Wed, 09 Jun 2021 10:18:14 GMT; Max-Age=-1; Path=x",
+        "a=b; Max-Age=99999999999; Domain=.; Path=/; SameSite=Lax; Other",
+        "a=\t1\t2\t; Domain=a..b.; Path=/\u{e9}\tx",
+        "a=b; Domain=xn--caf-dma.example; Max-Age=0",
+        "a=b; Domain=\u{c9}.example",
+    ] {
+        let read = read(text);
+        let again = SetCookie::parse(&read.header().expose());
+        assert_eq!(again, Some(read), "{text:?}");
+    }
 }
 
 #[test]
@@ -210,7 +247,11 @@ fn a_name_value_domain_or_path_that_would_not_read_back_is_refused() {
     let cookie = SetCookie::new("a", value("b")).unwrap();
     let dotted = cookie.clone().domain(".Example.com").unwrap();
     assert_eq!(dotted.domain_named(), Some("example.com"));
-    for domain in ["", ".", "a b", "a;b", "a/b"] {
+    assert_eq!(
+        cookie.clone().domain("a..b").unwrap().domain_named(),
+        Some("a..b")
+    );
+    for domain in ["", ".", "..", "..example", "a b", "a;b", "a/b"] {
         assert_eq!(
             cookie.clone().domain(domain).unwrap_err().kind(),
             "attribute"

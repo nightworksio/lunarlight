@@ -185,6 +185,17 @@ fn same_site_none_needs_secure_and_the_prefixes_hold_what_they_promise() {
 }
 
 #[test]
+fn a_set_cookie_that_is_no_cookie_is_not_kept() {
+    let jar = Jar::new(clock()).scope(Scope::Host);
+    let url = "https://a.example/";
+    let answer = answered(&["a=1; Domain=..example", "b=2; Domain=. a.example", "c=3"]);
+    assert!(jar.store(url, &answer).is_empty());
+    assert_eq!(jar.len(), 1);
+    assert_eq!(sent(&jar, "https://b.a.example/"), None);
+    assert_eq!(sent(&jar, url).as_deref(), Some("c=3"));
+}
+
+#[test]
 fn a_control_character_or_a_long_cookie_is_refused() {
     let jar = Jar::new(clock());
     let url = "https://a.example/";
