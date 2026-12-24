@@ -1,0 +1,37 @@
+{
+  "component": "json",
+  "case": "session/the-first-line-end-followed-once-every-member-is-taken-out",
+  "input": {
+    "text": "{\"a\": 1}\n\r\n",
+    "edits": [
+      {
+        "op": "remove",
+        "path": [
+          "a"
+        ]
+      },
+      {
+        "op": "put",
+        "path": [
+          "c"
+        ],
+        "value": {
+          "number": "3"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          7,
+          "\n  \"c\": 3\n"
+        ]
+      ],
+      "refused": [],
+      "text": "{\n  \"c\": 3\n}\n\r\n"
+    }
+  }
+}
