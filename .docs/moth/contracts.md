@@ -125,6 +125,10 @@ let app = App::new(()).post("/notes", write)?;
   and missing is a place of its own.
 - `errors` holds 32 places at most, in 16 KiB at most, and `errors_cut`
   says whether there are more.
+- A `format` is held too: a string that is no `email`, `uuid`,
+  `date-time` or other format `lunarlight-schema` asserts is a place of
+  the reason `format`. A format of another name holds nothing.
+- A place never says what the value was, only where and by which keyword.
 
 The refusal passes through the pipeline as any other. Name a code for
 it by `refused::<Invalid>()` and your own problem carries the same two
