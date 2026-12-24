@@ -2,7 +2,6 @@
 //! answer says the message was not posted.
 
 use std::fmt;
-use std::time::Duration;
 
 use lunarlight_http::{Credential, ServiceAnswer};
 use lunarlight_secret::withheld::Quoted;
@@ -286,24 +285,6 @@ impl Error {
         }
     }
 
-    /// The same error, the vendor having answered `status` with its own
-    /// `code`, asked to wait `retry_after`, and said `said`.
-    pub(crate) fn answered(
-        self,
-        status: u16,
-        code: Option<&str>,
-        retry_after: Option<Duration>,
-        said: Option<Quoted>,
-    ) -> Self {
-        Self {
-            answered: ServiceAnswer::of(status)
-                .coded(code)
-                .waiting(retry_after)
-                .saying(said),
-            ..self
-        }
-    }
-
     /// The same error, the vendor having said why in `message`, and named
     /// the scopes the token lacks as `needed`.
     pub(crate) fn worded(self, message: Option<Quoted>, needed: Option<String>) -> Self {
@@ -341,42 +322,6 @@ impl Error {
     #[must_use]
     pub const fn vendor(&self) -> Option<Vendor> {
         self.vendor
-    }
-
-    /// The status the vendor answered with, where its answer is the reason.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.answered.status()
-    }
-
-    /// The vendor's own name for the refusal, such as Slack's
-    /// `channel_not_found`, Discord's `10015` or Matrix's
-    /// `M_LIMIT_EXCEEDED`, where it named one of ASCII letters, digits and
-    /// `_`, of at most [`MOST_CODE`](crate::MOST_CODE) bytes.
-    #[must_use]
-    pub fn code(&self) -> Option<&str> {
-        self.answered.code()
-    }
-
-    /// How long the vendor asked to be left alone, in its answer's body
-    /// where it names a wait there, else by its `Retry-After` or its
-    /// rate-limit fields. The wait is the vendor's word, with no ceiling:
-    /// whoever waits decides how long is too long.
-    #[must_use]
-    pub const fn retry_after(&self) -> Option<Duration> {
-        self.answered.retry_after()
-    }
-
-    /// What the vendor's answer said, at most
-    /// [`MOST_SAID`](lunarlight_http::call::MOST_SAID) characters of it
-    /// with every credential withheld, where it answered with a body that
-    /// was read.
-    ///
-    /// It is not part of the error's `Display`: a vendor's words may repeat
-    /// what it was sent, so a caller that logs them chooses to.
-    #[must_use]
-    pub fn said(&self) -> Option<&Quoted> {
-        self.answered.said()
     }
 
     /// The vendor's own sentence for why it refused, where its answer says
@@ -475,6 +420,29 @@ impl fmt::Display for Error {
         Ok(())
     }
 }
+
+lunarlight_http::answers!(Error.answered:
+    status,
+    /// A vendor's own name for the refusal, such as Slack's
+    /// `channel_not_found`, Discord's `10015` or Matrix's
+    /// `M_LIMIT_EXCEEDED`, where it named one of ASCII letters, digits and
+    /// `_`, of at most [`MOST_CODE`](crate::MOST_CODE) bytes.
+    code,
+    /// It is read in the answer's body where the vendor names a wait
+    /// there, else by its `Retry-After` or its rate-limit fields. The wait
+    /// is the vendor's word, with no ceiling: whoever waits decides how
+    /// long is too long.
+    retry_after,
+    /// At most [`MOST_SAID`](lunarlight_http::call::MOST_SAID) characters
+    /// of the vendor's answer, where it answered with a body that was
+    /// read.
+    ///
+    /// It is not part of the error's `Display`: a vendor's words may repeat
+    /// what it was sent, so a caller that logs them chooses to.
+    said,
+);
+
+lunarlight_http::answers!(Error.answered where answered);
 
 impl std::error::Error for Error {}
 
