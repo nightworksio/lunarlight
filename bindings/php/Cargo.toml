@@ -42,6 +42,7 @@ lunarlight-merge = { path = "../../crates/lunarlight-merge" }
 lunarlight-named = { path = "../../crates/lunarlight-named" }
 lunarlight-port = { path = "../../crates/lunarlight-port" }
 lunarlight-problem = { path = "../../crates/lunarlight-problem" }
+lunarlight-prose = { path = "../../crates/lunarlight-prose" }
 lunarlight-rand = { path = "../../crates/lunarlight-rand" }
 lunarlight-schema = { path = "../../crates/lunarlight-schema" }
 lunarlight-schedule = { path = "../../crates/lunarlight-schedule" }
@@ -100,7 +101,7 @@ doctest = false
 default = ["base", "crypto-rustcrypto", "edges", "egress-tokio", "engines", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
 values = ["codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "trace", "yaml"]
-engines = ["crawl", "jsonld", "messageformat", "redact", "statement", "webhook"]
+engines = ["crawl", "jsonld", "messageformat", "prose", "redact", "statement", "webhook"]
 edges = ["egress"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
@@ -216,6 +217,7 @@ problem = [
   "lunarlight-sse?/problem",
   "lunarlight-yaml?/problem",
 ]
+prose = ["dep:lunarlight-prose"]
 # When a cron expression fires and whether quiet hours hold, read on the
 # wall clock of a zone, as PHP's dates. The zones are read from the time
 # zone database jiff bundles, about 230 KB, so every machine reads the same
@@ -295,6 +297,7 @@ lunarlight-named = { workspace = true, optional = true }
 # check at once, and PHP waits for nothing.
 lunarlight-port = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
+lunarlight-prose = { workspace = true, optional = true }
 # The source of random bytes the crates draw through, which PHP's
 # randomizer answers.
 lunarlight-rand = { workspace = true, optional = true }
