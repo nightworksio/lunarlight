@@ -2825,6 +2825,18 @@ dependencies = [
 [[package]]
 name = "lunarlight-moth-derive"
 version = "0.0.0"
+dependencies = [
+ "http",
+ "lunarlight-json",
+ "lunarlight-moth",
+ "lunarlight-moth-contract",
+ "lunarlight-port",
+ "lunarlight-schema",
+ "proc-macro2",
+ "quote",
+ "serde",
+ "syn 3.0.10",
+]
 
 [[package]]
 name = "lunarlight-moth-lambda"

@@ -208,6 +208,9 @@ cargo_metadata = "0.23"
 # code. `span-locations` gives each token its line, for the message. Already
 # in the tree beneath serde's derive.
 proc-macro2 = { version = "1", features = ["span-locations"] }
+# The Rust a derive of `lunarlight-moth-derive` hands back, written as Rust.
+# Already in the tree beneath serde's derive.
+quote = "1"
 # Reading the shared vectors. Already in the tree beneath cargo_metadata.
 serde_json = "1"
 # The `Serialize` a secret has, which writes its redaction and never its
