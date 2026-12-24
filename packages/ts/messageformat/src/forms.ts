@@ -18,8 +18,13 @@ import { Decimal } from './decimal.ts';
 import { type EvaluationKind, type FormsErrorKind, Unreadable } from './error.ts';
 import { CATEGORIES, type Category, Plural } from './plural.ts';
 
-/** The longest value that is read, in bytes. */
-export const MOST_BYTES = 1024;
+/**
+ * The longest value that is read, in bytes: the room the largest expression takes as it is written,
+ * so that what is read from a text without a space is written as a text that is read too. No node
+ * is written in more than 20 bytes, the digits of the largest number, which is 5120 for the most
+ * nodes, and `nplurals=N; plural=` with the `;` at the end is 20 more.
+ */
+export const MOST_BYTES = 5140;
 /** The most nodes an expression may have: each `n`, number and operator is one, and a parenthesis none. */
 export const MOST_NODES = 256;
 /** The most parentheses, `!` and `?` that may be open at once while an expression is read. */

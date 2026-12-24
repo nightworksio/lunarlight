@@ -181,7 +181,7 @@ export type FormsErrorKind =
     | 'missing_plural';
 
 const FORMS_WORDS: Readonly<Record<Exclude<FormsErrorKind, 'syntax_error'>, string>> = {
-    too_long: 'the plural forms are longer than 1024 bytes',
+    too_long: 'the plural forms are longer than 5140 bytes',
     too_many: 'the expression has more than 256 nodes',
     too_deep: 'more than 32 parentheses, `!` and `?` are open at once',
     too_large: 'the number is too large',

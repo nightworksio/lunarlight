@@ -52,6 +52,37 @@ test('a choice is a node, and is open until its last branch is read', () => {
     );
 });
 
+test('the longest value is read, and one byte more is not, alone or in a header', () => {
+    const blanks = ' '.repeat(PluralForms.MOST_BYTES - 20);
+    const value = `nplurals=2; plural=${blanks}`;
+    const header = `A: b\nPlural-Forms:nplurals=1; plural=0${blanks}`;
+    const refused = 'too_long: the plural forms are longer than 5140 bytes';
+    expect([
+        said(() => PluralForms.parse(`${value}n`)),
+        said(() => PluralForms.parse(`${value} n`)),
+        said(() => PluralForms.fromHeader(header)),
+        said(() => PluralForms.fromHeader(`${header} `)),
+    ]).toEqual([
+        'nplurals=2; plural=n;',
+        `${refused} (at byte 0)`,
+        'nplurals=1; plural=0;',
+        `${refused} (at byte 18)`,
+    ]);
+});
+
+test('the largest expression is read back from the longer text it is written as', () => {
+    const largest = '18446744073709551615';
+    const either = `${largest}||`;
+    const or = `${largest} || `;
+    const close = `nplurals=6;plural=${either.repeat(127)}${largest}`;
+    const spaced = `nplurals=6; plural=${or.repeat(127)}${largest};`;
+    expect([close.length, spaced.length]).toEqual([2832, 3088]);
+    const written = PluralForms.parse(close).toString();
+    expect(written).toBe(spaced);
+    expect(PluralForms.parse(written).toString()).toBe(written);
+    expect(PluralForms.fromHeader(`Plural-Forms: ${written}`)?.toString()).toBe(written);
+});
+
 test('`||` and `&&` are the truth of their right operand where the left one does not decide', () => {
     const either = PluralForms.parse('nplurals=2; plural=n==1 || n==2;');
     const both = PluralForms.parse('nplurals=2; plural=n>1 && n<3;');

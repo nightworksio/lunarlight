@@ -105,8 +105,8 @@ function refused(header: string): string {
 
 test('each error of a Plural-Forms header says what the crate says', () => {
     const plural = 'plural=n!=1;';
-    expect(refused(`nplurals=2; plural=${'n'.repeat(1100)};`)).toBe(
-        'too_long: the plural forms are longer than 1024 bytes (at byte 0)',
+    expect(refused(`nplurals=2; plural=${'n'.repeat(5200)};`)).toBe(
+        'too_long: the plural forms are longer than 5140 bytes (at byte 0)',
     );
     expect(refused(`nplurals=2; plural=${'n+'.repeat(200)}n;`)).toMatch(
         /^too_many: the expression has more than 256 nodes \(at byte \d+\)$/,

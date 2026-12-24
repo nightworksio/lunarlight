@@ -239,5 +239,5 @@ test('the bounds are the Rust crate’s', () => {
         PluralForms.MOST_DEPTH,
         PluralForms.MOST_FORMS,
         PluralForms.EVALUATED_DEPTH,
-    ]).toEqual([1024, 256, 32, 6, 100]);
+    ]).toEqual([5140, 256, 32, 6, 100]);
 });
