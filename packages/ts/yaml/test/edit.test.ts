@@ -368,6 +368,8 @@ test('the helpers answer at the edges of a text', () => {
     expect(lineEnd(['a'])).toBe('\n');
     expect(lineEnd(['a', '\r', '\n'])).toBe('\r\n');
     expect(lineEnd(['a', '\r', 'b'])).toBe('\r');
+    expect(lineEnd(['a', '\n', 'b', '\r', '\n'])).toBe('\n');
+    expect(lineEnd(['a', '\r', 'b', '\r', '\n'])).toBe('\r');
     expect(alike(Array.from('a: 1'), Array.from('{a: 1}'))).toBe(true);
     expect(alike(Array.from('a: [1'), Array.from('a: [1, '))).toBe(true);
     expect(alike(Array.from('a: [1'), Array.from('a: 1'))).toBe(false);

@@ -6,7 +6,7 @@
 // comment, every blank line and the order the author chose, so a program that changes one setting
 // in a file someone else owns changes the bytes of that one value and no others.
 
-import { utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { firstLineEnd, utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
 
 import { block } from './block.ts';
 import { YamlError, type Reason } from './error.ts';
@@ -469,11 +469,8 @@ function unindented(chars: readonly string[], end: number): number {
 
 /** The line end of the text's first line, or `\n` for a text of one line. */
 export function lineEnd(chars: readonly string[]): string {
-    const at = chars.findIndex((c) => c === '\n' || c === '\r');
-    if (at < 0 || chars[at] === '\n') {
-        return '\n';
-    }
-    return chars[at + 1] === '\n' ? '\r\n' : '\r';
+    // YAML reads a lone `\r` as a line break, so it is one a text may be written with.
+    return firstLineEnd(chars) ?? '\n';
 }
 
 /** Where the line `end` is on ends, past its line end, or `end` itself where a line starts. */
