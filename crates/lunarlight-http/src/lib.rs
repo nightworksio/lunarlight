@@ -95,6 +95,8 @@
 //!   client of one holds it and answers it: the status, the service's
 //!   code, the wait it asked for as `retry_after()`, what it `said()`,
 //!   withheld, and why nothing answered.
+//!   [`answers!`] writes a client's error
+//!   those methods, and `fmt_after` the opening of its message.
 //! - A request's [`Target`] held to the one normal form every reader of it
 //!   agrees on, so a gate that checks a path and the service that serves
 //!   it read the same one.
