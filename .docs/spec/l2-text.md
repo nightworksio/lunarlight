@@ -62,6 +62,16 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   `MessageSelector` and not CLDR's, as a `PluralForms`; a locale is matched
   whole, as Laravel matches it, and one it does not name has one form. It
   is Rust alone.
+- `laravel::Choice` reads a plain message as Laravel's `MessageSelector`
+  does: the segments between its `|`, the condition each begins with, and
+  the segment a count takes. `Choice::coverage` says for each of CLDR's
+  categories in a locale whether every count of it, some or none takes a
+  segment that is its own, with the first count that strays.
+- A count strays where it takes a segment whose condition names counts
+  that neither CLDR nor the rule Laravel has for the locale puts it with.
+  Every count is accounted for by the few that stand for the rest, which
+  the rules' own moduli and numbers say, so a range costs the same
+  however wide it is.
 - `placeholder::i18next_with` reads i18next's with the delimiters a project
   sets for its values; an empty one is i18next's own, `{{` or `}}`.
 - `placeholder::lenient` reads a text of no known syntax for every span
