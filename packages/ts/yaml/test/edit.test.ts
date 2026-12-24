@@ -241,6 +241,80 @@ describe('a key put', () => {
             expect(put(text, path, 1n)).toBe(written);
         }
     });
+
+    test('goes after a key written as nothing in an indented mapping', () => {
+        // The text a fuzzer found: the last member of the mapping under `.` is a key written as
+        // nothing, whose `:` has indentation alone before it.
+        const text = '.!: \n?#?.!: \n.:\n .:\n :';
+        const said = '\u0001é😀';
+        const options = new Options({
+            limits: new Limits().bytes(4096).depth(16),
+            values: 1000,
+            quoting: 'yaml_1_1',
+        });
+        const written = put(text, ['new', said], said, options);
+        expect(written).toBe(`${text}\nnew:\n "\\x01é😀": "\\x01é😀"\n`);
+        const root = read(written, options).root();
+        expect(root.get('.!')?.isNull()).toBe(true);
+        expect(root.get('?#?.!')?.isNull()).toBe(true);
+        expect(root.get('.')?.get('.')?.isNull()).toBe(true);
+        // The key written as nothing stays in its own mapping.
+        expect(root.get('.')?.get('')?.isNull()).toBe(true);
+        expect(root.get('new')?.get(said)?.asString()).toBe(said);
+    });
+
+    test('goes after a value written as nothing on a line of the mapping', () => {
+        const cases: [string, string[], string][] = [
+            // A key written as nothing, in the mapping the key is added to.
+            ['a:\n  b: 1\n  :\nc: 2\n', ['a', 'new'], 'a:\n  b: 1\n  :\n  new: 1\nc: 2\n'],
+            // The `:` of a key after `?`, on a line of its own.
+            ['x:\n  ? a\n  :\ny: 1\n', ['x', 'new'], 'x:\n  ? a\n  :\n  new: 1\ny: 1\n'],
+        ];
+        for (const [text, path, written] of cases) {
+            expect(put(text, path, 1n)).toBe(written);
+        }
+    });
+
+    test('goes before what is less indented than the value before it', () => {
+        const cases: [string, string[], string][] = [
+            // A key without a `:` has its value where the next thing is written, which is a line
+            // of the mapping around its own.
+            [
+                'x:\n  a:\n    ? k\n  b: 1\n',
+                ['x', 'a', 'new'],
+                'x:\n  a:\n    ? k\n    new: 1\n  b: 1\n',
+            ],
+            // One column less deep than the mapping's keys is outside it.
+            [
+                'x:\n  a:\n   ? k\n  b: 1\n',
+                ['x', 'a', 'new'],
+                'x:\n  a:\n   ? k\n   new: 1\n  b: 1\n',
+            ],
+            // So is a `:` there, which is the next mapping's key written as nothing and no `:` of
+            // the key before it.
+            [
+                'x:\n  a:\n   ? k\n  : 1\n',
+                ['x', 'a', 'new'],
+                'x:\n  a:\n   ? k\n   new: 1\n  : 1\n',
+            ],
+            // An item written as nothing is in no mapping.
+            [
+                'x:\n  a:\n    k:\n      -\n  b: 1\n',
+                ['x', 'a', 'new'],
+                'x:\n  a:\n    k:\n      -\n    new: 1\n  b: 1\n',
+            ],
+            // A block's span ends at a comment less indented than its lines, which is deeper than
+            // the mapping's keys and no line of the block.
+            [
+                'a:\n  k: |\n    x\n   # c\nb: 1\n',
+                ['a', 'new'],
+                'a:\n  k: |\n    x\n  new: 1\n   # c\nb: 1\n',
+            ],
+        ];
+        for (const [text, path, written] of cases) {
+            expect(put(text, path, 1n)).toBe(written);
+        }
+    });
 });
 
 test('the helpers answer at the edges of a text', () => {

@@ -229,11 +229,7 @@ class Walker {
         const { text, style, anchor, tagged } = event;
         const [depth, flow] = this.#slot();
         if (depth === undefined) {
-            // A block scalar ends past the blank lines after it, which stay with it where a key is
-            // added after it: a block that keeps its last line breaks reads them as its own. The
-            // parser's goes on over the indentation of the line after them too, which is that
-            // line's.
-            this.#ended(unindented(this.#chars, end));
+            this.#ended(this.#last(start, end));
             return undefined;
         }
         if (depth < this.#path.length) {
@@ -259,6 +255,25 @@ class Walker {
             tagged,
             holder: this.#holderOf(frame, start),
         };
+    }
+
+    /**
+     * Where a value off the path, from `start` to `end`, ends in the collection that holds it.
+     *
+     * A block scalar ends past the blank lines after it, which stay with it where a key is added
+     * after it: a block that keeps its last line breaks reads them as its own. The parser's goes
+     * on over the indentation of the line after them too, which is that line's.
+     *
+     * A value written as nothing has no characters, and the parser places it at what is written
+     * next: its key's `:`, or, for a key without one, whatever follows the key. What stands at the
+     * column of the mapping's keys or deeper is the mapping's own, so the value ends there, on a
+     * line of the mapping: the `:` of an empty key, and that of a key after `?` on a line before
+     * it, has indentation alone before it. What stands less deep is the line after the mapping.
+     */
+    #last(start: number, end: number): number {
+        const keys = this.#open.at(-1)?.column;
+        const own = start === end && keys !== undefined && column(this.#chars, end) >= keys;
+        return own ? end : unindented(this.#chars, end);
     }
 
     /**
@@ -436,10 +451,11 @@ function trimmed(chars: readonly string[], end: number): number {
  * A scalar's `end` moved back over the indentation of its line, where something is written after
  * it on that line: to the start of the line.
  *
- * Spaces before a scalar's end are always the indentation of a line: only a block scalar's span
- * runs on past its last character, over line breaks and onto the next line's indentation, which is
- * spaces alone. Every other scalar, an empty one too, ends on a character of its own, and stays
- * where it is.
+ * Spaces before a scalar's end are always the indentation of a line: a block scalar's span runs on
+ * past its last character, over line breaks and onto the next line's indentation, which is spaces
+ * alone, and a value written as nothing stands where the next thing is written, which the walker
+ * tells from a line of the value's own mapping before it asks. Every other scalar ends on a
+ * character of its own, and stays where it is.
  */
 function unindented(chars: readonly string[], end: number): number {
     let at = end;
