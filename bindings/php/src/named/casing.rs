@@ -1,4 +1,4 @@
-//! `Lunarlight\Codegen\Casing`: how the words of a name are joined, and
+//! `Lunarlight\Named\Casing`: how the words of a name are joined, and
 //! the words a name is split into.
 
 use ext_php_rs::builders::FunctionBuilder;
@@ -13,7 +13,7 @@ use crate::cases;
 /// the casing. Each joins the words `Casing::words()` finds, so a name in
 /// any case is written in any other the same way in every language.
 #[php_enum]
-#[php(name = "Lunarlight\\Codegen\\Casing")]
+#[php(name = "Lunarlight\\Named\\Casing")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Casing {
     /// `user_id`: lower case, joined by `_`.
@@ -38,13 +38,13 @@ pub enum Casing {
 
 impl Casing {
     /// The crate's casing this case is.
-    pub(super) const fn read(self) -> lunarlight_codegen::Casing {
+    pub(crate) const fn read(self) -> lunarlight_named::Casing {
         match self {
-            Self::Snake => lunarlight_codegen::Casing::Snake,
-            Self::ScreamingSnake => lunarlight_codegen::Casing::ScreamingSnake,
-            Self::Kebab => lunarlight_codegen::Casing::Kebab,
-            Self::Camel => lunarlight_codegen::Casing::Camel,
-            Self::Pascal => lunarlight_codegen::Casing::Pascal,
+            Self::Snake => lunarlight_named::Casing::Snake,
+            Self::ScreamingSnake => lunarlight_named::Casing::ScreamingSnake,
+            Self::Kebab => lunarlight_named::Casing::Kebab,
+            Self::Camel => lunarlight_named::Casing::Camel,
+            Self::Pascal => lunarlight_named::Casing::Pascal,
         }
     }
 }
@@ -96,7 +96,7 @@ extern "C" fn words(call: &mut ExecuteData, answered: &mut Zval) {
             return;
         }
         let words = cases::given::<&str>(&mut text, "text").map(|text| {
-            lunarlight_codegen::words(text)
+            lunarlight_named::words(text)
                 .into_iter()
                 .map(str::to_owned)
                 .collect::<Vec<String>>()

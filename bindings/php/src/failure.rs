@@ -168,6 +168,7 @@ pub(crate) fn thrown() -> PhpException {
     feature = "locale",
     feature = "merge",
     feature = "messageformat",
+    feature = "named",
     feature = "problem",
     feature = "redact",
     feature = "schedule",

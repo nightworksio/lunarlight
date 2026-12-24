@@ -1,10 +1,12 @@
 //! `Lunarlight\Named\…`: the known name a misspelt one most likely meant,
-//! over the crate.
+//! and a name split into its words and written in a case, over the crate.
 //!
 //! A tool that refuses a name it does not know helps most by saying which
 //! known name was meant. Every count is of characters, as the crate counts
 //! them, and every text is read as UTF-8 with each piece that is none as
 //! U+FFFD; the name answered is the one `known` holds, as it writes it.
+
+mod casing;
 
 use std::borrow::Cow;
 
@@ -18,9 +20,23 @@ use ext_php_rs::types::Iterable;
 use crate::number::{count, whole};
 use crate::{failure, php};
 
+// A language of `codegen` takes a casing to write an identifier in.
+#[cfg(feature = "codegen")]
+pub(crate) use casing::Casing;
+
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module.class::<Budget>().class::<Nearest>()
+}
+
+/// Registers `Casing`, an enum whose cases have a method, when PHP starts
+/// the extension (`cases`).
+///
+/// # Errors
+///
+/// Where PHP refuses it, which it does only for a name in use.
+pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
+    casing::startup()
 }
 
 /// How many edits a misspelt name may be from a known one and still be
