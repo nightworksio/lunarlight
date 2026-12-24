@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:match/|characters/|overlap/|below/|captures/|fill/|word/)"
+      "pattern": "^(?:match/|characters/|overlap/|below/|kept/|captures/|fill/|word/)"
     },
     "component": {
       "const": "glob"

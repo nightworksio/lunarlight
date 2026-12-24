@@ -1,0 +1,12 @@
+{
+  "component": "glob",
+  "case": "kept/digit-before-a-colon-after-a-dot",
+  "input": {
+    "path": "./1:x"
+  },
+  "expect": {
+    "ok": [
+      "1:x"
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "kept/relative",
+  "input": {
+    "path": "a/b.txt"
+  },
+  "expect": {
+    "ok": [
+      "a",
+      "b.txt"
+    ]
+  }
+}

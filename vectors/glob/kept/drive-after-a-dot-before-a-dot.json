@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "kept/drive-after-a-dot-before-a-dot",
+  "input": {
+    "path": "./z:/./a"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

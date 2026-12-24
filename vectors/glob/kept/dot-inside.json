@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "kept/dot-inside",
+  "input": {
+    "path": "a/./b"
+  },
+  "expect": {
+    "ok": [
+      "a",
+      "b"
+    ]
+  }
+}

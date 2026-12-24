@@ -1,0 +1,12 @@
+{
+  "component": "glob",
+  "case": "kept/one-letter-after-a-dot",
+  "input": {
+    "path": "./C"
+  },
+  "expect": {
+    "ok": [
+      "C"
+    ]
+  }
+}

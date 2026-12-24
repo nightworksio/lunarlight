@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "kept/unicode-name",
+  "input": {
+    "path": "café/日"
+  },
+  "expect": {
+    "ok": [
+      "café",
+      "日"
+    ]
+  }
+}

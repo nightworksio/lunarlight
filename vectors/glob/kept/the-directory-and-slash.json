@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "kept/the-directory-and-slash",
+  "input": {
+    "path": "./"
+  },
+  "expect": {
+    "ok": []
+  }
+}

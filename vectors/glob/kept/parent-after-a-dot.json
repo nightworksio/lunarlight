@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "kept/parent-after-a-dot",
+  "input": {
+    "path": "./.."
+  },
+  "expect": {
+    "error": "parent"
+  }
+}

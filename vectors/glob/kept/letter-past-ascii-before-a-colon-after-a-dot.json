@@ -1,0 +1,12 @@
+{
+  "component": "glob",
+  "case": "kept/letter-past-ascii-before-a-colon-after-a-dot",
+  "input": {
+    "path": "./é:x"
+  },
+  "expect": {
+    "ok": [
+      "é:x"
+    ]
+  }
+}

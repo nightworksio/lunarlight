@@ -1,0 +1,12 @@
+{
+  "component": "glob",
+  "case": "kept/colon-first-after-a-dot",
+  "input": {
+    "path": "./:c"
+  },
+  "expect": {
+    "ok": [
+      ":c"
+    ]
+  }
+}

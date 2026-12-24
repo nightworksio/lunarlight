@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "kept/colon-of-the-next-segment",
+  "input": {
+    "path": "./C/:"
+  },
+  "expect": {
+    "ok": [
+      "C",
+      ":"
+    ]
+  }
+}

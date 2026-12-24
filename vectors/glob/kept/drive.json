@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "kept/drive",
+  "input": {
+    "path": "C:/Windows"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "kept/backslash-root",
+  "input": {
+    "path": "\\etc"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

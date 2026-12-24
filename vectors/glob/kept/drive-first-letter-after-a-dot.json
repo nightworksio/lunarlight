@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "kept/drive-first-letter-after-a-dot",
+  "input": {
+    "path": "./A:"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}
