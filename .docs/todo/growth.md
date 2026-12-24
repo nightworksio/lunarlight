@@ -119,3 +119,9 @@ stack of them.
       `lunarlight-extractor`, M) Two builds of one release put in order,
       and `oci`, `registry`, `version` and `forge` for a script in
       Python.
+- [ ] **P9.167 `json`: a stranger's text read once-keyed and then
+      through serde, in one call.** (agent: `lunarlight-extractor`, S)
+      `strict::unique` is the bounded reader and then serde, within
+      `Limits`, refused as `strict::Unread`, a byte order mark as
+      `strict::Mark` says. `llm`, `webhook`, `oci` and `moth` read through
+      it; `translate` does once it is on main.
