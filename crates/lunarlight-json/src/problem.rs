@@ -144,6 +144,26 @@ impl Explain for Invalid<'_> {
     }
 }
 
+/// A stranger's text that was not read through serde: as the bounded
+/// reader's error explains itself where it refused the text, and where
+/// serde did not read it, by the line and column it stopped at, never by
+/// what the text holds there, which may be a credential.
+#[cfg(feature = "serde")]
+impl Explain for crate::strict::Unread {
+    fn explain(&self, code: Code) -> Problem {
+        match self {
+            Self::Json(error) => error.explain(code),
+            Self::Unfit { .. } => Problem::new(
+                code,
+                "The JSON is not what this application reads.",
+                UNREAD,
+                "Send the members the application asks for, each of the kind it reads.",
+            )
+            .with_detail(&self.to_string()),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -344,6 +364,53 @@ mod tests {
         let uncanonical = uncanonical.expect_err("overflow").explain(NO_FILE);
         assert_eq!(uncanonical.what(), "The JSON has no canonical form.");
         assert_eq!(uncanonical.means(), "Nothing was hashed or signed.");
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn a_text_not_read_through_serde_is_explained_without_the_text() {
+        use crate::strict::{Mark, unique};
+
+        let twice = r#"{"s3cret":1,"s3cret":2}"#;
+        let own = crate::parse_unique(twice, &Options::new()).expect_err("a key twice");
+        let own = own.explain(NO_FILE);
+        let refused = unique::<serde_json::Value>(twice, Limits::default(), Mark::Refused);
+        let problem = refused.expect_err("a key twice").explain(NO_FILE);
+        assert_eq!(problem.code(), NO_FILE);
+        assert_eq!(
+            (problem.what(), problem.means(), problem.todo()),
+            (own.what(), own.means(), own.todo())
+        );
+        assert_eq!(
+            problem.what(),
+            "An object in the JSON has a key more than once."
+        );
+        assert_eq!(
+            problem.detail(),
+            Some("line 1: an object has a key more than once")
+        );
+
+        let unfit = unique::<Vec<u64>>("[1,\n\"s3cret\"]", Limits::default(), Mark::Refused);
+        let unfit = unfit.expect_err("a string is no number");
+        let problem = unfit.explain(NO_FILE);
+        assert_eq!(problem.code(), NO_FILE);
+        assert_eq!(
+            problem.what(),
+            "The JSON is not what this application reads."
+        );
+        assert_eq!(problem.means(), "Nothing in the file was read.");
+        assert_eq!(
+            problem.todo(),
+            "Send the members the application asks for, each of the kind it reads."
+        );
+        let detail = problem.detail().expect("where serde stopped");
+        assert_eq!(detail, unfit.to_string());
+        assert!(detail.starts_with("line 2, column "), "{detail}");
+        assert!(
+            detail.ends_with(": the JSON is not what is read"),
+            "{detail}"
+        );
+        assert!(!format!("{problem:?} {problem}").contains("s3cret"));
     }
 
     #[test]
