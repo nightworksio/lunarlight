@@ -12,7 +12,7 @@ that ships it.
 | [`lines`](#lines) | a byte offset as a line and a column, and back | yes | | yes |
 | [`merge`](#merge) | two maps merged by their keys and two texts by their lines, with the conflicts named | yes | yes | yes |
 | [`glob`](#glob) | `*`, `?` and `**` matched in bounded time | yes | yes | yes |
-| [`named`](#named) | an enum written as one name, and the name a typo meant | yes | yes | yes |
+| [`named`](#named) | an enum written as one name, the name a typo meant, a name's words and case | yes | yes | yes |
 | [`unicode`](#unicode) | what Unicode says of a character, from one set of tables | yes | | |
 
 ## `locale`
