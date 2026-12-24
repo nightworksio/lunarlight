@@ -87,6 +87,16 @@
           "required": [
             "placeholder_lenient"
           ]
+        },
+        {
+          "required": [
+            "laravel_forms"
+          ]
+        },
+        {
+          "required": [
+            "laravel_index"
+          ]
         }
       ],
       "type": "object"
