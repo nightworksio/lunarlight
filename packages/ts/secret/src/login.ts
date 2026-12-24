@@ -1,8 +1,9 @@
 // What a name says about the value after it, and where an address carries a credential. Whether a
 // setting's name holds a credential is `isSecret`, by its words.
 
-import { cut, isWhite, upper } from '@nightworksio/lunarlight-bytes';
+import { classOf, cut, isWhite, upper } from '@nightworksio/lunarlight-bytes';
 
+import { ALPHABETIC, LOWERCASE, NUMERIC } from './data.ts';
 import { CREDENTIAL_WORDS } from './names.ts';
 
 /**
@@ -40,11 +41,20 @@ export function hidesTheLine(name: string): boolean {
 }
 
 /**
+ * The patterns a word is read by, each made the first time it is asked for. A letter, a small
+ * letter and a number are Unicode's as the crate's tables have them, in `data.ts`: the engine's
+ * `\p{Alphabetic}` answers by the Unicode it was built with, and a word has to be read as the
+ * Rust crate reads it in every runtime.
+ */
+const READ: { name?: RegExp; word?: RegExp } = {};
+
+/**
  * Whether a run of text is written the way a setting is named: one word, of the characters names
  * are built from. A sentence is not made into a name by containing one.
  */
 export function readsAsName(text: string): boolean {
-    return /^[\p{Alphabetic}\p{N}_.-]+$/u.test(text);
+    READ.name ??= new RegExp(`^[${classOf(ALPHABETIC)}${classOf(NUMERIC)}_.-]+$`, 'u');
+    return READ.name.test(text);
 }
 
 /**
@@ -52,12 +62,13 @@ export function readsAsName(text: string): boolean {
  * separator, it shouts, or it changes case within itself. The marker words are ordinary English,
  * and a clause that ends on one keeps its sentence.
  *
- * A letter after the first is one class, of what is a small letter and alphabetic both, so that a
- * long word takes no frame of the stack for each of its letters, which would run out. It is never
- * asked of an empty word: what it is asked of has read as a name, or as a secret one, first.
+ * A letter after the first is one class, the small letters, each of which is alphabetic too, so
+ * that a long word takes no frame of the stack for each of its letters, which would run out. It is
+ * never asked of an empty word: what it is asked of has read as a name, or as a secret one, first.
  */
 export function namesAField(word: string): boolean {
-    return !/^\p{Alphabetic}[^\P{Lowercase}\P{Alphabetic}]*$/u.test(word);
+    READ.word ??= new RegExp(`^[${classOf(ALPHABETIC)}][${classOf(LOWERCASE)}]*$`, 'u');
+    return !READ.word.test(word);
 }
 
 /**
