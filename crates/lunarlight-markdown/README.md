@@ -17,6 +17,9 @@ writes a new value in the field's own style.
   `FrontMatter::set` changes one. YAML is read and set by
   `lunarlight-yaml`, and what it refuses, such as a tag, a merge key or
   a key written twice, is refused as `Kind::Yaml`.
+- `links` finds every link and image of a document, where it is
+  written and where it leads, and every link reference definition, for
+  a tool that holds a translation to the links of its source.
 - `chat` writes Markdown in the markup a chat target reads, as the
   caller's `chat::Profile` describes it, and cuts it into messages
   that each fit the target. A profile may cut a piece no message holds

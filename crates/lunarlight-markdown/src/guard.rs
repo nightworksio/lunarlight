@@ -16,6 +16,7 @@ use markdown::mdast::Node;
 use markdown::{ParseOptions, to_mdast};
 
 use crate::line::{self, Mark, opener};
+use crate::links::{Place, place};
 use crate::tree::{self, span};
 use crate::{Error, Kind, Options};
 
@@ -93,6 +94,10 @@ pub(crate) fn markers(text: &str, options: &Options) -> Result<(), Error> {
 /// brace in a value would make the two see different links, so where one
 /// is in a tag beside an element that holds a bracket, the document is
 /// refused rather than guessed about.
+///
+/// An image keeps its description as text alone, so where its bracket
+/// closes is read from its bytes: at a `](`. Where they hold more than
+/// one, an element across any of them is refused, as [`links`] tells.
 pub(crate) fn jsx(text: &str, options: &Options) -> Result<(), Error> {
     let bytes = text.as_bytes();
     if !options.mdx || !bytes.contains(&b'<') {
@@ -229,63 +234,32 @@ fn hidden(text: &str, tag: &Range<usize>) -> Option<usize> {
     None
 }
 
-/// Where each link, image and footnote reference written with brackets
-/// is, and where its text in brackets is.
+/// Every range a bracket of a link, an image or a footnote reference is
+/// an edge of: where each is, and where it is up to the bracket that
+/// closes its text, as [`place`] finds it.
+///
+/// An image written with its destination may hold `](` more than once,
+/// and which of them ends its description is not told. Each is taken as
+/// an end, the true one among them, so an element across it is never
+/// missed, and one across another of them is refused beside it.
 fn links(text: &str, root: &Node) -> Vec<Range<usize>> {
     let mut found = Vec::new();
     tree::walk(root, |node, _| {
-        let Some(range) = span(node) else {
-            return;
-        };
-        let opens = text.as_bytes().get(range.start).copied();
-        let children = node.children().map(Vec::as_slice).unwrap_or_default();
-        let label = match (node, opens) {
-            (Node::Link(_) | Node::LinkReference(_), Some(b'[')) => {
-                let end = children
-                    .last()
-                    .and_then(span)
-                    .map_or(range.start.saturating_add(1), |last| last.end);
-                Some(range.start..end.saturating_add(1))
+        let opens = |range: &Range<usize>| text.as_bytes().get(range.start) == Some(&b'[');
+        match (node, span(node)) {
+            (Node::FootnoteReference(_), Some(range)) if opens(&range) => {
+                found.push(range.clone());
+                found.push(range);
             }
-            (Node::Image(_) | Node::ImageReference(_), Some(b'!')) => {
-                let written = text.get(range.clone()).unwrap_or_default();
-                Some(
-                    range.start
-                        ..range
-                            .start
-                            .saturating_add(3)
-                            .saturating_add(description(written)),
-                )
-            }
-            (Node::FootnoteReference(_), Some(b'[')) => Some(range.clone()),
-            _ => None,
-        };
-        if let Some(label) = label {
-            found.push(range);
-            found.push(label);
+            _ => found.extend(
+                place(text, node)
+                    .filter(|place| place.kind.bracketed())
+                    .iter()
+                    .flat_map(Place::brackets),
+            ),
         }
     });
     found
-}
-
-/// How long an image's description is, in `![description]…`: up to the
-/// bracket that closes the first.
-fn description(written: &str) -> usize {
-    let inside = written.get(2..).unwrap_or_default();
-    let mut depth = 1_usize;
-    let mut escaped = false;
-    let close = inside.char_indices().find(|(_, char)| {
-        let closes = !escaped && *char == ']' && depth == 1;
-        match char {
-            _ if escaped => escaped = false,
-            '\\' => escaped = true,
-            '[' => depth = depth.saturating_add(1),
-            ']' => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-        closes
-    });
-    close.map_or(inside.len(), |(at, _)| at)
 }
 
 /// Whether one of `ranges` starts before `element` and ends within it, or
