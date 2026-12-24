@@ -9,10 +9,11 @@ use lunarlight_c::locale::{
     lunarlight_locale_fallbacks, lunarlight_locale_filter, lunarlight_locale_is_iso_639_1,
     lunarlight_locale_lookup, lunarlight_locale_read_any_spelled, lunarlight_locale_read_spelled,
     lunarlight_locale_shortened, lunarlight_locale_write_spelled, lunarlight_range_free,
-    lunarlight_range_parse, lunarlight_tag_canonical, lunarlight_tag_direction,
-    lunarlight_tag_english_name, lunarlight_tag_free, lunarlight_tag_maximize,
-    lunarlight_tag_minimize, lunarlight_tag_named, lunarlight_tag_own_name, lunarlight_tag_parse,
-    lunarlight_tag_parts, lunarlight_tag_text, lunarlight_tag_validate,
+    lunarlight_range_parse, lunarlight_tag_address_marks, lunarlight_tag_addressing,
+    lunarlight_tag_canonical, lunarlight_tag_direction, lunarlight_tag_english_name,
+    lunarlight_tag_free, lunarlight_tag_maximize, lunarlight_tag_minimize, lunarlight_tag_named,
+    lunarlight_tag_own_name, lunarlight_tag_parse, lunarlight_tag_parts, lunarlight_tag_text,
+    lunarlight_tag_validate,
 };
 
 use super::{Failure, Out, Owned, called, checked, kept, text, text_or_none};
@@ -82,6 +83,26 @@ impl Tag {
 
     pub fn direction(&self) -> &'static str {
         kept(called(|out, failure| lunarlight_tag_direction(self.0.lent(), out, failure)).unwrap())
+    }
+
+    pub fn addressing(&self) -> String {
+        text(called(|out, failure| lunarlight_tag_addressing(self.0.lent(), out, failure)).unwrap())
+    }
+
+    pub fn address_marks(&self, given: &str) -> String {
+        let marks = called(|out, failure| {
+            // SAFETY: the text is lent for the call.
+            unsafe {
+                lunarlight_tag_address_marks(
+                    self.0.lent(),
+                    given.as_ptr(),
+                    given.len(),
+                    out,
+                    failure,
+                )
+            }
+        });
+        text(marks.unwrap())
     }
 }
 

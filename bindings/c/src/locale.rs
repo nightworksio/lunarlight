@@ -194,6 +194,42 @@ pub extern "C" fn lunarlight_tag_direction(
     })
 }
 
+/// What is known of how the language addresses its reader, as JSON, with
+/// the words it does so with where it has them.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_tag_addressing(
+    tag: Option<&LunarlightTag>,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let out = place(out)?;
+        Ok(answered(out, held(tag, "the tag")?.0.addressing()))
+    })
+}
+
+/// The words of the text at `text` that address its reader, as JSON, each
+/// with where it is in bytes of the text.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_tag_address_marks(
+    tag: Option<&LunarlightTag>,
+    text: *const u8,
+    text_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let out = place(out)?;
+        // SAFETY: the caller lends `text_len` bytes at `text`.
+        let text = unsafe { self::text(text, text_len) }?;
+        Ok(answered(out, held(tag, "the tag")?.0.address_marks(text)))
+    })
+}
+
 /// Frees `tag`. A null `tag` is nothing to free.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_tag_free(tag: Option<Box<LunarlightTag>>) {
