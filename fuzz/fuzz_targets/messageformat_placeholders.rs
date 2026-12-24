@@ -24,10 +24,21 @@
 //! Read as i18next with its first two characters for the delimiters of a
 //! value, the rest of the text gives placeholders within it, each in its
 //! place.
+//!
+//! `lunarlight_messageformat::laravel` reads the same text as a plain
+//! message of Laravel. Its segments lie one after another over the whole of
+//! it, each with its text within it and a condition that holds its own
+//! first and last count. In a locale the first byte chooses, a count takes
+//! the first segment that holds it, and one of the message otherwise. What
+//! the message covers there is said in bounded time however wide a range
+//! is: each category once, in CLDR's order, with a finding for each that is
+//! not covered fully, and every finding about a segment the message has and
+//! a count that does what the finding says.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use lunarlight_messageformat::laravel::{self, Choice, ChoiceFinding, Condition, Extent};
 use lunarlight_messageformat::placeholder::{
     MismatchKind, Placeholder, PlaceholderError, PlaceholderKind, Style, compare, i18next_with,
     lenient,
@@ -40,6 +51,7 @@ fuzz_target!(|data: &[u8]| {
     let Ok(text) = std::str::from_utf8(rest) else {
         return;
     };
+    plain(*first, text);
     let mut characters = text.chars();
     if let (Some(prefix), Some(suffix)) = (characters.next(), characters.next()) {
         let rest = characters.as_str();
@@ -149,4 +161,125 @@ fn held(style: Style, text: &str, found: &[Placeholder]) {
     }
     assert!(compare(found, found).is_empty());
     assert!(style.compare(found, found).is_empty());
+}
+
+/// Locales Laravel has no rule for, beside those it names: one CLDR has
+/// rules for, one with a remainder by a million, one written as Laravel
+/// does not write it, and none.
+const UNNAMED: [&str; 5] = ["dsb", "es_419", "pt-BR", "ja", ""];
+
+/// Counts at which rules turn, and the ends of what a count can be.
+const COUNTS: [u64; 16] = [
+    0,
+    1,
+    2,
+    3,
+    5,
+    11,
+    21,
+    22,
+    100,
+    101,
+    111,
+    1_000_000,
+    1_000_000_000,
+    1_000_000_021,
+    u64::MAX - 1,
+    u64::MAX,
+];
+
+/// The text as a plain message of Laravel, in the locale `first` chooses.
+fn plain(first: u8, text: &str) {
+    let choice = Choice::parse(text);
+    let segments = choice.segments();
+    let mut start = 0;
+    for segment in segments {
+        let (span, within) = (&segment.span, &segment.text);
+        assert_eq!(span.start, start, "{span:?}");
+        assert!(span.start <= within.start && within.start <= span.end);
+        assert_eq!(within.end, span.end);
+        assert!(text.is_char_boundary(within.start), "{within:?}");
+        assert!(!text[span.clone()].contains('|'), "{span:?}");
+        match segment.condition {
+            Condition::Counts { first, last } => {
+                assert!(first <= last);
+                assert!(segment.condition.holds(first) && segment.condition.holds(last));
+            }
+            none => assert!(COUNTS.iter().all(|count| !none.holds(*count))),
+        }
+        assert!(!segment.condition.name().is_empty());
+        start = span.end + 1;
+    }
+    assert_eq!(start, text.len() + 1);
+
+    let locales: Vec<&str> = laravel::locales().chain(UNNAMED).collect();
+    let locale = locales[usize::from(first) % locales.len()];
+    let forms = laravel::plural_forms(locale);
+    let taken = |count: u64| choice.segment(count, &forms);
+    let holds = |count: u64| {
+        segments
+            .iter()
+            .position(|segment| segment.condition.holds(count))
+    };
+    for count in COUNTS {
+        assert!(taken(count) < segments.len());
+        if let Some(held) = holds(count) {
+            assert_eq!(taken(count), held);
+        }
+    }
+
+    let coverage = choice.coverage(locale);
+    if segments.len() > Choice::MOST_COVERED {
+        let refused = ChoiceFinding::TooManySegments {
+            segments: segments.len(),
+        };
+        assert_eq!(coverage.findings(), [refused]);
+        assert!(coverage.categories().is_empty());
+        return;
+    }
+    let categories = coverage.categories();
+    assert!(!categories.is_empty());
+    assert!(categories.windows(2).all(|pair| pair[0].0 < pair[1].0));
+    let mut strays = 0;
+    for finding in coverage.findings() {
+        assert!(!finding.name().is_empty());
+        match *finding {
+            ChoiceFinding::EmptyCondition { segment } => {
+                let condition = segments[segment].condition;
+                assert!(matches!(condition, Condition::NoCount | Condition::Unread));
+            }
+            ChoiceFinding::PartlyCovered {
+                category,
+                count,
+                segment,
+            } => {
+                assert!(categories.contains(&(category, Extent::Partly)));
+                assert_eq!(taken(count), segment);
+                strays += 1;
+            }
+            ChoiceFinding::NotCovered {
+                category,
+                count,
+                segment,
+            } => {
+                assert!(categories.contains(&(category, Extent::NotAtAll)));
+                assert_eq!(taken(count), segment);
+                strays += 1;
+            }
+            ChoiceFinding::MissingForm { form, count } => {
+                assert_eq!(forms.form(count), form);
+                assert!(form >= segments.len() && holds(count).is_none());
+            }
+            ChoiceFinding::UnusedSegment { segment } => {
+                assert!(segment < segments.len());
+                assert!(COUNTS.iter().all(|count| taken(*count) != segment));
+            }
+            other => panic!("{other:?} of a message that is checked"),
+        }
+    }
+    let covered = |(_, extent): &&(_, Extent)| *extent == Extent::Fully;
+    assert_eq!(
+        categories.iter().filter(covered).count() + strays,
+        categories.len()
+    );
 }

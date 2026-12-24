@@ -147,3 +147,16 @@
 "\\u00"
 "\\'"
 "\\\""
+
+# What the conditions of Laravel's plain messages are written with, for the
+# messageformat_placeholders target.
+"|"
+"{0}"
+"{1}"
+"[2,4]"
+"[5,*]"
+"[*,5]"
+"[0,1]"
+"{1.5}"
+"[1000000,*]"
+"[5,18446744073709551615]"
