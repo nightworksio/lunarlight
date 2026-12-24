@@ -87,6 +87,16 @@
           "required": [
             "iso_639_1"
           ]
+        },
+        {
+          "required": [
+            "address_words"
+          ]
+        },
+        {
+          "required": [
+            "address_marks"
+          ]
         }
       ],
       "type": "object"
