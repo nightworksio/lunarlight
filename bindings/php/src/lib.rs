@@ -37,7 +37,8 @@
 //!   or canonically, and JSON-RPC's envelopes written and read;
 //! - `jsonld`: the JSON-LD a web page holds, found as a browser finds it,
 //!   ISO 8601 durations, and JSON written into a script;
-//! - `named`: the known name a misspelt one most likely meant;
+//! - `named`: the known name a misspelt one most likely meant, and a name
+//!   split into its words and written in a case;
 //! - `shown`: text from elsewhere, written so that a terminal or a log
 //!   shows what it is;
 //! - `schedule`: when a cron expression fires and whether quiet hours
@@ -114,11 +115,11 @@ mod backoff;
 mod bridged;
 #[cfg(any(
     feature = "cbor",
-    feature = "codegen",
     feature = "glob",
     feature = "ident",
     feature = "ip",
     feature = "locale",
+    feature = "named",
     feature = "schedule",
     feature = "secret",
     feature = "statement",
@@ -177,7 +178,6 @@ mod enumeration;
     feature = "backoff",
     feature = "cbor",
     feature = "clock",
-    feature = "codegen",
     feature = "crawl",
     feature = "csv",
     feature = "glob",

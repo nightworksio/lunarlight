@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Lunarlight\Named\Budget;
+use Lunarlight\Named\Casing;
 use Lunarlight\Named\Nearest;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\VectorsTestCase;
@@ -34,8 +35,25 @@ final class NamedVectorsTest extends VectorsTestCase
             'nearest' => ['ok' => [
                 'nearest' => Nearest::to($input->text('name'), $input->texts('known'), self::budget($input)),
             ]],
+            'words' => ['ok' => ['words' => Casing::words($input->text('text'))]],
+            'casing' => ['ok' => self::cased($input->text('text'))],
             default => throw new RuntimeException("no kind of case {$kind}"),
         };
+    }
+
+    /**
+     * The text in every casing, by the casing's name.
+     *
+     * @return array<string, string>
+     */
+    private static function cased(string $text): array
+    {
+        $cased = [];
+        foreach (Casing::cases() as $casing) {
+            $cased[$casing->value] = $casing->of($text);
+        }
+
+        return $cased;
     }
 
     /** The budget a case gives, or the standard one where it leaves it out. */

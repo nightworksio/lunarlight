@@ -110,7 +110,7 @@ clock = ["dep:lunarlight-clock", "dep:jiff"]
 # Names, literals, comments and a client's types, written for each
 # language as the crate writes them; the types from the documents of a
 # JSON Schema, read through the schema crate.
-codegen = ["dep:lunarlight-codegen", "dep:lunarlight-schema"]
+codegen = ["dep:lunarlight-codegen", "dep:lunarlight-schema", "named"]
 # A robots.txt and its sitemaps, read and written as the crate reads and
 # writes them, within its bounds.
 crawl = ["dep:lunarlight-crawl"]
