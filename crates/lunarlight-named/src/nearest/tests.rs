@@ -1,4 +1,5 @@
 use super::{Budget, edits, nearest, within};
+use lunarlight_testkit::every_text;
 
 fn near<'k>(name: &str, known: &[&'k str]) -> Option<&'k str> {
     nearest(name, known.iter().copied(), Budget::STANDARD)
@@ -39,23 +40,9 @@ fn plain(one: &[char], other: &[char]) -> usize {
 }
 
 /// Every text of up to `longest` letters of `a`, `b` and `c`.
-fn texts(longest: u32) -> Vec<Vec<char>> {
-    let mut all = vec![Vec::new()];
-    let mut last = vec![Vec::new()];
-    for _ in 0..longest {
-        last = last
-            .iter()
-            .flat_map(|text: &Vec<char>| {
-                ['a', 'b', 'c'].map(|letter| {
-                    let mut longer = text.clone();
-                    longer.push(letter);
-                    longer
-                })
-            })
-            .collect();
-        all.extend(last.iter().cloned());
-    }
-    all
+fn texts(longest: usize) -> Vec<Vec<char>> {
+    let all = every_text(&["a", "b", "c"], longest);
+    all.iter().map(|text| text.chars().collect()).collect()
 }
 
 #[test]
