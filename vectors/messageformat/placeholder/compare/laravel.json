@@ -12,6 +12,51 @@
       ":name and :Name": [
         ":NAME",
         ":name, :name, :name"
+      ],
+      "Took :nmin": [
+        "Заняло :nм",
+        "Duurde :nmin",
+        "Заняло :mм",
+        "Заняло"
+      ],
+      "Заняло :nм": [
+        "Took :nmin",
+        "Took :n min",
+        "Took :name"
+      ],
+      ":durationms": [
+        ":durationмс"
+      ],
+      ":seconds seconds": [
+        ":secondsс",
+        ":Secondsс",
+        ":SECONDSс",
+        ":SeCONDSс"
+      ],
+      ":n": [
+        ":n",
+        ":nм",
+        ":m",
+        ":nmin",
+        ":nм и :nм",
+        ":n и :xм"
+      ],
+      ":name": [
+        ":n",
+        ":count",
+        ":nм"
+      ],
+      ":count of :n": [
+        ":nм и :nм",
+        ":count из :nм"
+      ],
+      ":nmin of :n": [
+        ":nmм из :nм",
+        ":nм из :nм"
+      ],
+      ":имя": [
+        ":Имя",
+        ":город"
       ]
     }
   },
@@ -31,6 +76,81 @@
         ],
         ":name, :name, :name": [
           ["other_count", "named", "name", 0, 5]
+        ]
+      },
+      "Took :nmin": {
+        "Заняло :nм": [],
+        "Duurde :nmin": [],
+        "Заняло :mм": [
+          ["missing", "named", "nmin", 5, 10],
+          ["unknown", "named", "m", 13, 17]
+        ],
+        "Заняло": [
+          ["missing", "named", "nmin", 5, 10]
+        ]
+      },
+      "Заняло :nм": {
+        "Took :nmin": [],
+        "Took :n min": [],
+        "Took :name": []
+      },
+      ":durationms": {
+        ":durationмс": []
+      },
+      ":seconds seconds": {
+        ":secondsс": [],
+        ":Secondsс": [],
+        ":SECONDSс": [],
+        ":SeCONDSс": [
+          ["missing", "named", "seconds", 0, 8],
+          ["unknown", "named", "seCONDS", 0, 10]
+        ]
+      },
+      ":n": {
+        ":n": [],
+        ":nм": [],
+        ":m": [
+          ["missing", "named", "n", 0, 2],
+          ["unknown", "named", "m", 0, 2]
+        ],
+        ":nmin": [
+          ["missing", "named", "n", 0, 2],
+          ["unknown", "named", "nmin", 0, 5]
+        ],
+        ":nм и :nм": [
+          ["other_count", "named", "n", 0, 4]
+        ],
+        ":n и :xм": [
+          ["unknown", "named", "x", 6, 10]
+        ]
+      },
+      ":name": {
+        ":n": [
+          ["missing", "named", "name", 0, 5],
+          ["unknown", "named", "n", 0, 2]
+        ],
+        ":count": [
+          ["missing", "named", "name", 0, 5],
+          ["unknown", "named", "count", 0, 6]
+        ],
+        ":nм": []
+      },
+      ":count of :n": {
+        ":nм и :nм": [
+          ["missing", "named", "count", 0, 6],
+          ["other_count", "named", "n", 0, 4]
+        ],
+        ":count из :nм": []
+      },
+      ":nmin of :n": {
+        ":nmм из :nм": [],
+        ":nм из :nм": []
+      },
+      ":имя": {
+        ":Имя": [],
+        ":город": [
+          ["missing", "named", "имя", 0, 7],
+          ["unknown", "named", "город", 0, 11]
         ]
       }
     }
