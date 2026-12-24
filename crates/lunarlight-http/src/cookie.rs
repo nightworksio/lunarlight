@@ -111,8 +111,14 @@ impl SetCookie {
 
     /// One `Set-Cookie` field value read as a user agent reads it (RFC
     /// 6265, section 5.2), or nothing where it is no cookie: longer than
-    /// [`MOST_BYTES`], or with no `=` or an empty name before the first
-    /// `;`.
+    /// [`MOST_BYTES`], holding a control character that is no tab, or with
+    /// no `=` or an empty name before the first `;`.
+    ///
+    /// A control character anywhere in it, in an attribute as in the name
+    /// or the value, makes it no cookie, as RFC 6265bis has it (section
+    /// 5.6): a cookie read is often set again, and a line feed held in one
+    /// would end the header it is written to and begin another. So
+    /// [`header`](Self::header) writes one line, whatever was read.
     ///
     /// The name and the value are what stands before and after the first
     /// `=`, space and tabs around them read past, the value as written, its
@@ -136,7 +142,7 @@ impl SetCookie {
     /// it.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
-        if text.len() > MOST_BYTES {
+        if text.len() > MOST_BYTES || text.bytes().any(is_control) {
             return None;
         }
         let mut parts = text.split(';');
@@ -302,6 +308,10 @@ impl SetCookie {
     /// The cookie as a `Set-Cookie` writes it, its value held as a secret:
     /// the name and value, then each attribute it has after `; `, in the
     /// order RFC 6265 lists them.
+    ///
+    /// It is one line and one cookie: neither [`parse`](Self::parse) nor a
+    /// cookie made here holds a control character but a tab, which a field
+    /// value may hold, or a `;` in its name, value, domain or path.
     #[must_use]
     pub fn header(&self) -> SecretText {
         let mut attributes = String::new();
@@ -393,6 +403,12 @@ where
 /// What RFC 6265 reads past around a name, a value and an attribute: space
 /// and tabs.
 const BLANK: [char; 2] = [' ', '\t'];
+
+/// Whether `byte` is a control character no cookie is read or kept with
+/// (RFC 6265bis, section 5.6): any but a tab, which a field value may hold.
+pub(crate) const fn is_control(byte: u8) -> bool {
+    byte.is_ascii_control() && byte != b'\t'
+}
 
 /// Whether `name` is a cookie's name: a token (RFC 6265, section 4.1.1).
 fn is_name(name: &str) -> bool {

@@ -188,13 +188,20 @@ fn same_site_none_needs_secure_and_the_prefixes_hold_what_they_promise() {
 fn a_control_character_or_a_long_cookie_is_refused() {
     let jar = Jar::new(clock());
     let url = "https://a.example/";
-    assert_eq!(refused(&jar, url, "a=1\u{1}"), Some("character"));
-    assert_eq!(refused(&jar, url, "a=1; Path=/\u{7f}"), Some("character"));
-    assert_eq!(
-        refused(&jar, url, "a=1; Domain=a\u{0}.example"),
-        Some("character")
-    );
-    assert_eq!(refused(&jar, url, "a=1\t2"), None);
+    // A cookie read holds none, so the path a URL gives one is all that can.
+    let below = "https://a.example/\u{1}/x";
+    assert_eq!(refused(&jar, below, "a=1"), Some("character"));
+    assert_eq!(refused(&jar, below, "a=1; Path=/"), None);
+    assert_eq!(refused(&jar, "https://a.example/\t/x", "b=1"), None);
+    assert_eq!(refused(&jar, url, "c=1\t2"), None);
+    for text in [
+        "a=1\u{1}",
+        "a=1; Path=/\u{7f}",
+        "a=1; Domain=a\u{0}.example",
+    ] {
+        assert!(jar.store(url, &answered(&[text])).is_empty(), "{text:?}");
+    }
+    assert_eq!(sent(&jar, url).as_deref(), Some("a=1; c=1\t2"));
     let long = SetCookie::new("a", Secret::new("v".repeat(4096))).unwrap();
     assert_eq!(jar.set(url, &long), Err(JarError(JarKind::TooLong)));
     let held = SetCookie::new("a", Secret::new("v".repeat(4095))).unwrap();
