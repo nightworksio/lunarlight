@@ -13,6 +13,12 @@ White_Space, and the numbers of any kind, whose general category is `Nd`,
 `marks.txt` holds every combining mark of Unicode: each character whose
 general category is `Mn`, `Mc` or `Me`.
 
+`graphemes.txt` holds what says where a grapheme cluster ends, as
+UAX #29 reads a text: the Grapheme_Cluster_Break of each character, told
+further apart by its Indic_Conjunct_Break and by whether it is
+Extended_Pictographic. `grapheme-break-test.txt` holds every test Unicode
+publishes of those rules, which the crate's tests run.
+
 `idna.txt` holds what IDNA2008 and UTS #46 ask of each character a label
 may hold: whether RFC 5892 derives it as PVALID, and the properties of
 Unicode's that the rules of RFC 5891, 5892 and 5893 read, for every
@@ -23,14 +29,14 @@ Never edit them. [`regenerate.py`](regenerate.py) writes them all from
 files of Unicode 17.0.0 alone, so any Python runs it:
 
 - the directory `UCD.zip` of <https://www.unicode.org/Public/17.0.0/ucd/>
-  unpacks to, of which it reads the ten files below;
+  unpacks to, of which it reads the thirteen files below;
 - UTS #46's `IdnaMappingTable.txt`, which is no part of that archive:
   <https://www.unicode.org/Public/17.0.0/idna/IdnaMappingTable.txt>.
 
 | File of the database | What is read of it |
 |------|---------------|
 | `extracted/DerivedGeneralCategory.txt` | The general category. |
-| `DerivedCoreProperties.txt` | Alphabetic, Lowercase and Default_Ignorable_Code_Point. |
+| `DerivedCoreProperties.txt` | Alphabetic, Lowercase, Default_Ignorable_Code_Point and Indic_Conjunct_Break. |
 | `PropList.txt` | White_Space, Noncharacter_Code_Point and Join_Control. |
 | `extracted/DerivedBidiClass.txt` | The bidirectional class. |
 | `extracted/DerivedCombiningClass.txt` | The canonical combining class. |
@@ -39,6 +45,14 @@ files of Unicode 17.0.0 alone, so any Python runs it:
 | `UnicodeData.txt` | What a character is taken apart into, from which NFC and NFKC are made as UAX #15 says. |
 | `DerivedNormalizationProps.txt` | Full_Composition_Exclusion, the composites NFC does not make. |
 | `CaseFolding.txt` | The full case folding. |
+| `auxiliary/GraphemeBreakProperty.txt` | Grapheme_Cluster_Break. |
+| `auxiliary/GraphemeBreakTest.txt` | Every test of where a grapheme cluster ends. |
+| `emoji/emoji-data.txt` | Extended_Pictographic. |
+
+A file is named as it lies in the archive: the last three in its
+directories `auxiliary` and `emoji`, as
+<https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakTest.txt>
+is.
 
 Name the two: `python3 -I regenerate.py <directory>
 <IdnaMappingTable.txt>`. It holds the SHA-256 of each file and refuses
@@ -69,6 +83,28 @@ or one alone.
 |------|---------------|
 | `marks` | The version of Unicode the marks were read at. |
 | `mark` | Every combining mark. |
+
+A character is on one line of `graphemes.txt` at most, so one search
+answers for it, and a character on none is of no kind the rules name.
+
+| Line of `graphemes.txt` | What it holds |
+|------|---------------|
+| `graphemes` | The version of Unicode the lines were read at. |
+| `CR`, `LF`, `Control` | The characters of that Grapheme_Cluster_Break. The surrogates are of `Control`. |
+| `Extend` | Grapheme_Cluster_Break `Extend`, where Indic_Conjunct_Break is `Extend`: a conjunct may hold it. |
+| `Linker` | Grapheme_Cluster_Break `Extend`, where Indic_Conjunct_Break is `Linker`: a virama that links two consonants. |
+| `Extend_Alone` | Grapheme_Cluster_Break `Extend`, where there is no Indic_Conjunct_Break: U+200C, which ends a conjunct. |
+| `ZWJ` | U+200D, whose Indic_Conjunct_Break is `Extend`. |
+| `Regional_Indicator`, `Prepend`, `SpacingMark` | The characters of that Grapheme_Cluster_Break. |
+| `L`, `V`, `T` | The jamo of Hangul of that Grapheme_Cluster_Break. |
+| `Syllable` | The syllables of Hangul. One is `LV` where it is the first of each 28 from U+AC00 and `LVT` otherwise, which the code counts and the script holds Unicode's file to. |
+| `Consonant` | The characters whose Indic_Conjunct_Break is `Consonant`. |
+| `Extended_Pictographic` | The characters of that property. |
+
+A line of `grapheme-break-test.txt` after its first, which names the
+version, is one test: the code points of a text in hexadecimal, and a `/`
+where a cluster ends between two. One ends before the first and after
+the last of every text, which no line writes.
 
 | Line of `idna.txt` | What it holds |
 |------|---------------|

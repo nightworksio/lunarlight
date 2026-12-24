@@ -12,6 +12,11 @@ fn every_file_names_the_one_version() {
         ("numeric", include_str!("../data/numeric.txt")),
         ("white-space", include_str!("../data/white-space.txt")),
         ("marks", include_str!("../data/marks.txt")),
+        ("graphemes", include_str!("../data/graphemes.txt")),
+        (
+            "grapheme-break-test",
+            include_str!("../data/grapheme-break-test.txt"),
+        ),
         ("idna", include_str!("../data/idna.txt")),
         ("uts46", include_str!("../data/uts46.txt")),
     ] {
