@@ -26,6 +26,8 @@ is about messages: `mf1` or `mf2`; `style` stands beside `placeholders` and
 | `placeholders` | Messages, in the syntax `style` names. | The placeholders of each message, or why it is refused, under it. |
 | `placeholder_compare` | Translations, under each source, in the syntax `style` names. | What is wrong with the placeholders of each translation, under it. |
 | `placeholder_lenient` | Texts, of no syntax that is said. | The marks of each text, read leniently, under it. |
+| `laravel_forms` | Locales, as Laravel writes them. | The forms Laravel chooses between in each, as a `Plural-Forms` value, under it. |
+| `laravel_index` | Counts, under each locale. | The index of the form Laravel takes for each count, under it. |
 
 A place is the first byte of the message in UTF-8, and the one after the last.
 
@@ -234,3 +236,17 @@ the bridge do not carry it, and their runners pass over this directory.
   the rest as a placeholder says it; or a tag, `[start, end, "tag", kind,
   name]`, whose kind is `open`, `close` or `standalone`. Marks are in the
   order of the text, and none overlaps another.
+
+## Laravel's plain messages
+
+The files in `laravel/` hold what Laravel's translator does with a plain
+message, as `lunarlight_messageformat::laravel` has it. They are the
+crate's alone, as `placeholder/` is.
+
+- A locale is the text Laravel is given, matched whole and with its case
+  against the locales its `MessageSelector::getPluralIndex` names: `pt_BR`
+  has the rule of Portuguese, and `pt-BR`, like every locale Laravel does
+  not name, has one form.
+- The forms are written as the `Plural-Forms` value of the same rule for a
+  whole count that is not below 0, and a count is decimal text, as for
+  `plural_evaluate`.
