@@ -51,8 +51,13 @@ header, as GNU gettext reads and evaluates it.
 - A header is written back as `nplurals=N; plural=EXPR;`, with a space on
   each side of an operator, and only the parentheses C needs. That shows how
   the expression was grouped.
+- What is written is read back as the same, however few spaces the text had
+  that it was read from: the longest value that is read is what the largest
+  expression is written as. A node is written in 20 bytes at most, the
+  digits of the largest number, and there are 256 at most, with 20 bytes
+  around them.
 - An error is its kind and its place, as for a message: `too_long` (over
-  1024 bytes), `too_many` (over 256 nodes: each `n`, number and operator),
+  5140 bytes), `too_many` (over 256 nodes: each `n`, number and operator),
   `too_deep` (over 32 parentheses, `!` and `?` open at once), `too_large`
   (a number past 64 bits), `syntax_error`, `forms_out_of_range` (`nplurals`
   not from 1 to 6), `unknown_field`, `duplicate_field`, `missing_nplurals`
