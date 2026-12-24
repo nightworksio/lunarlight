@@ -83,6 +83,11 @@ localed = "localed"
 leat = "leat"
 # WebAuthn's key form: CBOR Object Signing and Encryption (RFC 9052).
 COSE = "COSE"
+# German's formal `you`, in each case the words of address are tested in:
+# only the capitalised one addresses a reader.
+Sie = "Sie"
+sie = "sie"
+SIE = "SIE"
 # The words of bank statements: ISO 20022's and SWIFT's abbreviation of
 # "other", a Dutch bank's name, the Jordanian dinar's code, Dutch narrative
 # lines, and a café whose last letter a test writes as a byte of its own.
@@ -140,3 +145,14 @@ extend-glob = ["iban.rs", "iban.ts", "tables.json"]
 [type.iban.extend-identifiers]
 BA = "BA"
 FO = "FO"
+
+# The words eleven languages address a reader with, which the dictionary of
+# locale's fuzz targets holds: German's `your` and French's `you` read as
+# misspelled words.
+[type.address]
+extend-glob = ["locale.dict"]
+
+[type.address.extend-words]
+deine = "deine"
+deines = "deines"
+toi = "toi"
