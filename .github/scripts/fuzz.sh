@@ -30,8 +30,9 @@
 #   run takes every target.
 #   --shard takes the targets whose place in the list, from 0, is index
 #   modulo count. --since takes the targets of what changed since a commit:
-#   a source of a target of its prefix (a module they share among them) or
-#   its dictionary, or the source of the crate its prefix names
+#   a source of a target of its prefix (a module they share among them), a
+#   module its source takes in by `#[path]`, whatever its prefix, or its
+#   dictionary, or the source of the crate its prefix names
 #   (lunarlight-<component>), or, where no crate has that name, of each crate
 #   its source names; fuzz/Cargo.toml and fuzz/Cargo.lock reach every
 #   target. A run that takes no target says so and passes.
@@ -74,9 +75,16 @@ crates() {
   fi
 }
 
+# The modules a target takes in from beside it, one to a line: each file
+# its source names in a `#[path]` with no directory.
+modules() {
+  local target="$1"
+  sed -n 's/^#\[path = "\([a-z0-9_]*\.rs\)"\]$/\1/p' "fuzz/fuzz_targets/${target}.rs"
+}
+
 # The targets the paths on stdin reach.
 changed() {
-  local paths target prefix crate
+  local paths target prefix crate module
   paths="$(cat)"
   # What every target is built from: its manifest and its lockfile.
   if grep -qxE 'fuzz/Cargo\.(toml|lock)' <<<"$paths"; then
@@ -89,6 +97,12 @@ changed() {
       echo "$target"
       continue
     fi
+    while IFS= read -r module; do
+      if grep -qxF "fuzz/fuzz_targets/${module}" <<<"$paths"; then
+        echo "$target"
+        continue 2
+      fi
+    done < <(modules "$target")
     while IFS= read -r crate; do
       if grep -q "^crates/${crate}/src/" <<<"$paths"; then
         echo "$target"

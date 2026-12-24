@@ -52,6 +52,14 @@ class Changed(unittest.TestCase):
         self.assertNotIn("json_parse", reached)
         self.assertIn("mail_reply", fuzz("--changed", ["fuzz/mail.dict"]))
 
+    def test_a_module_reaches_each_target_that_takes_it_in_whatever_its_prefix(self):
+        reached = fuzz("--changed", ["fuzz/fuzz_targets/service_response.rs"])
+        self.assertEqual(sorted(reached), ["forge_read", "llm_read", "translate_read"])
+        self.assertEqual(fuzz("--changed", ["fuzz/fuzz_targets/service_response.rs.orig"]), [])
+        self.assertEqual(fuzz("--changed", ["fuzz/fuzz_targets/glob/reference.rs"]), [])
+        both = fuzz("--changed", ["fuzz/fuzz_targets/service_response.rs", "crates/lunarlight-llm/src/lib.rs"])
+        self.assertEqual(both.count("llm_read"), 1)
+
     def test_the_manifest_and_the_lockfile_reach_every_target(self):
         for path in ("fuzz/Cargo.toml", "fuzz/Cargo.lock"):
             with self.subTest(path=path):
