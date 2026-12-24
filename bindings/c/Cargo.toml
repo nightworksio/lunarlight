@@ -79,11 +79,12 @@ zeroize.workspace = true
 base16ct.workspace = true
 base64.workspace = true
 jiff.workspace = true
+lunarlight-encoding.workspace = true
 lunarlight-testkit = { workspace = true, features = ["described", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 
 [package.metadata.cargo-machete]
-ignored = ["base16ct", "base64", "jiff", "lunarlight-testkit", "serde"]
+ignored = ["base16ct", "base64", "jiff", "lunarlight-encoding", "lunarlight-testkit", "serde"]
 
 # The workspace's lints, but for `unsafe`: with `bindings/php`, this is the
 # crate that may hold it (SPEC 2.1, principle 6), and every block says why
