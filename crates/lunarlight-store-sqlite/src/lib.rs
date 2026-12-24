@@ -18,8 +18,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use lunarlight_store::{
-    Answer, Answers, Column, Dialect, Said, Sql, Statement, StoreError, Unreadable, Value, sqlite,
+    Answer, Answers, Column, Dialect, Said, Sql, Statement, StoreError, Unreadable, Value,
 };
+use lunarlight_store_sqlite_dialect as sqlite;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, Row, Transaction, TransactionBehavior, params_from_iter};
 

@@ -3486,6 +3486,7 @@ name = "lunarlight-store-sqlite"
 version = "0.0.0"
 dependencies = [
  "lunarlight-store",
+ "lunarlight-store-sqlite-dialect",
  "lunarlight-testkit",
  "rusqlite",
  "serde_json",
