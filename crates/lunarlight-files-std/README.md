@@ -92,7 +92,9 @@ stays: unpack into a directory of its own, then move it into place.
   there is looked at first and refused where it is a link, a junction
   among them: a link put on the way between the look and the open is not
   seen. The file a read opens is opened as the link itself where one
-  stands at its name, and refused, so the last step has no such moment.
+  stands at its name, and refused, and a file is made new as the link
+  itself too, which finds its name taken, so the last step has no such
+  moment: a link that points at nothing has no file made where it points.
   A mode means nothing there and is not set, whose a directory is is not
   asked, and a file's names are not counted: the access list a file takes
   from its directory says who reads it. A rename replaces the target, and
