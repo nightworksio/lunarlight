@@ -99,6 +99,13 @@
 //!   is off its type's schema is answered `422` with one problem that
 //!   names every place it is off, before the handler has it. A `format`
 //!   the schema names is held as every other keyword is.
+//! - A type's schema names only a `format` the contract knows for a value
+//!   of its type: a string's that a body is held to, a whole number's
+//!   width, or a number's `float` or `double`. [`Contract::with`] refuses
+//!   another as an [`Unknown`] says it, with the one it most likely
+//!   meant, since a format no reader knows holds nothing. A document
+//!   [`Contract::read`] or [`Contract::read_any`] reads keeps each format it
+//!   names.
 //!
 //! With the `problem` feature, on by default as it is in every crate of
 //! Moth, an [`Error`] and a [`Breaking`] each explain themselves as a
@@ -176,6 +183,7 @@ mod client;
 mod contract;
 mod diff;
 mod error;
+mod format;
 mod keyword;
 mod media;
 mod moved;
@@ -195,6 +203,7 @@ pub use client::{Client, Source};
 pub use contract::Contract;
 pub use diff::{Breaking, Change, Diff, Difference, diff};
 pub use error::{Error, Kind};
+pub use format::Unknown;
 /// The languages a client is written in: `lunarlight-codegen`'s, so that a
 /// caller names one as every generator does.
 pub use lunarlight_codegen::Language;

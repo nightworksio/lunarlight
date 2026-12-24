@@ -7,6 +7,7 @@ use super::Skips;
 use super::skipped::{Reason, Skipped};
 use crate::contract::Contract;
 use crate::error::Error;
+use crate::format::Formats;
 use crate::typed::Types;
 
 /// How many types are left out for a schema that does not read, each
@@ -83,7 +84,7 @@ pub(super) fn kept(
             held,
             doubled: Vec::new(),
         };
-        let error = match Contract::new().taking(&types) {
+        let error = match Contract::new().taking(&types, Formats::Any) {
             Ok(contract) => {
                 let names = types.held.into_iter().map(|(name, _)| name).collect();
                 return Ok((contract, names));

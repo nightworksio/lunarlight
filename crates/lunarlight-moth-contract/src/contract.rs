@@ -10,6 +10,7 @@ use lunarlight_schema::{Model, Schema};
 
 use crate::carrier::{Carrier, token};
 use crate::error::{Error, Kind};
+use crate::format::Formats;
 use crate::keyword::identifiers;
 use crate::media::{EVENTS, is_json};
 use crate::operation::{Method, Operation, Refusal, Success, folded, shape};
@@ -112,7 +113,9 @@ impl Contract {
     /// parameters are named alike; [`Kind::Conflict`] where a type it names
     /// has another schema than one of that name in the contract;
     /// [`Kind::Reference`] where a schema names what is not a type of the
-    /// contract; [`Kind::Schema`] where `lunarlight-schema` does not read
+    /// contract; [`Kind::Format`] where one names a format the contract does
+    /// not know for a value of its type, as [`Unknown`](crate::Unknown) says
+    /// it; [`Kind::Schema`] where `lunarlight-schema` does not read
     /// one as types; [`Kind::Shape`] where its body or its answer, or each
     /// item of one that is a list, is not
     /// an object, or one of a few as [`objects`] finds them, each named or
@@ -129,7 +132,14 @@ impl Contract {
     /// where its code is written as another's of the contract is, `NOT_FOUND`
     /// and `not-found`, or named with another status.
     pub fn with(self, operation: Operation) -> Result<Self, Error> {
-        let mut contract = self.taking(&operation.types)?;
+        self.adding(operation, Formats::Known)
+    }
+
+    /// The contract, with `operation` and the types it names, each held to
+    /// the formats the contract knows where `formats` says so: an operation
+    /// the application describes is, and one read from a document is not.
+    pub(crate) fn adding(self, operation: Operation, formats: Formats) -> Result<Self, Error> {
+        let mut contract = self.taking(&operation.types, formats)?;
         contract.hold(operation)?;
         Ok(contract)
     }
@@ -178,8 +188,9 @@ impl Contract {
     }
 
     /// The contract, with each type of `types` that it does not hold, and
-    /// its model read again where one is new.
-    pub(crate) fn taking(mut self, types: &Types) -> Result<Self, Error> {
+    /// its model read again where one is new. A type it takes is held to
+    /// the formats the contract knows where `formats` says so.
+    pub(crate) fn taking(mut self, types: &Types, formats: Formats) -> Result<Self, Error> {
         if let Some(name) = types.doubled.first() {
             return Err(Error::new(Kind::Conflict, name));
         }
@@ -190,6 +201,7 @@ impl Contract {
                 Some(_) => {}
                 None => {
                     taken(name, schema)?;
+                    formats.hold(name, schema).map_err(Error::unknown)?;
                     self.types.push((name.clone(), schema.clone()));
                     new = true;
                 }

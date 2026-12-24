@@ -31,6 +31,8 @@ lunarlight-http.workspace = true
 lunarlight-json.workspace = true
 # The application whose routes are described, which keeps the contract.
 lunarlight-moth.workspace = true
+# The format a misspelt one most likely meant.
+lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # The types read as one schema, its model, two models compared, and a
 # body held to its type at every place.

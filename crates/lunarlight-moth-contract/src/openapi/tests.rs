@@ -1,5 +1,6 @@
 use super::*;
 use crate::testing::{NewNote, notes};
+use crate::typed::Described;
 use crate::{Carrier, Client, Language};
 
 mod forms;
@@ -886,4 +887,81 @@ fn an_answer_of_422_that_names_no_places_is_no_part_of_a_contract() {
     let error = Contract::read(&other).unwrap_err();
     assert_eq!(error.reason(), Kind::Unread);
     assert_eq!(error.at(), "/paths/~1notes/post/responses/422");
+}
+
+/// The contract of one operation whose body names a format of a string and
+/// the width of a whole number.
+fn contacts() -> Contract {
+    let body = Described::new(
+        "Contact",
+        r#"{"type": "object", "properties": {"mail": {"type": "string", "format": "email"}, "age": {"type": "integer", "format": "uint8"}}}"#,
+    );
+    Contract::new()
+        .with(Operation::post("add contact", "/contacts").body_with(&body))
+        .unwrap()
+}
+
+#[test]
+fn a_document_read_keeps_each_format_it_names_whoever_knows_it() {
+    let document = contacts().openapi("Contacts", "1.0.0");
+    assert!(document.contains(r#""format": "email""#), "{document}");
+    assert!(document.contains(r#""format": "uint8""#), "{document}");
+    // A format no one knows, and one of another type.
+    let stranger = document
+        .replacen(r#""format": "email""#, r#""format": "phone""#, 1)
+        .replacen(r#""format": "uint8""#, r#""format": "email""#, 1);
+    let read = Contract::read(&stranger).unwrap();
+    let contact = read.types().find(|(name, _)| *name == "Contact");
+    assert_eq!(
+        contact.map(|(_, schema)| schema),
+        Some(
+            r#"{"type":"object","properties":{"mail":{"type":"string","format":"phone"},"age":{"type":"integer","format":"email"}}}"#
+        )
+    );
+    // Written again it names them still, and reads back as it was.
+    let again = read.openapi("Contacts", "1.0.0");
+    assert!(again.contains(r#""format": "phone""#), "{again}");
+    assert_eq!(Contract::read(&again).unwrap(), read);
+}
+
+#[test]
+fn a_type_written_in_place_in_a_document_keeps_a_format_no_one_knows() {
+    let document = changed(
+        r##""$ref": "#/components/schemas/NewNote""##,
+        r#""type": "object", "properties": {"at": {"type": "string", "format": "phone"}}"#,
+    );
+    let contract = Contract::read(&document).unwrap();
+    let body = contract.types().find(|(name, _)| *name == "WriteNoteBody");
+    assert_eq!(
+        body.map(|(_, schema)| schema),
+        Some(r#"{"type":"object","properties":{"at":{"type":"string","format":"phone"}}}"#)
+    );
+}
+
+#[test]
+fn a_type_declared_beside_a_document_read_is_held_to_the_formats_known() {
+    let stranger = contacts().openapi("Contacts", "1.0.0").replacen(
+        r#""format": "email""#,
+        r#""format": "phone""#,
+        1,
+    );
+    let call = Described::new(
+        "Call",
+        r#"{"type": "object", "properties": {"to": {"type": "string", "format": "phone"}}}"#,
+    );
+    let error = Contract::read(&stranger)
+        .unwrap()
+        .with(Operation::post("call", "/calls").body_with(&call))
+        .unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::Format, "Call"));
+    // The type the document named is held already, and is taken as it was
+    // read where an operation declared names it again by the same schema.
+    let contact = Described::new(
+        "Contact",
+        r#"{"type":"object","properties":{"mail":{"type":"string","format":"phone"},"age":{"type":"integer","format":"uint8"}}}"#,
+    );
+    let kept = Contract::read(&stranger)
+        .unwrap()
+        .with(Operation::post("change contact", "/contacts/changed").body_with(&contact));
+    assert!(kept.is_ok());
 }

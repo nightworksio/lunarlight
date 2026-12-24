@@ -1,5 +1,6 @@
 use super::*;
 use crate::carrier::Carrier;
+use crate::format::Formats;
 use crate::operation::Held;
 use crate::testing::{NewNote, Note, Shape, notes};
 use crate::typed::Typed;
@@ -338,18 +339,24 @@ fn a_type_no_operation_reaches_breaks_none() {
         [change("Page.size", "now_optional", true)]
     );
     let unused = contract([Operation::delete("forget", "/notes/{id}")])
-        .taking(&{
-            let mut types = crate::Types::default();
-            types.add::<Page>();
-            types
-        })
+        .taking(
+            &{
+                let mut types = crate::Types::default();
+                types.add::<Page>();
+                types
+            },
+            Formats::Known,
+        )
         .unwrap();
     let unused_less = contract([Operation::delete("forget", "/notes/{id}")])
-        .taking(&{
-            let mut types = crate::Types::default();
-            types.add::<PageLess>();
-            types
-        })
+        .taking(
+            &{
+                let mut types = crate::Types::default();
+                types.add::<PageLess>();
+                types
+            },
+            Formats::Known,
+        )
         .unwrap();
     assert_eq!(
         changes(&unused, &unused_less),

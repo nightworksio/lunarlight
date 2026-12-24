@@ -40,6 +40,24 @@ fn a_type_whose_schema_does_not_read_is_left_out_with_each_type_that_names_it() 
 }
 
 #[test]
+fn a_type_keeps_a_format_no_one_knows() {
+    let components = r#"{"schemas": {
+        "Call": {"type": "object", "properties": {"to": {"type": "string", "format": "phone"}}}
+    }}"#;
+    let (contract, skipped) = read("get", &of("Call"), components);
+    assert!(skipped.is_empty(), "{skipped:?}");
+    assert_eq!(contract.operations().len(), 1);
+    let held: Vec<(&str, &str)> = contract.types().collect();
+    assert_eq!(
+        held,
+        [(
+            "Call",
+            r#"{"type":"object","properties":{"to":{"type":"string","format":"phone"}}}"#
+        )]
+    );
+}
+
+#[test]
 fn a_type_that_names_no_type_of_the_document_is_left_out() {
     let components = r##"{"schemas": {
         "Away": {"type": "object", "properties": {"a": {"$ref": "https://notes.example/a.json"}}},

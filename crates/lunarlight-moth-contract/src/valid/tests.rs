@@ -345,9 +345,96 @@ fn a_type_with_no_schema_is_the_application_s_fault_each_time() {
     }
     let app = App::new(()).post("/notes", doubled).unwrap();
     assert_eq!(posted(&app, "{}").0, 500);
-    assert!(read::<Doubled>().is_none());
-    assert!(read::<Broken>().is_none());
-    assert!(read::<NewNote>().is_some());
+    // Neither is for a format, so neither names one.
+    let unformed = |untyped: Untyped| untyped.format().cloned();
+    assert_eq!(read::<Doubled>().err().map(unformed), Some(None));
+    assert_eq!(read::<Broken>().err().map(unformed), Some(None));
+    assert!(read::<NewNote>().is_ok());
+}
+
+/// A type whose schema names a format that is a slip of one.
+#[derive(Deserialize)]
+struct Misnamed {}
+
+impl Typed for Misnamed {
+    const NAME: &str = "Misnamed";
+    const SCHEMA: &str =
+        r#"{"type": "object", "properties": {"mail": {"type": "string", "format": "emali"}}}"#;
+}
+
+/// A text of a format no one knows.
+struct Phone;
+
+impl Typed for Phone {
+    const NAME: &str = "Phone";
+    const SCHEMA: &str = r#"{"type": "string", "format": "phone"}"#;
+}
+
+/// A type whose own schema names no format, and that uses one whose schema
+/// names one no one knows.
+#[derive(Deserialize)]
+struct Called {}
+
+impl Typed for Called {
+    const NAME: &str = "Called";
+    const SCHEMA: &str = r##"{"type": "object", "properties": {"at": {"$ref": "#/$defs/Phone"}}}"##;
+
+    fn uses(types: &mut Types) {
+        types.add::<Phone>();
+    }
+}
+
+#[test]
+fn a_type_that_names_a_format_no_one_knows_is_held_to_nothing_and_says_so() {
+    async fn misnamed(Valid(_): Valid<Misnamed>) -> &'static str {
+        "read"
+    }
+    async fn called(Valid(_): Valid<Called>) -> &'static str {
+        "read"
+    }
+    let app = App::new(()).post("/notes", misnamed).unwrap();
+    // A body that would hold, and one that would not, are refused alike:
+    // neither is held to a format that is none.
+    for body in [
+        r#"{"mail": "a@b.example"}"#,
+        r#"{"mail": "no address"}"#,
+        "{}",
+    ] {
+        let (status, text) = posted(&app, body);
+        assert_eq!(status, 500, "{body}");
+        let detail = concat!(
+            r#""detail":"the type `Misnamed` has no schema a body can be held to: "#,
+            "it names the format `emali` at `/properties/mail/format` of `Misnamed`; ",
+            r#"did you mean `email`?","kind":"untyped_body"}"#
+        );
+        assert!(text.ends_with(detail), "{text}");
+    }
+    let app = App::new(()).post("/notes", called).unwrap();
+    assert_eq!(posted(&app, r#"{"at": "anything"}"#).0, 500);
+    let why = |untyped: Untyped| {
+        let format = untyped.format().cloned();
+        (untyped.name(), format.map(|format| format.to_string()))
+    };
+    assert_eq!(
+        read::<Misnamed>().err().map(why),
+        Some((
+            "Misnamed",
+            Some(
+                "`emali` at `/properties/mail/format` of `Misnamed`; did you mean `email`?"
+                    .to_owned()
+            )
+        ))
+    );
+    // The type named is the one a body was to be read as, and the format
+    // is said of the one whose schema names it.
+    let used = read::<Called>().err().map(|untyped| {
+        let format = untyped.format().cloned();
+        (
+            untyped.name(),
+            format.map(|format| (format.of().to_owned(), format.meant())),
+        )
+    });
+    assert_eq!(used, Some(("Called", Some(("Phone".to_owned(), None)))));
 }
 
 #[test]
@@ -447,7 +534,16 @@ fn what_a_body_is_refused_as_says_no_more_than_a_count() {
         cut: false,
     };
     assert_eq!(two.to_string(), "the body is off its type at 2 places");
-    assert_eq!(Untyped { name: "Note" }.name(), "Note");
+    let untyped = Untyped {
+        name: "Note",
+        format: None,
+    };
+    assert_eq!(untyped.name(), "Note");
+    assert_eq!(untyped.format(), None);
+    assert_eq!(
+        untyped.to_string(),
+        "the type `Note` has no schema a body can be held to"
+    );
     assert_eq!(
         format!(
             "{:?}",
@@ -473,7 +569,10 @@ fn each_refusal_says_whose_fault_it_is() {
     assert_eq!(unchecked.kind(), UNCHECKED);
     assert_eq!(unchecked.explanation()[2], "Send a smaller body.");
     assert_eq!(unchecked.refused::<Unchecked>(), Some(&Unchecked));
-    let untyped = untyped("Note");
+    let untyped = untyped(Untyped {
+        name: "Note",
+        format: None,
+    });
     assert_eq!(untyped.status(), StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(untyped.kind(), UNTYPED);
     assert!(untyped.explanation()[0].starts_with("The application cannot check"));
@@ -536,7 +635,11 @@ mod coded {
         let problem = unchecked().explain(FIELDS);
         let held: Vec<(&str, &str)> = problem.members().collect();
         assert_eq!(held, [("errors", "[]"), ("errors_cut", "true")]);
-        assert_eq!(untyped("Note").explain(FIELDS).members().count(), 0);
+        let untyped = untyped(Untyped {
+            name: "Note",
+            format: None,
+        });
+        assert_eq!(untyped.explain(FIELDS).members().count(), 0);
     }
 }
 
@@ -589,8 +692,8 @@ const FORMS: [(&str, &str, &str); 19] = [
 ];
 
 /// A body of members that each may be left out: one under the name of
-/// each format, held to it, one of a format no schema asserts, and a
-/// whole number whose format says its width.
+/// each format, held to it, a whole number whose format says its width,
+/// and one of any type that names a format.
 #[derive(Deserialize)]
 struct Formed(BTreeMap<String, serde_json::Value>);
 
@@ -617,7 +720,6 @@ impl Typed for Formed {
         r#""json-pointer":{"type":"string","format":"json-pointer"},"#,
         r#""relative-json-pointer":{"type":"string","format":"relative-json-pointer"},"#,
         r#""regex":{"type":"string","format":"regex"},"#,
-        r#""phone":{"type":"string","format":"phone"},"#,
         r#""count":{"type":"integer","format":"int32"},"#,
         r#""either":{"format":"date"}"#,
         r#"}}"#,
@@ -660,12 +762,8 @@ fn a_member_with_a_format_that_is_left_out_holds() {
 }
 
 #[test]
-fn a_format_of_another_name_holds_nothing() {
+fn a_width_holds_no_value_and_a_value_that_is_no_text_no_format() {
     let app = App::new(()).post("/notes", formed).unwrap();
-    assert_eq!(
-        posted(&app, &member("phone", "no number at all")),
-        (200, "1".to_owned())
-    );
     // The width of a whole number is a word about it, and a value that is
     // no text is held to no format.
     assert_eq!(
@@ -728,6 +826,6 @@ impl Typed for Short {
 
 #[test]
 fn a_schema_is_read_asserting_its_formats() {
-    assert!(read::<Formed>().is_some_and(|schema| schema.asserts_formats()));
-    assert!(read::<NewNote>().is_some_and(|schema| schema.asserts_formats()));
+    assert!(read::<Formed>().is_ok_and(|schema| schema.asserts_formats()));
+    assert!(read::<NewNote>().is_ok_and(|schema| schema.asserts_formats()));
 }

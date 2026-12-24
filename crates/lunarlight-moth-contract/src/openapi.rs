@@ -45,6 +45,7 @@ use lunarlight_json::{
 use crate::carrier::Carrier;
 use crate::contract::{Contract, DEFS};
 use crate::error::{Error, Kind};
+use crate::format::Formats;
 use crate::media::{EVENTS, FILE, JSON, PROBLEM, STREAMED, is_json};
 use crate::moved::{moved, tree};
 use crate::operation::{Carried, Form, Held, Method, Operation, Query, Success};
@@ -195,7 +196,9 @@ impl Contract {
     /// requires, of scopes, or of several schemes, or a scheme that is not a
     /// key in a header or a bearer token. The credential, the operations and
     /// the types read are then taken as [`Contract::guarded_by`] and
-    /// [`Contract::with`] take them, with their errors.
+    /// [`Contract::with`] take them, with their errors, but for
+    /// [`Kind::Format`]: a document another wrote names the formats it
+    /// will, and each is kept as it is written.
     pub fn read(openapi: &str) -> Result<Self, Error> {
         let document =
             parse_unique(openapi, &Options::new()).map_err(|_| Error::new(Kind::Unread, ""))?;
@@ -214,7 +217,7 @@ impl Contract {
                 types.insert(schema.name(), &tree(schema, &moved).compact());
             }
         }
-        let mut contract = Self::new().taking(&types)?;
+        let mut contract = Self::new().taking(&types, Formats::Any)?;
         let guarded = guarded(root)?;
         if let Some((_, carrier)) = &guarded {
             contract = contract.guarded_by(carrier.clone())?;
@@ -235,7 +238,7 @@ impl Contract {
                             Some(_) => return Err(unread(security)),
                         }
                     }
-                    contract = contract.with(operation)?;
+                    contract = contract.adding(operation, Formats::Any)?;
                 }
             }
         }

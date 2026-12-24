@@ -101,6 +101,13 @@ file of one content type, a picture of `image/png`, is told with
   is off its type's schema is answered `422` with one problem that
   names every place it is off, before the handler has it. A `format`
   the schema names is held as every other keyword is.
+- A type's schema names only a `format` the contract knows for a value
+  of its type: a string's that a body is held to, a whole number's
+  width, or a number's `float` or `double`. `Contract::with` refuses
+  another as an `Unknown` says it, with the one it most likely
+  meant, since a format no reader knows holds nothing. A document
+  `Contract::read` or `Contract::read_any` reads keeps each format it
+  names.
 
 With the `problem` feature, on by default as it is in every crate of
 Moth, an `Error` and a `Breaking` each explain themselves as a

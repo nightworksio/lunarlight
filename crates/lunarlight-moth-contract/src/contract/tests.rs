@@ -636,3 +636,100 @@ fn a_file_s_content_type_is_a_type_and_a_subtype_and_neither_json_nor_events() {
         (Kind::Body, "show picture".to_owned())
     );
 }
+
+/// The contract of one operation whose body is `Formed`, an object of one
+/// member of `schema`.
+fn formed(schema: &str) -> Result<Contract, Error> {
+    let object = format!(r#"{{"type": "object", "properties": {{"it": {schema}}}}}"#);
+    let body = Described::new("Formed", &object);
+    Contract::new().with(Operation::post("form", "/forms").body_with(&body))
+}
+
+/// The schema of a value of the type `kind` that names `format`.
+fn of(kind: &str, format: &str) -> String {
+    format!(r#"{{"type": "{kind}", "format": "{format}"}}"#)
+}
+
+#[test]
+fn a_type_declared_names_every_format_the_contract_knows() {
+    for format in lunarlight_schema::FORMATS {
+        assert!(formed(&of("string", format)).is_ok(), "{format}");
+    }
+    for (format, _) in lunarlight_codegen::WIDTHS {
+        assert!(formed(&of("integer", format)).is_ok(), "{format}");
+    }
+    for format in ["float", "double"] {
+        assert!(formed(&of("number", format)).is_ok(), "{format}");
+    }
+}
+
+#[test]
+fn a_type_declared_that_names_another_format_is_refused_with_where_it_is() {
+    let error = formed(&of("string", "phone")).unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::Format, "Formed"));
+    assert_eq!(
+        error.to_string(),
+        "the format is not one the contract knows: `phone` at `/properties/it/format` of \
+         `Formed`; a string's formats are `lunarlight_schema::FORMATS`, a whole number's \
+         `lunarlight_codegen::WIDTHS`, and a number's `float` and `double`"
+    );
+    let unknown = error.format().unwrap();
+    assert_eq!(
+        (
+            unknown.of(),
+            unknown.pointer(),
+            unknown.name(),
+            unknown.meant()
+        ),
+        ("Formed", "/properties/it/format", "phone", None)
+    );
+
+    let error = formed(&of("string", "emali")).unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::Format, "Formed"));
+    assert_eq!(
+        error.to_string(),
+        "the format is not one the contract knows: `emali` at `/properties/it/format` of \
+         `Formed`; did you mean `email`?"
+    );
+    assert_eq!(
+        error.format().and_then(crate::Unknown::meant),
+        Some("email")
+    );
+
+    // A width said of a string, and a string's format of a number, are
+    // names no one reads there.
+    for (kind, format) in [
+        ("string", "int32"),
+        ("integer", "email"),
+        ("number", "int32"),
+    ] {
+        let error = formed(&of(kind, format)).unwrap_err();
+        assert_eq!(error.reason(), Kind::Format, "{kind} {format}");
+        assert_eq!(error.format().and_then(crate::Unknown::meant), None);
+    }
+}
+
+#[test]
+fn a_format_no_one_knows_is_refused_in_an_answer_and_in_a_type_it_uses() {
+    let phone = Described::new("Phone", &of("string", "phone"));
+    let answer = Described::new(
+        "Answer",
+        r##"{"type": "object", "properties": {"at": {"$ref": "#/$defs/Phone"}}}"##,
+    )
+    .using(&phone);
+    let error = Contract::new()
+        .with(Operation::get("show", "/shown").answers_with(200, &answer))
+        .unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::Format, "Phone"));
+    assert_eq!(error.format().map(crate::Unknown::pointer), Some("/format"));
+}
+
+#[test]
+fn a_schema_that_is_none_is_refused_as_one_before_its_formats_are_read() {
+    let broken = Described::new("Broken", r#"{"type": "string", "format": "phone""#);
+    let error = Contract::new()
+        .with(Operation::post("form", "/forms").body_with(&broken))
+        .unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::Schema, "Broken"));
+    assert!(error.format().is_none());
+}
