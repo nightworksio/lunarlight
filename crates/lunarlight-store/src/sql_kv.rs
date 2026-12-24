@@ -35,6 +35,7 @@ use crate::error::StoreError;
 use crate::kv::{Kv, Pair, Stamped, Versionstamp};
 use crate::migrate::{MigrateError, Migration, migrate};
 use crate::names;
+use crate::page::{Cursor, Page, PageSize};
 use crate::sql::{Answer, Dialect, Sql, Statement, Value};
 
 /// The name of the list the table's layout is migrated by, which is the
@@ -106,6 +107,12 @@ fn parsed(versionstamp: &Versionstamp) -> Option<(&str, i64)> {
 /// something other than this store wrote.
 fn unlike(what: &str) -> StoreError {
     StoreError::refused(format!("a row of lunarlight_kv is not {what}"))
+}
+
+/// The error of a page whose rows are none of them a key's, with more rows
+/// after them: the next page is asked for after a key, and there is none.
+fn keyless() -> StoreError {
+    StoreError::refused("a page of lunarlight_kv holds no key to go on after")
 }
 
 /// The error of a key answered in more than one row, which no table this
@@ -312,6 +319,64 @@ impl<S: Sql> Kv for SqlKv<S> {
             keys.extend(names::read(&name));
         }
         Ok(keys)
+    }
+
+    /// The names alone are read, from the name of the cursor's key on and
+    /// one more than the page holds, so a page costs what it holds however
+    /// many keys lie under the prefix. The order is the names', byte by
+    /// byte, which the table's key keeps.
+    ///
+    /// The row past the page says whether another page comes, and is not
+    /// answered. A name another program wrote otherwise is no key's, as in
+    /// a list, so a page may hold fewer keys than rows; one whose rows are
+    /// none of them a key's, with more rows after them, is refused.
+    async fn page(
+        &self,
+        prefix: &[String],
+        after: Option<Cursor>,
+        size: PageSize,
+    ) -> Result<Page, StoreError> {
+        let under = names::prefix(prefix);
+        let past = format!("{under}{PAST}");
+        // A cursor's key lies under its prefix, so its name lies between
+        // the prefix's name and the end of the range.
+        let from = match &after {
+            Some(cursor) => names::prefix(cursor.under(prefix)?),
+            None => under,
+        };
+        let most = i64::try_from(size.get()).map_or(i64::MAX, |most| most.saturating_add(1));
+        let read = format!(
+            "SELECT name FROM lunarlight_kv WHERE store = {} AND name > {} AND name < {} ORDER BY name LIMIT {}",
+            self.at(1),
+            self.at(2),
+            self.at(3),
+            self.at(4)
+        );
+        let params = vec![
+            self.store.as_str().into(),
+            from.into(),
+            past.into(),
+            most.into(),
+        ];
+        let answers = self
+            .sql
+            .transaction(vec![Statement::query(read, params)])
+            .await?;
+        let rows = Answer::first(answers).rows;
+        let more = rows.len() > size.get();
+        let mut keys = Vec::new();
+        for row in rows.into_iter().take(size.get()) {
+            let Ok([Value::Text(name)]) = <[Value; 1]>::try_from(row) else {
+                return Err(unlike("a name"));
+            };
+            keys.extend(names::read(&name));
+        }
+        if !more {
+            return Ok(Page { keys, next: None });
+        }
+        let last = keys.last().ok_or_else(keyless)?;
+        let next = Some(Cursor::after(prefix, last)?);
+        Ok(Page { keys, next })
     }
 }
 

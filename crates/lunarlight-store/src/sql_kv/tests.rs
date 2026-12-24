@@ -41,3 +41,13 @@ fn a_row_of_another_says_what_it_is_not() {
     assert_eq!(error.failed(), crate::FailedKind::Refused);
     assert_eq!(error.reason(), "a row of lunarlight_kv is not an epoch");
 }
+
+#[test]
+fn a_page_with_no_key_to_go_on_after_says_so() {
+    let error = keyless();
+    assert_eq!(error.failed(), crate::FailedKind::Refused);
+    assert_eq!(
+        error.reason(),
+        "a page of lunarlight_kv holds no key to go on after"
+    );
+}
