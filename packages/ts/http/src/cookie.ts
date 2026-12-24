@@ -97,10 +97,10 @@ export class SetCookie {
     /**
      * One `Set-Cookie` value read as a user agent reads it (RFC 6265, section 5.2); nothing where it
      * is longer than {@link MOST_COOKIE_BYTES}, or has no `=` or an empty name before its first `;`.
-     * An attribute that cannot be read is read past, and the last that can holds, but a `Path` that
-     * does not start with `/` and a `SameSite` that is none of the three are the default, read as
-     * none in the place of the one before; a `Max-Age` is 0 for none or less and at most
-     * {@link MOST_MAX_AGE}.
+     * An attribute that cannot be read is read past, as an empty `Domain` is, and the last that can
+     * holds, but a `Path` that does not start with `/`, a `SameSite` that is none of the three and a
+     * `Domain` of a `.` alone are the default, read as none in the place of the one before; a
+     * `Max-Age` is 0 for none or less and at most {@link MOST_MAX_AGE}.
      */
     static parse(text: string): SetCookie | undefined {
         if (longerThan(text, MOST_COOKIE_BYTES)) {
@@ -147,11 +147,11 @@ export class SetCookie {
      * {@link SetCookie.parse} keeps one; a `CookieError` where it would not read back.
      */
     domain(domain: string): SetCookie {
-        const bare = domain.startsWith('.') ? domain.slice(1) : domain;
-        if (!/^[A-Za-z0-9.-]+$/.test(bare)) {
+        const held = named(domain);
+        if (held === undefined || !/^[A-Za-z0-9.-]+$/.test(held)) {
             throw new CookieError('attribute');
         }
-        return this.#with({ domain: lower(bare) });
+        return this.#with({ domain: held });
     }
 
     /** The cookie, sent below `path`; a `CookieError` where it does not start with `/` or holds a `;` or a control. */
@@ -197,7 +197,7 @@ export class SetCookie {
         return this.#attributes.maxAge;
     }
 
-    /** The domain it is sent to, in lower case and without a `.` before it, where it names one. */
+    /** The domain it is sent to, in lower case, without a `.` before it and never empty, where it names one. */
     domainNamed(): string | undefined {
         return this.#attributes.domain;
     }
@@ -278,9 +278,7 @@ function attributeOf(attribute: string, value: string, read: Attributes): Partia
         case 'max-age':
             return { maxAge: seconds(value) ?? read.maxAge };
         case 'domain':
-            return value === ''
-                ? {}
-                : { domain: lower(value.startsWith('.') ? value.slice(1) : value) };
+            return value === '' ? {} : { domain: named(value) };
         case 'path':
             return { path: value.startsWith('/') ? value : undefined };
         case 'secure':
@@ -292,6 +290,16 @@ function attributeOf(attribute: string, value: string, read: Attributes): Partia
         default:
             return {};
     }
+}
+
+/**
+ * The domain a `Domain` of `value` names, as a cookie holds one: without the `.` before it and in
+ * lower case, or nothing where that leaves it empty, which is the host that set the cookie. The
+ * reader and the writer both hold a domain through here, so neither holds an empty one.
+ */
+function named(value: string): string | undefined {
+    const bare = lower(value.startsWith('.') ? value.slice(1) : value);
+    return bare === '' ? undefined : bare;
 }
 
 /** A `Max-Age` as a user agent reads it: digits after an optional `-`; 0 for none or less, capped. */
