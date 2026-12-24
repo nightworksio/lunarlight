@@ -52,7 +52,9 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
 5. **The compiler wires the application.** An application's `Context`
    holds its ports, built by each host; handlers take its parts by
    extractors. There is no container, no lookup by type at run time, and
-   no procedural macro: builders, and declarative macros as `port!` is.
+   no procedural macro an application needs: builders, and declarative
+   macros as `port!` is. The derives of `moth-derive` are optional, and
+   each writes an `impl` that is written by hand against public API.
 
 6. **The kit's bar, and conformance for vectors.** Moth is held to every
    rule of SPEC 4. In place of the vectors, one suite runs the same
@@ -83,14 +85,15 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
   executor per core.
 - **A container that resolves services by type.** A missing service would
   be found while the application runs instead of when it builds.
-- **Attribute and derive macros.** Familiar, but each is a procedural macro
-  crate that slows every build and hides code from an editor.
+- **Attribute macros, and derives an application needs.** Familiar, but
+  each is a procedural macro crate that slows every build and hides code
+  from an editor. So the two derives are one crate nothing names.
 
 ## Consequences
 
 - Moth stands on components of the kit made for it: the `http` crate
   conversion (P9.94), the JSON Schema contract (P9.74), the code emitters
   (P9.93), the inbound rate limit (P9.96) and the store's lease (P9.97).
-- SPEC 2.2's diagram has Moth's three lines, and `lunarlight-arch`'s table
+- SPEC 2.2's diagram has Moth's four lines, and `lunarlight-arch`'s table
   its rows, its outside-crate lists and its hosts' targets.
 - CI runs the conformance suite against five hosts.
