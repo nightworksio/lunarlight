@@ -15,6 +15,9 @@
 //!   [`FrontMatter::set`] changes one. YAML is read and set by
 //!   `lunarlight-yaml`, and what it refuses, such as a tag, a merge key or
 //!   a key written twice, is refused as [`Kind::Yaml`].
+//! - [`links`] finds every link and image of a document, where it is
+//!   written and where it leads, and every link reference definition, for
+//!   a tool that holds a translation to the links of its source.
 //! - [`chat`] writes Markdown in the markup a chat target reads, as the
 //!   caller's [`chat::Profile`] describes it, and cuts it into messages
 //!   that each fit the target. A profile may cut a piece no message holds
@@ -95,6 +98,8 @@ mod limits;
 #[cfg(any(feature = "parse", feature = "html"))]
 mod line;
 #[cfg(feature = "parse")]
+mod links;
+#[cfg(feature = "parse")]
 mod options;
 #[cfg(feature = "parse")]
 mod parse;
@@ -108,6 +113,8 @@ pub use escape::{escaped, unescaped};
 #[cfg(feature = "parse")]
 pub use front::{Field, FrontMatter, Language, Style};
 pub use limits::Limits;
+#[cfg(feature = "parse")]
+pub use links::{Definition, Link, LinkKind, Linked, links};
 /// The tree a document is read into: `markdown-rs`'s syntax tree.
 #[cfg(feature = "parse")]
 pub use markdown::mdast;

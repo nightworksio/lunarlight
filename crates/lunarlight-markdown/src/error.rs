@@ -22,6 +22,8 @@ pub enum Kind {
     /// Beside such an element, a JSX tag whose attribute value holds a
     /// bracket, a backtick or a brace is refused too: whether the two cross
     /// cannot be told then without the parse that would stop the process.
+    /// So is an element across any `](` of an image that holds more than
+    /// one, since which of them ends its description is not told either.
     Crossing,
     /// A list item starts where a fenced code block or an HTML block of an
     /// item before it is still open, and the two items are of different

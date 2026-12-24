@@ -88,6 +88,8 @@ fn an_element_across_a_link_s_bracket_is_refused() {
         ("[a<X>](b)</X>\n", 2),
         ("[<X>a](</X>)\n", 1),
         ("![<X>a](b)</X>\n", 2),
+        ("![`]`<X>a](</X>)\n", 5),
+        ("![a <X>[b](c)</X>](d)\n", 4),
         ("<X>![a</X>](b)\n", 0),
         ("[<X>a][b]</X>\n\n[b]: c\n", 1),
         ("[<X>a]</X>\n\n[<x>a]: c\n", 1),
@@ -291,13 +293,26 @@ fn a_node_with_no_place_is_passed_over_and_what_it_holds_is_still_found() {
 }
 
 #[test]
-fn a_description_ends_at_the_bracket_that_closes_the_first() {
-    assert_eq!(description("![a](b)"), 1);
-    assert_eq!(description("![a [b] c](d)"), 7);
-    assert_eq!(description("![a \\] b](c)"), 6);
-    assert_eq!(description("![a \\\\](c)"), 4);
-    assert_eq!(description("![a [b"), 4);
-    assert_eq!(description("!"), 0);
+fn an_image_s_description_ends_at_each_bracket_its_destination_may_follow() {
+    let options = Options::new();
+    // A bracket in a code span is none of the description's, and the one
+    // `](` is where it ends.
+    let hidden = "![`]`a](b)\n";
+    let root = to_mdast(hidden, &options.parser()).expect("it is read");
+    assert_eq!(links(hidden, &root), [0..10, 0..7]);
+    // With a link in the description, either `](` may end it.
+    let twice = "![a [b](c)](d)\n";
+    let root = to_mdast(twice, &options.parser()).expect("it is read");
+    assert_eq!(links(twice, &root), [0..14, 0..7, 0..11]);
+}
+
+#[test]
+fn an_address_is_no_bracket_and_a_footnote_s_reference_is_one_from_its_bracket() {
+    let text = "<https://a.b> www.c.de [^f]\n\n[^f]: g\n";
+    let root = to_mdast(text, &Options::new().gfm().parser()).expect("it is read");
+    assert_eq!(links(text, &root), [23..27, 23..27]);
+    // A reference the text does not open with a bracket is passed over.
+    assert_eq!(links("x", &root), Vec::<Range<usize>>::new());
 }
 
 #[test]
