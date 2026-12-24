@@ -1,12 +1,13 @@
 """Names every hand pin with a newer release. Dependabot moves none of them:
 the tools .github/tools.json pins for install-tool.sh, the tools a workflow downloads by a
 `<NAME>_VERSION` of its own, the images a workflow pins by digest, and the
-data a crate is built from: IANA's registries, the Unicode CLDR and the
-Unicode Character Database, each named on the first lines of the file made
-from it. A release counts once it
+data a crate is built from: IANA's registries, the Unicode CLDR, the
+Unicode Character Database and a file of another project's repository, each
+named on the first lines of the file made from it. A release counts once it
 is a week old, the cooldown dependabot.yml gives every ecosystem. A
 registry has no releases, only the date of its last change, which counts at
-once. It exits 1 while any pin is behind."""
+once, and so does the day a file of a repository was last changed. It exits
+1 while any pin is behind."""
 import json
 import pathlib
 import re
@@ -25,7 +26,8 @@ DIGESTED = re.compile(r"([\w./-]+(?::[\w.-]+)?)@(sha256:[0-9a-f]{64})")
 COOLDOWN_SECONDS = 7 * 24 * 60 * 60
 CLDR = "unicode-org/cldr-json"
 # What a data file's first lines are: each registry it was made from, by the
-# name IANA gives it, and that registry's date, a registry to a line; the
+# name IANA gives it, and that registry's date, a registry to a line, or a
+# file of SOURCES by its name here and the day it was last changed; the
 # release of CLDR; or what the file holds and the version of Unicode it was
 # read at, `idna unicode 16.0.0`.
 REGISTERED = re.compile(r"([a-z0-9]+(?:-[a-z0-9]+)*) (\d{4}-\d{2}-\d{2})")
@@ -55,6 +57,22 @@ REGISTRIES = {
     "iana-ipv4-special-registry": Registry(IANA.format("iana-ipv4-special-registry") + ".xml", UPDATED),
     "iana-ipv6-special-registry": Registry(IANA.format("iana-ipv6-special-registry") + ".xml", UPDATED),
     "special-use-domain-names": Registry(IANA.format("special-use-domain-names") + ".xml", UPDATED),
+}
+
+
+class Source(NamedTuple):
+    """A file of a repository on GitHub that a table is written from by hand:
+    the repository, and the file's path on its default branch."""
+    repository: str
+    path: str
+
+
+# A file has no release of its own: a release of its project that leaves it
+# alone changes nothing a table holds, so it is dated by the last commit that
+# changed it.
+SOURCES = {
+    "laravel-message-selector": Source("laravel/framework",
+                                       "src/Illuminate/Translation/MessageSelector.php"),
 }
 
 
@@ -107,8 +125,9 @@ def images(texts: list[str]) -> set[tuple[str, str]]:
 
 
 class Data(NamedTuple):
-    """A data file, what it was made from (a registry of REGISTRIES, `cldr`
-    or `unicode`), and the date or the release its first lines name."""
+    """A data file, what it was made from (a registry of REGISTRIES, a file
+    of SOURCES, `cldr` or `unicode`), and the date or the release its first
+    lines name."""
     path: str
     source: str
     version: str
@@ -119,8 +138,9 @@ def data(root: pathlib.Path) -> list[Data]:
     lines say it was made from: a line for each registry, or one for CLDR or
     for Unicode.
     A file is read whether or not anything here knows its name. One whose
-    first line names neither, or that names a registry REGISTRIES does not
-    hold, is refused rather than passed over: its age could not be told. The
+    first line names neither, or that names what neither REGISTRIES nor
+    SOURCES holds, is refused rather than passed over: its age could not be
+    told. The
     scripts that write the files, and the words beside them, hold no data."""
     return [item
             for path in sorted(root.glob("crates/*/data/*.txt")) if path.name != "LICENSE.txt"
@@ -145,7 +165,7 @@ def made_from(path: pathlib.Path, name: str) -> list[Data]:
         raise ValueError(f"{name} begins with neither a registry and its date, `cldr` nor `unicode`,"
                          " so pins.py cannot tell its age")
     for registry, _ in named:
-        if registry not in REGISTRIES:
+        if registry not in REGISTRIES and registry not in SOURCES:
             raise ValueError(f"{name} is of {registry}, whose date pins.py does not know where to read")
     return [Data(name, registry, date) for registry, date in named]
 
@@ -156,6 +176,23 @@ def dated(name: str, text: str) -> str:
     match = REGISTRIES[name].dated.search(text)
     if not match:
         raise ValueError(f"{name} does not say its date where pins.py reads it")
+    return match.group(1)
+
+
+def changed(source: Source) -> list[str]:
+    """What asks GitHub for the last commit of the default branch that
+    changed the file, and takes the day it was committed."""
+    query = urllib.parse.urlencode({"path": source.path, "per_page": 1})
+    return ["gh", "api", f"repos/{source.repository}/commits?{query}",
+            "--jq", ".[0].commit.committer.date[:10]"]
+
+
+def day(name: str, text: str) -> str:
+    """The day the file `name` of SOURCES was last changed, from `text`, what
+    GitHub answered."""
+    match = re.fullmatch(r"(\d{4}-\d{2}-\d{2})\s*", text)
+    if not match:
+        raise ValueError(f"GitHub does not say when {name} was last changed")
     return match.group(1)
 
 
@@ -234,7 +271,9 @@ def behind() -> list[str]:
     held = data(ROOT)
     dates = {name: dated(name, run("curl", "-sSfL", "--proto", "=https", "--tlsv1.2", "--retry", "3",
                                    REGISTRIES[name].url))
-             for name in sorted({item.source for item in held} - {"cldr", "unicode"})}
+             for name in sorted({item.source for item in held} & set(REGISTRIES))}
+    dates |= {name: day(name, run(*changed(SOURCES[name])))
+              for name in sorted({item.source for item in held} & set(SOURCES))}
     unicode = None
     if any(item.source == "unicode" for item in held):
         unicode = latest_unicode(run("curl", "-sSfL", "--proto", "=https", "--tlsv1.2", "--retry", "3", UCD))
