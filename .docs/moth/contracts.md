@@ -127,7 +127,7 @@ let app = App::new(()).post("/notes", write)?;
   says whether there are more.
 - A `format` is held too: a string that is no `email`, `uuid`,
   `date-time` or other format `lunarlight-schema` asserts is a place of
-  the reason `format`. A format of another name holds nothing.
+  the reason `format`.
 - A place never says what the value was, only where and by which keyword.
 
 The refusal passes through the pipeline as any other. Name a code for
@@ -138,6 +138,36 @@ pointer is made of the body's own keys.
 Describe the route with `.checked()` and the OpenAPI document writes the
 `422`. Each client reads the places with `invalid()`, on its error, or
 on its answer in Rust.
+
+## Name a format the contract knows
+
+A format no reader knows holds nothing, so a body would pass by a word
+that is misspelt. A schema you declare names only the formats the
+contract knows for a value of its type:
+
+- a string's are the 19 of `lunarlight_schema::FORMATS`, which a body
+  is held to;
+- a whole number's are the widths of `lunarlight_codegen::WIDTHS`,
+  `int32` or `uint8`, which say how a client holds it;
+- a number's are `float` and `double`.
+
+`describe` refuses another as the application is built, with an error
+of the kind `format`. Its `format()` says the type, the JSON Pointer of
+the keyword in its schema, the name, and the one it most likely meant:
+
+```text
+the format is not one the contract knows: `emali` at `/properties/mail/format` of `Contact`; did you mean `email`?
+```
+
+A width said of a string, or `email` of a number, is refused alike. A
+schema that names no type takes the formats of every type.
+
+A `Valid<T>` on a route you do not describe has no contract to refuse
+it. It answers `500` of the kind `untyped_body` at each body, and says
+the same of the format. So describe each route that checks its body.
+
+A document `Contract::read` reads keeps each format it names, since
+another wrote it. Only what you declare is held.
 
 ## Derive a type's schema
 
