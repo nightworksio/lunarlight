@@ -126,7 +126,11 @@ impl SetCookie {
     /// read as no `Path` (section 5.2.4), and a `SameSite` that is none of
     /// the three is the default, read as no `SameSite` (RFC 6265bis,
     /// section 5.6.7), each in the place of one written before it. A
-    /// `Domain` is kept without a `.` before it and in lower case.
+    /// `Domain` is kept without a `.` before it and in lower case. One
+    /// that is a `.` alone names the empty domain, which is the host that
+    /// set the cookie and no other (section 5.3), so it is read as no
+    /// `Domain`, in the place of one written before it too: a cookie never
+    /// names an empty domain.
     /// A `Max-Age` of none or less takes the cookie away, and is read as 0,
     /// and one past [`MOST_MAX_AGE`] is read as that, as a user agent caps
     /// it.
@@ -158,10 +162,7 @@ impl SetCookie {
             match attribute.trim_matches(BLANK).to_ascii_lowercase().as_str() {
                 "expires" => cookie.expires = http_date(value).or(cookie.expires),
                 "max-age" => cookie.max_age = seconds(value).or(cookie.max_age),
-                "domain" if !value.is_empty() => {
-                    let domain = value.strip_prefix('.').unwrap_or(value);
-                    cookie.domain = Some(domain.to_ascii_lowercase());
-                }
+                "domain" if !value.is_empty() => cookie.domain = named(value),
                 "path" => cookie.path = value.starts_with('/').then(|| value.to_owned()),
                 "secure" => cookie.secure = true,
                 "httponly" => cookie.http_only = true,
@@ -196,15 +197,13 @@ impl SetCookie {
     /// before it is taken off, or holds anything but ASCII letters, digits,
     /// `-` and `.`.
     pub fn domain(mut self, domain: &str) -> Result<Self, CookieError> {
-        let domain = domain.strip_prefix('.').unwrap_or(domain);
-        let held = !domain.is_empty()
-            && domain
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.'));
-        if !held {
+        let held = domain
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.'));
+        let Some(domain) = named(domain).filter(|_| held) else {
             return Err(CookieError(CookieKind::Attribute));
-        }
-        self.domain = Some(domain.to_ascii_lowercase());
+        };
+        self.domain = Some(domain);
         Ok(self)
     }
 
@@ -270,7 +269,7 @@ impl SetCookie {
     }
 
     /// The domain it is sent to, where its `Domain` names one: in lower
-    /// case, without a `.` before it.
+    /// case, without a `.` before it, and never empty.
     #[must_use]
     pub fn domain_named(&self) -> Option<&str> {
         self.domain.as_deref()
@@ -405,6 +404,15 @@ fn is_name(name: &str) -> bool {
 /// and `\`.
 const fn is_octet(byte: u8) -> bool {
     byte.is_ascii_graphic() && !matches!(byte, b'"' | b',' | b';' | b'\\')
+}
+
+/// The domain a `Domain` of `value` names, as a cookie holds one (RFC 6265,
+/// section 5.2.3): without the `.` before it and in lower case, or nothing
+/// where that leaves it empty. The reader and the writer both hold a
+/// domain through here, so neither holds an empty one.
+fn named(value: &str) -> Option<String> {
+    let domain = value.strip_prefix('.').unwrap_or(value);
+    (!domain.is_empty()).then(|| domain.to_ascii_lowercase())
 }
 
 /// A `Max-Age` as a user agent reads it (RFC 6265, section 5.2.2, and

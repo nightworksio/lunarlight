@@ -85,6 +85,30 @@ fn an_attribute_that_cannot_be_read_is_read_past_and_the_last_that_can_holds() {
 }
 
 #[test]
+fn a_domain_of_a_dot_alone_is_no_domain_in_the_place_of_the_one_before() {
+    // The empty domain is the host that set the cookie (RFC 6265, section
+    // 5.3), so a cookie never names one.
+    assert_eq!(read("a=b; Domain=.").domain_named(), None);
+    assert_eq!(read("a=b; Domain=a.example; Domain=.").domain_named(), None);
+    let blanks = read("a=b; Domain=.Shop.Example; Domain=. \t ;");
+    assert_eq!(blanks.domain_named(), None);
+    // An empty one is read past, and the one before it holds.
+    let empty = read("a=b; Domain=a.example; Domain=");
+    assert_eq!(empty.domain_named(), Some("a.example"));
+    let later = read("a=b; Domain=.; Domain=A.example");
+    assert_eq!(later.domain_named(), Some("a.example"));
+    // One `.` is taken off, and no more.
+    assert_eq!(
+        read("a=b; Domain=..Example").domain_named(),
+        Some(".example")
+    );
+    assert_eq!(read("a=b; Domain=..").domain_named(), Some("."));
+    // Whatever is read is written back as it is held.
+    let written = read("a=b; Domain=x; Domain=.").header();
+    assert_eq!(written.expose().as_str(), "a=b");
+}
+
+#[test]
 fn a_text_without_a_name_or_past_the_bound_is_no_cookie() {
     for refused in ["", "a", "=b", "  =b", "; a=b", "a; b=c"] {
         assert_eq!(SetCookie::parse(refused), None, "{refused:?}");
