@@ -14,7 +14,7 @@ import type { Clock } from '@nightworksio/lunarlight-clock';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { agreed, originOf } from './base.ts';
-import { MOST_COOKIE_BYTES, MOST_MAX_AGE, type SetCookie } from './cookie.ts';
+import { MOST_COOKIE_BYTES, MOST_MAX_AGE, type SetCookie, controlled } from './cookie.ts';
 import { numeric } from './host.ts';
 import { split } from './reference.ts';
 import { type HttpResponse, cookiesSetBy } from './response.ts';
@@ -46,15 +46,13 @@ const SAYS: Readonly<Record<JarKind, string>> = {
     prefix: 'a `__Secure-` cookie is secure, and a `__Host-` one secure, with no domain and the path `/`',
 };
 
-/** Anything but a tab, printable ASCII and what is past ASCII: a control character. */
-const CONTROL = /[^\t -~\u0080-\uffff]/;
-
 /**
- * Refuses a cookie whose `name`, `value` or each of the `rest` it was set with holds a control
- * character, or whose name and value are longer than {@link MOST_COOKIE_BYTES}.
+ * Refuses a cookie whose `path` holds a control character, or whose `name` and `value` are longer
+ * than {@link MOST_COOKIE_BYTES}. A cookie holds no control character as it is read or made, so
+ * only the path the URL gives one without a `Path` can.
  */
-function checkedText(name: string, value: string, rest: readonly string[]): void {
-    if ([name, value, ...rest].some((text) => text.search(CONTROL) !== -1)) {
+function checkedText(name: string, value: string, path: string): void {
+    if (controlled(path)) {
         throw new JarError('character');
     }
     if (utf8(name).length + utf8(value).length > MOST_COOKIE_BYTES) {
@@ -220,7 +218,7 @@ export class Jar {
         const value = cookie.value().expose();
         const path = cookie.pathNamed() ?? defaultPath(place.path);
         const named = cookie.domainNamed();
-        checkedText(name, value, named === undefined ? [path] : [path, named]);
+        checkedText(name, value, path);
         const { key, domain, hostOnly } = this.#heldUnder(place, named);
         const byHost = this.#scope === 'host';
         const secure = cookie.isSecure();

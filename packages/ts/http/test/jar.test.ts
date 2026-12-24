@@ -113,9 +113,16 @@ test('secure, same-site and the prefixes hold what they promise', () => {
 
 test('a control character, a long cookie or a URL that is no http one is refused', () => {
     const jar = new Jar(clock());
-    expect(refused(jar, 'https://a.example/', 'a=1\u0001')).toBe('character');
-    expect(refused(jar, 'https://a.example/', 'a=1; Domain=a\u007f.example')).toBe('character');
-    expect(refused(jar, 'https://a.example/', 'a=1\t2é')).toBeUndefined();
+    // A cookie read holds none, so the path a URL gives one is all that can.
+    expect(refused(jar, 'https://a.example/\u0001/x', 'a=1')).toBe('character');
+    expect(refused(jar, 'https://a.example/\u007f/x', 'a=1')).toBe('character');
+    expect(refused(jar, 'https://a.example/\u0001/x', 'a=1; Path=/')).toBeUndefined();
+    expect(refused(jar, 'https://a.example/\t/é/x', 'b=1')).toBeUndefined();
+    expect(refused(jar, 'https://a.example/', 'c=1\t2é')).toBeUndefined();
+    for (const text of ['a=1\u0001', 'a=1; Path=/\u007f', 'a=1; Domain=a\u0000.example']) {
+        expect(SetCookie.parse(text)).toBeUndefined();
+    }
+    expect(sent(jar, 'https://a.example/')).toBe('a=1; c=1\t2é');
     const long = SetCookie.new('a', Secret.of('v'.repeat(4096)));
     expect(() => {
         jar.set('https://a.example/', long);
@@ -235,11 +242,10 @@ test('a refusal says why in a sentence of its own', () => {
     );
 });
 
-test('a control character is refused in a path and in a domain alike', () => {
+test('a control character in the path a URL gives a cookie is refused in host scope too', () => {
     const jar = new Jar(clock()).scope('host');
     expect(refused(jar, 'https://a.example/\u0001/x', 'a=1')).toBe('character');
-    expect(refused(jar, 'https://a.example/', 'a=1; Domain=a.exa\u0001mple')).toBe('character');
-    expect(refused(jar, 'https://a.example/', 'a=1; Path=/\u0001')).toBe('character');
+    expect(refused(jar, 'https://a.example/\u0001/x', 'a=1; Domain=a.example')).toBe('character');
     expect(refused(jar, 'https://a.example/', 'a=1; Domain=a.example')).toBeUndefined();
 });
 
