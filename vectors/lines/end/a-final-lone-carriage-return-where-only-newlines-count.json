@@ -1,0 +1,11 @@
+{
+  "component": "lines",
+  "case": "end/a-final-lone-carriage-return-where-only-newlines-count",
+  "input": {
+    "text": "a\r",
+    "ends": "newline"
+  },
+  "expect": {
+    "ok": null
+  }
+}

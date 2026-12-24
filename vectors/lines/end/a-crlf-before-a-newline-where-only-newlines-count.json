@@ -1,0 +1,11 @@
+{
+  "component": "lines",
+  "case": "end/a-crlf-before-a-newline-where-only-newlines-count",
+  "input": {
+    "text": "a\r\nb\n",
+    "ends": "newline"
+  },
+  "expect": {
+    "ok": "crlf"
+  }
+}

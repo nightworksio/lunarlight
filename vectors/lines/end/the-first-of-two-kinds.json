@@ -1,0 +1,11 @@
+{
+  "component": "lines",
+  "case": "end/the-first-of-two-kinds",
+  "input": {
+    "text": "a\nb\r\n",
+    "ends": "all"
+  },
+  "expect": {
+    "ok": "lf"
+  }
+}
