@@ -25,6 +25,12 @@ DOCTEST = """//! What it does.
 pub fn answer() {}
 """
 
+# The project `moth new field-notes` writes, as the tokio host's tests
+# build it, and the program that writes it: where each block of the
+# tutorial is taken from.
+PROJECT = "crates/lunarlight-moth-tokio/tests/starter/field-notes/"
+PROGRAM = "crates/lunarlight-moth-cli/examples/moth.rs"
+
 
 class Repository:
     """A repository of a few files, in a directory of its own."""
@@ -332,6 +338,19 @@ class Types(unittest.TestCase):
 class TheRepository(unittest.TestCase):
     def test_every_link_resolves_and_every_example_is_run_code(self):
         self.assertEqual(docs.findings(), [])
+
+    def test_every_block_of_the_tutorial_is_taken_from_the_project_new_writes(self):
+        # A block of shell, TOML or SQL needs no marker on a page, so one
+        # typed into the tutorial would be held to nothing: each is held
+        # to a marker here, into the project the tokio host's tests build
+        # or the program that writes it, and docs.findings holds it to a
+        # run of that file's lines.
+        page = docs.ROOT / ".docs/moth/tutorial.md"
+        taken = [marker for _, _, _, marker in docs.blocks(page.read_text())]
+        self.assertGreater(len(taken), 0)
+        for marker in taken:
+            self.assertIsNotNone(marker)
+            self.assertTrue(marker == PROGRAM or marker.startswith(PROJECT), marker)
 
 
 if __name__ == "__main__":
