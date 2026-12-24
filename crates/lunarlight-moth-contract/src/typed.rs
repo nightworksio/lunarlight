@@ -9,13 +9,16 @@ use crate::moved::{moved, tree};
 /// A type a route reads from a request's body or answers with, as the
 /// contract names it and each client writes it.
 ///
-/// Moth has no procedural macro, so a type's schema is written beside it,
-/// by hand: JSON Schema 2020-12 in the part `lunarlight-schema` reads into
-/// types, an object's `properties` and `required`, a closed set of values,
-/// a union told apart by a tag. A schema names another type of the
+/// A type's schema is written beside it, by hand: JSON Schema 2020-12 in
+/// the part `lunarlight-schema` reads into types, an object's
+/// `properties` and `required`, a closed set of values, a union told
+/// apart by a tag. A schema names another type of the
 /// contract as `{"$ref": "#/$defs/Owner"}`, and [`Typed::uses`] adds that
 /// type, so that the compiler checks the contract holds every type a
 /// schema names.
+///
+/// The `Typed` derive of `lunarlight-moth-derive`, a crate this one does
+/// not name, writes the `impl` of a struct of plain fields from them.
 ///
 /// ```
 /// use lunarlight_moth_contract::{Typed, Types};
