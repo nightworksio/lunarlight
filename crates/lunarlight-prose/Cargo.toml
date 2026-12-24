@@ -1,0 +1,27 @@
+[package]
+name = "lunarlight-prose"
+description = "Whether a text is prose or a token: a URL, an email address, a path, an identifier, class names, a number, a date or printf pattern, a media type, a regular expression or a symbol"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The words of a name, by which a camel or Pascal case identifier is told
+# from one word.
+lunarlight-named.workspace = true
+# A URL read as a browser reads one, so that what is called a URL is one.
+lunarlight-url.workspace = true
+
+[dev-dependencies]
+# Every vector answered, and every wrong answer named at once, and the tables
+# the twins read, written.
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true
