@@ -278,6 +278,17 @@ class DataFiles(unittest.TestCase):
             ("crates/lunarlight-unicode/data/uts46.txt", "unicode"),
         ])
 
+    def test_every_table_of_unicode_s_is_one_crate_s_at_one_version(self):
+        """Two crates that each held a table of Unicode's came to be of two
+        versions. Every file made from Unicode is the unicode crate's, and
+        names the version its one script writes them all at."""
+        found = [item for item in pins.data(pins.ROOT) if item.source == "unicode"]
+        self.assertEqual({item.path.rsplit("/", 1)[0] for item in found}, {"crates/lunarlight-unicode/data"})
+        script = (pins.ROOT / "crates/lunarlight-unicode/data/regenerate.py").read_text()
+        versions = re.findall(r'(?m)^UNICODE = "([^"]+)"$', script)
+        self.assertEqual(len(versions), 1)
+        self.assertEqual({item.version for item in found}, set(versions))
+
     def test_the_script_beside_each_file_writes_the_registry_it_names(self):
         for item in pins.data(pins.ROOT):
             if item.source in pins.REGISTRIES:
