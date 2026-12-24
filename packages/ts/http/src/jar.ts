@@ -219,10 +219,9 @@ export class Jar {
         const name = cookie.name();
         const value = cookie.value().expose();
         const path = cookie.pathNamed() ?? defaultPath(place.path);
-        const written = cookie.domainNamed();
-        checkedText(name, value, written === undefined ? [path] : [path, written]);
-        const named = written === '' ? undefined : written;
-        const { key, domain, hostOnly } = this.#heldUnder(place, written);
+        const named = cookie.domainNamed();
+        checkedText(name, value, named === undefined ? [path] : [path, named]);
+        const { key, domain, hostOnly } = this.#heldUnder(place, named);
         const byHost = this.#scope === 'host';
         const secure = cookie.isSecure();
         if (secure && !place.secure) {
@@ -301,13 +300,13 @@ export class Jar {
     }
 
     /**
-     * What a cookie set from `place` with the domain `written`, where it names one that is not empty,
-     * is held under: what its limit is counted by, its domain, and whether it goes to that domain
-     * alone. A `JarError` of the kind `public_suffix` or `domain` where the domain is not one the
-     * host may set a cookie for.
+     * What a cookie set from `place` with the domain `named`, where it names one, is held under:
+     * what its limit is counted by, its domain, and whether it goes to that domain alone. A
+     * `JarError` of the kind `public_suffix` or `domain` where the domain is not one the host may
+     * set a cookie for.
      */
-    #heldUnder(place: Place, written: string | undefined): HeldUnder {
-        const widened = this.#widened(place.host, written === '' ? undefined : written);
+    #heldUnder(place: Place, named: string | undefined): HeldUnder {
+        const widened = this.#widened(place.host, named);
         // In origin scope a cookie is held to the origin that set it.
         const byHost = this.#scope === 'host';
         const wide = byHost ? widened : undefined;
