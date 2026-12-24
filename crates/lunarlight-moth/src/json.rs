@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use http::header::CONTENT_TYPE;
 use lunarlight_http::{MediaType, media};
-use lunarlight_json::{Options, parse_unique, strict};
+use lunarlight_json::strict::{self, Mark, Unread};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -28,7 +28,8 @@ use crate::refusal::Refusal;
 /// application first, so a body said to be anything else is never read as
 /// JSON, and a request that changes something cannot be forged that way.
 ///
-/// The document is then read twice, both times whole. First as
+/// The document is then read twice, both times whole, by
+/// `lunarlight_json::strict::unique`. First as
 /// `lunarlight-json` reads a stranger's text, within the application's
 /// [`Limits::most_json`](crate::Limits::most_json): a body longer than its
 /// bytes or deeper than its depth, one that is no JSON, or one with an
@@ -99,14 +100,15 @@ impl<C, T: DeserializeOwned> Extract<C> for Json<T> {
             });
         }
         let text = std::str::from_utf8(incoming.body()).map_err(|_| Refusal::Text)?;
-        let options = Options::new().limits(incoming.limits().most_json());
-        parse_unique(text, &options).map_err(|fault| Refusal::Json { fault })?;
-        let document = text.strip_prefix('\u{feff}').unwrap_or(text);
-        strict::from_str(document)
+        strict::unique(text, incoming.limits().most_json(), Mark::Passed)
             .map(Self)
-            .map_err(|unfit| Refusal::Unfit {
-                line: unfit.line(),
-                column: unfit.column(),
+            .map_err(|unread| match unread {
+                Unread::Json(fault) => Refusal::Json { fault },
+                // Where serde stopped, which is what else leaves it unread.
+                unfit => Refusal::Unfit {
+                    line: unfit.line(),
+                    column: unfit.column().unwrap_or_default(),
+                },
             })
     }
 }

@@ -108,6 +108,45 @@ fn json_that_is_not_the_type_is_refused_by_where_it_differs() {
 }
 
 #[test]
+fn a_byte_order_mark_is_among_the_bytes_read_and_no_part_of_the_type() {
+    let marked = "\u{feff}{\"text\":\"a\",\"count\":1}";
+    let within = |most: usize| {
+        let limits = Limits::new().json(lunarlight_json::Limits::new().bytes(most));
+        let asked = incoming(&["application/json"], marked.as_bytes(), limits);
+        Json::<Note>::extract(&asked, &Arc::new(()))
+    };
+    assert_eq!(within(marked.len()).map(|Json(note)| note.count), Ok(1));
+    let one_fewer = marked.len().saturating_sub(1);
+    assert_eq!(fault(&within(one_fewer)), Some("too_large"));
+    // Where the type's reader stops is counted from after the mark.
+    let wrong = "{\"text\":1,\"count\":1}";
+    let unmarked = read("application/json", wrong.as_bytes());
+    assert!(matches!(unmarked, Err(Refusal::Unfit { line: 1, .. })));
+    let marked = format!("\u{feff}{wrong}");
+    assert_eq!(read("application/json", marked.as_bytes()), unmarked);
+}
+
+#[test]
+fn what_the_type_s_reader_refuses_of_json_within_the_limits_is_unfit() {
+    #[derive(Debug, Deserialize)]
+    struct Kept {
+        #[serde(rename = "kept")]
+        _kept: serde_json::Value,
+    }
+    // An object, and `arrays` arrays in it, each in the one before it.
+    let nested = |arrays: usize| {
+        let body = format!("{{\"kept\":{}{}}}", "[".repeat(arrays), "]".repeat(arrays));
+        let asked = incoming(&["application/json"], body.as_bytes(), Limits::new());
+        Json::<Kept>::extract(&asked, &Arc::new(())).map(|_| ())
+    };
+    assert_eq!(nested(126), Ok(()));
+    // The 128th array or object is within the limits, and serde's reader
+    // refuses it.
+    assert!(matches!(nested(127), Err(Refusal::Unfit { line: 1, .. })));
+    assert!(matches!(nested(128), Err(Refusal::Json { fault }) if fault.kind() == "too_deep"));
+}
+
+#[test]
 fn a_json_answer_is_written_as_json_with_its_status() {
     let note = Note {
         text: "hi".to_owned(),
