@@ -111,6 +111,15 @@ test('secure, same-site and the prefixes hold what they promise', () => {
     expect(refused(origin, 'http://a.example/', 's=2')).toBeUndefined();
 });
 
+test('a Set-Cookie that is no cookie is not kept', () => {
+    const jar = new Jar(clock()).scope('host');
+    const answer = answered('a=1; Domain=..example', 'b=2; Domain=. a.example', 'c=3');
+    expect(jar.store('https://a.example/', answer)).toEqual([]);
+    expect(jar.len()).toBe(1);
+    expect(sent(jar, 'https://b.a.example/')).toBeUndefined();
+    expect(sent(jar, 'https://a.example/')).toBe('c=3');
+});
+
 test('a control character, a long cookie or a URL that is no http one is refused', () => {
     const jar = new Jar(clock());
     // A cookie read holds none, so the path a URL gives one is all that can.

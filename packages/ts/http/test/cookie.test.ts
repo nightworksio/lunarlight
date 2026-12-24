@@ -110,10 +110,72 @@ test('a domain of a dot alone is no domain, in the place of the one before', () 
     // An empty one is read past, and the one before it holds.
     expect(domain('a=b; Domain=a.example; Domain=')).toBe('a.example');
     expect(domain('a=b; Domain=.; Domain=A.example')).toBe('a.example');
-    // One `.` is taken off, and no more.
-    expect(domain('a=b; Domain=..Example')).toBe('.example');
-    expect(domain('a=b; Domain=..')).toBe('.');
     expect(SetCookie.parse('a=b; Domain=x; Domain=.')?.header().expose()).toBe('a=b');
+});
+
+test('a domain no host is within makes the text no cookie, where it is the one that holds', () => {
+    // One `.` is taken off and no more, and what is left reads back as another domain where it
+    // starts with a `.` or a blank.
+    const refused = [
+        'a=b; Domain=..Example',
+        'a=b; Domain=..',
+        'a=b; Domain=...',
+        'a=b; Domain=. x',
+        'a=b; Domain=.\tx',
+        'a=b; Domain=b.example; Domain=..a',
+        'a=b; Domain=..a; Domain=',
+        'a=b; Domain=..a; Path=/; Secure',
+    ];
+    expect(refused.map((text) => SetCookie.parse(text))).toEqual(refused.map(() => undefined));
+    // The last is the one that holds, so one before it is not judged.
+    const domain = (text: string): string | null | undefined => {
+        const read = SetCookie.parse(text);
+        return read === undefined ? undefined : (read.domainNamed() ?? null);
+    };
+    expect(domain('a=b; Domain=..a; Domain=b.example')).toBe('b.example');
+    expect(domain('a=b; Domain=..a; Domain=.')).toBeNull();
+    expect(domain('a=b; Domain=. x; Domain=.x')).toBe('x');
+    // A `.` or a blank past the first character is kept.
+    expect(domain('a=b; Domain=a..b')).toBe('a..b');
+    expect(domain('a=b; Domain=a b.')).toBe('a b.');
+    const cookie = SetCookie.new('a', Secret.of('b'));
+    expect(cookie.domain('a..b').domainNamed()).toBe('a..b');
+    for (const written of ['..', '..example', '...']) {
+        expect(() => cookie.domain(written)).toThrow(new CookieError('attribute'));
+    }
+});
+
+test('what is read is read the same from what it writes', () => {
+    const texts = [
+        'a=b',
+        ' a b = "1, 2" ; Domain=.A_b.Example ; Path=/x y ; Secure ; HttpOnly ; SameSite=none',
+        'a==; Expires=Wed, 09 Jun 2021 10:18:14 GMT; Max-Age=-1; Path=x',
+        'a=b; Max-Age=99999999999; Domain=.; Path=/; SameSite=Lax; Other',
+        'a=\t1\t2\t; Domain=a..b.; Path=/é\tx',
+        'a=b; Domain=xn--caf-dma.example; Max-Age=0',
+        'a=b; Domain=É.example',
+    ];
+    const held = (read: SetCookie | undefined): unknown => [
+        read?.name(),
+        read?.value().expose(),
+        read?.expiresAt(),
+        read?.maxAgeSeconds(),
+        read?.domainNamed(),
+        read?.pathNamed(),
+        read?.isSecure(),
+        read?.isHttpOnly(),
+        read?.sameSiteNamed(),
+    ];
+    for (const text of texts) {
+        const read = SetCookie.parse(text);
+        expect(read).toBeDefined();
+        expect(held(SetCookie.parse(read?.header().expose() ?? ''))).toEqual(held(read));
+    }
+    expect(
+        SetCookie.parse(texts[1] ?? '')
+            ?.header()
+            .expose(),
+    ).toBe('a b="1, 2"; Domain=a_b.example; Path=/x y; Secure; HttpOnly; SameSite=None');
 });
 
 test('a text with a control character is no cookie, wherever it stands', () => {
