@@ -27,7 +27,9 @@
 //! reads the cursor a case hands it as a `PollCursor`, and writes the one
 //! the poll left with `PollCursor::written` and the conditional headers of
 //! its first request with `conditional_headers`, behind the same two
-//! features.
+//! features. A runner of a crate that reads a service's answers reads the
+//! answer a case writes as an `Answered`, behind them too, and is handed
+//! the response it is.
 //!
 //! ```
 //! use lunarlight_testkit::vectors::answer_every;
@@ -41,6 +43,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::path::Path;
 
+#[cfg(all(feature = "http", feature = "vectors"))]
+mod answered;
 #[cfg(feature = "described")]
 pub mod described;
 #[cfg(all(feature = "http", feature = "vectors"))]
@@ -50,6 +54,8 @@ mod refused;
 #[cfg(feature = "vectors")]
 mod runner;
 
+#[cfg(all(feature = "http", feature = "vectors"))]
+pub use answered::Answered;
 #[cfg(all(feature = "http", feature = "vectors"))]
 pub use poll::{PollCursor, conditional_headers};
 #[cfg(all(feature = "http", feature = "vectors"))]
