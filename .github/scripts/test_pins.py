@@ -278,6 +278,7 @@ class DataFiles(unittest.TestCase):
             ("crates/lunarlight-locale/data/likely.txt", "cldr"),
             ("crates/lunarlight-locale/data/names.txt", "cldr"),
             ("crates/lunarlight-locale/data/subtags.txt", "language-subtag-registry"),
+            ("crates/lunarlight-messageformat/data/laravel.txt", "laravel-message-selector"),
             ("crates/lunarlight-messageformat/data/locales.txt", "cldr"),
         ])
 
