@@ -3246,6 +3246,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-prose"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-named",
+ "lunarlight-testkit",
+ "lunarlight-url",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-rand"
 version = "0.0.0"
 dependencies = [
