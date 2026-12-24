@@ -161,10 +161,11 @@ lunarlight_port::port! {
         /// answers so. The listing is done where `next` is `None`, and not
         /// before.
         ///
-        /// A cursor is asked of the store that answered it. A store that
-        /// reads all its keys at once answers each page from all of them,
-        /// as [`Page::cut`] does, and one that can read from a key on
-        /// reads the page alone.
+        /// A cursor is one a page of this store answered, read back from
+        /// its text or not, and no other: another store's stands at a
+        /// place in another order. A store that reads all its keys at once
+        /// answers each page from all of them, as [`Page::cut`] does, and
+        /// one that can read from a key on reads the page alone.
         ///
         /// # Errors
         ///
