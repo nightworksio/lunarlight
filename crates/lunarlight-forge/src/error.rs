@@ -4,7 +4,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_crypto::CryptoError;
-use lunarlight_http::{Credential, HttpError, ServiceAnswer, TooLong, UnansweredKind};
+use lunarlight_http::{Credential, ServiceAnswer, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 /// What went wrong.
@@ -246,16 +246,6 @@ impl Error {
         }
     }
 
-    /// The client's `error`: nothing answered.
-    #[must_use]
-    pub fn unanswered(error: HttpError) -> Self {
-        let kind = Kind::Unanswered(error.unanswered());
-        Self {
-            answered: ServiceAnswer::unanswered(error),
-            ..Self::new(kind)
-        }
-    }
-
     /// The signer's refusal of an app's key: [`Kind::Unsigned`].
     pub(crate) fn unsigned(error: CryptoError) -> Self {
         Self {
@@ -275,13 +265,6 @@ impl Error {
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         self.kind.name()
-    }
-
-    /// The status the forge answered with, where it answered one that is
-    /// part of the reason.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.answered.status()
     }
 
     /// The origin a listing's next page led to, where that is the reason.
@@ -312,36 +295,6 @@ impl Error {
         }
     }
 
-    /// How long the forge asked to be left alone, by its `Retry-After` or
-    /// the reset of its rate limit, where its rate limit was reached and it
-    /// said.
-    #[must_use]
-    pub const fn retry_after(&self) -> Option<Duration> {
-        self.answered.retry_after()
-    }
-
-    /// The most bytes of an answer that were read, where it was longer:
-    /// the limit that held as the client read it, which may be less than
-    /// the request asked for where an egress policy reads less.
-    #[must_use]
-    pub fn most(&self) -> Option<usize> {
-        self.answered.most()
-    }
-
-    /// What the forge said of a refusal, with anything that reads as a
-    /// credential withheld: a reason a person can act on, such as that a
-    /// pull request for the branch is open already.
-    #[must_use]
-    pub fn said(&self) -> Option<&Quoted> {
-        self.answered.said()
-    }
-
-    /// The client's account of why nothing answered, where nothing did.
-    #[must_use]
-    pub fn unanswered_by(&self) -> Option<&HttpError> {
-        self.answered.unanswered_by()
-    }
-
     /// The signer's account of why an app's JWT was not signed, where it
     /// refused the key.
     #[must_use]
@@ -350,42 +303,17 @@ impl Error {
     }
 }
 
-/// An answer longer than is read: [`Kind::TooLong`], named by the limit
-/// that held.
-impl From<TooLong> for Error {
-    fn from(long: TooLong) -> Self {
-        Self {
-            answered: long.into(),
-            ..Self::new(Kind::TooLong)
-        }
-    }
-}
-
-/// Nothing answered: the client's error, as [`Error::unanswered`] keeps
-/// it, so that [`run`](crate::run) hands it on as a flow's own.
-impl From<HttpError> for Error {
-    fn from(error: HttpError) -> Self {
-        Self::unanswered(error)
-    }
-}
-
 /// The reason, then the most bytes that were read, the status, the origin,
 /// the wait and what the forge said, where there are any. A file's path is
 /// not shown: it may hold anything its writer put there.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(error) = self.answered.unanswered_by() {
-            return write!(f, "{}: {error}", self.kind);
-        }
         if let Some(error) = &self.crypto {
             return write!(f, "{}: {error}", self.kind);
         }
-        fmt::Display::fmt(&self.kind, f)?;
-        if let Some(long) = self.answered.too_long() {
-            write!(f, "{}", long.clause())?;
-        }
-        if let Some(status) = self.answered.status() {
-            write!(f, " ({status})")?;
+        self.answered.fmt_after(&self.kind, f)?;
+        if self.answered.unanswered_by().is_some() {
+            return Ok(());
         }
         if let Some(origin) = &self.origin {
             write!(f, " at {origin}")?;
@@ -400,11 +328,31 @@ impl fmt::Display for Error {
     }
 }
 
+lunarlight_http::answers!(Error.answered:
+    status,
+    /// By its `Retry-After` or the reset of its rate limit, where the
+    /// forge's rate limit was reached and it said.
+    retry_after,
+    most,
+    /// A reason a person can act on, such as that a pull request for the
+    /// branch is open already.
+    said,
+    unanswered_by,
+);
+
+// A flow hands a client's error on as its own, and an answer longer than
+// is read is named by the limit that held.
+lunarlight_http::answers!(Error.answered where
+    unanswered => Kind::Unanswered,
+    too_long => Kind::TooLong,
+);
+
 impl std::error::Error for Error {}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lunarlight_http::{HttpError, TooLong};
     use lunarlight_secret::SecretText;
 
     #[test]
