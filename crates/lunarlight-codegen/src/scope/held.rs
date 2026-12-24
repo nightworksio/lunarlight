@@ -1,6 +1,6 @@
 //! The characters beyond ASCII that a name cannot leave out.
 
-use lunarlight_unicode::is_mark;
+use lunarlight_unicode::{is_alphabetic, is_mark, is_numeric};
 
 /// The first character of `text` that a name of ASCII would lose the
 /// meaning of: beyond ASCII, a letter of any script, a number, or a
@@ -14,13 +14,13 @@ use lunarlight_unicode::is_mark;
 /// U+0301 would pass as `cafe`, and so is a digit of another script.
 ///
 /// A letter is what Unicode calls Alphabetic, a number its general
-/// categories Nd, Nl and No, and a mark Mn, Mc and Me. The first two are
-/// the standard library's, of the Unicode it was built with, and the marks
-/// are `lunarlight-unicode`'s, of the version its `UNICODE` names.
+/// categories Nd, Nl and No, and a mark Mn, Mc and Me. Each is
+/// `lunarlight-unicode`'s, of the version its `UNICODE` names, so a text
+/// is refused alike whatever toolchain builds this, and in every language.
 pub(super) fn held(text: &str) -> Option<char> {
     text.chars().find(|character| {
         !character.is_ascii()
-            && (character.is_alphabetic() || character.is_numeric() || is_mark(*character))
+            && (is_alphabetic(*character) || is_numeric(*character) || is_mark(*character))
     })
 }
 
@@ -76,7 +76,7 @@ mod tests {
             '\u{300}',
             '\u{e01ef}',
         ] {
-            assert!(!mark.is_alphabetic() && !mark.is_numeric(), "{mark:?}");
+            assert!(!is_alphabetic(mark) && !is_numeric(mark), "{mark:?}");
             assert_eq!(held(&format!("a{mark}")), Some(mark), "{mark:?}");
         }
         for other in ['\u{20cf}', '\u{20f1}', '\u{2ff}', '\u{e01f0}'] {

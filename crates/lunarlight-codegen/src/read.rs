@@ -252,7 +252,7 @@ fn php(written: &str) -> Option<String> {
 /// Whether PHP reads a `$` before `next` in double quotes as the start of
 /// something it works out: a variable, or `${…}`.
 fn interpolates(next: char) -> bool {
-    next == '{' || next == '_' || next.is_alphabetic() || !next.is_ascii()
+    next == '{' || next == '_' || next.is_ascii_alphabetic() || !next.is_ascii()
 }
 
 /// How long the escape at the start of `rest` is, whose second character

@@ -385,10 +385,8 @@ others are in [L1 values](l1.md).
   holds a letter of any script, a number or a combining mark beyond
   ASCII, and names the first of them as `held`: `café` is not `caf`, and
   `e` with U+0301 is not `cafe`. Punctuation, a symbol or a space beyond
-  ASCII ends a word as `.` does. The marks are `unicode`'s table. The
-  letters and numbers are the standard library's, and the TypeScript
-  package asks its engine for those. Every character Unicode 6 has is
-  answered alike.
+  ASCII ends a word as `.` does. The letters, the numbers and the marks
+  are `unicode`'s tables in every language.
 - A scope's name is ASCII letters, digits and `_`: Rust reads names in NFC,
   Python in NFKC, ECMAScript and PHP as written, and which characters each
   takes changes with its version of Unicode, so no name beyond ASCII is

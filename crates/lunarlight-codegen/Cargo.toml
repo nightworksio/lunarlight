@@ -23,8 +23,8 @@ lunarlight-schema.workspace = true
 # The one list of the characters that show as nothing, which a literal and a
 # comment write as escapes.
 lunarlight-shown.workspace = true
-# Whether a character is a combining mark, which the standard library does
-# not say.
+# Whether a character is a letter, a number or a combining mark, at one
+# version of Unicode in every toolchain.
 lunarlight-unicode.workspace = true
 
 [dev-dependencies]
