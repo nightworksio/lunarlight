@@ -763,23 +763,23 @@ binding, package, vector and tool lives.
 ## 4. Quality bar
 
 - `just ci`: fmt, clippy (pedantic), nextest with the arch tests in it, the
-  doctests, line coverage, the suite on the MSRV toolchain,
-  the wasm32 builds (each core crate's `js` feature, and the `lunarlight`
-  crate by its layers and by default, among them), deny and
-  cargo audit, typos, lychee, markdownlint, the line cap, gitleaks, the
-  sign-offs, actionlint + zizmor + shellcheck over the workflows and
-  scripts, the scripts' own tests, and vectors in every implementation
-  `vectors/run.sh` finds: the crate, the bridge, the C ABI, the TS package
-  and the module. CI runs the same, the vectors of the extension, the
-  Python packages and the Go module in a job of each, the mutants, and each
-  of Moth's hosts built for the target it runs on (2.4), as
-  `just moth-hosts` does.
-- The gate is the kit's reusable workflows, which any project calls
-  pinned by commit; `kit.yml` holds each to `examples/ci` and to twins
-  that each break one tier at the step that checks it. The release
-  train, `kit-train.yml`, is one of them, held to the same Rust project
-  in dry runs. The tools' pins, each a version and a SHA-256, are in
-  `.github/tools.json`.
+  doctests, line coverage, the suite on the MSRV toolchain, the wasm32 builds
+  (each core crate's `js` feature, and the `lunarlight` crate by its layers and
+  by default, among them), deny and cargo audit, typos, lychee, markdownlint,
+  the line cap, gitleaks, the sign-offs, actionlint + zizmor + shellcheck over
+  the workflows and scripts, the scripts' own tests, and vectors in every
+  implementation `vectors/run.sh` finds: the crate, the bridge, the C ABI, the
+  TS package and the module. CI runs the same, the vectors of the extension, the
+  Python packages and the Go module in a job of each, the mutants, and each of
+  Moth's hosts built for the target it runs on (2.4), as `just moth-hosts` does.
+- `lunarlight-files-std`'s tests and clippy run on Windows too, in `ci`'s
+  `windows` job, where a change reaches the crate or one it builds from: its
+  walk of a directory off Unix is held there to what Windows itself answers.
+- The gate is the kit's reusable workflows, which any project calls pinned by
+  commit; `kit.yml` holds each to `examples/ci` and to twins that each break one
+  tier at the step that checks it. The release train, `kit-train.yml`, is one of
+  them, held to the same Rust project in dry runs. The tools' pins, each a
+  version and a SHA-256, are in `.github/tools.json`.
 - A batch is pushed to `main`, and the gate runs on each push: `ci`,
   `php`, `python`, `security`, and `kit` where the push changes its paths,
   each job held against the last commit of `main` where it passed, so what
