@@ -154,3 +154,8 @@ stack of them.
       The owner's choices, open: whether `list` and `keys` become the
       paged call; one order for every store, or each store's own; and
       whether DynamoDB and Deno KV read a page alone.
+- [ ] **P9.166 `unicode`: Unicode's tables in one crate.** (agent:
+      `lunarlight-architect`, M) The combining marks, what IDNA reads of
+      a character and UTS #46's mapping, each at one version, written by
+      one script, with `idna` and `codegen` reading through it and the
+      TypeScript packages holding copies the script writes.
