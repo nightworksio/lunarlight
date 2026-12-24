@@ -99,6 +99,18 @@ def likely(text: str) -> Any:
     return {"maximize": most, "minimize": least}
 
 
+def marks(language: Tag, text: str) -> dict[str, Any]:
+    """The words of address in ``text``, each of which is where its bytes
+    say: the text there is the word, in any case unless it is exact."""
+    found = language.address_marks(text)
+    words = language.addressing()
+    exact = {word["word"] for kind in ("formal", "informal") for word in words.get(kind, []) if word["exact"]}
+    for mark in found.get("marks", []):
+        written = text.encode()[mark["start"] : mark["end"]].decode()
+        assert written == mark["word"] or (mark["word"] not in exact and written.lower() == mark["word"]), mark
+    return found
+
+
 def each(given: Any, answer: Callable[[str], Any]) -> dict[str, Any]:
     """What ``answer`` gives for each of the texts, under the text."""
     held = texts(given)
@@ -116,7 +128,8 @@ def answer(given: dict[str, Any]) -> Any:
     available = texts(given.get("available"))
     assert available is not None
     spelling = given.get("spelling") or ""
-    ((asked, held),) = [(key, value) for key, value in given.items() if key not in ("available", "spelling", "base64")]
+    sides = ("available", "spelling", "base64", "language")
+    ((asked, held),) = [(key, value) for key, value in given.items() if key not in sides]
     if given.get("base64") is True:
 
         def raw(text: str) -> bytes:
@@ -166,6 +179,8 @@ def answer(given: dict[str, Any]) -> Any:
         "named": named,
         "direction": lambda text: str(Tag.parse(text).direction),
         "iso_639_1": is_iso_639_1,
+        "address_words": lambda text: Tag.parse(text).addressing(),
+        "address_marks": lambda text: marks(Tag.parse(given["language"]), text),
     }
     if asked not in asks:
         raise AssertionError(f"{asked} is nothing to ask")

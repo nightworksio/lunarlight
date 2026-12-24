@@ -10,6 +10,9 @@ with the part of the tag it is refused for where it names one. A choice
 among the available tags, :func:`lookup`, :func:`filter` and
 :meth:`AcceptLanguage.lookup`, answers with the very objects it was
 handed.
+
+:meth:`Tag.addressing` is the words a language addresses its reader with,
+formally and informally, and :meth:`Tag.address_marks` those a text has.
 """
 
 from __future__ import annotations
@@ -205,6 +208,35 @@ class Tag:
     def direction(self) -> Direction:
         """Which way the language is written."""
         return Direction(self._native.direction())
+
+    def addressing(self) -> dict[str, Any]:
+        """What is known of how the language addresses its reader.
+
+        ``addressing`` is ``words``, ``one_way`` or ``unknown``, and with
+        ``words`` the lists ``formal`` and ``informal`` hold its words,
+        each with its ``word``, and whether it is ``exact``, ``ambiguous``
+        and ``ambiguous_at_start``. ``unknown`` says no list is held, and
+        nothing of the language: Swedish is unknown, and English, which
+        says ``you`` to everyone, is ``one_way``.
+        """
+        known: dict[str, Any] = json.loads(self._native.addressing())
+        return known
+
+    def address_marks(self, text: str) -> dict[str, Any]:
+        """The words of ``text`` that address its reader.
+
+        ``addressing`` is as :meth:`addressing` answers it, and with
+        ``words`` the list ``marks`` holds each word found, in the order of
+        the text: its ``address``, ``formal`` or ``informal``, the ``word``
+        as the engine holds it, whether it is ``ambiguous`` here, and its
+        ``start`` and ``end``.
+
+        Those count bytes of the text's UTF-8, as in every language, and
+        not characters: the word is ``text.encode()[start:end].decode()``.
+        The text is read as it is, so compose it (NFC) first.
+        """
+        found: dict[str, Any] = json.loads(self._native.address_marks(text))
+        return found
 
     def spelled(self, spelling: Spelling | str) -> str:
         """The tag as the system ``spelling`` spells it.
