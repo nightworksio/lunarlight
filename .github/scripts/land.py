@@ -8,7 +8,8 @@ commit is written anew. This refuses to push where
 
 - the pull request is not open, or its base is not main;
 - a check main requires is missing from its head or has not succeeded;
-- any other check run or status on its head has not passed;
+- any other check run or status on its head has not passed, but a
+  cancelled run that a later run of the same check replaced;
 - its head is not a descendant of main as the remote has it, so the push
   would not be a fast-forward.
 
@@ -16,6 +17,13 @@ The checks main requires are those its rulesets name, or the lines of
 REQUIRED where it is set; Lunarlight's is `report`, ci.yml's gate, which
 fails where any job of it failed. Where none is required it lands
 nothing, as every check that happened to run could then be all of them.
+
+GitHub cancels a workflow's run where a newer one starts for the same
+commit, and where a pull request's base is edited, and the cancelled run
+stays on the commit for good. So a cancelled run is set aside where a run
+of the same check, by the same app and on the same commit, started later;
+that later run is judged as any other. Nothing else is ever set aside: a
+run that failed holds the commit back whatever ran after it.
 
 It asks the API through `gh api`, or the command LAND_API names, with
 GITHUB_REPOSITORY (owner/name), fetches from and pushes to REMOTE (origin
@@ -37,6 +45,9 @@ BRANCH = "main"
 GREEN = {"success", "skipped", "neutral"}
 # A pull request's number, and a remote's name, as git takes one: never a
 # flag, and nothing a shell or a refspec reads as more than a name.
+# When a check run started, as the API writes it: of one width, so that the
+# later of two is the greater string. Anything else is no time to order by.
+STARTED = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", re.ASCII)
 NUMBER = re.compile(r"[1-9]\d{0,9}", re.ASCII)
 REMOTE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 
@@ -70,18 +81,43 @@ def required(repository: str) -> list[str]:
                    for check in rule.get("parameters", {}).get("required_status_checks", [])})
 
 
+def check(run: dict) -> tuple:
+    """The check `run` is a run of: its name and the app that made it, so
+    that one app's run never stands in for another's of the same name."""
+    return run["name"], (run.get("app") or {}).get("id")
+
+
+def replaced(run: dict, runs: list[dict]) -> bool:
+    """Whether a run of `run`'s check among `runs` started after it. The
+    order is the API's times alone, never the order of its list. Nothing
+    replaced it where a run of the check tells no time, and nothing where
+    none started later: of two that started in the same second neither is
+    the later one."""
+    starts = [other.get("started_at") for other in runs if check(other) == check(run)]
+    if not all(isinstance(start, str) and STARTED.fullmatch(start) for start in starts):
+        return False
+    return max(starts) > run["started_at"]
+
+
 def unchecked(repository: str, head: str, wanted: list[str]) -> list[str]:
     """Each check `head` lacks of `wanted`, and each check run or status on
-    it that has not passed."""
+    it that has not passed. A run counts only where it names `head` as its
+    commit, so one of another commit neither passes for it nor replaces a
+    cancelled run of it."""
     pages = api(f"repos/{repository}/commits/{head}/check-runs?per_page=100", pages=True)
-    runs = [run for page in pages for run in page.get("check_runs", [])]
+    listed = [run for page in pages for run in page.get("check_runs", [])]
+    runs = [run for run in listed if run.get("head_sha") == head]
     status = api(f"repos/{repository}/commits/{head}/status")
     statuses = status.get("statuses", [])
     ran = {run["name"] for run in runs} | {item["context"] for item in statuses}
     found = [f"{name}, which main requires, has not run on it" for name in wanted if name not in ran]
+    found += [f"{run['name']} ran on another commit" for run in listed if run.get("head_sha") != head]
     for run in runs:
         ended = run.get("conclusion") or run.get("status")
-        if run.get("status") != "completed" or ended not in ({"success"} if run["name"] in wanted else GREEN):
+        if run.get("status") == "completed" and ended == "cancelled":
+            if not replaced(run, runs):
+                found.append(f"{run['name']} is cancelled and no run of it started later; run it again")
+        elif run.get("status") != "completed" or ended not in ({"success"} if run["name"] in wanted else GREEN):
             found.append(f"{run['name']} is {ended}")
     found += [f"{item['context']} is {item.get('state')}" for item in statuses if item.get("state") != "success"]
     return found
