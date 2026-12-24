@@ -86,17 +86,19 @@ export function lineAt(bytes: Uint8Array, at: number, lone = true): number {
  * with its first, by every editor alike.
  */
 export function firstLineEnd(
-    text: ArrayLike<string>,
+    text: Iterable<string>,
     lone = true,
 ): '\n' | '\r\n' | '\r' | undefined {
-    for (let at = 0; at < text.length; at++) {
-        if (text[at] === '\n') {
-            // Before the first character there is none, and so no `\r`.
-            return text[at - 1] === '\r' ? '\r\n' : '\n';
+    // Whether the character before is a `\r`: what follows says whether it ends a line alone.
+    let returned = false;
+    for (const character of text) {
+        if (character === '\n') {
+            return returned ? '\r\n' : '\n';
         }
-        if (lone && text[at] === '\r') {
-            return text[at + 1] === '\n' ? '\r\n' : '\r';
+        if (returned && lone) {
+            return '\r';
         }
+        returned = character === '\r';
     }
-    return undefined;
+    return returned && lone ? '\r' : undefined;
 }
