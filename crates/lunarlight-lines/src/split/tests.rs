@@ -163,3 +163,23 @@ fn a_line_end_is_its_text_and_its_name_and_a_text_of_one_line_is_given_a_newline
     assert_eq!(said, [("\n", "lf"), ("\r\n", "crlf"), ("\r", "cr")]);
     assert_eq!(LineEnd::default(), LineEnd::Lf);
 }
+
+#[test]
+fn a_carriage_return_and_the_line_feed_after_it_are_one_line_end() {
+    for ends in [Ends::All, Ends::Newline] {
+        assert_eq!(first_end("a\r\nb", ends), Some(LineEnd::CrLf));
+        assert_eq!(first_end("a\r\n", ends), Some(LineEnd::CrLf));
+        // A line feed and a carriage return after it are two, the first a
+        // line feed's.
+        assert_eq!(first_end("a\n\rb", ends), Some(LineEnd::Lf));
+    }
+}
+
+#[test]
+fn a_text_with_no_line_end_shows_none_whatever_its_length() {
+    for ends in [Ends::All, Ends::Newline] {
+        for text in ["", "a", "ab c", "\u{2028}", "é\u{85}"] {
+            assert_eq!(first_end(text, ends), None, "{text:?}");
+        }
+    }
+}

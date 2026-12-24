@@ -113,11 +113,14 @@ impl LineEnd {
 /// ```
 #[must_use]
 pub fn first_end(text: &str, ends: Ends) -> Option<LineEnd> {
-    let first = split(text, ends).next()?;
-    match text.as_bytes().get(first.content.end..first.whole.end)? {
-        b"\n" => Some(LineEnd::Lf),
-        b"\r\n" => Some(LineEnd::CrLf),
-        b"\r" => Some(LineEnd::Cr),
+    // The first line's end is what its whole has past its content.
+    let end = split(text, ends)
+        .next()
+        .and_then(|first| text.as_bytes().get(first.content.end..first.whole.end));
+    match end {
+        Some(b"\n") => Some(LineEnd::Lf),
+        Some(b"\r\n") => Some(LineEnd::CrLf),
+        Some(b"\r") => Some(LineEnd::Cr),
         // The last line of a text, which is its first where it has one, ends
         // in nothing.
         _ => None,
