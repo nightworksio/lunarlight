@@ -15,21 +15,24 @@ const NAMED: [&str; 4] = [
     "dependentSchemas",
 ];
 
-/// Each `$ref` and each `$id` of the schema `schema` and of the schemas
-/// within it, passing over the data each holds. Every other keyword holds
-/// a schema, a list of them, or a value that is neither an object nor
-/// holds one, which holds no keyword.
-pub(crate) fn identifiers(schema: Node<'_>) -> Vec<Node<'_>> {
+/// The keywords whose values name a schema and hold none.
+const NAMES: [&str; 2] = ["$ref", "$id"];
+
+/// The schema `schema` and each schema within it, passing over the data
+/// each holds. Every keyword but the ones named here holds a schema, a list
+/// of them, or a value that is neither an object nor holds one, which is no
+/// schema with a keyword.
+pub(crate) fn schemas(schema: Node<'_>) -> Vec<Node<'_>> {
     let mut found = Vec::new();
     let mut open = vec![schema];
     while let Some(schema) = open.pop() {
         let Value::Object(object) = schema.value() else {
             continue;
         };
+        found.push(schema);
         for member in object.members() {
             match member.name() {
-                "$ref" | "$id" => found.push(member),
-                name if DATA.contains(&name) => {}
+                name if DATA.contains(&name) || NAMES.contains(&name) => {}
                 name if NAMED.contains(&name) => open.extend(member.children()),
                 _ => match member.value() {
                     Value::Array(items) => open.extend(items.items()),
@@ -39,6 +42,16 @@ pub(crate) fn identifiers(schema: Node<'_>) -> Vec<Node<'_>> {
         }
     }
     found
+}
+
+/// Each `$ref` and each `$id` of the schema `schema` and of the schemas
+/// within it, as [`schemas`] finds them.
+pub(crate) fn identifiers(schema: Node<'_>) -> Vec<Node<'_>> {
+    schemas(schema)
+        .into_iter()
+        .flat_map(|schema| schema.children())
+        .filter(|member| NAMES.contains(&member.name()))
+        .collect()
 }
 
 #[cfg(test)]
