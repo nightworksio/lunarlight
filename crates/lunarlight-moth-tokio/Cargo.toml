@@ -82,16 +82,26 @@ lunarlight-crypto.workspace = true
 lunarlight-crypto-rustcrypto.workspace = true
 lunarlight-moth-auth.workspace = true
 lunarlight-token.workspace = true
+# The contract of the starter project, `tests/starter/`, and the body it
+# holds to a type.
+lunarlight-moth-contract.workspace = true
 # A meter of how long each request took, scraped past the same token as
 # Prometheus' text.
 lunarlight-moth-otel.workspace = true
-# The rate limits' buckets, kept in the database the host opened.
-lunarlight-store = { workspace = true, features = ["limit"] }
+# The statements and the migrations of the starter project.
+lunarlight-moth-sql.workspace = true
+# The rate limits' buckets, kept in the database the host opened, and the
+# lease the starter project's migrations run under.
+lunarlight-store = { workspace = true, features = ["lease", "limit"] }
 # The events the tests' streams are handed.
 lunarlight-sse.workspace = true
 # The fakes: a clock and its timer, a directory of a test's own, and the
 # suite every implementation of the files port passes.
 lunarlight-testkit = { workspace = true, features = ["clock", "files", "schedule"] }
+# The types the starter project reads a body into and answers with, and
+# the JSON its tests send and expect.
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "rt", "test-util"] }
 
 # A signal raised by a test to the process it runs in.

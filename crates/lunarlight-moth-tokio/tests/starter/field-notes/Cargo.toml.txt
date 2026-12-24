@@ -1,0 +1,19 @@
+[package]
+name = "field-notes"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+http = "1"
+lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight" }
+lunarlight-moth = { git = "https://github.com/nightworksio/lunarlight" }
+lunarlight-moth-contract = { git = "https://github.com/nightworksio/lunarlight" }
+lunarlight-moth-sql = { git = "https://github.com/nightworksio/lunarlight" }
+lunarlight-moth-tokio = { git = "https://github.com/nightworksio/lunarlight" }
+lunarlight-store = { git = "https://github.com/nightworksio/lunarlight", features = ["lease"] }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt"] }
+
+[dev-dependencies]
+serde_json = "1"

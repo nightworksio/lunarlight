@@ -94,6 +94,7 @@ lunarlight-messageformat = { path = "crates/lunarlight-messageformat" }
 # application alone, and an application turns on the parts it takes.
 lunarlight-moth = { path = "crates/lunarlight-moth", default-features = false }
 lunarlight-moth-auth = { path = "crates/lunarlight-moth-auth" }
+lunarlight-moth-contract = { path = "crates/lunarlight-moth-contract" }
 lunarlight-moth-otel = { path = "crates/lunarlight-moth-otel" }
 lunarlight-moth-queue = { path = "crates/lunarlight-moth-queue" }
 # Moth's SQL. Without its default features, as the core is: a crate that
