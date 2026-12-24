@@ -103,3 +103,11 @@ fn an_unanswered_request_keeps_the_client_s_account() {
     assert_eq!(error.to_string(), format!("nothing answered: {http}"));
     assert_eq!(Error::new(Kind::Quota).unanswered_by(), None);
 }
+
+#[test]
+fn a_kind_is_named_by_its_name_and_shown_by_its_sentence() {
+    assert_eq!(Kind::NoTexts.name(), "no_texts");
+    assert_eq!(Kind::NoTexts.to_string(), "there is no text to translate");
+    assert_eq!(Kind::BadKey.name(), "bad_key");
+    assert_eq!(Kind::BadKey.to_string(), Credential::REFUSED);
+}

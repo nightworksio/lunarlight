@@ -85,34 +85,64 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// The kind's name and its sentence, told in one place so that no kind
+    /// can have the one without the other.
+    const fn words(self) -> (&'static str, &'static str) {
+        match self {
+            Self::BadUrl => (
+                "bad_url",
+                "the API is not the URL of a host over HTTPS, or over HTTP to a host allowed, on its own",
+            ),
+            Self::BadKey => ("bad_key", Credential::REFUSED),
+            Self::BadProject => (
+                "bad_project",
+                "the project or the location is not one Google names",
+            ),
+            Self::BadRegion => ("bad_region", "the region is not one Azure names"),
+            Self::BadGlossary => ("bad_glossary", "the glossary is not one the service takes"),
+            Self::BadLanguage => ("bad_language", "the tag names no language"),
+            Self::NoTexts => ("no_texts", "there is no text to translate"),
+            Self::Unsupported => (
+                "unsupported",
+                "the service takes nothing of the kind asked for",
+            ),
+            Self::TooMany => (
+                "too_many",
+                "there are more texts than the service takes at once",
+            ),
+            Self::TooLarge => (
+                "too_large",
+                "the texts are longer than the service takes at once",
+            ),
+            Self::Unauthorized => ("unauthorized", "the service refused the key"),
+            Self::RateLimited => ("rate_limited", "the service's rate limit was reached"),
+            Self::Quota => ("quota", "the account has spent what it may"),
+            Self::Overloaded => ("overloaded", "the service cannot answer now"),
+            Self::UnsupportedLanguage => (
+                "unsupported_language",
+                "the service does not translate between these languages",
+            ),
+            Self::NotFound => ("not_found", "what the request names is not there"),
+            Self::Rejected => (
+                "rejected",
+                "the service refused the request as it is written",
+            ),
+            Self::ServerError => ("server_error", "the service failed on its side"),
+            Self::TooLong => ("too_long", "the service's answer is longer than is read"),
+            Self::TooDeep => ("too_deep", "the service's answer nests deeper than is read"),
+            Self::Malformed => (
+                "malformed",
+                "the service's answer is not the JSON its API writes",
+            ),
+            Self::Unanswered(_) => ("unanswered", "nothing answered"),
+        }
+    }
+
     /// The kind's name, in `snake_case`: what a caller logs and matches on,
     /// whatever the message is worded as, and what a vector expects.
     #[must_use]
     pub const fn name(self) -> &'static str {
-        match self {
-            Self::BadUrl => "bad_url",
-            Self::BadKey => "bad_key",
-            Self::BadProject => "bad_project",
-            Self::BadRegion => "bad_region",
-            Self::BadGlossary => "bad_glossary",
-            Self::BadLanguage => "bad_language",
-            Self::NoTexts => "no_texts",
-            Self::Unsupported => "unsupported",
-            Self::TooMany => "too_many",
-            Self::TooLarge => "too_large",
-            Self::Unauthorized => "unauthorized",
-            Self::RateLimited => "rate_limited",
-            Self::Quota => "quota",
-            Self::Overloaded => "overloaded",
-            Self::UnsupportedLanguage => "unsupported_language",
-            Self::NotFound => "not_found",
-            Self::Rejected => "rejected",
-            Self::ServerError => "server_error",
-            Self::TooLong => "too_long",
-            Self::TooDeep => "too_deep",
-            Self::Malformed => "malformed",
-            Self::Unanswered(_) => "unanswered",
-        }
+        self.words().0
     }
 
     /// Whether a wait may cure it: a rate limit, a service that cannot
@@ -126,34 +156,10 @@ impl Kind {
     }
 }
 
+/// The kind's sentence: what a person reads, which no caller matches on.
 impl fmt::Display for Kind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::BadUrl => {
-                "the API is not the URL of a host over HTTPS, or over HTTP to a host allowed, on its own"
-            }
-            Self::BadKey => Credential::REFUSED,
-            Self::BadProject => "the project or the location is not one Google names",
-            Self::BadRegion => "the region is not one Azure names",
-            Self::BadGlossary => "the glossary is not one the service takes",
-            Self::BadLanguage => "the tag names no language",
-            Self::NoTexts => "there is no text to translate",
-            Self::Unsupported => "the service takes nothing of the kind asked for",
-            Self::TooMany => "there are more texts than the service takes at once",
-            Self::TooLarge => "the texts are longer than the service takes at once",
-            Self::Unauthorized => "the service refused the key",
-            Self::RateLimited => "the service's rate limit was reached",
-            Self::Quota => "the account has spent what it may",
-            Self::Overloaded => "the service cannot answer now",
-            Self::UnsupportedLanguage => "the service does not translate between these languages",
-            Self::NotFound => "what the request names is not there",
-            Self::Rejected => "the service refused the request as it is written",
-            Self::ServerError => "the service failed on its side",
-            Self::TooLong => "the service's answer is longer than is read",
-            Self::TooDeep => "the service's answer nests deeper than is read",
-            Self::Malformed => "the service's answer is not the JSON its API writes",
-            Self::Unanswered(_) => "nothing answered",
-        })
+        f.write_str(self.words().1)
     }
 }
 
