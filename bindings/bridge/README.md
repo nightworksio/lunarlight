@@ -51,7 +51,8 @@ binding carries the components it chooses:
 - `secret`: a secret's value held as a handle, the one way a secret
   crosses into the bridge: an operation's JSON names each it is handed
   by its place, so no credential crosses as text, whether it is a key,
-  a token, a value a redactor knows or a header that carries one;
+  a token, a value a redactor knows or a header that carries one; and
+  the hosts a secret is bound to, which are no secret, read as text;
 - `session`: a session's id drawn from random bytes the host hands, its
   key, where it stands against its idle and absolute limits, and the
   check that a request which changes something came from the

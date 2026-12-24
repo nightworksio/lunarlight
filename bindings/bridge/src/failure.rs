@@ -126,6 +126,7 @@ pub(crate) trait Kinded: fmt::Display {
     feature = "messageformat",
     feature = "problem",
     feature = "redact",
+    feature = "secret",
     feature = "session",
     feature = "statement",
     feature = "token",

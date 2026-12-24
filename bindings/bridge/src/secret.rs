@@ -25,6 +25,12 @@
 //! wherever its value would be, is text. A text that holds a secret takes
 //! one whose value is UTF-8. When it expires, where it carries that, is no
 //! secret, and crosses as a host's date gives it.
+//!
+//! The hosts a secret is bound to are no secret either, and [`hosts`] and
+//! [`host`] read them as text: a binding whose secrets are values of its
+//! host's own, which hold their own binding, asks the engine what a list
+//! of hosts says and which host a request goes to, so every language takes
+//! and refuses the same entries.
 
 use std::fmt;
 
@@ -38,15 +44,7 @@ use jiff::{SignedDuration, Timestamp};
 ))]
 use serde::Deserialize;
 
-#[cfg(any(
-    feature = "doctor",
-    feature = "egress",
-    feature = "redact",
-    feature = "session",
-    feature = "token",
-    feature = "webhook"
-))]
-use crate::failure::Failure;
+use crate::failure::{self, Failure};
 
 /// A secret's value, with the name its configuration gives it where it has
 /// one. Its `Debug` writes what its redaction does, and nothing of its
@@ -192,6 +190,50 @@ pub fn held(values: Vec<String>, names: &[Option<String>]) -> Vec<Secret> {
 #[must_use]
 pub fn lent(held: &[Secret]) -> Vec<&Secret> {
     held.iter().collect()
+}
+
+/// The hosts a secret is bound to, `hosts` as they are written, each once
+/// in the form it is matched in, in the order `lunarlight_secret::Bound`
+/// lists them: the names, then the addresses.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `not_a_host` where an entry is no host on its
+/// own, whose detail says where the entry stands as `place`, the first
+/// being 1, the name of its fault as `reason`, and the byte of the entry
+/// the fault is at as `at`. Its message says the same and nothing of the
+/// entry, which may be a URL that carries a credential.
+pub fn hosts<S: AsRef<str>>(hosts: &[S]) -> Result<Vec<String>, Failure> {
+    let bound = lunarlight_secret::Bound::new(hosts).map_err(|error| {
+        Failure::new(error.kind(), error)
+            .with("place", error.place())
+            .with("reason", error.reason().name())
+            .with("at", error.at())
+    })?;
+    Ok(bound.hosts().map(ToString::to_string).collect())
+}
+
+/// The hosts the JSON list of texts at `hosts` writes, as [`hosts`] reads
+/// them, as a JSON list: how a binding that hands a list over as one text
+/// asks.
+///
+/// # Errors
+///
+/// As [`hosts`], and a [`Failure`] of kind `request` where `hosts` is not
+/// a JSON list of texts.
+pub fn listed(hosts: &str) -> Result<String, Failure> {
+    let given: Vec<String> = failure::read(hosts)?;
+    Ok(failure::written(&self::hosts(&given)?))
+}
+
+/// The host `text` names, in the form it is matched in, as the host of a
+/// request's URL is read before a bound secret is sent to it. Nothing
+/// where `text` is written neither as a host name nor as an address is: a
+/// host on no list, which a bound secret does not go to.
+#[must_use]
+pub fn host(text: &str) -> Option<String> {
+    let read = lunarlight_secret::Host::read(text).ok()?;
+    Some(read.to_string())
 }
 
 /// A text as a request writes one: plain, or its pieces, where a secret is
@@ -342,6 +384,92 @@ mod tests {
         assert!(!one.same(&Secret::new(b"other", Some("A"))));
         assert!(!one.same(&Secret::new(KEY, Some("B"))));
         assert!(!one.same(&Secret::new(KEY, None)));
+    }
+
+    #[test]
+    fn the_hosts_a_secret_is_bound_to_are_read_each_once_in_their_order() {
+        let written = [
+            "cdn.example.",
+            "192.88.99.10",
+            "API.example",
+            "api.example",
+            "[2000:0::7]",
+            "10.0.0.1",
+        ];
+        assert_eq!(
+            hosts(&written).unwrap(),
+            [
+                "api.example",
+                "cdn.example",
+                "10.0.0.1",
+                "192.88.99.10",
+                "[2000::7]"
+            ]
+        );
+        assert_eq!(hosts::<String>(&[]).unwrap(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_list_of_hosts_written_as_json_is_read_as_the_list_is() {
+        assert_eq!(
+            listed(r#"["cdn.example.", "API.example", "[2000:0::7]"]"#).unwrap(),
+            r#"["api.example","cdn.example","[2000::7]"]"#
+        );
+        assert_eq!(listed("[]").unwrap(), "[]");
+        let refused = listed(r#"["api.example", "a..b"]"#).unwrap_err();
+        assert_eq!(refused.kind, "not_a_host");
+        assert_eq!(refused.detail["place"], 2);
+        assert_eq!(refused.detail["reason"], "empty_label");
+        for unread in ["", "{}", r#""api.example""#, r#"["api.example", 7]"#] {
+            assert_eq!(listed(unread).unwrap_err().kind, "request", "{unread}");
+        }
+    }
+
+    #[test]
+    fn an_entry_that_is_no_host_is_refused_by_its_place_and_never_quoted() {
+        let refused = hosts(&["api.example", "https://user:hunter2@api.example"]).unwrap_err();
+        assert_eq!(refused.kind, "not_a_host");
+        assert_eq!(
+            refused.detail,
+            serde_json::json!({ "place": 2, "reason": "character", "at": 5 })
+                .as_object()
+                .unwrap()
+                .clone()
+        );
+        assert!(
+            refused
+                .message
+                .starts_with("host number 2 a secret is bound to is not a name or an address"),
+            "{}",
+            refused.message
+        );
+        assert!(
+            refused.message.ends_with(", at byte 5"),
+            "{}",
+            refused.message
+        );
+        assert!(!refused.json().contains("hunter2"));
+        let unreached = hosts(&["xn--a.example"]).unwrap_err();
+        assert_eq!(unreached.detail["reason"], "unreached");
+        assert_eq!(unreached.detail["place"], 1);
+        assert_eq!(hosts(&["127.1"]).unwrap_err().detail["reason"], "address");
+    }
+
+    #[test]
+    fn a_host_is_read_into_the_form_it_is_matched_in_or_is_none() {
+        assert_eq!(host("API.Example.").as_deref(), Some("api.example"));
+        assert_eq!(host("192.88.99.10").as_deref(), Some("192.88.99.10"));
+        assert_eq!(host("[2000:0:0:0:0:0:0:7]").as_deref(), Some("[2000::7]"));
+        assert_eq!(host("2000::A").as_deref(), Some("[2000::a]"));
+        for none in [
+            "",
+            "127.1",
+            "api.example:443",
+            "a_b.example",
+            "xn--a.example",
+        ] {
+            assert_eq!(host(none), None, "{none}");
+        }
     }
 
     #[cfg(any(
