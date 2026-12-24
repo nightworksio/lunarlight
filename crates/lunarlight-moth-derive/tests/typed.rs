@@ -91,7 +91,7 @@ mod typed {
             #[serde(default)]
             #[schema(optional, minimum = 0, maximum = 1)]
             pub weight: f64,
-            pub owner: self::Owner,
+            pub owner: Owner,
         }
     }
 
