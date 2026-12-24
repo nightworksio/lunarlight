@@ -30,6 +30,8 @@ extend-exclude = [
     # of IDNA's, whose code points in hex read as misspelled words.
     "crates/lunarlight-unicode/data/",
     "packages/ts/schema/src/format/data.ts",
+    # The TS package's copy of the combining marks, in hex too.
+    "packages/ts/codegen/src/data.ts",
     # The published examples of the RFCs the crypto crate is held to, in Base64.
     "crates/lunarlight-crypto/fixtures/",
 ]
