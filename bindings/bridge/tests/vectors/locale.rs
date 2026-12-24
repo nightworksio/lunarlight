@@ -19,6 +19,9 @@ fn json(text: &str) -> Value {
     serde_json::from_str(text).unwrap()
 }
 
+/// The keys of an input that stand beside what is asked.
+const SIDES: [&str; 4] = ["available", "spelling", "base64", "language"];
+
 /// The texts of a list such as `nl-BE, en`, as the JSON list the bridge
 /// takes.
 fn listed(text: &str) -> String {
@@ -121,7 +124,7 @@ fn answer(input: &Value) -> Value {
         .as_object()
         .unwrap()
         .iter()
-        .find(|(key, _)| !["available", "spelling", "base64"].contains(&key.as_str()))
+        .find(|(key, _)| !SIDES.contains(&key.as_str()))
         .unwrap();
     if input["base64"] == json!(true) {
         let bytes = |text: &str| STANDARD.decode(text).unwrap();
@@ -174,6 +177,13 @@ fn answer(input: &Value) -> Value {
             Ok(json!(Tag::parse(text.as_bytes())?.direction()))
         }),
         "iso_639_1" => each(given, |text| Ok(json!(is_iso_639_1(text.as_bytes())))),
+        "address_words" => each(given, |text| {
+            Ok(json(&Tag::parse(text.as_bytes())?.addressing()))
+        }),
+        "address_marks" => {
+            let language = Tag::parse(input["language"].as_str().unwrap().as_bytes()).unwrap();
+            each(given, |text| Ok(json(&language.address_marks(text))))
+        }
         other => panic!("{other} is nothing to ask"),
     }
 }
