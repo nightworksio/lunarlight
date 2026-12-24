@@ -1,0 +1,16 @@
+{
+  "component": "files",
+  "case": "below/drive-not-first-after-a-dot",
+  "input": {
+    "path": "./a/C:x"
+  },
+  "expect": {
+    "ok": {
+      "path": "a/C:x",
+      "segments": [
+        "a",
+        "C:x"
+      ]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/portable/drive-after-a-dot",
+  "input": {
+    "path": "./C:x",
+    "names": "portable"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

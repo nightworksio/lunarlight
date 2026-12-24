@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/windows/drive-after-a-dot",
+  "input": {
+    "path": ".\\C:\\Windows",
+    "separators": "both"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}
