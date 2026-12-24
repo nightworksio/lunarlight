@@ -454,34 +454,6 @@ impl S3Error {
     pub const fn kind(&self) -> &'static str {
         self.kind.name()
     }
-
-    /// The status of a refusal.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.answered.status()
-    }
-
-    /// The code a refusal names, such as `AccessDenied` or `NoSuchBucket`,
-    /// where it names one of ASCII letters and digits.
-    #[must_use]
-    pub fn code(&self) -> Option<&str> {
-        self.answered.code()
-    }
-
-    /// What a refusal's error document said in its `Message`, at most
-    /// [`MOST_SAID`] characters of it with every credential withheld.
-    #[must_use]
-    pub fn said(&self) -> Option<&Quoted> {
-        self.answered.said()
-    }
-
-    /// The most bytes of an object that were read, where it held more: the
-    /// limit that held, the least of the request's as its client read it
-    /// and the bound [`object`] was given.
-    #[must_use]
-    pub fn most(&self) -> Option<usize> {
-        self.answered.most()
-    }
 }
 
 /// An object larger than the read, named by the limit that held.
@@ -527,6 +499,20 @@ impl fmt::Display for S3Error {
         }
     }
 }
+
+lunarlight_http::answers!(S3Error.answered:
+    status,
+    /// Such as `AccessDenied` or `NoSuchBucket`, where a refusal names one
+    /// of ASCII letters and digits.
+    code,
+    /// At most [`MOST_SAID`] characters of the `Message` of a refusal's
+    /// error document.
+    said,
+    /// For an object that held more than was read: the limit that held is
+    /// the least of the request's as its client read it and the bound
+    /// [`object`] was given.
+    most,
+);
 
 impl std::error::Error for S3Error {}
 
