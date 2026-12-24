@@ -105,7 +105,9 @@ mod writer;
 
 pub use casing::{Casing, words};
 pub use doc::{inert, span};
-pub use generate::{Collided, Collision, File, Generator, Opened, Unkept, Unread, names, objects};
+pub use generate::{
+    Collided, Collision, File, Generator, Opened, Unkept, Unread, WIDTHS, names, objects,
+};
 pub use language::Language;
 pub use literal::{Quote, Style};
 pub use reserved::Place;

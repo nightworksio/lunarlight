@@ -966,3 +966,22 @@ fn a_field_of_php_is_named_as_the_parameter_that_is_promoted_to_it() {
     assert!(root.contains("public string $this_,"), "{root}");
     assert!(root.contains("public string $class,"), "{root}");
 }
+
+#[test]
+fn a_width_is_read_from_the_one_list_of_them() {
+    let names: Vec<&str> = WIDTHS.iter().map(|(format, _)| *format).collect();
+    assert_eq!(
+        names,
+        [
+            "int8", "int16", "int32", "int64", "int", "uint8", "uint16", "uint32", "uint64", "uint"
+        ]
+    );
+    for (format, held) in WIDTHS {
+        assert_eq!(width::Width::of(Some(format)).rust(), held, "{format}");
+    }
+    // A format that names none of them, or none at all, is 64 bits with a
+    // sign, whichever of them it is written like.
+    for other in [None, Some("uint128"), Some("Int8"), Some("")] {
+        assert_eq!(width::Width::of(other).rust(), "i64", "{other:?}");
+    }
+}

@@ -25,6 +25,7 @@ pub use collision::{Collided, Collision};
 pub use objects::{names, objects};
 pub use open::Opened;
 use plan::{Asked, Descriptions, Plan};
+pub use width::WIDTHS;
 
 /// The comment each file opens with, so that a reader knows where a change
 /// belongs.
