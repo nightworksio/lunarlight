@@ -1,0 +1,46 @@
+{
+  "component": "prose",
+  "case": "kind/url",
+  "input": {
+    "texts": [
+      "https://example.com",
+      "http://localhost:8080/path?q=1#top",
+      "HTTPS://EXAMPLE.COM/",
+      "ftp://files.example.org/a.txt",
+      "file:///etc/hosts",
+      "custom-scheme://open/settings",
+      "//cdn.example.com/lib.js",
+      "//[::1]/x",
+      "mailto:someone@example.com",
+      "tel:+31201234567",
+      "data:text/plain;base64,SGVsbG8=",
+      "urn:isbn:0451450523",
+      " https://example.com/a ",
+      "Note: read this",
+      "Error: file not found",
+      "// a comment",
+      "//"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "https://example.com": "url",
+      "http://localhost:8080/path?q=1#top": "url",
+      "HTTPS://EXAMPLE.COM/": "url",
+      "ftp://files.example.org/a.txt": "url",
+      "file:///etc/hosts": "url",
+      "custom-scheme://open/settings": "url",
+      "//cdn.example.com/lib.js": "url",
+      "//[::1]/x": "url",
+      "mailto:someone@example.com": "url",
+      "tel:+31201234567": "url",
+      "data:text/plain;base64,SGVsbG8=": "url",
+      "urn:isbn:0451450523": "url",
+      " https://example.com/a ": "url",
+      "Note: read this": "prose",
+      "Error: file not found": "prose",
+      "// a comment": "prose",
+      "//": "symbol"
+    }
+  }
+}

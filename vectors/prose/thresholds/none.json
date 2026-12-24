@@ -1,0 +1,35 @@
+{
+  "component": "prose",
+  "case": "thresholds/none",
+  "input": {
+    "texts": [
+      "1/2",
+      "x",
+      "#1",
+      "ab123456",
+      "12:30",
+      "",
+      "#",
+      "12",
+      "user_id"
+    ],
+    "thresholds": {
+      "least_letters": 0,
+      "least_words": 0,
+      "least_letter_share": 0
+    }
+  },
+  "expect": {
+    "ok": {
+      "1/2": "prose",
+      "x": "prose",
+      "#1": "prose",
+      "ab123456": "prose",
+      "12:30": "prose",
+      "": "blank",
+      "#": "symbol",
+      "12": "number",
+      "user_id": "identifier:snake"
+    }
+  }
+}

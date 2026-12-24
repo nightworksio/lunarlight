@@ -1,0 +1,40 @@
+{
+  "component": "prose",
+  "case": "kind/regex",
+  "input": {
+    "texts": [
+      "/^[a-z]+$/i",
+      "/\\d{3}-\\d{4}/",
+      "/fo+/gi",
+      "^\\d{3}-\\d{4}$",
+      "[A-Z][a-z]+",
+      "(?:foo|bar)+",
+      "\\w+@\\w+\\.com",
+      "^.*$",
+      ".*",
+      "(?)",
+      "(yes|no)",
+      "Really...?",
+      "[sic]",
+      "C++"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "/^[a-z]+$/i": "regex",
+      "/\\d{3}-\\d{4}/": "regex",
+      "/fo+/gi": "regex",
+      "^\\d{3}-\\d{4}$": "regex",
+      "[A-Z][a-z]+": "regex",
+      "(?:foo|bar)+": "regex",
+      "\\w+@\\w+\\.com": "regex",
+      "^.*$": "regex",
+      ".*": "symbol",
+      "(?)": "symbol",
+      "(yes|no)": "prose",
+      "Really...?": "prose",
+      "[sic]": "prose",
+      "C++": "other"
+    }
+  }
+}

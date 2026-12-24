@@ -1,0 +1,30 @@
+{
+  "component": "prose",
+  "case": "kind/prose",
+  "input": {
+    "texts": [
+      "Save changes",
+      "Hello, world!",
+      "Don't show again",
+      "Are you sure?",
+      "First line\nSecond line",
+      "  Save  ",
+      "OK",
+      "No",
+      "ok"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "Save changes": "prose",
+      "Hello, world!": "prose",
+      "Don't show again": "prose",
+      "Are you sure?": "prose",
+      "First line\nSecond line": "prose",
+      "  Save  ": "prose",
+      "OK": "prose",
+      "No": "prose",
+      "ok": "prose"
+    }
+  }
+}

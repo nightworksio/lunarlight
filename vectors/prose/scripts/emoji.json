@@ -1,0 +1,20 @@
+{
+  "component": "prose",
+  "case": "scripts/emoji",
+  "input": {
+    "texts": [
+      "\ud83c\udf89",
+      "\ud83d\udc4d\ud83c\udffd",
+      "Hello \ud83c\udf89",
+      "\ud83c\udf89 x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "\ud83c\udf89": "symbol",
+      "\ud83d\udc4d\ud83c\udffd": "symbol",
+      "Hello \ud83c\udf89": "prose",
+      "\ud83c\udf89 x": "other"
+    }
+  }
+}
