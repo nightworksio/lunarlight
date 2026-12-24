@@ -18,6 +18,7 @@
 //! same way, and why nothing answered is an [`HttpError`], whose URL and
 //! account are withheld as it is made.
 
+use std::fmt;
 use std::time::Duration;
 
 use lunarlight_secret::withheld::Quoted;
@@ -169,7 +170,7 @@ impl ServiceAnswer {
     /// answer holds, so no client asks first whether there is a limit to
     /// name.
     #[must_use]
-    pub fn clause(&self) -> impl std::fmt::Display {
+    pub fn clause(&self) -> impl fmt::Display {
         self.too_long().unwrap_or(TooLong::new(usize::MAX)).clause()
     }
 
@@ -192,6 +193,30 @@ impl ServiceAnswer {
         rest.unanswered
             .as_ref()
             .map(|error| error as &(dyn std::error::Error + 'static))
+    }
+
+    /// Writes `reason`, then what a client's message says of the answer
+    /// straight after it: `: ` and the client's account where nothing
+    /// answered, and otherwise the limit an answer too long was read
+    /// within, as [`TooLong::clause`] words it, and the status as ` (429)`.
+    ///
+    /// A client's `Display` begins with it and goes on with what is its
+    /// own, so each message opens alike and no client words the opening
+    /// itself.
+    ///
+    /// # Errors
+    ///
+    /// What `f` answers a write with.
+    pub fn fmt_after(&self, reason: &dyn fmt::Display, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(reason, f)?;
+        if let Some(error) = self.unanswered_by() {
+            return write!(f, ": {error}");
+        }
+        write!(f, "{}", self.clause())?;
+        match self.status {
+            Some(status) => write!(f, " ({status})"),
+            None => Ok(()),
+        }
     }
 }
 
@@ -230,6 +255,172 @@ impl From<TooLong> for ServiceAnswer {
     fn from(long: TooLong) -> Self {
         Self::NONE.cut(long)
     }
+}
+
+/// Gives an error that holds a [`ServiceAnswer`] the methods a caller reads
+/// the answer by, each answered from it.
+///
+/// A client's error names itself, the field that holds its answer, and the
+/// parts it answers, each the method of [`ServiceAnswer`] of that name:
+/// `status`, `code`, `retry_after`, `said`, `most` and `unanswered_by`.
+/// No client writes one of them itself, so each is spelled and typed the
+/// same in every client. A doc comment before a part is added to what the
+/// method's own says, for what is true of that client alone. A client that
+/// answers `said` depends on `lunarlight-secret`, whose `Quoted` it
+/// answers.
+///
+/// After `where`, it names what the error is made of an answer by, and no
+/// client writes that itself either:
+///
+/// - `unanswered => Kind::Unanswered` writes `unanswered(HttpError)`, an
+///   error of the kind that holds how far the request got, keeping the
+///   client's account, and `From<HttpError>` by it, so a flow hands a
+///   client's error on as its own.
+/// - `too_long => Kind::TooLong` writes `From<TooLong>`, an error of that
+///   kind that names the limit that held.
+/// - `answered` writes `answered(status, code, retry_after, said)` for the
+///   crate's own use: the same error, holding what the service answered.
+///
+/// The first two make the error with its own `new(kind)`.
+///
+/// ```
+/// use lunarlight_http::ServiceAnswer;
+///
+/// pub struct Refused {
+///     answered: ServiceAnswer,
+/// }
+///
+/// lunarlight_http::answers!(Refused.answered:
+///     status,
+///     /// As the `Retry-After` of a 429 asked.
+///     retry_after,
+/// );
+///
+/// let refused = Refused {
+///     answered: ServiceAnswer::of(429),
+/// };
+/// assert_eq!(refused.status(), Some(429));
+/// assert_eq!(refused.retry_after(), None);
+/// ```
+#[macro_export]
+macro_rules! answers {
+    (@part $field:ident [$(#[$more:meta])*] status) => {
+        /// The status the service answered with, where it answered one
+        /// that is part of the reason.
+        #[doc = ""]
+        $(#[$more])*
+        #[must_use]
+        pub const fn status(&self) -> ::core::option::Option<u16> {
+            self.$field.status()
+        }
+    };
+    (@part $field:ident [$(#[$more:meta])*] code) => {
+        /// The service's own code for the refusal, where it named one.
+        #[doc = ""]
+        $(#[$more])*
+        #[must_use]
+        pub fn code(&self) -> ::core::option::Option<&str> {
+            self.$field.code()
+        }
+    };
+    (@part $field:ident [$(#[$more:meta])*] retry_after) => {
+        /// How long the service asked to be left alone, where it asked.
+        #[doc = ""]
+        $(#[$more])*
+        #[must_use]
+        pub const fn retry_after(&self) -> ::core::option::Option<::core::time::Duration> {
+            self.$field.retry_after()
+        }
+    };
+    (@part $field:ident [$(#[$more:meta])*] said) => {
+        /// What the service said of a refusal, with anything that reads as
+        /// a credential withheld.
+        #[doc = ""]
+        $(#[$more])*
+        #[must_use]
+        pub fn said(&self) -> ::core::option::Option<&::lunarlight_secret::withheld::Quoted> {
+            self.$field.said()
+        }
+    };
+    (@part $field:ident [$(#[$more:meta])*] most) => {
+        /// The most bytes of an answer too long that were read: the limit
+        /// that held as the client read it, which may be less than the
+        /// request asked for where an egress policy reads less.
+        #[doc = ""]
+        $(#[$more])*
+        #[must_use]
+        pub fn most(&self) -> ::core::option::Option<usize> {
+            self.$field.most()
+        }
+    };
+    (@part $field:ident [$(#[$more:meta])*] unanswered_by) => {
+        /// The client's account of why nothing answered, where nothing
+        /// did.
+        #[doc = ""]
+        $(#[$more])*
+        #[must_use]
+        pub fn unanswered_by(&self) -> ::core::option::Option<&$crate::HttpError> {
+            self.$field.unanswered_by()
+        }
+    };
+    (@made $error:ident $field:ident unanswered $kind:path) => {
+        impl $error {
+            /// The client's `error`: nothing answered.
+            #[must_use]
+            pub fn unanswered(error: $crate::HttpError) -> Self {
+                let mut unanswered = Self::new($kind(error.unanswered()));
+                unanswered.$field = $crate::ServiceAnswer::unanswered(error);
+                unanswered
+            }
+        }
+
+        /// Nothing answered: the client's error, as `unanswered` keeps it,
+        /// so that a flow hands it on as its own.
+        impl ::core::convert::From<$crate::HttpError> for $error {
+            fn from(error: $crate::HttpError) -> Self {
+                Self::unanswered(error)
+            }
+        }
+    };
+    (@made $error:ident $field:ident too_long $kind:path) => {
+        /// An answer longer than is read, named by the limit that held.
+        impl ::core::convert::From<$crate::TooLong> for $error {
+            fn from(long: $crate::TooLong) -> Self {
+                let mut too_long = Self::new($kind);
+                too_long.$field = $crate::ServiceAnswer::from(long);
+                too_long
+            }
+        }
+    };
+    (@made $error:ident $field:ident answered) => {
+        impl $error {
+            /// The same error, the service having answered `status` with
+            /// its own `code`, asked to wait `retry_after`, and said
+            /// `said`.
+            #[must_use]
+            pub(crate) fn answered(
+                mut self,
+                status: u16,
+                code: ::core::option::Option<&str>,
+                retry_after: ::core::option::Option<::core::time::Duration>,
+                said: ::core::option::Option<::lunarlight_secret::withheld::Quoted>,
+            ) -> Self {
+                self.$field = $crate::ServiceAnswer::of(status)
+                    .coded(code)
+                    .waiting(retry_after)
+                    .saying(said);
+                self
+            }
+        }
+    };
+    ($error:ident . $field:ident where $($made:ident $(=> $kind:path)?),+ $(,)?) => {
+        $($crate::answers!(@made $error $field $made $($kind)?);)+
+    };
+    ($error:ident . $field:ident : $($(#[$more:meta])* $part:ident),+ $(,)?) => {
+        impl $error {
+            $($crate::answers!(@part $field [$(#[$more])*] $part);)+
+        }
+    };
 }
 
 #[cfg(test)]
