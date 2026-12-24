@@ -100,6 +100,8 @@ the Rust crates do:
   byte, the line, counted by the line ends of the reader's format, and a
   sentence that never quotes the text. `lineAt` is that count of a line
   from bytes, which `lines` answers too.
+- `firstLineEnd`: the line end a text's first line ends in, which every
+  editor writes the lines it adds with, as `lines` answers it too.
 - `debugQuoted`: a text quoted as Rust's `{:?}` writes a string, which is how
   a message of every language quotes what it refuses, such as a name there is
   not. A value written for a log or a terminal is `shown` of

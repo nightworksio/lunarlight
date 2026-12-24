@@ -74,3 +74,29 @@ export function lineAt(bytes: Uint8Array, at: number, lone = true): number {
     }
     return line;
 }
+
+/**
+ * The line end the first line of `text` ends in, `\n`, `\r\n` or `\r`, or nothing for a text of
+ * one line. A lone `\r` ends a line unless `lone` is false, where it is a character of its line and
+ * a `\r` just before the first `\n` is that line end's own. `text` is a string or its characters,
+ * one to an element.
+ *
+ * This is the one answer to which line end a text is written with, as the Rust crate
+ * `lunarlight-lines`' `first_end` gives it: a text whose lines end in more than one way is added to
+ * with its first, by every editor alike.
+ */
+export function firstLineEnd(
+    text: ArrayLike<string>,
+    lone = true,
+): '\n' | '\r\n' | '\r' | undefined {
+    for (let at = 0; at < text.length; at++) {
+        if (text[at] === '\n') {
+            // Before the first character there is none, and so no `\r`.
+            return text[at - 1] === '\r' ? '\r\n' : '\n';
+        }
+        if (lone && text[at] === '\r') {
+            return text[at + 1] === '\n' ? '\r\n' : '\r';
+        }
+    }
+    return undefined;
+}

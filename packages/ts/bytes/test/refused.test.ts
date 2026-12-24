@@ -1,7 +1,7 @@
 // The refusals every reader's error extends: at a byte, and at a byte on its line.
 import { expect, test } from 'vitest';
 
-import { lineAt, RefusedAt, RefusedOnLine, utf8 } from '../src/index.ts';
+import { firstLineEnd, lineAt, RefusedAt, RefusedOnLine, utf8 } from '../src/index.ts';
 
 test('a refusal at a byte says its kind, the sentence and the byte', () => {
     const refused = new RefusedAt('wrong', 'the text is wrong', 3);
@@ -60,4 +60,28 @@ test('a refusal on a line says its kind, the byte and the line, and never the te
         'line 2: the text holds a secret',
     ]);
     expect(refused).toBeInstanceOf(Error);
+});
+
+test('a text is written with the line end of its first line', () => {
+    for (const lone of [true, false]) {
+        expect(firstLineEnd('a\nb\r\n', lone)).toBe('\n');
+        expect(firstLineEnd('a\r\nb\n', lone)).toBe('\r\n');
+        expect(firstLineEnd('\n', lone)).toBe('\n');
+        expect(firstLineEnd('\r\n', lone)).toBe('\r\n');
+        expect(firstLineEnd('a', lone)).toBeUndefined();
+        expect(firstLineEnd('', lone)).toBeUndefined();
+    }
+    expect(firstLineEnd('a\nb')).toBe('\n');
+});
+
+test('a lone return is the line end of a text only where it ends a line', () => {
+    expect([firstLineEnd('a\rb\n'), firstLineEnd('a\rb\n', false)]).toEqual(['\r', '\n']);
+    expect([firstLineEnd('a\rb\r\n'), firstLineEnd('a\rb\r\n', false)]).toEqual(['\r', '\r\n']);
+    expect([firstLineEnd('a\r'), firstLineEnd('a\r', false)]).toEqual(['\r', undefined]);
+    expect([firstLineEnd('\r\r\n'), firstLineEnd('\r\r\n', false)]).toEqual(['\r', '\r\n']);
+});
+
+test('the characters of a text are read as the text is', () => {
+    expect(firstLineEnd(['é', '👩', '\r', '\n', 'x', '\n'])).toBe('\r\n');
+    expect(firstLineEnd(['a', '\r'], false)).toBeUndefined();
 });
