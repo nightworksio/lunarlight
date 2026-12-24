@@ -173,38 +173,11 @@ impl Error {
         self.reason.name()
     }
 
-    /// The status the service answered with, where it answered.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.answered.status()
-    }
-
-    /// The error code a refusal named, such as `invalid_grant`, where it
-    /// named one OAuth's way.
-    #[must_use]
-    pub fn code(&self) -> Option<&str> {
-        self.answered.code()
-    }
-
     /// The first number of the `error_codes` some services add to a
     /// refusal, where there is one.
     #[must_use]
     pub const fn number(&self) -> Option<u64> {
         self.number
-    }
-
-    /// How long a busy service asked to be left alone, where it said.
-    #[must_use]
-    pub const fn retry_after(&self) -> Option<Duration> {
-        self.answered.retry_after()
-    }
-
-    /// The most bytes of an answer that were read, where it was longer:
-    /// the limit that held, the least of the request's as its client read
-    /// it and the most this crate reads of an answer.
-    #[must_use]
-    pub fn most(&self) -> Option<usize> {
-        self.answered.most()
     }
 
     /// Why the signer did not sign, where it did not.
@@ -280,6 +253,17 @@ impl fmt::Display for Error {
         Ok(())
     }
 }
+
+lunarlight_http::answers!(Error.answered:
+    status,
+    /// Such as `invalid_grant`, where a refusal named one OAuth's way.
+    code,
+    /// Where a busy service said.
+    retry_after,
+    /// The limit that held is the least of the request's as its client
+    /// read it and the most this crate reads of an answer.
+    most,
+);
 
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
