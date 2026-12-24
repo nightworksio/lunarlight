@@ -73,7 +73,7 @@ assert_eq!(
 ## Rows into structs
 
 A tuple reads a row by the order of its columns. A struct reads one by
-their names, through `Named`, with a line for each field and no macro:
+their names, through `Named`, with a line for each field:
 
 <!-- from: crates/lunarlight-moth-sql/tests/database.rs -->
 
@@ -115,6 +115,47 @@ assert_eq!(
 A `NULL` read into a type that is no `Option` is `SqlError::Null`, and a
 value of another kind `SqlError::Mistyped`. Each names the column, and
 never what it holds.
+
+### The same lines, derived
+
+[`lunarlight-moth-derive`](../../crates/lunarlight-moth-derive/README.md)
+is an optional crate that writes that `impl` from the struct's fields,
+and nothing else. Nothing of Moth needs it:
+
+<!-- from: crates/lunarlight-moth-derive/tests/named.rs -->
+
+```rust
+#[derive(Named)]
+pub struct Note {
+    pub id: i64,
+    #[column(name = "owner_name")]
+    pub owner: String,
+    pub rank: Option<i32>,
+    #[column(optional)]
+    pub nick: Option<String>,
+    pub done: bool,
+    pub data: Vec<u8>,
+}
+```
+
+- `name` reads a column of another name than the field's.
+- `optional` reads a row of a statement that leaves the column out, the
+  field as `None`. A column that is there is read as any other is.
+
+Written by hand, an optional column is this line of the `impl`:
+
+<!-- from: crates/lunarlight-moth-derive/tests/named.rs -->
+
+```rust
+nick: match columns.get("nick") {
+    Err(SqlError::Missing { .. }) => None,
+    read => read?,
+},
+```
+
+A word the derive does not know, `optional` on a field that is no
+`Option`, and two fields that read one column are errors while the
+application is compiled, each at the place that is off.
 
 ## Pages
 

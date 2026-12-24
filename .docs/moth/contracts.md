@@ -7,9 +7,9 @@ PHP and Python.
 
 ## Describe a route
 
-Moth has no procedural macro, so a type says its name and its JSON Schema
-by hand, as `Typed`. Each route a client calls is described after it is
-added, as an `Operation`:
+A type says its name and its JSON Schema by hand, as `Typed`, or has
+them [derived](#derive-a-types-schema). Each route a client calls is
+described after it is added, as an `Operation`:
 
 <!-- from: crates/lunarlight-moth-contract/src/lib.rs -->
 
@@ -134,6 +134,71 @@ pointer is made of the body's own keys.
 Describe the route with `.checked()` and the OpenAPI document writes the
 `422`. Each client reads the places with `invalid()`, on its error, or
 on its answer in Rust.
+
+## Derive a type's schema
+
+A schema written by hand is a constant beside its type, and `uses` adds
+each type it names:
+
+<!-- from: crates/lunarlight-moth-derive/tests/typed.rs -->
+
+```rust
+impl Typed for NewNote {
+    const NAME: &str = "NewNote";
+    const SCHEMA: &str = concat!(
+        r#"{"type":"object","properties":{"#,
+        r#""text":{"type":"string","minLength":1,"maxLength":8},"#,
+        r#""stars":{"type":"integer","format":"uint8","minimum":1,"maximum":5},"#,
+        r#""tags":{"type":"array","items":{"type":"string"}},"#,
+        r##""pinnedBy":{"$ref":"#/$defs/Owner"},"##,
+        r#""weight":{"type":"number","minimum":0,"maximum":1},"#,
+        r##""owner":{"$ref":"#/$defs/Owner"}"##,
+        r#"},"required":["text","stars","owner"]}"#,
+    );
+
+    fn uses(types: &mut Types) {
+        types.add::<Owner>();
+    }
+}
+```
+
+[`lunarlight-moth-derive`](../../crates/lunarlight-moth-derive/README.md)
+is an optional crate that writes the same `impl` from the struct's
+fields. Nothing of Moth needs it:
+
+<!-- from: crates/lunarlight-moth-derive/tests/typed.rs -->
+
+```rust
+#[derive(Deserialize, Typed)]
+pub struct NewNote {
+    #[schema(min_length = 1, max_length = 8)]
+    pub text: String,
+    #[schema(minimum = 1, maximum = 5)]
+    pub stars: u8,
+    #[serde(default)]
+    #[schema(optional)]
+    pub tags: Vec<String>,
+    #[serde(default, rename = "pinnedBy")]
+    #[schema(name = "pinnedBy")]
+    pub pinned: Option<Owner>,
+    #[serde(default)]
+    #[schema(optional, minimum = 0, maximum = 1)]
+    pub weight: f64,
+    pub owner: Owner,
+}
+```
+
+- A field's type says its member's: a `String`, a `bool`, a number, a
+  `Vec` of one, or another type that is `Typed`, which `uses` adds.
+- An `Option` and a field marked `optional` are left out of `required`.
+- `name` gives the member the name serde reads it by.
+- `min_length`, `max_length` and `format` hold a `String`, and `minimum`
+  and `maximum` a number.
+
+The derive knows the keywords above and no other. A closed set of
+values, a union and `additionalProperties` stay a schema by hand, and a
+rule that does not fit its field is an error while the application is
+compiled, at the word that is off.
 
 ## A credential
 
