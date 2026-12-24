@@ -12,6 +12,11 @@ read by: Unicode's Alphabetic, Lowercase and White_Space, and the numbers of any
 general category Nd, Nl or No. `marks.txt` holds every combining mark: each character whose
 general category is Mn, Mc or Me.
 
+`graphemes.txt` holds what says where a grapheme cluster ends, as UAX #29 reads a text: the
+Grapheme_Cluster_Break of each character, with its Indic_Conjunct_Break and whether it is
+Extended_Pictographic, every character on one line at most. `grapheme-break-test.txt` holds
+every test Unicode publishes of those rules, which the crate's tests run.
+
 `idna.txt` and `uts46.txt` hold what IDNA asks of each character of a label. A host name in
 another script is valid where each of its labels is a U-label (RFC 5890, section 2.3.2.1): every
 character PVALID, or CONTEXTJ or CONTEXTO with its rule met (RFC 5892), the label in Normalization
@@ -26,7 +31,8 @@ which this reads:
 
 - `extracted/DerivedGeneralCategory.txt`: the general category, by which a mark and a number are
   told, and which RFC 5892 reads;
-- `DerivedCoreProperties.txt`: Alphabetic, Lowercase and Default_Ignorable_Code_Point;
+- `DerivedCoreProperties.txt`: Alphabetic, Lowercase, Default_Ignorable_Code_Point and
+  Indic_Conjunct_Break;
 - `PropList.txt`: White_Space, Noncharacter_Code_Point and Join_Control;
 - `extracted/DerivedBidiClass.txt`: the bidirectional class;
 - `extracted/DerivedCombiningClass.txt`: the canonical combining class;
@@ -35,7 +41,10 @@ which this reads:
 - `UnicodeData.txt`: what a character is taken apart into, its sixth field, from which the
   normalization forms are made here as UAX #15 says;
 - `DerivedNormalizationProps.txt`: Full_Composition_Exclusion, the composites NFC does not make;
-- `CaseFolding.txt`: the full case folding, its lines of status C and F.
+- `CaseFolding.txt`: the full case folding, its lines of status C and F;
+- `auxiliary/GraphemeBreakProperty.txt`: Grapheme_Cluster_Break;
+- `auxiliary/GraphemeBreakTest.txt`: the tests of where a grapheme cluster ends;
+- `emoji/emoji-data.txt`: Extended_Pictographic.
 
 `<IdnaMappingTable.txt>` is UTS #46's table, which is no part of `UCD.zip`:
 https://www.unicode.org/Public/17.0.0/idna/IdnaMappingTable.txt. It says what the mapping does to
@@ -60,8 +69,13 @@ from typing import NamedTuple
 LAST = 0x10FFFF
 
 # The files named more than once here, each by one name: Unicode's list of
-# every character, and the four tables of a class of characters.
+# every character, its derived properties, what says where a grapheme
+# cluster ends and the tests of that, and the four tables of a class of
+# characters.
 UNICODE_DATA = "UnicodeData.txt"
+CORE = "DerivedCoreProperties.txt"
+BREAKS = "auxiliary/GraphemeBreakProperty.txt"
+BREAK_TEST = "auxiliary/GraphemeBreakTest.txt"
 ALPHABETIC = "alphabetic.txt"
 LOWERCASE = "lowercase.txt"
 NUMERIC = "numeric.txt"
@@ -76,11 +90,14 @@ ROOT = DATA.parents[2]
 # Each file read, as it is named in `<ucd>`, and the SHA-256 of its bytes at UNICODE.
 FILES = {
     "CaseFolding.txt": "ff8d8fefbf123574205085d6714c36149eb946d717a0c585c27f0f4ef58c4183",
-    "DerivedCoreProperties.txt": "24c7fed1195c482faaefd5c1e7eb821c5ee1fb6de07ecdbaa64b56a99da22c08",
+    CORE: "24c7fed1195c482faaefd5c1e7eb821c5ee1fb6de07ecdbaa64b56a99da22c08",
     "DerivedNormalizationProps.txt": "71fd6a206a2c0cdd41feb6b7f656aa31091db45e9cedc926985d718397f9e488",
     "PropList.txt": "130dcddcaadaf071008bdfce1e7743e04fdfbc910886f017d9f9ac931d8c64dd",
     "Scripts.txt": "9f5e50d3abaee7d6ce09480f325c706f485ae3240912527e651954d2d6b035bf",
     UNICODE_DATA: "2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c",
+    BREAKS: "d6b51d1d2ae5c33b451b7ed994b48f1f4dc62b2272a5831e7fd418514a6bae89",
+    BREAK_TEST: "e2d134d2c52919bace503ebb6a551c1855fe1a1faec18478c78fff254a1793ec",
+    "emoji/emoji-data.txt": "2cb2bb9455cda83e8481541ecf5b6dfda66a3bb89efa3fa7c5297eccf607b72b",
     "extracted/DerivedBidiClass.txt": "4867b4b7f0731ed1bfcd34cc6251211ff1542541fce0734b6fbda139ee80b3a4",
     "extracted/DerivedCombiningClass.txt": "191463abfbd202703c6fd6776a92a23ac44ec65e0476a7f95aa91ca492cef29b",
     "extracted/DerivedGeneralCategory.txt": "d62e5bab70ca74f099343f71224fa051cb1fdd61a1ab45c0488c44cfc0b6102e",
@@ -117,6 +134,36 @@ SCRIPTS = ["Greek", "Hebrew", "Hiragana", "Katakana", "Han"]
 # What UTS #46's mapping does to a character, as IdnaMappingTable.txt names it. A character of
 # any other status is disallowed, which uts46.txt leaves unwritten.
 STATUSES = ["valid", "ignored", "mapped", "deviation", "disallowed"]
+
+# Each line of graphemes.txt, by what its characters are: their Grapheme_Cluster_Break, their
+# Indic_Conjunct_Break and whether they are Extended_Pictographic, each None or False where a
+# character has none. UAX #29's rules read all three, and a character is of one line, so that one
+# search of the table answers for it. A character that has none of the three is on no line, and
+# one whose three no line is for is refused. A syllable of Hangul is LV where it is the first of
+# each TRAILING_COUNT and LVT otherwise, which the code counts and this holds the file to.
+SYLLABLE = "Syllable"
+GRAPHEMES = {
+    ("CR", None, False): "CR",
+    ("LF", None, False): "LF",
+    ("Control", None, False): "Control",
+    ("Extend", "Extend", False): "Extend",
+    ("Extend", "Linker", False): "Linker",
+    ("Extend", None, False): "Extend_Alone",
+    ("ZWJ", "Extend", False): "ZWJ",
+    ("Regional_Indicator", None, False): "Regional_Indicator",
+    ("Prepend", None, False): "Prepend",
+    ("SpacingMark", None, False): "SpacingMark",
+    ("L", None, False): "L",
+    ("V", None, False): "V",
+    ("T", None, False): "T",
+    ("LV", None, False): SYLLABLE,
+    ("LVT", None, False): SYLLABLE,
+    (None, "Consonant", False): "Consonant",
+    (None, None, True): "Extended_Pictographic",
+}
+# How GraphemeBreakTest.txt writes that a cluster ends at a place, and that none does.
+BREAK = "\u00f7"
+JOIN = "\u00d7"
 
 # The syllables of Hangul, which are taken apart and composed by arithmetic (the Unicode
 # Standard, section 3.12): the first syllable, the first of each kind of jamo, the place before
@@ -210,7 +257,7 @@ class Characters:
         }
         self.joinings = values(ucd, "extracted/DerivedJoiningType.txt", "U")
         self.scripts = values(ucd, "Scripts.txt", "Unknown")
-        core = properties(ucd, "DerivedCoreProperties.txt", ["Alphabetic", "Lowercase", "Default_Ignorable_Code_Point"])
+        core = properties(ucd, CORE, ["Alphabetic", "Lowercase", "Default_Ignorable_Code_Point"])
         listed = properties(ucd, "PropList.txt", ["White_Space", "Noncharacter_Code_Point", "Join_Control"])
         self.alphabetic = core["Alphabetic"]
         self.lowercase = core["Lowercase"]
@@ -218,6 +265,13 @@ class Characters:
         self.white = listed["White_Space"]
         self.noncharacters = listed["Noncharacter_Code_Point"]
         self.join_controls = listed["Join_Control"]
+        # What says where a grapheme cluster ends. A line of Indic_Conjunct_Break names the
+        # property and then its value.
+        self.breaks = values(ucd, BREAKS, "Other")
+        self.conjuncts = {
+            point: fields[2] for fields in read(ucd, CORE) if fields[1] == "InCB" for point in points_of(fields[0])
+        }
+        self.pictographs = properties(ucd, "emoji/emoji-data.txt", ["Extended_Pictographic"])["Extended_Pictographic"]
         excluded = properties(ucd, "DerivedNormalizationProps.txt", ["Full_Composition_Exclusion"])
         # What each character is taken apart into: whether only a compatibility form takes it
         # apart, which UnicodeData.txt marks with a tag such as `<wide>`, and the parts.
@@ -420,6 +474,48 @@ def set_lines(name, line, points):
     """The lines of a file that holds one set of characters: what it is and its version, then the
     set, named `line`."""
     return [f"{name} unicode {UNICODE}", f"{line} {ranges(points)}"]
+
+
+def grapheme_lines(unicode):
+    """The lines of graphemes.txt: a line for each name of GRAPHEMES, in its order."""
+    lines = {name: set() for name in GRAPHEMES.values()}
+    for point in range(LAST + 1):
+        three = (unicode.breaks.get(point), unicode.conjuncts.get(point), point in unicode.pictographs)
+        if three == (None, None, False):
+            continue
+        if three not in GRAPHEMES:
+            sys.exit(f"U+{point:04X} is {three}, which no line of graphemes.txt is for")
+        lines[GRAPHEMES[three]].add(point)
+    syllables = range(SYLLABLES, SYLLABLES + SYLLABLE_COUNT)
+    first = {point for point in lines[SYLLABLE] if unicode.breaks[point] == "LV"}
+    if lines[SYLLABLE] != set(syllables) or first != set(syllables[::TRAILING_COUNT]):
+        sys.exit(f"the syllables of Hangul are not LV at each {TRAILING_COUNT} from U+{SYLLABLES:04X} and LVT between")
+    return [f"graphemes unicode {UNICODE}"] + [f"{name} {ranges(found)}" for name, found in lines.items()]
+
+
+def break_test_line(words):
+    """One test of GraphemeBreakTest.txt, whose `words` are a mark, then a code point and a mark
+    for each character: the code points in hexadecimal, and a `/` where a cluster ends between
+    two."""
+    marks = words[::2]
+    if len(words) % 2 == 0 or marks[0] != BREAK or marks[-1] != BREAK or set(marks) - {BREAK, JOIN}:
+        sys.exit(f"{BREAK_TEST} has a test this cannot read: {' '.join(words)}")
+    written = []
+    for point, mark in zip(words[1::2], marks[1:]):
+        written.append(f"{int(point, 16):x}")
+        if mark == BREAK:
+            written.append("/")
+    return " ".join(written[:-1])
+
+
+def break_test_lines(ucd):
+    """The lines of grapheme-break-test.txt: every test of GraphemeBreakTest.txt, as many as the
+    file says it holds."""
+    lines = lines_of(Path(ucd, BREAK_TEST), BREAK_TEST)
+    tests = [words for words in (line.partition("#")[0].split() for line in lines) if words]
+    if [line for line in lines if line.startswith("# Lines: ")] != [f"# Lines: {len(tests)}"]:
+        sys.exit(f"{BREAK_TEST} holds {len(tests)} tests, and says it holds another number")
+    return [f"grapheme-break-test unicode {UNICODE}"] + [break_test_line(words) for words in tests]
 
 
 def uts46_lines(status):
@@ -678,6 +774,8 @@ def tables(ucd, table, data):
         NUMERIC: set_lines("numeric", "N", (point for point in points if unicode.category(point) in NUMBERS)),
         WHITE_SPACE: set_lines("white-space", "White_Space", unicode.white),
         "marks.txt": set_lines("marks", "mark", (point for point in points if unicode.category(point) in MARKS)),
+        "graphemes.txt": grapheme_lines(unicode),
+        "grapheme-break-test.txt": break_test_lines(ucd),
         "idna.txt": idna_lines(unicode, points, pvalid, held),
         "uts46.txt": uts46_lines(status),
     }

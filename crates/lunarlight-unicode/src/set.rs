@@ -60,6 +60,38 @@ impl Table {
     }
 }
 
+/// What each character is, where every character is one of a few kinds: the
+/// sets a file holds a line for each of, as runs in order that do not
+/// overlap, each with the kind of its line.
+#[derive(Debug)]
+pub(crate) struct Kinds<T>(Vec<(u32, u32, T)>);
+
+impl<T: Copy> Kinds<T> {
+    /// The runs of each line of `written` that a name of `lines` opens,
+    /// each as the kind beside the name. No two lines of a file hold one
+    /// character, which the tests of the file would show.
+    pub(crate) fn lines(written: &str, lines: &[(&str, T)]) -> Self {
+        let mut runs: Vec<(u32, u32, T)> = lines
+            .iter()
+            .flat_map(|(name, kind)| {
+                let Set(runs) = Set::line(written, name);
+                runs.into_iter()
+                    .map(move |(first, last)| (first, last, *kind))
+            })
+            .collect();
+        runs.sort_unstable_by_key(|(first, _, _)| *first);
+        Self(runs)
+    }
+
+    /// The kind of `character`, or `None` where no line holds it.
+    pub(crate) fn of(&self, character: char) -> Option<T> {
+        let point = u32::from(character);
+        let after = self.0.partition_point(|(_, last, _)| *last < point);
+        let (first, _, kind) = self.0.get(after)?;
+        (*first <= point).then_some(*kind)
+    }
+}
+
 /// A run written `first-last`, or one code point alone.
 pub(crate) fn run(word: &str) -> Option<(u32, u32)> {
     let (first, last) = word.split_once('-').unwrap_or((word, word));
@@ -121,6 +153,42 @@ mod tests {
         assert_eq!(Set::line(written, "other").0, [(1, 1), (2, 2)]);
         assert_eq!(Set::line(written, "marke").0, Vec::<(u32, u32)>::new());
         assert_eq!(Set::line(written, "none").0, Vec::<(u32, u32)>::new());
+    }
+
+    #[test]
+    fn a_character_is_of_the_kind_of_the_line_that_holds_it_whatever_the_lines_order() {
+        let written = "kinds unicode 1.0.0\nlate 41-5a 7b\nearly 30-39 5b\nnone\nother 21\n";
+        let kinds = Kinds::lines(written, &[("late", 'l'), ("early", 'e'), ("none", 'n')]);
+        assert_eq!(
+            kinds.0,
+            [
+                (0x30, 0x39, 'e'),
+                (0x41, 0x5a, 'l'),
+                (0x5b, 0x5b, 'e'),
+                (0x7b, 0x7b, 'l')
+            ]
+        );
+        for (character, kind) in [
+            ('0', Some('e')),
+            ('9', Some('e')),
+            ('A', Some('l')),
+            ('M', Some('l')),
+            ('Z', Some('l')),
+            ('[', Some('e')),
+            ('{', Some('l')),
+            ('\0', None),
+            ('/', None),
+            (':', None),
+            ('@', None),
+            ('\\', None),
+            ('z', None),
+            ('|', None),
+            ('!', None),
+            (char::MAX, None),
+        ] {
+            assert_eq!(kinds.of(character), kind, "{character:?}");
+        }
+        assert_eq!(Kinds::<char>::lines(written, &[]).of('0'), None);
     }
 
     #[test]
