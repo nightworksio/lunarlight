@@ -10,10 +10,8 @@ use crate::Error;
 /// common file systems take.
 pub const MOST_SEGMENT_BYTES: usize = 255;
 
-/// What parts the segments of a path.
-const SLASH: char = '/';
-
-/// What parts them as well, where a path is read as Windows reads one.
+/// What parts the segments of a path as well as `/` does, where it is read
+/// as Windows reads one.
 const BACKSLASH: char = '\\';
 
 /// The characters no portable name holds: what Windows refuses in a name,
@@ -147,12 +145,13 @@ impl From<Separators> for Reading {
 /// It is relative, parted by `/`, and climbs through no `..`, as
 /// `lunarlight_glob::stays_below` says: `a/../b` is refused rather than
 /// worked out, since what `a` is, a link among them, is the file system's
-/// to say. Its empty and `.` segments stay where they are and are passed
-/// over, so `./a//b/` is `a/b`. The path that is left is held to that rule
-/// as well as the one that was written: `./C:x` is `C:x` without its `.`, a
-/// place on a drive that the written path only hid, and leaves. So a
-/// `Below` read again from what it is written as is itself. At least one
-/// segment is left, and none holds a NUL. Read with [`Names::Portable`], every segment is also a name every
+/// to say. Its empty and `.` segments are passed over, so `./a//b/` is
+/// `a/b`, and what is left is what `lunarlight_glob::kept_below` keeps,
+/// which holds it to that rule as well as the path that was written:
+/// `./C:x` is `C:x` without its `.`, a place on a drive that the written
+/// path only hid, and leaves. So a `Below` read again from what it is
+/// written as is itself. At least one segment is left, and none holds a
+/// NUL. Read with [`Names::Portable`], every segment is also a name every
 /// file system takes. Read with [`Separators::Both`], a `\` parts it too,
 /// and every segment is a name Windows takes; it is kept parted by `/`.
 ///
@@ -199,19 +198,16 @@ impl Below {
         } else {
             Cow::Borrowed(path)
         };
-        lunarlight_glob::stays_below(&path)?;
-        let segments: Vec<String> = path
-            .split(SLASH)
-            .filter(|segment| !segment.is_empty() && *segment != ".")
+        // What is kept is held to the rule as well as what was written: a
+        // drive that stood behind a `.` stands first once it is passed over.
+        let segments: Vec<String> = lunarlight_glob::kept_below(&path)?
+            .into_iter()
             .map(str::to_owned)
             .collect();
-        // What is kept is held to the rule too: a drive that stood behind
-        // a `.` stands first once the `.` is passed over.
-        let written = segments.join("/");
-        lunarlight_glob::stays_below(&written)?;
         if segments.is_empty() {
             return Err(Error::Empty);
         }
+        let written = segments.join("/");
         for (at, segment) in segments.iter().enumerate() {
             if segment.contains('\0') {
                 return Err(Error::Nul { at });
