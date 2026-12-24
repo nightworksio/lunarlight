@@ -6,7 +6,7 @@ mod typed {
     use std::task::Poll;
 
     use lunarlight_moth::App;
-    use lunarlight_moth_contract::{Described, Typed, Types, Valid};
+    use lunarlight_moth_contract::{Contract, Described, Operation, Typed, Types, Valid};
 
     /// The types as an application writes them by hand.
     mod by_hand {
@@ -158,6 +158,64 @@ mod typed {
             #[serde(default)]
             #[schema(format = "regex")]
             pub pattern: Option<String>,
+        }
+
+        /// A member of each kind the derive writes a format for: every
+        /// whole number by its width, and a text of each format.
+        #[derive(Default, PartialEq, Deserialize, Typed)]
+        pub struct Wide {
+            pub tiny: i8,
+            pub short: i16,
+            pub whole: i32,
+            pub long: i64,
+            pub own: isize,
+            pub byte: u8,
+            pub word: u16,
+            pub count: u32,
+            pub large: u64,
+            pub size: usize,
+            pub single: f32,
+            pub double: f64,
+            pub maybe: Option<u16>,
+            pub many: Vec<u64>,
+            #[schema(format = "date-time")]
+            pub when: String,
+            #[schema(format = "date")]
+            pub day: String,
+            #[schema(format = "time")]
+            pub clock: String,
+            #[schema(format = "duration")]
+            pub span: String,
+            #[schema(format = "email")]
+            pub mail: String,
+            #[schema(format = "idn-email")]
+            pub idn_mail: String,
+            #[schema(format = "hostname")]
+            pub host: String,
+            #[schema(format = "idn-hostname")]
+            pub idn_host: String,
+            #[schema(format = "ipv4")]
+            pub v4: String,
+            #[schema(format = "ipv6")]
+            pub v6: String,
+            #[schema(format = "uri")]
+            pub link: String,
+            #[schema(format = "uri-reference")]
+            pub link_to: String,
+            #[schema(format = "iri")]
+            pub iri: String,
+            #[schema(format = "iri-reference")]
+            pub iri_to: String,
+            #[schema(format = "uuid")]
+            pub id: String,
+            #[schema(format = "uri-template")]
+            pub template: String,
+            #[schema(format = "json-pointer")]
+            pub place: String,
+            #[schema(format = "relative-json-pointer")]
+            pub place_from: String,
+            #[schema(format = "regex")]
+            pub pattern: String,
         }
     }
 
@@ -387,6 +445,38 @@ mod typed {
             assert!(!refused.contains(bad), "{refused}");
             assert_eq!(posted(&written, &body), (status, refused), "{member}");
         }
+    }
+
+    async fn widen(Valid(read): Valid<derived::Wide>) -> String {
+        read.mail
+    }
+
+    #[test]
+    fn every_format_the_derive_writes_is_one_a_contract_takes() {
+        // Each member is read, so that none is written for nothing.
+        let wide = derived::Wide {
+            mail: "ada@example.com".to_owned(),
+            ..derived::Wide::default()
+        };
+        assert!(wide != derived::Wide::default());
+        let schema = derived::Wide::SCHEMA;
+        let widths = [
+            "int8", "int16", "int32", "int", "uint8", "uint16", "uint32", "uint64", "uint",
+        ];
+        for format in widths.into_iter().chain(lunarlight_schema::FORMATS) {
+            let named = format!(r#""format":"{format}""#);
+            assert!(schema.contains(&named), "{format}");
+        }
+        let contract =
+            Contract::new().with(Operation::post("widen", "/wide").body::<derived::Wide>());
+        assert_eq!(contract.map(|_| ()), Ok(()));
+        // A body is held to it where no contract describes the route: one
+        // that is off it is refused as the request's fault, and not as a
+        // type's whose schema cannot be read.
+        let app = App::new(()).post("/notes", widen).unwrap();
+        let (status, refused) = posted(&app, "{}");
+        assert_eq!(status, 422, "{refused}");
+        assert!(refused.contains(r#""kind":"invalid_body""#), "{refused}");
     }
 
     #[test]
