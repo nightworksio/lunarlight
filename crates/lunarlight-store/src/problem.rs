@@ -59,6 +59,21 @@ impl Explain for MigrateError {
     }
 }
 
+/// A page's size is the caller's own choice, or one it passed on from
+/// whoever asked it, so the fault is its to change; no page was asked for,
+/// so nothing was read.
+impl Explain for crate::page::NoPage {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A page of keys could not be asked for at the size given.",
+            "No page was asked for, so nothing was read.",
+            "Ask for a page of at least one key, and of no more than a page holds.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 /// A lease's lifetime is the program's own choice, so the fault is its to
 /// change; nothing was taken, so nothing waits on it.
 #[cfg(feature = "lease")]
@@ -207,6 +222,28 @@ mod tests {
             Some(
                 "a lease holds for more than no time, and for less than a lifetime a clock can count"
             )
+        );
+    }
+
+    #[test]
+    fn a_page_of_no_size_says_what_a_page_holds() {
+        let problem = crate::NoPage.explain(STORE);
+        assert_eq!(problem.code(), STORE);
+        assert_eq!(
+            problem.what(),
+            "A page of keys could not be asked for at the size given."
+        );
+        assert_eq!(
+            problem.means(),
+            "No page was asked for, so nothing was read."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Ask for a page of at least one key, and of no more than a page holds."
+        );
+        assert_eq!(
+            problem.detail(),
+            Some("a page holds at least one key, and no more than 1000 of them")
         );
     }
 

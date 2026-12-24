@@ -5,6 +5,7 @@ use std::fmt;
 use lunarlight_secret::REDACTED;
 
 use crate::error::StoreError;
+use crate::page::{Cursor, Page, PageSize};
 
 /// The version a key-value store keeps beside a value.
 ///
@@ -142,6 +143,41 @@ lunarlight_port::port! {
                 let pairs = listed.await?;
                 Ok(pairs.into_iter().map(|pair| pair.key).collect())
             }
+        }
+
+        /// At most `size` of the keys under `prefix`, without their values:
+        /// the first of them where `after` is `None`, and those after the
+        /// page that answered `after` where it is a cursor. With them comes
+        /// the cursor the next page is asked with, or `None` where the
+        /// listing is done.
+        ///
+        /// The pages follow one order, the store's own, which is not the
+        /// order of [`list`](Kv::list). A key that is under `prefix` from
+        /// the first page to the last is answered once. One that is made
+        /// or deleted in between is answered once or not at all.
+        ///
+        /// A page may hold fewer keys than `size`, and none, while it has
+        /// a cursor: a store that reads past what is no key of the listing
+        /// answers so. The listing is done where `next` is `None`, and not
+        /// before.
+        ///
+        /// A cursor is asked of the store that answered it. A store that
+        /// reads all its keys at once answers each page from all of them,
+        /// as [`Page::cut`] does, and one that can read from a key on
+        /// reads the page alone.
+        ///
+        /// # Errors
+        ///
+        /// As [`keys`](Kv::keys) is refused, and where `after` was
+        /// answered for another prefix.
+        fn page(
+            &self,
+            prefix: &[String],
+            after: Option<Cursor>,
+            size: PageSize,
+        ) -> impl Future<Output = Result<Page, StoreError>> + Send => page_boxed {
+            let keys = self.keys(prefix);
+            async move { Page::cut(prefix, keys.await?, after.as_ref(), size) }
         }
     }
 

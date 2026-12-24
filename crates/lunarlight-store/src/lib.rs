@@ -11,6 +11,9 @@
 //! - [`Kv`], a key-value store whose versionstamps make a write conditional
 //!   on what was read, with [`DynKv`] for the caller that needs it as a trait
 //!   object.
+//! - [`Kv::page`], the keys under a prefix read a [`Page`] at a time: at
+//!   most a [`PageSize`] of them, and a [`Cursor`] the next page is asked
+//!   with, which crosses to another request as a text.
 //! - [`Sql`], a database that runs [`Statement`]s in one transaction and
 //!   gives an [`Answer`] to each, with [`DynSql`].
 //! - [`SqlKv`], a [`Kv`] kept in one table of a [`Sql`] database, so that
@@ -129,6 +132,7 @@ mod lease;
 mod limit;
 mod migrate;
 pub mod names;
+mod page;
 #[cfg(feature = "pieces")]
 mod pieced;
 pub mod postgres;
@@ -158,6 +162,7 @@ pub use limit::{Counted, Limit, Limiter, Mode, Starts, Tally, Verdict, Window};
 pub use lunarlight_backoff::Rate;
 pub use lunarlight_port::Boxed;
 pub use migrate::{MigrateError, Migration, migrate};
+pub use page::{Cursor, NoPage, Page, PageSize};
 #[cfg(feature = "pieces")]
 pub use pieced::{NoRoom, Pieced};
 pub use records::{Attempts, Change, Listed, Record, RecordError, Records, Unfit};
