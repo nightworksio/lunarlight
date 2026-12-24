@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/domain-after-a-dot-alone-holds",
+  "input": {
+    "text": "a=b; Domain=.; Domain=A.example"
+  },
+  "expect": {
+    "ok": {
+      "name": "a",
+      "value": "b",
+      "expires": null,
+      "max_age": null,
+      "domain": "a.example",
+      "path": null,
+      "secure": false,
+      "http_only": false,
+      "same_site": null
+    }
+  }
+}
