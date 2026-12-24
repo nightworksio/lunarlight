@@ -267,7 +267,7 @@ impl<C: Clock> Jar<C> {
         if name.len().saturating_add(value.len()) > MOST_BYTES {
             return Err(JarError(JarKind::TooLong));
         }
-        let named = cookie.domain_named().filter(|domain| !domain.is_empty());
+        let named = cookie.domain_named();
         let (key, domain, host_only) = self.held_under(&place, named)?;
         let secure = cookie.is_secure();
         if secure && !place.secure {
@@ -412,8 +412,8 @@ impl<C: Clock> Jar<C> {
     }
 
     /// What a cookie set from `place` with the domain `named`, where it
-    /// names one that is not empty, is held under: what its limit is
-    /// counted by, its domain, and whether it goes to that domain alone.
+    /// names one, is held under: what its limit is counted by, its domain,
+    /// and whether it goes to that domain alone.
     ///
     /// # Errors
     ///
@@ -424,7 +424,7 @@ impl<C: Clock> Jar<C> {
         place: &Place,
         named: Option<&str>,
     ) -> Result<(String, String, bool), JarError> {
-        let (domain, host_only) = match named.filter(|domain| !domain.is_empty()) {
+        let (domain, host_only) = match named {
             Some(domain) if self.public(domain) && domain != place.host => {
                 return Err(JarError(JarKind::PublicSuffix));
             }
