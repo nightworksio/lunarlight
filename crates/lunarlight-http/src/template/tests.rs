@@ -1,4 +1,5 @@
 use super::*;
+use lunarlight_testkit::every_text;
 
 fn template(text: &str) -> PathTemplate {
     PathTemplate::new(text).unwrap()
@@ -170,16 +171,7 @@ fn reference<'p>(texts: &[&str], part: &'p str) -> Option<Vec<&'p str>> {
 
 #[test]
 fn every_short_segment_reads_as_trying_every_split_does() {
-    let alphabet = ['a', 'b', '-'];
-    let mut parts = vec![String::new()];
-    let mut last = vec![String::new()];
-    for _ in 0..6 {
-        last = last
-            .iter()
-            .flat_map(|text| alphabet.iter().map(move |c| format!("{text}{c}")))
-            .collect();
-        parts.extend(last.iter().cloned());
-    }
+    let parts = every_text(&["a", "b", "-"], 6);
     for texts in [
         vec!["", ""],
         vec!["a", ""],
