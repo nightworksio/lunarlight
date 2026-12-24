@@ -10,7 +10,7 @@ and names, each read the same in every language that ships it.
 | [`markdown`](#markdown) | Markdown and MDX with spans, front matter edited in place | yes | | |
 | [`lines`](#lines) | a byte offset as a line and a column, and back | yes | | yes |
 | [`glob`](#glob) | `*`, `?` and `**` matched in bounded time | yes | yes | yes |
-| [`named`](#named) | an enum written as one name, and the name a typo meant | yes | yes | yes |
+| [`named`](#named) | an enum written as one name, the name a typo meant, a name's words and case | yes | yes | yes |
 
 ## `locale`
 

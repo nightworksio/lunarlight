@@ -52,7 +52,8 @@ pub(super) const ROWS: &[Component] = &[
     // moves it by. It names nothing: the caller brings the draw.
     core("lunarlight-backoff", Layer::Base),
     // A closed set of values, each written as one name and found again by
-    // it, through one declarative macro. It names nothing.
+    // it, through one declarative macro, and a name split into its words
+    // and written in a case. It names nothing.
     core("lunarlight-named", Layer::Base),
     // Addresses and the ranges they are listed in, read and written one
     // way, and IANA's special-purpose blocks. It names nothing.
@@ -186,7 +187,8 @@ pub(super) const ROWS: &[Component] = &[
     // What a code generator writes for each language: names, string
     // literals, lines with doc comments, and a client's types from a
     // schema's model. It names `named` and `shown`, in the layer below, for
-    // a language found by its name and the characters it escapes, converts
+    // a language found by its name, a name's words and casings, and the
+    // characters it escapes, converts
     // its error behind the same feature, and reads the model of `schema`, a
     // sideways edge SPEC 2.2 lists: `schema` names `json`, `http` and
     // `problem`, none of which names `codegen`, so no circle can close
