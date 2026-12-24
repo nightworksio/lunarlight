@@ -21,6 +21,18 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   the keys its `list` would, in the same order, without their values: a
   store that reads its keys apart from them, as a branch reads one tree,
   does so, and every other drops the values of its list.
+- `Kv`'s `page` answers at most a `PageSize` of the keys under a prefix,
+  one to 1000 and refused as a `NoPage` outside that, with the `Cursor` the
+  next page is asked with, or none where the listing is done. The order is
+  each store's own: a key that stays under the prefix is answered once, and
+  one made or deleted between two pages once or not at all. A page may
+  hold fewer keys than asked, and none, while it has a cursor. A cursor
+  stands after a key under its prefix, is refused under another prefix,
+  prints as a marker, and is written by `expose` as the `names` of its
+  prefix and its key with a `.` between them, which `read` reads back. The
+  port cuts a page from `keys`, in the order of the keys' parts; `SqlKv`
+  reads the names after the cursor's, one more than the page holds, and
+  `Sealed` and `Pieced` hand on the page of the store beneath.
 - `scan` reads a text of SQL as a `Dialect` reads it, for every caller
   that cuts one or checks one: where each statement ends, with a body of
   statements, a trigger's of SQLite's or a function's or a procedure's
