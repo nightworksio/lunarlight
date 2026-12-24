@@ -271,6 +271,12 @@ requires-dist = [
 name = "lunarlight-secret"
 version = "0.0.0"
 source = { editable = "secret" }
+dependencies = [
+    { name = "lunarlight-native" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "lunarlight-native", directory = "../../bindings/python" }]
 
 [[package]]
 name = "lunarlight-statement"

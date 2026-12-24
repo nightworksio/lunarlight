@@ -15,6 +15,8 @@ import pytest
 from lunarlight import secret
 from lunarlight.secret import (
     REDACTED,
+    Bound,
+    BoundError,
     Secret,
     Withholder,
     _unicode,
@@ -82,9 +84,48 @@ def expired(given: dict[str, Any]) -> dict[str, bool]:
     return {"expired": held.expired_at(datetime.fromisoformat(at))}
 
 
+def bound_read(given: dict[str, Any]) -> dict[str, Any]:
+    """The hosts of a vector of ``bound/read/`` in the form they are
+    matched in, or the refusal of the entry that is no host."""
+    (hosts,) = fields(given, "hosts")
+    try:
+        return {"ok": list(Bound(hosts).hosts)}
+    except BoundError as refused:
+        return {"error": refused.kind, "place": refused.place, "reason": refused.reason.value, "at": refused.at}
+
+
+def bound_sent(given: dict[str, Any]) -> dict[str, Any]:
+    """Why the secret of a vector of ``bound/sent/``, bound in turn to each
+    of its bindings, is not sent to its host, and whether any rendering of
+    the secret, of what a request keeps of it or of the refusal shows its
+    value."""
+    bound, name, value, host, secure = fields(given, "bound", "name", "value", "host", "secure")
+    assert isinstance(secure, bool)
+    held = Secret(value, name)
+    for binding in bound:
+        hosts, plain = fields(binding, "hosts", "plain")
+        assert isinstance(plain, bool)
+        listed = Bound(hosts)
+        held = held.bound_to(listed.over_plain() if plain else listed)
+    refused = held.misdirected(host, secure)
+    shown = [f"{held} {held!r} {held.bound!r} {held.carried()!r}", "" if refused is None else f"{refused} {refused!r}"]
+    told = None if refused is None else {"kind": refused.kind, "secret": refused.secret, "host": refused.host}
+    return {"ok": {"refused": told, "printed": any(value in one for one in shown)}}
+
+
+BOUND = {"read": bound_read, "sent": bound_sent}
+"""What answers each kind of case below ``bound/``, by its second
+directory."""
+
+
 def answer(case: str, given: dict[str, Any]) -> Any:
     """What this package answers for the input of ``case``."""
-    kind = case.split("/")[0]
+    kind, _, rest = case.partition("/")
+    if kind == "bound":
+        answers = BOUND.get(rest.split("/")[0])
+        if answers is None:
+            raise AssertionError(f"{case}: no such kind of case")
+        return answers(given)
     if kind == "setting":
         (name,) = fields(given, "name")
         return {"ok": {"secret": is_secret(name)}}
@@ -110,7 +151,7 @@ def test_every_vector_is_answered_as_it_expects() -> None:
         given, expected = vector(text, "secret", case)
         return expected, answer(case, given)
 
-    assert answer_every(((case, (case, text)) for case, text in read("secret")), one) > 20
+    assert answer_every(((case, (case, text)) for case, text in read("secret")), one) > 140
 
 
 def test_an_input_the_runner_does_not_know_is_refused() -> None:
@@ -118,6 +159,14 @@ def test_an_input_the_runner_does_not_know_is_refused() -> None:
         answer("setting/a", {"name": "a", "more": 1})
     with pytest.raises(AssertionError, match="no such kind of case"):
         answer("guess/a", {})
+    with pytest.raises(AssertionError, match="bound/guess/a: no such kind of case"):
+        answer("bound/guess/a", {})
+    with pytest.raises(AssertionError, match="no such kind of case"):
+        answer("bound", {})
+    with pytest.raises(AssertionError, match="does not know how to answer"):
+        answer("bound/read/a", {"hosts": [], "more": 1})
+    with pytest.raises(AssertionError, match="does not know how to answer"):
+        answer("bound/sent/a", {"bound": [{"hosts": [], "plain": False, "more": 1}], "value": "v", "secure": True})
 
 
 def test_the_constants_are_the_crates() -> None:

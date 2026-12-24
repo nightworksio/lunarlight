@@ -57,6 +57,35 @@ written and never sent, a dry run's: its value, `STAND_IN`, is one every
 header takes and no credential, and it is shown by the name as the real
 secret would be.
 
+## Bound to hosts
+
+A key read under a name is sent to a URL the same configuration gives, and
+a change that keeps the name and writes another URL sends the real key to
+whoever answers there. So the code that reads a secret says where it may
+go, and the secret carries that with it:
+
+```python
+key = Secret.named("API_KEY", read).only_to(["api.example"])
+key.misdirected("api.example", secure=True)  # None: it may be sent
+refused = key.misdirected("api.evil.example", secure=True)
+refused.kind, refused.secret, refused.host  # 'unlisted', 'API_KEY', 'api.evil.example'
+```
+
+A host is matched exactly, without wildcards: a host name, a name in
+another script in its A-labels, or an address. Case does not count, one dot
+of the root is left out, and a port is no part of a host. Plain `http` is
+refused unless the binding says `Bound(hosts).over_plain()`.
+
+`only_to` and `Bound` refuse an entry that is no host on its own with a
+`BoundError`: its `place` in the list, its `reason`, a `HostFault`, and the
+byte it is `at`, and never the entry, which may be a URL with a credential.
+A secret bound twice is narrowed to what both take, `derived(value)` keeps
+the name and the hosts, and `same_as` compares the hosts too.
+
+`SecretText.bound()` is where a whole text may go, and `carried()` the name
+and hosts of each bound secret in it, each a `Carried`: what a request
+keeps of a secret it writes into bytes.
+
 ## Withholding
 
 Another service's words often carry the credential it was handed: a driver
@@ -90,9 +119,10 @@ the crate reads. The package holds those tables itself rather than asking
 `str` or `unicodedata`, whose Unicode is another in each Python version,
 so it answers alike in every one.
 
-The package is Python alone, and needs no other package of Lunarlight:
-what it holds is small, and crossing into a binding would cost more than
-the work.
+A secret's value stays in Python: what the package holds of it is small,
+and crossing into a binding would cost more than the work. The hosts a
+secret is bound to are no secret, and `lunarlight-native` reads them, since
+an A-label is read with IDNA's tables, which the package does not hold.
 
 ## Lunarlight
 

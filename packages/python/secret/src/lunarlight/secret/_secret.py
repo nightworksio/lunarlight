@@ -9,6 +9,8 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime
 from typing import Any, Final, NoReturn, final
 
+from ._bound import Bound, Carried, Misdirected, misdirected
+
 REDACTED: Final = "[REDACTED]"
 """What is shown in place of a secret's value, in every language."""
 
@@ -101,11 +103,15 @@ class Secret(_Redacted):
     """A secret's value, with the name its configuration gives it where it
     has one, and when it stops being good where it is issued for a time.
 
-    The value leaves through :meth:`expose` and nothing else.
+    The value leaves through :meth:`expose` and nothing else. Where the
+    code that reads it says which hosts it is for (:meth:`only_to`), it
+    carries them, and :meth:`misdirected` says why a request to any other
+    is not sent.
     """
 
-    __slots__ = ("_expires", "_name", "_value")
+    __slots__ = ("_bound", "_expires", "_name", "_value")
 
+    _bound: Bound | None
     _expires: datetime | None
     _name: str | None
     _value: Callable[[], str]
@@ -118,6 +124,7 @@ class Secret(_Redacted):
         object.__setattr__(self, "_value", _held(value))
         object.__setattr__(self, "_name", name)
         object.__setattr__(self, "_expires", None)
+        object.__setattr__(self, "_bound", None)
 
     def __init_subclass__(cls, **kwargs: object) -> NoReturn:
         raise TypeError("a Secret is shown one way, which a subclass could change")
@@ -160,9 +167,68 @@ class Secret(_Redacted):
         The instant is no secret, and :attr:`expires` answers it, but the
         secret is shown by its name alone, as every secret is. ``at`` has a
         time zone: one without is refused with a ``ValueError``."""
-        held = Secret(self._value(), self._name)
+        held = self.derived(self._value())
         object.__setattr__(held, "_expires", instant(at))
         return held
+
+    def only_to(self, hosts: Iterable[str]) -> Secret:
+        """The same secret, sent only to ``hosts``, each a host name or an
+        address, over ``https``: said by the code that reads the secret,
+        which knows the service it is for, so that a URL changed in the
+        configuration cannot take the secret elsewhere. A secret bound
+        before is narrowed, as :meth:`bound_to` narrows it.
+
+        :raises BoundError: where an entry is not a host on its own, naming
+            its place and never the entry.
+        """
+        return self.bound_to(Bound(hosts))
+
+    def bound_to(self, bound: Bound) -> Secret:
+        """The same secret, sent only where ``bound`` lets it go, and only
+        where what it was bound to before lets it go too: a secret bound a
+        second time is narrowed, and nothing widens a binding or takes it
+        off. When it expires is kept."""
+        if not isinstance(bound, Bound):
+            raise TypeError("a secret is bound to a Bound")
+        held = Secret(self._value(), self._name)
+        object.__setattr__(held, "_expires", self._expires)
+        object.__setattr__(held, "_bound", bound if self._bound is None else self._bound.narrowed(bound))
+        return held
+
+    @property
+    def bound(self) -> Bound | None:
+        """The hosts it may be sent to, where it is bound to any. A secret
+        bound to none may be sent anywhere."""
+        return self._bound
+
+    def derived(self, value: str) -> Secret:
+        """A secret whose value is ``value``, made from this one: its
+        encoding, a signature made with it or the text it is written into.
+        It keeps this secret's name, so whatever shows the value names the
+        secret it came from, and the hosts this secret is bound to, so what
+        is made from a bound secret goes where the secret may and nowhere
+        else. When this secret expires is not kept: what is made from it is
+        good for as long as its own maker says."""
+        held = Secret(value, self._name)
+        object.__setattr__(held, "_bound", self._bound)
+        return held
+
+    def carried(self) -> Carried | None:
+        """The secret as something that holds its value in bytes of its own
+        carries it: its name and its hosts, without its value. ``None``
+        where it is bound to no hosts, since there is nothing to hold it
+        to."""
+        return None if self._bound is None else Carried(self._name, self._bound)
+
+    def misdirected(self, host: str | None, secure: bool) -> Misdirected | None:
+        """Why the secret may not be sent to ``host``, the host of a
+        request's URL as it is written, over ``https`` where ``secure`` says
+        so and over plain ``http`` otherwise; or ``None`` where it may, as
+        it always may where it is bound to no hosts. ``None`` for ``host``
+        is a URL with no host that every reader of it finds, which a bound
+        secret is not sent to. It names the secret and the host, and never
+        the value."""
+        return None if self._bound is None else misdirected(self._bound, self._name, host, secure)
 
     @property
     def expires(self) -> datetime | None:
@@ -186,12 +252,14 @@ class Secret(_Redacted):
         return redaction(self._name)
 
     def same_as(self, other: Secret) -> bool:
-        """Whether ``other`` has the same name, the same expiry and the same
-        value. Every byte is compared whatever the first difference, so the
-        time taken says nothing of where they differ."""
+        """Whether ``other`` has the same name, the same expiry, the same
+        hosts it is bound to and the same value. Every byte is compared
+        whatever the first difference, so the time taken says nothing of
+        where they differ."""
         return (
             self._name == other._name
             and self._expires == other._expires
+            and self._bound == other._bound
             and hmac.compare_digest(self._value().encode(), other._value().encode())
         )
 
@@ -280,6 +348,24 @@ class SecretText(_Redacted):
     def secrets(self) -> list[Secret]:
         """The secrets of the text, in their order."""
         return [segment for segment in self._segments if isinstance(segment, Secret)]
+
+    def carried(self) -> list[Carried]:
+        """The bound secrets of the text, each by its name and its hosts
+        alone, in their order: what a request keeps of a text it writes out
+        as bytes, so that the bytes are held to where their secrets may
+        go."""
+        return [held for held in (secret.carried() for secret in self.secrets()) if held is not None]
+
+    def bound(self) -> Bound | None:
+        """Where the whole text may be sent: what every bound secret in it
+        lets through, narrowed to what all of them do. ``None`` where none
+        of its secrets is bound, and the text may go anywhere. It is the
+        binding of a secret made from the whole text, such as a URL spelled
+        again and held as one secret."""
+        held: Bound | None = None
+        for carried in self.carried():
+            held = carried.bound if held is None else held.narrowed(carried.bound)
+        return held
 
     def holds_secret(self) -> bool:
         """Whether any piece of the text is a secret, whatever its value."""

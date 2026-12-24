@@ -23,14 +23,27 @@ beside it take credentials out of another service's words before an
 operator is shown them, as the Rust crate ``lunarlight-secret`` does, with
 the answers ``vectors/secret/`` holds.
 
-The package is Python alone: what it holds is small, and crossing into a
-binding would cost more than the work.
+A secret says which hosts it may be sent to (:meth:`Secret.only_to`), as
+a :class:`Bound`, and carries that with it: :meth:`Secret.misdirected`
+answers why a request to another host, or in the clear, is not sent, as a
+:class:`Misdirected`, and a :class:`BoundError` refuses an entry that is no
+host by its place and its :class:`HostFault`, never by what it says.
+:class:`Carried` is what a request keeps of a bound secret written into
+bytes: its name and its hosts.
+
+A secret's value stays in Python: what the package holds of it is small,
+and crossing into a binding would cost more than the work. The hosts a
+secret is bound to are no secret, and the engine reads them, since an
+A-label is read with IDNA's tables.
 """
 
 from __future__ import annotations
 
 from typing import Final
 
+import lunarlight_native
+
+from ._bound import Bound, BoundError, Carried, HostFault, Misdirected, MisdirectedKind
 from ._names import ACCOUNT_WORDS, CREDENTIAL_WORDS, SECRET_HEADERS, WHOLE_WORDS, is_secret, plain_name
 from ._secret import (
     NAMED,
@@ -71,8 +84,14 @@ __all__ = [
     "STAND_IN",
     "VERSION",
     "WHOLE_WORDS",
+    "Bound",
+    "BoundError",
+    "Carried",
     "HoldsSecret",
+    "HostFault",
     "Login",
+    "Misdirected",
+    "MisdirectedKind",
     "Secret",
     "SecretText",
     "Segment",
@@ -93,3 +112,5 @@ __all__ = [
 
 VERSION: Final = "0.0.0"
 """The version of this package, which every package of one release shares."""
+
+lunarlight_native.require("secret", VERSION)
