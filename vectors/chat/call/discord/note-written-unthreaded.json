@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "call/discord/note-written-unthreaded",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "message": "1566200000000000020",
+    "written": "**Ann** approved <@80351110224678912>'s [release 2.1](https://example.org/2.1) \\*",
+    "noting": "in_thread"
+  },
+  "expect": {
+    "error": "unthreaded"
+  }
+}

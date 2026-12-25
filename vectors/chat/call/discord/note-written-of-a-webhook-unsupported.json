@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "call/discord/note-written-of-a-webhook-unsupported",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/123/token-abc"
+    },
+    "message": "1566200000000000020",
+    "written": "**Ann** approved <@80351110224678912>'s [release 2.1](https://example.org/2.1) \\*",
+    "noting": "quoting"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

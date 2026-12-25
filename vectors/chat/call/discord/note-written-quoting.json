@@ -1,0 +1,38 @@
+{
+  "component": "chat",
+  "case": "call/discord/note-written-quoting",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "message": "1566200000000000020",
+    "written": "**Ann** approved <@80351110224678912>'s [release 2.1](https://example.org/2.1) \\*",
+    "noting": "quoting"
+  },
+  "expect": {
+    "ok": {
+      "body": {
+        "content": "**Ann** approved <@80351110224678912>'s [release 2.1](https://example.org/2.1) \\*",
+        "allowed_mentions": {
+          "parse": []
+        },
+        "message_reference": {
+          "message_id": "1566200000000000020",
+          "fail_if_not_exists": false
+        }
+      },
+      "headers": [
+        "Authorization: Bot bot-test-token",
+        "Content-Type: application/json; charset=utf-8",
+        "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+      ],
+      "method": "POST",
+      "repeatable": false,
+      "url": "https://discord.com/api/v10/channels/1566184281406177531/messages"
+    }
+  }
+}
