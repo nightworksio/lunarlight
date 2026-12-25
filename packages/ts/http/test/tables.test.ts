@@ -5,6 +5,8 @@ import { expect, test } from 'vitest';
 import { tables } from '../../tools/files.ts';
 import {
     Authorization,
+    FORM_BYTES,
+    FORM_FIELDS,
     FORM_TYPE,
     HANDED,
     HTML_TYPE,
@@ -56,6 +58,7 @@ test('the bounds of each reader are the crate’s', () => {
             MOST_HEADER_BYTES: MOST_COOKIE_HEADER_BYTES,
             MOST_MAX_AGE,
         },
+        FORM: { MOST_BYTES: FORM_BYTES, MOST_FIELDS: FORM_FIELDS },
         HOST: { MOST_BYTES, MOST_LABEL_BYTES },
         IDEMPOTENCY: { HEADER: IDEMPOTENCY_HEADER, MOST_BYTES: MOST_KEY_BYTES },
         JAR: { PER_KEY: JAR_PER_KEY, TOTAL: JAR_TOTAL },
@@ -86,6 +89,7 @@ test('the bounds of each reader are the crate’s', () => {
                 'AUTHORIZATION',
                 'CALL',
                 'COOKIE',
+                'FORM',
                 'HOST',
                 'IDEMPOTENCY',
                 'JAR',
