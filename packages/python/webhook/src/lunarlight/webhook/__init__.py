@@ -5,12 +5,12 @@ the engine of the Rust crate ``lunarlight-webhook``, reached through
 
 :func:`verify` holds a delivery to its vendor's scheme, one of
 :data:`VENDORS` or a :class:`Scheme` of one's own, with the :class:`Key`
-it is signed with, at the instant ``now`` the caller reads from its own
-clock, and answers what is :class:`Verified`; :meth:`Verified.once`
-accepts it once, asking the caller's :class:`Seen` store whether it has
-seen it, and :meth:`Verified.release` forgets one whose handling failed.
-How far its signed time may be from ``now``, and how many signatures it
-may carry, are the caller's to narrow, within :data:`MOST_TOLERANCE` and
+it is signed with, at the instant its :data:`Clock` tells, and answers
+what is :class:`Verified`; :meth:`Verified.once` accepts it once, asking
+the caller's :class:`Seen` store whether it has seen it, and
+:meth:`Verified.release` forgets one whose handling failed. How far its
+signed time may be from that instant, and how many signatures it may
+carry, are the caller's to narrow, within :data:`MOST_TOLERANCE` and
 :data:`MOST_SIGNATURES`. :func:`verify_token` checks a token pushed to the
 caller, such as Google's, :func:`check_id_token` an ID token against the
 :class:`IdTokenRules` the caller states, :func:`check_bot_framework` the
@@ -19,6 +19,11 @@ framework's rules, :func:`bot_framework_endorsement` names the keys of the
 framework's set endorsed for a channel and those passed over, and
 :func:`sign` writes the headers that sign a delivery. A
 refusal is :class:`Refused`, by a :class:`Reason` every language shares.
+
+Every check reads the time through the ``clock`` it is handed, a
+:data:`Clock`, which it asks once, before the engine is: the host's where
+none is given, so a test or a queue judges a delivery at the time it
+chooses.
 
 A key is held as a :class:`~lunarlight.secret.Secret`, so nothing prints
 it.
@@ -29,9 +34,9 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any, Final, NamedTuple, Protocol, final
+from typing import Any, Final, NamedTuple, Protocol, TypeAlias, final
 
 import lunarlight_native
 from lunarlight.secret import HoldsSecret, Secret, instant
@@ -43,6 +48,7 @@ __all__ = [
     "MOST_TOLERANCE",
     "VENDORS",
     "VERSION",
+    "Clock",
     "Endorsement",
     "IdToken",
     "IdTokenRules",
@@ -245,6 +251,24 @@ def _instant(moment: datetime | str) -> str:
     if isinstance(moment, str):
         return moment
     return instant(moment).isoformat()
+
+
+Clock: TypeAlias = Callable[[], datetime | str]
+"""What a check reads the time from: called with nothing, it answers the
+instant it is, a ``datetime`` with its offset from UTC or the RFC 3339
+text of one, which keeps a precision past the microsecond."""
+
+
+def _now() -> datetime:
+    """The host's clock, which a check reads where it is handed none."""
+    return datetime.now(UTC)
+
+
+def _told(clock: Clock) -> str:
+    """The instant ``clock`` tells, as the engine reads one. Every check
+    calls this once, so that one check judges every time it holds by one
+    instant."""
+    return _instant(clock())
 
 
 def _read_instant(text: str | None) -> datetime | None:
@@ -494,7 +518,7 @@ def verify(
     body: bytes,
     headers: Iterable[tuple[str, str]],
     keys: Iterable[Key],
-    now: datetime | str,
+    clock: Clock = _now,
     vendor: str | None = None,
     scheme: Scheme | None = None,
     method: str | None = None,
@@ -503,12 +527,13 @@ def verify(
     most_signatures: float | None = None,
 ) -> Verified:
     """The delivery whose ``body`` and ``headers`` arrived, verified by the
-    scheme of ``vendor`` or ``scheme`` with one of ``keys`` at ``now``.
-    ``method`` and ``url`` are what the delivery was sent to, for a vendor
-    that signs them too.
+    scheme of ``vendor`` or ``scheme`` with one of ``keys`` at the instant
+    ``clock`` tells, the host's where it is left out. ``method`` and
+    ``url`` are what the delivery was sent to, for a vendor that signs them
+    too.
 
     ``tolerance`` is how many whole seconds a signed time is accepted from
-    ``now`` in place of the scheme's own, from none to
+    that instant in place of the scheme's own, from none to
     :data:`MOST_TOLERANCE`: one below none is none and one past the bound
     is the bound. ``most_signatures`` refuses a delivery that carries more
     signatures than it as ``malformed``, before any is checked, from one to
@@ -522,7 +547,7 @@ def verify(
     request: dict[str, Any] = {
         "headers": _headers(headers, secrets),
         "keys": [key._written(secrets) for key in keys],
-        "now": _instant(now),
+        "now": _told(clock),
     }
     if vendor is not None:
         request["vendor"] = vendor
@@ -556,13 +581,14 @@ def verify_token(
     jwks: Mapping[str, Any] | str | bytes,
     audience: str,
     email: str,
-    now: datetime | str,
+    clock: Clock = _now,
     issuers: Iterable[str] | None = None,
 ) -> Verified:
     """A token pushed to the caller, in its ``Authorization`` header, checked
     with the issuer's keys ``jwks`` as it publishes them, for ``audience``
-    and the account ``email``. ``issuers`` are the names the issuer calls
-    itself by, Google's where it is left out.
+    and the account ``email``, at the instant ``clock`` tells, the host's
+    where it is left out. ``issuers`` are the names the issuer calls itself
+    by, Google's where it is left out.
 
     :raises Refused: where the token is not accepted.
     """
@@ -572,7 +598,7 @@ def verify_token(
         "jwks": _jwks(jwks),
         "audience": audience,
         "email": email,
-        "now": _instant(now),
+        "now": _told(clock),
     }
     if issuers is not None:
         request["issuers"] = list(issuers)
@@ -674,16 +700,16 @@ def _exposed(value: str | Secret) -> str:
 @dataclass(frozen=True, kw_only=True)
 class IdTokenRules:
     """What an ID token is held to: one of ``issuers`` issued it for one of
-    ``audiences``, valid at ``now``. ``profile`` is ``id_token``, or ``jwt``
-    for a bearer token that need not name ``sub`` or ``iat``; a rule left
-    out is the engine's own; the durations are whole seconds; ``claims``
-    holds each claim named to a pattern. The access token and the code
-    issued with the token are credentials, held as secrets, so nothing
-    prints them."""
+    ``audiences``. ``profile`` is ``id_token``, or ``jwt`` for a bearer
+    token that need not name ``sub`` or ``iat``; a rule left out is the
+    engine's own; the durations are whole seconds; ``claims`` holds each
+    claim named to a pattern. The access token and the code issued with the
+    token are credentials, held as secrets, so nothing prints them. The
+    rules name no time: a check reads it from its clock, so one set of
+    rules holds every token."""
 
     issuers: Sequence[str]
     audiences: Sequence[str]
-    now: datetime | str
     profile: str | None = None
     party: str | None = None
     nonce: str | None = None
@@ -698,15 +724,15 @@ class IdTokenRules:
     claims: Mapping[str, str] | None = None
 
 
-def _presented(token: str | Secret, rules: IdTokenRules, secrets: list[str]) -> dict[str, Any]:
-    """What a check or a screen hands the module: the token, and what it is
-    held to that was issued with it, each added to ``secrets`` and named by
-    its place."""
+def _presented(token: str | Secret, rules: IdTokenRules, clock: Clock, secrets: list[str]) -> dict[str, Any]:
+    """What a check or a screen hands the module: the token, the instant
+    ``clock`` tells, and what the token is held to that was issued with it,
+    each added to ``secrets`` and named by its place."""
     presented: dict[str, Any] = {
         "token": _lent(_exposed(token), secrets),
         "issuers": list(rules.issuers),
         "audiences": list(rules.audiences),
-        "now": _instant(rules.now),
+        "now": _told(clock),
     }
     for name, value in (("nonce", rules.nonce), ("access_token", rules.access_token), ("code", rules.code)):
         if value is not None:
@@ -731,14 +757,16 @@ def check_id_token(
     *,
     jwks: Mapping[str, Any] | str | bytes | None,
     rules: IdTokenRules,
+    clock: Clock = _now,
 ) -> IdToken:
     """The ID token ``token``, checked with the issuer's keys ``jwks``
-    against ``rules``.
+    against ``rules`` at the instant ``clock`` tells, the host's where it
+    is left out.
 
     :raises Refused: where the token is not accepted.
     """
     secrets: list[str] = []
-    presented = _presented(token, rules, secrets)
+    presented = _presented(token, rules, clock, secrets)
     if jwks is not None:
         presented["jwks"] = _jwks(jwks)
     try:
@@ -747,16 +775,17 @@ def check_id_token(
         raise _refused(failure) from None
 
 
-def screen_id_token(token: str | Secret, *, rules: IdTokenRules) -> Screened:
-    """The ID token ``token`` held to ``rules`` with no key, as
-    :func:`check_id_token` holds it, for a caller that fetches the issuer's
-    keys for each token: the issuer and the key it names. Nothing is proven:
-    a token the screen passes is checked whole, its signature first.
+def screen_id_token(token: str | Secret, *, rules: IdTokenRules, clock: Clock = _now) -> Screened:
+    """The ID token ``token`` held to ``rules`` with no key, at the instant
+    ``clock`` tells, as :func:`check_id_token` holds it, for a caller that
+    fetches the issuer's keys for each token: the issuer and the key it
+    names. Nothing is proven: a token the screen passes is checked whole,
+    its signature first.
 
     :raises Refused: where the token is not accepted.
     """
     secrets: list[str] = []
-    presented = _presented(token, rules, secrets)
+    presented = _presented(token, rules, clock, secrets)
     try:
         screened = json.loads(_carried("webhook_screen_id_token")(json.dumps(presented), secrets))
     except Failure as failure:
@@ -770,14 +799,15 @@ def check_bot_framework(
     jwks: Mapping[str, Any] | str | bytes | None,
     app_id: str,
     channel: str,
-    now: datetime | str,
+    clock: Clock = _now,
     cloud: str | None = None,
 ) -> IdToken:
     """The token the Bot Framework sent in the ``Authorization`` header of an
     activity a channel posted to the bot ``app_id``, checked with the keys of
     the framework's set ``jwks``, as it publishes them, endorsed for
     ``channel``, such as ``msteams``, under the rules of ``cloud``:
-    ``public``, where it is left out, or ``us_government``. Its
+    ``public``, where it is left out, or ``us_government``, at the instant
+    ``clock`` tells, the host's where it is left out. Its
     ``serviceurl`` claim, in lower case as the Bot Connector writes it, names
     the service the activity is answered through, which the activity names
     too, as its ``serviceUrl``, and the caller holds the one to the other.
@@ -793,7 +823,7 @@ def check_bot_framework(
         "jwks": None if jwks is None else _jwks(jwks),
         "app_id": app_id,
         "channel": channel,
-        "now": _instant(now),
+        "now": _told(clock),
     }
     if cloud is not None:
         request["cloud"] = cloud

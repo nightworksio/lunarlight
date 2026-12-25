@@ -48,7 +48,7 @@ class Failing(Store):
 
 def delivered(id: str | None) -> Verified:
     headers = sign(body=BODY, key=KEY, at=AT, vendor="standard_webhooks", id=id)
-    return verify(body=BODY, headers=headers, keys=[KEY], now=AT, vendor="standard_webhooks")
+    return verify(body=BODY, headers=headers, keys=[KEY], clock=lambda: AT, vendor="standard_webhooks")
 
 
 def test_a_released_delivery_is_accepted_again() -> None:
@@ -84,7 +84,7 @@ def test_a_store_that_fails_to_forget_refuses_as_unkept() -> None:
 def test_a_delivery_that_names_no_id_asks_the_store_nothing() -> None:
     token = "a-token-made-for-this-test"
     headers = [("X-Gitlab-Token", token)]
-    verified = verify(body=BODY, headers=headers, keys=[Key(Secret(token))], now=AT, vendor="gitlab_token")
+    verified = verify(body=BODY, headers=headers, keys=[Key(Secret(token))], clock=lambda: AT, vendor="gitlab_token")
     assert verified.id is None
     store = Failing()
     verified.release(store)
