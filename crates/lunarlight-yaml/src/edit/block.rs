@@ -27,9 +27,12 @@
 //! block mapping or an item of a block sequence whose `-` is on its line,
 //! as the document's own value is, since an indentation indicator counts
 //! from the column of what holds the block and readers count differently
-//! for a document's own value; where an indicator would pass 9; and where
+//! for a document's own value; where an indicator would pass 9; where
 //! blank lines after the block would join a text that keeps its last line
-//! ends. Such a text is written as any other is.
+//! ends; and where a line that is none of its own follows a block of no
+//! lines, a comment or a tab deeper than what holds it or a tab right
+//! after its header, which a reader takes for its first line or refuses.
+//! Such a text is written as any other is.
 
 use saphyr_parser::ScalarStyle;
 
@@ -107,6 +110,9 @@ pub(super) fn written(
         }
         None => None,
     };
+    if lines.is_empty() && borrows(text, end, holder) {
+        return None;
+    }
     let chomping = match (lines.is_empty(), breaks) {
         (_, 0) => "-",
         (false, 1) => "",
@@ -243,6 +249,21 @@ fn detected(text: &str, line: usize, holder: usize) -> Option<usize> {
         lines(text, line).find(|(_, each)| !each.trim_start_matches(' ').is_empty())?;
     let column = margin(first);
     (column > holder).then_some(column)
+}
+
+/// Whether a block of no lines that ends at `end`, held at `holder`, would
+/// be read from a line of the text after it, which is none of its own.
+///
+/// A reader takes the column of a block's lines from the first line after
+/// its header that holds more than spaces, where the block does not say
+/// it, and refuses that line where the block does and it stands less deep
+/// than it says but deeper than what holds the block. It refuses a tab
+/// that starts the line after the header whatever the block says.
+fn borrows(text: &str, end: usize, holder: usize) -> bool {
+    let tabbed = lines(text, end)
+        .next()
+        .is_some_and(|(_, each)| each.starts_with('\t'));
+    tabbed || detected(text, end, holder).is_some()
 }
 
 /// How many spaces `line` starts with.
