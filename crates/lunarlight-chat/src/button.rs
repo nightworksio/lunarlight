@@ -11,6 +11,7 @@ use lunarlight_json::{Limits, New, Options, parse_object};
 use crate::error::{Error, Kind};
 use crate::post::web;
 use crate::target::{Target, Way};
+use crate::thread::past;
 use crate::vendor::Vendor;
 
 /// The most buttons one message carries: Discord shows five rows of five
@@ -26,9 +27,12 @@ pub const MOST_BUTTON_LABEL_CHARS: usize = 75;
 /// the vendors' (<https://discord.com/developers/docs/components/reference#button>);
 /// Slack's `action_id` holds 255.
 pub const MOST_BUTTON_ID_BYTES: usize = 100;
-/// The most characters of a link button's URL: Discord's, the shortest of
-/// the vendors' (same page); Slack's holds 3000.
-pub const MOST_BUTTON_URL_CHARS: usize = 512;
+/// The most characters of the URL a link button opens on Discord
+/// (<https://discord.com/developers/docs/components/reference#button>).
+pub const MOST_DISCORD_BUTTON_URL_CHARS: usize = 512;
+/// The most characters of the URL a link button opens on Slack
+/// (<https://docs.slack.dev/reference/block-kit/block-elements/button-element/>).
+pub const MOST_SLACK_BUTTON_URL_CHARS: usize = 3_000;
 /// The most characters of the value an action carries: Slack's button
 /// `value` (<https://docs.slack.dev/reference/block-kit/block-elements/button-element/>).
 pub const MOST_BUTTON_VALUE_CHARS: usize = 2_000;
@@ -144,10 +148,12 @@ impl Button {
     ///
     /// [`Kind::BadButton`] where the label is empty or longer than
     /// [`MOST_BUTTON_LABEL_CHARS`], or `url` is not a web address as a
-    /// post's [`link`](crate::Post::link) is, or longer than
-    /// [`MOST_BUTTON_URL_CHARS`].
+    /// post's [`link`](crate::Post::link) is. How long it may be is each
+    /// vendor's own to say, [`Vendor::most_button_url`], so a button is
+    /// held to it by the target it is posted to, and a link that one chat
+    /// takes is not refused for another's bound.
     pub fn link(label: &str, url: &str) -> Result<Self, Error> {
-        if !web(url) || url.len() > MOST_BUTTON_URL_CHARS {
+        if !web(url) {
             return Err(Error::new(Kind::BadButton));
         }
         Ok(Self {
@@ -272,11 +278,26 @@ impl Vendor {
     pub const fn shows_buttons(self) -> bool {
         matches!(self, Self::Slack | Self::Discord | Self::Teams)
     }
+
+    /// The most characters of the URL a link button opens, where the
+    /// vendor bounds it: [`MOST_DISCORD_BUTTON_URL_CHARS`] on Discord and
+    /// [`MOST_SLACK_BUTTON_URL_CHARS`] on Slack. Teams names no bound of
+    /// its own for an `Action.OpenUrl`: the card it is on is held to a
+    /// message's bytes, the button's with it.
+    #[must_use]
+    pub const fn most_button_url(self) -> Option<usize> {
+        match self {
+            Self::Discord => Some(MOST_DISCORD_BUTTON_URL_CHARS),
+            Self::Slack => Some(MOST_SLACK_BUTTON_URL_CHARS),
+            Self::Teams | Self::Matrix | Self::Mastodon | Self::Ntfy | Self::Gotify => None,
+        }
+    }
 }
 
 impl Target {
     /// `buttons` held to this target: shown by its vendor, at most
-    /// [`MOST_BUTTONS`], each action's id named once.
+    /// [`MOST_BUTTONS`], each link within the vendor's own length, each
+    /// action's id named once.
     ///
     /// # Errors
     ///
@@ -284,8 +305,9 @@ impl Target {
     /// carries a value to Discord, which carries none, or a Teams webhook
     /// is given an action, whose press reaches no bot;
     /// [`Kind::TooManyButtons`] where there are more than [`MOST_BUTTONS`];
-    /// [`Kind::BadButton`] where two actions name one id, which no vendor
-    /// tells apart.
+    /// [`Kind::BadButton`] where a link is longer than
+    /// [`Vendor::most_button_url`], with how long it is and how long it
+    /// may be, or two actions name one id, which no vendor tells apart.
     pub(crate) fn held_buttons(&self, buttons: &[Button]) -> Result<Vec<Button>, Error> {
         let vendor = self.vendor;
         if buttons.is_empty() {
@@ -307,6 +329,13 @@ impl Target {
             };
             if unsupported {
                 return Err(Error::of(Kind::Unsupported, vendor));
+            }
+            // A web address is ASCII, so its bytes are its characters.
+            let long = button
+                .url()
+                .and_then(|url| past(url.len(), vendor.most_button_url()));
+            if let Some((size, most)) = long {
+                return Err(Error::of(Kind::BadButton, vendor).sized(size, most));
             }
             let again = button.id().is_some_and(|id| {
                 buttons
