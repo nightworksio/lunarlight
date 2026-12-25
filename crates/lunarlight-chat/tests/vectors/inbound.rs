@@ -43,10 +43,10 @@
 //!   room the target's user is joined to, so that `read_joined` names no
 //!   `room`. An `inbox` of Matrix names `own`, its user's id, or `local`,
 //!   the localpart alone, with `account` where it learns the whole id.
-//! - `pressed_answer`: `input` is `{ "target", "inbox", "since", "body"
-//!   }`, a `read_joined` whose first command is the one asked about, and
-//!   `expect` is `{ "ok": <request> }`, the request for the message it
-//!   replies to.
+//! - `pressed_answer`: `input` is
+//!   `{ "target", "inbox", "since", "body" }`, a `read_joined` whose
+//!   first command is the one asked about, and `expect` is
+//!   `{ "ok": <request> }`, the request for the message it replies to.
 //! - `read_press`: `input` is a `pressed_answer`'s with `status`,
 //!   `headers` and `answer`, the answer to that request, its body `null`
 //!   where it was longer than is read. `expect` is `{ "ok": null }` where
