@@ -20,6 +20,8 @@ extend-exclude = [
     "crates/lunarlight-messageformat/data/",
     # The TS package's copy of the same registry and CLDR data.
     "packages/ts/locale/src/data.ts",
+    # Its copy of the characters of a word and the small letters, Unicode's tables in hex.
+    "packages/ts/locale/src/unicode.ts",
     # HTML's named character references, which are abbreviations, not words.
     "crates/lunarlight-xml/src/html/entities.rs",
     # The TS copy of the same references, which jsonld reads a page by.

@@ -1,5 +1,6 @@
 import { byUnits, lower as lowered, upper as raised } from '@nightworksio/lunarlight-bytes';
 
+import { type Addressing, addressingOf } from './address.ts';
 import { RTL } from './cldr.ts';
 import { MOST_BYTES, TagError, textOf, tooLong } from './error.ts';
 import { maximize, minimize } from './likely.ts';
@@ -204,6 +205,24 @@ export class Tag {
     direction(): Direction {
         const script = likelyScript(this) ?? this.script;
         return script !== undefined && RTL.includes(script) ? 'rtl' : 'ltr';
+    }
+
+    /**
+     * What is known of how the language addresses its reader: the words that do so formally and
+     * informally, as German `Sie` and `du`, that it has one way only, or nothing.
+     *
+     * The tag is first made {@link Tag.canonical}, so `mo` is answered as `ro` is. The words are
+     * its language's, and where the data has words for its region, those as well: in Portugal
+     * `você` keeps a reader at a distance, and in Brazil it is how everyone is addressed and tells
+     * nothing, so `pt-PT` has it and `pt` and `pt-BR` do not. A tag without a region is not given
+     * the likely one.
+     *
+     * The words are in the script the language is likely written in, so a tag that names another
+     * script, as `ru-Latn`, is unknown. Variants and extensions change nothing.
+     */
+    addressing(): Addressing {
+        const tag = this.canonical();
+        return addressingOf(tag.language, tag.script, tag.region);
     }
 
     /**
