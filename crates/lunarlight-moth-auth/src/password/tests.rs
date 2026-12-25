@@ -8,7 +8,7 @@ use lunarlight_store::{FailedKind, Pair, Stamped, StoreError, Versionstamp};
 use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled};
 
 use super::*;
-use crate::testing::{Failing, Ports, run};
+use crate::testing::{Failing, Ports, keys, loaded, run};
 
 mod links;
 mod signing;
@@ -215,13 +215,6 @@ fn signed_in(
     run(passwords.sign_in(&ports, &sessions, &none, address, &secret(password)))
 }
 
-/// Every key the store holds below `prefix`.
-fn keys(held: &Ports, prefix: &[&str]) -> Vec<Vec<String>> {
-    let prefix: Vec<String> = prefix.iter().map(|part| (*part).to_owned()).collect();
-    let pairs: Vec<Pair> = run(held.kv.list(&prefix)).unwrap();
-    pairs.into_iter().map(|pair| pair.key).collect()
-}
-
 /// Whether `random` has no byte left to give.
 fn drained(random: &FakeRandom) -> bool {
     random.fill(&mut [0]).is_err()
@@ -262,11 +255,6 @@ impl Kv for Losing<'_> {
     ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
         self.0.list(prefix)
     }
-}
-
-/// The session `headers` carry, as the store holds it.
-fn loaded(held: &Ports, headers: &HeaderMap) -> Result<Option<Session>, AuthRefusal> {
-    run(Sessions::new().load(&*held.kv, &held.clock, headers))
 }
 
 /// What the store keeps as the epoch of the sessions of `subject`.

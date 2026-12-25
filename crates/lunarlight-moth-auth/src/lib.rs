@@ -1,8 +1,8 @@
 //! Moth's auth: bearer tokens checked by `token`, sign-in by a password
-//! hashed by `crypto`, by OAuth and `OpenID` Connect through `oauth` and
-//! `webhook`'s ID tokens, and by passkeys through `webauthn`, and sessions
-//! in a cookie of `http`'s, with a CSRF check on every request that
-//! changes something.
+//! hashed by `crypto`, by a link whose token `token` signs, by OAuth and
+//! `OpenID` Connect through `oauth` and `webhook`'s ID tokens, and by
+//! passkeys through `webauthn`, and sessions in a cookie of `http`'s,
+//! with a CSRF check on every request that changes something.
 //!
 //! Each is a component's work, wired into an application here. A feature
 //! crate is a part an application may leave out, so it names `moth` and the
@@ -44,6 +44,19 @@
 //!   address, and no answer says whether an address has an account. A
 //!   reset ends every session of the account, and a change every one but
 //!   the session it was made in.
+//! - [`MagicLinks`]: sign-in by a link sent to an address, with no
+//!   password. Who may sign in is the application's to say, through its
+//!   [`Addresses`]. Asking answers the same whether the address signs
+//!   anybody in or not, and is held to a limit for each address and each
+//!   client. The link is addressed at the application's own callback and
+//!   carries a token of `lunarlight-token`'s made for this purpose alone,
+//!   which lasts [`MAGIC_LASTS`] unless the application says and is spent
+//!   as it is followed. Its mail is the application's words, a
+//!   [`LinkMail`], the link escaped in its HTML part, and goes through
+//!   the application's [`Sender`]. Following it begins a session as every
+//!   sign-in does, in whichever browser it is followed in. A link that
+//!   can no longer be used is refused the same whatever the reason,
+//!   which its [`Unusable`] names for the log alone.
 //! - [`Provider`]: sign-in by OAuth and `OpenID` Connect, its state, its
 //!   PKCE verifier and its nonce kept in the store and answered once, its
 //!   ID token checked by `lunarlight-webhook`'s rules; a device's sign-in
@@ -79,8 +92,9 @@
 //!
 //! A handler takes it by the extractors here: a [`Session`], a
 //! [`MaybeSession`] for a page anyone may see, a [`Bearer`], [`SameOrigin`]
-//! for a request that changes something, an [`Allowed`] policy, and a
-//! [`Callback`] for the browser that comes back from a provider.
+//! for a request that changes something, an [`Allowed`] policy, a
+//! [`Callback`] for the browser that comes back from a provider, and a
+//! [`Followed`] for the browser that followed a sign-in link.
 //!
 //! A request that carries what was refused is answered with the refusal in
 //! the handler's place, and a [`Bearer`] or a [`Session`] of an application
@@ -94,6 +108,51 @@
 //! handler, which awaits them with the ports the application's context
 //! holds.
 //!
+//! # Sign-in by a link
+//!
+//! Asking for a link answers the same whether the address signs anybody
+//! in or not, and the same work is done for both. The address and the
+//! client are counted against their limits, the application's
+//! [`Addresses`] is asked whose the address is, a token is signed and the
+//! mail is written. For an address nobody signs in by, the token and the
+//! mail are then let go, and nothing is sent.
+//!
+//! What is not made equal is the application's own: how long its
+//! [`Addresses`] takes to find somebody or nobody, and how long its
+//! [`Sender`] takes to send. A sender that hands the mail to a queue and
+//! answers at once keeps the two alike.
+//!
+//! Nothing binds a link to the browser that asked for it: a mail is read
+//! on another device as often as not, and the link opens there. It proves
+//! that whoever follows it reads the mail of its address, within its
+//! minutes, once.
+//!
+//! So the request that opens a link is one another site can send, and no
+//! cookie and no check of [`Csrf`] holds it off: it is a `GET` that
+//! carries neither. Nobody else's account is opened by it, since nobody
+//! else holds the token.
+//!
+//! What it allows is a sign-in the person did not ask for. Somebody asks
+//! for a link to their own address and has another person's browser
+//! follow it, and that person then works in an account that is not
+//! theirs.
+//!
+//! An application holds that off by what its callback does:
+//!
+//! - Its `GET` signs nobody in. It reads the link with
+//!   [`MagicLinks::check`], which spends nothing, and shows a page that
+//!   names the account and asks. The page's form posts the token back,
+//!   and that request, held to the application's own pages by
+//!   [`SameOrigin`], calls [`MagicLinks::open`]. A mail scanner or a
+//!   browser that fetches the link ahead of its reader then spends no
+//!   link either.
+//! - A browser that carries a session of another subject is asked before
+//!   that session is ended, as every sign-in ends the one the browser
+//!   carried.
+//! - The page is answered with `Referrer-Policy: no-referrer`, and the
+//!   answer to the post sends the browser on to an address with no token
+//!   in it.
+//!
 //! # What is kept, and where
 //!
 //! A sign-in by a provider, a device's sign-in and a passkey ceremony each
@@ -104,6 +163,11 @@
 //! A link that resets a password or verifies an address keeps what it
 //! opens under the token the link carries, and no cookie names it: the
 //! link is followed in whichever browser its mail is read in.
+//!
+//! A link that signs a person in keeps nothing while it waits: its token
+//! says what it is for and until when. Once it is followed, the SHA-256
+//! of its token is kept with the second its time is up, so that it opens
+//! nothing twice.
 //!
 //! So what comes back is taken from the browser that began it alone, and
 //! once: a replayed answer finds nothing. Every record is kept below
@@ -136,6 +200,7 @@ mod flow;
 mod kept;
 mod limited;
 mod link;
+mod magic;
 mod passkey;
 mod password;
 mod policy;
@@ -152,6 +217,10 @@ pub use bearer::{Bearer, Bearers};
 pub use csrf::{CSRF_FIELD, CSRF_HEADER, Csrf, SameOrigin};
 pub use device::{DEVICE_COOKIE, DeviceBegun, Polled};
 pub use flow::FLOW_LASTS;
+pub use magic::{
+    Addresses, DynAddresses, FEWEST_MAGIC_LASTS, Followed, LINK_MARK, Letter, LinkMail, LinkPorts,
+    MAGIC_LASTS, MAGIC_PARAMETER, MAGIC_PURPOSE, MOST_MAGIC_LASTS, MagicLinks, Unusable,
+};
 pub use passkey::{Asked, PASSKEY_COOKIE, PasskeyRegistered, PasskeySignedIn, Passkeys};
 pub use password::{
     Account, Accounts, DynAccounts, DynSender, MOST_ADDRESS, Notice, PasswordPorts, Passwords,

@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-moth-auth"
-description = "Bearer tokens, passwords, OAuth and OpenID Connect sign-in, passkeys and cookie sessions with a CSRF check, for a Moth application"
+description = "Bearer tokens, passwords, sign-in links, OAuth and OpenID Connect sign-in, passkeys and cookie sessions with a CSRF check, for a Moth application"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -57,10 +57,11 @@ lunarlight-secret.workspace = true
 # check that a request came from the application's own pages.
 lunarlight-session.workspace = true
 # The key-value store sessions and sign-ins are kept in, and the limit a
-# password's guesses are held to.
+# password's guesses and an address's mails are held to.
 lunarlight-store = { workspace = true, features = ["limit"] }
-# Bearer tokens, read under the application's keys, and the random tokens
-# and hashes sessions and sign-ins are kept by.
+# Bearer tokens and sign-in links, made for a purpose and read under the
+# application's keys, and the random tokens and hashes sessions and
+# sign-ins are kept by.
 lunarlight-token.workspace = true
 # Passkeys: their registration and sign-in ceremonies.
 lunarlight-webauthn.workspace = true

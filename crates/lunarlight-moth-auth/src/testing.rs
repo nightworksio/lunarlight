@@ -17,6 +17,9 @@ use lunarlight_secret::Secret;
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled, sendable};
 
+use crate::refused::AuthRefusal;
+use crate::session::{Session, Sessions};
+
 /// The key the tests' bearer tokens are signed with.
 pub(crate) fn key() -> SharedKey {
     SharedKey::new(Secret::named("API_KEY", vec![7; 32])).unwrap()
@@ -111,6 +114,18 @@ impl Kv for Failing<'_> {
 /// be one a host may move to another thread.
 pub(crate) fn run<F: Future + Send>(future: F) -> F::Output {
     polled(sendable(future)).unwrap()
+}
+
+/// Every key the store holds below `prefix`.
+pub(crate) fn keys(held: &Ports, prefix: &[&str]) -> Vec<Vec<String>> {
+    let prefix: Vec<String> = prefix.iter().map(|part| (*part).to_owned()).collect();
+    let pairs: Vec<Pair> = run(held.kv.list(&prefix)).unwrap();
+    pairs.into_iter().map(|pair| pair.key).collect()
+}
+
+/// The session `headers` carry, as the store holds it.
+pub(crate) fn loaded(held: &Ports, headers: &HeaderMap) -> Result<Option<Session>, AuthRefusal> {
+    run(Sessions::new().load(&*held.kv, &held.clock, headers))
 }
 
 /// The response `answer` is written as, by an application whose one
