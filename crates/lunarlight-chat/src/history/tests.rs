@@ -454,14 +454,49 @@ fn a_matrix_page_finds_the_user_s_messages_passing_over_edits_and_redactions() {
         Some("https://matrix.to/#/%21room%3Am.example/%24root%3Am")
     );
     assert_eq!(page.next(), Some(&Cursor::new("t2")));
-    let end = json!({ "chunk": [], "start": "t2" });
-    let page = matrix()
-        .read_history(
-            &account(Vendor::Matrix, "@bot:m.example"),
-            &answer(200, &[], end.to_string()),
-        )
-        .unwrap();
-    assert_eq!(page.next(), None);
+}
+
+#[test]
+fn a_matrix_page_names_the_next_for_as_long_as_the_homeserver_names_an_end() {
+    let next = |page: Json| {
+        matrix()
+            .read_history(
+                &account(Vendor::Matrix, "@bot:m.example"),
+                &answer(200, &[], page.to_string()),
+            )
+            .unwrap()
+            .next()
+            .cloned()
+    };
+    let other = json!({
+        "type": "m.room.message", "event_id": "$other:m", "sender": "@ann:m.example",
+        "content": { "body": "hi" }
+    });
+    for (page, named) in [
+        // A page of no events is not the room's last while it names an end.
+        (
+            json!({ "chunk": [], "start": "t2", "end": "t3" }),
+            Some("t3"),
+        ),
+        (json!({ "chunk": [], "end": "t3" }), Some("t3")),
+        (
+            json!({ "chunk": [other], "start": "t2", "end": "t3" }),
+            Some("t3"),
+        ),
+        // The room's last page names none.
+        (json!({ "chunk": [], "start": "t2" }), None),
+        (json!({ "chunk": [other], "start": "t2" }), None),
+        (json!({ "chunk": [], "start": "t2", "end": "" }), None),
+        (json!({ "chunk": [], "start": "t2", "end": 7 }), None),
+        // A page that ends where it starts would be answered alike again.
+        (json!({ "chunk": [], "start": "t2", "end": "t2" }), None),
+        (
+            json!({ "chunk": [other], "start": "t2", "end": "t2" }),
+            None,
+        ),
+    ] {
+        assert_eq!(next(page.clone()), named.map(Cursor::new), "{page}");
+    }
 }
 
 #[test]
