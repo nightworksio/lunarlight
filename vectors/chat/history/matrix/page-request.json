@@ -14,7 +14,7 @@
   "expect": {
     "ok": {
       "method": "GET",
-      "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/messages?dir=b&limit=100&from=t47409-4357353_219380_26003_2265",
+      "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/messages?dir=b&limit=15&from=t47409-4357353_219380_26003_2265",
       "headers": [
         "Authorization: Bearer syt_test_token"
       ],
