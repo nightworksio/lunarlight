@@ -4,7 +4,7 @@ use serde_json::{Value as Json, json};
 
 use super::*;
 use crate::testing::{discord, mastodon, matrix, secret, sent, slack};
-use crate::{Limits, Mention, Post, Statuses};
+use crate::{Button, Limits, Mention, Post, Statuses};
 
 fn discord_hook(url: &str) -> Target {
     Target::discord_webhook(secret(url)).unwrap()
@@ -181,6 +181,62 @@ fn a_discord_webhook_s_message_is_edited_and_deleted_in_its_thread() {
             Kind::Unsupported
         );
     }
+}
+
+#[test]
+fn a_discord_webhook_s_edit_of_the_first_message_asks_for_its_buttons() {
+    let buttoned = Post::new("t", "one\n\ntwo")
+        .unwrap()
+        .button(Button::link("Notes", "https://example.org/n").unwrap());
+    let long = Limits::new().first(3).rest(3);
+    let message = posted(Vendor::Discord, "333");
+    let in_thread = Posted::kept_in_thread(Vendor::Discord, "333", "9").unwrap();
+    for (url, message, expected) in [
+        (
+            "https://discord.com/api/webhooks/1/hidden",
+            &message,
+            "https://discord.com/api/webhooks/1/hidden/messages/333?with_components=true",
+        ),
+        (
+            "https://discord.com/api/webhooks/1/hidden?thread_id=9",
+            &message,
+            "https://discord.com/api/webhooks/1/hidden/messages/333?thread_id=9&with_components=true",
+        ),
+        (
+            "https://discord.com/api/webhooks/1/hidden",
+            &in_thread,
+            "https://discord.com/api/webhooks/1/hidden/messages/333?thread_id=9&with_components=true",
+        ),
+    ] {
+        let target = discord_hook(url).limits(long);
+        let thread = target.cut(&buttoned).unwrap();
+        assert_eq!(thread.len(), 2);
+        let edit = target.edit(&thread, 0, message).unwrap();
+        assert_eq!(edit.url.expose().as_str(), expected);
+        assert!(!format!("{edit:?}{edit}").contains("hidden"));
+        assert_eq!(
+            body(&edit)["components"][0]["components"][0]["label"],
+            "Notes"
+        );
+        // A later message carries no button, and neither does a delete.
+        let later = target.edit(&thread, 1, message).unwrap();
+        let bare = expected
+            .trim_end_matches("with_components=true")
+            .trim_end_matches(['?', '&']);
+        assert_eq!(later.url.expose().as_str(), bare);
+        assert_eq!(body(&later).get("components"), None);
+        let delete = target.delete(message).unwrap();
+        assert_eq!(delete.url.expose().as_str(), bare);
+    }
+    // A post of no button asks for none.
+    let target = discord_hook("https://discord.com/api/webhooks/1/hidden");
+    let plain = target
+        .edit(&target.cut(&post()).unwrap(), 0, &message)
+        .unwrap();
+    assert_eq!(
+        plain.url.expose().as_str(),
+        "https://discord.com/api/webhooks/1/hidden/messages/333"
+    );
 }
 
 #[test]

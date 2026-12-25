@@ -52,6 +52,10 @@ const DISCORD_NO_MESSAGE: &str = "10008";
 const MATRIX_NOT_FOUND: &str = "M_NOT_FOUND";
 /// The status of a message that is not there.
 const NOT_FOUND: u16 = 404;
+/// What a Discord webhook's edit asks with so that Discord takes the
+/// message's `components`
+/// (<https://discord.com/developers/docs/resources/webhook#edit-webhook-message>).
+const WITH_COMPONENTS: &str = "with_components=true";
 
 /// What is done to a message already posted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -166,8 +170,9 @@ impl Target {
     /// it. A post that is cut into more messages, or fewer, than it was
     /// is the caller's to post on or delete the rest of. Slack's Web API
     /// edits through `chat.update`, a Discord bot or webhook a message it
-    /// posted, in the thread the message is in, a Teams bot an activity,
-    /// Mastodon a status. A Matrix edit is
+    /// posted, in the thread the message is in, a webhook asking Discord
+    /// to take the first message's buttons, which it otherwise drops, a
+    /// Teams bot an activity, Mastodon a status. A Matrix edit is
     /// an `m.replace` event, sent under a transaction id drawn from the
     /// post's key, the message's place, the event and what the edit says,
     /// so that each different edit is a transaction of its own, which a
@@ -235,7 +240,13 @@ impl Target {
         let body = write::edit_body(self, &thread.head, part, index == 0, id);
         let request = match (&self.way, vendor) {
             (Way::Webhook { url }, Vendor::Discord) => {
-                Request::new(Method::Patch, message_url(url, id, self.thread_of(message)))
+                // A webhook's buttons are kept only where the edit asks
+                // for them, as its post did.
+                let buttons = index == 0 && !thread.head.buttons.is_empty();
+                Request::new(
+                    Method::Patch,
+                    message_url(url, id, self.thread_of(message), buttons),
+                )
             }
             (Way::Api { base, .. }, Vendor::Slack) => under(Method::Post, base, "chat.update"),
             (Way::Api { base, place, .. }, Vendor::Discord) => under(
@@ -311,7 +322,7 @@ impl Target {
             (Way::Webhook { url }, Vendor::Discord) => (
                 Request::new(
                     Method::Delete,
-                    message_url(url, id, self.thread_of(message)),
+                    message_url(url, id, self.thread_of(message), false),
                 ),
                 None,
             ),
@@ -577,9 +588,11 @@ impl Target {
 /// The URL of the message `id` of the Discord webhook `url`: its path and
 /// `/messages/` and the id, then its query, which names the thread it posts
 /// in (<https://discord.com/developers/docs/resources/webhook#edit-webhook-message>),
-/// or else `thread`, the thread the message is in, where it is in one; its
-/// origin shown and the rest held, bound to the hosts the webhook's URL is.
-fn message_url(url: &Secret<String>, id: &str, thread: Option<&str>) -> SecretText {
+/// or else `thread`, the thread the message is in, where it is in one, and
+/// asks Discord to take the message's `components` where it carries
+/// `buttons`, which it otherwise passes over; its origin shown and the rest
+/// held, bound to the hosts the webhook's URL is.
+fn message_url(url: &Secret<String>, id: &str, thread: Option<&str>, buttons: bool) -> SecretText {
     let whole = url.expose();
     let (path, query) = whole
         .split_once('?')
@@ -588,7 +601,12 @@ fn message_url(url: &Secret<String>, id: &str, thread: Option<&str>) -> SecretTe
     let named = thread
         .filter(|_| !names_thread(whole))
         .map(|thread| format!("thread_id={}", segment(thread)));
-    let query: Vec<&str> = query.into_iter().chain(named.as_deref()).collect();
+    let shown = buttons.then_some(WITH_COMPONENTS);
+    let query: Vec<&str> = query
+        .into_iter()
+        .chain(named.as_deref())
+        .chain(shown)
+        .collect();
     let built = if query.is_empty() {
         format!("{path}/messages/{}", segment(id))
     } else {
