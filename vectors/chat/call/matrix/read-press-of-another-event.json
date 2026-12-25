@@ -1,0 +1,27 @@
+{
+  "component": "chat",
+  "case": "call/matrix/read-press-of-another-event",
+  "input": {
+    "call": "read_press",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "inbox": {
+      "vendor": "matrix",
+      "prefix": "!deploy",
+      "own": "@deploybot:matrix.example"
+    },
+    "since": "s72595_4483_1934",
+    "body": "{\"next_batch\":\"s72596_4484_1935\",\"rooms\":{\"join\":{\"!ops:other.example\":{\"timeline\":{\"events\":[{\"type\":\"m.room.message\",\"event_id\":\"$press:other.example\",\"sender\":\"@bob:other.example\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy yes\",\"m.relates_to\":{\"m.in_reply_to\":{\"event_id\":\"$answer:matrix.example\"}}}}]}}}}}",
+    "status": 200,
+    "headers": [],
+    "answer": "{\"type\":\"m.room.message\",\"event_id\":\"$root:matrix.example\",\"room_id\":\"!ops:other.example\",\"sender\":\"@deploybot:matrix.example\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"Deploy 2.1 to production?\",\"m.mentions\":{},\"m.relates_to\":{\"m.in_reply_to\":{\"event_id\":\"$cmd1:other.example\"}},\"lunarlight.button\":\"deploy\"},\"unsigned\":{\"age\":1234}}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200
+  }
+}
