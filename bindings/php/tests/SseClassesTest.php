@@ -16,6 +16,7 @@ use Lunarlight\Sse\SseError;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionClassConstant;
 use ValueError;
 
 /**
@@ -33,6 +34,15 @@ final class SseClassesTest extends TestCase
         self::assertSame(
             Tables::of('sse')['LIMITS'],
             ['event' => $limits->mostEvent(), 'held' => $limits->mostHeld(), 'line' => $limits->mostLine()],
+        );
+    }
+
+    public function testTheLongestWaitIsTheCrates(): void
+    {
+        // Read as the extension registers it, and not as the stub declares it.
+        self::assertSame(
+            Tables::of('sse')['MOST_RETRY'] ?? null,
+            new ReflectionClassConstant(Reconnect::class, 'MOST_RETRY')->getValue(),
         );
     }
 
