@@ -32,10 +32,12 @@
 mod content;
 mod error;
 mod limits;
+pub mod method;
 #[cfg(feature = "problem")]
 mod problem;
 mod revision;
 mod server;
+mod session;
 mod wire;
 
 pub use content::{Content, Contents, Outcome, Prompted, ToolResult};
@@ -43,3 +45,4 @@ pub use error::{Error, Reason};
 pub use limits::Limits;
 pub use revision::Revision;
 pub use server::{Argument, Info, Prompt, Resource, Server, Template, Tool};
+pub use session::{Ask, Asked, List, Phase, Session, Step, Ticket};
