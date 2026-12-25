@@ -113,7 +113,7 @@ P9.96 and P9.100. Before P10.18: P9.97.
       as its hash, lasts for a time and is taken once, the account's
       sessions ended by a reset and a change, and a port the
       application sends through, with one that records for a test. A
-      mailer is a part of its own, later.
+      mailer is a part of its own, P10.38.
 - [ ] **P10.32 Policies.** (S) `moth-auth`: a `Policy` of who may do
       what to which thing, an `Allowed` argument a handler asks it by,
       a thing denied answered `403` and a thing hidden `404` as one
@@ -154,6 +154,16 @@ P9.96 and P9.100. Before P10.18: P9.97.
       `File` with its type, its name as RFC 8187 writes it, `nosniff`,
       its `ETag` and `Last-Modified`, the conditions of RFC 9110 a
       request asks of them, and one range through `http`'s `range`.
+- [ ] **P10.38 Mail.** (M) `moth-mail`: a `Mailer` of a sender, the
+      domain its messages' ids are written at and a transport, an SMTP
+      server over the host's dialer or providers' HTTP APIs over its
+      HTTP client asked in turn; a mail the application composed, each
+      address one mailbox and the whole held to a bound; and, behind
+      its `auth` feature, `moth-auth`'s `Sender`, each notice written
+      from the application's wording with the link escaped in its HTML
+      part and a sign-in link's mail sent as it is. A notice with no
+      wording is refused as the mailer is made, and an error names
+      neither an address nor a link.
 - [ ] **P10.29 A test's requests and answers.** (S) On `TestHost`, a
       request written part by part, with a query, headers, a body of
       JSON, of a form's fields or of a form's parts; an answer held to
