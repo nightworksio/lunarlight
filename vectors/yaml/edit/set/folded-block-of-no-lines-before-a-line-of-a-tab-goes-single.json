@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/folded-block-of-no-lines-before-a-line-of-a-tab-goes-single",
+  "input": {
+    "text": "a: >\n  x\n \t\n",
+    "path": [
+      "a"
+    ],
+    "value": ""
+  },
+  "expect": {
+    "ok": "a: ''\n \t\n"
+  }
+}

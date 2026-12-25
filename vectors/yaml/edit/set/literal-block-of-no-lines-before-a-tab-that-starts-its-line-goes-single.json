@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-of-no-lines-before-a-tab-that-starts-its-line-goes-single",
+  "input": {
+    "text": "a: |\n  x\n\t\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": ""
+  },
+  "expect": {
+    "ok": "a: ''\n\t\nb: 1\n"
+  }
+}
