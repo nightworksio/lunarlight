@@ -62,7 +62,9 @@ final class SecretVectorsTest extends VectorsTestCase
     /**
      * Why a secret of the input's `name` and `value`, bound in turn to each of its `bound`, may not
      * be sent to its `host`, and whether any printing of the secret, of what it is bound to, of
-     * what a request keeps of it or of the refusal shows the value.
+     * what a request keeps of it or of the refusal shows the value. With `derived`, it is the
+     * secret `derived()` makes from that one, its value the value followed by `-derived`, that is
+     * asked and shown.
      *
      * @return array<string, mixed>
      */
@@ -73,6 +75,9 @@ final class SecretVectorsTest extends VectorsTestCase
         foreach ($input->objects('bound') as $binding) {
             $bound = Bound::of($binding->texts('hosts'));
             $secret = $secret->boundTo($binding->any('plain') === true ? $bound->overPlain() : $bound);
+        }
+        if ($input->any('derived') === true) {
+            $secret = $secret->derived($value . '-derived');
         }
         $refused = $secret->misdirected($input->maybe('host'), $input->any('secure') === true);
         $shown = (string) $secret . (string) $refused;
