@@ -299,8 +299,8 @@ export class Session {
         for (const [node, one] of zipped(root.children, read.batch)) {
             batch.replies.push(...taking(this.#one(server, message, node, one, batch, steps)));
         }
-        // The batch is written once each of its requests is answered, which is now where none
-        // asked the application.
+        // The batch is written once each of its requests is answered, which is at once where
+        // none asked the application.
         batch.whole = true;
         return written(steps, this.#settled(batch, undefined));
     }
