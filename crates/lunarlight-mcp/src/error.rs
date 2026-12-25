@@ -130,7 +130,7 @@ impl Reason {
     }
 
     /// What the reason means, as a sentence without its full stop.
-    const fn says(self) -> &'static str {
+    pub(crate) const fn says(self) -> &'static str {
         match self {
             Self::Name => "a name or a URI is empty, too long, or holds a control character",
             Self::Duplicate => "a name or a URI is given twice",
