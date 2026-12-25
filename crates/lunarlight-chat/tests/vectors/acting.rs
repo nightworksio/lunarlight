@@ -38,7 +38,9 @@
 //!   "noting" }`, with `thread` as an `act/` case has it, `key` where the
 //!   note is sent under one, and `other`, a vendor, where the message is
 //!   that vendor's; `noting` is `in_thread`, `in_thread_and_channel` or
-//!   `quoting`, and `expect` the request that says the note.
+//!   `quoting`, and `expect` the request that says the note. With
+//!   `written` in place of `markdown`, the note is a line already in the
+//!   vendor's markup, sent as it is written.
 
 use lunarlight_chat::{Act, Choice, Error, Noting, Posted, Registered, Role, Target};
 use lunarlight_http::IdempotencyKey;
@@ -93,7 +95,8 @@ struct Noted {
     target: Aimed,
     message: String,
     thread: Option<String>,
-    markdown: String,
+    markdown: Option<String>,
+    written: Option<String>,
     noting: String,
     key: Option<String>,
     other: Option<String>,
@@ -395,7 +398,11 @@ fn noting(input: &Json) -> Result<Json, Error> {
         .key
         .as_deref()
         .map(|key| IdempotencyKey::new(key).unwrap());
-    let request = target.note(&message, &input.markdown, noting, key.as_ref())?;
+    let request = match (&input.markdown, &input.written) {
+        (Some(markdown), None) => target.note(&message, markdown, noting, key.as_ref())?,
+        (None, Some(line)) => target.note_written(&message, line, noting, key.as_ref())?,
+        _ => panic!("a note is of markdown or of a written line"),
+    };
     Ok(written(&request))
 }
 

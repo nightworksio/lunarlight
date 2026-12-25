@@ -237,7 +237,7 @@ impl Target {
 
     /// The body of a note of `text` about the message `id`, in the thread
     /// whose root is `root`, as `noting` says, under `key`.
-    fn note_body(
+    pub(crate) fn note_body(
         &self,
         text: &Text,
         (id, root): (&str, &str),

@@ -164,6 +164,7 @@ mod testing;
 mod thread;
 mod vendor;
 mod write;
+mod written;
 
 pub use act::{Act, Pins};
 pub use answer::{MOST_ANSWER_BYTES, MOST_CODE, MOST_ID_BYTES, MOST_NEEDED_BYTES, Posted};
