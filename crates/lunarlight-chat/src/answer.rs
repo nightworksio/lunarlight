@@ -13,12 +13,11 @@ use std::time::Duration;
 use lunarlight_http::MediaReading;
 use lunarlight_http::call::MOST_SAID;
 use lunarlight_http::percent::{Kept, encode};
-use lunarlight_http::{Refusal as ServiceRefusal, Response};
+use lunarlight_http::{Refusal as ServiceRefusal, Response, is_segment_value};
 use lunarlight_json::{Document, Limits, Node, Options, Step, Unit, Value, parse_object};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_slack::Refusal;
 
-use crate::act::steps;
 use crate::error::{Error, Kind};
 use crate::post::web;
 use crate::target::{Target, Way, snowflake};
@@ -359,10 +358,11 @@ pub(crate) fn names_thread(url: &str) -> bool {
 /// the ids of the servers that speak its API; an ntfy id, of ASCII letters
 /// and digits; a Gotify id, a number in decimal; a Teams bot's activity
 /// id, printable ASCII with no quote or backslash. None is `.` or `..`: an
-/// id is written as a segment of a path, where either is a step.
+/// id is written as a segment of a path, where either is a step, as
+/// `lunarlight_http::is_segment_value` tells.
 pub(crate) fn shaped(vendor: Vendor, id: &str) -> bool {
     let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
-    !steps(id)
+    is_segment_value(id)
         && id.len() <= MOST_ID_BYTES
         && match vendor {
             Vendor::Slack => id

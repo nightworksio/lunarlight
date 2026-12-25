@@ -700,13 +700,5 @@ pub(crate) fn segment(id: &str) -> String {
     encode(id.as_bytes(), Kept::UNRESERVED)
 }
 
-/// Whether `text` is `.` or `..`, which whoever reads a URL takes as a step
-/// through its path, however its dots are written, so neither is one
-/// segment of a path: an id or a place that is one would name another
-/// path than the one it is written under.
-pub(crate) fn steps(text: &str) -> bool {
-    matches!(text, "." | "..")
-}
-
 #[cfg(test)]
 mod tests;
