@@ -72,7 +72,8 @@ What is here:
   connections and never answers one: what a client's time to open a
   connection is tested against, past TCP.
 - `key`, a store's key written as its parts, `pairs`, names and
-  values each owned, and `fits`, whether a `Display` fits a writer
+  values each owned, `named`, names each owned beside values as they
+  are, and `fits`, whether a `Display` fits a writer
   with room for so many bytes: the test of one that writes into another
   and hands on its error.
 - `escaping_secret` and `long_secret`, a secret's value with a sign
