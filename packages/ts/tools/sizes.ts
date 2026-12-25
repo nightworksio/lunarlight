@@ -308,6 +308,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Graph, Gmail and Amazon SES, their refusals' kinds, a message sent through APIs in turn, and
     // the Message-ID Resend is asked for; the message is the package's own entry's.
     'mail/vendors': 11_000,
+    // A session with its lists, its calls and what it writes of a tool's result, the lines of
+    // stdio, and streamable HTTP's gate, ids and stream; JSON-RPC is `json`'s, a schema's check
+    // `schema`'s, a media type `http`'s and an event's frame `sse`'s.
+    mcp: 9_900,
     // Both syntaxes read and written byte for byte as the Rust crate does, the rounding of a number
     // as ICU4X rounds it, gettext's Plural-Forms, and CLDR's rules for every language with the
     // samples of each category.
