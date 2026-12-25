@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "post/discord/profile-bullet-of-a-slash-refused",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz"
+    },
+    "post": {
+      "title": "Notes",
+      "markdown": "- one\n- [x] done\n- [ ] to do\n\n---\n\nend"
+    },
+    "profile": {
+      "bullet": "/ "
+    }
+  },
+  "expect": {
+    "error": "bad_profile"
+  }
+}
