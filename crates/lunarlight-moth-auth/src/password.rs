@@ -25,12 +25,13 @@ use lunarlight_crypto::password::{
 use lunarlight_json::New;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
-use lunarlight_store::{FailedKind, Kv, Limit, Limiter, Rate, RecordError};
+use lunarlight_store::{Kv, Limit, Rate};
 use lunarlight_token::Hash;
 
 use crate::kept::Record;
+use crate::limited::{self, by_address, by_subject};
 use crate::link::Link;
-use crate::refused::{AuthRefusal, stored};
+use crate::refused::AuthRefusal;
 use crate::session::{Session, Sessions, Started};
 
 mod account;
@@ -138,7 +139,7 @@ impl Passwords {
             ),
             reset: Link::new("password-reset", RESET_LASTS),
             verify: Link::new("address-verify", VERIFY_LASTS),
-            limits: limits_below(crate::PREFIX),
+            limits: limited::below(crate::PREFIX),
             verified: false,
         }
     }
@@ -212,7 +213,7 @@ impl Passwords {
         Self {
             reset: self.reset.prefix(prefix),
             verify: self.verify.prefix(prefix),
-            limits: limits_below(prefix),
+            limits: limited::below(prefix),
             ..self
         }
     }
@@ -625,11 +626,7 @@ impl Passwords {
     }
 
     /// `subject` counted once against `limit`, in the store and by the
-    /// clock of `ports`.
-    ///
-    /// A count the store could not keep lets nothing through: a limit
-    /// that opens where its store is down is none to whoever can bring
-    /// the store down.
+    /// clock of `ports`, as [`limited::held`] counts it.
     async fn held<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
@@ -642,23 +639,7 @@ impl Passwords {
         R: ?Sized,
         C: Clock + ?Sized,
     {
-        let limiter = Limiter::new(ports.kv, ports.clock, self.limits.clone());
-        match limiter.admit(&[(limit, subject)], 1).await {
-            Ok(verdict) if verdict.admitted() => Ok(()),
-            Ok(verdict) => Err(AuthRefusal::Throttled {
-                wait: verdict.wait(),
-            }),
-            Err(RecordError::Store(error)) => Err(stored(&error)),
-            // Every try lost to another request that counted first: those
-            // are done within the second.
-            Err(RecordError::Contended { .. }) => Err(AuthRefusal::Throttled {
-                wait: Some(Duration::from_secs(1)),
-            }),
-            // What is kept at the limit's key is no count of it.
-            Err(_) => Err(AuthRefusal::Store {
-                failed: FailedKind::Refused,
-            }),
-        }
+        limited::held(ports.kv, ports.clock, &self.limits, &[(limit, subject)]).await
     }
 
     /// The account `found`, and its kept hash, where `password` is its
@@ -726,24 +707,6 @@ impl Passwords {
 fn named(address: &str) -> Option<String> {
     let name = address.trim().to_lowercase();
     (!name.is_empty() && name.len() <= MOST_ADDRESS).then_some(name)
-}
-
-/// What a limit counts the address `name` by: the SHA-256 of it, so a
-/// limit's key holds no address, marked as an address, so that an account
-/// whose subject reads as one is counted apart.
-fn by_address(name: &str) -> String {
-    Hash::of(&format!("address {name}")).hex()
-}
-
-/// What a limit counts the account of `subject` by, as [`by_address`]
-/// counts an address.
-fn by_subject(subject: &str) -> String {
-    Hash::of(&format!("subject {subject}")).hex()
-}
-
-/// Where a store's limits are kept below `prefix`.
-fn limits_below(prefix: &str) -> Vec<String> {
-    vec![prefix.to_owned(), "limit".to_owned()]
 }
 
 /// `account` and its kept hash, where it has a password.

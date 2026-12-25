@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize};
 use std::sync::{Arc, Mutex};
 
 use lunarlight_rand::Random;
-use lunarlight_store::{Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{FailedKind, Pair, Stamped, StoreError, Versionstamp};
 use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled};
 
 use super::*;
