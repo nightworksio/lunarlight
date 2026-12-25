@@ -84,10 +84,12 @@
 //!   key ([`Target::request_keyed`]), as a Matrix edit and redaction may
 //!   ([`Target::edit_keyed`], [`Target::delete_keyed`]), and a post may
 //!   carry a [`route`](Post::route) beside its marker.
-//! - A link button's address is held to its own vendor's length
-//!   ([`Vendor::most_button_url`]), and the limits cap how many mentions
-//!   the first message pings ([`Limits::first_mentions`]) and each
-//!   message of mentions alone after it ([`Limits::rest_mentions`]).
+//! - A link button's address and an action's id, one word of any script,
+//!   are each held to their own vendor's length
+//!   ([`Vendor::most_button_url`], [`Vendor::most_button_id`]), and the
+//!   limits cap how many mentions the first message pings
+//!   ([`Limits::first_mentions`]) and each message of mentions alone
+//!   after it ([`Limits::rest_mentions`]).
 //! - A target is made before it has its credential, for what cuts a post
 //!   and holds none: a Teams bot not signed in
 //!   ([`Target::teams_bot_unsigned`]), which is [`signed`](Target::signed)
@@ -200,8 +202,9 @@ pub use act::{Act, Pins};
 pub use answer::{MOST_ANSWER_BYTES, MOST_CODE, MOST_ID_BYTES, MOST_NEEDED_BYTES, Posted};
 pub use bot::{Cloud, MOST_TEAMS_BOT_BYTES};
 pub use button::{
-    Button, MOST_BUTTON_ID_BYTES, MOST_BUTTON_LABEL_CHARS, MOST_BUTTON_VALUE_CHARS, MOST_BUTTONS,
-    MOST_DISCORD_BUTTON_URL_CHARS, MOST_SLACK_BUTTON_URL_CHARS, Style,
+    Button, MOST_BUTTON_ID_CHARS, MOST_BUTTON_LABEL_CHARS, MOST_BUTTON_VALUE_CHARS, MOST_BUTTONS,
+    MOST_DISCORD_BUTTON_ID_CHARS, MOST_DISCORD_BUTTON_URL_CHARS, MOST_SLACK_BUTTON_URL_CHARS,
+    Style,
 };
 pub use commands::{
     Choice, MOST_COMMAND_DESCRIPTION_CHARS, MOST_COMMAND_NAME_CHARS, MOST_COMMANDS, MOST_OPTIONS,

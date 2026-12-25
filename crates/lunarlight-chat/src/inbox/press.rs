@@ -19,7 +19,7 @@ use lunarlight_json::Node;
 use super::{Command, Context, Inbox, Press, Reply, Taking, To};
 use crate::act::{matrix_absent, segment};
 use crate::answer::shaped;
-use crate::button::MOST_BUTTON_ID_BYTES;
+use crate::button::word;
 use crate::error::{Error, Kind};
 use crate::history::{MOST_PAGE_BYTES, at, text_at};
 use crate::request::{MATRIX_MESSAGE, room_url};
@@ -127,17 +127,17 @@ impl Inbox {
 
 /// The action the message `found` carries as its content's member
 /// `member`, and the thread it is in, where it is a message `own` sent
-/// that carries one: an id as a button's is, of 1 to
-/// [`MOST_BUTTON_ID_BYTES`] bytes of printable ASCII.
+/// that carries one: an id as a button's is, one word of any script no
+/// longer than a Matrix answer carries
+/// ([`Vendor::most_button_id`]), so every id an answer is given is read
+/// back, and nothing else is.
 fn carried(found: &Node<'_>, own: &str, member: &str) -> Option<(String, Option<String>)> {
     if text_at(found, "type") != Some(MATRIX_MESSAGE) || text_at(found, "sender") != Some(own) {
         return None;
     }
     let content = at(found, "content")?;
-    let action = text_at(&content, member).filter(|id| {
-        (1..=MOST_BUTTON_ID_BYTES).contains(&id.len())
-            && id.bytes().all(|byte| byte.is_ascii_graphic())
-    })?;
+    let action =
+        text_at(&content, member).filter(|id| word(id, Vendor::Matrix.most_button_id()))?;
     let thread = at(&content, "m.relates_to")
         .filter(|relation| text_at(relation, "rel_type") == Some(MATRIX_THREAD))
         .and_then(|relation| text_at(&relation, "event_id"))

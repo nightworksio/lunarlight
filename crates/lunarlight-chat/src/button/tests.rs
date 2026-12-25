@@ -66,7 +66,7 @@ fn a_link_is_held_to_the_length_its_own_vendor_takes() {
         assert_eq!(error.vendor(), Some(target.vendor()));
         assert_eq!(error.sizes(), Some((most + 1, most)));
         // An action opens no address, and is of no length.
-        let go = Button::action("Go", &"a".repeat(MOST_BUTTON_ID_BYTES), Style::Primary).unwrap();
+        let go = Button::action("Go", "go", Style::Primary).unwrap();
         assert!(target.held_buttons(&[go, linked(most)]).is_ok());
     }
     // Teams bounds the card, and not the address on it.
@@ -84,16 +84,79 @@ fn a_link_is_held_to_the_length_its_own_vendor_takes() {
 }
 
 #[test]
-fn an_action_s_id_is_printable_ascii_within_its_bound() {
+fn an_action_s_id_is_one_word_of_any_script_within_its_bound() {
     let button = Button::action("Go", "go:now", Style::Danger).unwrap();
     assert_eq!(button.id(), Some("go:now"));
     assert_eq!(button.style(), Some(Style::Danger));
     assert_eq!(button.url(), None);
-    assert!(Button::action("Go", &"a".repeat(MOST_BUTTON_ID_BYTES), Style::Primary).is_ok());
-    for id in ["", "a b", "é", &"a".repeat(MOST_BUTTON_ID_BYTES + 1)] {
-        let error = Button::action("Go", id, Style::Primary).unwrap_err();
-        assert_eq!(error.reason(), Kind::BadButton, "{id}");
+    // It is counted in characters, whatever bytes each is written in.
+    for id in [
+        "a",
+        "\u{e9}",
+        "\u{43e}\u{442}\u{43a}\u{440}\u{44b}\u{442}\u{44c}:\u{2713}",
+        &"\u{e9}".repeat(MOST_BUTTON_ID_CHARS - 1),
+        &"\u{e9}".repeat(MOST_BUTTON_ID_CHARS),
+    ] {
+        let button = Button::action("Go", id, Style::Primary).unwrap();
+        assert_eq!(button.id(), Some(id));
     }
+    for id in [
+        "",
+        "a b",
+        " a",
+        "a\tb",
+        "a\nb",
+        "a\u{0}b",
+        "a\u{7f}b",
+        "a\u{85}b",
+        "a\u{a0}b",
+        "a\u{2028}b",
+        "a\u{3000}b",
+        &"a".repeat(MOST_BUTTON_ID_CHARS + 1),
+    ] {
+        let error = Button::action("Go", id, Style::Primary).unwrap_err();
+        assert_eq!(error.reason(), Kind::BadButton, "{id:?}");
+        assert_eq!(error.sizes(), None);
+    }
+}
+
+/// An action whose id is `chars` characters, each of two bytes.
+fn acting(chars: usize) -> Button {
+    Button::action("Go", &"\u{e9}".repeat(chars), Style::Primary).unwrap()
+}
+
+#[test]
+fn an_action_s_id_is_held_to_the_length_its_own_vendor_takes() {
+    assert_eq!(Vendor::Discord.most_button_id(), 100);
+    for vendor in [
+        Vendor::Slack,
+        Vendor::Teams,
+        Vendor::Matrix,
+        Vendor::Mastodon,
+        Vendor::Ntfy,
+        Vendor::Gotify,
+    ] {
+        assert_eq!(vendor.most_button_id(), 255, "{vendor:?}");
+    }
+    let most = MOST_DISCORD_BUTTON_ID_CHARS;
+    for chars in [most - 1, most] {
+        let held = discord().held_buttons(&[acting(chars)]).unwrap();
+        assert_eq!(held, [acting(chars)]);
+    }
+    let error = discord().held_buttons(&[acting(most + 1)]).unwrap_err();
+    assert_eq!(error.reason(), Kind::BadButton);
+    assert_eq!(error.vendor(), Some(Vendor::Discord));
+    assert_eq!(error.sizes(), Some((most + 1, most)));
+    // What Discord refuses, Slack and a Teams bot take, up to the longest
+    // id there is.
+    let bot = Target::teams_bot("https://smba.example", secret("t"), "19:abc").unwrap();
+    for target in [slack(), bot] {
+        for chars in [most + 1, MOST_BUTTON_ID_CHARS] {
+            assert!(target.held_buttons(&[acting(chars)]).is_ok(), "{chars}");
+        }
+    }
+    // A link is held to its own bound, and not to an id's.
+    assert!(discord().held_buttons(&[linked(most + 1)]).is_ok());
 }
 
 #[test]

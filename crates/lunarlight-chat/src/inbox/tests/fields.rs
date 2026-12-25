@@ -127,6 +127,47 @@ fn a_slack_command_and_press_name_their_workspace_and_organization() {
 }
 
 #[test]
+fn a_press_names_an_id_of_any_script_as_it_was_written() {
+    // The longest id a button takes, each character of two bytes, and one
+    // of letters and signs outside ASCII.
+    let longest = "\u{e9}".repeat(crate::MOST_BUTTON_ID_CHARS);
+    let word = "\u{43e}\u{442}\u{43a}\u{440}\u{44b}\u{442}\u{44c}:\u{2713}";
+    for id in [word, longest.as_str()] {
+        let button = crate::Button::action("Go", id, crate::Style::Primary).unwrap();
+        let buttons = std::slice::from_ref(&button);
+        // Slack writes it as an `action_id`, and a press names it.
+        let block: Json =
+            serde_json::from_str(&crate::button::slack(buttons).unwrap().compact()).unwrap();
+        let payload = json!({
+            "type": "block_actions",
+            "user": { "id": "U1" },
+            "channel": { "id": "C1" },
+            "response_url": "https://hooks.slack.com/actions/T1/1/x",
+            "actions": [{ "action_id": block["elements"][0]["action_id"] }]
+        });
+        let sent = form(&[("payload", payload.to_string().as_str())]);
+        assert_eq!(press(slack::read(SLACK_HOOKS, &sent)).action(), id);
+        // A Teams card names it as its `verb`.
+        let mut body = activity();
+        body["type"] = json!("invoke");
+        body["name"] = json!("adaptiveCard/action");
+        body["value"] = json!({ "action": { "type": "Action.Execute", "verb": id } });
+        let read = teams::read(&public(), Some(SERVICE), body.to_string().as_bytes());
+        assert_eq!(press(Some(read.unwrap())).action(), id);
+    }
+    // Discord writes it as a `custom_id`, of a hundred characters at most.
+    let id = "\u{e9}".repeat(crate::MOST_DISCORD_BUTTON_ID_CHARS);
+    let button = crate::Button::action("Go", &id, crate::Style::Primary).unwrap();
+    let written = crate::button::discord(std::slice::from_ref(&button)).unwrap();
+    let rows: Json = serde_json::from_str(&written.compact()).unwrap();
+    let mut pressed = discord_command();
+    pressed["type"] = json!(3);
+    pressed["data"] = json!({ "custom_id": rows[0]["components"][0]["custom_id"] });
+    let read = discord::read(APPLICATION, pressed.to_string().as_bytes());
+    assert_eq!(press(read).action(), id);
+}
+
+#[test]
 fn a_teams_activity_names_its_tenant_its_member_and_its_channel() {
     let origin = &public();
     let read = |body: &Json| teams::read(origin, Some(SERVICE), body.to_string().as_bytes());

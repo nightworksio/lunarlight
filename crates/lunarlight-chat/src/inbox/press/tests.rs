@@ -3,6 +3,7 @@ use lunarlight_testkit::exchange::{header, response as answered};
 use serde_json::{Value as Json, json};
 
 use super::*;
+use crate::button::{Button, Style};
 use crate::history::{Account, Cursor};
 use crate::inbox::Interaction;
 use crate::testing::{matrix as room, secret, slack};
@@ -187,7 +188,10 @@ fn the_action_is_read_under_the_target_s_marking() {
 #[test]
 fn a_reply_to_what_is_no_answer_of_the_bot_s_that_offers_an_action_presses_nothing() {
     let carrying = offering("lunarlight.button", &json!("deploy"));
-    let longest = "x".repeat(MOST_BUTTON_ID_BYTES);
+    // The longest id a Matrix answer carries is read back, counted in
+    // characters, as it was when the button was given it.
+    let longest = "\u{e9}".repeat(Vendor::Matrix.most_button_id());
+    assert!(Button::action("Deploy", &longest, Style::Primary).is_ok());
     let held = event(BOT, &offering("lunarlight.button", &json!(longest)));
     assert_eq!(read(&held).unwrap().unwrap().action(), longest);
     let mut state = deploy();
@@ -216,6 +220,10 @@ fn a_reply_to_what_is_no_answer_of_the_bot_s_that_offers_an_action_presses_nothi
                 &offering("lunarlight.button", &json!(format!("{longest}x"))),
             ),
             "an action longer than a button's",
+        ),
+        (
+            event(BOT, &offering("lunarlight.button", &json!("de\u{7}ploy"))),
+            "an action with a control character",
         ),
         (
             event(BOT, &offering("lunarlight.button", &json!("de ploy"))),
