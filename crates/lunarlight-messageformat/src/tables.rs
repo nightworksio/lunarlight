@@ -1,12 +1,28 @@
 //! The constants the twins in other languages hold themselves to, written
 //! into `tables.json` for their tests to read: the kinds of error an
-//! application's function answers with, and the bounds a message, what it
-//! is formatted with and a gettext expression are held to.
+//! application's function answers with, the bounds a message, what it
+//! is formatted with and a gettext expression are held to, and what a
+//! pseudo-localised message is written with.
 
 use lunarlight_testkit::tables::Tables;
-use serde_json::json;
+use serde_json::{Map, Value, json};
 
-use crate::{Formatter, FunctionErrorKind, Message, PluralForms};
+use crate::{Formatter, FunctionErrorKind, Message, PluralForms, Pseudo, PseudoPreset};
+
+/// The options of every preset, under its name.
+fn presets() -> Value {
+    let presets = PseudoPreset::ALL.into_iter().map(|preset| {
+        let pseudo = Pseudo::preset(preset);
+        let options = json!({
+            "accents": pseudo.accents(),
+            "share": pseudo.share(),
+            "open": pseudo.open(),
+            "close": pseudo.close(),
+        });
+        (preset.name().to_owned(), options)
+    });
+    Value::Object(presets.collect::<Map<_, _>>())
+}
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -26,6 +42,13 @@ fn the_tables_are_the_constants() {
             "PLURAL_FORMS_MOST_DEPTH": PluralForms::MOST_DEPTH,
             "PLURAL_FORMS_MOST_FORMS": PluralForms::MOST_FORMS,
             "PLURAL_FORMS_EVALUATED_DEPTH": PluralForms::EVALUATED_DEPTH,
+            "PSEUDO_BRACKET_REFUSED": Pseudo::BRACKET_REFUSED,
+            "PSEUDO_FILLER": Pseudo::FILLER,
+            "PSEUDO_LOWER": Pseudo::LOWER,
+            "PSEUDO_UPPER": Pseudo::UPPER,
+            "PSEUDO_MOST_BRACKET_BYTES": Pseudo::MOST_BRACKET_BYTES,
+            "PSEUDO_MOST_SHARE": Pseudo::MOST_SHARE,
+            "PSEUDO_PRESETS": presets(),
         }))
         .unwrap();
 }
