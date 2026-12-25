@@ -28,7 +28,7 @@ lunarlight/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-moth/      Moth's core (2.4), its feature crates, hosts and derives:
     lunarlight-moth-sql/ -moth-queue/ -moth-workflow/ -moth-auth/
-    lunarlight-moth-otel/ -moth-contract/ -moth-cli/
+    lunarlight-moth-otel/ -moth-contract/ -moth-mail/ -moth-cli/
     lunarlight-moth-tokio/ -moth-workers/ -moth-spin/ -moth-lambda/
     lunarlight-moth-derive/
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
