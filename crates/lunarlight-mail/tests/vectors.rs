@@ -68,10 +68,12 @@
 //!   received before TLS, which the connection refuses to secure over;
 //!   `{ "silent": true }`, nothing ever again; `{ "closes": true }`; and
 //!   `{ "breaks" }`, a read or write failing as the kind it names. It may
-//!   have `dial`, `unreached` or `silent`, where no connection is made;
-//!   and `waits`, `{ "greeting_ms", "command_ms", "mail_ms",
-//!   "recipient_ms", "data_ms", "block_ms", "end_ms", "quit_ms",
-//!   "at_most_ms" }`, each where it is set. `expect` is `{ "ok": {
+//!   have `dial`, `unreached` or `silent`, where no connection is made,
+//!   or `none`, where none may be asked for; `only_to` in its `auth`, the
+//!   hosts the password is bound to; and `waits`, `{ "greeting_ms",
+//!   "command_ms", "mail_ms", "recipient_ms", "data_ms", "block_ms",
+//!   "end_ms", "quit_ms", "at_most_ms" }`, each where it is set. `expect`
+//!   is `{ "ok": {
 //!   "transcript", "ended_ms", "last", "error", "stage", "code",
 //!   "enhanced", "recipient", "unanswered", "perhaps_delivered",
 //!   "cleartext", "finished" } }`: the dial (`open host:port tls` or
@@ -251,6 +253,7 @@ mod runner {
         mechanism: String,
         username: String,
         password: String,
+        only_to: Option<Vec<String>>,
     }
 
     #[derive(Deserialize)]
@@ -493,7 +496,11 @@ mod runner {
     }
 
     fn auth(credentials: Credentials) -> Result<Auth, Error> {
-        let password = Secret::named("PASSWORD", credentials.password);
+        let password: Secret<String> = Secret::named("PASSWORD", credentials.password);
+        let password = match credentials.only_to {
+            Some(hosts) => password.only_to(hosts).unwrap(),
+            None => password,
+        };
         match credentials.mechanism.as_str() {
             "plain" => Auth::plain(&credentials.username, password),
             "login" => Auth::login(&credentials.username, password),
@@ -636,6 +643,7 @@ mod runner {
             None => dialer.opening(&dial, script(input.server, &timer)),
             Some("unreached") => dialer.unreached(&dial),
             Some("silent") => dialer.silent(&dial),
+            Some("none") => dialer,
             Some(other) => panic!("no dial {other}"),
         };
         let waits = waits(&input.waits);
