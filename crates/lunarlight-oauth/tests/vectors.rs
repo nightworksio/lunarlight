@@ -24,7 +24,10 @@
 //!   refused stays refused when another replaces it. `expect` is
 //!   `{ "ok": { "method", "url", "headers", "body" } }`, the headers as
 //!   `[name, value]` pairs in order, and `most`, the bytes of the answer
-//!   that are read, where `within` is given.
+//!   that are read, where `within` is given. A `client` with a secret may
+//!   have `only_to`, the hosts its secret is bound to, and `expect.ok` then
+//!   has `misdirected`: `{ "kind", "host" }`, why the request may not be
+//!   sent where it goes, or `null` where it may.
 //! - `preview/…`: `input` as in `request/`, with any token, secret and
 //!   assertion empty or not. `expect` is `{ "ok": { "method", "url",
 //!   "headers", "body" } }` as in `request/`, the request written with
@@ -192,12 +195,22 @@ mod runner {
         match text(&value["proof"]) {
             "public" => Client::public(text(&value["id"])),
             "unnamed" => Client::unnamed(),
-            "basic" => Client::basic(text(&value["id"]), secret(&value["secret"])),
-            "post" => Client::post(text(&value["id"]), secret(&value["secret"])),
+            "basic" => Client::basic(text(&value["id"]), bound_secret(value)),
+            "post" => Client::post(text(&value["id"]), bound_secret(value)),
             "assertion" => {
                 Client::assertion(opt(value, "id").as_deref(), secret(&value["assertion"]))
             }
             other => panic!("no proof {other}"),
+        }
+    }
+
+    /// The client's secret, bound to the hosts `only_to` names where the
+    /// client has it.
+    fn bound_secret(client: &Value) -> Secret<String> {
+        let secret = secret(&client["secret"]);
+        match client.get("only_to").and_then(Value::as_array) {
+            Some(hosts) => secret.only_to(hosts.iter().map(text)).unwrap(),
+            None => secret,
         }
     }
 
@@ -263,6 +276,7 @@ mod runner {
 
     /// What `request` is, as a vector writes it.
     fn sent(request: Request, input: &Value) -> Value {
+        let refused = request.misdirected();
         let headers: Vec<Value> = request
             .headers
             .iter()
@@ -276,6 +290,12 @@ mod runner {
         });
         if input.get("within").is_some() {
             answer["most"] = json!(request.most);
+        }
+        if input["client"].get("only_to").is_some() {
+            answer["misdirected"] = refused.map_or(
+                Value::Null,
+                |refused| json!({ "kind": refused.kind(), "host": refused.host() }),
+            );
         }
         answer
     }
