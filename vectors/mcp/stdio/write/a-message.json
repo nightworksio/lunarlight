@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "stdio/write/a-message",
+  "input": {
+    "message": "{}"
+  },
+  "expect": {
+    "ok": "{}\n"
+  }
+}

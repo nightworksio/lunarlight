@@ -1,0 +1,26 @@
+{
+  "component": "mcp",
+  "case": "http/judge/a-get-of-a-gate-with-no-sessions",
+  "input": {
+    "stateless": true,
+    "method": "GET",
+    "headers": [
+      [
+        "Accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "Mcp-Session-Id",
+        "abc"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": "method",
+      "status": 405,
+      "allow": "POST",
+      "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"the endpoint does not take the request's method\"},\"id\":null}"
+    }
+  }
+}

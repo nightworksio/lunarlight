@@ -1,0 +1,25 @@
+{
+  "component": "mcp",
+  "case": "http/judge/a-head",
+  "input": {
+    "method": "HEAD",
+    "headers": [
+      [
+        "Accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "Mcp-Session-Id",
+        "abc"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": "method",
+      "status": 405,
+      "allow": "GET, POST, DELETE",
+      "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"the endpoint does not take the request's method\"},\"id\":null}"
+    }
+  }
+}

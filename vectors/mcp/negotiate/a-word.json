@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "negotiate/a-word",
+  "input": {
+    "requested": "latest"
+  },
+  "expect": {
+    "ok": "2025-11-25"
+  }
+}

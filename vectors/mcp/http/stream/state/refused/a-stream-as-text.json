@@ -1,0 +1,15 @@
+{
+  "component": "mcp",
+  "case": "http/stream/state/refused/a-stream-as-text",
+  "input": {
+    "limits": {
+      "events": 2,
+      "held": 4
+    },
+    "state": "{\"stream\":\"1\",\"next\":1,\"floor\":0,\"kept\":[]}",
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_state"
+  }
+}

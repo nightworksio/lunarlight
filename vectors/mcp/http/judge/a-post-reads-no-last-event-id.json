@@ -1,0 +1,26 @@
+{
+  "component": "mcp",
+  "case": "http/judge/a-post-reads-no-last-event-id",
+  "input": {
+    "method": "POST",
+    "headers": [
+      [
+        "Accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "Last-Event-ID",
+        "x"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "entry": "post",
+      "session": null,
+      "stated": null,
+      "revision": "2025-03-26",
+      "resume": null
+    }
+  }
+}

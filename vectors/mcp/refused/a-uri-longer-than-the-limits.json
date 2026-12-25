@@ -1,0 +1,22 @@
+{
+  "component": "mcp",
+  "case": "refused/a-uri-longer-than-the-limits",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1",
+      "limits": {
+        "uri": 8
+      },
+      "resources": [
+        {
+          "uri": "file:///a",
+          "name": "a"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

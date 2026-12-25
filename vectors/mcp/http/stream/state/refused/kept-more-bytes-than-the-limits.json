@@ -1,0 +1,15 @@
+{
+  "component": "mcp",
+  "case": "http/stream/state/refused/kept-more-bytes-than-the-limits",
+  "input": {
+    "limits": {
+      "events": 2,
+      "held": 4
+    },
+    "state": "{\"stream\":1,\"next\":9,\"floor\":0,\"kept\":[[1,\"abc\"],[2,\"de\"]]}",
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_state"
+  }
+}
