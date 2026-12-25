@@ -58,9 +58,10 @@ What is here:
   `Target::edit` makes it say the post as it reads now,
   `Target::delete` deletes it, `Target::pin` and `Target::unpin`
   pin it to its channel, and `Target::read_act` reads the answer,
-  where a message already as asked is done. A Matrix room's `Pins`
-  are read, changed and written whole, and a list that is not read
-  whole is refused, never read as one of none.
+  where a message already as asked is done, and so is one to delete
+  that is gone. A Matrix room's `Pins` are read, changed and written
+  whole, and a list that is not read whole is refused, never read as
+  one of none.
 - A post carries a `marker` where the target reads its
   history back, and `Target::history` asks for the channel's
   messages, page by page, which `Target::read_history` reads into a
@@ -85,6 +86,16 @@ them:
   key (`Target::request_keyed`), as a Matrix edit and redaction may
   (`Target::edit_keyed`, `Target::delete_keyed`), and a post may
   carry a `route` beside its marker.
+- A link button's address is held to its own vendor's length
+  (`Vendor::most_button_url`), and the limits cap how many mentions
+  the first message pings (`Limits::first_mentions`) and each
+  message of mentions alone after it (`Limits::rest_mentions`).
+- A target is made before it has its credential, for what cuts a post
+  and holds none: a Teams bot not signed in
+  (`Target::teams_bot_unsigned`), which is `signed`
+  later or whose caller adds the token to each request, and a Teams
+  webhook with no URL (`Target::teams_webhook_unaddressed`), which
+  is `addressed` by what sends.
 - `Limits::lenient` posts a text however it reads: a piece no
   message holds is cut, and Markdown that is not read is posted as
   itself, and `Thread::literal` says why.
@@ -134,7 +145,8 @@ them:
   `Inbox::read_press`).
 - An `Error` keeps the vendor's own words for why
   (`Error::message`) and the scopes Slack says a token lacks
-  (`Error::needed`).
+  (`Error::needed`), and one for a post too narrow says how long
+  what does not fit is and how long it may be (`Error::sizes`).
 
 Whatever the Markdown says, nothing posted mentions anyone the post does
 not name: the title and the text are written inert, as
@@ -145,7 +157,8 @@ read no plain name in the text (`verbatim`).
 
 A webhook's URL and every token is a `Secret`,
 which no `Debug` shows; a request carries it, and its `Debug` and
-`Display` show the URL's origin alone.
+`Display` show the URL's origin alone, or nothing of it where the
+target is `sealed`.
 
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.
