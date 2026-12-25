@@ -123,6 +123,67 @@ it, names for the log.
   whether it went changes no answer. An address is held to three such
   mails at once and one more every ten minutes unless the application
   says.
+- **Sign-in by a link.** A person asks by an address and is mailed a
+  link to the application's own callback: an address of `https`, or of
+  `http` at this machine, with no fragment. The link carries a `token`
+  made for the purpose `magic-link` under the application's keys, as
+  the parameter `token`, with the subject the application's port names
+  for the address, 1 to 128 bytes and no secret. It lasts fifteen
+  minutes unless the application says, within a minute to an hour, and
+  is read with `token`'s leeway of a minute. Keys that hold none of the
+  id the application signs under are a `setting`, as no link would
+  open.
+- **Asking for a link.** An address is named as a password's is, and
+  one that is none is `address`. The address is counted first, three at
+  once and one more every ten minutes, and then the client its host
+  names, ten at once and one more a minute, each unless the application
+  says. Past either is `throttled`, and a client past its limit is
+  counted against no address. A request whose host names no client is
+  held to its address alone. Then the application is asked whose the
+  address is, a token is signed and the mail is written, whoever the
+  address is of: for an address nobody signs in by, both are let go,
+  nothing is sent, and the answer is the same. What the application's
+  own ports take, to find somebody or nobody and to send, is not made
+  equal. A subject no token carries is a `setting`, which is said of an
+  address that signs somebody in alone.
+- **A link's mail.** The application words a subject, a text and, where
+  it has one, an HTML part, each part with `{link}` where the link
+  goes; a part without it is a `setting`. The link is written into the
+  text as it is, and into the HTML part with `&`, `<`, `>`, `"` and `'`
+  escaped. The subject is sent as it is written. The mail is handed to
+  the port a password's notices go through, and whether it went changes
+  no answer.
+- **Opening a link.** The token is read from the query, where it is
+  named once, or handed over from a form's field. It is checked as a
+  bearer token is. One that names no subject opens nothing, and neither
+  does one issued in the second its subject's sessions were last all
+  ended, or before it. Then it is spent: the SHA-256 of the token is
+  written below `magic-link`, with the second its time and the leeway
+  are up, where nothing is written yet, in one step, so of requests
+  that carry one link one is signed in. A session is begun as every
+  sign-in begins one, ending the one the browser carried. A link whose
+  session could not be begun is unspent again. A link is looked at with
+  nothing spent, which answers its subject, or what opening it would
+  refuse it as.
+- **A link refused.** A link that can no longer be used is `link`,
+  `400`, with one sentence and one explanation, whether it is
+  malformed, forged, made for another purpose, out of its time, spent,
+  ended with its subject's sessions or names nobody. Which it was is
+  the log's alone.
+- **What binds a link.** Nothing binds a link to the browser that asked
+  for it: it opens in whichever browser its mail is read in. So the
+  request that opens one can be sent by another site, and signs its
+  browser in to the account of whoever asked for the link. That is a
+  sign-in the person did not ask for, which no cookie and no CSRF check
+  holds off, as the request is a `GET` that carries neither. Nobody
+  else's account is opened by it, since nobody else holds the token.
+- **A link's callback.** An application's callback signs nobody in on
+  `GET`. It looks at the link, shows a page that names the account, and
+  opens the link on the page's `POST`, which the CSRF check holds to
+  the application's own pages; a mail scanner that fetches the link
+  then spends none. It asks before it ends a session of another
+  subject, answers the page with `Referrer-Policy: no-referrer`, and
+  sends the browser on to an address with no token in it.
 - **Policies.** A policy is one ability of the application's, named
   for its log, and the rule of who has it: a function of who asks and
   of the thing, which waits for nothing. It rules a thing allowed,
