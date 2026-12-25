@@ -36,12 +36,12 @@ pub const SYNC_MESSAGES: usize = 20;
 /// that finds nothing is answered, and not cut.
 pub const MOST_SYNC_WAIT_MS: u64 = 30_000;
 
-/// What a sync read: the commands given in the room since the sync before
-/// it, and where the next begins.
+/// What a sync read: the commands given since the sync before it, in the
+/// room or in every room joined, and where the next begins.
 #[derive(Debug, Clone)]
 pub struct Synced {
-    interactions: Vec<Interaction>,
-    next: Cursor,
+    pub(super) interactions: Vec<Interaction>,
+    pub(super) next: Cursor,
 }
 
 impl Synced {
@@ -72,44 +72,64 @@ impl Target {
         let (Way::Api { base, place, .. }, Vendor::Matrix) = (&self.way, self.vendor) else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         };
-        let limit = SYNC_MESSAGES.to_string();
-        let none = || New::Object(vec![("types", New::Array(Vec::new()))]);
-        let filter = New::Object(vec![
-            ("presence", none()),
-            ("account_data", none()),
-            (
-                "room",
-                New::Object(vec![
-                    ("rooms", New::Array(vec![New::String(place)])),
-                    (
-                        "timeline",
-                        New::Object(vec![
-                            ("types", New::Array(vec![New::String(MATRIX_MESSAGE)])),
-                            ("limit", New::Number(&limit)),
-                        ]),
-                    ),
-                    ("state", none()),
-                    ("ephemeral", none()),
-                    ("account_data", none()),
-                ]),
-            ),
-        ])
-        .compact();
-        let waited = since.map_or(0, |_| {
-            u64::try_from(wait.as_millis())
-                .unwrap_or(u64::MAX)
-                .min(MOST_SYNC_WAIT_MS)
-        });
-        let mut url = format!(
-            "{base}/_matrix/client/v3/sync?filter={}&timeout={waited}",
-            segment(&filter)
-        );
-        if let Some(since) = since {
-            url.push_str("&since=");
-            url.push_str(&segment(since.as_str()));
-        }
+        let url = sync_url(base, Some(place.as_str()), true, since, wait);
         Ok(self.reading(url, MOST_SYNC_BYTES))
     }
+}
+
+/// The URL of a sync of the homeserver at `base` since `since`, waiting up
+/// to `wait`, at most [`MOST_SYNC_WAIT_MS`], and for nothing where it is
+/// the first: of the room `room` alone, or of every room joined where it
+/// names none, each room's timeline its latest [`SYNC_MESSAGES`] messages
+/// where `messages` says so and nothing at all where not, with no
+/// presence, state or account data.
+pub(super) fn sync_url(
+    base: &str,
+    room: Option<&str>,
+    messages: bool,
+    since: Option<&Cursor>,
+    wait: Duration,
+) -> String {
+    let limit = SYNC_MESSAGES.to_string();
+    let none = || New::Object(vec![("types", New::Array(Vec::new()))]);
+    let timeline = if messages {
+        New::Object(vec![
+            ("types", New::Array(vec![New::String(MATRIX_MESSAGE)])),
+            ("limit", New::Number(&limit)),
+        ])
+    } else {
+        none()
+    };
+    let mut within = Vec::new();
+    if let Some(room) = room {
+        within.push(("rooms", New::Array(vec![New::String(room)])));
+    }
+    within.extend([
+        ("timeline", timeline),
+        ("state", none()),
+        ("ephemeral", none()),
+        ("account_data", none()),
+    ]);
+    let filter = New::Object(vec![
+        ("presence", none()),
+        ("account_data", none()),
+        ("room", New::Object(within)),
+    ])
+    .compact();
+    let waited = since.map_or(0, |_| {
+        u64::try_from(wait.as_millis())
+            .unwrap_or(u64::MAX)
+            .min(MOST_SYNC_WAIT_MS)
+    });
+    let mut url = format!(
+        "{base}/_matrix/client/v3/sync?filter={}&timeout={waited}",
+        segment(&filter)
+    );
+    if let Some(since) = since {
+        url.push_str("&since=");
+        url.push_str(&segment(since.as_str()));
+    }
+    url
 }
 
 impl Inbox {

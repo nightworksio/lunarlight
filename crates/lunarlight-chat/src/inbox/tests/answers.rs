@@ -3,7 +3,7 @@
 
 use serde_json::{Value as Json, json};
 
-use super::{SERVICE, activity, command, public, secret};
+use super::{SERVICE, activity, bot, command, public, secret};
 use crate::inbox::{Seen, matrix, teams};
 use crate::testing::bodies;
 use crate::{Button, Cloud, Kind, Limits, MOST_BUTTONS, Style, Target};
@@ -16,7 +16,7 @@ fn matrix_answer(content: &Json, seen: Seen) -> Json {
         "sender": "@ann:example.org", "content": content
     }]});
     let asked = command(
-        matrix::read("!deploy", "@bot:example.org", body.to_string().as_bytes())
+        matrix::read("!deploy", &bot(), body.to_string().as_bytes())
             .unwrap()
             .into_iter()
             .next(),
@@ -65,7 +65,7 @@ fn matrix_command() -> crate::Command {
         "sender": "@ann:example.org", "content": { "msgtype": "m.text", "body": "!deploy" }
     }]});
     command(
-        matrix::read("!deploy", "@bot:example.org", body.to_string().as_bytes())
+        matrix::read("!deploy", &bot(), body.to_string().as_bytes())
             .unwrap()
             .into_iter()
             .next(),

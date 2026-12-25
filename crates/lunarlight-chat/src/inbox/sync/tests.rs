@@ -6,6 +6,7 @@ use serde_json::{Value as Json, json};
 
 use super::*;
 use crate::inbox::Command;
+use crate::testing::matrix_text as message;
 
 const ROOM: &str = "!room:m.example";
 
@@ -25,14 +26,6 @@ fn synced(events: &Json) -> Vec<u8> {
     })
     .to_string()
     .into_bytes()
-}
-
-fn message(id: &str, sender: &str, body: &str) -> Json {
-    json!({
-        "type": "m.room.message", "event_id": id, "sender": sender,
-        "origin_server_ts": 1_800_000_000_000_u64,
-        "content": { "msgtype": "m.text", "body": body }
-    })
 }
 
 fn commands(read: &Synced) -> Vec<&Command> {

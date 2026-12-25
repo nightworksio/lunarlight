@@ -3,7 +3,7 @@
 
 use serde_json::{Value as Json, json};
 
-use super::{APPLICATION, SERVICE, activity, command, form, press, public};
+use super::{APPLICATION, SERVICE, activity, bot, command, form, press, public};
 use crate::inbox::{SLACK_HOOKS, discord, matrix, slack, teams};
 
 /// A Discord command, given in a server's channel by a member with roles.
@@ -173,7 +173,7 @@ fn a_matrix_command_names_the_message_it_replies_to_its_thread_and_its_time() {
         event("$3", json!({ "m.in_reply_to": replied })),
         event("$4", json!({ "m.in_reply_to": { "event_id": "answer" } })),
     ]});
-    let read = matrix::read("!deploy", "@bot:example.org", body.to_string().as_bytes()).unwrap();
+    let read = matrix::read("!deploy", &bot(), body.to_string().as_bytes()).unwrap();
     let commands: Vec<_> = read.into_iter().map(|one| command(Some(one))).collect();
     let related: Vec<(Option<&str>, Option<&str>)> = commands
         .iter()
@@ -196,7 +196,7 @@ fn a_matrix_command_names_the_message_it_replies_to_its_thread_and_its_time() {
     untimed["origin_server_ts"] = json!("1800000000000");
     let read = matrix::read(
         "!deploy",
-        "@bot:example.org",
+        &bot(),
         json!({ "events": [untimed] }).to_string().as_bytes(),
     )
     .unwrap();

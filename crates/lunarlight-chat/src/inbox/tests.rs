@@ -60,6 +60,11 @@ fn matrix_verified(body: &str) -> Verified {
     answered(checked).unwrap().unwrap()
 }
 
+/// The Matrix user the inbox of these tests is.
+fn bot() -> matrix::Own {
+    matrix::Own::Id("@bot:example.org".to_owned())
+}
+
 fn command(read: Option<Interaction>) -> Command {
     match read {
         Some(Interaction::Command(command)) => command,
@@ -548,7 +553,7 @@ fn a_matrix_transaction_gives_the_commands_its_messages_start_with() {
         })),
         { "type": "m.room.member", "room_id": "!room:example.org", "event_id": "$7", "sender": "@ann:example.org", "content": {} },
     ]});
-    let read = matrix::read("!deploy", "@bot:example.org", body.to_string().as_bytes()).unwrap();
+    let read = matrix::read("!deploy", &bot(), body.to_string().as_bytes()).unwrap();
     let commands: Vec<Command> = read.into_iter().map(|one| command(Some(one))).collect();
     let said: Vec<(&str, &str)> = commands
         .iter()
@@ -564,8 +569,8 @@ fn a_matrix_transaction_gives_the_commands_its_messages_start_with() {
         &commands[1].reply().to,
         To::Matrix { thread: Some(root), event, .. } if root == "$root" && event == "$6"
     ));
-    assert!(matrix::read("!deploy", "@bot:example.org", b"{}").is_none());
-    assert!(matrix::read("!deploy", "@bot:example.org", b"[").is_none());
+    assert!(matrix::read("!deploy", &bot(), b"{}").is_none());
+    assert!(matrix::read("!deploy", &bot(), b"[").is_none());
 }
 
 /// A Teams activity: a message in a channel mentioning the bot.
@@ -813,7 +818,7 @@ fn an_answer_to_matrix_is_a_notice_in_reply_sent_again_as_the_same() {
         }
     }]});
     let asked = command(
-        matrix::read("!deploy", "@bot:example.org", body.to_string().as_bytes())
+        matrix::read("!deploy", &bot(), body.to_string().as_bytes())
             .unwrap()
             .into_iter()
             .next(),
