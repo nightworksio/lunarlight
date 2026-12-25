@@ -5,7 +5,7 @@
 // decodes either alike, and one spelling for every language lets a vector hold the body itself.
 
 import { percentEncode, percentForm } from '@nightworksio/lunarlight-http';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { type Carried, Secret } from '@nightworksio/lunarlight-secret';
 
 import { Failure } from './failure.ts';
 
@@ -107,6 +107,17 @@ export class Form {
                 }
                 return [name, value];
             }),
+        );
+    }
+
+    /**
+     * The form's credentials that are bound to hosts, each by its name and its hosts alone: what the
+     * request that carries the form is held to, since the body it is written into is one text, which
+     * carries no binding of theirs.
+     */
+    carried(): Carried[] {
+        return this.#pairs.flatMap(([, value]) =>
+            value instanceof Secret ? (value.carried() ?? []) : [],
         );
     }
 

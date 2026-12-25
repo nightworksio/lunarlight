@@ -287,8 +287,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     named: 700,
     // Every grant, a device's codes and its polling, a revocation, the answers read, PKCE,
     // discovery and a JWK signer, which signs through `crypto-rustcrypto`; the vendors' entry is
-    // `oauth/vendors`.
-    oauth: 7_800,
+    // `oauth/vendors`. Raised for the bound credentials of a form, which hold its request to their
+    // hosts, near 70 of it.
+    oauth: 7_900,
     // The endpoints of the Microsoft identity platform in each of its clouds, a tenant checked
     // before it is written into a path, and Google's token endpoint, issuer and lifetimes.
     'oauth/vendors': 1_800,

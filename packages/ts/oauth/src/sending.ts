@@ -105,7 +105,8 @@ export class Sending {
      * as `secrets` says: a `Secret`, since it carries credentials, asking for JSON, and with the
      * `User-Agent` where it names one, the `Content-Type`, the `Accept` and the client's
      * `Authorization` where it sends one, in that order. The endpoint is read first, then what
-     * cannot be sent, then the form.
+     * cannot be sent, then the form. A credential bound to hosts holds the request to them, in the
+     * `Authorization` and in the body alike.
      *
      * It throws `bad_url` where `endpoint` is not one a credential may be sent to, and `bad_setting`
      * where the form, the order or the agent cannot be sent, or a credential to be sent is empty.
@@ -118,7 +119,7 @@ export class Sending {
         }
         const written = form().with(secrets);
         const authorization = client.authorization(encoding, secrets);
-        return httpRequest({
+        const request = httpRequest({
             method: 'POST',
             url: SecretText.of(url),
             headers: [
@@ -130,6 +131,9 @@ export class Sending {
             body: Secret.of(written.ordered(order).written(encoding)),
             mostBytes: most,
         });
+        // The credentials in the body hold the request to the hosts they are bound to, as the one
+        // in its `Authorization` does itself.
+        return { ...request, carries: written.carried() };
     }
 
     /** It, refused for `failure`, where it was not refused before. */

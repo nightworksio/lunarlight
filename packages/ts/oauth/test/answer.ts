@@ -4,7 +4,7 @@
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { fromJws } from '@nightworksio/lunarlight-crypto';
-import { type HttpRequest, exposedBody } from '@nightworksio/lunarlight-http';
+import { type HttpRequest, exposedBody, misdirected } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { wholeSeconds } from '@nightworksio/lunarlight-units';
 
@@ -104,19 +104,26 @@ function allowingHttp(input: Fields): boolean {
 }
 
 function client(value: unknown): Client {
-    const given = fields(value, ['proof', 'id', 'secret', 'assertion']);
+    const given = fields(value, ['proof', 'id', 'secret', 'assertion', 'only_to']);
     switch (text(given['proof'])) {
         case 'public':
             return Client.public(text(given['id']));
         case 'unnamed':
             return Client.unnamed();
         case 'basic':
-            return Client.basic(text(given['id']), secret(given['secret']));
+            return Client.basic(text(given['id']), boundSecret(given));
         case 'post':
-            return Client.post(text(given['id']), secret(given['secret']));
+            return Client.post(text(given['id']), boundSecret(given));
         default:
             return Client.assertion(optional(given['id']), secret(given['assertion']));
     }
+}
+
+/** The client's secret, bound to the hosts `only_to` names where the client has it. */
+function boundSecret(client: Fields): Secret {
+    const made = secret(client['secret']);
+    const hosts = client['only_to'];
+    return hosts === undefined ? made : made.onlyTo(list(hosts).map(text));
 }
 
 function grant(value: unknown): Grant {
@@ -209,7 +216,20 @@ function sent(request: HttpRequest, input: Fields): unknown {
         headers: request.headers.map(([name, value]) => [name, value.expose()]),
         body: exposedBody(request),
         ...(input['within'] === undefined ? {} : { most: request.mostBytes }),
+        ...(binds(input) ? { misdirected: misdirection(request) } : {}),
     };
+}
+
+/** Whether `input` binds its client's secret to hosts. */
+function binds(input: Fields): boolean {
+    const client = input['client'];
+    return client !== undefined && fields(client)['only_to'] !== undefined;
+}
+
+/** Why `request` may not be sent where it goes, by its kind and the host, or `null` where it may. */
+function misdirection(request: HttpRequest): unknown {
+    const refused = misdirected(request);
+    return refused === undefined ? null : { kind: refused.kind, host: refused.host ?? null };
 }
 
 function preview(input: Fields): unknown {

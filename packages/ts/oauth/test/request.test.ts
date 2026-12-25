@@ -1,4 +1,4 @@
-import { type HttpRequest, exposedBody } from '@nightworksio/lunarlight-http';
+import { type HttpRequest, exposedBody, misdirected } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
@@ -102,6 +102,26 @@ describe('a form', () => {
 
 describe('a client', () => {
     const secret = Secret.of('s');
+
+    test('a bound credential in the body holds the request to its hosts', () => {
+        const bound = Secret.named('CLIENT_SECRET', 's').onlyTo(['login.example']);
+        const to = (endpoint: string, held: Secret): HttpRequest =>
+            Grant.clientCredentials().request(endpoint, Client.post('app', held));
+        const here = to('https://login.example/token', bound);
+        expect(
+            here.carries?.map((carried) => [carried.name, carried.bound.hosts().map(String)]),
+        ).toEqual([['CLIENT_SECRET', ['login.example']]]);
+        expect(misdirected(here)).toBeUndefined();
+        const refused = misdirected(to('https://other.example/token', bound));
+        expect([refused?.kind, refused?.secretName, refused?.host]).toEqual([
+            'unlisted',
+            'CLIENT_SECRET',
+            'other.example',
+        ]);
+        // A credential bound to nothing, and a plain parameter, hold the request to nothing.
+        expect(to('https://other.example/token', Secret.of('s')).carries).toEqual([]);
+        expect(new Form().add('scope', 'read').add('token', bound).carried()).toHaveLength(1);
+    });
 
     test('proves itself as it was made to', () => {
         expect(Client.public('app').form().written('form')).toBe('client_id=app');
