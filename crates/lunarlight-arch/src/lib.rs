@@ -36,6 +36,9 @@
 //! - [`runners`] reads the Rust runner of each component's vectors, so no
 //!   vector is passed over for not being listed or for having just been
 //!   added, and each is read as testkit's one `Vector`.
+//! - [`twins`] reads which crates have a package in another language, so
+//!   each writes the constants its twin repeats into a `tables.json` a
+//!   test of the twin reads, but the few that declare none.
 //!
 //! - [`readmes`] reads every crate's README beside its crate doc, which it
 //!   is written from, and asks every package for one.
@@ -103,6 +106,7 @@ pub mod table;
 #[cfg(test)]
 mod tables;
 pub mod twice;
+pub mod twins;
 pub mod umbrella;
 pub mod vectors;
 pub mod versions;
