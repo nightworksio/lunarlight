@@ -126,6 +126,78 @@ fn a_piece_that_is_never_cut_and_does_not_fit_is_too_narrow() {
     );
 }
 
+/// A Teams webhook that takes messages of at most `most` bytes.
+fn teams_hook(most: usize) -> Target {
+    Target::teams_webhook(Secret::new("https://h.example/x".to_owned()))
+        .unwrap()
+        .limits(Limits::new().message(most))
+}
+
+/// The bytes of the card a Teams webhook is sent for a post titled `t`
+/// with no text.
+const BARE_CARD: usize = 309;
+
+#[test]
+fn what_is_too_narrow_says_how_long_it_is_and_how_long_it_may_be() {
+    let sizes = |target: &Target, post: &Post| {
+        let error = target.cut(post).unwrap_err();
+        assert_eq!(error.reason(), Kind::TooNarrow);
+        error.sizes()
+    };
+    // A title that keeps no grapheme beside its `…`, as the vendor counts
+    // it: Slack in characters, Teams in bytes.
+    let titled = slack().limits(Limits::new().title(1));
+    assert_eq!(sizes(&titled, &post("Build log", "x")), Some((9, 1)));
+    let titled = teams_hook(1_000).limits(Limits::new().title(2));
+    assert_eq!(sizes(&titled, &post("\u{e9}\u{e9}", "")), Some((4, 2)));
+    // A section of Slack's: the link's, with a text and with none, the
+    // footer's and the mentions'.
+    let section = slack().limits(Limits::new().rest(5));
+    let linked = |markdown: &str| post("t", markdown).link("https://example.org/a").unwrap();
+    assert_eq!(sizes(&section, &linked("")), Some((23, 5)));
+    assert_eq!(sizes(&section, &linked("words")), Some((23, 5)));
+    let footed = post("t", "x").footer("a footer longer than five");
+    assert_eq!(sizes(&section, &footed), Some((25, 5)));
+    let mentioned = post("t", "x").mention(crate::Mention::user("U0123ABCD"));
+    assert_eq!(sizes(&section, &mentioned), Some((12, 5)));
+    // The whole message, as it is sent: at its bound it fits, and a byte
+    // under, it does not.
+    let bare = post("t", "");
+    assert_eq!(teams_hook(BARE_CARD).cut(&bare).unwrap().len(), 1);
+    assert_eq!(
+        sizes(&teams_hook(BARE_CARD - 1), &bare),
+        Some((BARE_CARD, BARE_CARD - 1))
+    );
+    // Where the message has no room beside what is never cut, the size is
+    // of that alone, whatever the text is.
+    assert_eq!(
+        sizes(&teams_hook(100), &post("t", "words")),
+        Some((BARE_CARD, 100))
+    );
+    // A lenient cut puts a character in a part of its own, and the first
+    // message is then measured with it.
+    let lenient = teams_hook(100).limits(Limits::new().message(100).lenient());
+    let (size, most) = sizes(&lenient, &post("t", "words")).unwrap();
+    assert!(size > BARE_CARD, "{size}");
+    assert_eq!(most, 100);
+    // A piece of the text wider than its room is of no size the cut knows.
+    let tight = slack().limits(Limits::new().first(1).rest(1));
+    assert_eq!(sizes(&tight, &post("t", "e\u{301}")), None);
+}
+
+#[test]
+fn markdown_that_is_not_read_names_no_size_where_nothing_fits_either() {
+    let limits = Limits::new()
+        .message(100)
+        .markdown(lunarlight_markdown::Limits::default().bytes(3));
+    let error = teams_hook(100)
+        .limits(limits)
+        .cut(&post("t", "four"))
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::Markdown);
+    assert_eq!(error.sizes(), None);
+}
+
 #[test]
 fn markdown_that_is_not_read_is_refused_by_its_own_kind() {
     let target =
@@ -218,6 +290,8 @@ fn mentions_too_many_for_their_section_are_pinged_in_messages_of_their_own() {
     assert_eq!(thread.mentioned(2), []);
     let single = target.clone().single().cut(&post).unwrap_err();
     assert_eq!(single.reason(), Kind::TooNarrow);
+    // Both mentions with a space between them, in a section of twenty.
+    assert_eq!(single.sizes(), Some((25, 20)));
     let parts = target.limits(Limits::new().rest(20).parts(1));
     assert_eq!(parts.cut(&post).unwrap_err().reason(), Kind::TooManyParts);
     // A mention wider than its section, even alone, pings no one.
@@ -229,7 +303,11 @@ fn mentions_too_many_for_their_section_are_pinged_in_messages_of_their_own() {
     let post = Post::new("t", "")
         .unwrap()
         .mention(crate::Mention::user("123456"));
-    assert_eq!(discord.cut(&post).unwrap_err().reason(), Kind::TooNarrow);
+    let alone = discord.cut(&post).unwrap_err();
+    assert_eq!(
+        (alone.reason(), alone.sizes()),
+        (Kind::TooNarrow, Some((9, 8)))
+    );
     // Nor one that comes after a group that filled its message: the first
     // message holds `<@1>`, the next `<@2>` and no more.
     let wide = crate::Mention::user(&"1".repeat(20));
@@ -238,7 +316,11 @@ fn mentions_too_many_for_their_section_are_pinged_in_messages_of_their_own() {
         .mention(crate::Mention::user("1"))
         .mention(crate::Mention::user("2"))
         .mention(wide);
-    assert_eq!(discord.cut(&post).unwrap_err().reason(), Kind::TooNarrow);
+    let after = discord.cut(&post).unwrap_err();
+    assert_eq!(
+        (after.reason(), after.sizes()),
+        (Kind::TooNarrow, Some((23, 8)))
+    );
 }
 
 #[test]

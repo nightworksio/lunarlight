@@ -123,6 +123,31 @@ fn an_error_of_no_vendor_or_of_sizes_says_so() {
         sized.to_string(),
         "Slack: the post is cut into more messages than the limits allow: it is 12 messages, and may be 10"
     );
+    // A count is of what its kind names, and a length of no unit: the
+    // vendor counts each bound its own way.
+    for (kind, said) in [
+        (
+            Kind::TooManyMentions,
+            "Slack: the post names more mentions than a message takes: it is 12 mentions, and may be 10",
+        ),
+        (
+            Kind::TooManyButtons,
+            "Slack: the message carries more buttons than the vendor shows: it is 12 buttons, and may be 10",
+        ),
+        (
+            Kind::TooManyChoices,
+            "Slack: more choices, options or commands are given than the vendor takes: it is 12, and may be 10",
+        ),
+        (
+            Kind::TooNarrow,
+            "Slack: a piece of the post that is never cut is longer than a message may be: it is 12, and may be 10",
+        ),
+    ] {
+        assert_eq!(
+            Error::of(kind, Vendor::Slack).sized(12, 10).to_string(),
+            said
+        );
+    }
 }
 
 #[test]

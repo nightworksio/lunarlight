@@ -21,7 +21,7 @@ use crate::error::{Error, Kind};
 use crate::forum::{DISCORD_CROSSPOSTED, DISCORD_OPENED};
 use crate::request::{JSON, MATRIX_MESSAGE, activities_url, room_url};
 use crate::target::{Target, Way};
-use crate::thread::Thread;
+use crate::thread::{Thread, narrow};
 use crate::vendor::Vendor;
 use crate::write;
 
@@ -289,7 +289,7 @@ impl Target {
                     .or_else(|| self.most_message())
                     .unwrap_or(usize::MAX);
                 if body.len() > most {
-                    return Err(Error::of(Kind::TooNarrow, vendor));
+                    return Err(narrow(vendor, body.len(), most));
                 }
                 let txn = if let Some(key) = keyed {
                     segment(key.as_str())

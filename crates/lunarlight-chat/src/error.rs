@@ -64,6 +64,8 @@ pub enum Kind {
     Markdown,
     /// A piece of the post that is never cut, a grapheme, a link, the
     /// title or the content warning, is longer than a message may be.
+    /// [`Error::sizes`] says how long what does not fit is and how long it
+    /// may be, where it is not a piece of the text itself.
     TooNarrow,
     /// The post is cut into more messages than the limits allow.
     TooManyParts,
@@ -410,8 +412,18 @@ impl Error {
         self.markdown
     }
 
-    /// How many messages the post was cut into, or how many mentions it
-    /// names, and how many it may, where that is the reason.
+    /// The size that is the reason, and the most it may be: how many
+    /// messages the post was cut into, or how many mentions, buttons,
+    /// choices, options or commands are given, and how many may be.
+    ///
+    /// For [`Kind::TooNarrow`], how long what does not fit is and how long
+    /// it may be, each as the vendor counts the bound it passes: a title
+    /// that keeps no grapheme beside its `…`, a field of the vendor's own,
+    /// such as a Slack section or a Discord message's content, or the
+    /// whole message as it is sent. A caller shows both, so that whoever
+    /// set the limits reads by how much. Nothing where a piece of the text
+    /// itself, a grapheme, a link or a code block, is wider than the room
+    /// it is left.
     #[must_use]
     pub const fn sizes(&self) -> Option<(usize, usize)> {
         self.sizes
@@ -449,11 +461,15 @@ impl fmt::Display for Error {
             write!(f, ", and asked to wait {} s", wait.as_secs_f64())?;
         }
         if let Some((count, most)) = self.sizes {
+            // A count is of what its kind names, and a length is in what
+            // the vendor counts the bound in, which the error does not hold.
             let what = match self.kind {
-                Kind::TooManyMentions => "mentions",
-                _ => "messages",
+                Kind::TooManyMentions => " mentions",
+                Kind::TooManyParts => " messages",
+                Kind::TooManyButtons => " buttons",
+                _ => "",
             };
-            write!(f, ": it is {count} {what}, and may be {most}")?;
+            write!(f, ": it is {count}{what}, and may be {most}")?;
         }
         Ok(())
     }

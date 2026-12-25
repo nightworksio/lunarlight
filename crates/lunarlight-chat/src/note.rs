@@ -17,7 +17,7 @@ use crate::answer::Posted;
 use crate::error::{Error, Kind};
 use crate::request::{MATRIX_MESSAGE, nonce, room_url};
 use crate::target::{Target, Way};
-use crate::thread::Text;
+use crate::thread::{Text, narrow, past};
 use crate::vendor::Vendor;
 use crate::write::{CARD_VERSION, block, card, matrix_notice, matrix_reply, status_counted};
 
@@ -202,24 +202,25 @@ impl Target {
         let profile = vendor.profile().limits(self.limits.markdown_limits());
         let text = self.limits.most_rest().or_else(|| vendor.rest());
         let whole = self.limits.most_message().or_else(|| self.most_message());
-        let within = |most: Option<usize>, size: usize| most.is_none_or(|most| size <= most);
-        let fits = |text_of: &Text| {
-            within(text, text_of.size(vendor.measure()))
-                && within(whole, self.counted_note(text_of, &sent))
+        // The bound a note passes, its text's or its whole message's, as
+        // how long it is and how long it may be.
+        let over = |text_of: &Text| {
+            past(text_of.size(vendor.measure()), text)
+                .or_else(|| past(self.counted_note(text_of, &sent), whole))
         };
         let cut = profile
             .chunk_fitting(markdown, |message: &Message, part: Part| {
-                part == Part::Later || fits(&Text::of(message).ended())
+                part == Part::Later || over(&Text::of(message).ended()).is_none()
             })
             .map_err(|error| Error::unreadable(&error, vendor))?;
         // A cut is never of no part: no text is one empty part.
         let empty = Message::from_parts(String::new(), None);
         let first = Text::of(cut.first().unwrap_or(&empty));
         let text_of = if cut.len() > 1 { first.ended() } else { first };
-        if !fits(&text_of) {
-            return Err(Error::of(Kind::TooNarrow, vendor));
+        match over(&text_of) {
+            Some((size, most)) => Err(narrow(vendor, size, most)),
+            None => Ok(text_of),
         }
-        Ok(text_of)
     }
 
     /// The size of a note of `text`, as its vendor counts a whole message:
