@@ -546,6 +546,14 @@ fn a_message_of_another_vendor_or_of_no_id_is_refused() {
         assert_eq!(target.delete(&message).unwrap_err().reason(), Kind::BadId);
         assert_eq!(target.pin(&message).unwrap_err().reason(), Kind::BadId);
     }
+    // A step through a path is no id, so no request is written under one.
+    for id in [".", ".."] {
+        assert_eq!(
+            Posted::kept(Vendor::Teams, id).unwrap_err().reason(),
+            Kind::BadId,
+            "{id}"
+        );
+    }
     let message = posted(Vendor::Discord, "1");
     assert_eq!(
         target.edit(&thread, 1, &message).unwrap_err().reason(),
@@ -658,6 +666,55 @@ fn an_act_already_done_is_read_as_done() {
             kind,
             "{:?} {act:?}",
             target.vendor()
+        );
+    }
+}
+
+#[test]
+fn a_delete_answered_gone_for_good_is_done_on_every_vendor() {
+    let gone = [
+        (slack(), answer(410, &[], "")),
+        (discord(), answer(410, &[], r#"{"code":0,"message":"x"}"#)),
+        (teams(), answer(410, &[], "")),
+        (
+            teams(),
+            answer(
+                410,
+                &[],
+                r#"{"error":{"code":"ConversationNotFound","message":"x"}}"#,
+            ),
+        ),
+        (
+            matrix(),
+            answer(410, &[], r#"{"errcode":"M_UNKNOWN","error":"x"}"#),
+        ),
+        (mastodon(), answer(410, &[], r#"{"error":"Gone"}"#)),
+        (
+            discord_hook("https://discord.com/api/webhooks/1/abc"),
+            answer(410, &[], ""),
+        ),
+    ];
+    for (target, response) in gone {
+        assert_eq!(
+            target.read_act(Act::Delete, &response),
+            Ok(()),
+            "{:?}",
+            target.vendor()
+        );
+        // Nothing else is done by an answer of what is gone.
+        for act in [Act::Edit, Act::Pin, Act::Unpin] {
+            let error = target.read_act(act, &response).unwrap_err();
+            assert_eq!(error.status(), Some(410), "{:?} {act:?}", target.vendor());
+        }
+    }
+    // One status short and one past are a refusal like any other.
+    for status in [409, 411] {
+        let error = mastodon()
+            .read_act(Act::Delete, &answer(status, &[], ""))
+            .unwrap_err();
+        assert_eq!(
+            (error.reason(), error.status()),
+            (Kind::Refused, Some(status))
         );
     }
 }

@@ -4,7 +4,7 @@
 use lunarlight_http::{Base, Credential, Plain};
 use lunarlight_secret::Secret;
 
-use crate::act::segment;
+use crate::act::{segment, steps};
 use crate::error::{Error, Kind};
 use crate::limits::Limits;
 use crate::marked::Marked;
@@ -345,7 +345,9 @@ impl Target {
         place: &str,
         named: fn(&str) -> bool,
     ) -> Result<Self, Error> {
-        if place.is_empty() || place.len() > MOST_PLACE_BYTES || !named(place) {
+        // A place is written as a segment of a path, where `.` and `..`
+        // are steps.
+        if place.is_empty() || place.len() > MOST_PLACE_BYTES || steps(place) || !named(place) {
             return Err(Error::of(Kind::BadPlace, vendor));
         }
         let token = carried(token, vendor)?;
@@ -381,8 +383,9 @@ impl Target {
     /// # Errors
     ///
     /// [`Kind::BadPlace`] where `channel` is empty, longer than
-    /// [`MOST_PLACE_BYTES`], or holds a byte that is not printable ASCII;
-    /// [`Kind::BadToken`] where `token` is no [`Credential`] a header
+    /// [`MOST_PLACE_BYTES`], holds a byte that is not printable ASCII, or
+    /// is `.` or `..`, which a URL's path reads as a step and not as a
+    /// name; [`Kind::BadToken`] where `token` is no [`Credential`] a header
     /// carries as it is written.
     pub fn slack(token: Secret<String>, channel: &str) -> Result<Self, Error> {
         Self::api(Vendor::Slack, SLACK_API, token, channel, printable)
@@ -494,9 +497,8 @@ impl Target {
     ///
     /// [`Kind::BadUrl`] where `service` is no base, as
     /// [`matrix`](Self::matrix) refuses one; [`Kind::BadPlace`] where
-    /// `conversation` is empty, longer than [`MOST_PLACE_BYTES`], or holds
-    /// a byte that is not printable ASCII; [`Kind::BadToken`] as
-    /// [`slack`](Self::slack).
+    /// `conversation` is not a place as [`slack`](Self::slack) takes a
+    /// channel; [`Kind::BadToken`] as [`slack`](Self::slack).
     pub fn teams_bot(
         service: &str,
         token: Secret<String>,

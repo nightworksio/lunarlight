@@ -11,6 +11,7 @@
 use lunarlight_crypto::{Framing, Parts};
 use lunarlight_http::base::{LED, led_from};
 use lunarlight_http::percent::{Kept, encode};
+use lunarlight_http::status::GONE;
 use lunarlight_http::{IdempotencyKey, Method, Request, Response};
 use lunarlight_json::{Document, New, Value};
 use lunarlight_secret::{Secret, SecretText};
@@ -494,7 +495,8 @@ impl Target {
     /// that is not there (`10008`), one to crosspost that is crossposted
     /// (`40033`) and one to open a thread under that has one (`160004`);
     /// a Teams activity, a Matrix event or a Mastodon status to delete
-    /// that is not found.
+    /// that is not found; and on every vendor a message to delete that is
+    /// answered `410`, which says it is gone for good.
     ///
     /// # Errors
     ///
@@ -512,6 +514,10 @@ impl Target {
     pub(crate) fn already(&self, act: Act, error: &Error) -> bool {
         let code = error.code().unwrap_or_default();
         let missing = error.status() == Some(NOT_FOUND);
+        // What is gone for good is deleted, whichever vendor says so.
+        if act == Act::Delete && error.status() == Some(GONE) {
+            return true;
+        }
         match (self.vendor, act) {
             (Vendor::Slack, Act::Delete) => code == SLACK_GONE,
             (Vendor::Slack, Act::Pin) => code == SLACK_PINNED,
@@ -687,6 +693,14 @@ fn slack_message((channel, team): (&str, Option<&str>), name: &str, ts: &str) ->
 /// `id` as one segment of a path.
 pub(crate) fn segment(id: &str) -> String {
     encode(id.as_bytes(), Kept::UNRESERVED)
+}
+
+/// Whether `text` is `.` or `..`, which whoever reads a URL takes as a step
+/// through its path, however its dots are written, so neither is one
+/// segment of a path: an id or a place that is one would name another
+/// path than the one it is written under.
+pub(crate) fn steps(text: &str) -> bool {
+    matches!(text, "." | "..")
 }
 
 #[cfg(test)]

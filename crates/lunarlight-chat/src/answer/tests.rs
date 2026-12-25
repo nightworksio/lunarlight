@@ -129,6 +129,13 @@ fn an_id_not_written_as_its_vendor_writes_one_is_not_kept() {
             .id(),
         None
     );
+    // A Teams bot's activity is taken whatever its id is, and an id that is
+    // a step through a path is not kept.
+    let teams = Target::teams_bot("https://smba.example/teams", secret("t"), "19:a").unwrap();
+    for (id, kept) in [(".", None), ("..", None), ("...", Some("..."))] {
+        let answered = format!(r#"{{"id":"{id}"}}"#);
+        assert_eq!(teams.read(&answer(201, &[], &answered)).unwrap().id(), kept);
+    }
     let posted = mastodon
         .read(&answer(200, &[], r#"{"id":"1 2","url":"javascript:x"}"#))
         .unwrap();
@@ -148,6 +155,8 @@ fn an_id_kept_by_the_caller_is_held_to_its_vendor_s_shape() {
         (Vendor::Mastodon, "01HZ-x_y"),
         (Vendor::Teams, "1:1fJ-x_Y.z"),
         (Vendor::Teams, "1481567603816"),
+        (Vendor::Teams, "..."),
+        (Vendor::Teams, ".a"),
     ] {
         let posted = Posted::kept(vendor, id).unwrap();
         assert_eq!(
@@ -169,6 +178,8 @@ fn an_id_kept_by_the_caller_is_held_to_its_vendor_s_shape() {
         (Vendor::Teams, "a b"),
         (Vendor::Teams, "a\"b"),
         (Vendor::Teams, "a\\b"),
+        (Vendor::Teams, "."),
+        (Vendor::Teams, ".."),
     ] {
         assert_eq!(
             Posted::kept(vendor, id).unwrap_err().reason(),
