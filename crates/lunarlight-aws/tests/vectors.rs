@@ -181,6 +181,7 @@ mod runner {
         access_key_id: String,
         secret_access_key: String,
         session_token: Option<String>,
+        only_to: Option<Vec<String>>,
     }
 
     #[derive(Deserialize)]
@@ -259,6 +260,9 @@ mod runner {
         if let Some(token) = &keys.session_token {
             credentials = credentials.with_session_token(Secret::new(token.as_str()));
         }
+        if let Some(hosts) = &keys.only_to {
+            credentials = credentials.only_to(hosts).unwrap();
+        }
         Ok(Signer::new(credentials, region, service)?.with_rules(rules.rules()))
     }
 
@@ -313,6 +317,7 @@ mod runner {
             access_key_id: "AKIDEXAMPLE".to_owned(),
             secret_access_key: "key".to_owned(),
             session_token: asked.temporary.then(|| "token".to_owned()),
+            only_to: None,
         };
         if asked.temporary {
             unkeyed = unkeyed.with_session_token();

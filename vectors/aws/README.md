@@ -18,7 +18,7 @@ is named; `secrets/request/` asks `secret_request`, `secrets/answer/`
 | `url` | The request's URL. Its path and query are signed as they are written, and its host as a client reads it. |
 | `headers` | The request's headers, in order, as `[name, value]` pairs. |
 | `body` | The body, as text. |
-| `credentials` | `access_key_id`, `secret_access_key`, and `session_token` where the credentials are temporary. |
+| `credentials` | `access_key_id`, `secret_access_key`, and `session_token` where the credentials are temporary. `only_to`, where it is given, lists the hosts they are bound to together. |
 | `region`, `service` | What the signature is scoped to. |
 | `now` | The instant it is signed at, in RFC 3339. |
 | `rules` | `path`: `normalized` or `as_written`. `escaping`: `once` or `twice`. `payload`: `signed`, or `sent` in `X-Amz-Content-Sha256` as well. `session`: where a session token goes, `signed`, or `added` after the signature is made. |
@@ -34,6 +34,10 @@ HTTPS, and `bad_name`, for a service that is not written with ASCII letters,
 digits and `-` alone, or a region that is not written as AWS writes one: a
 label of a host name in lower case, from a letter, of letters, digits and
 `-`, ending in a letter or a digit, and at most 63 bytes.
+
+`misdirected` is for credentials bound to hosts and a URL that leads to
+another, or to one of them over plain HTTP. A URL that is `bad_url` is
+refused as that first.
 
 ## `presign`: a URL, presigned
 

@@ -1,0 +1,33 @@
+{
+  "component": "aws",
+  "case": "presign/only-to/keys-bound-to-another-host",
+  "input": {
+    "presign": {
+      "method": "GET",
+      "url": "https://examplebucket.s3.amazonaws.com/test.txt",
+      "headers": [],
+      "body": "",
+      "credentials": {
+        "access_key_id": "AKIAIOSFODNN7EXAMPLE",
+        "secret_access_key": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+        "only_to": [
+          "s3.eu-west-1.amazonaws.com"
+        ]
+      },
+      "region": "us-east-1",
+      "service": "s3",
+      "now": "2013-05-24T00:00:00Z",
+      "rules": {
+        "path": "as_written",
+        "escaping": "once",
+        "payload": "sent",
+        "session": "signed"
+      },
+      "expires": 86400,
+      "hash": "unsigned"
+    }
+  },
+  "expect": {
+    "error": "misdirected"
+  }
+}
