@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/set/an-explicit-key-with-no-value-before-a-colon-one-column-less-indented",
+  "input": {
+    "text": "x:\n  a:\n   ? k\n  : 1\n",
+    "path": [
+      "x",
+      "a",
+      "k"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

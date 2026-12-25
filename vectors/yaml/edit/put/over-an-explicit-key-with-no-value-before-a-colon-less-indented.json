@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/over-an-explicit-key-with-no-value-before-a-colon-less-indented",
+  "input": {
+    "text": "a:\n  ? k\n: b\n",
+    "path": [
+      "a",
+      "k"
+    ],
+    "value": -12
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/beside-an-explicit-key-written-as-nothing-that-ends-its-mapping",
+  "input": {
+    "text": ":ll-on:\t\r  \t?\n:  :l",
+    "path": [
+      ""
+    ],
+    "value": -12
+  },
+  "expect": {
+    "ok": ":ll-on:\t\r  \t?\n:  -12"
+  }
+}
