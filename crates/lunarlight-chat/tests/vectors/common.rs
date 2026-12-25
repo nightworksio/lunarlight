@@ -18,6 +18,8 @@
 //!
 //! Its `limits` may also have:
 //! - `mentions`: the most mentions a post names;
+//! - `first_mentions`: the most of them the first message pings;
+//! - `rest_mentions`: the most of them a message of mentions alone pings;
 //! - `lenient`: whether the text is posted however it reads.
 //!
 //! A `post` may also have:
@@ -91,6 +93,8 @@ pub(crate) struct Bounds {
     message: Option<usize>,
     parts: Option<usize>,
     mentions: Option<usize>,
+    first_mentions: Option<usize>,
+    rest_mentions: Option<usize>,
     markdown_bytes: Option<usize>,
     #[serde(default)]
     lenient: bool,
@@ -198,6 +202,8 @@ fn limits(bounds: Option<Bounds>) -> Limits {
         (bounds.message, Limits::message),
         (bounds.parts, Limits::parts),
         (bounds.mentions, Limits::mentions),
+        (bounds.first_mentions, Limits::first_mentions),
+        (bounds.rest_mentions, Limits::rest_mentions),
     ];
     for (bound, setter) in set {
         if let Some(bound) = bound {
