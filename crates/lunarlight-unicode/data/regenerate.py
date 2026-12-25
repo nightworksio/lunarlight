@@ -640,6 +640,25 @@ COPIES = [
         ],
     ),
     Copy(
+        "packages/ts/locale/src/unicode.ts",
+        "// What a word is made of and a capital's small letter, as the Rust crate `lunarlight-locale`\n"
+        "// reads them through `lunarlight-unicode`: the files `word.txt` and `small-letters.txt` of\n"
+        "// `crates/lunarlight-unicode/data`, whose README says what their lines hold. Its `regenerate.py`\n"
+        "// writes the files and these copies of them, and a test holds each copy to its file.\n",
+        [
+            (
+                "word.txt",
+                "WORD",
+                "/** The characters of a word: the version they are of, then their runs of code points in hex. */\n",
+            ),
+            (
+                "small-letters.txt",
+                "SMALL_LETTERS",
+                "/** The small letters: their version, then each run of capitals and its first small letter. */\n",
+            ),
+        ],
+    ),
+    Copy(
         "packages/ts/secret/src/data.ts",
         "// The classes a word is read by, as the Rust crate `lunarlight-secret` reads them through\n"
         "// `lunarlight-unicode`: the files `alphabetic.txt`, `lowercase.txt` and `numeric.txt` of\n"

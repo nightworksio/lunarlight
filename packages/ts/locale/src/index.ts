@@ -18,13 +18,24 @@
  *   accents.
  * - {@link Tag.direction} is which way a language is written, from its script, and
  *   {@link isIso6391} whether a code is one of ISO 639-1's.
+ * - {@link Tag.addressing} is the words a language addresses its reader with, formally and
+ *   informally, and {@link AddressWords.marks} where a text has them.
  *
  * The data is the IANA registry, and CLDR's likely subtags, scripts, aliases and names of
- * languages. The Rust crate and the PHP extension answer the same cases, in `vectors/locale/`.
+ * languages. The words of address are closed classes of eleven grammars, found by the Unicode
+ * crate's tables of what a word is made of and of each capital's small letter. The Rust crate and
+ * the PHP extension answer the same cases, in `vectors/locale/`.
  */
 
 export { type Kind, TagError } from './error.ts';
 export { AcceptLanguage } from './accept.ts';
+export {
+    type Address,
+    type AddressMark,
+    type AddressWord,
+    AddressWords,
+    type Addressing,
+} from './address.ts';
 export { Range, fallbacks, filter, lookup, shortened } from './range.ts';
 export { Spelling, type System } from './spelling.ts';
 export { isIso6391 } from './registry.ts';
