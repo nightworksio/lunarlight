@@ -85,10 +85,17 @@
     "unchanged",
     "other"
   ],
+  "FORGEJO_IDENTITY_SCOPES": [
+    "read:user"
+  ],
   "FORGEJO_PAGE": 50,
   "GHE_COM": ".ghe.com",
   "GITHUB_API": "https://api.github.com",
   "GITHUB_HOST": "github.com",
+  "GITHUB_IDENTITY_SCOPES": [
+    "read:user",
+    "user:email"
+  ],
   "GITHUB_MEDIA": "application/vnd.github+json",
   "GITHUB_PUSHED": 2048,
   "GITHUB_VARIABLES_PAGE": 30,
@@ -117,6 +124,9 @@
   ],
   "GITLAB_API": "https://gitlab.com/api/v4",
   "GITLAB_HOST": "gitlab.com",
+  "GITLAB_IDENTITY_SCOPES": [
+    "read_user"
+  ],
   "GRAPHQL_MOST_FIRST": 100,
   "GRAPHQL_MOST_NODES": 500000,
   "GRAPHQL_RATE_LIMITED": "RATE_LIMITED",
@@ -158,10 +168,14 @@
   "MOST_ANSWER_BYTES": 8388608,
   "MOST_APP_JWT": 600,
   "MOST_CHANGED": 100,
+  "MOST_DISPLAY_NAME": 1024,
+  "MOST_EMAIL": 254,
+  "MOST_EMAILS": 100,
   "MOST_EVENT_BYTES": 26214400,
   "MOST_FILE_PATH": 4096,
   "MOST_GITLAB_NAMES": 22,
   "MOST_ITEMS": 1000,
+  "MOST_LOGIN": 255,
   "MOST_NAME": 1024,
   "MOST_NUMBER": 9007199254740991,
   "MOST_PAGE": 100,
