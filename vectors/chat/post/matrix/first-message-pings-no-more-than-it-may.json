@@ -1,0 +1,120 @@
+{
+  "component": "chat",
+  "case": "post/matrix/first-message-pings-no-more-than-it-may",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example",
+      "limits": {
+        "first_mentions": 8
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x",
+      "key": "k-1",
+      "mentions": [
+        {
+          "user": "@ann0:matrix.example"
+        },
+        {
+          "user": "@ann1:matrix.example"
+        },
+        {
+          "user": "@ann2:matrix.example"
+        },
+        {
+          "user": "@ann3:matrix.example"
+        },
+        {
+          "user": "@ann4:matrix.example"
+        },
+        {
+          "user": "@ann5:matrix.example"
+        },
+        {
+          "user": "@ann6:matrix.example"
+        },
+        {
+          "user": "@ann7:matrix.example"
+        },
+        {
+          "user": "@ann8:matrix.example"
+        },
+        {
+          "user": "@ann9:matrix.example"
+        }
+      ]
+    },
+    "posted": [
+      "$root:matrix.example",
+      "$second:matrix.example",
+      "$third:matrix.example"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "body": "t\n\nx\n\n@ann0:matrix.example @ann1:matrix.example @ann2:matrix.example @ann3:matrix.example @ann4:matrix.example @ann5:matrix.example @ann6:matrix.example @ann7:matrix.example",
+            "format": "org.matrix.custom.html",
+            "formatted_body": "<h4>t</h4>\n<p>x</p>\n<p><a href=\"https://matrix.to/#/@ann0:matrix.example\">@ann0:matrix.example</a> <a href=\"https://matrix.to/#/@ann1:matrix.example\">@ann1:matrix.example</a> <a href=\"https://matrix.to/#/@ann2:matrix.example\">@ann2:matrix.example</a> <a href=\"https://matrix.to/#/@ann3:matrix.example\">@ann3:matrix.example</a> <a href=\"https://matrix.to/#/@ann4:matrix.example\">@ann4:matrix.example</a> <a href=\"https://matrix.to/#/@ann5:matrix.example\">@ann5:matrix.example</a> <a href=\"https://matrix.to/#/@ann6:matrix.example\">@ann6:matrix.example</a> <a href=\"https://matrix.to/#/@ann7:matrix.example\">@ann7:matrix.example</a></p>",
+            "m.mentions": {
+              "user_ids": [
+                "@ann0:matrix.example",
+                "@ann1:matrix.example",
+                "@ann2:matrix.example",
+                "@ann3:matrix.example",
+                "@ann4:matrix.example",
+                "@ann5:matrix.example",
+                "@ann6:matrix.example",
+                "@ann7:matrix.example"
+              ]
+            },
+            "msgtype": "m.text"
+          },
+          "headers": [
+            "Authorization: Bearer syt_test_token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "PUT",
+          "repeatable": true,
+          "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/dbbd8e8ab0a31d39bb6434dea0bc3a3b"
+        },
+        {
+          "body": {
+            "body": "@ann8:matrix.example @ann9:matrix.example",
+            "format": "org.matrix.custom.html",
+            "formatted_body": "<p><a href=\"https://matrix.to/#/@ann8:matrix.example\">@ann8:matrix.example</a> <a href=\"https://matrix.to/#/@ann9:matrix.example\">@ann9:matrix.example</a></p>",
+            "m.mentions": {
+              "user_ids": [
+                "@ann8:matrix.example",
+                "@ann9:matrix.example"
+              ]
+            },
+            "m.relates_to": {
+              "event_id": "$root:matrix.example",
+              "is_falling_back": true,
+              "m.in_reply_to": {
+                "event_id": "$root:matrix.example"
+              },
+              "rel_type": "m.thread"
+            },
+            "msgtype": "m.text"
+          },
+          "headers": [
+            "Authorization: Bearer syt_test_token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "PUT",
+          "repeatable": true,
+          "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/9dd536fa09948b3c5543e7bf38efc575"
+        }
+      ],
+      "title": "t"
+    }
+  }
+}
