@@ -1,0 +1,85 @@
+{
+  "component": "chat",
+  "case": "call/matrix/answer-written-with-the-longest-action-of-any-script",
+  "input": {
+    "call": "answer_written",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "reply": {
+      "room": "!asked:matrix.example",
+      "event": "$cmd1:matrix.example"
+    },
+    "parts": [
+      {
+        "text": "Staging runs 2.1 (https://example.org/2.1)",
+        "html": "Staging runs <a href=\"https://example.org/2.1\">2.1</a>"
+      },
+      {
+        "text": "*not* <b>inert</b> @room"
+      }
+    ],
+    "buttons": [
+      {
+        "label": "Deploy",
+        "id": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé生",
+        "style": "primary"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "method": "PUT",
+        "url": "https://matrix.example/_matrix/client/v3/rooms/%21asked%3Amatrix.example/send/m.room.message/fdf03e09168c9d67292a3bbdcede95b0",
+        "headers": [
+          "Authorization: Bearer syt_test_token",
+          "Content-Type: application/json; charset=utf-8"
+        ],
+        "body": {
+          "msgtype": "m.notice",
+          "body": "Staging runs 2.1 (https://example.org/2.1)",
+          "format": "org.matrix.custom.html",
+          "formatted_body": "Staging runs <a href=\"https://example.org/2.1\">2.1</a>",
+          "m.mentions": {},
+          "m.relates_to": {
+            "rel_type": "m.thread",
+            "event_id": "$cmd1:matrix.example",
+            "is_falling_back": true,
+            "m.in_reply_to": {
+              "event_id": "$cmd1:matrix.example"
+            }
+          },
+          "lunarlight.button": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé生"
+        },
+        "repeatable": true
+      },
+      {
+        "method": "PUT",
+        "url": "https://matrix.example/_matrix/client/v3/rooms/%21asked%3Amatrix.example/send/m.room.message/5000883c7d799f4e46b262e6af336d95",
+        "headers": [
+          "Authorization: Bearer syt_test_token",
+          "Content-Type: application/json; charset=utf-8"
+        ],
+        "body": {
+          "msgtype": "m.notice",
+          "body": "*not* <b>inert</b> @room",
+          "m.mentions": {},
+          "m.relates_to": {
+            "rel_type": "m.thread",
+            "event_id": "$cmd1:matrix.example",
+            "is_falling_back": true,
+            "m.in_reply_to": {
+              "event_id": "$cmd1:matrix.example"
+            }
+          },
+          "lunarlight.button": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé生"
+        },
+        "repeatable": true
+      }
+    ]
+  }
+}
