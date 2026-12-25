@@ -60,6 +60,7 @@ lunarlight-mail = { path = "../crates/lunarlight-mail", features = ["vendors"] }
 # With `html`, which is off by default: HTML read into Markdown is a target
 # of its own.
 lunarlight-markdown = { path = "../crates/lunarlight-markdown", features = ["html"] }
+lunarlight-mcp = { path = "../crates/lunarlight-mcp" }
 # With what a locale writes numbers, lists and dates with, so the target
 # writes a message through each.
 lunarlight-messageformat = { path = "../crates/lunarlight-messageformat", features = ["dates", "lists", "numbers"] }
@@ -751,6 +752,34 @@ bench = false
 [[bin]]
 name = "jsonld_read"
 path = "fuzz_targets/jsonld_read.rs"
+test = false
+doc = false
+bench = false
+
+# `mcp`'s session against any messages in any order, in each revision:
+# every reply JSON on one line, no more questions held than the limits
+# take, each ticket answered once, and no phase gone back.
+[[bin]]
+name = "mcp_receive"
+path = "fuzz_targets/mcp_receive.rs"
+test = false
+doc = false
+bench = false
+
+# `mcp`'s stdio lines however an input is cut, within the bound, and a
+# message written as a line read back as itself.
+[[bin]]
+name = "mcp_stdio"
+path = "fuzz_targets/mcp_stdio.rs"
+test = false
+doc = false
+bench = false
+
+# `mcp`'s judging of any request over HTTP, and its reading of any session
+# id, event id and stream state, each written back as it was read.
+[[bin]]
+name = "mcp_http"
+path = "fuzz_targets/mcp_http.rs"
 test = false
 doc = false
 bench = false
