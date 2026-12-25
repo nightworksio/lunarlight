@@ -57,7 +57,8 @@
 //!   [`Target::delete`] deletes it, [`Target::pin`] and [`Target::unpin`]
 //!   pin it to its channel, and [`Target::read_act`] reads the answer,
 //!   where a message already as asked is done. A Matrix room's [`Pins`]
-//!   are read, changed and written whole.
+//!   are read, changed and written whole, and a list that is not read
+//!   whole is refused, never read as one of none.
 //! - A post carries a [`marker`](Post::marker) where the target reads its
 //!   history back, and [`Target::history`] asks for the channel's
 //!   messages, page by page, which [`Target::read_history`] reads into a
@@ -79,8 +80,9 @@
 //!   [`footer`](Post::footer) after its mentions; mentions the first
 //!   message has no room for are pinged in messages after it, within
 //!   [`Limits::mentions`]. Each message may be sent under the caller's own
-//!   key ([`Target::request_keyed`]), and a post may carry a
-//!   [`route`](Post::route) beside its marker.
+//!   key ([`Target::request_keyed`]), as a Matrix edit and redaction may
+//!   ([`Target::edit_keyed`], [`Target::delete_keyed`]), and a post may
+//!   carry a [`route`](Post::route) beside its marker.
 //! - [`Limits::lenient`] posts a text however it reads: a piece no
 //!   message holds is cut, and Markdown that is not read is posted as
 //!   itself, and [`Thread::literal`] says why.
@@ -93,7 +95,8 @@
 //!   names its workspace ([`Target::in_team`]).
 //! - [`Target::note`] says one line about a message posted, in its thread
 //!   or quoting it, as [`Noting`] says, and [`Target::note_written`] a
-//!   line already in Discord's markup, as it is written.
+//!   line already [`Written`] as a Discord bot or a Matrix room shows
+//!   one, as it is written.
 //! - A Discord webhook writes a post's marker on its link where it is
 //!   asked to ([`Target::marking_links`]), for a bot that reads the
 //!   channel to find.
