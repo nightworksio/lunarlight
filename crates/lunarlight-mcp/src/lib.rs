@@ -29,12 +29,17 @@
 // or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod content;
 mod error;
 mod limits;
 #[cfg(feature = "problem")]
 mod problem;
 mod revision;
+mod server;
+mod wire;
 
+pub use content::{Content, Contents, Outcome, Prompted, ToolResult};
 pub use error::{Error, Reason};
 pub use limits::Limits;
 pub use revision::Revision;
+pub use server::{Argument, Info, Prompt, Resource, Server, Template, Tool};
