@@ -323,6 +323,132 @@ fn mentions_too_many_for_their_section_are_pinged_in_messages_of_their_own() {
     );
 }
 
+/// Five members of a Slack workspace, and a post that names them all.
+fn five() -> (Vec<crate::Mention>, Post) {
+    let users: Vec<crate::Mention> = ["A", "B", "C", "D", "E"]
+        .iter()
+        .map(|last| crate::Mention::user(&format!("U0123ABC{last}")))
+        .collect();
+    let named = users
+        .iter()
+        .cloned()
+        .fold(post("t", "words"), Post::mention);
+    (users, named)
+}
+
+#[test]
+fn the_first_message_pings_no_more_than_the_limits_let_it() {
+    let (users, post) = five();
+    // With no bound of its own, it pings all its room holds.
+    let thread = slack().cut(&post).unwrap();
+    assert_eq!(thread.len(), 1);
+    assert_eq!(thread.mentioned(0), users);
+    // One under how many the post names: the last is pinged after it.
+    let thread = slack()
+        .limits(Limits::new().first_mentions(4))
+        .cut(&post)
+        .unwrap();
+    assert_eq!(thread.len(), 2);
+    assert_eq!(thread.text(0), Some("words"));
+    assert_eq!(thread.mentioned(0), &users[..4]);
+    assert_eq!(thread.text(1), Some(""));
+    assert_eq!(thread.mentioned(1), &users[4..]);
+    // As many as the post names, and more: all are in the first.
+    for most in [5, 6] {
+        let thread = slack()
+            .limits(Limits::new().first_mentions(most))
+            .cut(&post)
+            .unwrap();
+        assert_eq!(thread.len(), 1, "{most}");
+        assert_eq!(thread.mentioned(0), users);
+    }
+    // None: the first message pings no one, and none is dropped.
+    let thread = slack()
+        .limits(Limits::new().first_mentions(0))
+        .cut(&post)
+        .unwrap();
+    assert_eq!(thread.len(), 2);
+    assert_eq!(thread.mentioned(0), []);
+    assert_eq!(thread.mentioned(1), users);
+    // Where its room holds fewer than it may ping, its room says: a
+    // section of twenty characters holds one mention of twelve.
+    let thread = slack()
+        .limits(Limits::new().rest(20).first_mentions(3))
+        .cut(&post)
+        .unwrap();
+    assert_eq!(thread.len(), 5);
+    assert_eq!(thread.mentioned(0), &users[..1]);
+    assert_eq!(thread.mentioned(4), &users[4..]);
+}
+
+#[test]
+fn a_message_of_mentions_alone_pings_no_more_than_the_limits_let_it() {
+    let (users, post) = five();
+    // Each takes two of the four the first leaves, in order.
+    let limits = Limits::new().first_mentions(1);
+    let thread = slack().limits(limits.rest_mentions(2)).cut(&post).unwrap();
+    assert_eq!(thread.len(), 3);
+    assert_eq!(thread.mentioned(0), &users[..1]);
+    assert_eq!(thread.mentioned(1), &users[1..3]);
+    assert_eq!(thread.mentioned(2), &users[3..]);
+    // One under what is left, three and then one; as many, and more, all
+    // four in one message.
+    let thread = slack().limits(limits.rest_mentions(3)).cut(&post).unwrap();
+    assert_eq!(thread.len(), 3);
+    assert_eq!(thread.mentioned(1), &users[1..4]);
+    assert_eq!(thread.mentioned(2), &users[4..]);
+    for most in [4, 5] {
+        let thread = slack()
+            .limits(limits.rest_mentions(most))
+            .cut(&post)
+            .unwrap();
+        assert_eq!(thread.len(), 2, "{most}");
+        assert_eq!(thread.mentioned(1), &users[1..]);
+    }
+    // One each, and its room where that holds fewer.
+    let thread = slack().limits(limits.rest_mentions(1)).cut(&post).unwrap();
+    assert_eq!(thread.len(), 5);
+    let roomy = limits.rest(20).rest_mentions(3);
+    assert_eq!(slack().limits(roomy).cut(&post).unwrap().len(), 5);
+    // The messages of mentions count among the post's.
+    let error = slack()
+        .limits(limits.rest_mentions(1).parts(4))
+        .cut(&post)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::TooManyParts);
+    assert_eq!(error.sizes(), Some((5, 4)));
+    // None: no message is of mentions alone, so the post is sent where
+    // the first pings everyone, and refused where it leaves some.
+    let none = Limits::new().rest_mentions(0);
+    let thread = slack().limits(none).cut(&post).unwrap();
+    assert_eq!(thread.len(), 1);
+    assert_eq!(thread.mentioned(0), users);
+    let error = slack()
+        .limits(none.first_mentions(1))
+        .cut(&post)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::TooManyMentions);
+    assert_eq!(error.sizes(), Some((4, 0)));
+}
+
+#[test]
+fn a_single_target_naming_more_than_its_one_message_may_ping_is_refused() {
+    let (users, post) = five();
+    let single = |most: usize| {
+        slack()
+            .limits(Limits::new().first_mentions(most))
+            .single()
+            .cut(&post)
+    };
+    let error = single(4).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooManyMentions);
+    assert_eq!(error.sizes(), Some((5, 4)));
+    assert_eq!(single(5).unwrap().mentioned(0), users);
+    // A target that sends later messages is refused nothing.
+    let later = slack().limits(Limits::new().first_mentions(4));
+    assert_eq!(later.cut(&post).unwrap().len(), 2);
+}
+
 #[test]
 fn a_single_target_cuts_a_post_to_one_message_ended_with_an_ellipsis() {
     let target = slack().limits(Limits::new().first(12)).single();

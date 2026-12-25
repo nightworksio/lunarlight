@@ -23,6 +23,30 @@ pub const MOST_PARTS: usize = 10;
 /// assert_eq!(limits.most_first(), None);
 /// assert_eq!(limits.most_parts(), 3);
 /// ```
+///
+/// A chat that shows a message naming many people badly is sent a first
+/// message that names few, and the rest named after it:
+///
+/// ```
+/// use lunarlight_chat::{Limits, Mention, Post, Target};
+/// use lunarlight_secret::Secret;
+///
+/// let target = Target::slack_webhook(Secret::new(
+///     "https://hooks.slack.com/services/x".to_owned(),
+/// ))?
+/// .limits(Limits::new().first_mentions(1).rest_mentions(2));
+/// let post = Post::new("Deploy", "It is out.")?
+///     .mention(Mention::user("U0123ABCD"))
+///     .mention(Mention::user("U0123ABCE"))
+///     .mention(Mention::user("U0123ABCF"))
+///     .mention(Mention::user("U0123ABCG"));
+/// let thread = target.cut(&post)?;
+/// let pinged: Vec<usize> = (0..thread.len())
+///     .map(|index| thread.mentioned(index).len())
+///     .collect();
+/// assert_eq!(pinged, [1, 2, 1]);
+/// # Ok::<(), lunarlight_chat::Error>(())
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     title: Option<usize>,
@@ -31,6 +55,8 @@ pub struct Limits {
     message: Option<usize>,
     parts: usize,
     mentions: usize,
+    first_mentions: Option<usize>,
+    rest_mentions: Option<usize>,
     markdown: lunarlight_markdown::Limits,
     lenient: bool,
 }
@@ -48,6 +74,8 @@ impl Limits {
             message: None,
             parts: MOST_PARTS,
             mentions: crate::mention::MOST_MENTIONS,
+            first_mentions: None,
+            rest_mentions: None,
             markdown: lunarlight_markdown::Limits::default(),
             lenient: false,
         }
@@ -107,13 +135,43 @@ impl Limits {
     }
 
     /// With a post naming at most `most` mentions. The first message pings
-    /// as many as its room holds beside its text, and the rest are pinged
-    /// in messages of their own after it, each counted among the
+    /// as many as its room holds beside its text, or as
+    /// [`first_mentions`](Self::first_mentions) says, and the rest are
+    /// pinged in messages of their own after it, each counted among the
     /// [`parts`](Self::parts).
     #[must_use]
     pub const fn mentions(self, most: usize) -> Self {
         Self {
             mentions: most,
+            ..self
+        }
+    }
+
+    /// With the first message pinging at most `most` of the post's
+    /// mentions, however many its room holds: a chat that shows a message
+    /// naming many people badly, or not at all, is sent a first message
+    /// that names few. The mentions after those are pinged in messages of
+    /// their own, in order, and none is dropped. With `0`, the first
+    /// message pings no one.
+    ///
+    /// A [`single`](crate::Target::single) target has no later message,
+    /// so a post naming more than `most` is refused there.
+    #[must_use]
+    pub const fn first_mentions(self, most: usize) -> Self {
+        Self {
+            first_mentions: Some(most),
+            ..self
+        }
+    }
+
+    /// With each message of mentions alone pinging at most `most` of
+    /// them, however many its room holds. With `0`, no message is of
+    /// mentions alone, so a post is refused where its first message does
+    /// not ping everyone it names.
+    #[must_use]
+    pub const fn rest_mentions(self, most: usize) -> Self {
+        Self {
+            rest_mentions: Some(most),
             ..self
         }
     }
@@ -182,6 +240,19 @@ impl Limits {
     #[must_use]
     pub const fn most_mentions(self) -> usize {
         self.mentions
+    }
+
+    /// The most mentions the first message pings, where it is set.
+    #[must_use]
+    pub const fn most_first_mentions(self) -> Option<usize> {
+        self.first_mentions
+    }
+
+    /// The most mentions a message of mentions alone pings, where it is
+    /// set.
+    #[must_use]
+    pub const fn most_rest_mentions(self) -> Option<usize> {
+        self.rest_mentions
     }
 
     /// Whether the text is posted however it reads, as
