@@ -1,0 +1,99 @@
+{
+  "component": "chat",
+  "case": "post/teams/button-id-under-its-bound",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "token": "bot-test-token",
+      "base": "https://smba.trafficmanager.net/teams",
+      "place": "19:abc@thread.tacv2"
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "It is out.",
+      "buttons": [
+        {
+          "label": "Notes",
+          "url": "https://example.org/releases/2.0"
+        },
+        {
+          "label": "Subscribe",
+          "id": "subscribe",
+          "style": "primary",
+          "value": "{\"project\":\"widget\"}"
+        },
+        {
+          "label": "Yank",
+          "id": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "style": "danger"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "attachments": [
+              {
+                "content": {
+                  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                  "actions": [
+                    {
+                      "title": "Notes",
+                      "type": "Action.OpenUrl",
+                      "url": "https://example.org/releases/2.0"
+                    },
+                    {
+                      "data": {
+                        "project": "widget"
+                      },
+                      "style": "positive",
+                      "title": "Subscribe",
+                      "type": "Action.Execute",
+                      "verb": "subscribe"
+                    },
+                    {
+                      "style": "destructive",
+                      "title": "Yank",
+                      "type": "Action.Execute",
+                      "verb": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+                    }
+                  ],
+                  "body": [
+                    {
+                      "size": "Large",
+                      "text": "Release 2\\.0",
+                      "type": "TextBlock",
+                      "weight": "Bolder",
+                      "wrap": true
+                    },
+                    {
+                      "text": "It is out\\.",
+                      "type": "TextBlock",
+                      "wrap": true
+                    }
+                  ],
+                  "type": "AdaptiveCard",
+                  "version": "1.5"
+                },
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "contentUrl": null
+              }
+            ],
+            "type": "message"
+          },
+          "headers": [
+            "Authorization: Bearer bot-test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://smba.trafficmanager.net/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities"
+        }
+      ],
+      "title": "Release 2.0"
+    }
+  }
+}

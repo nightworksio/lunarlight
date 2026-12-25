@@ -1,0 +1,45 @@
+{
+  "component": "chat",
+  "case": "post/slack/button-id-past-its-bound",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123ABC"
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "It is out.",
+      "link": "https://example.org/releases/2.0",
+      "mentions": [
+        {
+          "user": "U0123ABCD"
+        }
+      ],
+      "buttons": [
+        {
+          "label": "Notes",
+          "url": "https://example.org/releases/2.0/notes"
+        },
+        {
+          "label": "Subscribe",
+          "id": "subscribe",
+          "style": "primary",
+          "value": "{\"project\":\"widget\"}"
+        },
+        {
+          "label": "Mute",
+          "id": "mute"
+        },
+        {
+          "label": "Yank",
+          "id": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "style": "danger"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_button"
+  }
+}
