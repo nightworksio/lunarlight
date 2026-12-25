@@ -302,8 +302,9 @@ impl Target {
     /// or one that can write no mention or link: a mark around emphasis,
     /// strong or struck text or a heading is one or two of the same `*`,
     /// `_` or `~`, and a bullet, a task's mark or a rule is made of
-    /// spaces, `-`, `*`, `+`, `_` and the symbols outside ASCII such a
-    /// mark is drawn with (dashes, bullets, arrows, box drawing, shapes,
+    /// spaces, `-`, `*`, `+`, `_`, `=`, `.`, `,`, `;`, `?`, `^`, `%` and
+    /// the signs outside ASCII such a mark is drawn with (dashes,
+    /// bullets, arrows, mathematical operators, box drawing, shapes,
     /// dingbats and emoji), none of them a sigil. The
     /// [`Limits`](crate::Limits) are the target's, as for `cut`: the
     /// Markdown is read within them, a piece no message holds is dealt
