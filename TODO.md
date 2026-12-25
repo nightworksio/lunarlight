@@ -70,6 +70,20 @@ Consumer owes waiting (P8 ranks them):
     `Bumps::declared` counts a group's line of the body.
   - 54: a Slack section is sent `verbatim`, and `Vendor::Slack.profile()`
     breaks no sigil.
+- Owes 69–71 and 73–75 (Matrix) are built; 72 is the cut's own cap on
+  mentions, owe 58:
+  - 69: `Target::read_pins` refuses a list that is not read whole, and
+    reads none only for `404` with `M_NOT_FOUND`.
+  - 70: `Target::read_history` names a Matrix room's next page for as
+    long as the homeserver names an end.
+  - 71: `Target::delete_keyed`.
+  - 73: `Target::note_written` takes a `Written`, a text with its HTML
+    beside it, for a Matrix room as for a Discord bot.
+  - 74: `Target::answer_written` and `answer_written_with`,
+    `Reply::kept`; `Target::sync_joined`, `Inbox::read_joined`,
+    `Inbox::matrix_local`, `Inbox::owned_by`, `MOST_JOINED_BYTES`;
+    `Target::pressed_answer`, `Inbox::read_press`.
+  - 75: `PAGE_EVENTS`, the 15 events a page of a Matrix room asks for.
 
 The owner's setup for the release train is under Release 0.1.0 below.
 It needs the rulesets, a GitHub App with `TRAIN_APP_ID` and
