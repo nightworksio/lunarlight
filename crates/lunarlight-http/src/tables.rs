@@ -21,7 +21,7 @@ use crate::structured::{self, StructuredError};
 use crate::template::{self, FillError, TemplateError};
 use crate::{
     CallKind, CredentialKind, FormKind, HeaderKind, IdempotencyKeyKind, Method, NextPageError,
-    Refusal, Request, SessionKind, TargetKind, UnansweredKind, Untaken, authorization, call,
+    Refusal, Request, SessionKind, TargetKind, UnansweredKind, Untaken, authorization, call, form,
     idempotency, media, session, target,
 };
 
@@ -61,6 +61,10 @@ fn the_tables_are_the_constants() {
             },
             "COOKIE": cookie(),
             "CREDENTIAL_KINDS": credentials,
+            "FORM": {
+                "MOST_BYTES": form::Limits::new().most_bytes(),
+                "MOST_FIELDS": form::Limits::new().most_fields(),
+            },
             "FORM_KINDS": forms,
             "FORWARDING": forwarding,
             "HEADER_KINDS": headers,
