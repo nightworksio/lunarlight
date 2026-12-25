@@ -27,9 +27,12 @@
 //! block mapping or an item of a block sequence whose `-` is on its line,
 //! as the document's own value is, since an indentation indicator counts
 //! from the column of what holds the block and readers count differently
-//! for a document's own value; where an indicator would pass 9; and where
+//! for a document's own value; where an indicator would pass 9; where
 //! blank lines after the block would join a text that keeps its last line
-//! ends. Such a text is written as any other is.
+//! ends; and where a block of no lines, which says nothing of where its
+//! lines start, would be read from a line after it that is none of its
+//! own, a comment or a tab deeper than what holds it. Such a text is
+//! written as any other is.
 
 use saphyr_parser::ScalarStyle;
 
@@ -107,6 +110,14 @@ pub(super) fn written(
         }
         None => None,
     };
+    // A reader takes the column of a block's lines from the first line
+    // after its header that holds more than spaces, where the block does
+    // not say it. A block of no lines has none of its own, so a line of
+    // the text after it that stands deeper than what holds the block would
+    // be read as its first.
+    if lines.is_empty() && indent.is_none() && detected(text, end, holder).is_some() {
+        return None;
+    }
     let chomping = match (lines.is_empty(), breaks) {
         (_, 0) => "-",
         (false, 1) => "",
