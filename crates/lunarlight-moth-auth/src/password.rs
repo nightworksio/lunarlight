@@ -168,7 +168,7 @@ impl Passwords {
     /// tried for it, right or wrong.
     #[must_use]
     pub fn guesses(mut self, rate: Rate) -> Self {
-        self.guesses = Limit::new(self.guesses.name(), rate);
+        self.guesses = limited::rated(&self.guesses, rate);
         self
     }
 
@@ -176,7 +176,7 @@ impl Passwords {
     /// asked for, a reset and a verification.
     #[must_use]
     pub fn mails(mut self, rate: Rate) -> Self {
-        self.mails = Limit::new(self.mails.name(), rate);
+        self.mails = limited::rated(&self.mails, rate);
         self
     }
 
@@ -704,7 +704,7 @@ impl Passwords {
 /// `address` as every address is named here: trimmed, and in lower case,
 /// so that one mailbox written two ways is one address to an account and
 /// to a limit. None where it is empty or longer than [`MOST_ADDRESS`].
-fn named(address: &str) -> Option<String> {
+pub(crate) fn named(address: &str) -> Option<String> {
     let name = address.trim().to_lowercase();
     (!name.is_empty() && name.len() <= MOST_ADDRESS).then_some(name)
 }
@@ -737,7 +737,7 @@ fn pair(written: &str, first: &str, second: &str) -> Option<(String, String)> {
 }
 
 /// Accounts that did not answer, as a refusal.
-const fn unkept(_: Unkept) -> AuthRefusal {
+pub(crate) const fn unkept(_: Unkept) -> AuthRefusal {
     AuthRefusal::Accounts
 }
 

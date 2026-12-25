@@ -46,6 +46,9 @@ pub(crate) fn every() -> Vec<AuthRefusal> {
         AuthRefusal::Address,
         AuthRefusal::NoToken,
         AuthRefusal::TokenExpired,
+        AuthRefusal::Link {
+            reason: crate::Unusable::Refused(lunarlight_token::Kind::AlreadyUsed),
+        },
         AuthRefusal::Accounts,
         AuthRefusal::Forbidden {
             ability: "note.edit",
@@ -168,6 +171,7 @@ const EXPECTED: &[(&str, u16, &str)] = &[
         400,
         "the link's token was made longer ago than it lasts",
     ),
+    ("link", 400, "the link can no longer be used"),
     ("accounts", 503, "the application's accounts did not answer"),
     (
         "forbidden",
@@ -217,6 +221,7 @@ fn a_refusal_names_the_cause_its_component_gave_for_the_log_alone() {
             ("exchange", "refused"),
             ("id_token", "wrong_nonce"),
             ("passkey", "challenge"),
+            ("link", "already_used"),
             ("forbidden", "note.edit"),
             ("store", "unavailable"),
             ("setting", "session's cookie"),
@@ -384,6 +389,7 @@ fn a_refusal_of_a_password_or_a_link_says_what_it_means_for_who_asked() {
                 "address",
                 "no_token",
                 "token_expired",
+                "link",
                 "accounts",
             ]
             .contains(kind)
@@ -400,6 +406,7 @@ fn a_refusal_of_a_password_or_a_link_says_what_it_means_for_who_asked() {
             ("address", UNDONE),
             ("no_token", UNDONE),
             ("token_expired", UNDONE),
+            ("link", SIGNED_OUT),
             ("accounts", UNDONE),
         ]
     );
