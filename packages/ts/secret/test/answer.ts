@@ -24,7 +24,7 @@ export function answer(input: Fields): unknown {
         return boundRead(fields(input, ['hosts']));
     }
     if ('bound' in input) {
-        return boundSent(fields(input, ['bound', 'name', 'value', 'host', 'secure']));
+        return boundSent(fields(input, ['bound', 'name', 'value', 'derived', 'host', 'secure']));
     }
     if ('redaction' in input) {
         return redactionOf(fields(input, ['redaction']));

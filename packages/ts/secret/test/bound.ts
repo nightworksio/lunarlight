@@ -29,15 +29,20 @@ export function boundRead({ hosts }: Fields): string[] {
 /**
  * Why a secret of the input's `name` and `value`, bound in turn to each of its `bound`, may not be
  * sent to its `host` over `https` where `secure` says so, and whether any showing of the secret,
- * of what it is bound to, of what a request keeps of it or of the refusal holds the value.
+ * of what it is bound to, of what a request keeps of it or of the refusal holds the value. With
+ * `derived`, it is the secret `derived` makes from that one, its value the value followed by
+ * `-derived`, that is asked and shown.
  */
-export function boundSent({ bound, name, value, host, secure }: Fields): unknown {
+export function boundSent({ bound, name, value, derived, host, secure }: Fields): unknown {
     const given = text(value);
     let secret = new Secret(given, name === null ? undefined : text(name));
     for (const binding of list(bound)) {
         const { hosts, plain } = fields(binding, ['hosts', 'plain']);
         const read = bindingOf(hosts);
         secret = secret.boundTo(plain === true ? read.overPlain() : read);
+    }
+    if (derived === true) {
+        secret = secret.derived(`${given}-derived`);
     }
     const refused = secret.misdirected(host === null ? undefined : text(host), secure === true);
     const held = [secret, secret.bound, secret.carried(), refused].filter(

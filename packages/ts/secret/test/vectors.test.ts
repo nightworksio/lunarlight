@@ -36,7 +36,7 @@ function answer(input: Fields): unknown {
         case 'bound/read':
             return boundRead(fields(rest, ['hosts']));
         case 'bound/sent':
-            return boundSent(fields(rest, ['bound', 'name', 'value', 'host', 'secure']));
+            return boundSent(fields(rest, ['bound', 'name', 'value', 'derived', 'host', 'secure']));
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
