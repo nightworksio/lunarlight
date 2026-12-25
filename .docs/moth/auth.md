@@ -2,8 +2,8 @@
 
 [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md)
 wires the kit's sign-in components into an application: sessions in a
-cookie, a CSRF check, bearer tokens, sign-in by a password, OAuth and
-OpenID Connect sign-in, and passkeys.
+cookie, a CSRF check, bearer tokens, sign-in by a password or by a link
+sent to an address, OAuth and OpenID Connect sign-in, and passkeys.
 
 | Part | What it is | Built on |
 |---|---|---|
@@ -11,6 +11,7 @@ OpenID Connect sign-in, and passkeys.
 | `Csrf` | a request that changes something comes from your own pages | `session`, `http` |
 | `Bearers` | bearer tokens made for a purpose under your keys, each held to its subject's sessions | `token`, `store` |
 | `Passwords` | sign-in by an address and a password, a reset and a verification by a link | `crypto`'s password hashes, `token`, `store`'s limits |
+| `MagicLinks` | sign-in by a link sent to an address, with no password | `token`, `store`'s limits |
 | `Policy`, `Allowed` | who may do what to which thing, asked in a handler | `moth`'s extractors |
 | `Provider` | sign-in by OAuth and OpenID Connect, and a device's sign-in (RFC 8628) | `oauth`, `webhook`'s ID tokens |
 | `Passkeys` | registration and sign-in by passkey | `webauthn` |
@@ -29,6 +30,7 @@ extractors:
 | `SameOrigin` | a request that changes something and passed the CSRF check |
 | `Allowed<P>` | the policy `P`, asked for who the request is from |
 | `Callback` | the browser back from a provider |
+| `Followed` | the browser that followed a sign-in link |
 
 <!-- from: crates/lunarlight-moth-auth/src/app.rs -->
 
@@ -417,6 +419,76 @@ the time of an answer from saying what the answer does not.
 | `no_token`, `token_expired` | 400 | a link's token opens nothing, or its time is up |
 | `accounts` | 503 | your accounts did not answer |
 
+## Sign-in by a link
+
+`MagicLinks` mails a person a link that signs them in. You give it the
+key its tokens are signed with, the keys they are read under, your
+callback's address and the words of the mail.
+
+| You give | What it is |
+|---|---|
+| `Addresses` | a port: the subject that signs in by an address, or none |
+| `Sender` | the port a password's notices go through; it is handed `Notice::SignIn` |
+| `LinkMail` | a subject, a text and an HTML part, with `{link}` where the link goes |
+
+| Call | What it does |
+|---|---|
+| `ask(ports, sender, address, peer)` | counts the address and the client, and mails the link where the address signs somebody in |
+| `check(ports, sessions, followed)` | the link's subject, with nothing spent |
+| `open(ports, sessions, followed)` | spends the link and begins the session |
+
+A link lasts fifteen minutes. `lasts` sets it, within a minute to an
+hour. An address is let three links at once and one more every ten
+minutes, and a client ten at once and one more a minute; `mails` and
+`clients` set them.
+
+The link is written into your text as it is, and into your HTML part
+escaped, so it goes between the quotes of an `href`.
+
+### What asking says
+
+`ask` answers the same whether the address signs anybody in or not. It
+does the same work for both: it counts, asks your `Addresses`, signs a
+token and writes the mail. Nothing is sent to an address nobody signs in
+by.
+
+Two things are yours to keep alike. Your `Addresses` takes as long to
+find nobody as to find somebody. Your `Sender` hands the mail to a queue
+and answers at once.
+
+### The callback
+
+A link opens in whichever browser its mail is read in. Nothing binds it
+to the browser that asked, so another site can send the request that
+opens one.
+
+That opens nobody else's account. It signs a browser in to the account
+of whoever asked for the link, which the person at that browser did not
+ask for. No cookie and no CSRF check holds it off.
+
+Write the callback so that its `GET` signs nobody in:
+
+1. On `GET`, take a `Followed` and call `check`. Show a page that names
+   the account and asks, with `Referrer-Policy: no-referrer`.
+2. The page's form posts the token back. Take `SameOrigin`, read the
+   field, and call `open` with `Followed::carrying`.
+3. Set the session's cookie, and send the browser on to an address with
+   no token in it.
+
+A mail scanner that fetches the link then spends nothing. Ask before
+you end a session of another subject: every sign-in ends the one the
+browser carried.
+
+### A link refused
+
+Every link that can no longer be used is `AuthRefusal::Link`, `400`,
+with one sentence. Its `Unusable` names why for your log: the token's
+own kind, `ended` or `nobody`.
+
+A link asked for before `Sessions::end_all` ended its subject's
+sessions opens nothing. A link whose session could not be begun, as
+where the store was down, is given back and opens later.
+
 ## Policies
 
 A session says who a request is from. Whether that one may edit this
@@ -536,6 +608,9 @@ with `Allowed::of`.
 - **A password's answer says no more than its asker may know.** Signing
   in, asking for an account and asking for a reset each answer alike
   whether the address has an account or not.
+- **A sign-in link opens once.** It is spent by one write to the store
+  as it is followed, lasts minutes, and ends with its subject's
+  sessions. Asking for one answers alike whoever the address is of.
 - **Nothing prints a secret.** A cookie's value, a state, a code, a
   password, its hash and a token are each a `Secret`.
 - **Refusals are problems.** Each `AuthRefusal` has its own kind and
