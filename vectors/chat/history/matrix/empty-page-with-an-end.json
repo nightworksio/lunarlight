@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "history/matrix/empty-page-with-an-end",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "account": "@bot:matrix.example",
+    "status": 200,
+    "headers": [],
+    "body": "{\"chunk\":[],\"start\":\"t47409-4357353_219380_26003_2265\",\"end\":\"t47389-4321000_219380_26003_2265\"}"
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "next": "t47389-4321000_219380_26003_2265"
+    }
+  }
+}
