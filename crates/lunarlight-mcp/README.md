@@ -21,9 +21,71 @@ hands it messages.
 - `Limits` bound everything: a message's bytes and depth, the entries
   listed and the page they are listed by, the requests held unanswered,
   a batch, and the events a stream keeps.
+- A `Server` is who the server is and what it offers: each `Tool`
+  with the JSON Schema of its arguments, each `Resource` and
+  `Template`, and each `Prompt`, held to the limits as it is given.
+- A `Session` reads one message at a time, and each `Step` it gives
+  is a reply to write, a question to the application, an `Asked` that
+  is answered with an `Outcome` by its `Ticket`, or a cancellation.
+  It writes how far a request has come and that a `List` changed.
+- `stdio` frames one message a line, in and out, within the bound.
+- `http` judges a request of the streamable HTTP transport by its
+  method and its headers, draws a session's id, and numbers the events
+  of a stream so a client that lost it is sent what it missed.
 - An `Error` names its `Reason` by the word every language uses, and
   holds nothing of a message. With the `problem` feature, which is off
   by default, it explains itself as a `lunarlight_problem::Problem`.
+
+## A session
+
+```rust
+use lunarlight_mcp::{
+    Ask, Content, Info, Limits, Outcome, Server, Session, Step, Tool, ToolResult,
+};
+
+let schema = r#"{"type":"object","required":["city"]}"#;
+let server = Server::new(Info::new("weather", "1.0.0"), Limits::new())
+    .tool(Tool::new("forecast", schema))?;
+let mut session = Session::new();
+
+let hello = concat!(
+    r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"#,
+    r#""protocolVersion":"2025-06-18","capabilities":{},"#,
+    r#""clientInfo":{"name":"host","version":"1"}}}"#,
+);
+let steps = session.receive(&server, hello);
+let [Step::Reply(greeting)] = steps.as_slice() else {
+    unreachable!()
+};
+assert!(greeting.contains(r#""protocolVersion":"2025-06-18""#));
+
+let call = concat!(
+    r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"#,
+    r#""name":"forecast","arguments":{"city":"Utrecht"}}}"#,
+);
+let steps = session.receive(&server, call);
+let [Step::Ask(asked)] = steps.as_slice() else {
+    unreachable!()
+};
+assert!(matches!(asked.ask(), Ask::Tool { name, .. } if name == "forecast"));
+
+let given = Outcome::Tool(ToolResult::new(vec![Content::text("Rain.")]));
+let reply = session.answer(&server, asked.ticket(), &given)?;
+assert_eq!(
+    reply.as_deref(),
+    Some(concat!(
+        r#"{"jsonrpc":"2.0","result":{"content":"#,
+        r#"[{"type":"text","text":"Rain."}]},"id":2}"#,
+    ))
+);
+```
+
+## What is left to the caller
+
+The application answers each question: it calls the tool, reads the
+resource, fills the prompt. The host reads and writes: the lines of a
+process's input and output, or the requests of a route. Sampling,
+elicitation, roots, tasks, completion and authorization are not here.
 
 ## Lunarlight
 
