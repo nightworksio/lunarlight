@@ -31,8 +31,9 @@ forum's pinned posts, what a Slack channel is, which server a Discord
 channel is in, and what a Discord bot may do in its channel.
 
 `crosspost` and `thread` act on a Discord message and its thread, `note`
-says one line about a message posted, and `commands` and `role` register a
-Discord application's commands and act on a server's roles. `callback`,
+says one line about a message posted, in Markdown or as it is already
+written in Discord's markup, and `commands` and `role` register a Discord
+application's commands and act on a server's roles. `callback`,
 `completed` and `refusal` answer an interaction at once, and `sync` and
 `read_sync` read a Matrix room through the bot's own sync.
 
