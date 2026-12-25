@@ -42,6 +42,12 @@ message is the kind, and may call this package itself.
 `ParsePluralForms` and `PluralFormsFromHeader` read gettext's field, whose
 expression may be an `*UnevaluableError` for a count.
 
+`NewPseudo` and `PseudoPreset` make a `Pseudo`, whose `Write` answers a
+message as a pseudo-localised one of the same syntax: its letters accented,
+each text lengthened by a share in 100, and all it says in brackets.
+Options past their bounds, and a message that would be written too long,
+are a `*PseudoRefusedError` of its kind.
+
 A message, plural rules and a field read are freed when they are no longer
 reached, or at once by `Close`. Every answer is the engine's, the answer of
 the Rust crate and every other language's package to the cases of
