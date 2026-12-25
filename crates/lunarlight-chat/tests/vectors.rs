@@ -38,9 +38,10 @@
 //!   "method", "url", "headers", "body", "repeatable" }`, each header as
 //!   `Name: value`, credentials shown, and the body as the JSON value it
 //!   is. A refusal names `count` and `most` where it is of how many
-//!   messages a post is cut into or of how many mentions it names, and
-//!   `markdown`, the kind
-//!   `lunarlight_markdown` names, where the Markdown is not read.
+//!   messages a post is cut into, of how many mentions it names, or of
+//!   how long what fits no message is, as `Error::sizes` says, and
+//!   `markdown`, the kind `lunarlight_markdown` names, where the Markdown
+//!   is not read.
 //! - `answer/<vendor>/…`: `input` is `{ "target", "status", "headers",
 //!   "body" }`, the headers as pairs and the body a text or `null`, one
 //!   longer than a request reads. `expect` is `{ "ok": { "id", "permalink",
