@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "interaction/discord/gateway-another-application",
+  "input": {
+    "inbox": {
+      "vendor": "discord",
+      "application": "1566100000000000001"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "gateway": true,
+    "body": "{\"application_id\":\"1566100000000000002\",\"channel_id\":\"1566184281406177531\",\"guild_id\":\"1566100000000000077\",\"id\":\"1566200000000000101\",\"member\":{\"user\":{\"id\":\"80351110224678912\",\"username\":\"Nelly\"},\"roles\":[]},\"token\":\"aW50ZXJhY3Rpb246MTU2NjIwMDAwMDAwMDAwMDEwMQ.dG9rZW4\",\"type\":2,\"version\":1,\"data\":{\"id\":\"1566100000000000050\",\"name\":\"release\",\"type\":1,\"options\":[{\"name\":\"latest\",\"type\":1,\"options\":[{\"name\":\"project\",\"type\":3,\"value\":\"lunar\"},{\"name\":\"share\",\"type\":5,\"value\":true}]}]}}"
+  },
+  "expect": {
+    "ok": {
+      "read": [
+        {
+          "kind": "other"
+        }
+      ],
+      "acknowledgement": null
+    }
+  }
+}

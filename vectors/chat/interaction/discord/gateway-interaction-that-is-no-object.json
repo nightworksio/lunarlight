@@ -1,0 +1,16 @@
+{
+  "component": "chat",
+  "case": "interaction/discord/gateway-interaction-that-is-no-object",
+  "input": {
+    "inbox": {
+      "vendor": "discord",
+      "application": "1566100000000000001"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "gateway": true,
+    "body": "[\"not\",\"an\",\"interaction\"]"
+  },
+  "expect": {
+    "error": "unread"
+  }
+}
