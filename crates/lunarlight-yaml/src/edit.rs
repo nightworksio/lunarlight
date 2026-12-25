@@ -217,8 +217,10 @@ struct Target {
     /// The column of what holds it, which a block's indentation indicator
     /// counts from: a block mapping's keys, or the `-` of a block
     /// sequence's item where the `-` is on the scalar's line. None where
-    /// neither is. Only a block reads it, which no flow collection
-    /// holds, so what a flow collection's says is never read.
+    /// neither is. A block reads it, which no flow collection holds, and
+    /// so does a mapping's value written as nothing, which a flow
+    /// mapping's is with none: what a flow sequence's item says is never
+    /// read.
     holder: Option<usize>,
 }
 
@@ -619,8 +621,9 @@ fn after_line(text: &str, end: usize) -> usize {
 ///
 /// [`Kind::NoPath`] for a value written as nothing that no new value has a
 /// place after: one whose key has no `:` after it, as `? a` and `{a}` are
-/// written, or one that stands at the start of a line, as the value of a
-/// document that says nothing does.
+/// written, whatever `:` of another mapping follows it, or one that stands
+/// at the start of a line, as the value of a document that says nothing
+/// does.
 fn replaced(
     text: &str,
     target: &Target,
@@ -648,11 +651,18 @@ fn replaced(
         // is placed at whatever comes next, which can be a `:` that begins
         // a plain scalar, as `:a` does after `?` alone on its line: that
         // `:` is no key's, and writing after it would change the scalar.
+        // So can a `:` less deep than the keys of the value's block
+        // mapping, as the one after `a:`, `  ? k` is at the start of its
+        // line: it is the `:` of a key written as nothing in the mapping
+        // around, and what is written after it is that key's value.
         let rest = text.get(target.start..).unwrap_or_default();
         let colon = rest
             .strip_prefix(':')
             .is_some_and(|after| ends_nothing(after, target.flow));
-        let start = match (target.member, colon) {
+        let own = target
+            .holder
+            .is_none_or(|keys| column(text, target.start) >= keys);
+        let start = match (target.member, colon && own) {
             (true, true) => target.start.saturating_add(1),
             (false, _) => after_dash(text, target.start)
                 .ok_or_else(|| Error::new(Kind::NoPath, text, target.start))?,

@@ -238,6 +238,73 @@ fn a_value_written_as_nothing_with_no_place_after_it_is_refused() {
 }
 
 #[test]
+fn a_value_written_as_nothing_is_not_written_after_a_colon_of_the_mapping_around() {
+    // A key without a `:` ends its mapping, and the `:` that follows, less
+    // deep than the mapping's keys, is that of a key written as nothing in
+    // the mapping around: what is written after it is that key's value.
+    for end in ["\n", "\r\n", "\r"] {
+        let text = format!("a:{end}  ? k{end}: b{end}");
+        for value in [Scalar::Integer(-12), Scalar::Bool(true), Scalar::Text("x")] {
+            assert_eq!(set_in(&text, "a.k", value), Err("no_path"), "{text:?}");
+            assert_eq!(put_in(&text, "a.k", value), Err("no_path"), "{text:?}");
+        }
+        assert_eq!(
+            set_in(&text, "a.k", Scalar::Null),
+            Ok(text.clone()),
+            "a null stays as it was"
+        );
+    }
+    // One column less deep than the mapping's keys is outside it.
+    assert_eq!(
+        set_in("x:\n  a:\n   ? k\n  : 1\n", "x.a.k", Scalar::Integer(2)),
+        Err("no_path")
+    );
+    // A `:` at the column of the mapping's keys is the key's own.
+    assert_eq!(
+        set_in("x:\n  ? k\n  :\ny: 1\n", "x.k", Scalar::Integer(2)),
+        Ok("x:\n  ? k\n  : 2\ny: 1\n".to_owned())
+    );
+    assert_eq!(
+        set_in("? a\n:\nb: 1\n", "a", Scalar::Text("x")),
+        Ok("? a\n: x\nb: 1\n".to_owned())
+    );
+    assert_eq!(
+        put_in("? a\n:\nb: 1\n", "a", Scalar::Bool(false)),
+        Ok("? a\n: false\nb: 1\n".to_owned())
+    );
+}
+
+#[test]
+fn a_key_with_no_colon_is_not_given_the_value_of_the_key_after_its_mapping() {
+    // The text a fuzzer found: the key written as nothing after `?` ends
+    // the mapping under `:ll-on`, and the `:` of the line after it is that
+    // of a key written as nothing beside `:ll-on`, whose value is `:l`.
+    let text = ":ll-on:\t\r  \t?\n:  :l";
+    let options = Options::new()
+        .limits(Limits::default().bytes(4096).depth(16))
+        .values(1000);
+    let document = read(text, &options).unwrap();
+    let root = document.root();
+    let inner = root.get(":ll-on").unwrap();
+    assert!(inner.get("").is_some_and(crate::Node::is_null));
+    assert_eq!(root.get("").and_then(crate::Node::as_str), Some(":l"));
+    let path = [":ll-on", ""];
+    for value in [Scalar::Integer(-12), Scalar::Bool(false), Scalar::Text("")] {
+        let refused = set(text, &path, value, &options).map_err(|error| error.kind());
+        assert_eq!(refused, Err("no_path"), "{value:?}");
+    }
+    assert_eq!(
+        set(text, &path, Scalar::Null, &options).map_err(|error| error.kind()),
+        Ok(text.to_owned())
+    );
+    // The value beside it is written where it stands.
+    assert_eq!(
+        set(text, &[""], Scalar::Integer(-12), &options).map_err(|error| error.kind()),
+        Ok(":ll-on:\t\r  \t?\n:  -12".to_owned())
+    );
+}
+
+#[test]
 fn a_block_scalar_is_replaced_and_the_blank_lines_after_it_stay() {
     let text = "a: |\n  one\n  two\n\n# next\nb: 1\n";
     assert_eq!(
