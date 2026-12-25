@@ -1,0 +1,72 @@
+[package]
+name = "lunarlight-moth-mail"
+description = "A Moth application's mail: a mailer over SMTP or a provider's HTTP API, the mail an application composes, and the notices of its sign-in written from its own wording"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+default = ["problem"]
+# The notices of `lunarlight-moth-auth` sent as mail: its `Sender`,
+# implemented over a mailer and the application's wording. Off by default,
+# so that an application that sends mail and signs nobody in takes no part
+# of auth.
+auth = ["dep:lunarlight-moth-auth"]
+# Every error explains itself as a `lunarlight_problem::Problem` under the
+# application's code. On by default, as Moth's core is, since an
+# application answers each error as a problem; the crate of problems stays
+# an optional dependency, for an application that answers otherwise.
+problem = ["dep:lunarlight-problem", "lunarlight-moth/problem"]
+
+[dependencies]
+# The instant a message is dated.
+lunarlight-clock.workspace = true
+# The hexadecimal the drawn part of a message's id is written in.
+lunarlight-encoding.workspace = true
+# The port a provider's request is sent through, and the rule an address
+# a link is written at is held to.
+lunarlight-http.workspace = true
+# The message, its addresses and its bounds, the SMTP dialogue and its
+# delivery, and each provider's request and answer.
+lunarlight-mail = { workspace = true, features = ["vendors"] }
+# Whether work that failed is tried again, as a queue's handler and a
+# workflow's step answer it.
+lunarlight-moth.workspace = true
+# The notices of a password's work and of a sign-in link, and the port
+# they are sent through, with the `auth` feature.
+lunarlight-moth-auth = { workspace = true, optional = true }
+# What declares the port a message leaves through, with its twin that is a
+# trait object.
+lunarlight-port.workspace = true
+# Each error explained, with the `problem` feature.
+lunarlight-problem = { workspace = true, optional = true }
+# The bytes the drawn part of a message's id is made of.
+lunarlight-rand.workspace = true
+# A link held so that nothing prints it.
+lunarlight-secret.workspace = true
+# The port an SMTP server is dialed through, and the rule its host is
+# held to.
+lunarlight-socket.workspace = true
+# A link written into HTML with each character that ends a value or
+# begins a tag escaped.
+lunarlight-xml.workspace = true
+
+[dev-dependencies]
+# The key the tests' sign-in links are signed with.
+lunarlight-crypto.workspace = true
+# The signature of a sign-in link made in the tests, in HMAC.
+lunarlight-crypto-rustcrypto.workspace = true
+# The fakes: a clock and a timer a test moves, random bytes drawn in
+# order, a provider and an SMTP server that answer as scripted, the store
+# a sign-in link's limits are kept in, and the check that a future may
+# move to another thread.
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "socket", "store"] }
+# The token a notice carries, drawn in the tests.
+lunarlight-token.workspace = true
+
+[lints]
+workspace = true
