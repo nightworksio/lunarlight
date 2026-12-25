@@ -67,8 +67,8 @@ the Rust crates do:
 - `hostNameFault` and `isHostName`: a host's name as DNS writes it in
   ASCII, by RFC 1123's grammar and the root's dot or wildcard a caller's
   rules add, as the Rust crate `lunarlight-idna` reads one in its `host`,
-  whose vectors in `vectors/idna/host/` it answers: the first fault and the
-  byte it is at. `isNumberLabel` is the last label a URL reads as an
+  whose vectors in `vectors/idna/host/` the `idna` package answers through
+  it: the first fault and the byte it is at. `isNumberLabel` is the last label a URL reads as an
   address, and `MOST_HOST_BYTES` and `MOST_HOST_LABEL_BYTES` the lengths.
 - `Random`: a source of random bytes, which fills the bytes it is given or
   throws where it has none to give: what a package that draws bytes takes in
