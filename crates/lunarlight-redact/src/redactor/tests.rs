@@ -1,3 +1,4 @@
+use lunarlight_testkit::named as fired;
 use serde_json::json;
 
 use super::*;
@@ -346,13 +347,6 @@ fn reported(redactor: &Redactor, mut value: Value) -> (Value, Vec<(String, u64)>
         .map(|(rule, count)| (rule.to_owned(), count))
         .collect();
     (value, fired)
-}
-
-fn fired(rules: &[(&str, u64)]) -> Vec<(String, u64)> {
-    rules
-        .iter()
-        .map(|(rule, count)| ((*rule).to_owned(), *count))
-        .collect()
 }
 
 #[test]
