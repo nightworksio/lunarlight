@@ -98,8 +98,10 @@ def bound_sent(given: dict[str, Any]) -> dict[str, Any]:
     """Why the secret of a vector of ``bound/sent/``, bound in turn to each
     of its bindings, is not sent to its host, and whether any rendering of
     the secret, of what a request keeps of it or of the refusal shows its
-    value."""
-    bound, name, value, host, secure = fields(given, "bound", "name", "value", "host", "secure")
+    value. With ``derived``, it is the secret ``derived`` makes from that
+    one, its value the value followed by ``-derived``, that is asked and
+    shown."""
+    bound, name, value, derived, host, secure = fields(given, "bound", "name", "value", "derived", "host", "secure")
     assert isinstance(secure, bool)
     held = Secret(value, name)
     for binding in bound:
@@ -107,6 +109,8 @@ def bound_sent(given: dict[str, Any]) -> dict[str, Any]:
         assert isinstance(plain, bool)
         listed = Bound(hosts)
         held = held.bound_to(listed.over_plain() if plain else listed)
+    if derived is True:
+        held = held.derived(f"{value}-derived")
     refused = held.misdirected(host, secure)
     shown = [f"{held} {held!r} {held.bound!r} {held.carried()!r}", "" if refused is None else f"{refused} {refused!r}"]
     told = None if refused is None else {"kind": refused.kind, "secret": refused.secret, "host": refused.host}
