@@ -622,17 +622,17 @@ fn a_sealed_webhook_shows_nothing_of_its_url() {
     assert!(!shown.contains("azure"), "{shown}");
     assert!(!shown.contains("hidden"), "{shown}");
     // Unsealed, the same request shows where it goes.
-    let shows = open.request(&thread, 0, &[]).unwrap();
+    let plain = open.request(&thread, 0, &[]).unwrap();
     assert!(
-        shows
+        plain
             .url
             .redacted()
             .starts_with("https://prod-00.westeurope.logic.azure.com"),
-        "{shows}"
+        "{plain}"
     );
-    assert_eq!(shows.url.expose(), request.url.expose());
+    assert_eq!(plain.url.expose(), request.url.expose());
     assert_eq!(
-        (shows.method, &shows.headers, &shows.body),
+        (plain.method, &plain.headers, &plain.body),
         (request.method, &request.headers, &request.body)
     );
     // A webhook sealed before it is addressed is sealed all the same.
@@ -676,10 +676,10 @@ fn what_is_added_to_a_sealed_webhook_s_url_is_shown() {
     let edit = sealed.edit(&thread, 0, &message).unwrap();
     assert_eq!(edit.url.redacted(), "[REDACTED]");
     assert_eq!(edit.url.expose(), delete.url.expose());
-    let shows = open.delete(&message).unwrap();
+    let plain = open.delete(&message).unwrap();
     assert_eq!(
-        shows.url.redacted(),
+        plain.url.redacted(),
         "https://discord.com[REDACTED:a URL the service led to]"
     );
-    assert_eq!(shows.url.expose(), delete.url.expose());
+    assert_eq!(plain.url.expose(), delete.url.expose());
 }
