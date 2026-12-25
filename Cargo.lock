@@ -2690,6 +2690,7 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-problem",
  "lunarlight-testkit",
+ "lunarlight-unicode",
  "serde_json",
 ]
 

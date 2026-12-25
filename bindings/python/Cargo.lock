@@ -807,6 +807,9 @@ dependencies = [
 [[package]]
 name = "lunarlight-locale"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-unicode",
+]
 
 [[package]]
 name = "lunarlight-messageformat"
