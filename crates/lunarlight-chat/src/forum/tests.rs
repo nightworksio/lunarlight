@@ -283,3 +283,52 @@ fn crossposted_and_opened_already_are_done() {
     assert!(target.read_act(Act::OpenThread, &opened).is_ok());
     assert!(target.read_act(Act::Rename, &opened).is_err());
 }
+
+#[test]
+fn a_forum_post_s_thread_is_named_apart_from_its_title() {
+    let post = Post::new("Release 2.0 is out", "Read on.").unwrap();
+    let name = "Releases";
+    let bot = forum();
+    let thread = bot.cut(&post).unwrap();
+    assert_eq!(thread.thread_name(), Some("Release 2.0 is out"));
+    let thread = thread.named(name).unwrap();
+    assert_eq!(thread.thread_name(), Some(name));
+    assert_eq!(thread.title(), "Release 2.0 is out");
+    let (_, _, body) = sent(&bot.request(&thread, 0, &[]).unwrap());
+    assert_eq!(body["name"], name);
+    assert_eq!(body["message"]["embeds"][0]["title"], "Release 2.0 is out");
+    // An edit names no thread, whatever the post's is named.
+    let (_, _, edit) = sent(&bot.edit(&thread, 0, &posted(MESSAGE)).unwrap());
+    assert_eq!(edit.get("name"), None);
+    assert_eq!(edit["embeds"][0]["title"], "Release 2.0 is out");
+    let webhook = hook("https://discord.com/api/webhooks/1/x")
+        .forum()
+        .unwrap();
+    let thread = webhook.cut(&post).unwrap().named(name).unwrap();
+    let (_, _, body) = sent(&webhook.request(&thread, 0, &[]).unwrap());
+    assert_eq!(body["thread_name"], name);
+    assert_eq!(body["embeds"][0]["title"], "Release 2.0 is out");
+}
+
+#[test]
+fn a_thread_that_opens_none_or_a_name_discord_refuses_is_not_named() {
+    let post = Post::new("t", "x").unwrap();
+    for target in [discord(), hook("https://discord.com/api/webhooks/1/x")] {
+        let error = target.cut(&post).unwrap().named("Releases").unwrap_err();
+        assert_eq!(error.reason(), Kind::Unsupported);
+        assert_eq!(error.vendor(), Some(Vendor::Discord));
+    }
+    let error = slack().cut(&post).unwrap().named("Releases").unwrap_err();
+    assert_eq!(error.reason(), Kind::Unsupported);
+    assert_eq!(error.vendor(), Some(Vendor::Slack));
+    let cut = forum().cut(&post).unwrap();
+    let most = "\u{e9}".repeat(MOST_DISCORD_THREAD_NAME_CHARS);
+    let named = cut.clone().named(&most).unwrap();
+    assert_eq!(named.thread_name(), Some(most.as_str()));
+    let longer = format!("{most}x");
+    for refused in ["", " \t ", "a\nb", "a\u{7f}", longer.as_str()] {
+        let error = cut.clone().named(refused).unwrap_err();
+        assert_eq!(error.reason(), Kind::BadName, "{refused:?}");
+        assert_eq!(error.vendor(), Some(Vendor::Discord));
+    }
+}

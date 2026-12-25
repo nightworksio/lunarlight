@@ -17,6 +17,9 @@
 //! the two; `html` writes HTML beside the body; `sigils` are the only ones
 //! broken.
 //!
+//! A case may have `thread_name`, the name the forum post the thread
+//! opens is given with `Thread::named`, in place of the post's title.
+//!
 //! No call is answered here yet: [`call`] answers none, and a call this
 //! module answers has its `input` and what it expects written here.
 
@@ -38,6 +41,7 @@ struct Posting {
     #[serde(default)]
     keys: Vec<String>,
     profile: Option<Styled>,
+    thread_name: Option<String>,
 }
 
 /// The profile a `post/` case cuts its post with, starting from the
@@ -173,6 +177,10 @@ pub(crate) fn posting(input: Json) -> Result<Json, Error> {
     let thread: Thread = match &input.profile {
         Some(styled) => target.cut_with(&post, &styled.profile(vendor))?,
         None => target.cut(&post)?,
+    };
+    let thread = match &input.thread_name {
+        Some(name) => thread.named(name)?,
+        None => thread,
     };
     let mut posted = Vec::new();
     let mut requests = Vec::new();

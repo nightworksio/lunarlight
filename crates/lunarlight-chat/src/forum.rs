@@ -16,6 +16,7 @@ use crate::act::{Act, segment, under};
 use crate::answer::Posted;
 use crate::error::{Error, Kind};
 use crate::target::{Target, Way};
+use crate::thread::Thread;
 use crate::vendor::{MOST_DISCORD_THREAD_NAME_CHARS, Vendor};
 
 /// Discord's code of a message to crosspost that is crossposted, `40033`,
@@ -230,13 +231,52 @@ impl Target {
 
     /// `name`, where Discord takes it as a thread's.
     fn thread_name<'n>(&self, name: &'n str) -> Result<&'n str, Error> {
-        let taken = !name.trim().is_empty()
-            && name.chars().count() <= MOST_DISCORD_THREAD_NAME_CHARS
-            && !name.chars().any(char::is_control);
-        taken
+        nameable(name)
             .then_some(name)
             .ok_or_else(|| Error::of(Kind::BadName, self.vendor))
     }
+}
+
+impl Thread {
+    /// The same thread, the forum post its first message opens named
+    /// `name` in place of the post's title: a forum lists its posts by
+    /// their names, and what names a post there may be other than what
+    /// heads its embed, which keeps the title. A bot's first message
+    /// starts the thread under the name, and a webhook's names it as
+    /// `thread_name`. A message edited names no thread, so a post is
+    /// renamed by [`rename_thread`](Target::rename_thread).
+    ///
+    /// The name is counted in none of Discord's limits. A caller that
+    /// holds a whole message to a bound of its own
+    /// ([`Limits::message`](crate::Limits::message)) leaves room in it for
+    /// the name.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where the thread was not cut for a Discord
+    /// [`forum`](Target::forum), and so opens no thread;
+    /// [`Kind::BadName`] as [`open_thread`](Target::open_thread).
+    pub fn named(mut self, name: &str) -> Result<Self, Error> {
+        let vendor = self.head.vendor;
+        if self.head.thread.is_none() {
+            return Err(Error::of(Kind::Unsupported, vendor));
+        }
+        if !nameable(name) {
+            return Err(Error::of(Kind::BadName, vendor));
+        }
+        self.head.thread = Some(name.to_owned());
+        Ok(self)
+    }
+}
+
+/// Whether Discord takes `name` as a thread's: not blank, at most
+/// [`MOST_DISCORD_THREAD_NAME_CHARS`] characters, none of them a control
+/// character
+/// (<https://discord.com/developers/docs/resources/channel#start-thread-in-forum-or-media-channel>).
+fn nameable(name: &str) -> bool {
+    !name.trim().is_empty()
+        && name.chars().count() <= MOST_DISCORD_THREAD_NAME_CHARS
+        && !name.chars().any(char::is_control)
 }
 
 /// A thread's change to archived.

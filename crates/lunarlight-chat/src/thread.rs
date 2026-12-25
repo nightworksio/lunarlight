@@ -205,7 +205,8 @@ impl Thread {
     /// The name of the thread its first message opens, where it was cut
     /// for a Discord [`forum`](Target::forum): the title as it reads,
     /// shortened to
-    /// [`MOST_DISCORD_THREAD_NAME_CHARS`].
+    /// [`MOST_DISCORD_THREAD_NAME_CHARS`], or the name it was
+    /// [`named`](Self::named).
     #[must_use]
     pub fn thread_name(&self) -> Option<&str> {
         self.head.thread.as_deref()
