@@ -437,6 +437,15 @@ test = false
 doc = false
 bench = false
 
+# `messageformat::Pseudo::write` in both syntaxes: what is written reads
+# back with the arguments and the markup of its source, once and twice.
+[[bin]]
+name = "messageformat_pseudo"
+path = "fuzz_targets/messageformat_pseudo.rs"
+test = false
+doc = false
+bench = false
+
 # `messageformat::placeholder` in every syntax, each placeholder read back
 # alone from its own bytes, and compared; and the same text as a plain
 # message of Laravel, with what it covers of a locale's categories.
