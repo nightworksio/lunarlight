@@ -148,7 +148,7 @@ fn a_mark_is_none_the_other_s_or_one_or_two_of_a_mark() {
 }
 
 /// Bullets, task marks and rules that are held, though not the own.
-const HELD_MARKS: [&str; 26] = [
+const HELD_MARKS: [&str; 40] = [
     "",
     " ",
     "- ",
@@ -158,6 +158,20 @@ const HELD_MARKS: [&str; 26] = [
     "* * *",
     "----",
     "___",
+    "=",
+    "===",
+    ". ",
+    ",",
+    ";",
+    "?",
+    "^",
+    "%",
+    "\u{2248}",
+    "\u{2248}\u{2248}\u{2248}",
+    "\u{00A7}",
+    "\u{00BB} ",
+    "\u{00D7}",
+    "\u{2261}",
     "\u{2022} ",
     "\u{25E6} ",
     "\u{2705}",
@@ -178,7 +192,7 @@ const HELD_MARKS: [&str; 26] = [
 ];
 
 /// Bullets, task marks and rules that are not held.
-const REFUSED_MARKS: [&str; 64] = [
+const REFUSED_MARKS: [&str; 77] = [
     "@everyone ",
     "<!channel>",
     "@room",
@@ -193,10 +207,25 @@ const REFUSED_MARKS: [&str; 64] = [
     "`",
     "\\",
     "~~~",
-    "=",
     "|",
-    ".",
     "x",
+    "$",
+    "/",
+    "//",
+    "\"",
+    "'",
+    "{",
+    "}",
+    ">",
+    "=x",
+    ".1",
+    // The operators that are an ASCII mark with a stroke through it.
+    "\u{2260}",
+    "\u{226E}",
+    "\u{226F}",
+    // A sign that folds into a space and a mark, and a letter among them.
+    "\u{00A8}",
+    "\u{00B5}",
     "1. ",
     "\n",
     "\r",
@@ -285,11 +314,60 @@ fn a_bullet_a_task_s_marks_and_a_rule_are_plain() {
 }
 
 #[test]
+fn the_ascii_a_mark_may_hold_is_a_space_and_eleven_marks() {
+    let own = backslash();
+    let held: String = (0..=0x7F_u8)
+        .map(char::from)
+        .filter(|character| {
+            let mark = character.to_string();
+            own.rule(&mark).held_to(&own) == Ok(())
+        })
+        .collect();
+    assert_eq!(held, " %*+,-.;=?^_");
+}
+
+/// The first and the last character of each run of symbols a mark may
+/// hold, and the characters straight before and after it where they are
+/// not held.
+type Run = (char, char, &'static [char]);
+
+const RUNS: [Run; 10] = [
+    ('\u{00A7}', '\u{00A7}', &['\u{00A6}', '\u{00A8}']),
+    ('\u{00AB}', '\u{00AC}', &['\u{00AA}', '\u{00AD}']),
+    ('\u{00B0}', '\u{00B1}', &['\u{00AF}', '\u{00B2}']),
+    ('\u{00B6}', '\u{00B7}', &['\u{00B5}', '\u{00B8}']),
+    ('\u{00BB}', '\u{00BB}', &['\u{00BA}', '\u{00BC}']),
+    ('\u{00D7}', '\u{00D7}', &['\u{00D6}', '\u{00D8}']),
+    ('\u{00F7}', '\u{00F7}', &['\u{00F6}', '\u{00F8}']),
+    // The arrows end where the operators begin.
+    ('\u{2200}', '\u{225F}', &['\u{2260}']),
+    ('\u{2261}', '\u{226D}', &['\u{2260}', '\u{226E}']),
+    ('\u{2270}', '\u{22FF}', &['\u{226F}', '\u{2300}']),
+];
+
+#[test]
+fn a_run_of_signs_is_held_from_its_first_to_its_last_and_no_further() {
+    let own = backslash();
+    let held = |character: char| own.rule(&character.to_string()).held_to(&own);
+    for (first, last, outside) in RUNS {
+        assert_eq!(held(first), Ok(()), "{first:?}");
+        assert_eq!(held(last), Ok(()), "{last:?}");
+        for character in outside {
+            assert_eq!(held(*character), Err(Fault::Rule), "{character:?}");
+        }
+    }
+    // The arrows before the operators are held as the operators are.
+    assert_eq!(held('\u{21FF}'), Ok(()));
+}
+
+#[test]
 fn a_held_profile_writes_inert_messages() {
     let marks = [
         ("*", "- ", "\u{2705}", "* * *"),
         ("__", "+ ", "\u{2B1C}", "___"),
         ("~~", "\u{2022} ", "", "----"),
+        ("_", ". ", "=", "==="),
+        ("*", "\u{00BB} ", "\u{2248}", "\u{2248}\u{2248}\u{2248}"),
     ];
     for own in examples::all() {
         for (mark, bullet, task, rule) in marks {

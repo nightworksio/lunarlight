@@ -230,24 +230,31 @@ impl Marks<'_> {
 }
 
 /// Whether `character` may be in a bullet, a task's mark or a rule that is
-/// not the target's own: a space, a `-`, `*`, `+` or `_`, which write a
-/// list or a rule and nothing else, or one of the [`SYMBOLS`] outside
-/// ASCII.
-///
-/// Every other ASCII character is refused: a letter or a digit could spell
-/// an ordered list's number or a name a target reads, and every other
-/// mark of punctuation starts a mention, a link, an entity, a code span or
-/// an escape somewhere (`@`, `#`, `!`, `<`, `[`, `(`, `&`, `:`, a
-/// backtick, a backslash), or a fence, as `~` does.
+/// not the target's own: a space, one of the [`ASCII_MARKS`], or one of
+/// the [`SYMBOLS`] outside ASCII.
 fn plain(character: char) -> bool {
     if character.is_ascii() {
-        return matches!(character, ' ' | '-' | '*' | '+' | '_');
+        return character == ' ' || ASCII_MARKS.contains(&character);
     }
     SYMBOLS.iter().any(|range| range.contains(&character))
 }
 
+/// The marks of ASCII punctuation a bullet, a task's mark or a rule may
+/// hold: `-`, `*`, `+` and `_`, which write a list or a rule and nothing
+/// else, and `=`, `.`, `,`, `;`, `?`, `^` and `%`, which no target reads
+/// as markup wherever they stand.
+///
+/// Every other ASCII character is refused. A letter or a digit could spell
+/// an ordered list's number or a name a target reads. Every other mark of
+/// punctuation starts or ends a mention, a link, an entity, a code span or
+/// an escape somewhere (`@`, `#`, `!`, `$`, `<`, `>`, `[`, `]`, `(`, `)`,
+/// `{`, `}`, `&`, `:`, `/`, `|`, a quote, a backtick, a backslash), or a
+/// fence, as `~` does.
+const ASCII_MARKS: [char; 11] = ['-', '*', '+', '_', '=', '.', ',', ';', '?', '^', '%'];
+
 /// The characters outside ASCII a bullet, a task's mark or a rule may hold:
-/// the symbols such a mark is drawn with, each of which shows as itself.
+/// the signs and symbols such a mark is drawn with, each of which shows as
+/// itself.
 ///
 /// They are named rather than refused one by one, as what is to be refused
 /// is open-ended: a character that is not seen, that turns the text's
@@ -255,10 +262,24 @@ fn plain(character: char) -> bool {
 /// into ASCII it would refuse, a full-width `＠`, a vertical `︓` or `︵`, a
 /// parenthesised `⑴`. None of these is folded into ASCII by any of
 /// Unicode's normalisations, so no reader that normalises text finds a
-/// mark of punctuation or a letter in them.
-const SYMBOLS: [core::ops::RangeInclusive<char>; 17] = [
-    // A middle dot.
-    '\u{00B7}'..='\u{00B7}',
+/// mark of punctuation or a letter in them. That is why three of the
+/// mathematical operators are left out: `≠`, `≮` and `≯` are an `=`, a `<`
+/// and a `>` with a stroke through them, and decompose into those.
+const SYMBOLS: [core::ops::RangeInclusive<char>; 26] = [
+    // The section sign.
+    '\u{00A7}'..='\u{00A7}',
+    // The left guillemet and the not sign.
+    '\u{00AB}'..='\u{00AC}',
+    // The degree sign and the plus-minus sign.
+    '\u{00B0}'..='\u{00B1}',
+    // The pilcrow and the middle dot.
+    '\u{00B6}'..='\u{00B7}',
+    // The right guillemet.
+    '\u{00BB}'..='\u{00BB}',
+    // The multiplication sign.
+    '\u{00D7}'..='\u{00D7}',
+    // The division sign.
+    '\u{00F7}'..='\u{00F7}',
     // The dashes, from the hyphen to the horizontal bar.
     '\u{2010}'..='\u{2015}',
     // The daggers, the bullet and the triangular bullet.
@@ -271,6 +292,12 @@ const SYMBOLS: [core::ops::RangeInclusive<char>; 17] = [
     '\u{204C}'..='\u{204D}',
     // The arrows.
     '\u{2190}'..='\u{21FF}',
+    // The mathematical operators, `≈` among them, up to `≠`.
+    '\u{2200}'..='\u{225F}',
+    // Those between `≠` and `≮`.
+    '\u{2261}'..='\u{226D}',
+    // Those after `≯`.
+    '\u{2270}'..='\u{22FF}',
     // The media controls and hourglasses among the technical symbols.
     '\u{23E9}'..='\u{23FA}',
     // Box drawing, block elements, geometric shapes, miscellaneous
