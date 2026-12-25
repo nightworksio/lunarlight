@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "call/matrix/read-joined-room-named-twice",
+  "input": {
+    "call": "read_joined",
+    "inbox": {
+      "vendor": "matrix",
+      "prefix": "!deploy",
+      "own": "@deploybot:matrix.example"
+    },
+    "since": "s72595_4483_1934",
+    "body": "{\"next_batch\":\"s2\",\"rooms\":{\"join\":{\"!abcdefg:matrix.example\":{},\"!abcdefg:matrix.example\":{}}}}"
+  },
+  "expect": {
+    "error": "unread"
+  }
+}

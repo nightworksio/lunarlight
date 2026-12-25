@@ -1,0 +1,15 @@
+{
+  "component": "chat",
+  "case": "call/slack/read-joined-unsupported",
+  "input": {
+    "call": "read_joined",
+    "inbox": {
+      "vendor": "slack"
+    },
+    "since": null,
+    "body": "{\"next_batch\":\"s72596_4484_1935\",\"rooms\":{\"join\":{\"!abcdefg:matrix.example\":{\"timeline\":{\"events\":[{\"type\":\"m.room.message\",\"event_id\":\"$cmd1:matrix.example\",\"sender\":\"@ann:matrix.example\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy staging\"}},{\"type\":\"m.room.message\",\"event_id\":\"$loop:matrix.example\",\"sender\":\"@deploybot:matrix.example\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy loop\"}},{\"type\":\"m.room.message\",\"event_id\":\"$talk:matrix.example\",\"sender\":\"@ann:matrix.example\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"hello\"}}],\"limited\":false,\"prev_batch\":\"t1-1\"}},\"#alias:matrix.example\":{\"timeline\":{\"events\":[{\"type\":\"m.room.message\",\"event_id\":\"$x:matrix.example\",\"sender\":\"@ann:matrix.example\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy nowhere\"}}],\"limited\":false,\"prev_batch\":\"t1-1\"}},\"!ops:other.example\":{\"timeline\":{\"events\":[{\"type\":\"m.room.message\",\"event_id\":\"$cmd2:other.example\",\"sender\":\"@bob:other.example\",\"origin_server_ts\":1800000001500,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy production\",\"m.relates_to\":{\"m.in_reply_to\":{\"event_id\":\"$answer:matrix.example\"}}}},{\"type\":\"m.room.message\",\"event_id\":\"$cmd3:other.example\",\"sender\":\"@deploybot:other.example\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy canary\"}}],\"limited\":false,\"prev_batch\":\"t1-1\"}}}}}"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
