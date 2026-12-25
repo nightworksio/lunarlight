@@ -956,6 +956,7 @@ dependencies = [
  "lunarlight-testkit",
  "lunarlight-token",
  "lunarlight-toml",
+ "lunarlight-trace",
  "lunarlight-translate",
  "lunarlight-unicode",
  "lunarlight-units",
@@ -1377,6 +1378,20 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-calendar",
  "lunarlight-lines",
+]
+
+[[package]]
+name = "lunarlight-trace"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-bytes",
+ "lunarlight-clock",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "serde_json",
 ]
 
 [[package]]

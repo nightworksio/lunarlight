@@ -94,6 +94,8 @@ lunarlight-tar = { path = "../crates/lunarlight-tar" }
 lunarlight-testkit = { path = "../crates/lunarlight-testkit", default-features = false, features = ["clock", "crypto", "rand"] }
 lunarlight-token = { path = "../crates/lunarlight-token" }
 lunarlight-toml = { path = "../crates/lunarlight-toml" }
+# A trace's context, read from what another service sends.
+lunarlight-trace = { path = "../crates/lunarlight-trace" }
 lunarlight-translate = { path = "../crates/lunarlight-translate" }
 # Where the grapheme clusters of any text end.
 lunarlight-unicode = { path = "../crates/lunarlight-unicode" }
@@ -899,6 +901,15 @@ bench = false
 [[bin]]
 name = "idna_to_ascii"
 path = "fuzz_targets/idna_to_ascii.rs"
+test = false
+doc = false
+bench = false
+
+# `trace`'s readers of a `traceparent`, a `tracestate` and a request's
+# headers, each written back and read as itself, and of a gRPC answer.
+[[bin]]
+name = "trace_context"
+path = "fuzz_targets/trace_context.rs"
 test = false
 doc = false
 bench = false
