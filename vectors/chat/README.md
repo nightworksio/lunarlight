@@ -35,9 +35,13 @@ says one line about a message posted, in Markdown or as it is already
 written for a Discord bot or a Matrix room, and `commands` and `role`
 register a Discord application's commands and act on a server's roles.
 
-`callback`,
-`completed` and `refusal` answer an interaction at once, and `sync` and
-`read_sync` read a Matrix room through the bot's own sync.
+`callback`, `completed` and `refusal` answer an interaction at once, and
+`sync` and `read_sync` read a Matrix room through the bot's own sync.
+
+`sync_joined` and `read_joined` read every room a Matrix bot is joined
+to, `answer_written` answers in parts already written, and
+`pressed_answer` and `read_press` read a reply to the bot's own answer
+as a press.
 
 A case named `documented-…`, or `published-…`, is the example the vendor's
 own page gives. The others are the answers the vendors were seen to give,
@@ -97,4 +101,5 @@ implementation follow it together.
 | Microsoft Teams | a press of a card's button refused with Teams' own error, and an answer as an Adaptive Card | [Universal actions](https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/universal-actions-for-adaptive-cards/work-with-universal-actions-for-adaptive-cards); [Format cards](https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format) |
 | Matrix | an answer seen by the asker alone as a thread under the command, and a room read through the bot's own `/sync` | [Fallback for unthreaded clients](https://spec.matrix.org/latest/client-server-api/#fallback-for-unthreaded-clients); [sync](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3sync) |
 | Matrix | a room's pinned events not read whole, a page of 15 events with its `end` for as long as there is more, an event's 65,536 bytes with what is bundled beside it, a redaction under the caller's key, and a notice already written | [m.room.pinned_events](https://spec.matrix.org/latest/client-server-api/#mroompinned_events); [Room messages](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomidmessages); [Size limits](https://spec.matrix.org/latest/client-server-api/#size-limits); [Aggregations of child events](https://spec.matrix.org/latest/client-server-api/#aggregations-of-child-events); [Redactions](https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidredacteventidtxnid); [m.notice](https://spec.matrix.org/latest/client-server-api/#mnotice) |
+| Matrix | a sync of every room joined, an answer's parts sent as they are written, and a reply to the bot's own answer, read back as one event, as a press | [sync](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3sync); [Rich replies](https://spec.matrix.org/latest/client-server-api/#rich-replies); [Get a single event](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomideventeventid) |
 | Slack | an answer through a response URL that replaces no message | [Message responses](https://docs.slack.dev/interactivity/handling-user-interaction#message_responses) |
