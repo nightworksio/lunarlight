@@ -16,6 +16,9 @@ problem = ["dep:lunarlight-problem"]
 
 [dependencies]
 lunarlight-problem = { workspace = true, optional = true }
+# What a word is made of, and a capital's small letter, at the one version
+# of Unicode every component reads a character by.
+lunarlight-unicode.workspace = true
 
 [dev-dependencies]
 # The bytes of a vector that are not text, written in base64.
