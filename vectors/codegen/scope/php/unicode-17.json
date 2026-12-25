@@ -1,0 +1,296 @@
+{
+  "component": "codegen",
+  "case": "scope/php/unicode-17",
+  "input": {
+    "language": "php",
+    "place": "variable",
+    "steps": [
+      {
+        "reported": {
+          "text": "a\ua7ceb",
+          "casing": "camel",
+          "source": "a capital letter of Unicode 17.0"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\ua7cfb",
+          "casing": "camel",
+          "source": "a small letter of Unicode 17.0"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\u088fb",
+          "casing": "camel",
+          "source": "a letter without case of Unicode 17.0"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\ud81b\udebbb",
+          "casing": "camel",
+          "source": "a small letter of Unicode 17.0 beyond the BMP"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\ud807\udde1b",
+          "casing": "camel",
+          "source": "a digit of Unicode 17.0"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\ud81b\udff4b",
+          "casing": "camel",
+          "source": "a letter number of Unicode 17.0"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\u1acfb",
+          "casing": "camel",
+          "source": "a mark of Unicode 17.0 that is no letter"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\ud806\udf60b",
+          "casing": "camel",
+          "source": "a mark of Unicode 17.0 that is a letter"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\u1c89b",
+          "casing": "camel",
+          "source": "a capital letter of Unicode 16.0"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\ud803\udd41b",
+          "casing": "camel",
+          "source": "a digit of Unicode 16.0"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\ud803\udd6ab",
+          "casing": "camel",
+          "source": "a mark of Unicode 16.0 that is no letter"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\u00e9b",
+          "casing": "camel",
+          "source": "a small letter of Unicode 1.1"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\u0663b",
+          "casing": "camel",
+          "source": "a digit of Unicode 1.1"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\u0301b",
+          "casing": "camel",
+          "source": "a mark of Unicode 1.1"
+        }
+      },
+      {
+        "reported": {
+          "text": "a\u20c1b",
+          "casing": "camel",
+          "source": "a currency sign of Unicode 17.0"
+        }
+      },
+      {
+        "reported": {
+          "text": "c\u1b4ed",
+          "casing": "camel",
+          "source": "a punctuation mark of Unicode 16.0"
+        }
+      },
+      {
+        "reported": {
+          "text": "e\u20acf",
+          "casing": "camel",
+          "source": "a currency sign of Unicode 2.1"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a\ua7ceb",
+            "source": "a capital letter of Unicode 17.0",
+            "first": null,
+            "most": null,
+            "held": "\ua7ce"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a\ua7cfb",
+            "source": "a small letter of Unicode 17.0",
+            "first": null,
+            "most": null,
+            "held": "\ua7cf"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a\u088fb",
+            "source": "a letter without case of Unicode 17.0",
+            "first": null,
+            "most": null,
+            "held": "\u088f"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a\ud81b\udebbb",
+            "source": "a small letter of Unicode 17.0 beyond the BMP",
+            "first": null,
+            "most": null,
+            "held": "\ud81b\udebb"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a\ud807\udde1b",
+            "source": "a digit of Unicode 17.0",
+            "first": null,
+            "most": null,
+            "held": "\ud807\udde1"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a\ud81b\udff4b",
+            "source": "a letter number of Unicode 17.0",
+            "first": null,
+            "most": null,
+            "held": "\ud81b\udff4"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a\u1acfb",
+            "source": "a mark of Unicode 17.0 that is no letter",
+            "first": null,
+            "most": null,
+            "held": "\u1acf"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a\ud806\udf60b",
+            "source": "a mark of Unicode 17.0 that is a letter",
+            "first": null,
+            "most": null,
+            "held": "\ud806\udf60"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a\u1c89b",
+            "source": "a capital letter of Unicode 16.0",
+            "first": null,
+            "most": null,
+            "held": "\u1c89"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a\ud803\udd41b",
+            "source": "a digit of Unicode 16.0",
+            "first": null,
+            "most": null,
+            "held": "\ud803\udd41"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a\ud803\udd6ab",
+            "source": "a mark of Unicode 16.0 that is no letter",
+            "first": null,
+            "most": null,
+            "held": "\ud803\udd6a"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a\u00e9b",
+            "source": "a small letter of Unicode 1.1",
+            "first": null,
+            "most": null,
+            "held": "\u00e9"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a\u0663b",
+            "source": "a digit of Unicode 1.1",
+            "first": null,
+            "most": null,
+            "held": "\u0663"
+          }
+        },
+        {
+          "unnamed": {
+            "kind": "malformed",
+            "name": "a\u0301b",
+            "source": "a mark of Unicode 1.1",
+            "first": null,
+            "most": null,
+            "held": "\u0301"
+          }
+        },
+        {
+          "named": {
+            "name": "aB",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "cD",
+            "wanted": null,
+            "first": null
+          }
+        },
+        {
+          "named": {
+            "name": "eF",
+            "wanted": null,
+            "first": null
+          }
+        }
+      ]
+    }
+  }
+}

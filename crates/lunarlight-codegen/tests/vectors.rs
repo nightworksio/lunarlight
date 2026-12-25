@@ -38,6 +38,10 @@
 //!   is not: `source` is the one given no name, `first` the one that has
 //!   it, `held` the character a name would lose, and each but `source` is
 //!   null where the kind has none.
+//!   `unicode-17` holds texts with a letter, a number or a mark that
+//!   Unicode 17.0 or 16.0 added, which a name would lose, and a sign of
+//!   each that it would not, beside characters every version has, so a
+//!   scope that asks an older Unicode answers otherwise.
 //! - `writer/…`: `input` is `{ "language", "steps" }`, with `indent`
 //!   (`{ "spaces": <n> }` or `"tab"`, the language's own where it is left
 //!   out). Each step is an object of one key, the writer's call: `line`,
