@@ -60,7 +60,9 @@
 //!   bound in turn to each of `bound`, a `{ "hosts", "plain" }` that takes
 //!   plain `http` where `plain` says so, and to nothing where the list is
 //!   empty; and the host of a request's URL as it is written, `null` where
-//!   the URL has none, reached over `https` where `secure` says so.
+//!   the URL has none, reached over `https` where `secure` says so. With
+//!   `derived`, what is asked and shown is the secret `Secret::derived`
+//!   makes from that one, its value the value followed by `-derived`.
 //!   `expect` is `{ "ok": { "refused", "printed" } }`: `refused` is `null`
 //!   where the secret may be sent there, and otherwise `{ "kind", "secret",
 //!   "host" }`, what `Secret::misdirected` answers: `hostless`, `unlisted`
@@ -231,6 +233,8 @@ mod runner {
         bound: Vec<Binding>,
         name: Option<String>,
         value: String,
+        #[serde(default)]
+        derived: bool,
         host: Option<String>,
         secure: bool,
     }
@@ -246,6 +250,9 @@ mod runner {
             } else {
                 bound
             });
+        }
+        if input.derived {
+            secret = secret.derived(format!("{}-derived", input.value));
         }
         let refused = secret.misdirected(input.host.as_deref(), input.secure);
         let shown = [
