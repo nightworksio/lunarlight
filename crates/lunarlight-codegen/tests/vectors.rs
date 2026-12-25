@@ -38,6 +38,10 @@
 //!   is not: `source` is the one given no name, `first` the one that has
 //!   it, `held` the character a name would lose, and each but `source` is
 //!   null where the kind has none.
+//!   `unicode-17` holds texts with a letter, a number or a mark that
+//!   Unicode 17.0 or 16.0 added, which a name would lose, and a sign of
+//!   each that it would not, beside characters every version has, so a
+//!   scope that asks an older Unicode answers otherwise.
 //! - `doc/<language>/…`: `input` is `{ "language" }` and one of `inert`
 //!   and `span`, a text, and `expect` is `{ "ok": { "text", "doc" } }`:
 //!   the text as that call writes it, and the doc comment the language's
