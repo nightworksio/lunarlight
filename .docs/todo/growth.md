@@ -1,10 +1,10 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 and P9.164: what a self-hosted
-application, its clients and its plugins need of the kit. [TODO.md](../../TODO.md) holds
-the order, the rules and every other package. Each box lands whole, with
-its vectors, its twins and its docs, as a pull request of its own or a
-stack of them.
+Work packages P9.130 to P9.156, P9.163 to P9.169 and P9.174: what a
+self-hosted application, its clients and its plugins need of the kit.
+[TODO.md](../../TODO.md) holds the order, the rules and every other
+package. Each box lands whole, with its vectors, its twins and its docs,
+as a pull request of its own or a stack of them.
 
 ## Clients written from a contract
 
@@ -176,3 +176,10 @@ stack of them.
       characters is cut by. Every test Unicode publishes of the rules is
       run, `vectors/unicode/graphemes/` holds the answers for any
       language, and a fuzz target holds the ends of any text.
+- [ ] **P9.174 `messageformat`: a message written as a pseudo-localised
+      one.** (agent: `lunarlight-extractor`, M) `Pseudo` writes a message
+      of MF1 or MF2 in the syntax it is read in: its letters accented,
+      each text lengthened by a share, and all it says in brackets, with
+      every argument, key, markup and tag as its source writes it. The
+      crate, its vectors in `vectors/messageformat/pseudo/`, a fuzz target
+      and every twin carry it.
