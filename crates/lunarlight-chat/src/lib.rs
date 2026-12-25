@@ -187,7 +187,7 @@ pub use conversation::{Conversation, MOST_SCOPES_BYTES, Permission, Permissions}
 pub use error::{Error, Kind};
 pub use history::{
     Account, Cursor, Found, FoundThread, MARKING, MOST_MARKER_BYTES, MOST_MARKING_BYTES,
-    MOST_PAGE_BYTES, PAGE_MESSAGES, PAGE_STATUSES, Page,
+    MOST_PAGE_BYTES, PAGE_EVENTS, PAGE_MESSAGES, PAGE_STATUSES, Page,
 };
 pub use inbox::{
     Callback, Command, Completing, Inbox, Interaction, MOST_ANSWER_PARTS, MOST_CHOICE_CHARS,

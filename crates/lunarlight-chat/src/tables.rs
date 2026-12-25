@@ -21,8 +21,8 @@ use crate::{
     MOST_PLACE_BYTES, MOST_PREFIX_BYTES, MOST_ROLE_NAME_CHARS, MOST_ROLES_BYTES, MOST_SCOPES_BYTES,
     MOST_SLACK_BLOCKS, MOST_SLACK_SECTION_CHARS, MOST_SLACK_TITLE_CHARS, MOST_SYNC_BYTES,
     MOST_SYNC_WAIT_MS, MOST_TEAMS_BOT_BYTES, MOST_TEAMS_BYTES, MOST_TEAMS_TITLE_BYTES, Noting,
-    PAGE_MESSAGES, PAGE_PINS, PAGE_STATUSES, Permission, SLACK_API, SLACK_HOOKS, SYNC_MESSAGES,
-    Style, TEAMS_CHANNEL, Takes,
+    PAGE_EVENTS, PAGE_MESSAGES, PAGE_PINS, PAGE_STATUSES, Permission, SLACK_API, SLACK_HOOKS,
+    SYNC_MESSAGES, Style, TEAMS_CHANNEL, Takes,
 };
 
 #[test]
@@ -111,6 +111,8 @@ fn the_tables_are_the_constants() {
     });
     if let (Some(tables), Json::Object(rest)) = (tables.as_object_mut(), rest) {
         tables.extend(rest);
+        // The halves are each as long as one `json!` reads.
+        tables.insert("PAGE_EVENTS".to_owned(), json!(PAGE_EVENTS));
     }
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&tables)

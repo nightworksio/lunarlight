@@ -38,12 +38,24 @@ pub const MOST_MARKING_BYTES: usize = 64;
 /// each with its blocks, its embeds or its HTML, are rarely a megabyte, and
 /// a longer page is refused rather than read in part.
 pub const MOST_PAGE_BYTES: usize = 4 * 1024 * 1024;
-/// How many messages a page of Slack's, Discord's or Matrix's history asks
-/// for: the most Discord gives
+/// How many messages a page of Slack's or Discord's history asks for: the
+/// most Discord gives
 /// (<https://discord.com/developers/docs/resources/message#get-channel-messages>),
 /// and the number Slack advises
 /// (<https://docs.slack.dev/reference/methods/conversations.history/>).
 pub const PAGE_MESSAGES: usize = 100;
+/// How many events a page of a Matrix room's history asks for: as many as
+/// [`MOST_PAGE_BYTES`] hold at their longest, so that no page a room
+/// gives is longer than is read, which asking again would not shorten.
+///
+/// An event is at most 65,536 bytes
+/// (<https://spec.matrix.org/latest/client-server-api/#size-limits>), and
+/// a homeserver writes up to three more beside it: its newest edit, and
+/// the latest event of the thread it opened with that one's newest edit
+/// (<https://spec.matrix.org/latest/client-server-api/#aggregations-of-child-events>).
+/// Fifteen events so written are 3,932,160 bytes, and the 262,144 left
+/// are for the page's tokens and what a homeserver says of each event.
+pub const PAGE_EVENTS: usize = 15;
 /// How many statuses a page of a Mastodon account's asks for: the most it
 /// gives (<https://docs.joinmastodon.org/methods/accounts/#statuses>).
 pub const PAGE_STATUSES: usize = 40;
@@ -434,9 +446,9 @@ impl Target {
     ///
     /// Slack's `conversations.history`, with each message's metadata;
     /// Discord's channel messages, before the oldest of the page before;
-    /// Matrix's room messages, backwards from the token of the page before;
-    /// the Mastodon account's own statuses, none of them a boost. Each
-    /// reads at most [`MOST_PAGE_BYTES`].
+    /// Matrix's room messages, [`PAGE_EVENTS`] at a time, backwards from
+    /// the token of the page before; the Mastodon account's own statuses,
+    /// none of them a boost. Each reads at most [`MOST_PAGE_BYTES`].
     ///
     /// # Errors
     ///
@@ -464,7 +476,7 @@ impl Target {
                 after("before")
             ),
             (Way::Api { base, place, .. }, Vendor::Matrix) => format!(
-                "{}/messages?dir=b&limit={PAGE_MESSAGES}{}",
+                "{}/messages?dir=b&limit={PAGE_EVENTS}{}",
                 room_url(base, place),
                 after("from")
             ),
