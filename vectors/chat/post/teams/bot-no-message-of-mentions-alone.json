@@ -1,0 +1,43 @@
+{
+  "component": "chat",
+  "case": "post/teams/bot-no-message-of-mentions-alone",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "token": "bot-test-token",
+      "base": "https://smba.trafficmanager.net/teams",
+      "place": "19:abc@thread.tacv2",
+      "limits": {
+        "first_mentions": 1,
+        "rest_mentions": 0
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x",
+      "mentions": [
+        {
+          "user": "8d9c3a51-2c0f-4b6e-9a1e-0f3b2c4d5e60",
+          "name": "Ann 0"
+        },
+        {
+          "user": "8d9c3a51-2c0f-4b6e-9a1e-0f3b2c4d5e61",
+          "name": "Ann 1"
+        },
+        {
+          "user": "8d9c3a51-2c0f-4b6e-9a1e-0f3b2c4d5e62",
+          "name": "Ann 2"
+        },
+        {
+          "user": "8d9c3a51-2c0f-4b6e-9a1e-0f3b2c4d5e63",
+          "name": "Ann 3"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "too_many_mentions",
+    "count": 3,
+    "most": 0
+  }
+}

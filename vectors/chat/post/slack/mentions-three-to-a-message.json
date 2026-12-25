@@ -1,0 +1,147 @@
+{
+  "component": "chat",
+  "case": "post/slack/mentions-three-to-a-message",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123ABC",
+      "limits": {
+        "first_mentions": 3,
+        "rest_mentions": 3
+      }
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "It is out.",
+      "mentions": [
+        {
+          "user": "U0123ABC1"
+        },
+        {
+          "user": "U0123ABC2"
+        },
+        {
+          "user": "U0123ABC3"
+        },
+        {
+          "user": "U0123ABC4"
+        },
+        {
+          "user": "U0123ABC5"
+        },
+        {
+          "user": "U0123ABC6"
+        },
+        {
+          "user": "U0123ABC7"
+        }
+      ]
+    },
+    "posted": [
+      "1503435956.000247",
+      "1503435957.000248",
+      "1503435958.000249"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "blocks": [
+              {
+                "text": {
+                  "emoji": true,
+                  "text": "Release 2.0",
+                  "type": "plain_text"
+                },
+                "type": "header"
+              },
+              {
+                "text": {
+                  "text": "It is out.",
+                  "type": "mrkdwn",
+                  "verbatim": true
+                },
+                "type": "section"
+              },
+              {
+                "text": {
+                  "text": "<@U0123ABC1> <@U0123ABC2> <@U0123ABC3>",
+                  "type": "mrkdwn",
+                  "verbatim": true
+                },
+                "type": "section"
+              }
+            ],
+            "channel": "C0123ABC",
+            "text": "Release 2.0\n\nIt is out.\n\n<@U0123ABC1> <@U0123ABC2> <@U0123ABC3>",
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "headers": [
+            "Authorization: Bearer xoxb-test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://slack.com/api/chat.postMessage"
+        },
+        {
+          "body": {
+            "blocks": [
+              {
+                "text": {
+                  "text": "<@U0123ABC4> <@U0123ABC5> <@U0123ABC6>",
+                  "type": "mrkdwn",
+                  "verbatim": true
+                },
+                "type": "section"
+              }
+            ],
+            "channel": "C0123ABC",
+            "text": "<@U0123ABC4> <@U0123ABC5> <@U0123ABC6>",
+            "thread_ts": "1503435956.000247",
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "headers": [
+            "Authorization: Bearer xoxb-test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://slack.com/api/chat.postMessage"
+        },
+        {
+          "body": {
+            "blocks": [
+              {
+                "text": {
+                  "text": "<@U0123ABC7>",
+                  "type": "mrkdwn",
+                  "verbatim": true
+                },
+                "type": "section"
+              }
+            ],
+            "channel": "C0123ABC",
+            "text": "<@U0123ABC7>",
+            "thread_ts": "1503435956.000247",
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "headers": [
+            "Authorization: Bearer xoxb-test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://slack.com/api/chat.postMessage"
+        }
+      ],
+      "title": "Release 2.0"
+    }
+  }
+}
