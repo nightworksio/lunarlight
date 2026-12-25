@@ -1,0 +1,22 @@
+{
+  "component": "socket",
+  "case": "handshake/a-bound-ticket-in-the-url-to-another-host",
+  "input": {
+    "url": "wss://evil.example/socket?ticket=tk-91c2",
+    "url_secret": true,
+    "url_bound": [
+      "api.example"
+    ],
+    "headers": [],
+    "protocols": [],
+    "cleartext": false
+  },
+  "expect": {
+    "ok": {
+      "secured": true,
+      "holds_secret": true,
+      "exposes_secret": false,
+      "unsendable": "a secret bound to hosts goes to no other, and evil.example is not one of them"
+    }
+  }
+}

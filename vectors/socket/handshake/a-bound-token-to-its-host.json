@@ -1,0 +1,28 @@
+{
+  "component": "socket",
+  "case": "handshake/a-bound-token-to-its-host",
+  "input": {
+    "url": "wss://api.example/socket",
+    "url_secret": false,
+    "headers": [
+      {
+        "name": "Authorization",
+        "value": "Bearer tok-4f9a",
+        "secret": true,
+        "bound": [
+          "api.example"
+        ]
+      }
+    ],
+    "protocols": [],
+    "cleartext": false
+  },
+  "expect": {
+    "ok": {
+      "secured": true,
+      "holds_secret": true,
+      "exposes_secret": false,
+      "unsendable": null
+    }
+  }
+}

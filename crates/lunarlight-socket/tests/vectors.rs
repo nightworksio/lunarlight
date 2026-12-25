@@ -40,7 +40,9 @@
 //! - `handshake/…`: `input` is `{ "url", "url_secret", "headers",
 //!   "protocols", "cleartext" }`: the URL, whether it is a secret, each
 //!   header as `{ "name", "value", "secret" }`, the sub-protocols offered,
-//!   and whether a secret may be sent in the clear. `expect` is
+//!   and whether a secret may be sent in the clear. A header that is a
+//!   secret may have `bound`, and a URL that is one `url_bound`: the hosts
+//!   the secret is bound to, which may be none. `expect` is
 //!   `{ "ok": { "secured", "holds_secret", "exposes_secret", "unsendable" } }`,
 //!   the last why it cannot be sent, in the crate's words, or `null`.
 //! - `unchosen/…`: `input` is `{ "offered", "chosen" }`, the sub-protocols
@@ -98,6 +100,7 @@ mod runner {
         name: String,
         value: String,
         secret: bool,
+        bound: Option<Vec<String>>,
     }
 
     #[derive(Deserialize)]
@@ -105,6 +108,7 @@ mod runner {
     struct Shaken {
         url: String,
         url_secret: bool,
+        url_bound: Option<Vec<String>>,
         headers: Vec<Header>,
         protocols: Vec<String>,
         cleartext: bool,
@@ -286,16 +290,26 @@ mod runner {
         }
     }
 
+    /// `value`, a secret where `secret` says so, bound to the hosts `bound`
+    /// names where it names any or none: a plain text is bound to nothing.
+    fn held(value: String, secret: bool, bound: Option<Vec<String>>) -> SecretText {
+        if !secret {
+            assert_eq!(bound, None, "what is no secret is bound to no host");
+            return SecretText::plain(value);
+        }
+        let value: Secret<String> = Secret::new(value);
+        SecretText::secret(match bound {
+            Some(hosts) => value.only_to(hosts).unwrap(),
+            None => value,
+        })
+    }
+
     fn handshake(input: Json) -> Json {
         let input: Shaken = serde_json::from_value(input).unwrap();
-        let url = SecretText::secret_if(input.url, input.url_secret);
+        let url = held(input.url, input.url_secret, input.url_bound);
         let mut handshake = Handshake::new(url);
         for header in input.headers {
-            let value = if header.secret {
-                SecretText::secret(Secret::new(header.value))
-            } else {
-                SecretText::plain(header.value)
-            };
+            let value = held(header.value, header.secret, header.bound);
             handshake = handshake.header(&header.name, value);
         }
         for protocol in input.protocols {
