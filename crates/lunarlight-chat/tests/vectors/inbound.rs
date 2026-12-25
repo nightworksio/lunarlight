@@ -39,6 +39,10 @@
 //!   `expect` is `{ "ok": { "interactions": [<interaction>, …], "next" }
 //!   }`, the commands the sync's answer `body` gives and the cursor of the
 //!   next sync.
+//! - `sync_joined` and `read_joined`: as `sync` and `read_sync`, of every
+//!   room the target's user is joined to, so that `read_joined` names no
+//!   `room`. An `inbox` of Matrix names `own`, its user's id, or `local`,
+//!   the localpart alone, with `account` where it learns the whole id.
 //! - `answer_written`: `input` is `{ "target", "reply", "parts" }`, the
 //!   reply `{ "room", "event", "thread" }` as it was kept, `thread` where
 //!   the command was given in one, and each part `{ "text", "html" }`, a
@@ -50,7 +54,8 @@ use jiff::Timestamp;
 use std::time::Duration;
 
 use lunarlight_chat::{
-    Callback, Cloud, Completing, Cursor, Error, Inbox, Interaction, Reply, Seen, Vouched, Written,
+    Account, Callback, Cloud, Completing, Cursor, Error, Inbox, Interaction, Reply, Seen, Vendor,
+    Vouched, Written,
 };
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_gateway::discord::{Dispatch, Effect, Identify, Session, Settings};
@@ -71,6 +76,8 @@ struct Taking {
     application: Option<String>,
     prefix: Option<String>,
     own: Option<String>,
+    local: Option<String>,
+    account: Option<String>,
     app: Option<String>,
     cloud: Option<String>,
     at: Option<String>,
@@ -106,10 +113,18 @@ fn inbox(taking: &Taking) -> Result<Inbox, Error> {
     let inbox = match taking.vendor.as_str() {
         "slack" => Inbox::slack(),
         "discord" => Inbox::discord(named(taking.application.as_deref()))?,
-        "matrix" => Inbox::matrix(
-            named(taking.prefix.as_deref()),
-            named(taking.own.as_deref()),
-        )?,
+        "matrix" => {
+            let prefix = named(taking.prefix.as_deref());
+            let inbox = match (&taking.own, &taking.local) {
+                (Some(own), None) => Inbox::matrix(prefix, own)?,
+                (None, Some(local)) => Inbox::matrix_local(prefix, local)?,
+                _ => panic!("a Matrix inbox names its own user or its localpart"),
+            };
+            match &taking.account {
+                Some(id) => inbox.owned_by(&Account::kept(Vendor::Matrix, id)?)?,
+                None => inbox,
+            }
+        }
         "teams" => {
             let cloud = taking.cloud.as_deref().map_or(Cloud::Public, |name| {
                 Cloud::ALL
@@ -398,14 +413,20 @@ struct Sync {
     wait_ms: u64,
 }
 
-/// A `call/` case of `sync`.
-fn syncing(input: &Json) -> Json {
+/// A `call/` case of `sync`, or of `sync_joined` where `joined` says so.
+fn syncing(input: &Json, joined: bool) -> Json {
     let asked = Sync::deserialize(input).unwrap();
     let since = asked.since.as_deref().map(Cursor::new);
     let wait = Duration::from_millis(asked.wait_ms);
     outcome(
         target(asked.target)
-            .and_then(|target| target.sync(since.as_ref(), wait))
+            .and_then(|target| {
+                if joined {
+                    target.sync_joined(since.as_ref(), wait)
+                } else {
+                    target.sync(since.as_ref(), wait)
+                }
+            })
             .map(|request| written(&request)),
     )
 }
@@ -416,18 +437,23 @@ struct SyncRead {
     #[serde(rename = "call")]
     _call: String,
     inbox: Taking,
-    room: String,
+    room: Option<String>,
     since: Option<String>,
     body: String,
 }
 
-/// A `call/` case of `read_sync`.
+/// A `call/` case of `read_sync`, which names its room, or of
+/// `read_joined`, which names none.
 fn reading_sync(input: &Json) -> Json {
     let asked = SyncRead::deserialize(input).unwrap();
     let since = asked.since.as_deref().map(Cursor::new);
+    let body = asked.body.as_bytes();
     outcome(
         inbox(&asked.inbox)
-            .and_then(|inbox| inbox.read_sync(&asked.room, since.as_ref(), asked.body.as_bytes()))
+            .and_then(|inbox| match &asked.room {
+                Some(room) => inbox.read_sync(room, since.as_ref(), body),
+                None => inbox.read_joined(since.as_ref(), body),
+            })
             .map(|synced| {
                 let read: Vec<Json> = synced.interactions().iter().map(shown).collect();
                 json!({ "interactions": read, "next": synced.next().as_str() })
@@ -502,8 +528,9 @@ pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
         "callback" => Some(calling_back(input)),
         "completed" => Some(completing(input)),
         "refusal" => Some(refusing(input)),
-        "sync" => Some(syncing(input)),
-        "read_sync" => Some(reading_sync(input)),
+        "sync" => Some(syncing(input, false)),
+        "sync_joined" => Some(syncing(input, true)),
+        "read_sync" | "read_joined" => Some(reading_sync(input)),
         "answer_written" => Some(answering_written(input)),
         _ => None,
     }

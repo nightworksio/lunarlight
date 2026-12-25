@@ -1,0 +1,26 @@
+{
+  "component": "chat",
+  "case": "call/matrix/sync-joined-since",
+  "input": {
+    "call": "sync_joined",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "since": "s72595_4483_1934",
+    "wait_ms": 20000
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://matrix.example/_matrix/client/v3/sync?filter=%7B%22presence%22%3A%7B%22types%22%3A%5B%5D%7D%2C%22account_data%22%3A%7B%22types%22%3A%5B%5D%7D%2C%22room%22%3A%7B%22timeline%22%3A%7B%22types%22%3A%5B%22m.room.message%22%5D%2C%22limit%22%3A20%7D%2C%22state%22%3A%7B%22types%22%3A%5B%5D%7D%2C%22ephemeral%22%3A%7B%22types%22%3A%5B%5D%7D%2C%22account_data%22%3A%7B%22types%22%3A%5B%5D%7D%7D%7D&timeout=20000&since=s72595_4483_1934",
+      "headers": [
+        "Authorization: Bearer syt_test_token"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

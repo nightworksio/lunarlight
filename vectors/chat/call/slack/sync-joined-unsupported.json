@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "call/slack/sync-joined-unsupported",
+  "input": {
+    "call": "sync_joined",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "since": null,
+    "wait_ms": 0
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

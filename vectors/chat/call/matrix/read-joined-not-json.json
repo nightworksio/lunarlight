@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "call/matrix/read-joined-not-json",
+  "input": {
+    "call": "read_joined",
+    "inbox": {
+      "vendor": "matrix",
+      "prefix": "!deploy",
+      "own": "@deploybot:matrix.example"
+    },
+    "since": "s72595_4483_1934",
+    "body": "<html><body>It works</body></html>"
+  },
+  "expect": {
+    "error": "unread"
+  }
+}

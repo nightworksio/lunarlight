@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "call/matrix/read-joined-quiet",
+  "input": {
+    "call": "read_joined",
+    "inbox": {
+      "vendor": "matrix",
+      "prefix": "!deploy",
+      "own": "@deploybot:matrix.example"
+    },
+    "since": "s72595_4483_1934",
+    "body": "{\"next_batch\":\"s72596_4484_1935\"}"
+  },
+  "expect": {
+    "ok": {
+      "interactions": [],
+      "next": "s72596_4484_1935"
+    }
+  }
+}
