@@ -50,11 +50,14 @@ impl Place {
     /// The key of the record `token` names: the prefix, the kind, and the
     /// token's SHA-256 in hex, as `token` keeps a token's hash.
     pub(crate) fn of_token(&self, token: &str) -> Vec<String> {
-        vec![
-            self.prefix.clone(),
-            self.kind.to_owned(),
-            Hash::of(token).hex(),
-        ]
+        self.of_hash(&Hash::of(token))
+    }
+
+    /// The key of the record the token whose hash is `hash` names, as
+    /// [`of_token`](Self::of_token) names it: for a token that was read,
+    /// and says its own hash.
+    pub(crate) fn of_hash(&self, hash: &Hash) -> Vec<String> {
+        vec![self.prefix.clone(), self.kind.to_owned(), hash.hex()]
     }
 }
 

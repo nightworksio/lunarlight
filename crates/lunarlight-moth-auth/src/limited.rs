@@ -1,15 +1,15 @@
-//! What is asked of one address or one account held to a limit of
-//! `store`'s.
+//! What is asked of one address, one account or one client held to a
+//! limit of `store`'s.
 //!
 //! A limit counts by a subject, and a subject here is the SHA-256 of what
 //! it stands for, marked with the kind of thing it is: a limit's key holds
-//! no address, and an address is counted apart from an account whose
-//! subject reads as one.
+//! no address of a person or of a client, and an address is counted apart
+//! from an account or a client whose name reads as one.
 
 use std::time::Duration;
 
 use lunarlight_clock::Clock;
-use lunarlight_store::{FailedKind, Kv, Limit, Limiter, RecordError};
+use lunarlight_store::{FailedKind, Kv, Limit, Limiter, Rate, RecordError};
 use lunarlight_token::Hash;
 
 use crate::refused::{AuthRefusal, stored};
@@ -54,6 +54,12 @@ where
     }
 }
 
+/// The limit `limit` is, held to `rate`: a limit keeps the name its counts
+/// are kept by whatever rate an application sets for it.
+pub(crate) fn rated(limit: &Limit, rate: Rate) -> Limit {
+    Limit::new(limit.name(), rate)
+}
+
 /// What a limit counts the address `name` by: the SHA-256 of it, so a
 /// limit's key holds no address, marked as an address, so that an account
 /// whose subject reads as one is counted apart.
@@ -65,6 +71,13 @@ pub(crate) fn by_address(name: &str) -> String {
 /// counts an address.
 pub(crate) fn by_subject(subject: &str) -> String {
     Hash::of(&format!("subject {subject}")).hex()
+}
+
+/// What a limit counts the client `peer` names by, as [`by_address`]
+/// counts an address: `peer` is what the core holds a client to, its
+/// address or its network.
+pub(crate) fn by_client(peer: &str) -> String {
+    Hash::of(&format!("client {peer}")).hex()
 }
 
 /// Where the limits are kept below `prefix`.

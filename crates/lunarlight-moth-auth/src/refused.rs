@@ -136,6 +136,14 @@ pub enum AuthRefusal {
     NoToken,
     /// The token of a link was made longer ago than it lasts. `400`.
     TokenExpired,
+    /// The link a person followed to sign in can no longer be used:
+    /// forged, made for something else, out of its time, followed
+    /// before, or of before its subject's sessions were ended. Which of
+    /// them is never said to whoever followed it. `400`.
+    Link {
+        /// Why, for the application's log.
+        reason: crate::magic::Unusable,
+    },
     /// The application's accounts did not answer. `503`.
     Accounts,
     /// A policy of the application's denies who asks what the request
@@ -204,6 +212,7 @@ impl AuthRefusal {
             Self::Address => "address",
             Self::NoToken => "no_token",
             Self::TokenExpired => "token_expired",
+            Self::Link { .. } => "link",
             Self::Accounts => "accounts",
             Self::Forbidden { .. } => "forbidden",
             Self::NotFound { .. } => "not_found",
@@ -237,7 +246,8 @@ impl AuthRefusal {
             | Self::State
             | Self::Callback { .. }
             | Self::NoToken
-            | Self::TokenExpired => StatusCode::BAD_REQUEST,
+            | Self::TokenExpired
+            | Self::Link { .. } => StatusCode::BAD_REQUEST,
             Self::PasswordShort | Self::PasswordLong | Self::Address => {
                 StatusCode::UNPROCESSABLE_ENTITY
             }
@@ -311,6 +321,7 @@ impl AuthRefusal {
             Self::Address => "The address is empty or too long.",
             Self::NoToken => "The link's token opens nothing.",
             Self::TokenExpired => "The link was made too long ago.",
+            Self::Link { .. } => "The link can no longer be used.",
             Self::Accounts => "The application could not reach its accounts.",
             Self::Forbidden { .. } => "The request asks for something its sender may not do.",
             Self::NotFound { .. } => "What the request asks for is not there.",
@@ -354,7 +365,8 @@ impl AuthRefusal {
             | Self::IdToken { .. }
             | Self::Passkey { .. }
             | Self::Credentials
-            | Self::Unverified => SIGNED_OUT,
+            | Self::Unverified
+            | Self::Link { .. } => SIGNED_OUT,
             Self::Setting { .. } => FAULTED,
         }
     }
@@ -391,6 +403,7 @@ impl AuthRefusal {
             Self::Address => "Send the request with an address.",
             Self::NoToken => "Ask for a new link, and follow that one.",
             Self::TokenExpired => "Ask for a new link, and follow it sooner.",
+            Self::Link { .. } => "Ask for a new link.",
             Self::Accounts | Self::Store { .. } | Self::Unrandom => "Try again later.",
             Self::Forbidden { .. } => "Ask whoever runs the application for the right to do it.",
             Self::NotFound { .. } => "Check the address, and send the request again.",
@@ -400,8 +413,9 @@ impl AuthRefusal {
 
     /// The reason of the component that refused, by its own name, for the
     /// application's log and never for the person: the token's kind, the
-    /// OAuth reason, the ID token's refusal, the passkey's kind, the side
-    /// the store failed on, the setting, or the ability a policy denied.
+    /// OAuth reason, the ID token's refusal, the passkey's kind, why a
+    /// link can no longer be used, the side the store failed on, the
+    /// setting, or the ability a policy denied.
     /// None for a refusal of this crate's own, and for a thing a policy
     /// hid: an application may show a problem's detail, and that of a
     /// thing hidden is the one of a thing that is not there.
@@ -412,6 +426,7 @@ impl AuthRefusal {
             Self::Callback { reason } | Self::Exchange { reason } => Some(reason.name()),
             Self::IdToken { refused } => Some(refused.kind()),
             Self::Passkey { reason } => Some(reason.name()),
+            Self::Link { reason } => Some(reason.name()),
             Self::Store { failed } => Some(failed.name()),
             Self::Setting { what } => Some(*what),
             Self::Forbidden { ability } => Some(*ability),
@@ -453,6 +468,7 @@ impl fmt::Display for AuthRefusal {
             Self::Address => "the address is empty, or longer than an address is",
             Self::NoToken => "the link's token names nothing that is kept",
             Self::TokenExpired => "the link's token was made longer ago than it lasts",
+            Self::Link { .. } => "the link can no longer be used",
             Self::Accounts => "the application's accounts did not answer",
             Self::Forbidden { .. } => "the request asks for what its sender may not do",
             Self::NotFound { .. } => "what the request asks for is not there",
