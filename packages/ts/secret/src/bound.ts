@@ -29,11 +29,11 @@ import {
     type HostNameFault,
     RefusedAt,
     byUnits,
-    hex,
     hostNameFault,
     hostNameSays,
     lower,
 } from '@nightworksio/lunarlight-bytes';
+import { hex } from '@nightworksio/lunarlight-encoding';
 import { Address } from '@nightworksio/lunarlight-ip';
 
 import { reached } from './reached.ts';
