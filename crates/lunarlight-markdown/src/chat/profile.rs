@@ -500,22 +500,26 @@ impl<'a> Profile<'a> {
     ///   strike mark are none, `own`'s in that place, or one or two of
     ///   the same `*`, `_` or `~`;
     /// - the bullet, a task's marks and the rule are `own`'s in that
-    ///   place, or made of spaces, `-`, `*`, `+`, `_` and the symbols
-    ///   outside ASCII such a mark is drawn with: dashes, bullets, arrows,
-    ///   box drawing, shapes, dingbats, the miscellaneous symbols and the
-    ///   emoji, each of which shows as itself and folds into no ASCII
-    ///   under any of Unicode's normalisations; nothing unseen, no space
-    ///   but the one, and no form of a letter, a digit or a mark of
-    ///   punctuation, full-width, small, vertical or enclosed;
+    ///   place, or made of spaces, `-`, `*`, `+`, `_`, `=`, `.`, `,`, `;`,
+    ///   `?`, `^`, `%` and the signs outside ASCII such a mark is drawn
+    ///   with: dashes, bullets, arrows, mathematical operators such as
+    ///   `≈`, `§`, `¶`, `°`, `±`, `×`, `÷`, `¬`, `«` and `»`, box drawing,
+    ///   shapes, dingbats, the miscellaneous symbols and the emoji, each
+    ///   of which shows as itself and folds into no ASCII under any of
+    ///   Unicode's normalisations; nothing unseen, no space but the one,
+    ///   and no form of a letter, a digit or a mark of punctuation,
+    ///   full-width, small, vertical, enclosed or struck through, as `≠`
+    ///   is;
     /// - no mark that is not `own`'s holds a sigil the profile breaks.
     ///
     /// Headings of hashes hold where `own` writes hashes at least as deep,
     /// as a target that reads no headings shows the hashes, where a `#`
     /// may start a tag or a channel's name.
     ///
-    /// So no mark holds `<`, `>`, `[`, `]`, `(`, `)`, `&`, `:`, `@`, `!`,
-    /// `#`, a backtick, a backslash, or anything else an escape would
-    /// change but the marks a list, a rule or emphasis is written with.
+    /// So no mark holds `<`, `>`, `[`, `]`, `(`, `)`, `&`, `:`, `/`, `@`,
+    /// `!`, `#`, `$`, `|`, a quote, a backtick or a backslash: nothing a
+    /// target reads as the start or the end of a mention, a link, a
+    /// reference, code or an escape.
     ///
     /// ```
     /// use lunarlight_markdown::chat::{Escape, Fault, Links, Profile};
