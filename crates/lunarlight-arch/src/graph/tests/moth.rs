@@ -58,7 +58,8 @@ fn no_crate_of_the_kit_names_a_crate_of_moth() {
 
 /// SPEC 2.4: Moth names the kit's components, its hosts the kit's adapters
 /// for their host, and none of them the umbrella, a binding, a harness or
-/// a tool; a feature crate names no other, and a host no other host.
+/// a tool; a feature crate names no other but one its row lists, and a
+/// host no other host.
 #[test]
 fn moth_names_the_components_and_nothing_above_them() {
     let named = with_each(&[
@@ -104,6 +105,26 @@ fn moth_names_the_components_and_nothing_above_them() {
     );
 }
 
+/// SPEC 2.4: mail implements the port auth hands its notices to, so its
+/// row lists auth. Auth does not return the edge, and mail names no other
+/// feature crate.
+#[test]
+fn moth_s_mail_names_auth_whose_port_it_implements_and_no_other_feature() {
+    let named = with_each(&[("lunarlight-moth-mail", "lunarlight-moth-auth")]);
+    assert_eq!(violations(&TABLE, &named), []);
+    let beside = with_each(&[
+        ("lunarlight-moth-auth", "lunarlight-moth-mail"),
+        ("lunarlight-moth-mail", "lunarlight-moth-queue"),
+    ]);
+    assert_eq!(
+        violations(&TABLE, &beside),
+        [
+            sideways("lunarlight-moth-auth", "lunarlight-moth-mail"),
+            sideways("lunarlight-moth-mail", "lunarlight-moth-queue"),
+        ]
+    );
+}
+
 /// SPEC 2.4: Moth's core and its feature crates take a port and let the
 /// host hand over the adapter, as a core crate of the kit does.
 #[test]
@@ -145,6 +166,7 @@ fn moth_s_core_and_features_reach_no_runtime_and_its_hosts_may() {
             "lunarlight-moth-auth",
             "lunarlight-moth-otel",
             "lunarlight-moth-contract",
+            "lunarlight-moth-mail",
             "lunarlight-moth-cli",
         ]
         .map(runtime)

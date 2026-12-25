@@ -629,6 +629,14 @@ pub(super) const ROWS: &[Component] = &[
         outside: Some(&["http"]),
         ..core("lunarlight-moth-contract", Layer::MothFeatures)
     },
+    // Mail implements the port auth hands its notices to, behind a feature
+    // that is off unless an application sends them by mail: the one edge
+    // between two feature crates, which auth does not return.
+    Component {
+        outside: Some(&[]),
+        siblings: &["lunarlight-moth-auth"],
+        ..core("lunarlight-moth-mail", Layer::MothFeatures)
+    },
     // Its hosts, the one kind of crate of Moth that names a runtime: each
     // turns its own request into an `http` crate `Request` and back, over
     // its host's own library. A native process is served by `hyper` over

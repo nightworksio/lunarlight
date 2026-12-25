@@ -2872,6 +2872,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-moth-mail"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-mail",
+ "lunarlight-moth",
+ "lunarlight-moth-auth",
+ "lunarlight-port",
+ "lunarlight-problem",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-testkit",
+ "lunarlight-token",
+ "lunarlight-xml",
+]
+
+[[package]]
 name = "lunarlight-moth-otel"
 version = "0.0.0"
 dependencies = [

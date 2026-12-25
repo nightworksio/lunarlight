@@ -97,6 +97,7 @@ lunarlight-messageformat = { path = "crates/lunarlight-messageformat" }
 lunarlight-moth = { path = "crates/lunarlight-moth", default-features = false }
 lunarlight-moth-auth = { path = "crates/lunarlight-moth-auth" }
 lunarlight-moth-contract = { path = "crates/lunarlight-moth-contract" }
+lunarlight-moth-mail = { path = "crates/lunarlight-moth-mail" }
 lunarlight-moth-otel = { path = "crates/lunarlight-moth-otel" }
 lunarlight-moth-queue = { path = "crates/lunarlight-moth-queue" }
 # Moth's SQL. Without its default features, as the core is: a crate that
