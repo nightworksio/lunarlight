@@ -11,12 +11,13 @@ use serde_json::{Value, json};
 use crate::{
     AGENT, APP_JWT_BACKDATED, APP_JWT_LASTS, AccessLevel, AlertState, AlertTool, AllowedActions,
     CODEBERG_API, CODEBERG_HOST, CheckKind, CheckState, CompareStatus, DeploymentState, EntryKind,
-    EventKind, FORGEJO_PAGE, FileStatus, GHE_COM, GITHUB_API, GITHUB_HOST, GITHUB_MEDIA,
-    GITHUB_PUSHED, GITHUB_VARIABLES_PAGE, GITHUB_VERSION, GITLAB_ACCESS_LEVELS, GITLAB_API,
-    GITLAB_HOST, GRAPHQL_MOST_FIRST, GRAPHQL_MOST_NODES, GRAPHQL_RATE_LIMIT_FIELD,
-    GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT, HookEvent, IssueAction, MOST_ANSWER_BYTES,
-    MOST_APP_JWT, MOST_CHANGED, MOST_EVENT_BYTES, MOST_FILE_PATH, MOST_GITLAB_NAMES, MOST_ITEMS,
-    MOST_NAME, MOST_NUMBER, MOST_PAGE, MOST_PAGES, MOST_PATH, MOST_PUSHED, MOST_SAID,
+    EventKind, FORGEJO_IDENTITY_SCOPES, FORGEJO_PAGE, FileStatus, GHE_COM, GITHUB_API, GITHUB_HOST,
+    GITHUB_IDENTITY_SCOPES, GITHUB_MEDIA, GITHUB_PUSHED, GITHUB_VARIABLES_PAGE, GITHUB_VERSION,
+    GITLAB_ACCESS_LEVELS, GITLAB_API, GITLAB_HOST, GITLAB_IDENTITY_SCOPES, GRAPHQL_MOST_FIRST,
+    GRAPHQL_MOST_NODES, GRAPHQL_RATE_LIMIT_FIELD, GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT,
+    HookEvent, IssueAction, MOST_ANSWER_BYTES, MOST_APP_JWT, MOST_CHANGED, MOST_DISPLAY_NAME,
+    MOST_EMAIL, MOST_EMAILS, MOST_EVENT_BYTES, MOST_FILE_PATH, MOST_GITLAB_NAMES, MOST_ITEMS,
+    MOST_LOGIN, MOST_NAME, MOST_NUMBER, MOST_PAGE, MOST_PAGES, MOST_PATH, MOST_PUSHED, MOST_SAID,
     MOST_TOKEN_REPOSITORIES, Membership, MergeMethod, NamespaceKind, OwnerKind, PullAction,
     QueueState, ReleaseAction, RepositoryOrder, ReviewState, Severity, SquashOption, Update,
     Visibility,
@@ -99,8 +100,22 @@ fn the_tables_are_the_constants() {
         "UPDATES": names(&Update::ALL, Update::name),
         "VISIBILITIES": names(&Visibility::ALL, Visibility::name),
     });
-    if let (Some(table), Value::Object(sets)) = (table.as_object_mut(), sets) {
+    // What an account is read within, and the scopes its token needs,
+    // apart for the same reason.
+    let identity = json!({
+        "FORGEJO_IDENTITY_SCOPES": FORGEJO_IDENTITY_SCOPES,
+        "GITHUB_IDENTITY_SCOPES": GITHUB_IDENTITY_SCOPES,
+        "GITLAB_IDENTITY_SCOPES": GITLAB_IDENTITY_SCOPES,
+        "MOST_DISPLAY_NAME": MOST_DISPLAY_NAME,
+        "MOST_EMAIL": MOST_EMAIL,
+        "MOST_EMAILS": MOST_EMAILS,
+        "MOST_LOGIN": MOST_LOGIN,
+    });
+    if let (Some(table), Value::Object(sets), Value::Object(identity)) =
+        (table.as_object_mut(), sets, identity)
+    {
         table.extend(sets);
+        table.extend(identity);
     }
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&table)

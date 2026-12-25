@@ -50,8 +50,10 @@ pub enum Kind {
     /// be.
     Malformed,
     /// An answer's body is longer than the request reads, or a webhook
-    /// delivery's than [`EventLimits`](crate::EventLimits) reads; or a
-    /// listing a kept item is looked for in is longer than its limits read.
+    /// delivery's than [`EventLimits`](crate::EventLimits) reads; a
+    /// listing a kept item is looked for in is longer than its limits read;
+    /// or the login, the name, the address or the list of addresses of the
+    /// account a token is, is longer than is read.
     TooLong,
     /// A `Link` of a listing is not written as RFC 8288 says.
     BadLink,

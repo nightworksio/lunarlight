@@ -1,7 +1,8 @@
 //! The calls of administration and owners past those `call.rs`,
 //! `rest.rs` and `app.rs` name: a GitHub App's installations and an app by
 //! its slug, CI secrets and variables kept as GitLab is asked, webhooks and
-//! integrations, a token's scopes, access levels, teams and their members,
+//! integrations, a token's scopes, whose account a token is, access
+//! levels, teams and their members,
 //! a namespace's kind, workflow and Actions permissions, and an owner's
 //! repositories in an order and their custom properties.
 //!
@@ -33,6 +34,8 @@
 //!   `HookEvent`, finding the hook made.
 //! - `token_self` `{}`, written `{ "name", "scopes", "expires" }`,
 //!   `expires` a day, `YYYY-MM-DD`, or `null`.
+//! - `identity` `{}`, written `{ "id", "login", "name", "email" }`, `name`
+//!   and `email` each `null` where the account has none that is read.
 //! - `own_access` `{}` finds a level's name; `permission`: a login, and
 //!   `member_access`: an account's id, each written `{ "level", "said" }`;
 //!   `user_id`: a login, finding its id.
@@ -60,9 +63,9 @@
 use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_forge::{
     AccessLevel, ActionsPermissions, ActionsSecret, AllowedActions, AppInfo, Error, Hook,
-    HookConfig, HookEvent, Integration, Membership, NamespaceKind, NewHook, OwnedRepository, Owner,
-    Permission, Repository, RepositoryOrder, RepositoryProperties, SelectedActions, Team,
-    TokenInfo, Validators, Variable, WorkflowPermissions,
+    HookConfig, HookEvent, Identity, Integration, Membership, NamespaceKind, NewHook,
+    OwnedRepository, Owner, Permission, Repository, RepositoryOrder, RepositoryProperties,
+    SelectedActions, Team, TokenInfo, Validators, Variable, WorkflowPermissions,
 };
 use lunarlight_secret::Secret;
 use serde::Deserialize;
@@ -227,8 +230,8 @@ fn apps_and_secrets(
     .transpose()
 }
 
-/// The calls of webhooks, integrations, a token's scopes and access
-/// levels.
+/// The calls of webhooks, integrations, a token's scopes, whose account a
+/// token is, and access levels.
 fn hooks_and_access(
     repository: &Repository,
     name: &str,
@@ -250,6 +253,7 @@ fn hooks_and_access(
                 made(repository.create_hook(&new)?, hook)
             }
             "token_self" => got(api.token_self()?, token),
+            "identity" => made(api.identity(), identity),
             "own_access" => got(repository.own_access(), |level: &AccessLevel| {
                 json!(level.name())
             }),
@@ -410,6 +414,13 @@ fn token(found: &TokenInfo) -> Json {
     json!({
         "name": found.name(), "scopes": found.scopes(),
         "expires": found.expires().map(|day| day.to_string()),
+    })
+}
+
+fn identity(found: &Identity) -> Json {
+    json!({
+        "id": found.id(), "login": found.login(), "name": found.name(),
+        "email": found.email(),
     })
 }
 

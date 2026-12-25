@@ -141,6 +141,19 @@
 //!   held as secrets, and GitLab's [`Integration`]s; and CI secrets, an
 //!   [`ActionsSecret`] read by its name, GitHub's [`SecretKey`] a value is
 //!   sealed to, and one written, its value sent in a sealed body.
+//! - Who signed in: [`Api::identity`] reads whose account a user's token
+//!   is, a flow that is [`Identifying`] an [`Identity`]: the account's
+//!   number, which is the subject of a sign-in that named none, its login,
+//!   the name it shows, and its primary address where the forge marks it
+//!   verified. GitHub's and Forgejo's is the one both `primary` and
+//!   `verified` among the addresses they list, GitLab's the account's
+//!   where `confirmed_at` says when it was confirmed, and an account
+//!   without one has no address: none stands in for it.
+//!   [`identity_scopes`] names the scopes each forge's token needs,
+//!   [`GITHUB_IDENTITY_SCOPES`], [`GITLAB_IDENTITY_SCOPES`] and
+//!   [`FORGEJO_IDENTITY_SCOPES`]. A login longer than [`MOST_LOGIN`], a
+//!   name than [`MOST_DISPLAY_NAME`], an address than [`MOST_EMAIL`] or a
+//!   list of more addresses than [`MOST_EMAILS`] is [`Kind::TooLong`].
 //! - A caller's own GraphQL: [`Querying`] a query it writes, read as
 //!   [`Answered`] with its [`RateLimit`], a connection paged by its
 //!   cursor, and a [`Batch`] of several repositories' newest releases and
@@ -262,6 +275,7 @@ mod gesture;
 mod graphql;
 mod hook;
 mod hosts;
+mod identity;
 mod image;
 mod issue;
 mod keep;
@@ -343,6 +357,10 @@ pub use gesture::{LabelEvent, PushRecord};
 pub use graphql::{GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT};
 pub use hook::{Hook, HookConfig, HookEvent, Integration, NewHook};
 pub use hosts::{CODEBERG_HOST, GHE_COM, GITHUB_HOST, GITLAB_HOST, api_of, forge_of, is_server};
+pub use identity::{
+    FORGEJO_IDENTITY_SCOPES, GITHUB_IDENTITY_SCOPES, GITLAB_IDENTITY_SCOPES, Identifying, Identity,
+    MOST_DISPLAY_NAME, MOST_EMAIL, MOST_EMAILS, MOST_LOGIN, identity_scopes,
+};
 pub use image::{Image, ImageTag};
 pub use issue::{Issue, NewIssue};
 pub use keep::{Keeping, Kept, On};
