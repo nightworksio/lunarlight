@@ -2,7 +2,9 @@ use serde_json::json;
 
 use super::*;
 use crate::Limits;
-use crate::testing::{discord, matrix, secret, sent, slack};
+use crate::answer::MOST_ANSWER_BYTES;
+use crate::testing::{discord, mastodon, matrix, secret, sent, slack};
+use crate::vendor::MOST_MATRIX_CONTENT_BYTES;
 
 const MESSAGE: &str = "1566200000000000020";
 const THREAD: &str = "1566200000000000030";
@@ -137,10 +139,19 @@ fn what_no_discord_bot_says_so_is_refused() {
         refused(&hook, &message, Noting::Quoting),
         (Kind::Unsupported, discord_s)
     );
-    let event = Posted::kept(Vendor::Matrix, "$event:m.example").unwrap();
+    let status = Posted::kept(Vendor::Mastodon, "103").unwrap();
     assert_eq!(
-        refused(&matrix(), &event, Noting::Quoting),
-        (Kind::Unsupported, Some(Vendor::Matrix))
+        refused(&mastodon(), &status, Noting::Quoting),
+        (Kind::Unsupported, Some(Vendor::Mastodon))
+    );
+    // Discord shows no HTML, so a line with any is not one of its own.
+    let marked = Written::new(LINE).with_html("<b>Ann</b>");
+    let error = discord()
+        .note_written(&in_thread(MESSAGE, MESSAGE), marked, Noting::InThread, None)
+        .unwrap_err();
+    assert_eq!(
+        (error.reason(), error.vendor()),
+        (Kind::Unsupported, discord_s)
     );
     let ts = Posted::kept(Vendor::Slack, "1503435956.000247").unwrap();
     assert_eq!(
@@ -190,4 +201,197 @@ fn a_written_line_is_never_cut_and_one_too_long_is_refused_with_its_sizes() {
         said(&tight, LINE).unwrap_err(),
         (Kind::TooNarrow, Some((bytes, under)))
     );
+}
+
+const EVENT: &str = "$event:m.example";
+const ROOT: &str = "$root:m.example";
+const SEND: &str =
+    "https://m.example/_matrix/client/v3/rooms/%21room%3Am.example/send/m.room.message/";
+
+fn event() -> Posted {
+    Posted::kept(Vendor::Matrix, EVENT).unwrap()
+}
+
+#[test]
+fn a_written_line_is_a_text_with_the_html_it_is_given() {
+    let plain = Written::from("Done");
+    assert_eq!((plain.text(), plain.html()), ("Done", None));
+    assert_eq!(Written::from(&"Done".to_owned()), plain);
+    assert_eq!(plain, Written::new("Done"));
+    let marked = plain.with_html("<b>Done</b>");
+    assert_eq!(
+        (marked.text(), marked.html()),
+        ("Done", Some("<b>Done</b>"))
+    );
+    assert_ne!(plain, marked);
+}
+
+#[test]
+fn a_matrix_line_is_sent_as_it_is_written_in_the_thread_of_its_message() {
+    let line = "Ann *reran* it <@room>";
+    let html = "Ann <em>reran</em> it &lt;@room&gt;";
+    let key = IdempotencyKey::new("told 1/a").unwrap();
+    let keyed = matrix()
+        .note_written(
+            &event(),
+            Written::new(line).with_html(html),
+            Noting::InThread,
+            Some(&key),
+        )
+        .unwrap();
+    assert_eq!(
+        sent(&keyed),
+        (
+            Method::Put,
+            format!("{SEND}told%201%2Fa"),
+            json!({
+                "msgtype": "m.notice",
+                "body": line,
+                "format": "org.matrix.custom.html",
+                "formatted_body": html,
+                "m.mentions": {},
+                "m.relates_to": {
+                    "rel_type": "m.thread",
+                    "event_id": EVENT,
+                    "is_falling_back": true,
+                    "m.in_reply_to": { "event_id": EVENT },
+                },
+            })
+        )
+    );
+    assert!(keyed.repeatable);
+    assert_eq!(keyed.most, Some(MOST_ANSWER_BYTES));
+    assert_eq!(
+        lunarlight_testkit::exchange::header(&keyed, "authorization").as_deref(),
+        Some("Bearer hidden")
+    );
+    assert_eq!(
+        lunarlight_testkit::exchange::header(&keyed, "content-type").as_deref(),
+        Some("application/json; charset=utf-8")
+    );
+}
+
+#[test]
+fn a_matrix_line_with_no_html_is_its_body_alone_and_a_reply_is_answered_under_its_root() {
+    let reply = Posted::kept_in_thread(Vendor::Matrix, EVENT, ROOT).unwrap();
+    let (_, _, threaded) = sent(
+        &matrix()
+            .note_written(&reply, "Done", Noting::InThread, None)
+            .unwrap(),
+    );
+    assert_eq!(
+        threaded,
+        json!({
+            "msgtype": "m.notice",
+            "body": "Done",
+            "m.mentions": {},
+            "m.relates_to": {
+                "rel_type": "m.thread",
+                "event_id": ROOT,
+                "is_falling_back": true,
+                "m.in_reply_to": { "event_id": EVENT },
+            },
+        })
+    );
+    let (_, _, quoting) = sent(
+        &matrix()
+            .note_written(&reply, "Done", Noting::Quoting, None)
+            .unwrap(),
+    );
+    assert_eq!(
+        quoting["m.relates_to"],
+        json!({ "m.in_reply_to": { "event_id": EVENT } })
+    );
+}
+
+#[test]
+fn a_matrix_line_under_no_key_is_sent_under_one_drawn_from_its_message_and_its_content() {
+    let drawn = |message: &Posted, line: Written<'_>, noting: Noting| {
+        let request = matrix().note_written(message, line, noting, None).unwrap();
+        assert!(request.repeatable);
+        let url = request.url.expose().to_string();
+        url.strip_prefix(SEND).unwrap_or(&url).to_owned()
+    };
+    let done = Written::new("Done");
+    let first = drawn(&event(), done, Noting::InThread);
+    assert_eq!(first.len(), 32, "{first}");
+    assert!(
+        first.bytes().all(|byte| byte.is_ascii_hexdigit()),
+        "{first}"
+    );
+    assert_eq!(first, drawn(&event(), done, Noting::InThread));
+    let other = Posted::kept(Vendor::Matrix, ROOT).unwrap();
+    for (what, differing) in [
+        (
+            "the line",
+            drawn(&event(), Written::new("Undone"), Noting::InThread),
+        ),
+        (
+            "its html",
+            drawn(&event(), done.with_html("<b>Done</b>"), Noting::InThread),
+        ),
+        ("the way", drawn(&event(), done, Noting::Quoting)),
+        ("the message", drawn(&other, done, Noting::InThread)),
+    ] {
+        assert_ne!(first, differing, "{what}");
+    }
+    // A note of the same words is another transaction: a homeserver that
+    // took the one never answers the other with it.
+    let noted = matrix()
+        .note(&event(), "Done", Noting::InThread, None)
+        .unwrap();
+    assert_ne!(noted.url.expose().to_string(), format!("{SEND}{first}"));
+}
+
+#[test]
+fn a_matrix_line_is_held_to_what_a_message_may_be() {
+    let content = |target: &Target, line: &str| {
+        target
+            .note_written(&event(), line, Noting::InThread, None)
+            .map(|request| request.body.len())
+            .map_err(|error| (error.reason(), error.sizes()))
+    };
+    let most = MOST_MATRIX_CONTENT_BYTES;
+    let empty = content(&matrix(), "").unwrap();
+    let room = most - empty;
+    assert_eq!(content(&matrix(), &"x".repeat(room)), Ok(most));
+    assert_eq!(
+        content(&matrix(), &"x".repeat(room + 1)),
+        Err((Kind::TooNarrow, Some((most + 1, most))))
+    );
+    // The target's own bound is the one held, where it sets one.
+    let done = content(&matrix(), "Done").unwrap();
+    let fitting = matrix().limits(Limits::new().message(done));
+    assert_eq!(content(&fitting, "Done"), Ok(done));
+    let tight = matrix().limits(Limits::new().message(done - 1));
+    assert_eq!(
+        content(&tight, "Done"),
+        Err((Kind::TooNarrow, Some((done, done - 1))))
+    );
+    let wide = matrix().limits(Limits::new().message(most + 1));
+    assert_eq!(content(&wide, &"x".repeat(room + 1)), Ok(most + 1));
+}
+
+#[test]
+fn a_matrix_room_is_told_a_line_about_its_own_message_in_a_way_it_has() {
+    let refused = |message: &Posted, noting: Noting| {
+        let error = matrix()
+            .note_written(message, "Done", noting, None)
+            .unwrap_err();
+        (error.reason(), error.vendor())
+    };
+    assert_eq!(
+        refused(&event(), Noting::InThreadAndChannel),
+        (Kind::Unsupported, Some(Vendor::Matrix))
+    );
+    assert_eq!(
+        refused(&posted("333"), Noting::InThread),
+        (Kind::BadId, Some(Vendor::Matrix))
+    );
+    // A target that says no line says so before it looks at whose the
+    // message is.
+    let error = slack()
+        .note_written(&event(), "Done", Noting::InThread, None)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::Unsupported);
 }
