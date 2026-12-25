@@ -26,11 +26,10 @@ extend-exclude = [
     "packages/ts/jsonld/src/html/entities.ts",
     # The TS package's copy of CLDR's locales, whose codes read as misspelled words.
     "packages/ts/messageformat/src/data.ts",
-    # Unicode's tables, which regenerate.py writes, and the TS packages' copies
+    # Unicode's tables, which regenerate.py writes, and the TS package's copy
     # of IDNA's, whose code points in hex read as misspelled words.
     "crates/lunarlight-unicode/data/",
     "packages/ts/idna/src/data.ts",
-    "packages/ts/schema/src/format/data.ts",
     # The TS package's copy of the letters, numbers and combining marks, in hex too.
     "packages/ts/codegen/src/data.ts",
     # The TS package's copy of the classes a word is read by, in hex too.

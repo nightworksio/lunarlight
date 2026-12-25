@@ -2,12 +2,8 @@
 // vectors of `format/` and `check/format/` hold.
 import { expect, test } from 'vitest';
 
-import { points } from '@nightworksio/lunarlight-bytes';
-
-import { source, tables } from '../../tools/files.ts';
-import { IDNA } from '../src/format/data.ts';
-import { aLabel, bidiDomain, idnDomain, normalized, uLabel } from '../src/format/idna.ts';
-import { Runs, Tables } from '../src/format/table.ts';
+import { tables } from '../../tools/files.ts';
+import { idnDomain } from '../src/format/idna.ts';
 import { assertingFormats, FORMATS, holds } from '../src/formats.ts';
 import { Limits, Schema } from '../src/index.ts';
 
@@ -16,9 +12,8 @@ function of(format: string, text: string): boolean | undefined {
     return holds(format, text, 2_000);
 }
 
-test("the formats and the tables are the crate's", () => {
+test("the formats are the crate's", () => {
     expect(tables('schema')['FORMATS']).toEqual(FORMATS);
-    expect(IDNA).toBe(source('crates/lunarlight-unicode/data/idna.txt'));
 });
 
 test('a schema asserts formats only where a caller asks', () => {
@@ -183,89 +178,7 @@ test('a template is literals and expressions', () => {
     expect(of('uri-template', '\u0080')).toBe(false);
 });
 
-test('the tables are read as the crate reads them', () => {
-    const read = Tables.get();
-    expect(Tables.get()).toBe(read);
-    expect(read.pvalid.has(0x61) && read.pvalid.has(0xe9)).toBe(true);
-    expect(read.pvalid.has(0x41) || read.pvalid.has(0xb7)).toBe(false);
-    expect(read.marks.has(0x301)).toBe(true);
-    expect(read.bidis).toHaveLength(10);
-    expect(read.joinings).toHaveLength(4);
-    expect(read.scripts).toHaveLength(5);
-    expect(
-        [0x61, 0x5d0, 0x628, 0x660, 0x31, 0x2d, 0x200c, 0x300, 0xb7].map((code) => read.bidi(code)),
-    ).toEqual(['L', 'R', 'AL', 'AN', 'EN', 'ES', 'BN', 'NSM', 'ON']);
-    expect([0x628, 0x627, 0xa872, 0x64b, 0x61].map((code) => read.joining(code))).toEqual([
-        'D',
-        'R',
-        'L',
-        'T',
-        'U',
-    ]);
-    // THIN YEH, which Unicode 14 added, and PEPET, a mark Unicode 16 added and ArabicShaping.txt
-    // leaves to its general category.
-    expect([0x886, 0x897].map((code) => read.joining(code))).toEqual(['D', 'T']);
-    expect(read.script(0x3b1, 'Greek') && !read.script(0x61, 'Greek')).toBe(true);
-    expect([0x94d, 0x301, 0x61].map((code) => read.class(code))).toEqual([9, 230, 0]);
-    expect(read.composite(0x61, 0x301)).toBe(0xe1);
-    expect(read.parts(0xe1)).toEqual([0x61, 0x301]);
-    const runs = Runs.read(['x', '10-y', '20', '30-31', '']);
-    expect(runs.runs()).toEqual([
-        [0x20, 0x20],
-        [0x30, 0x31],
-    ]);
-    expect([0x31, 0x32, 0x1f, 0x20].map((code) => runs.has(code))).toEqual([
-        true,
-        false,
-        false,
-        true,
-    ]);
-    const odd = Tables.read(
-        'bidi XX 1\njoining Q 1\nccc x 1\ncompose 61+300 x=1=2 61+301=e1\nother 1',
-    );
-    expect(odd.bidis.length + odd.joinings.length + odd.classes.length).toBe(0);
-    expect(odd.compositions()).toBe(1);
-});
-
-test('a label in NFC is one NFC writes again', () => {
-    const read = Tables.get();
-    expect(normalized(read, points('b\u00fccher'))).toBe(true);
-    expect(normalized(read, points('bu\u0308cher'))).toBe(false);
-    expect(normalized(read, points('\u01d6\u0323'))).toBe(false);
-    expect(normalized(read, points('\u1ee5\u0308\u0304'))).toBe(true);
-    expect(normalized(read, points('a\u0301\u0323'))).toBe(false);
-    expect(normalized(read, points('\u1ea1\u0301'))).toBe(true);
-    expect(normalized(read, points('\u0301\u0301a'))).toBe(true);
-    expect(normalized(read, [])).toBe(true);
-});
-
-test('a U-label holds only what RFC 5892 takes, and a name is held to the Bidi rule', () => {
-    expect(uLabel(points('b\u00fccher'))).toBe(true);
-    expect(uLabel(points('B\u00fccher'))).toBe(false);
-    expect(uLabel([])).toBe(false);
-    expect(uLabel(points('ab--\u00e9'))).toBe(false);
-    expect(uLabel(points('\u00e9-'))).toBe(false);
-    expect(uLabel(points('\u0301a'))).toBe(false);
-    expect(uLabel(points('l\u00b7l')) && !uLabel(points('l\u00b7'))).toBe(true);
-    expect(uLabel(points('a\u200c'))).toBe(false);
-    expect(uLabel(points('\u0915\u094d\u200d'))).toBe(true);
-    expect(uLabel(points('\u0375'))).toBe(false);
-    expect(uLabel(points('\u05f3'))).toBe(false);
-    const labels = (names: string[]): number[][] => names.map(points);
-    expect(bidiDomain(labels(['1abc', 'example']))).toBe(true);
-    expect(bidiDomain(labels(['1abc', '\u05d0']))).toBe(false);
-    expect(bidiDomain(labels(['abc1', '\u05d01']))).toBe(true);
-    expect(bidiDomain(labels(['abc', '\u05d0a']))).toBe(false);
-    expect(bidiDomain(labels(['\u05d0-']))).toBe(false);
-    expect(bidiDomain(labels(['\u05d0\u05b0']))).toBe(true);
-    expect(bidiDomain(labels(['\u0660']))).toBe(false);
-    expect(bidiDomain(labels(['a\u05d0']))).toBe(false);
-    expect(bidiDomain(labels(['\u0628\u06611']))).toBe(false);
-    expect(aLabel('xn--bcher-kva')).toEqual(points('b\u00fccher'));
-    expect(aLabel('XN--BCHER-KVA')).toEqual(points('b\u00fccher'));
-    expect(aLabel('xn--abc-')).toBeUndefined();
-    expect(aLabel('xn--')).toBeUndefined();
-    expect(aLabel('xn--!')).toBeUndefined();
+test('a host name in any script holds U-labels alone, and is held to the Bidi rule', () => {
     expect(idnDomain('b\u00fccher.example') && !idnDomain('B\u00fccher.example')).toBe(true);
     expect(of('hostname', 'example.com.')).toBe(false);
     expect(of('idn-hostname', '\u0915\u094d\u200c')).toBe(true);
