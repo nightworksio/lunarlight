@@ -881,3 +881,12 @@ path = "fuzz_targets/http_fields.rs"
 test = false
 doc = false
 bench = false
+
+# `url::Url::parse` and `join` over any text: what is read is written one
+# way, each part where its place says, and a login never shown.
+[[bin]]
+name = "url_parse"
+path = "fuzz_targets/url_parse.rs"
+test = false
+doc = false
+bench = false

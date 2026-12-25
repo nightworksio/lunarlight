@@ -181,3 +181,6 @@ this is what each of them holds:
 - `ci_read`: any workflow, action file, `uses:`, ID token held or answered,
   and answer of GitHub Actions' results service, a token never shown by a
   refusal.
+- `url_parse`: any text read as a URL, and another against it, what is read
+  written one way and read again as itself, each part where its place says and
+  a login never shown.
