@@ -672,7 +672,7 @@ the owner's choices, is in a file of its own part:
 - [P9.1 to P9.63](.docs/todo/features.md): new components and modules.
 - [P9.64 to P9.129, P9.157 to P9.161 and P9.162](.docs/todo/adoption.md):
   what adoption needs.
-- [P9.130 to P9.156, P9.163 and P9.164](.docs/todo/growth.md): what a
+- [P9.130 to P9.156, P9.163 to P9.169 and P9.179](.docs/todo/growth.md): what a
   self-hosted application, its clients and its plugins need.
 
 ---
