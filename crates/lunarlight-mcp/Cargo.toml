@@ -1,0 +1,46 @@
+[package]
+name = "lunarlight-mcp"
+description = "A Model Context Protocol server as a state machine that does no I/O: messages in, replies and questions to the application out, over stdio's lines or streamable HTTP"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The bytes of an image, a sound or a resource written as base64, and a
+# session's id written as hex.
+lunarlight-encoding.workspace = true
+# The headers a request is judged by, a media range of its `Accept`, and
+# the answer a refusal or an acceptance is.
+lunarlight-http.workspace = true
+# Every message read as JSON that knows where each value is written, each
+# envelope read and each reply written as JSON-RPC.
+lunarlight-json.workspace = true
+# A revision found by the date it is written as.
+lunarlight-named.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# The source a session's id is drawn from.
+lunarlight-rand.workspace = true
+# A tool's arguments held to its input schema, and what it gives to its
+# output schema.
+lunarlight-schema.workspace = true
+# A session's id is held as a secret.
+lunarlight-secret.workspace = true
+# Each event of a stream, written so that no message starts a field.
+lunarlight-sse.workspace = true
+
+[dev-dependencies]
+# The tables the twins read, written, and random bytes the tests chose.
+lunarlight-testkit = { workspace = true, features = ["rand", "tables"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -393,6 +393,11 @@ pub(super) const ROWS: &[Component] = &[
     // over `http`'s request and response, each language named by `locale`'s
     // tags and each answer read by `json`'s bounded reader.
     core("lunarlight-translate", Layer::Engines),
+    // A Model Context Protocol server as a state machine: each message read
+    // and each reply written through `json`'s JSON-RPC, a tool's arguments
+    // held to its schema by `schema`, a request over HTTP judged by `http`'s
+    // headers and each event of a stream written by `sse`.
+    core("lunarlight-mcp", Layer::Engines),
     core("lunarlight-egress", Layer::Edges),
     // Its TLS and its resolver are `native`'s, which every native adapter
     // shares.

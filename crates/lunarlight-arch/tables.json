@@ -71,6 +71,7 @@
     "lock": "Base",
     "mail": "Engines",
     "markdown": "Engines",
+    "mcp": "Engines",
     "messageformat": "Engines",
     "named": "Base",
     "oauth": "Engines",
