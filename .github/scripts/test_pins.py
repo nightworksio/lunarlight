@@ -239,6 +239,8 @@ class DataFiles(unittest.TestCase):
             "crates/d/data/only.txt": "special-use-domain-names 2026-05-22\n",
             "crates/e/data/idna.txt": "idna unicode 16.0.0\npvalid 2d\n",
             "crates/f/data/laravel.txt": "laravel-message-selector 2026-12-18\nen\tnplurals=1; plural=0;\n",
+            # Made from nothing outside the repository, so pinned to nothing.
+            "crates/g/data/address.txt": "address hand-written\none-way en\n",
         })
         self.assertEqual(pins.data(root), [
             pins.Data("crates/a/data/likely.txt", "cldr", "49"),
@@ -258,7 +260,9 @@ class DataFiles(unittest.TestCase):
                      "language-subtag-registry", "iana-ipv4-special-registry 2026-12-08\nipv6 2025-10-09",
                      "cldr", "cldr 49 and more", "unicode 16.0.0", "idna unicode 16.0",
                      "idna unicode 16.0.0 and more", "laravel 2026-12-18",
-                     "laravel-message-selector c5f312c7", "laravel-message-selector 13.2.0", ""]:
+                     "laravel-message-selector c5f312c7", "laravel-message-selector 13.2.0", "",
+                     "hand-written", "address hand-written and more", "address written",
+                     "address hand-written 2026-12-18", "an address hand-written"]:
             with self.subTest(head):
                 root = self.tree({"crates/a/data/subtags.txt": head + "\n"})
                 with self.assertRaises(ValueError):
