@@ -928,7 +928,7 @@ binding, package, vector and tool lives.
   and a delivery over a connection that sends them, which ends, says
   `QUIT` last and writes no secret before TLS, `mail_address`, an address, a mailbox, a message id and an attachment's
   name and type written so that each reads back as itself, and
-  `mail_vendors`, any answer of each provider with any status),
+  `mail_vendors`, any answer of each provider with any status), three of `mcp` (`mcp_receive`, any messages in any order against what a session promises, `mcp_stdio`, the lines of an input however it is cut, and `mcp_http`, any request judged and any id and stream state read),
   two of `gateway` (`gateway_discord` and `gateway_slack`, any frame,
   close and time in any order against what a session promises, and the
   session driven over sockets that receive them),
