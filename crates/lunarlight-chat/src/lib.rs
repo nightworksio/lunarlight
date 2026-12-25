@@ -85,13 +85,18 @@
 //!   message holds is cut, and Markdown that is not read is posted as
 //!   itself, and [`Thread::literal`] says why.
 //! - A Discord target may post into a forum ([`Target::forum`]), each
-//!   post a thread of its own, and a bot may crosspost a message and open,
+//!   post a thread of its own, named by its title or as the caller names
+//!   it ([`Thread::named`]), and a bot may crosspost a message and open,
 //!   rename, archive and lock its thread ([`Target::open_thread`]); a
 //!   Teams bot may post later messages in its first's reply chain
 //!   ([`Target::threaded`]); a Slack app installed across an organization
 //!   names its workspace ([`Target::in_team`]).
 //! - [`Target::note`] says one line about a message posted, in its thread
-//!   or quoting it, as [`Noting`] says.
+//!   or quoting it, as [`Noting`] says, and [`Target::note_written`] a
+//!   line already in Discord's markup, as it is written.
+//! - A Discord webhook writes a post's marker on its link where it is
+//!   asked to ([`Target::marking_links`]), for a bot that reads the
+//!   channel to find.
 //! - A Discord application's commands are registered as [`Registered`]
 //!   ([`Target::register`]), and a server's roles given, taken, listed and
 //!   made ([`Target::give_role`]).
@@ -100,8 +105,9 @@
 //!   in its thread ([`Target::replies`]), a channel's pins
 //!   ([`Target::pinned_messages`]) and a Discord forum's pinned posts
 //!   ([`Target::pinned_posts`]); a Slack token's scopes
-//!   ([`Account::scopes`]) and its channel ([`Target::conversation`]), and
-//!   the [`Permissions`] a Discord bot holds in its channel
+//!   ([`Account::scopes`]) and its channel ([`Target::conversation`]), the
+//!   server a Discord bot's channel is in ([`Target::guild`]), and the
+//!   [`Permissions`] the bot holds in the channel
 //!   ([`Target::permissions`]).
 //! - A [`Command`] and a [`Press`] name the workspace, the thread and the
 //!   member they came from. A Discord member typing into an option that
