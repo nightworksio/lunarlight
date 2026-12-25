@@ -14,7 +14,7 @@ Database's `DerivedGeneralCategory.txt`, and run the vectors.
 
 | Line | What it holds |
 |------|---------------|
-| `marks unicode` | The version of Unicode, which `.github/scripts/pins.py` compares with the newest. |
+| `marks unicode` | The version of Unicode, which `.github/scripts/pins.py` holds to the `UNICODE` of `regenerate.py`. |
 | `mark` | The marks, in order: each a code point in hexadecimal, or a run of them as `first-last`. |
 
 The TypeScript package asks its engine's own tables, `\p{M}`, so the two
