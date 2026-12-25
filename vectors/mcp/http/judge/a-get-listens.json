@@ -1,0 +1,26 @@
+{
+  "component": "mcp",
+  "case": "http/judge/a-get-listens",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "Accept",
+        "text/event-stream"
+      ],
+      [
+        "Mcp-Session-Id",
+        "abc"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "entry": "listen",
+      "session": "abc",
+      "stated": null,
+      "revision": "2025-03-26",
+      "resume": null
+    }
+  }
+}

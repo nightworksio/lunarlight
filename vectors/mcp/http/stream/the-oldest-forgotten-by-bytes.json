@@ -1,0 +1,83 @@
+{
+  "component": "mcp",
+  "case": "http/stream/the-oldest-forgotten-by-bytes",
+  "input": {
+    "number": 3,
+    "limits": {
+      "events": 8,
+      "held": 4
+    },
+    "steps": [
+      {
+        "event": "ab"
+      },
+      {
+        "event": "cd"
+      },
+      {
+        "replay": "3-0"
+      },
+      {
+        "event": "e"
+      },
+      {
+        "replay": "3-0"
+      },
+      {
+        "replay": "3-1"
+      },
+      {
+        "event": "fghij"
+      },
+      {
+        "replay": "3-3"
+      },
+      {
+        "replay": "3-4"
+      },
+      {
+        "expose": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "ok": "id: 3-1\ndata: ab\n\n"
+      },
+      {
+        "ok": "id: 3-2\ndata: cd\n\n"
+      },
+      {
+        "ok": [
+          "id: 3-1\ndata: ab\n\n",
+          "id: 3-2\ndata: cd\n\n"
+        ]
+      },
+      {
+        "ok": "id: 3-3\ndata: e\n\n"
+      },
+      {
+        "error": "forgotten"
+      },
+      {
+        "ok": [
+          "id: 3-2\ndata: cd\n\n",
+          "id: 3-3\ndata: e\n\n"
+        ]
+      },
+      {
+        "ok": "id: 3-4\ndata: fghij\n\n"
+      },
+      {
+        "error": "forgotten"
+      },
+      {
+        "ok": []
+      },
+      {
+        "ok": "{\"stream\":3,\"next\":5,\"floor\":4,\"kept\":[]}"
+      }
+    ]
+  }
+}

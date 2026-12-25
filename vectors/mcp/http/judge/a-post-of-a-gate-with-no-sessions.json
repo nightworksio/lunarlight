@@ -1,0 +1,27 @@
+{
+  "component": "mcp",
+  "case": "http/judge/a-post-of-a-gate-with-no-sessions",
+  "input": {
+    "stateless": true,
+    "method": "POST",
+    "headers": [
+      [
+        "Accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "Mcp-Session-Id",
+        "a b"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "entry": "post",
+      "session": null,
+      "stated": null,
+      "revision": "2025-03-26",
+      "resume": null
+    }
+  }
+}

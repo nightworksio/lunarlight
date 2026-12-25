@@ -1,0 +1,37 @@
+{
+  "component": "mcp",
+  "case": "http/stream/a-wait-in-milliseconds",
+  "input": {
+    "number": 3,
+    "steps": [
+      {
+        "retry_ms": 1500
+      },
+      {
+        "retry_ms": 0
+      },
+      {
+        "retry_ms": 9007199254740991
+      },
+      {
+        "retry_ms": 9007199254740992
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "ok": "retry: 1500\n\n"
+      },
+      {
+        "ok": "retry: 0\n\n"
+      },
+      {
+        "ok": "retry: 9007199254740991\n\n"
+      },
+      {
+        "error": "bad_retry"
+      }
+    ]
+  }
+}

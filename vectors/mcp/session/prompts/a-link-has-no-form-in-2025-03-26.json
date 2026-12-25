@@ -1,0 +1,144 @@
+{
+  "component": "mcp",
+  "case": "session/prompts/a-link-has-no-form-in-2025-03-26",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "title": "Acme",
+      "limits": {
+        "page": 2,
+        "pending": 2,
+        "batch": 3,
+        "uri": 16
+      },
+      "tools": [
+        {
+          "name": "add",
+          "input": "{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"}},\"required\":[\"a\"]}",
+          "output": "{\"type\":\"object\",\"required\":[\"sum\"]}",
+          "title": "Add",
+          "description": "Adds."
+        },
+        {
+          "name": "echo",
+          "input": "{\"type\":\"object\"}"
+        },
+        {
+          "name": "third",
+          "input": "{\"type\":\"object\"}"
+        }
+      ],
+      "resources": [
+        {
+          "uri": "file:///a",
+          "name": "a",
+          "title": "A",
+          "description": "First.",
+          "mime": "text/plain"
+        }
+      ],
+      "templates": [
+        {
+          "uri": "file:///{p}",
+          "name": "files"
+        }
+      ],
+      "prompts": [
+        {
+          "name": "review",
+          "title": "Review",
+          "description": "Reviews.",
+          "arguments": [
+            {
+              "name": "code",
+              "description": "Code.",
+              "required": true
+            },
+            {
+              "name": "style"
+            }
+          ]
+        }
+      ]
+    },
+    "resumed": {
+      "revision": "2025-03-26",
+      "phase": "ready"
+    },
+    "steps": [
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"prompts/get\",\"params\":{\"name\":\"review\",\"arguments\":{\"code\":\"fn\"}}}"
+      },
+      {
+        "answer": {
+          "ticket": 1,
+          "outcome": {
+            "prompt": {
+              "messages": [
+                {
+                  "role": "user",
+                  "content": {
+                    "link": {
+                      "uri": "file:///a",
+                      "name": "a"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "answer": {
+          "ticket": 1,
+          "outcome": {
+            "prompt": {
+              "messages": [
+                {
+                  "role": "user",
+                  "content": {
+                    "text": "u"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "steps": [
+          {
+            "ask": {
+              "ticket": 1,
+              "progress": false,
+              "prompt": {
+                "name": "review",
+                "arguments": [
+                  [
+                    "code",
+                    "fn"
+                  ]
+                ]
+              }
+            }
+          }
+        ],
+        "phase": "ready",
+        "pending": 1
+      },
+      {
+        "error": "unsupported",
+        "detail": null
+      },
+      {
+        "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"messages\":[{\"role\":\"user\",\"content\":{\"type\":\"text\",\"text\":\"u\"}}]},\"id\":1}"
+      }
+    ]
+  }
+}

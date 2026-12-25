@@ -1,0 +1,18 @@
+{
+  "component": "mcp",
+  "case": "stdio/read/an-end-with-nothing-held",
+  "input": {
+    "bytes": 4,
+    "chunks": [
+      "61620a"
+    ],
+    "finish": true
+  },
+  "expect": {
+    "ok": [
+      {
+        "line": "ab"
+      }
+    ]
+  }
+}

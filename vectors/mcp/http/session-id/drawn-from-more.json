@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "http/session-id/drawn-from-more",
+  "input": {
+    "draw": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  },
+  "expect": {
+    "ok": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  }
+}

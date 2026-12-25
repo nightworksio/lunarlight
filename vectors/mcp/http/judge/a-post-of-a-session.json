@@ -1,0 +1,30 @@
+{
+  "component": "mcp",
+  "case": "http/judge/a-post-of-a-session",
+  "input": {
+    "method": "POST",
+    "headers": [
+      [
+        "accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "mcp-session-id",
+        "abc"
+      ],
+      [
+        "mcp-protocol-version",
+        "2025-06-18"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "entry": "post",
+      "session": "abc",
+      "stated": "2025-06-18",
+      "revision": "2025-06-18",
+      "resume": null
+    }
+  }
+}

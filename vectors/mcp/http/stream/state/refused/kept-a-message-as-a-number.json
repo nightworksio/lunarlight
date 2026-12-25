@@ -1,0 +1,15 @@
+{
+  "component": "mcp",
+  "case": "http/stream/state/refused/kept-a-message-as-a-number",
+  "input": {
+    "limits": {
+      "events": 2,
+      "held": 4
+    },
+    "state": "{\"stream\":1,\"next\":4,\"floor\":0,\"kept\":[[1,2]]}",
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_state"
+  }
+}

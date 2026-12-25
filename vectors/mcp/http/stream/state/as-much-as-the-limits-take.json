@@ -1,0 +1,23 @@
+{
+  "component": "mcp",
+  "case": "http/stream/state/as-much-as-the-limits-take",
+  "input": {
+    "limits": {
+      "events": 2,
+      "held": 4
+    },
+    "state": "{\"stream\":1,\"next\":4,\"floor\":1,\"kept\":[[2,\"ab\"],[3,\"cd\"]]}",
+    "steps": [
+      {
+        "expose": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "ok": "{\"stream\":1,\"next\":4,\"floor\":1,\"kept\":[[2,\"ab\"],[3,\"cd\"]]}"
+      }
+    ]
+  }
+}

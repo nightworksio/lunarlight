@@ -1,0 +1,51 @@
+{
+  "component": "mcp",
+  "case": "http/stream/primed-from-2025-11-25",
+  "input": {
+    "number": 3,
+    "steps": [
+      {
+        "prime": "2025-03-26"
+      },
+      {
+        "prime": "2025-06-18"
+      },
+      {
+        "prime": "2025-11-25"
+      },
+      {
+        "expose": true
+      },
+      {
+        "event": "a"
+      },
+      {
+        "replay": "3-1"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "ok": null
+      },
+      {
+        "ok": null
+      },
+      {
+        "ok": "id: 3-1\ndata:\n\n"
+      },
+      {
+        "ok": "{\"stream\":3,\"next\":2,\"floor\":0,\"kept\":[]}"
+      },
+      {
+        "ok": "id: 3-2\ndata: a\n\n"
+      },
+      {
+        "ok": [
+          "id: 3-2\ndata: a\n\n"
+        ]
+      }
+    ]
+  }
+}

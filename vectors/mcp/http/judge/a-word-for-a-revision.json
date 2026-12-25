@@ -1,0 +1,25 @@
+{
+  "component": "mcp",
+  "case": "http/judge/a-word-for-a-revision",
+  "input": {
+    "method": "POST",
+    "headers": [
+      [
+        "Accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "MCP-Protocol-Version",
+        "latest"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": "bad_version",
+      "status": 400,
+      "allow": null,
+      "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"the request names a revision of the protocol that is not spoken\"},\"id\":null}"
+    }
+  }
+}

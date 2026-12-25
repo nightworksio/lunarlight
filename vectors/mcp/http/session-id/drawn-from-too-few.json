@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "http/session-id/drawn-from-too-few",
+  "input": {
+    "draw": "01010101010101010101010101010101010101010101010101010101010101"
+  },
+  "expect": {
+    "error": "unrandom"
+  }
+}

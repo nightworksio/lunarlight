@@ -1,0 +1,122 @@
+{
+  "component": "mcp",
+  "case": "session/lifecycle/a-server-whose-lists-change-says-so",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "limits": {
+        "page": 2,
+        "pending": 2,
+        "batch": 3,
+        "uri": 16
+      },
+      "changing": true,
+      "instructions": "Be kind."
+    },
+    "steps": [
+      {
+        "list_changed": "tools"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"c\",\"version\":\"1\"}}}"
+      },
+      {
+        "list_changed": "tools"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"resources/list\"}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"resources/templates/list\"}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"prompts/list\"}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"
+      },
+      {
+        "list_changed": "tools"
+      },
+      {
+        "list_changed": "resources"
+      },
+      {
+        "list_changed": "prompts"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "reply": null
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{\"prompts\":{\"listChanged\":true},\"resources\":{\"listChanged\":true},\"tools\":{\"listChanged\":true}},\"serverInfo\":{\"name\":\"acme\",\"version\":\"1.0.0\"},\"instructions\":\"Be kind.\"},\"id\":0}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "reply": null
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"tools\":[]},\"id\":1}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"resources\":[]},\"id\":2}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"resourceTemplates\":[]},\"id\":3}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"prompts\":[]},\"id\":4}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [],
+        "phase": "ready",
+        "pending": 0
+      },
+      {
+        "reply": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}"
+      },
+      {
+        "reply": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/resources/list_changed\"}"
+      },
+      {
+        "reply": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/prompts/list_changed\"}"
+      }
+    ]
+  }
+}
