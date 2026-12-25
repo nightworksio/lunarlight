@@ -227,8 +227,9 @@ See the [crate README](../../crates/lunarlight-named/README.md),
 
 What Unicode says of a character, at one version of Unicode for every
 component that asks: whether it is a letter, a small letter, a number,
-white space or a combining mark, where a grapheme cluster ends, the
-properties IDNA's rules read, and UTS #46's mapping.
+white space, a combining mark or of a word, a capital's small letter,
+where a grapheme cluster ends, the properties IDNA's rules read, and
+UTS #46's mapping.
 
 <!-- from: crates/lunarlight-unicode/src/lib.rs -->
 
