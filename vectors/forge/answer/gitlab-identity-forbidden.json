@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-identity-forbidden",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "identity": {}
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{\"error\": \"insufficient_scope\"}"
+  },
+  "expect": {
+    "error": "forbidden",
+    "said": "insufficient_scope"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-identity-named-as-gitlab-names-one",
+  "input": {
+    "forge": "github",
+    "call": {
+      "identity": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 583231, \"username\": \"octocat\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

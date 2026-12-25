@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "flow/github-identity-addresses-not-listed-to-the-token",
+  "input": {
+    "forge": "github",
+    "call": {
+      "identity": {}
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"login\": \"octocat\", \"id\": 583231, \"type\": \"User\", \"name\": \"The Octocat\", \"email\": \"public@example.com\"}"
+      },
+      {
+        "headers": [],
+        "status": 404,
+        "body": "{\"message\": \"Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered",
+    "said": "Not Found"
+  }
+}

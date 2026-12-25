@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-identity-named-as-github-names-one",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "identity": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 7, \"login\": \"ana\", \"name\": \"Ana Vidal\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

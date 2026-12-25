@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-identity-too-long",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "identity": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": null
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

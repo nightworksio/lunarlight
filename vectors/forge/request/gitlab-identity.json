@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-identity",
+  "input": {
+    "forge": "gitlab",
+    "token": {
+      "access": "t0ken"
+    },
+    "call": {
+      "identity": {}
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/user",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Authorization: Bearer t0ken"
+      ],
+      "body": null
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-identity-name-not-a-text",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "identity": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 42, \"login\": \"ana\", \"full_name\": 7}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

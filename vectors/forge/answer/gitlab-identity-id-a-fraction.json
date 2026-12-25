@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-identity-id-a-fraction",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "identity": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 7.5, \"username\": \"ana\", \"name\": \"Ana Vidal\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

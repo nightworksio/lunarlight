@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "flow/github-identity-address-with-the-last-c1-control",
+  "input": {
+    "forge": "github",
+    "call": {
+      "identity": {}
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"login\": \"octocat\", \"id\": 583231, \"type\": \"User\", \"name\": \"The Octocat\", \"email\": \"public@example.com\"}"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "[{\"email\": \"octo\\u009fcat@example.com\", \"primary\": true, \"verified\": true}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

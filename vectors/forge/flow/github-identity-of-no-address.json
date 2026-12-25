@@ -1,0 +1,44 @@
+{
+  "component": "forge",
+  "case": "flow/github-identity-of-no-address",
+  "input": {
+    "forge": "github",
+    "call": {
+      "identity": {}
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"login\": \"octocat\", \"id\": 583231, \"type\": \"User\", \"name\": \"The Octocat\", \"email\": \"public@example.com\"}"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "id": 583231,
+        "login": "octocat",
+        "name": "The Octocat",
+        "email": null
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/user",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/user/emails?per_page=100",
+          "body": null
+        }
+      ]
+    }
+  }
+}

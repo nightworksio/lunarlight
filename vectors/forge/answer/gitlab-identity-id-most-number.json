@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-identity-id-most-number",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "identity": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 9007199254740991, \"username\": \"ana\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": 9007199254740991,
+      "login": "ana",
+      "name": null,
+      "email": null
+    }
+  }
+}

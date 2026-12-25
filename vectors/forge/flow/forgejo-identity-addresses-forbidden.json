@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-identity-addresses-forbidden",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "identity": {}
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"id\": 42, \"login\": \"ana\", \"login_name\": \"\", \"full_name\": \"Ana Vidal\", \"email\": \"ana@example.com\", \"active\": true}"
+      },
+      {
+        "headers": [],
+        "status": 403,
+        "body": "{\"message\": \"token has no rights\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "forbidden",
+    "said": "token has no rights"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "flow/github-identity-two-primary-addresses-one-of-them-verified",
+  "input": {
+    "forge": "github",
+    "call": {
+      "identity": {}
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"login\": \"octocat\", \"id\": 583231, \"type\": \"User\", \"name\": \"The Octocat\", \"email\": \"public@example.com\"}"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "[{\"email\": \"octocat@example.com\", \"primary\": true, \"verified\": true}, {\"email\": \"other@example.com\", \"primary\": true, \"verified\": false}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

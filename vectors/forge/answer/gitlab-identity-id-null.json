@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-identity-id-null",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "identity": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": null, \"username\": \"ana\", \"name\": \"Ana Vidal\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-identity-address-with-a-line-break",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "identity": {}
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"id\": 42, \"login\": \"ana\", \"login_name\": \"\", \"full_name\": \"Ana Vidal\", \"email\": \"ana@example.com\", \"active\": true}"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "[{\"email\": \"ana@example.com\\nBcc: eve@example.com\", \"verified\": true, \"primary\": true, \"user_id\": 42, \"username\": \"ana\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

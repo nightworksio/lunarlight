@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "answer/github-identity-unauthorized",
+  "input": {
+    "forge": "github",
+    "call": {
+      "identity": {}
+    },
+    "status": 401,
+    "headers": [],
+    "body": "{\"message\": \"Bad credentials\"}"
+  },
+  "expect": {
+    "error": "unauthorized",
+    "said": "Bad credentials"
+  }
+}

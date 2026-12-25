@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-identity-not-confirmed",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "identity": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 7, \"username\": \"ana\", \"name\": \"Ana Vidal\", \"state\": \"active\", \"email\": \"ana@example.com\", \"confirmed_at\": null}"
+  },
+  "expect": {
+    "ok": {
+      "id": 7,
+      "login": "ana",
+      "name": "Ana Vidal",
+      "email": null
+    }
+  }
+}

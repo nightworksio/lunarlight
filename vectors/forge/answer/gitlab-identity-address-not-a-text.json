@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-identity-address-not-a-text",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "identity": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 7, \"username\": \"ana\", \"name\": \"Ana Vidal\", \"state\": \"active\", \"email\": 7, \"confirmed_at\": null}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
