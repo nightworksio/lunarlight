@@ -70,6 +70,8 @@ fn a_channel_and_a_room_are_written_as_their_vendor_writes_them() {
     let refused = [
         Target::slack(secret("t"), ""),
         Target::slack(secret("t"), "C 1"),
+        Target::slack(secret("t"), "."),
+        Target::slack(secret("t"), ".."),
         Target::slack(secret("t"), &"C".repeat(MOST_PLACE_BYTES + 1)),
         Target::discord(secret("t"), ""),
         Target::discord(secret("t"), "12a"),
@@ -372,7 +374,11 @@ fn a_teams_bot_names_its_service_and_its_conversation() {
     .unwrap();
     assert_eq!(target.vendor(), Vendor::Teams);
     assert!(!target.is_webhook());
-    for conversation in ["", "a b", "é", &"c".repeat(MOST_PLACE_BYTES + 1)] {
+    // A conversation is a segment of each request's path, where a dot or
+    // two alone is a step and three are a name.
+    assert!(Target::teams_bot("https://smba.example", secret("t"), "...").is_ok());
+    assert!(Target::teams_bot("https://smba.example", secret("t"), ".a").is_ok());
+    for conversation in ["", "a b", "é", ".", "..", &"c".repeat(MOST_PLACE_BYTES + 1)] {
         assert_eq!(
             Target::teams_bot("https://smba.example", secret("t"), conversation)
                 .unwrap_err()

@@ -18,6 +18,7 @@ use lunarlight_json::{Document, Limits, Node, Options, Step, Unit, Value, parse_
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_slack::Refusal;
 
+use crate::act::steps;
 use crate::error::{Error, Kind};
 use crate::post::web;
 use crate::target::{Target, Way, snowflake};
@@ -86,7 +87,8 @@ impl Posted {
     /// # Errors
     ///
     /// [`Kind::BadId`] where `id` is not written as `vendor` writes a
-    /// message's id.
+    /// message's id, or is `.` or `..`, which a URL's path reads as a step
+    /// and not as a name.
     pub fn kept(vendor: Vendor, id: &str) -> Result<Self, Error> {
         if !shaped(vendor, id) {
             return Err(Error::of(Kind::BadId, vendor));
@@ -354,10 +356,13 @@ pub(crate) fn names_thread(url: &str) -> bool {
 /// quote or backslash, which JSON writes as they are; a Mastodon id, of
 /// ASCII letters, digits, `-` and `_`, which covers Mastodon's numbers and
 /// the ids of the servers that speak its API; an ntfy id, of ASCII letters
-/// and digits; a Gotify id, a number in decimal. Teams gives no id.
+/// and digits; a Gotify id, a number in decimal; a Teams bot's activity
+/// id, printable ASCII with no quote or backslash. None is `.` or `..`: an
+/// id is written as a segment of a path, where either is a step.
 pub(crate) fn shaped(vendor: Vendor, id: &str) -> bool {
     let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
-    id.len() <= MOST_ID_BYTES
+    !steps(id)
+        && id.len() <= MOST_ID_BYTES
         && match vendor {
             Vendor::Slack => id
                 .split_once('.')
