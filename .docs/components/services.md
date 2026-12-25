@@ -15,7 +15,7 @@ natively, in a Worker and in a test, and a test needs no network.
 | [`chat`](#chat) | one post to Slack, Discord, Teams, Matrix, Mastodon, ntfy or Gotify | yes | | |
 | [`slack`](#chat) | Slack's address and error codes | yes | | |
 | [`gateway`](#gateway) | Discord's Gateway and Slack's Socket Mode as state machines | yes | | yes |
-| [`mcp`](#mcp) | a Model Context Protocol server as a state machine | yes | | |
+| [`mcp`](#mcp) | a Model Context Protocol server as a state machine | yes | | yes |
 | [`forge`](#forge) | GitHub, GitLab and Forgejo REST calls and webhook events | yes | | yes |
 | [`registry`](#registry) | versions of a package on npm, crates.io, Packagist, a Python index and Docker Hub | yes | | |
 | [`oci`](#oci) | pulling and pushing images in a container registry | yes | | |
@@ -293,7 +293,29 @@ let reply = session.answer(&server, asked.ticket(), &given)?;
 streamable HTTP transport, draws a session's id and keeps what a stream
 needs to be resumed. The reading, the writing and the route are yours.
 
-See the [crate README](../../crates/lunarlight-mcp/README.md) and
+In TypeScript a step is told by its `kind`, and an outcome is an object
+that names what it is of.
+
+<!-- from: packages/ts/mcp/test/session.test.ts -->
+
+```ts
+const call =
+    '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":' +
+    '{"name":"forecast","arguments":{"city":"Utrecht"}}}';
+const [step] = session.receive(server, call);
+const asked = step instanceof Asked ? step : undefined;
+expect(asked?.ask()).toEqual({
+    kind: 'tool',
+    name: 'forecast',
+    arguments: '{"city":"Utrecht"}',
+});
+
+const given = { tool: new ToolResult([Content.text('Rain.')]) };
+const reply = session.answer(server, asked?.ticket ?? 0, given);
+```
+
+See the [crate README](../../crates/lunarlight-mcp/README.md), the
+[package README](../../packages/ts/mcp/README.md) and
 [the spec](../spec/l2.md).
 
 ## `forge`
