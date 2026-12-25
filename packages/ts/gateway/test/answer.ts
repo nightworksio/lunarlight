@@ -46,6 +46,7 @@ const SETTINGS = [
     'shard',
     'gateway',
     'resume_from',
+    'caller_waits',
     'api',
     'agent',
 ];
@@ -57,6 +58,7 @@ const STEPS = [
     'stop',
     'suspend',
     'resumable',
+    'standing',
     'frame',
     'closed',
     'send',
@@ -164,6 +166,9 @@ function discordSession(
     if (settings['gateway'] !== undefined) {
         chosen = chosen.gateway(text(settings['gateway']));
     }
+    if (settings['caller_waits'] === true) {
+        chosen = chosen.callerWaits();
+    }
     let identify = new discord.Identify(number(settings['intents'] ?? 0)).properties(
         optional(settings['os']) ?? 'test',
         optional(settings['browser']) ?? 'test',
@@ -205,6 +210,11 @@ function discordSession(
                                   sequence: resumable.sequence(),
                                   url: resumable.url() ?? null,
                               },
+                };
+            }
+            if (step['standing'] === true) {
+                return {
+                    standing: { beat_ms: session.beatEvery() ?? null, taken_up: session.takenUp() },
                 };
             }
             if (step['start'] === true) {
