@@ -75,7 +75,7 @@ is behind a method.
 | `locale` | `Tag`, `Range`, `Languages`, `AcceptLanguage`, `TagError` (`$fault`, `$subtag`), the enums `Fault`, `Direction` and `Spelling`, whose cases read and write | |
 | `statement` | `Options` (`$year`, `$limits`), `Reader`, `Statement`, `Unreadable` (`$kind`), the enum `Format`, whose static `named()` and `detect()` name a format | |
 | `trace` | | `TraceState`, `SpanContext` (`$traceId`, `$spanId`, `$sampled`, `$remote`), `Limits` (`$records`, `$batch`, `$attributes`, `$value`, `$waitMs`, `$series`), `Scope` (`$name`, `$version`), `Endpoint` (`$encoding`, `$host`), `Export` (`$signal`, `$records`, `$host`, `$method`, `$most`), `Answer`, `Tracer`, `Span`, `Meter` (`$temporality`), `Counter` (`$name`), `Histogram` (`$name`), `Logger`, `TraceparentError` (`$kind`), `TraceStateError` (`$kind`), `ExportError` (`$kind`, `$records`, `$mayPass`, `$status`) |
-| `messageformat` | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `Samples` (`$integers`, `$moreIntegers`, `$decimals`, `$moreDecimals`), `Sample` (`$first`, `$last`), `PluralForms`, `FunctionError`, `Unreadable` (`$errors`), `Unevaluable` (`$kind`), the interface `MessageFunction` | |
+| `messageformat` | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `Samples` (`$integers`, `$moreIntegers`, `$decimals`, `$moreDecimals`), `Sample` (`$first`, `$last`), `PluralForms`, `FunctionError`, `Unreadable` (`$errors`), `Unevaluable` (`$kind`), `Pseudo`, `PseudoRefused` (`$kind`), the interface `MessageFunction` | |
 | `crawl` | `Robots` (`$availability`, `$sitemaps`, `$cut`, `$skipped`), `Agent` (`$named`, `$crawlDelay`), `Verdict` (`$allowed`, `$by`, `$rule`), `Rule` (`$allows`, `$pattern`, `$line`), `Limits`, `Sitemap` (`$isIndex`, `$entries`, `$skipped`), `Entry` (`$loc`, `$lastmod`, `$changefreq`, `$priority`, `$images`), `SitemapError` (`$reason`, `$at`, `$sitemapLine`, `$limit`), `WriteError` (`$reason`, `$entry`, `$limit`), each of which implements `Problem\Explain` where the build carries `problem`, the enums `Availability`, `Grouping`, `By`, `Reason` and `WriteReason` | |
 | `jsonld` | `Page` (`$blocks`, `$stop`), `Block` (`$start`, `$end`), `Skipped` (`$block`, `$reason`, `$at`, `$textLine`, `$limit`), `Stop` (`$at`, `$pageLine`), which implements `Problem\Explain` where the build carries `problem`, `Node` (`$block`, `$depth`, `$start`, `$end`), `Limits`, `Options`, `Duration` (`$seconds`, `$nanoseconds`), `Script`, `DurationError` (`$reason`), which implements `Problem\Explain` too, the enum `DurationReason`; a text that is not JSON is refused with `json`'s `JsonError` | |
 
@@ -125,12 +125,15 @@ statement that does not add up is no exception: `Statement::check()`
 answers `['unbalanced' => ['difference' => …]]` beside its other verdicts,
 as the crate and the TypeScript package do.
 
-Only the extension makes either of a message's refusals:
+Only the extension makes a message's refusals:
 
 - a message that cannot be read is an `Unreadable`, an
   `InvalidArgumentException` with every error as `errors`;
 - an expression of gettext that has no value for a count is an
-  `Unevaluable`, a `RuntimeException` of its `kind`.
+  `Unevaluable`, a `RuntimeException` of its `kind`;
+- options of a `Pseudo` past their bounds, and a message it would write
+  too long, are a `PseudoRefused`, an `InvalidArgumentException` of its
+  `kind`.
 
 `PluralRules::samples()` answers each category's `Samples`, each number or
 range of them a `Sample` as CLDR writes it.
