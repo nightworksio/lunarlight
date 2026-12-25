@@ -1,10 +1,10 @@
 //! Where a post is said, and how: a vendor, the way it is reached, and the
 //! credential that reaches it.
 
-use lunarlight_http::{Base, Credential, Plain};
+use lunarlight_http::{Base, Credential, Plain, is_segment_value};
 use lunarlight_secret::Secret;
 
-use crate::act::{segment, steps};
+use crate::act::segment;
 use crate::error::{Error, Kind};
 use crate::limits::Limits;
 use crate::marked::Marked;
@@ -362,9 +362,10 @@ impl Target {
         place: &str,
         named: fn(&str) -> bool,
     ) -> Result<Self, Error> {
-        // A place is written as a segment of a path, where `.` and `..`
-        // are steps.
-        if place.is_empty() || place.len() > MOST_PLACE_BYTES || steps(place) || !named(place) {
+        // A place is written as a segment of a path, which nothing, `.`
+        // and `..` are not: whoever reads a URL takes a dot as a step
+        // through its path, however it is written.
+        if !is_segment_value(place) || place.len() > MOST_PLACE_BYTES || !named(place) {
             return Err(Error::of(Kind::BadPlace, vendor));
         }
         let token = token.map(|token| carried(token, vendor)).transpose()?;
