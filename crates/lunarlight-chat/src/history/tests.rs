@@ -258,8 +258,8 @@ fn each_page_of_history_is_asked_for_after_the_one_before() {
             matrix(),
             account(Vendor::Matrix, "@bot:m.example"),
             [
-                "https://m.example/_matrix/client/v3/rooms/%21room%3Am.example/messages?dir=b&limit=100",
-                "https://m.example/_matrix/client/v3/rooms/%21room%3Am.example/messages?dir=b&limit=100&from=dXNlcjpVMDYxTkZUVDI%3D",
+                "https://m.example/_matrix/client/v3/rooms/%21room%3Am.example/messages?dir=b&limit=15",
+                "https://m.example/_matrix/client/v3/rooms/%21room%3Am.example/messages?dir=b&limit=15&from=dXNlcjpVMDYxTkZUVDI%3D",
             ],
         ),
         (
@@ -810,4 +810,20 @@ fn a_slack_message_of_a_subtype_slack_writes_is_a_system_one() {
         assert_eq!(found.system(), system, "{subtype:?}");
         assert_eq!((found.crossposted(), found.thread()), (None, None));
     }
+}
+
+#[test]
+fn a_matrix_page_asks_for_as_many_events_as_are_read_at_their_longest() {
+    // An event, its newest edit, and the latest of its thread with that
+    // one's newest edit, each as long as an event may be.
+    let longest: usize = 4 * 65_536;
+    assert_eq!(PAGE_EVENTS * longest + longest, MOST_PAGE_BYTES);
+    let asked = matrix()
+        .history(&account(Vendor::Matrix, "@bot:m.example"), None)
+        .unwrap();
+    assert_eq!(
+        asked.url.expose().rsplit_once('?').map(|(_, query)| query),
+        Some("dir=b&limit=15")
+    );
+    assert_eq!(asked.most, Some(MOST_PAGE_BYTES));
 }

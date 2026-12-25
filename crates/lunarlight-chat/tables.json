@@ -89,6 +89,7 @@
     "integer",
     "boolean"
   ],
+  "PAGE_EVENTS": 15,
   "PAGE_MESSAGES": 100,
   "PAGE_PINS": 50,
   "PAGE_STATUSES": 40,
