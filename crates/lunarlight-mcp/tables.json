@@ -1,0 +1,80 @@
+{
+  "CODES": {
+    "BUSY": -32000,
+    "RESOURCE_NOT_FOUND": -32002
+  },
+  "HEADERS": {
+    "EVENT_STREAM": "text/event-stream",
+    "SESSION": "Mcp-Session-Id",
+    "VERSION": "MCP-Protocol-Version"
+  },
+  "LIMITS": {
+    "batch": 64,
+    "bytes": 4194304,
+    "depth": 128,
+    "entries": 1024,
+    "events": 256,
+    "held": 1048576,
+    "name": 128,
+    "page": 100,
+    "pending": 64,
+    "uri": 2048
+  },
+  "METHODS": {
+    "CANCELLED": "notifications/cancelled",
+    "INITIALIZE": "initialize",
+    "INITIALIZED": "notifications/initialized",
+    "PING": "ping",
+    "PROGRESS": "notifications/progress",
+    "PROMPTS_CHANGED": "notifications/prompts/list_changed",
+    "PROMPTS_GET": "prompts/get",
+    "PROMPTS_LIST": "prompts/list",
+    "RESOURCES_CHANGED": "notifications/resources/list_changed",
+    "RESOURCES_LIST": "resources/list",
+    "RESOURCES_READ": "resources/read",
+    "TEMPLATES_LIST": "resources/templates/list",
+    "TOOLS_CALL": "tools/call",
+    "TOOLS_CHANGED": "notifications/tools/list_changed",
+    "TOOLS_LIST": "tools/list"
+  },
+  "MOST_SESSION_ID": 128,
+  "REASONS": {
+    "bad_event_id": 400,
+    "bad_name": null,
+    "bad_progress": null,
+    "bad_retry": null,
+    "bad_schema": null,
+    "bad_session": 400,
+    "bad_state": null,
+    "bad_structured": null,
+    "bad_version": 400,
+    "duplicate": null,
+    "embedded_newline": null,
+    "forgotten": 400,
+    "method": 405,
+    "mismatched": null,
+    "no_session": 400,
+    "not_acceptable": 406,
+    "not_utf8": null,
+    "off_schema": null,
+    "origin": 403,
+    "too_large": null,
+    "too_many": null,
+    "unasked": null,
+    "unknown_session": 404,
+    "unrandom": null,
+    "unsupported": null
+  },
+  "REVISIONS": {
+    "ALL": [
+      "2025-03-26",
+      "2025-06-18",
+      "2025-11-25"
+    ],
+    "ASSUMED": "2025-03-26",
+    "BATCHES": [
+      "2025-03-26"
+    ],
+    "LATEST": "2025-11-25"
+  }
+}
