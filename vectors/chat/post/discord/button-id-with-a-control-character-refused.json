@@ -1,0 +1,47 @@
+{
+  "component": "chat",
+  "case": "post/discord/button-id-with-a-control-character-refused",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "It is out.",
+      "buttons": [
+        {
+          "label": "Notes",
+          "url": "https://example.org/releases/2.0"
+        },
+        {
+          "label": "Subscribe",
+          "id": "subscribe",
+          "style": "primary"
+        },
+        {
+          "label": "Mute",
+          "id": "mute"
+        },
+        {
+          "label": "Yank",
+          "id": "ya\u0007nk",
+          "style": "danger"
+        },
+        {
+          "label": "One",
+          "id": "one"
+        },
+        {
+          "label": "Six",
+          "id": "six"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_button"
+  }
+}

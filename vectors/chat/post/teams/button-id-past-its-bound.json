@@ -1,0 +1,36 @@
+{
+  "component": "chat",
+  "case": "post/teams/button-id-past-its-bound",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "token": "bot-test-token",
+      "base": "https://smba.trafficmanager.net/teams",
+      "place": "19:abc@thread.tacv2"
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "It is out.",
+      "buttons": [
+        {
+          "label": "Notes",
+          "url": "https://example.org/releases/2.0"
+        },
+        {
+          "label": "Subscribe",
+          "id": "subscribe",
+          "style": "primary",
+          "value": "{\"project\":\"widget\"}"
+        },
+        {
+          "label": "Yank",
+          "id": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "style": "danger"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_button"
+  }
+}
