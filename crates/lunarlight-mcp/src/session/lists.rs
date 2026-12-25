@@ -6,6 +6,7 @@ use lunarlight_json::{New, Object};
 
 use crate::revision::Revision;
 use crate::server::{Argument, Offered, Prompt, Resource, Server};
+use crate::wire::{MOST_COUNTED, counted};
 
 /// Whether the server has tools to speak of: it has one, or says its lists
 /// change, so one may come.
@@ -87,12 +88,8 @@ fn page<'e, T>(
         None => 0,
         Some(node) => node
             .as_str()
-            .and_then(|cursor| {
-                cursor
-                    .parse::<usize>()
-                    .ok()
-                    .filter(|at| at.to_string() == cursor)
-            })
+            .and_then(|cursor| counted(cursor, MOST_COUNTED))
+            .and_then(|at| usize::try_from(at).ok())
             .filter(|at| (1..entries.len()).contains(at))
             .ok_or(Failure::INVALID_PARAMS)?,
     };

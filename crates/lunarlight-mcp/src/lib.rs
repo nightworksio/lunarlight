@@ -31,6 +31,7 @@
 
 mod content;
 mod error;
+pub mod http;
 mod limits;
 pub mod method;
 #[cfg(feature = "problem")]
