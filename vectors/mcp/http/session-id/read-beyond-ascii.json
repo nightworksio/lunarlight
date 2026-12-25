@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "http/session-id/read-beyond-ascii",
+  "input": {
+    "read": "é"
+  },
+  "expect": {
+    "error": "bad_session"
+  }
+}

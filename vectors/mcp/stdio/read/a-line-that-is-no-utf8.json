@@ -1,0 +1,22 @@
+{
+  "component": "mcp",
+  "case": "stdio/read/a-line-that-is-no-utf8",
+  "input": {
+    "bytes": 8,
+    "chunks": [
+      "ff0a61620a"
+    ],
+    "finish": false
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "not_utf8",
+        "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null}"
+      },
+      {
+        "line": "ab"
+      }
+    ]
+  }
+}

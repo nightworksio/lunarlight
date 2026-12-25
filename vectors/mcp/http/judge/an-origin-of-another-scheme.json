@@ -1,0 +1,28 @@
+{
+  "component": "mcp",
+  "case": "http/judge/an-origin-of-another-scheme",
+  "input": {
+    "origins": [
+      "https://app.example"
+    ],
+    "method": "POST",
+    "headers": [
+      [
+        "Accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "Origin",
+        "http://app.example"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": "origin",
+      "status": 403,
+      "allow": null,
+      "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"the request's Origin is not one the gate allows\"},\"id\":null}"
+    }
+  }
+}

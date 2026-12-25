@@ -1,0 +1,94 @@
+{
+  "component": "mcp",
+  "case": "session/lifecycle/a-server-with-nothing-has-no-capabilities",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "limits": {
+        "page": 2,
+        "pending": 2,
+        "batch": 3,
+        "uri": 16
+      }
+    },
+    "steps": [
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"c\",\"version\":\"1\"}}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"resources/list\"}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"resources/templates/list\"}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"prompts/list\"}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"a\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"serverInfo\":{\"name\":\"acme\",\"version\":\"1.0.0\"}},\"id\":0}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":1}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":2}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":3}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":4}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":5}"
+          }
+        ],
+        "phase": "greeted",
+        "pending": 0
+      }
+    ]
+  }
+}

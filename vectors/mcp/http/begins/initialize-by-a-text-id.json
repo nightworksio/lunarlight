@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "http/begins/initialize-by-a-text-id",
+  "input": {
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":\"a\",\"method\":\"initialize\"}"
+  },
+  "expect": {
+    "ok": true
+  }
+}

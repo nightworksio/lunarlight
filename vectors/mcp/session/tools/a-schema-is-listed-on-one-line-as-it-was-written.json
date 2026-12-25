@@ -1,0 +1,44 @@
+{
+  "component": "mcp",
+  "case": "session/tools/a-schema-is-listed-on-one-line-as-it-was-written",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "limits": {
+        "page": 2,
+        "pending": 2,
+        "batch": 3,
+        "uri": 16
+      },
+      "tools": [
+        {
+          "name": "t",
+          "input": "{\n  \"type\": \"object\",\n  \"properties\": { \"b a\": { \"const\": 1.50 }, \"a\": {\"enum\": [\"x y\"]} }\n}\n"
+        }
+      ]
+    },
+    "resumed": {
+      "revision": "2025-11-25",
+      "phase": "ready"
+    },
+    "steps": [
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"tools\":[{\"name\":\"t\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"b a\":{\"const\":1.50},\"a\":{\"enum\":[\"x y\"]}}}}]},\"id\":1}"
+          }
+        ],
+        "phase": "ready",
+        "pending": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "mcp",
+  "case": "refused/a-name-with-a-line-end",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1",
+      "prompts": [
+        {
+          "name": "a\nb"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

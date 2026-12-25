@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "http/session-id/read-longer-than-its-bound",
+  "input": {
+    "read": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expect": {
+    "error": "bad_session"
+  }
+}

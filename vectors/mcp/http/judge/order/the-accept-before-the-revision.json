@@ -1,0 +1,29 @@
+{
+  "component": "mcp",
+  "case": "http/judge/order/the-accept-before-the-revision",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "MCP-Protocol-Version",
+        "1"
+      ],
+      [
+        "Mcp-Session-Id",
+        "a b"
+      ],
+      [
+        "Last-Event-ID",
+        "x"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": "not_acceptable",
+      "status": 406,
+      "allow": null,
+      "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"the request does not accept what the endpoint answers with\"},\"id\":null}"
+    }
+  }
+}

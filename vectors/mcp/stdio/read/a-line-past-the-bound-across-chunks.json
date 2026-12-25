@@ -1,0 +1,32 @@
+{
+  "component": "mcp",
+  "case": "stdio/read/a-line-past-the-bound-across-chunks",
+  "input": {
+    "bytes": 4,
+    "chunks": [
+      "616263",
+      "64650a660a",
+      "6162630d0a",
+      "616263640d0a"
+    ],
+    "finish": false
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "too_large",
+        "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"Invalid Request\"},\"id\":null}"
+      },
+      {
+        "line": "f"
+      },
+      {
+        "line": "abc"
+      },
+      {
+        "error": "too_large",
+        "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"Invalid Request\"},\"id\":null}"
+      }
+    ]
+  }
+}

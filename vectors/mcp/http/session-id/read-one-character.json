@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "http/session-id/read-one-character",
+  "input": {
+    "read": "a"
+  },
+  "expect": {
+    "ok": "a"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "http/session-id/read-a-space",
+  "input": {
+    "read": "a b"
+  },
+  "expect": {
+    "error": "bad_session"
+  }
+}

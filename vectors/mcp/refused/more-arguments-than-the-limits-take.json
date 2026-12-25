@@ -1,0 +1,29 @@
+{
+  "component": "mcp",
+  "case": "refused/more-arguments-than-the-limits-take",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1",
+      "limits": {
+        "entries": 1
+      },
+      "prompts": [
+        {
+          "name": "a",
+          "arguments": [
+            {
+              "name": "x"
+            },
+            {
+              "name": "y"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

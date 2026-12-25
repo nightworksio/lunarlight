@@ -1,0 +1,248 @@
+{
+  "component": "mcp",
+  "case": "session/progress/written-by-the-clients-token-and-rises",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "title": "Acme",
+      "limits": {
+        "page": 2,
+        "pending": 2,
+        "batch": 3,
+        "uri": 16
+      },
+      "tools": [
+        {
+          "name": "add",
+          "input": "{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"}},\"required\":[\"a\"]}",
+          "output": "{\"type\":\"object\",\"required\":[\"sum\"]}",
+          "title": "Add",
+          "description": "Adds."
+        },
+        {
+          "name": "echo",
+          "input": "{\"type\":\"object\"}"
+        },
+        {
+          "name": "third",
+          "input": "{\"type\":\"object\"}"
+        }
+      ],
+      "resources": [
+        {
+          "uri": "file:///a",
+          "name": "a",
+          "title": "A",
+          "description": "First.",
+          "mime": "text/plain"
+        }
+      ],
+      "templates": [
+        {
+          "uri": "file:///{p}",
+          "name": "files"
+        }
+      ],
+      "prompts": [
+        {
+          "name": "review",
+          "title": "Review",
+          "description": "Reviews.",
+          "arguments": [
+            {
+              "name": "code",
+              "description": "Code.",
+              "required": true
+            },
+            {
+              "name": "style"
+            }
+          ]
+        }
+      ]
+    },
+    "resumed": {
+      "revision": "2025-11-25",
+      "phase": "ready"
+    },
+    "steps": [
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"_meta\":{\"progressToken\":\"t\"}}}"
+      },
+      {
+        "progress": {
+          "ticket": 1,
+          "progress": 0.5,
+          "total": 1,
+          "message": "half"
+        }
+      },
+      {
+        "progress": {
+          "ticket": 1,
+          "progress": 0.5
+        }
+      },
+      {
+        "progress": {
+          "ticket": 1,
+          "progress": 0.25
+        }
+      },
+      {
+        "progress": {
+          "ticket": 1,
+          "progress": 0.75
+        }
+      },
+      {
+        "progress": {
+          "ticket": 1,
+          "progress": 50,
+          "total": 100
+        }
+      },
+      {
+        "progress": {
+          "ticket": 2,
+          "progress": 1
+        }
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"_meta\":{\"progressToken\":-7}}}"
+      },
+      {
+        "progress": {
+          "ticket": 2,
+          "progress": -1
+        }
+      },
+      {
+        "answer": {
+          "ticket": 2,
+          "outcome": {
+            "tool": {
+              "content": [
+                {
+                  "text": "a"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "progress": {
+          "ticket": 2,
+          "progress": 2
+        }
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"_meta\":{}}}"
+      },
+      {
+        "progress": {
+          "ticket": 3,
+          "progress": 1
+        }
+      },
+      {
+        "progress": {
+          "ticket": 3,
+          "progress": 1
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "steps": [
+          {
+            "ask": {
+              "ticket": 1,
+              "progress": true,
+              "tool": {
+                "name": "echo",
+                "arguments": "{}"
+              }
+            }
+          }
+        ],
+        "phase": "ready",
+        "pending": 1
+      },
+      {
+        "reply": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{\"progressToken\":\"t\",\"progress\":0.5,\"total\":1,\"message\":\"half\"}}"
+      },
+      {
+        "error": "bad_progress",
+        "detail": null
+      },
+      {
+        "error": "bad_progress",
+        "detail": null
+      },
+      {
+        "reply": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{\"progressToken\":\"t\",\"progress\":0.75}}"
+      },
+      {
+        "reply": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{\"progressToken\":\"t\",\"progress\":50,\"total\":100}}"
+      },
+      {
+        "error": "unasked",
+        "detail": null
+      },
+      {
+        "steps": [
+          {
+            "ask": {
+              "ticket": 2,
+              "progress": true,
+              "tool": {
+                "name": "echo",
+                "arguments": "{}"
+              }
+            }
+          }
+        ],
+        "phase": "ready",
+        "pending": 2
+      },
+      {
+        "reply": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{\"progressToken\":-7,\"progress\":-1}}"
+      },
+      {
+        "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"a\"}]},\"id\":2}"
+      },
+      {
+        "error": "unasked",
+        "detail": null
+      },
+      {
+        "steps": [
+          {
+            "ask": {
+              "ticket": 3,
+              "progress": false,
+              "tool": {
+                "name": "echo",
+                "arguments": "{}"
+              }
+            }
+          }
+        ],
+        "phase": "ready",
+        "pending": 2
+      },
+      {
+        "reply": null
+      },
+      {
+        "error": "bad_progress",
+        "detail": null
+      }
+    ]
+  }
+}
