@@ -1,0 +1,64 @@
+{
+  "component": "chat",
+  "case": "post/teams/bot-not-signed-in",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "place": "19:abc@thread.tacv2"
+    },
+    "post": {
+      "title": "📦 widget v0.1.0",
+      "markdown": "## Added\n\n- the gate",
+      "link": "https://example.org/widget/releases/tag/v0.1.0"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "📦 widget v0.1.0",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://smba.trafficmanager.net/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "type": "message",
+            "attachments": [
+              {
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "contentUrl": null,
+                "content": {
+                  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                  "type": "AdaptiveCard",
+                  "version": "1.0",
+                  "body": [
+                    {
+                      "type": "TextBlock",
+                      "text": "📦 widget v0\\.1\\.0",
+                      "size": "Large",
+                      "weight": "Bolder",
+                      "wrap": true
+                    },
+                    {
+                      "type": "TextBlock",
+                      "text": "**Added**\n\n- the gate",
+                      "wrap": true
+                    },
+                    {
+                      "type": "TextBlock",
+                      "text": "[https://example.org/widget/releases/tag/v0.1.0](https://example.org/widget/releases/tag/v0.1.0)",
+                      "wrap": true
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}
