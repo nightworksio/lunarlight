@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "call/matrix/answer-written-to-no-event",
+  "input": {
+    "call": "answer_written",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "reply": {
+      "room": "!asked:matrix.example",
+      "event": "cmd1"
+    },
+    "parts": [
+      {
+        "text": "Done"
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}
