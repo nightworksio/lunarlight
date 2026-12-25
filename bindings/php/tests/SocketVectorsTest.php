@@ -214,11 +214,9 @@ final class SocketVectorsTest extends VectorsTestCase
     /** @return array<string, mixed> */
     private static function handshake(Input $input): array
     {
-        $url = $input->text('url');
-        $handshake = new Handshake($input->any('url_secret') === true ? new Secret($url) : $url);
+        $handshake = new Handshake(self::held($input, 'url', 'url_secret', 'url_bound'));
         foreach ($input->objects('headers') as $header) {
-            $value = $header->text('value');
-            $held = SecretText::of($header->any('secret') === true ? new Secret($value) : $value);
+            $held = self::held($header, 'value', 'secret', 'bound');
             $handshake = $handshake->header($header->text('name'), $held);
         }
         foreach ($input->texts('protocols') as $protocol) {
@@ -234,6 +232,21 @@ final class SocketVectorsTest extends VectorsTestCase
             'exposes_secret' => $handshake->exposesSecret(),
             'unsendable' => $handshake->unsendable(),
         ];
+    }
+
+    /**
+     * The text `$input` names `$value`, a secret where `$secret` says so, bound to the hosts
+     * `$bound` names where it names any or none.
+     */
+    private static function held(Input $input, string $value, string $secret, string $bound): SecretText
+    {
+        $text = $input->text($value);
+        if ($input->any($secret) !== true) {
+            return SecretText::of($text);
+        }
+        $made = new Secret($text);
+
+        return SecretText::of($input->has($bound) ? $made->onlyTo($input->texts($bound)) : $made);
     }
 
     private static function unchosen(Input $input): ?string

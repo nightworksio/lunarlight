@@ -314,6 +314,48 @@ final class SocketClassesTest extends TestCase
         ]);
     }
 
+    public function testADialSaysWhetherABoundSecretMayBeWrittenOverIt(): void
+    {
+        $password = (new Secret('hunter2', 'SMTP_PASSWORD'))->onlyTo(['smtp.example.org']);
+        $dial = Dial::plain('smtp.example.org', 587);
+
+        self::assertNull($dial->misdirected($password, true));
+        self::assertSame('plain', $dial->misdirected($password, false)?->kind());
+        self::assertSame('plain', $dial->cleartextAllowed()->misdirected($password, false)?->kind());
+        $elsewhere = Dial::tls('smtp.evil.example', 465)->misdirected($password, true);
+        self::assertSame(['unlisted', 'SMTP_PASSWORD', 'smtp.evil.example'], [
+            $elsewhere?->kind(),
+            $elsewhere?->secret,
+            $elsewhere?->host,
+        ]);
+        self::assertNull(Dial::tls('smtp.evil.example', 465)->misdirected(new Secret('free'), false));
+    }
+
+    public function testABoundSecretIsSentInAHandshakeToItsHostAlone(): void
+    {
+        $token = (new Secret('tok-4f9a', 'GATEWAY_TOKEN'))->onlyTo(['gateway.example']);
+        $here = (new Handshake('wss://gateway.example/?v=10'))->header('authorization', $token);
+        $there = (new Handshake('wss://gateway.evil.example/?v=10'))->header('authorization', $token);
+
+        self::assertNull($here->misdirected());
+        self::assertNull($here->unsendable());
+        $refused = $there->misdirected();
+        self::assertSame(['unlisted', 'GATEWAY_TOKEN', 'gateway.evil.example'], [
+            $refused?->kind(),
+            $refused?->secret,
+            $refused?->host,
+        ]);
+        self::assertSame((string) $refused, $there->unsendable());
+        self::assertStringNotContainsString('tok-4f9a', (string) $refused . print_r($refused, true));
+
+        $url = (new Secret('wss://other.example/?ticket=tk', 'GATEWAY_URL'))->onlyTo(['gateway.example']);
+        $whole = (new Handshake($url))->misdirected();
+        self::assertSame(['GATEWAY_URL', 'other.example'], [$whole?->secret, $whole?->host]);
+        $plain = (new Handshake('ws://gateway.example/'))->header('authorization', $token)->cleartextAllowed();
+        self::assertSame('plain', $plain->misdirected()?->kind());
+        self::assertSame((string) $plain->misdirected(), $plain->unsendable());
+    }
+
     public function testADialRefusalSaysWhyAndNothingOfTheHost(): void
     {
         $refused = null;

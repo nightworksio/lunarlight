@@ -15,6 +15,7 @@ namespace Lunarlight\Socket {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Secret\Misdirected;
     use Lunarlight\Secret\Secret;
     use Lunarlight\Secret\SecretText;
     use RuntimeException;
@@ -497,9 +498,19 @@ namespace Lunarlight\Socket {
         }
 
         /**
+         * The bound secret it would take where it may not go, in its URL or in a header's value,
+         * and the host, or `null` where each may go to the host its URL names. A `wss:` socket is
+         * judged as an `https:` request is and a `ws:` one as plain `http`, whatever the handshake
+         * allows.
+         */
+        public function misdirected(): ?Misdirected
+        {
+        }
+
+        /**
          * Why it cannot be sent, or `null` where it can: a sub-protocol or a header's name that is
-         * no token, a header's value that is no field-value, a header the protocol writes itself, or
-         * a secret over a socket that is not secured.
+         * no token, a header's value that is no field-value, a header the protocol writes itself, a
+         * secret bound to other hosts than its URL's, or a secret over a socket that is not secured.
          */
         public function unsendable(): ?string
         {
@@ -580,6 +591,16 @@ namespace Lunarlight\Socket {
 
         /** The same dial, which may write a secret over the connection before it is secured. */
         public function cleartextAllowed(): self
+        {
+        }
+
+        /**
+         * Why `secret` may not be written to this connection, or `null` where it may: a secret
+         * bound to hosts goes to the dial's host where it is one of them, and only once the
+         * connection is `secured`, unless its binding takes a plain one. A protocol asks before it
+         * writes a secret, and says whether TLS is on by then.
+         */
+        public function misdirected(Secret $secret, bool $secured): ?Misdirected
         {
         }
 

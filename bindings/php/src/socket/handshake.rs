@@ -16,14 +16,15 @@ use crate::http::{
     Headers, changed, header_value_of, held, secret_text, text_of, url_of, withheld_url,
 };
 use crate::number::{limit, whole};
-use crate::secret::SecretText;
+use crate::secret::{Misdirected, SecretText};
 use crate::thrown::made_by_factories;
 
 /// How a WebSocket is opened: where, with which headers and sub-protocols,
 /// and how long a message it reads. Each step answers a new handshake.
 ///
 /// A socket to a `ws:` URL is never secured, so it sends no secret in its
-/// handshake unless the handshake allows cleartext.
+/// handshake unless the handshake allows cleartext. A secret bound to hosts
+/// is sent to no other, whatever the handshake allows.
 #[php_class]
 #[php(name = "Lunarlight\\Socket\\Handshake")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -206,11 +207,23 @@ impl Handshake {
         Ok(self.held()?.exposes_secret())
     }
 
+    /// The bound secret it would take where it may not go, in its URL or in
+    /// a header's value, and the host, or `null` where each may go to the
+    /// host its URL names. A `wss:` socket is judged as an `https:` request
+    /// is and a `ws:` one as plain `http`, whatever the handshake allows.
+    ///
+    /// # Errors
+    ///
+    /// As `protocol()`.
+    pub fn misdirected(&self) -> Result<Option<Misdirected>, PhpException> {
+        Ok(self.held()?.misdirected().map(Misdirected::of))
+    }
+
     /// Why it cannot be sent, or `null` where it can: a sub-protocol or a
     /// header's name that is no token, a header's value that is no
-    /// field-value, a header the protocol writes itself, or a secret over a
-    /// socket that is not secured. Every socket asks before it opens
-    /// anything.
+    /// field-value, a header the protocol writes itself, a secret bound to
+    /// other hosts than its URL's, or a secret over a socket that is not
+    /// secured. Every socket asks before it opens anything.
     ///
     /// # Errors
     ///

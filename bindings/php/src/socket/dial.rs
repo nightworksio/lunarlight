@@ -9,6 +9,7 @@ use crate::failure;
 use crate::http::held;
 use crate::http::refusal::Refusal;
 use crate::ip::Address;
+use crate::secret::{Misdirected, Secret};
 use crate::thrown::made_by_factories;
 
 /// Where a connection goes, and how it is secured as it opens: with TLS
@@ -112,6 +113,25 @@ impl Dial {
     #[php(getter)]
     pub fn get_allows_cleartext(&self) -> Result<bool, PhpException> {
         Ok(self.at()?.allows_cleartext())
+    }
+
+    /// Why `secret` may not be written to this connection, or `null` where
+    /// it may: a secret bound to hosts goes to the dial's host where it is
+    /// one of them, and only once the connection is `secured`, unless its
+    /// binding takes a plain one. A protocol asks before it writes a
+    /// secret, and says whether TLS is on by then; whether the dial allows
+    /// cleartext changes nothing here.
+    ///
+    /// # Errors
+    ///
+    /// As `cleartextAllowed()`.
+    pub fn misdirected(
+        &self,
+        secret: &Secret,
+        secured: bool,
+    ) -> Result<Option<Misdirected>, PhpException> {
+        let refused = self.at()?.misdirected(&secret.0, secured);
+        Ok(refused.map(Misdirected::of))
     }
 
     /// Where it goes, as an error names it: the host and the port, an IPv6
