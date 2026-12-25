@@ -49,7 +49,7 @@ impl Explain for Error {
             Kind::BadProfile => (
                 "The post's profile does not write the chat's markup safely.",
                 UNASKED,
-                "Start the profile from the vendor's own and change only how it looks: its marks to one or two of *, _ or ~, its bullet, tasks and rule to spaces, -, *, +, _ and symbols such as dashes, bullets, arrows, box drawing, shapes, dingbats and emoji, and its fences only where the vendor's fences code.",
+                "Start the profile from the vendor's own and change only how it looks: its marks to one or two of *, _ or ~, its bullet, tasks and rule to spaces, -, *, +, _, =, ., ,, ;, ?, ^, % and signs such as dashes, bullets, arrows, mathematical operators, box drawing, shapes, dingbats and emoji, and its fences only where the vendor's fences code.",
             ),
             Kind::Markdown => (
                 "The post's Markdown cannot be read.",
