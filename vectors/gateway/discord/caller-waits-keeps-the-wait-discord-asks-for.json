@@ -1,0 +1,209 @@
+{
+  "component": "gateway",
+  "case": "discord/caller-waits-keeps-the-wait-discord-asks-for",
+  "input": {
+    "settings": {
+      "caller_waits": true
+    },
+    "draws": [
+      32768,
+      65535
+    ],
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": "{\"op\": 10, \"d\": {\"heartbeat_interval\": 41250}}"
+      },
+      {
+        "at_ms": 20,
+        "frame": "{\"op\": 0, \"s\": 1, \"t\": \"READY\", \"d\": {\"v\": 10, \"session_id\": \"s-1\", \"resume_gateway_url\": \"wss://gateway-us-east1-b.discord.gg\", \"user\": {\"id\": \"1\", \"username\": \"bot\"}}}"
+      },
+      {
+        "at_ms": 30,
+        "frame": "{\"op\": 9, \"d\": false}"
+      },
+      {
+        "at_ms": 5028,
+        "tick": true
+      },
+      {
+        "at_ms": 5029,
+        "tick": true
+      },
+      {
+        "at_ms": 5040,
+        "closed": null
+      },
+      {
+        "at_ms": 5040,
+        "tick": true
+      },
+      {
+        "at_ms": 5050,
+        "frame": "{\"op\": 10, \"d\": {\"heartbeat_interval\": 41250}}"
+      },
+      {
+        "at_ms": 5060,
+        "frame": "{\"op\": 0, \"s\": 1, \"t\": \"READY\", \"d\": {\"v\": 10, \"session_id\": \"s-1\", \"resume_gateway_url\": \"wss://gateway-us-east1-b.discord.gg\", \"user\": {\"id\": \"1\", \"username\": \"bot\"}}}"
+      },
+      {
+        "at_ms": 5070,
+        "frame": "{\"op\": 9, \"d\": true}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": 20000,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 20635,
+        "out": [
+          {
+            "send": {
+              "d": {
+                "intents": 0,
+                "properties": {
+                  "browser": "test",
+                  "device": "test",
+                  "os": "test"
+                },
+                "token": "discord-bot-token"
+              },
+              "op": 2
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 20635,
+        "out": [
+          {
+            "dispatch": {
+              "data": {
+                "resume_gateway_url": "wss://gateway-us-east1-b.discord.gg",
+                "session_id": "s-1",
+                "user": {
+                  "id": "1",
+                  "username": "bot"
+                },
+                "v": 10
+              },
+              "name": "READY",
+              "sequence": 1
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 5029,
+        "out": [
+          {
+            "close": 1000
+          },
+          {
+            "lost": {
+              "cause": "invalid",
+              "wait_ms": 4999
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 5029,
+        "out": []
+      },
+      {
+        "deadline_ms": 25029,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 5040,
+        "out": [
+          {
+            "lost": {
+              "cause": "closed",
+              "code": null,
+              "wait_ms": 0
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 25040,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 46300,
+        "out": [
+          {
+            "send": {
+              "d": {
+                "intents": 0,
+                "properties": {
+                  "browser": "test",
+                  "device": "test",
+                  "os": "test"
+                },
+                "token": "discord-bot-token"
+              },
+              "op": 2
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 46300,
+        "out": [
+          {
+            "dispatch": {
+              "data": {
+                "resume_gateway_url": "wss://gateway-us-east1-b.discord.gg",
+                "session_id": "s-1",
+                "user": {
+                  "id": "1",
+                  "username": "bot"
+                },
+                "v": 10
+              },
+              "name": "READY",
+              "sequence": 1
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 5070,
+        "out": [
+          {
+            "close": 4200
+          },
+          {
+            "lost": {
+              "cause": "invalid",
+              "wait_ms": 0
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

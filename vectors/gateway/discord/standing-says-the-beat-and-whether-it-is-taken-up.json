@@ -1,0 +1,234 @@
+{
+  "component": "gateway",
+  "case": "discord/standing-says-the-beat-and-whether-it-is-taken-up",
+  "input": {
+    "steps": [
+      {
+        "at_ms": 0,
+        "standing": true
+      },
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 5,
+        "standing": true
+      },
+      {
+        "at_ms": 10,
+        "frame": "{\"op\": 10, \"d\": {\"heartbeat_interval\": 41250}}"
+      },
+      {
+        "at_ms": 15,
+        "standing": true
+      },
+      {
+        "at_ms": 20,
+        "frame": "{\"op\": 0, \"s\": 1, \"t\": \"READY\", \"d\": {\"v\": 10, \"session_id\": \"s-1\", \"resume_gateway_url\": \"wss://gateway-us-east1-b.discord.gg\", \"user\": {\"id\": \"1\", \"username\": \"bot\"}}}"
+      },
+      {
+        "at_ms": 25,
+        "standing": true
+      },
+      {
+        "at_ms": 30,
+        "closed": 1006
+      },
+      {
+        "at_ms": 35,
+        "standing": true
+      },
+      {
+        "at_ms": 1030,
+        "tick": true
+      },
+      {
+        "at_ms": 1040,
+        "frame": "{\"op\": 10, \"d\": {\"heartbeat_interval\": 30000}}"
+      },
+      {
+        "at_ms": 1045,
+        "standing": true
+      },
+      {
+        "at_ms": 1050,
+        "frame": "{\"op\": 0, \"s\": 2, \"t\": \"RESUMED\", \"d\": {}}"
+      },
+      {
+        "at_ms": 1055,
+        "standing": true
+      },
+      {
+        "at_ms": 1060,
+        "stop": true
+      },
+      {
+        "at_ms": 1065,
+        "standing": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "standing": {
+          "beat_ms": null,
+          "taken_up": false
+        },
+        "deadline_ms": null
+      },
+      {
+        "deadline_ms": 20000,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "standing": {
+          "beat_ms": null,
+          "taken_up": false
+        },
+        "deadline_ms": 20000
+      },
+      {
+        "deadline_ms": 41260,
+        "out": [
+          {
+            "send": {
+              "d": {
+                "intents": 0,
+                "properties": {
+                  "browser": "test",
+                  "device": "test",
+                  "os": "test"
+                },
+                "token": "discord-bot-token"
+              },
+              "op": 2
+            }
+          }
+        ]
+      },
+      {
+        "standing": {
+          "beat_ms": 41250,
+          "taken_up": false
+        },
+        "deadline_ms": 41260
+      },
+      {
+        "deadline_ms": 41260,
+        "out": [
+          {
+            "dispatch": {
+              "data": {
+                "resume_gateway_url": "wss://gateway-us-east1-b.discord.gg",
+                "session_id": "s-1",
+                "user": {
+                  "id": "1",
+                  "username": "bot"
+                },
+                "v": 10
+              },
+              "name": "READY",
+              "sequence": 1
+            }
+          }
+        ]
+      },
+      {
+        "standing": {
+          "beat_ms": 41250,
+          "taken_up": true
+        },
+        "deadline_ms": 41260
+      },
+      {
+        "deadline_ms": 1030,
+        "out": [
+          {
+            "lost": {
+              "cause": "closed",
+              "code": 1006,
+              "wait_ms": 1000
+            }
+          }
+        ]
+      },
+      {
+        "standing": {
+          "beat_ms": null,
+          "taken_up": false
+        },
+        "deadline_ms": 1030
+      },
+      {
+        "deadline_ms": 21030,
+        "out": [
+          {
+            "connect": "wss://gateway-us-east1-b.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 31040,
+        "out": [
+          {
+            "send": {
+              "d": {
+                "seq": 1,
+                "session_id": "s-1",
+                "token": "discord-bot-token"
+              },
+              "op": 6
+            }
+          }
+        ]
+      },
+      {
+        "standing": {
+          "beat_ms": 30000,
+          "taken_up": false
+        },
+        "deadline_ms": 31040
+      },
+      {
+        "deadline_ms": 31040,
+        "out": [
+          {
+            "dispatch": {
+              "data": {},
+              "name": "RESUMED",
+              "sequence": 2
+            }
+          }
+        ]
+      },
+      {
+        "standing": {
+          "beat_ms": 30000,
+          "taken_up": true
+        },
+        "deadline_ms": 31040
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "close": 1000
+          }
+        ]
+      },
+      {
+        "standing": {
+          "beat_ms": null,
+          "taken_up": false
+        },
+        "deadline_ms": null
+      }
+    ]
+  }
+}

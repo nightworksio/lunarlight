@@ -1,0 +1,245 @@
+{
+  "component": "gateway",
+  "case": "discord/caller-waits-is-told-of-each-loss-with-no-wait",
+  "input": {
+    "settings": {
+      "caller_waits": true
+    },
+    "draws": [
+      32768
+    ],
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "closed": null
+      },
+      {
+        "at_ms": 10,
+        "tick": true
+      },
+      {
+        "at_ms": 20,
+        "closed": 1006
+      },
+      {
+        "at_ms": 500,
+        "tick": true
+      },
+      {
+        "at_ms": 510,
+        "frame": "{\"op\": 10, \"d\": {\"heartbeat_interval\": 41250}}"
+      },
+      {
+        "at_ms": 520,
+        "frame": "{\"op\": 0, \"s\": 1, \"t\": \"READY\", \"d\": {\"v\": 10, \"session_id\": \"s-1\", \"resume_gateway_url\": \"wss://gateway-us-east1-b.discord.gg\", \"user\": {\"id\": \"1\", \"username\": \"bot\"}}}"
+      },
+      {
+        "at_ms": 530,
+        "frame": "{\"op\": 7, \"d\": null}"
+      },
+      {
+        "at_ms": 530,
+        "tick": true
+      },
+      {
+        "at_ms": 20530,
+        "tick": true
+      },
+      {
+        "at_ms": 20540,
+        "tick": true
+      },
+      {
+        "at_ms": 20550,
+        "frame": "{\"op\": 10, \"d\": {\"heartbeat_interval\": 41250}}"
+      },
+      {
+        "at_ms": 61800,
+        "tick": true
+      },
+      {
+        "at_ms": 103050,
+        "tick": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": 20000,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 10,
+        "out": [
+          {
+            "lost": {
+              "cause": "closed",
+              "code": null,
+              "wait_ms": 0
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 20010,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 20,
+        "out": [
+          {
+            "lost": {
+              "cause": "closed",
+              "code": 1006,
+              "wait_ms": 0
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 20500,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 21135,
+        "out": [
+          {
+            "send": {
+              "d": {
+                "intents": 0,
+                "properties": {
+                  "browser": "test",
+                  "device": "test",
+                  "os": "test"
+                },
+                "token": "discord-bot-token"
+              },
+              "op": 2
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 21135,
+        "out": [
+          {
+            "dispatch": {
+              "data": {
+                "resume_gateway_url": "wss://gateway-us-east1-b.discord.gg",
+                "session_id": "s-1",
+                "user": {
+                  "id": "1",
+                  "username": "bot"
+                },
+                "v": 10
+              },
+              "name": "READY",
+              "sequence": 1
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 530,
+        "out": [
+          {
+            "close": 4200
+          },
+          {
+            "lost": {
+              "cause": "asked",
+              "wait_ms": 0
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 20530,
+        "out": [
+          {
+            "connect": "wss://gateway-us-east1-b.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 20530,
+        "out": [
+          {
+            "close": 4200
+          },
+          {
+            "lost": {
+              "cause": "ungreeted",
+              "wait_ms": 0
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 40540,
+        "out": [
+          {
+            "connect": "wss://gateway-us-east1-b.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 61800,
+        "out": [
+          {
+            "send": {
+              "d": {
+                "seq": 1,
+                "session_id": "s-1",
+                "token": "discord-bot-token"
+              },
+              "op": 6
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 103050,
+        "out": [
+          {
+            "send": {
+              "d": 1,
+              "op": 1
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 103050,
+        "out": [
+          {
+            "close": 4200
+          },
+          {
+            "lost": {
+              "cause": "unacknowledged",
+              "wait_ms": 0
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
