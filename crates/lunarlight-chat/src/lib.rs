@@ -122,6 +122,14 @@
 //!   ([`Target::answer_with`]). A Matrix room that no homeserver pushes
 //!   from is read through the bot's own sync ([`Target::sync`],
 //!   [`Inbox::read_sync`]).
+//! - A Matrix bot syncs every room it is joined to
+//!   ([`Target::sync_joined`], [`Inbox::read_joined`]), its user known by
+//!   id or by localpart ([`Inbox::matrix_local`], [`Inbox::owned_by`]).
+//!   It answers in parts already [`Written`]
+//!   ([`Target::answer_written`]) to a [`Reply`] read or kept
+//!   ([`Reply::kept`]), and reads a reply to its own answer as a press
+//!   of the action it carries ([`Target::pressed_answer`],
+//!   [`Inbox::read_press`]).
 //! - An [`Error`] keeps the vendor's own words for why
 //!   ([`Error::message`]) and the scopes Slack says a token lacks
 //!   ([`Error::needed`]).
