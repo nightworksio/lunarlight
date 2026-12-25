@@ -25,7 +25,8 @@
 //!   `device` (each `test`), `shard`, `[id, count]`, `gateway`, a URL,
 //!   and `resume_from`, `{ "session_id", "sequence", "url" }`, the session
 //!   another process left, which the session takes up, the URL `null`
-//!   where there is none;
+//!   where there is none, and `caller_waits` (`true`), which leaves the
+//!   wait before it connects again to the caller;
 //!   for Slack also `api`, a URL, `agent`, the `User-Agent` the request
 //!   for a connection names, none where absent, and `renew_before_ms`, how
 //!   long before a connection ends the next is asked for, five minutes
@@ -37,7 +38,9 @@
 //!   for a connection lost with none, `send` is
 //!   `{ "op", "d" }`, a payload the caller sends, `suspend` (`true`) ends
 //!   the session here and keeps it on Discord's side, and `resumable`
-//!   (`true`) asks what another session needs to take it up. For Slack `closed` is
+//!   (`true`) asks what another session needs to take it up, and
+//!   `standing` (`true`) asks how often it beats and whether Discord took
+//!   it up. For Slack `closed` is
 //!   `true` for a connection lost with no close code, or the code it closed
 //!   with, and a step with `frame` or `closed` may name the connection
 //!   it concerns by its number as `link`, the last one the session opened
@@ -57,7 +60,9 @@
 //! `{ "out": [<effect>, …], "deadline_ms": <n> | null }`, or, where the
 //! step is refused, `{ "error": <kind>, "deadline_ms": <n> | null }`, or,
 //! for `resumable`, `{ "resumable": { "session_id", "sequence", "url" } |
-//! null, "deadline_ms": <n> | null }`.
+//! null, "deadline_ms": <n> | null }`, or, for `standing`,
+//! `{ "standing": { "beat_ms": <n> | null, "taken_up": <bool> },
+//! "deadline_ms": <n> | null }`.
 //! `deadline_ms` is when the session next wants the time, after the step.
 //! An effect is an object with one key:
 //!
@@ -143,6 +148,7 @@ mod runner {
         shard: Option<[u32; 2]>,
         gateway: Option<String>,
         resume_from: Option<Resumed>,
+        caller_waits: Option<bool>,
         api: Option<String>,
         agent: Option<String>,
     }
@@ -172,6 +178,7 @@ mod runner {
         stop: Option<bool>,
         suspend: Option<bool>,
         resumable: Option<bool>,
+        standing: Option<bool>,
         frame: Option<String>,
         #[serde(default, deserialize_with = "present")]
         closed: Option<Json>,
@@ -382,6 +389,9 @@ mod runner {
         if let Some(gateway) = &settings.gateway {
             chosen = chosen.gateway(gateway).unwrap();
         }
+        if settings.caller_waits == Some(true) {
+            chosen = chosen.caller_waits();
+        }
         let test = "test".to_owned();
         let mut identify = discord::Identify::new(settings.intents.unwrap_or(0)).properties(
             settings.os.as_ref().unwrap_or(&test),
@@ -426,6 +436,15 @@ mod runner {
                     });
                     return json!({
                         "resumable": resumable,
+                        "deadline_ms": since(session.deadline()),
+                    });
+                }
+                if step.standing == Some(true) {
+                    let beat = session
+                        .beat_every()
+                        .map(|every| u64::try_from(every.as_millis()).unwrap());
+                    return json!({
+                        "standing": { "beat_ms": beat, "taken_up": session.taken_up() },
                         "deadline_ms": since(session.deadline()),
                     });
                 }
