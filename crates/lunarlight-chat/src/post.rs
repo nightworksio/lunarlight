@@ -184,7 +184,8 @@ impl Post {
     /// from the channel's history, so that the post is found again: in a
     /// Slack message's metadata, in a Matrix event's content, and on a
     /// Discord bot's or a Mastodon post's link as its fragment, where it
-    /// has a link that has none.
+    /// has a link that has none. A Discord webhook writes it so where it
+    /// is [`marking_links`](crate::Target::marking_links).
     /// [`Thread::marked`](crate::Thread::marked) says whether it was
     /// written.
     ///

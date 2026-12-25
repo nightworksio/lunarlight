@@ -228,7 +228,8 @@ impl Thread {
     }
 
     /// Whether its first message carries the post's marker, which only a
-    /// target that reads its history back writes.
+    /// target that reads its history back writes, and a Discord webhook
+    /// that is [`marking_links`](Target::marking_links).
     #[must_use]
     pub fn marked(&self) -> bool {
         self.head.marker.is_some()
@@ -535,13 +536,16 @@ impl Target {
     /// target where it reads it back: Slack's Web API in a message's
     /// metadata, Matrix in an event's content, a Discord bot and Mastodon
     /// on a link with no fragment, or with one where the target
-    /// [replaces](Target::replacing_fragments) it.
+    /// [replaces](Target::replacing_fragments) it, and a Discord webhook
+    /// on such a link where it is [`marking_links`](Target::marking_links).
     fn carries_marker(&self, link: Option<&str>) -> bool {
+        let on_link = || link.is_some_and(|link| self.replacing || !link.contains('#'));
         match (&self.way, self.vendor) {
             (Way::Api { .. }, Vendor::Slack | Vendor::Matrix) => true,
             (Way::Api { .. }, Vendor::Discord) | (Way::Server { .. }, Vendor::Mastodon) => {
-                link.is_some_and(|link| self.replacing || !link.contains('#'))
+                on_link()
             }
+            (Way::Webhook { .. }, Vendor::Discord) => self.marks_links() && on_link(),
             _ => false,
         }
     }

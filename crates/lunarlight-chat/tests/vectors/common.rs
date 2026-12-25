@@ -11,6 +11,8 @@
 //!   thread a Discord bot opens is left before it is archived;
 //! - `replacing_fragments`: whether a post's marker takes the place of its
 //!   link's own fragment;
+//! - `marking_links`: whether a Discord webhook writes a post's marker on
+//!   its link;
 //! - `threaded`: whether a Teams bot posts each message after the first in
 //!   the first's thread.
 //!
@@ -56,6 +58,7 @@ pub(crate) struct Aimed {
     archive_after: Option<String>,
     #[serde(default)]
     replacing_fragments: bool,
+    marking_links: Option<bool>,
     threaded: Option<bool>,
 }
 
@@ -275,6 +278,9 @@ pub(crate) fn target(aimed: Aimed) -> Result<Target, Error> {
     }
     if aimed.replacing_fragments {
         target = target.replacing_fragments();
+    }
+    if aimed.marking_links == Some(true) {
+        target = target.marking_links()?;
     }
     if aimed.threaded == Some(true) {
         target = target.threaded()?;
