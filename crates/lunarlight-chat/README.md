@@ -86,10 +86,12 @@ them:
   key (`Target::request_keyed`), as a Matrix edit and redaction may
   (`Target::edit_keyed`, `Target::delete_keyed`), and a post may
   carry a `route` beside its marker.
-- A link button's address is held to its own vendor's length
-  (`Vendor::most_button_url`), and the limits cap how many mentions
-  the first message pings (`Limits::first_mentions`) and each
-  message of mentions alone after it (`Limits::rest_mentions`).
+- A link button's address and an action's id, one word of any script,
+  are each held to their own vendor's length
+  (`Vendor::most_button_url`, `Vendor::most_button_id`), and the
+  limits cap how many mentions the first message pings
+  (`Limits::first_mentions`) and each message of mentions alone
+  after it (`Limits::rest_mentions`).
 - A target is made before it has its credential, for what cuts a post
   and holds none: a Teams bot not signed in
   (`Target::teams_bot_unsigned`), which is `signed`

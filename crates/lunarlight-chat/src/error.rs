@@ -415,7 +415,8 @@ impl Error {
     /// The size that is the reason, and the most it may be: how many
     /// messages the post was cut into, how many mentions, buttons,
     /// choices, options or commands are given, or how long the address a
-    /// link button opens is, and the most it may be.
+    /// link button opens or the id an action names is, and the most it
+    /// may be.
     ///
     /// For [`Kind::TooNarrow`], how long what does not fit is and how long
     /// it may be, each as the vendor counts the bound it passes: a title

@@ -23,10 +23,17 @@ pub const MOST_BUTTONS: usize = 25;
 /// shortest of the vendors' (<https://docs.slack.dev/reference/block-kit/block-elements/button-element/>);
 /// Discord's holds 80.
 pub const MOST_BUTTON_LABEL_CHARS: usize = 75;
-/// The most bytes of an action's id: Discord's `custom_id`, the shortest of
-/// the vendors' (<https://discord.com/developers/docs/components/reference#button>);
-/// Slack's `action_id` holds 255.
-pub const MOST_BUTTON_ID_BYTES: usize = 100;
+/// The most characters of an action's id: Slack's `action_id`, the
+/// longest a vendor that bounds one takes
+/// (<https://docs.slack.dev/reference/block-kit/block-elements/button-element/>).
+/// Microsoft names no bound for the `verb` of a card's `Action.Execute`,
+/// nor Matrix for the member an answer names its action by, so an id is
+/// held to this one there: a press sends the id back whole, and an id is
+/// a name, not a text.
+pub const MOST_BUTTON_ID_CHARS: usize = 255;
+/// The most characters of an action's id on Discord, its `custom_id`
+/// (<https://discord.com/developers/docs/components/reference#button>).
+pub const MOST_DISCORD_BUTTON_ID_CHARS: usize = 100;
 /// The most characters of the URL a link button opens on Discord
 /// (<https://discord.com/developers/docs/components/reference#button>).
 pub const MOST_DISCORD_BUTTON_URL_CHARS: usize = 512;
@@ -168,12 +175,15 @@ impl Button {
     /// # Errors
     ///
     /// [`Kind::BadButton`] where the label is as [`link`](Self::link)
-    /// refuses one, or `id` is not 1 to [`MOST_BUTTON_ID_BYTES`] bytes of
-    /// printable ASCII, which every vendor takes as an id.
+    /// refuses one, or `id` is not 1 to [`MOST_BUTTON_ID_CHARS`]
+    /// characters, none of them a control character or white space: an id
+    /// is one word in any script, which each vendor's JSON carries as it
+    /// is written and a press names as it was given. How long it may be
+    /// on one vendor is that vendor's to say,
+    /// [`Vendor::most_button_id`], and the target it is posted to holds
+    /// it to that.
     pub fn action(label: &str, id: &str, style: Style) -> Result<Self, Error> {
-        let named = (1..=MOST_BUTTON_ID_BYTES).contains(&id.len())
-            && id.bytes().all(|byte| byte.is_ascii_graphic());
-        if !named {
+        if !word(id, MOST_BUTTON_ID_CHARS) {
             return Err(Error::new(Kind::BadButton));
         }
         Ok(Self {
@@ -270,6 +280,17 @@ fn labelled(label: &str) -> Result<String, Error> {
     Ok(label)
 }
 
+/// Whether `id` is one word of 1 to `most` characters, none of them a
+/// control character or white space: what an action's id is, where a
+/// button is given one and where one is read back from a message that
+/// carries it.
+pub(crate) fn word(id: &str, most: usize) -> bool {
+    (1..=most).contains(&id.chars().count())
+        && !id
+            .chars()
+            .any(|letter| letter.is_control() || letter.is_whitespace())
+}
+
 impl Vendor {
     /// Whether it shows buttons on a message: Slack, Discord and Teams do;
     /// Matrix, Mastodon, ntfy and Gotify show none, so a post to them
@@ -292,12 +313,29 @@ impl Vendor {
             Self::Teams | Self::Matrix | Self::Mastodon | Self::Ntfy | Self::Gotify => None,
         }
     }
+
+    /// The most characters of an action's id:
+    /// [`MOST_DISCORD_BUTTON_ID_CHARS`] on Discord, and
+    /// [`MOST_BUTTON_ID_CHARS`], Slack's own bound, on every other
+    /// vendor.
+    #[must_use]
+    pub const fn most_button_id(self) -> usize {
+        match self {
+            Self::Discord => MOST_DISCORD_BUTTON_ID_CHARS,
+            Self::Slack
+            | Self::Teams
+            | Self::Matrix
+            | Self::Mastodon
+            | Self::Ntfy
+            | Self::Gotify => MOST_BUTTON_ID_CHARS,
+        }
+    }
 }
 
 impl Target {
     /// `buttons` held to this target: shown by its vendor, at most
-    /// [`MOST_BUTTONS`], each link within the vendor's own length, each
-    /// action's id named once.
+    /// [`MOST_BUTTONS`], each link and each action's id within the
+    /// vendor's own length, each action's id named once.
     ///
     /// # Errors
     ///
@@ -306,7 +344,8 @@ impl Target {
     /// is given an action, whose press reaches no bot;
     /// [`Kind::TooManyButtons`] where there are more than [`MOST_BUTTONS`];
     /// [`Kind::BadButton`] where a link is longer than
-    /// [`Vendor::most_button_url`], with how long it is and how long it
+    /// [`Vendor::most_button_url`] or an action's id than
+    /// [`Vendor::most_button_id`], with how long it is and how long it
     /// may be, or two actions name one id, which no vendor tells apart.
     pub(crate) fn held_buttons(&self, buttons: &[Button]) -> Result<Vec<Button>, Error> {
         let vendor = self.vendor;
@@ -330,10 +369,12 @@ impl Target {
             if unsupported {
                 return Err(Error::of(Kind::Unsupported, vendor));
             }
-            // A web address is ASCII, so its bytes are its characters.
-            let long = button
-                .url()
-                .and_then(|url| past(url.len(), vendor.most_button_url()));
+            // A web address is ASCII, so its bytes are its characters; an
+            // id is of any script, and is counted in characters.
+            let long = match &button.does {
+                Does::Link(url) => past(url.len(), vendor.most_button_url()),
+                Does::Action { id, .. } => past(id.chars().count(), Some(vendor.most_button_id())),
+            };
             if let Some((size, most)) = long {
                 return Err(Error::of(Kind::BadButton, vendor).sized(size, most));
             }
