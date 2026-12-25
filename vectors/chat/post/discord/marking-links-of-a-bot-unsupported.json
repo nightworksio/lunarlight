@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "post/discord/marking-links-of-a-bot-unsupported",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "marking_links": true
+    },
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready",
+      "marker": "release-2",
+      "link": "https://example.org/r/2"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
