@@ -1,0 +1,214 @@
+# Mail
+
+[`lunarlight-moth-mail`](../../crates/lunarlight-moth-mail/README.md)
+sends an application's mail: one `Mailer` built as it starts, over an
+SMTP server or a provider's HTTP API, whichever its host can reach.
+
+| Part | What it is | Built on |
+|---|---|---|
+| `Mailer` | whom mail is from, the domain its ids are written at, and a transport | `mail`, `clock`, `rand` |
+| `Mail` | a mail you composed: recipients, a subject, a text and an HTML part | `mail`'s addresses |
+| `Smtp` | a server mail is submitted to, over the host's dialer | `mail`'s dialogue, `socket` |
+| `Apis` | Postmark, Resend, Mailgun, Microsoft Graph and Gmail, in turn | `mail`'s `vendors`, `http` |
+| `Template` | what a mail says, with `{link}` where a link goes | `xml`'s HTML escape |
+| `Notifier` | `moth-auth`'s `Sender`: its notices sent as mail (feature `auth`) | `moth-auth` |
+
+| Host | The transport it gives |
+|---|---|
+| one that opens connections, a native process among them | `Smtp` over its dialer, or `Apis` over its HTTP client |
+| one that does not, Cloudflare Workers among them | `Apis` over its HTTP client |
+
+Either port is handed over through `lunarlight-egress`, which holds every
+connection and request to your policy.
+
+## Through a provider
+
+`Apis` asks each provider in turn. The next is asked where one refuses
+for a reason of its own, its rate limit or its state, or does not answer.
+A recipient one provider refused is offered to no other.
+
+<!-- from: crates/lunarlight-moth-mail/src/lib.rs -->
+
+```rust
+use lunarlight_http::{Headers, Method, Response};
+use lunarlight_moth_mail::{Api, Apis, Mail, Mailbox, Mailer};
+use lunarlight_secret::Secret;
+use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, answered};
+
+const POSTMARK: &str = "https://api.postmarkapp.com/email";
+let json = Headers::received([("Content-Type", "application/json")]);
+let taken = Response::new(200, json, r#"{"MessageID":"b7bc2f4a"}"#);
+let http = ScriptedHttp::default().answering(Method::Post, POSTMARK, taken);
+
+let api = Api::postmark(Secret::named("POSTMARK_TOKEN", "server-token".to_owned()))?;
+let mailer = Mailer::new(
+    Mailbox::parse("Notes <hello@notes.example>")?,
+    "notes.example",
+    Apis::new(vec![api], &http)?,
+    FakeClock::default(),
+    FakeRandom::seeded(7),
+)?;
+
+let mail = Mail::new("ada@example.test", "Your export is ready", "It waits for you.")?;
+let carried = answered(mailer.send(mail))??;
+assert_eq!(carried.by(), "postmark");
+assert_eq!(carried.id(), Some("b7bc2f4a"));
+assert_eq!(http.finish(), Ok(()));
+```
+
+`Carried` names what took the mail and its id there, which the
+provider's events and its support name the mail by.
+
+A request left unanswered after its connection was made may have been
+taken. The next provider is asked all the same, so a mail may arrive
+twice. `at_most_once()` ends the turn there instead, so it may not
+arrive at all.
+
+Amazon SES's API is refused as the transport is built, `unsigned`: its
+requests are signed with keys of their own. Send through its SMTP
+interface, or write a `Transport` that signs.
+
+## Through an SMTP server
+
+`Smtp` names the server, how its connection is secured and the name your
+machine greets it with. `over` hands it the host's dialer, clock and
+timer.
+
+<!-- from: crates/lunarlight-moth-mail/src/smtp.rs -->
+
+```rust
+use lunarlight_moth_mail::{Auth, Mailbox, Mailer, Opening, Smtp};
+use lunarlight_secret::Secret;
+use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedDialer};
+
+let password = Secret::named("SMTP_PASSWORD", "app-password".to_owned());
+let server = Smtp::new("smtp.notes.example", Opening::StartTls, "app.notes.example")?
+    .signing_in(Auth::plain("notes", password)?);
+assert!(!format!("{server:?}").contains("app-password"));
+
+// The host hands over its dialer, clock, timer and random bytes.
+let (dialer, clock) = (ScriptedDialer::default(), FakeClock::default());
+let transport = server.over(&dialer, clock.clone(), FakeTimer::new(&clock));
+let mailer = Mailer::new(
+    Mailbox::parse("Notes <hello@notes.example>")?,
+    "notes.example",
+    transport,
+    clock,
+    FakeRandom::seeded(7),
+)?;
+assert_eq!(mailer.most_bytes(), 1024 * 1024);
+assert_eq!(dialer.finish(), Ok(()));
+```
+
+| `Opening` | Port | What it is |
+|---|---|---|
+| `Tls` | 465 | TLS from the first byte |
+| `StartTls` | 587 | a plain greeting, then TLS before anything else |
+| `Plain` | 25 | no TLS: a relay on your own network |
+
+`port` names another port. `waits` lowers how long each stage is waited
+for, for a host that ends work past a short limit.
+
+No credential is written over a plain session: the mail is refused
+first. A credential bound to hosts signs in to those hosts alone.
+
+## A mail of your own
+
+`Mail::new` takes one recipient, a subject and a text. `also` adds a
+recipient, `html` the HTML part and `reply_to` where replies go.
+
+Every address is read as one mailbox. A line break, a comma or a second
+address in it is refused, so a person's address adds no field and no
+recipient. The subject is written as one line.
+
+A mail is refused where it names a recipient twice, names more than a
+hundred, or is written longer than the mailer's bound: a megabyte unless
+`most` says another.
+
+Your HTML part is sent as you wrote it. What you put into it from
+elsewhere, you escape.
+
+## The notices of sign-in
+
+With the `auth` feature, a mailer is the `Sender` that
+[`moth-auth`](auth.md) hands its notices to. You say once what each
+says, with `{link}` where its link goes:
+
+<!-- from: crates/lunarlight-moth-mail/src/notice.rs -->
+
+```rust
+use lunarlight_moth_mail::{Template, Wording};
+
+let verify = Template::new("Verify your address", "Open {link} to verify it.")
+    .html("<p><a href=\"{link}\">Verify your address</a></p>");
+let reset = Template::new("Set a new password", "Open {link} to set one.");
+let taken = Template::new("Somebody asked", "An account was asked for by your address.");
+
+let wording = Wording::new()
+    .verify("https://notes.example/verify", verify)?
+    .reset("https://notes.example/reset", reset)?
+    .taken(taken)?;
+assert_ne!(wording, Wording::new());
+```
+
+`mailer.notifying(wording)?` is the `Notifier` you hand `Passwords` and
+`MagicLinks`. A notice with no wording is refused there, as the
+application starts, as `unworded` with the notice it leaves out.
+
+| Notice | Its mail |
+|---|---|
+| `Verify`, `Reset` | your wording, its link your callback with the token as `token` |
+| `Taken` | your wording, which carries no link |
+| `SignIn` | the mail `MagicLinks` wrote from its `LinkMail`, as it is |
+
+A link is written into your text as it is and into your HTML part
+escaped, so it goes between the quotes of an `href`. A wording with a
+part that has no place for the link is refused, and so is a `Taken`
+wording that has one.
+
+A callback is an address of `https`, or of `http` at this machine. The
+token is added as its `token` parameter, after a query it already has.
+
+An application that signs in by links alone takes `mailer.lettering()`,
+which sends `SignIn` and refuses every other notice.
+
+### What a notice says by its time
+
+A notice goes out only where its address has an account. A sender that
+waits for a server says by its time what the answer does not.
+
+Hand the notice to a [queue](queues.md) and send it from the queue's
+consumer where that matters. `MailError::failure` answers a try there:
+again where the same mail may pass later, after the wait a provider
+asked for, and never otherwise.
+
+## When a mail is not sent
+
+`send` and `notify` answer a `MailError`. The port's `send` answers
+`Unsent`, which holds nothing; `telling` names what is told the notice's
+kind and the error.
+
+| Kind | What happened |
+|---|---|
+| `bad_mail` | an address is none, a recipient is named twice, or the mail is too long |
+| `unrandom` | the host gave no random bytes for the message's id |
+| `undelivered` | the server or every provider refused the mail, or did not answer |
+| `unworded` | a notice has no wording |
+| `bad_domain`, `bad_server`, `no_provider`, `unsigned`, `bad_callback`, `unmarked`, `marked` | the mailer is not set up as it is to be |
+
+| Asked | What it says |
+|---|---|
+| `transient()` | the same mail may pass later |
+| `retry_after()` | the shortest wait a provider asked for |
+| `perhaps_sent()` | the mail may have arrived all the same |
+| `engine()`, `providers()` | the stage and codes of the SMTP dialogue, or each provider's refusal |
+
+An error names a stage, a code, a provider and a size. It never repeats
+an address, a link or what a server said, so it is logged as it is. The
+`Debug` of a `Mail` shows lengths and counts alone.
+
+## A transport of your own
+
+`Transport` is a port of one method, `carry(outgoing)`. `Outgoing` holds
+the message as its parts and as it is written, with its envelope. Answer
+`Carried::new("your-name")`, or `MailError::undelivered(again)`.

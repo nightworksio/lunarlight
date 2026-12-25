@@ -134,6 +134,9 @@ Each port has a twin that is a trait object, `DynAccounts` and
 `DynSender`, for an application that chooses one as it starts. An
 `Unkept` and an `Unsent` each explain themselves as a problem.
 
+[`lunarlight-moth-mail`](mail.md) is a `Sender` that mails each notice
+in your words, for an application that writes none of its own.
+
 Over a table of your own, `find` is a `SELECT` and `add` an `INSERT`
 that a unique key refuses. Over a list in memory, as a test keeps them:
 
