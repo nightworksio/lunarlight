@@ -220,7 +220,7 @@ A link is told as a link and never followed. Unpacking below a
 directory is [`files-std`](storage.md)'s.
 
 See the [crate README](../../crates/lunarlight-tar/README.md),
-[the spec](../spec/l1-formats.md) and [`vectors/tar`](../../vectors/tar).
+[the spec](../spec/l1-archives.md) and [`vectors/tar`](../../vectors/tar).
 
 ## `gzip`
 
@@ -248,7 +248,7 @@ assert_eq!((small.kind(), small.place()), ("too_large", 15));
 Every member's CRC-32 and size are held. There is no writer.
 
 See the [crate README](../../crates/lunarlight-gzip/README.md),
-[the spec](../spec/l1-formats.md) and [`vectors/gzip`](../../vectors/gzip).
+[the spec](../spec/l1-archives.md) and [`vectors/gzip`](../../vectors/gzip).
 
 ## `schema`
 
