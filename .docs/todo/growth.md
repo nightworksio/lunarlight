@@ -1,6 +1,6 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 and P9.164: what a self-hosted
+Work packages P9.130 to P9.156, P9.163, P9.164 and P9.173: what a self-hosted
 application, its clients and its plugins need of the kit. [TODO.md](../../TODO.md) holds
 the order, the rules and every other package. Each box lands whole, with
 its vectors, its twins and its docs, as a pull request of its own or a
@@ -176,3 +176,9 @@ stack of them.
       characters is cut by. Every test Unicode publishes of the rules is
       run, `vectors/unicode/graphemes/` holds the answers for any
       language, and a fuzz target holds the ends of any text.
+- [ ] **P9.173 `forge`: whose account a token is.** (agent:
+      `lunarlight-extractor`, M) `Api::identity` finishes a sign-in that
+      handed back a token and no subject: the account's number, login and
+      name, and its primary address only where GitHub, GitLab or Forgejo
+      marks it verified. The Rust crate, its vectors and the TypeScript
+      twin in `forge-admin` carry it.
