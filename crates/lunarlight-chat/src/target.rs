@@ -7,6 +7,7 @@ use lunarlight_secret::Secret;
 use crate::act::segment;
 use crate::error::{Error, Kind};
 use crate::limits::Limits;
+use crate::marked::Marked;
 use crate::mention::slack_id;
 use crate::vendor::Vendor;
 
@@ -297,6 +298,9 @@ pub struct Target {
     /// Whether a post's marker takes the place of its link's own fragment,
     /// where the marker is written on the link.
     pub(crate) replacing: bool,
+    /// Where a post's marker is written: where the target reads it back,
+    /// or on a Discord webhook's link too.
+    pub(crate) marked: Marked,
     /// Where a Teams bot posts each message after the first.
     pub(crate) later: Later,
     /// The Slack workspace every Web API call names, where the app is
@@ -319,6 +323,7 @@ impl Target {
             forum: false,
             archive: None,
             replacing: false,
+            marked: Marked::WhereRead,
             later: Later::InChannel,
             team: None,
         }

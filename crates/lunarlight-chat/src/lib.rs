@@ -148,6 +148,7 @@ mod history;
 mod inbox;
 mod limits;
 mod lookup;
+mod marked;
 mod mention;
 mod note;
 mod pinned;
