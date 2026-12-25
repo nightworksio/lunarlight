@@ -1,10 +1,9 @@
 // `hostname` and `idn-hostname`: a host name as RFC 1123 writes it, its A-labels among them, and
 // one in any script as IDNA2008 (RFC 5890 to 5893) writes it, as the Rust crate reads each.
 
-import { lower, points } from '@nightworksio/lunarlight-bytes';
+import { fromPunycode, lower, points, punycode } from '@nightworksio/lunarlight-bytes';
 import { HostName, MOST_BYTES, MOST_LABEL_BYTES } from '@nightworksio/lunarlight-http';
 
-import { decode, encode } from './punycode.ts';
 import { type Bidi, type Joining, Tables } from './table.ts';
 
 /** What an A-label starts with, in either case (RFC 5890, section 2.3.2.1). */
@@ -70,7 +69,7 @@ export function idnHostname(text: string): boolean {
         if (!uLabel(characters)) {
             return false;
         }
-        written.push(ACE + String(encode(characters)));
+        written.push(ACE + String(punycode(characters)));
     }
     return hostname(written.join('.'));
 }
@@ -88,7 +87,7 @@ export function idnDomain(domain: string): boolean {
         if (
             !ascii(label) &&
             (!uLabel(characters) ||
-                ACE.length + String(encode(characters)).length > MOST_LABEL_BYTES)
+                ACE.length + String(punycode(characters)).length > MOST_LABEL_BYTES)
         ) {
             return false;
         }
@@ -104,8 +103,8 @@ export function idnDomain(domain: string): boolean {
  */
 export function aLabel(label: string): number[] | undefined {
     const encoded = lower(label).slice(ACE.length);
-    const characters = decode(encoded);
-    if (characters === undefined || encode(characters) !== encoded) {
+    const characters = fromPunycode(encoded);
+    if (characters === undefined || punycode(characters) !== encoded) {
         return undefined;
     }
     return !ascii(String.fromCodePoint(...characters)) && uLabel(characters)

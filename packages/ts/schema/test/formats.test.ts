@@ -7,7 +7,6 @@ import { points } from '@nightworksio/lunarlight-bytes';
 import { source, tables } from '../../tools/files.ts';
 import { IDNA } from '../src/format/data.ts';
 import { aLabel, bidiDomain, idnDomain, normalized, uLabel } from '../src/format/idna.ts';
-import { decode, encode, threshold } from '../src/format/punycode.ts';
 import { Runs, Tables } from '../src/format/table.ts';
 import { assertingFormats, FORMATS, holds } from '../src/formats.ts';
 import { Limits, Schema } from '../src/index.ts';
@@ -182,47 +181,6 @@ test('a template is literals and expressions', () => {
     expect(of('uri-template', '{a-b}')).toBe(false);
     expect(of('uri-template', '\ue000{a}\u00e9%41')).toBe(true);
     expect(of('uri-template', '\u0080')).toBe(false);
-});
-
-test('Punycode writes each sample and reads it back', () => {
-    const samples: [string, string][] = [
-        ['b\u00fccher', 'bcher-kva'],
-        [
-            '\u0644\u064a\u0647\u0645\u0627\u0628\u062a\u0643\u0644\u0645\u0648\u0634\u0639\u0631\u0628\u064a\u061f',
-            'egbpdaj6bu4bxfgehfvwxn',
-        ],
-        ['\u4ed6\u4eec\u4e3a\u4ec0\u4e48\u4e0d\u8bf4\u4e2d\u6587', 'ihqwcrb4cv8a8dqg056pqjye'],
-        ['Pro\u010dprost\u011bnemluv\u00ed\u010desky', 'Proprostnemluvesky-uyb24dma41a'],
-        ['\uc2e4\ub840', '9n2bp8q'],
-        ['abc', 'abc-'],
-    ];
-    for (const [characters, written] of samples) {
-        expect(encode(points(characters))).toBe(written);
-        expect(decode(written)).toEqual(points(characters));
-    }
-    expect(decode('')).toEqual([]);
-    expect(encode([])).toBe('');
-    for (const refused of [
-        'x',
-        'a-!',
-        'bcher-kva!',
-        '\u00fc-kva',
-        '99999999999',
-        '-9',
-        '7777777777a',
-        'no88h',
-        'u8t670y',
-        'l8o44687078to',
-    ]) {
-        expect(decode(refused)).toBeUndefined();
-    }
-    expect(decode('-a')).toEqual([0x80]);
-    expect(decode('aa')).toEqual([0x80, 0x80]);
-    expect(decode('A')).toEqual([0x80]);
-    expect(threshold(36, 72)).toBe(1);
-    expect(threshold(80, 72)).toBe(8);
-    expect(threshold(144, 72)).toBe(26);
-    expect(encode([...Array.from({ length: 4_000 }, () => 0x61), 0x10_ffff])).toBeUndefined();
 });
 
 test('the tables are read as the crate reads them', () => {

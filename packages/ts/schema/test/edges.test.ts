@@ -3,7 +3,7 @@
 // of the readers is held to the one the Rust crate makes.
 import { expect, test } from 'vitest';
 
-import { points } from '@nightworksio/lunarlight-bytes';
+import { points, punycode } from '@nightworksio/lunarlight-bytes';
 import { MOST_BYTES } from '@nightworksio/lunarlight-http';
 
 import {
@@ -14,7 +14,6 @@ import {
     normalized,
     uLabel,
 } from '../src/format/idna.ts';
-import { decode, encode, threshold } from '../src/format/punycode.ts';
 import { Runs, Tables } from '../src/format/table.ts';
 import { holds } from '../src/formats.ts';
 
@@ -26,22 +25,6 @@ function of(format: string, text: string): boolean | undefined {
 /** Whether the code points `codes` are a U-label. */
 function u(...codes: number[]): boolean {
     return uLabel(codes);
-}
-
-/** `q` written as Punycode's variable-length integer under `bias`, as RFC 3492 writes one. */
-function variable(q: number, bias: number): string {
-    const digit = (value: number): string =>
-        value < 26 ? String.fromCharCode(0x61 + value) : String.fromCharCode(0x30 + value - 26);
-    let written = '';
-    let left = q;
-    for (let k = 36; ; k += 36) {
-        const t = threshold(k, bias);
-        if (left < t) {
-            return written + digit(left);
-        }
-        written += digit(t + ((left - t) % (36 - t)));
-        left = Math.floor((left - t) / (36 - t));
-    }
 }
 
 test("a U-label's hyphens are held at its start, its end and its third and fourth places", () => {
@@ -104,7 +87,7 @@ test("an idn-email's domain is held to the length of its A-labels and its ASCII 
     const lengths = new Map<number, string>();
     for (let count = 40; count < 63; count += 1) {
         const label = `ü${'a'.repeat(count)}`;
-        lengths.set(`xn--${String(encode(points(label)))}`.length, label);
+        lengths.set(`xn--${String(punycode(points(label)))}`.length, label);
     }
     expect(idnDomain(`${String(lengths.get(63))}.example`)).toBe(true);
     expect(idnDomain(`${String(lengths.get(64))}.example`)).toBe(false);
@@ -113,53 +96,6 @@ test("an idn-email's domain is held to the length of its A-labels and its ASCII 
 test('an A-label writes a character past ASCII', () => {
     expect(aLabel('xn--abc-')).toBeUndefined();
     expect(aLabel('xn--bcher-kva')).toEqual(points('bücher'));
-});
-
-test('Punycode reads a label with no hyphen as all encoded, and each digit in either case', () => {
-    expect(decode('tda')).toEqual([0xfc]);
-    expect(decode('a')).toEqual([0x80]);
-    expect(encode([0x80])).toBe('a');
-    expect(encode([0x81])).toBe('ba');
-    expect(decode('ba')).toEqual([0x81]);
-    for (const letter of 'abcdefghijklmnopqrstuvwxyz') {
-        expect(decode(`${letter.toUpperCase()}a`)).toEqual(decode(`${letter}a`));
-        expect(decode(`${letter}a`)).toBeDefined();
-    }
-    for (const digit of '0123456789') {
-        expect(decode(`${digit}a`)).toBeDefined();
-    }
-    for (const stranger of ['{a', '`a', '[a', '@a', ':a', '/a']) {
-        expect(decode(stranger)).toBeUndefined();
-    }
-});
-
-test('Punycode adapts its bias at the bound RFC 3492 sets', () => {
-    // The first adaptation of each meets the bound, 455, and passes it, and the bias it sets is
-    // read by the large step to the character after.
-    for (const [text, written] of [
-        ['abc\uf954\u{10cdc}', 'abc-d91st17e'],
-        ['abc\ufa03\u{10d8b}', 'abc-du2sk82e'],
-    ] as const) {
-        expect(encode(points(text))).toBe(written);
-        expect(decode(written)).toEqual(points(text));
-    }
-});
-
-test('Punycode reads and writes every sum below 2^32 and no other', () => {
-    const basic = 'a'.repeat(5_000);
-    expect(decode(`${basic}-${variable(2 ** 32 - 1, 72)}`)).toHaveLength(5_001);
-    expect(decode(`${basic}-${variable(2 ** 32, 72)}`)).toBeUndefined();
-    const ascii = Array.from({ length: 4_095 }, () => 0x61);
-    expect(encode([...ascii, 0x10_00_7f])).toBeDefined();
-    expect(encode([...ascii, 0x10_00_80])).toBeUndefined();
-});
-
-test('Punycode writes only scalar values', () => {
-    expect(decode(String(encode([0x10_ff_ff])))).toEqual([0x10_ff_ff]);
-    expect(decode(String(encode([0xd7ff])))).toEqual([0xd7ff]);
-    expect(decode(String(encode([0xe000])))).toEqual([0xe000]);
-    expect(decode(String(encode([0xd800])))).toBeUndefined();
-    expect(decode(String(encode([0xdfff])))).toBeUndefined();
 });
 
 test('a run of the tables is one code point or two, in hexadecimal and nothing else', () => {
