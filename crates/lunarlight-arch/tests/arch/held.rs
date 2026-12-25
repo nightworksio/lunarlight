@@ -1,9 +1,9 @@
 use std::path::{Path, PathBuf};
 
-use lunarlight_arch::table::{CARRIERS, Layer, SPEC, TABLE};
+use lunarlight_arch::table::{CARRIERS, Layer, SPEC, TABLE, WITHOUT_TABLES};
 use lunarlight_arch::{
     Workspace, graph, manifests, readmes, runners, scratch, shape, source, spec, strays, twice,
-    umbrella, vectors, versions, workspace,
+    twins, umbrella, vectors, versions, workspace,
 };
 
 /// The root workspace, with the crates of every workspace the table lists
@@ -88,6 +88,10 @@ fn every_open_finding_is_still_found() {
     );
     found.extend(readmes::findings(&TABLE, &workspace).expect("every README can be read"));
     found.extend(runners::check(&TABLE, &workspace.root).expect("the runners can be read"));
+    found.extend(
+        twins::check(&TABLE, SPEC.languages, WITHOUT_TABLES, &workspace.root)
+            .expect("the packages can be read"),
+    );
     found.extend(
         umbrella::findings(&TABLE, &workspace, &CARRIERS).expect("every library can be read"),
     );
@@ -231,6 +235,16 @@ fn every_vector_is_in_the_format() {
 fn every_vector_runner_reads_its_whole_directory() {
     let broken = runners::check(&TABLE, &workspace().root).expect("the runners can be read");
     held("a vector runner can pass over a vector", &broken);
+}
+
+/// AGENTS.md rule 4: a crate that has a package in another language writes
+/// its constants into `tables.json`, where a test of the package reads
+/// them, and a crate listed as declaring none declares none.
+#[test]
+fn every_crate_with_a_twin_writes_its_tables() {
+    let broken = twins::check(&TABLE, SPEC.languages, WITHOUT_TABLES, &root())
+        .expect("the packages can be read");
+    held("a twin has no tables of its crate to read", &broken);
 }
 
 /// Every crate that is taken has a README, which is its crate doc as

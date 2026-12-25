@@ -16,6 +16,7 @@ empty, and names each place when it is not.
 | `readers`   | No vector holds an integer a double does not hold exactly, an answer of `-0`, or a name that begins with a dot, so a reader in every language reads each alike. |
 | `kinds`     | The table of components in `vectors/README.md` names every directory of vectors, and every kind of case each asks, whole, in its Rust runner's code, and in the schema of its vectors. |
 | `runners`   | A Rust runner for each directory of vectors that answers all of it, each vector read as testkit's one `Vector` and none as a `Vector` of the runner's own. |
+| `twins`     | A `tables.json` at the root of every crate that has a package in another language, for a test of the package to read the crate's constants from; the crates listed as declaring no public constant have a package, no such file and no public constant. |
 | `lints`     | A crate that cannot inherit the root's lints sets each of them at the same level or a stricter one.                                                                           |
 | `readmes`   | A README for every crate with a library and every package that is installed, and a crate's is its crate doc as Markdown.                                                      |
 | `spec`      | SPEC's diagram of the layers, its table of twins and bindings, and each heading of a layer's file name exactly the table's crates, and say "(Rust only)" exactly where no other language has a package; the tables of `.docs/components.md` name every component of each layer, and say truly which PHP and TypeScript have. |
@@ -173,8 +174,9 @@ What each field of a row and of the table means is written on it, in
   A row's `adapters` lists the ones it may name otherwise.
 - `manifests` holds a crate's own `clippy.toml` against the one at the
   workspace's root, which must exist.
-- `vectors` and `runners` assume Lunarlight's layout of shared vectors;
-  a workspace without one does not call them.
+- `vectors` and `runners` assume Lunarlight's layout of shared vectors,
+  and `twins` its packages in other languages; a workspace without them
+  does not call them.
 - The sentences the findings print are worded for Lunarlight. A workspace
   that wants its own words matches on `graph::Violation`, whose variants
   carry every name, or on `source::Rule`.
