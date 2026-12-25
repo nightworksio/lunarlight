@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "call/discord/guild-missing-access",
+  "input": {
+    "call": "guild",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{\"message\":\"Missing Access\",\"code\":50001}"
+  },
+  "expect": {
+    "error": "auth_failed",
+    "status": 403,
+    "code": "50001",
+    "message": "Missing Access"
+  }
+}
