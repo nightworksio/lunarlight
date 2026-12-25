@@ -405,6 +405,11 @@ whose work is another service's requests and answers; the others are in
   reconnecting cannot help. What the caller sends is held to Discord's
   rate limit, with room kept for the beats, and what a session needs to be
   resumed is handed over, so a process that restarts takes it up again.
+- A caller that keeps the time itself asks a Discord session how often it
+  beats and whether Discord took it up, and may keep the wait before each
+  reconnection: the session then tells a loss with no wait, counts none
+  and connects when next ticked, keeping only the wait Discord asks for
+  before a session starts afresh.
 - `slack::Session` asks `apps.connections.open` for an address with the
   app-level token, as a request the caller sends through any `Http`, hands
   over each envelope for the caller to acknowledge, opens the next
