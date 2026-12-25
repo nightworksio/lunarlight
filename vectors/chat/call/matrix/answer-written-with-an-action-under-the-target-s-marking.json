@@ -1,0 +1,60 @@
+{
+  "component": "chat",
+  "case": "call/matrix/answer-written-with-an-action-under-the-target-s-marking",
+  "input": {
+    "call": "answer_written",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example",
+      "marking": "deploys"
+    },
+    "reply": {
+      "room": "!asked:matrix.example",
+      "event": "$cmd1:matrix.example"
+    },
+    "parts": [
+      {
+        "text": "Staging runs 2.1 (https://example.org/2.1)",
+        "html": "Staging runs <a href=\"https://example.org/2.1\">2.1</a>"
+      }
+    ],
+    "buttons": [
+      {
+        "label": "Deploy",
+        "id": "deploy",
+        "style": "primary"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "method": "PUT",
+        "url": "https://matrix.example/_matrix/client/v3/rooms/%21asked%3Amatrix.example/send/m.room.message/fdf03e09168c9d67292a3bbdcede95b0",
+        "headers": [
+          "Authorization: Bearer syt_test_token",
+          "Content-Type: application/json; charset=utf-8"
+        ],
+        "body": {
+          "msgtype": "m.notice",
+          "body": "Staging runs 2.1 (https://example.org/2.1)",
+          "format": "org.matrix.custom.html",
+          "formatted_body": "Staging runs <a href=\"https://example.org/2.1\">2.1</a>",
+          "m.mentions": {},
+          "m.relates_to": {
+            "rel_type": "m.thread",
+            "event_id": "$cmd1:matrix.example",
+            "is_falling_back": true,
+            "m.in_reply_to": {
+              "event_id": "$cmd1:matrix.example"
+            }
+          },
+          "deploys.button": "deploy"
+        },
+        "repeatable": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "component": "chat",
+  "case": "call/matrix/answer-written-with-a-valued-action-unsupported",
+  "input": {
+    "call": "answer_written",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "reply": {
+      "room": "!asked:matrix.example",
+      "event": "$cmd1:matrix.example"
+    },
+    "parts": [
+      {
+        "text": "Done"
+      }
+    ],
+    "buttons": [
+      {
+        "label": "Deploy",
+        "id": "deploy",
+        "style": "primary",
+        "value": "{\"env\":\"staging\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "component": "chat",
+  "case": "call/matrix/answer-written-longer-than-the-target-s-bound",
+  "input": {
+    "call": "answer_written",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example",
+      "limits": {
+        "message": 100
+      }
+    },
+    "reply": {
+      "room": "!asked:matrix.example",
+      "event": "$cmd1:matrix.example"
+    },
+    "parts": [
+      {
+        "text": "Done"
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_narrow",
+    "count": 200,
+    "most": 100
+  }
+}

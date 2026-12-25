@@ -1,0 +1,24 @@
+{
+  "component": "chat",
+  "case": "call/matrix/answer-written-by-a-slack-target-unsupported",
+  "input": {
+    "call": "answer_written",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "reply": {
+      "room": "!asked:matrix.example",
+      "event": "$cmd1:matrix.example"
+    },
+    "parts": [
+      {
+        "text": "Done"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -39,12 +39,18 @@
 //!   `expect` is `{ "ok": { "interactions": [<interaction>, …], "next" }
 //!   }`, the commands the sync's answer `body` gives and the cursor of the
 //!   next sync.
+//! - `answer_written`: `input` is `{ "target", "reply", "parts" }`, the
+//!   reply `{ "room", "event", "thread" }` as it was kept, `thread` where
+//!   the command was given in one, and each part `{ "text", "html" }`, a
+//!   message already written, `html` where it has any; with `seen` and
+//!   `buttons` as a `reply/` case has them. `expect` is `{ "ok":
+//!   [<request>, …] }`, the requests that answer.
 
 use jiff::Timestamp;
 use std::time::Duration;
 
 use lunarlight_chat::{
-    Callback, Cloud, Completing, Cursor, Error, Inbox, Interaction, Reply, Seen, Vouched,
+    Callback, Cloud, Completing, Cursor, Error, Inbox, Interaction, Reply, Seen, Vouched, Written,
 };
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_gateway::discord::{Dispatch, Effect, Identify, Session, Settings};
@@ -429,6 +435,66 @@ fn reading_sync(input: &Json) -> Json {
     )
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Kept {
+    room: String,
+    event: String,
+    thread: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Line {
+    text: String,
+    html: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnswerWritten {
+    #[serde(rename = "call")]
+    _call: String,
+    target: Aimed,
+    reply: Kept,
+    parts: Vec<Line>,
+    seen: Option<String>,
+    #[serde(default)]
+    buttons: Vec<Pressed>,
+}
+
+/// The reply `kept` names.
+fn kept(kept: &Kept) -> Result<Reply, Error> {
+    Reply::kept(&kept.room, &kept.event, kept.thread.as_deref())
+}
+
+/// A `call/` case of `answer_written`.
+fn answering_written(input: &Json) -> Json {
+    let asked = AnswerWritten::deserialize(input).unwrap();
+    let parts: Vec<Written<'_>> = asked
+        .parts
+        .iter()
+        .map(|part| {
+            let line = Written::new(&part.text);
+            part.html
+                .as_deref()
+                .map_or(line, |html| line.with_html(html))
+        })
+        .collect();
+    let seen = seen(asked.seen.as_deref());
+    let answer = || -> Result<Json, Error> {
+        let reply = kept(&asked.reply)?;
+        let buttons = asked
+            .buttons
+            .iter()
+            .map(button)
+            .collect::<Result<Vec<_>, _>>()?;
+        let requests = target(asked.target)?.answer_written_with(&reply, &parts, seen, &buttons)?;
+        Ok(json!(requests.iter().map(written).collect::<Vec<_>>()))
+    };
+    outcome(answer())
+}
+
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
@@ -438,6 +504,7 @@ pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
         "refusal" => Some(refusing(input)),
         "sync" => Some(syncing(input)),
         "read_sync" => Some(reading_sync(input)),
+        "answer_written" => Some(answering_written(input)),
         _ => None,
     }
 }
