@@ -423,6 +423,20 @@ fn a_value_that_would_change_another_field_or_the_fences_is_written_otherwise() 
 }
 
 #[test]
+fn a_yaml_block_set_to_nothing_reads_back_as_nothing_whatever_line_follows_it() {
+    // A tab is no indentation, so the line after the block holds
+    // something, a space deep: a block of no lines would be read from it.
+    let text = "---\na: >\n  x\n \t\n---\nBody\n";
+    let written = set(text, &["a"], "").expect("it is written");
+    assert_eq!(written, "---\na: ''\n \t\n---\nBody\n");
+    let values: Vec<String> = read(&written)
+        .into_iter()
+        .map(|(_, value, _)| value)
+        .collect();
+    assert_eq!(values, [String::new()]);
+}
+
+#[test]
 fn a_path_that_names_no_field_is_refused() {
     let text = "---\na: b\nc:\n  d: e\nlist: [f]\n---\n";
     for (path, at) in [
