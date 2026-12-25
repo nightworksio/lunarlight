@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-of-no-lines-before-a-deeper-comment-goes-single",
+  "input": {
+    "text": "a: |\n    x\n  # c\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": ""
+  },
+  "expect": {
+    "ok": "a: ''\n  # c\nb: 1\n"
+  }
+}
