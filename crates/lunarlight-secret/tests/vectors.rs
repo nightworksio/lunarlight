@@ -24,6 +24,12 @@
 //!   one by one, and `swept/…` every line put together from one name and
 //!   the separators, values and texts around them that each rule starts
 //!   at, stops at or looks past.
+//!   `unicode-17` holds names that end in a character Unicode 17.0 or 16.0
+//!   added, a capital letter, a small one, a digit and a sign that is none
+//!   of them, beside characters every version has: a name is a field's
+//!   where it holds a letter that is no small one or a number, and no name
+//!   where it holds the sign, so a reader that asks an older Unicode
+//!   answers otherwise.
 //! - `excerpt/…`: `input` is `{ "said", "most" }`, another system's words
 //!   and the most characters kept of them. `expect` is `{ "ok": <text> }`,
 //!   what `Quoted::excerpt` keeps: at most `most` characters, withheld
