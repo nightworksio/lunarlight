@@ -350,10 +350,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // place a value is off: each place linked to the one it is in and written as a pointer once it
     // is off, the work of each spent, and the count of places it stops past.
     schema: 13_900,
-    // The formats asserted where a caller asks: IDNA's tables, near 14,100 of it, as `idna` writes
-    // them for every character a label may hold under IDNA2008 or once UTS #46 has mapped it,
-    // Punycode, the grammars of dates, mailboxes, references and templates, and the pattern machine
-    // again for `regex`; the addresses are `ip`'s.
+    // The formats asserted where a caller asks: the grammars of dates, mailboxes, references and
+    // templates, host names in any script by their labels, and the pattern machine again for
+    // `regex`; a label and its tables are `idna`'s, Punycode `bytes`' and the addresses `ip`'s.
     'schema/formats': 22_600,
     // With the withholder, which takes credentials and JWTs out of another service's words, the
     // JWT by the one rule the crate writes, and cuts an excerpt of them once they are withheld, and

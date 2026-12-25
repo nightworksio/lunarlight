@@ -565,20 +565,6 @@ COPIES = [
         ],
     ),
     Copy(
-        "packages/ts/schema/src/format/data.ts",
-        "// What IDNA asks of each character a label may hold, as the Rust crate `lunarlight-schema` reads\n"
-        "// it through `lunarlight-idna`: the file `crates/lunarlight-unicode/data/idna.txt`, whose README\n"
-        "// says what its lines hold. Its `regenerate.py` writes the file and this copy of it, and a test\n"
-        "// holds the copy to the file.\n",
-        [
-            (
-                "idna.txt",
-                "IDNA",
-                "/** The tables, a table to a line: its name, then its runs of code points in hexadecimal. */\n",
-            ),
-        ],
-    ),
-    Copy(
         "packages/ts/codegen/src/data.ts",
         "// What a name cannot leave out, as the Rust crate `lunarlight-codegen` reads it through\n"
         "// `lunarlight-unicode`: the files `marks.txt`, `alphabetic.txt` and `numeric.txt` of\n"
