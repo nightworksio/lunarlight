@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "act/slack/delete-keyed-unsupported",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "act": "delete",
+    "message": "1503435956.000247",
+    "delete_key": "withdraw-2"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
