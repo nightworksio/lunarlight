@@ -8,7 +8,8 @@
  * holds, an instant to the nanosecond, a structure's bytes read big-endian, a UUID as text, a
  * source of random bytes with the draw a wait is spread by, an XML document read an event at a
  * time, a fixed count of numbers read by their place, the words of 32 and 64 bits a hash or a
- * cipher written by hand turns, and a host name as DNS writes it in ASCII.
+ * cipher written by hand turns, a host name as DNS writes it in ASCII, and a label written in
+ * Punycode and read back.
  *
  * Internal to the Lunarlight packages. Every implementation reads a text as its bytes of UTF-8,
  * so a length, half a character and a byte order mark mean the same in each of them: this is the
@@ -56,6 +57,7 @@ export {
     secondInDate,
 } from './instant.ts';
 export { Numbers } from './numbers.ts';
+export { fromPunycode, punycode } from './punycode.ts';
 export { HOST_RANDOM, type Random, draw } from './random.ts';
 export { ByteReader } from './reader.ts';
 export { lineAt, RefusedAt, RefusedOnLine } from './refused.ts';

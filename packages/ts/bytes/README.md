@@ -63,6 +63,10 @@ the Rust crates do:
   `lunarlight-bytes` reads one, whose vectors it answers: a number of
   bytes, a number in one, two or four bytes, a field one byte or two count
   (`countedU8`, `countedU16`), what is left, and the end.
+- `punycode` and `fromPunycode`: a label's code points written in Punycode
+  (RFC 3492) and read back, without `xn--`, as the Rust crate
+  `lunarlight-idna` writes and reads one. Each answers `undefined` where a
+  sum passes 32 bits, and the reading where the text writes no code points.
 - `hostNameFault` and `isHostName`: a host's name as DNS writes it in
   ASCII, by RFC 1123's grammar and the root's dot or wildcard a caller's
   rules add, as the Rust crate `lunarlight-idna` reads one in its `host`,
