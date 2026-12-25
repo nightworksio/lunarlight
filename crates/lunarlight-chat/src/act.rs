@@ -12,7 +12,7 @@ use lunarlight_crypto::{Framing, Parts};
 use lunarlight_http::base::{LED, led_from};
 use lunarlight_http::percent::{Kept, encode};
 use lunarlight_http::{IdempotencyKey, Method, Request, Response};
-use lunarlight_json::New;
+use lunarlight_json::{Document, New, Value};
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::answer::{MOST_ANSWER_BYTES, Posted, member, names_thread, object};
@@ -154,6 +154,29 @@ impl Pins {
         }
         self
     }
+}
+
+/// Whether `error` is Matrix's answer for what is not there: an event to
+/// redact that is gone, a room's state that was never set.
+fn matrix_absent(error: &Error) -> bool {
+    error.status() == Some(NOT_FOUND) && error.code() == Some(MATRIX_NOT_FOUND)
+}
+
+/// The event ids `read`, the content of a room's pinned events, lists, in
+/// its order: none where it names no list, and nothing where its `pinned`
+/// is no list or lists what is no text, as such a content is not read
+/// whole.
+fn listed(read: &Document<'_>) -> Option<Vec<String>> {
+    let Some(pinned) = member(read, "pinned") else {
+        return Some(Vec::new());
+    };
+    if !matches!(pinned.value(), Value::Array(_)) {
+        return None;
+    }
+    pinned
+        .children()
+        .map(|event| event.as_str().map(ToOwned::to_owned))
+        .collect()
 }
 
 /// The id of `message`, where it is a Matrix message that has one.
@@ -485,7 +508,7 @@ impl Target {
             (Vendor::Discord, Act::Delete | Act::Unpin) => code == DISCORD_NO_MESSAGE,
             (Vendor::Discord, Act::Crosspost) => code == DISCORD_CROSSPOSTED,
             (Vendor::Discord, Act::OpenThread) => code == DISCORD_OPENED,
-            (Vendor::Matrix, Act::Delete) => missing && code == MATRIX_NOT_FOUND,
+            (Vendor::Matrix, Act::Delete) => matrix_absent(error),
             (Vendor::Teams | Vendor::Mastodon, Act::Delete) => {
                 missing && error.reason() != Kind::Gone
             }
@@ -506,34 +529,36 @@ impl Target {
     /// What `response`, the answer to the request [`pins`](Self::pins)
     /// wrote, holds: the room's pinned events, each id as the room holds
     /// it; none where the room has never pinned one, which Matrix answers
-    /// as `404`.
+    /// as `404` and `M_NOT_FOUND`, or where its list names none.
+    ///
+    /// The list is written back whole, so one that is not read whole is
+    /// no list of none: pins written over it would unpin what others
+    /// pinned.
     ///
     /// # Errors
     ///
-    /// As [`read`](Self::read), and [`Kind::Unsupported`] for a target that
-    /// is not a Matrix room.
+    /// As [`read`](Self::read), a `404` under any other code among them;
+    /// [`Kind::Refused`] with the status for a success that is not read
+    /// whole: longer than [`MOST_ANSWER_BYTES`], which holds any event's
+    /// content, not a JSON object, with a member named twice, or whose
+    /// `pinned` is no list or lists what is no text;
+    /// [`Kind::Unsupported`] for a target that is not a Matrix room.
     pub fn read_pins(&self, response: &Response) -> Result<Pins, Error> {
         self.pins_url()?;
-        if response.status == NOT_FOUND {
-            return Ok(Pins::default());
+        match self.read(response) {
+            Ok(_) => {}
+            Err(error) if matrix_absent(&error) => return Ok(Pins::default()),
+            Err(error) => return Err(error),
         }
-        self.read(response)?;
-        let events = response
+        response
             .body
             .as_deref()
-            .filter(|body| body.len() <= MOST_ANSWER_BYTES)
             .and_then(object)
-            .and_then(|read| {
-                let pinned = member(&read, "pinned")?;
-                Some(
-                    pinned
-                        .children()
-                        .filter_map(|event| event.as_str().map(ToOwned::to_owned))
-                        .collect(),
-                )
+            .and_then(|read| listed(&read))
+            .map(|events| Pins { events })
+            .ok_or_else(|| {
+                Error::of(Kind::Refused, self.vendor).answered(response.status, None, None, None)
             })
-            .unwrap_or_default();
-        Ok(Pins { events })
     }
 
     /// The request that sets the pinned events of the Matrix room to

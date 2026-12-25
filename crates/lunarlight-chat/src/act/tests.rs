@@ -697,7 +697,7 @@ fn a_matrix_room_s_pins_are_read_changed_and_written_whole() {
         Some("Bearer hidden")
     );
     let pins = target
-        .read_pins(&answer(200, &[], r#"{"pinned":["$a:m","$b:m",7]}"#))
+        .read_pins(&answer(200, &[], r#"{"pinned":["$a:m","$b:m"],"other":7}"#))
         .unwrap();
     assert_eq!(pins.events(), ["$a:m", "$b:m"]);
     assert_eq!(
@@ -730,4 +730,90 @@ fn a_matrix_room_s_pins_are_read_changed_and_written_whole() {
     assert!(write.repeatable);
     assert_eq!(body(&write), json!({ "pinned": ["$b:m", "$c:m"] }));
     assert_eq!(write.url.expose(), read.url.expose());
+}
+
+#[test]
+fn a_matrix_room_s_pins_that_are_not_read_whole_are_no_list_of_none() {
+    let target = matrix();
+    let big = format!(
+        r#"{{"pinned":[],"pad":"{}"}}"#,
+        "x".repeat(MOST_ANSWER_BYTES)
+    );
+    for unread in [
+        "",
+        "<html>ok</html>",
+        r#"["$a:m"]"#,
+        r#"{"pinned":"$a:m"}"#,
+        r#"{"pinned":{"0":"$a:m"}}"#,
+        r#"{"pinned":null}"#,
+        r#"{"pinned":["$a:m",7]}"#,
+        r#"{"pinned":["$a:m",["$b:m"]]}"#,
+        r#"{"pinned":[null]}"#,
+        r#"{"pinned":["$a:m"],"pinned":[]}"#,
+        big.as_str(),
+    ] {
+        let error = target.read_pins(&answer(200, &[], unread)).unwrap_err();
+        assert_eq!(
+            (error.reason(), error.status(), error.vendor()),
+            (Kind::Refused, Some(200), Some(Vendor::Matrix)),
+            "{}",
+            unread.chars().take(40).collect::<String>()
+        );
+    }
+    let mut bare = answer(200, &[], "");
+    bare.body = None;
+    assert_eq!(
+        target.read_pins(&bare).unwrap_err().status(),
+        Some(200),
+        "a success with no body lists nothing"
+    );
+    // A list that names none is one of none, and one read whole keeps each
+    // id as the room holds it, shaped as an event's or not.
+    for (read, events) in [
+        (r#"{"pinned":[]}"#, vec![]),
+        (r#"{"pinned":["", "not an id"]}"#, vec!["", "not an id"]),
+    ] {
+        assert_eq!(
+            target.read_pins(&answer(200, &[], read)).unwrap().events(),
+            events,
+            "{read}"
+        );
+    }
+}
+
+#[test]
+fn a_matrix_room_has_no_pins_only_where_matrix_says_its_list_is_not_found() {
+    let target = matrix();
+    let said = |status: u16, code: &str| {
+        target.read_pins(&answer(
+            status,
+            &[],
+            format!(r#"{{"errcode":"{code}","error":"x"}}"#),
+        ))
+    };
+    assert_eq!(said(404, "M_NOT_FOUND"), Ok(Pins::default()));
+    let unknown = said(404, "M_UNRECOGNIZED").unwrap_err();
+    assert_eq!(
+        (unknown.reason(), unknown.code()),
+        (Kind::Refused, Some("M_UNRECOGNIZED"))
+    );
+    let elsewhere = said(400, "M_NOT_FOUND").unwrap_err();
+    assert_eq!(
+        (elsewhere.reason(), elsewhere.status()),
+        (Kind::Refused, Some(400))
+    );
+    assert_eq!(
+        target
+            .read_pins(&answer(404, &[], "<html>no such page</html>"))
+            .unwrap_err()
+            .status(),
+        Some(404)
+    );
+    assert_eq!(
+        slack()
+            .read_pins(&answer(404, &[], r#"{"errcode":"M_NOT_FOUND"}"#))
+            .unwrap_err()
+            .reason(),
+        Kind::Unsupported
+    );
 }
