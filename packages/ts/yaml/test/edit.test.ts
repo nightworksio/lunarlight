@@ -22,15 +22,15 @@ app-y:
 
 const steps = (path: string): string[] => (path === '' ? [] : path.split('.'));
 
-/** The kind `text` is refused with where `path` is set, or put. */
-function refusal(text: string, path: string, adds = false): string {
-    return refused(text, path, adds).kind;
+/** The kind `text` is refused with where `path` is set, or put, to `value`. */
+function refusal(text: string, path: string, adds = false, value: Scalar = 1n): string {
+    return refused(text, path, adds, value).kind;
 }
 
-/** The refusal of the edit of `path` in `text`, by `put` where it `adds`. */
-function refused(text: string, path: string, adds = false): YamlError {
+/** The refusal of the edit of `path` in `text` to `value`, by `put` where it `adds`. */
+function refused(text: string, path: string, adds = false, value: Scalar = 1n): YamlError {
     try {
-        (adds ? put : set)(text, steps(path), 1n);
+        (adds ? put : set)(text, steps(path), value);
     } catch (error) {
         if (error instanceof YamlError) {
             return error;
@@ -113,6 +113,46 @@ describe('a value set', () => {
         expect(put('a:\n  ?\nb: c\n', ['a', 'd'], 1n)).toBe('a:\n  ?\n  d: 1\nb: c\n');
         expect(set('%FOO \u{1F600} b\n--- a\n', [], null)).toBe('%FOO \u{1F600} b\n--- null\n');
         expect(set('%YAML 1.2 # é\n--- a\n', [], 1n)).toBe('%YAML 1.2 # é\n--- 1\n');
+    });
+
+    test('written as nothing is not written after a colon of the mapping around', () => {
+        // A key without a `:` ends its mapping, and the `:` that follows, less deep than the
+        // mapping's keys, is that of a key written as nothing in the mapping around.
+        const values: Scalar[] = [-12n, true, 'x'];
+        for (const end of ['\n', '\r\n', '\r']) {
+            const text = `a:${end}  ? k${end}: b${end}`;
+            for (const value of values) {
+                expect(refusal(text, 'a.k', false, value)).toBe('no_path');
+                expect(refusal(text, 'a.k', true, value)).toBe('no_path');
+            }
+            // A null stays as it was.
+            expect(set(text, ['a', 'k'], null)).toBe(text);
+        }
+        // One column less deep than the mapping's keys is outside it.
+        expect(refusal('x:\n  a:\n   ? k\n  : 1\n', 'x.a.k')).toBe('no_path');
+        // A `:` at the column of the mapping's keys is the key's own.
+        expect(set('x:\n  ? k\n  :\ny: 1\n', ['x', 'k'], 2n)).toBe('x:\n  ? k\n  : 2\ny: 1\n');
+        expect(set('? a\n:\nb: 1\n', ['a'], 'x')).toBe('? a\n: x\nb: 1\n');
+        expect(put('? a\n:\nb: 1\n', ['a'], false)).toBe('? a\n: false\nb: 1\n');
+    });
+
+    test('of a key with no colon is not the value of the key after its mapping', () => {
+        // The text a fuzzer found: the key written as nothing after `?` ends the mapping under
+        // `:ll-on`, and the `:` of the line after it is that of a key written as nothing beside
+        // `:ll-on`, whose value is `:l`.
+        const text = ':ll-on:\t\r  \t?\n:  :l';
+        const options = new Options({ limits: new Limits().bytes(4096).depth(16), values: 1000 });
+        const root = read(text, options).root();
+        expect(root.get(':ll-on')?.get('')?.isNull()).toBe(true);
+        expect(root.get('')?.asString()).toBe(':l');
+        const path = [':ll-on', ''];
+        const values: Scalar[] = [-12n, false, ''];
+        for (const value of values) {
+            expect(refusal(text, ':ll-on.', false, value)).toBe('no_path');
+        }
+        expect(set(text, path, null, options)).toBe(text);
+        // The value beside it is written where it stands.
+        expect(set(text, [''], -12n, options)).toBe(':ll-on:\t\r  \t?\n:  -12');
     });
 
     test('over a block scalar leaves the lines after it', () => {

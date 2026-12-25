@@ -125,7 +125,8 @@ type Found =
           readonly tagged: boolean;
           /**
            * The column of what holds it, which a block's indentation indicator counts from: a block
-           * mapping's keys, or the `-` of a block sequence's item where the `-` is on its line.
+           * mapping's keys, or the `-` of a block sequence's item where the `-` is on its line. A
+           * mapping's value written as nothing is told by it from what follows the mapping.
            */
           readonly holder: number | undefined;
       }
@@ -492,8 +493,9 @@ export function afterLine(chars: readonly string[], end: number): number {
  * The text with the target written as `value`, or as it is where it says the same already.
  *
  * @throws {YamlError} `no_path` for a value written as nothing that no new value has a place after:
- * one whose key has no `:` after it, as `? a` and `{a}` are written, or one that stands at the start
- * of a line, as the value of a document that says nothing
+ * one whose key has no `:` after it, as `? a` and `{a}` are written, whatever `:` of another mapping
+ * follows it, or one that stands at the start of a line, as the value of a document that says
+ * nothing
  */
 function replaced(
     chars: readonly string[],
@@ -519,10 +521,15 @@ function replaced(
         // before the `:` or not, so it is written after the `:`, a space before it. A value whose
         // key has no `:` is placed at whatever comes next, which can be a `:` that begins a plain
         // scalar, as `:a` does after `?` alone on its line: that `:` is no key's, and writing after
-        // it would change the scalar.
+        // it would change the scalar. So can a `:` less deep than the keys of the value's block
+        // mapping, as the one after `a:`, `  ? k` is at the start of its line: it is the `:` of a
+        // key written as nothing in the mapping around, and what is written after it is that key's
+        // value. A flow mapping has no such column, and nothing is less deep than none.
         if (
             target.member &&
-            (chars[start] !== ':' || !endsNothing(chars[start + 1], target.flow))
+            (chars[start] !== ':' ||
+                !endsNothing(chars[start + 1], target.flow) ||
+                column(chars, start) < (target.holder ?? 0))
         ) {
             throw refusal('no_path', chars, target.start);
         }
