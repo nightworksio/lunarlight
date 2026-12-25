@@ -2,7 +2,8 @@
 bridge's own runner answers it, and the constants of the crate's
 ``tables.json``.
 
-A delivery is verified as the package is handed one. Where a vector lists
+A delivery is verified as the package is handed one, by a clock that tells
+the vector's ``now``. Where a vector lists
 what was seen, the delivery is accepted once, of a store this test keeps.
 A token whose vector says ``screen`` is screened first, with no keys, and
 the Bot Framework's key set of an ``endorsement`` vector is sorted by the
@@ -25,6 +26,7 @@ from lunarlight.webhook import (
     MOST_SIGNATURES,
     MOST_TOLERANCE,
     VENDORS,
+    Clock,
     IdTokenRules,
     Key,
     PrivateKey,
@@ -93,6 +95,13 @@ def once(given: dict[str, Any], verified: Verified) -> Verified:
     return verified.once(Store(given["seen"]), given["now"])
 
 
+def stopped(given: dict[str, Any]) -> Clock:
+    """A clock stopped at the vector's ``now``, as its text, which keeps a
+    precision past the microsecond."""
+    told: str = given["now"]
+    return lambda: told
+
+
 def lent(rules: dict[str, Any]) -> dict[str, Any]:
     """The rules a vector states, with what was issued with the token, the
     access token and the code, held as secrets."""
@@ -107,17 +116,17 @@ def delivered(given: dict[str, Any]) -> Verified:
             jwks=jwks(held["jwks"]),
             audience=held["audience"],
             email=held["email"],
-            now=given["now"],
+            clock=stopped(given),
         )
     if "id_token" in given:
         presented = dict(given["id_token"])
         screened = presented.pop("screen", None)
         token = presented.pop("token")
         keys = presented.pop("jwks", None)
-        rules = IdTokenRules(now=given["now"], **lent(presented))
+        rules = IdTokenRules(**lent(presented))
         if screened is True:
-            screen_id_token(token, rules=rules)
-        checked = check_id_token(token, jwks=None if keys is None else jwks(keys), rules=rules)
+            screen_id_token(token, rules=rules, clock=stopped(given))
+        checked = check_id_token(token, jwks=None if keys is None else jwks(keys), rules=rules, clock=stopped(given))
         return once(given, checked.verified)
     if "bot_framework" in given:
         bot = given["bot_framework"]
@@ -126,7 +135,7 @@ def delivered(given: dict[str, Any]) -> Verified:
             jwks=jwks(bot["jwks"]),
             app_id=bot["app_id"],
             channel=bot["channel"],
-            now=given["now"],
+            clock=stopped(given),
             cloud=bot.get("cloud"),
         )
         return once(given, framed.verified)
@@ -138,7 +147,7 @@ def delivered(given: dict[str, Any]) -> Verified:
             body=data,
             headers=[(name, value) for name, value in given.get("headers") or []],
             keys=[Key(Secret(key["secret"]), key.get("id")) for key in given.get("keys") or []],
-            now=given["now"],
+            clock=stopped(given),
             vendor=given.get("vendor"),
             scheme=scheme(given["scheme"]) if "scheme" in given else None,
             method=given.get("method"),

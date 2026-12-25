@@ -36,7 +36,6 @@ def test_the_rules_of_an_id_token_show_no_credential_issued_with_it() -> None:
     rules = IdTokenRules(
         issuers=["https://issuer.example"],
         audiences=["app"],
-        now="2026-01-01T00:00:00Z",
         access_token=Secret(VALUE),
         code=Secret.named("CODE", VALUE),
     )

@@ -16,7 +16,6 @@ try:
         headers=request.headers.items(),
         body=request.body,
         keys=[Key(Secret.named("STRIPE_WEBHOOK", "whsec_..."))],
-        now=datetime.now(UTC),
     ).once(seen, until=datetime.now(UTC))
 except Refused as refused:
     respond(400, refused.reason)
@@ -24,13 +23,17 @@ except Refused as refused:
 
 `verify` holds a delivery to its vendor's scheme, one of `VENDORS`, or a
 `Scheme` of your own (`Scheme.body`, `Scheme.stamped`, `Scheme.token`),
-with the `Key`s it may be signed with, at the instant you read from your
-own clock. It answers what is `Verified`: the `scheme` it was checked
-under, what proved it, the delivery's `id` and `until` when its signed
-time is accepted.
+with the `Key`s it may be signed with. It answers what is `Verified`: the
+`scheme` it was checked under, what proved it, the delivery's `id` and
+`until` when its signed time is accepted.
+
+Every check reads the time through its `clock`, a `Clock`: a function of
+nothing that answers a `datetime` with its offset from UTC, or the RFC
+3339 text of one. It is asked once, and it is the host's clock where none
+is given, so a test or a queue judges a delivery at the time it chooses.
 
 - `tolerance` narrows or widens how many seconds its signed time is
-  accepted from `now`, to at most `MOST_TOLERANCE` (1200).
+  accepted from what the clock tells, to at most `MOST_TOLERANCE` (1200).
 - `most_signatures` refuses one that carries more signatures than it as
   `malformed`, to at most `MOST_SIGNATURES` (16); without it the first 16
   are tried and the rest passed over.
