@@ -31,6 +31,7 @@ mod callback;
 mod discord;
 mod joined;
 mod matrix;
+mod press;
 mod reply;
 mod slack;
 mod sync;

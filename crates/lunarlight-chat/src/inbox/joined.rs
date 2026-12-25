@@ -9,7 +9,9 @@
 //! server's name, and so its user's whole id, when the homeserver first
 //! answers it. Until then every user of that localpart is its own: one
 //! of another server gives it no command, which costs it nothing, and
-//! nothing is believed to be its own on a localpart's word.
+//! nothing is believed to be its own on a localpart's word:
+//! [`Inbox::read_press`] reads none of its answers until the whole id is
+//! known.
 
 use std::time::Duration;
 

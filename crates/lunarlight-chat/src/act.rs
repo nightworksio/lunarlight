@@ -158,7 +158,7 @@ impl Pins {
 
 /// Whether `error` is Matrix's answer for what is not there: an event to
 /// redact that is gone, a room's state that was never set.
-fn matrix_absent(error: &Error) -> bool {
+pub(crate) fn matrix_absent(error: &Error) -> bool {
     error.status() == Some(NOT_FOUND) && error.code() == Some(MATRIX_NOT_FOUND)
 }
 
