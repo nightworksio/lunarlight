@@ -205,6 +205,25 @@ fn an_interaction_a_gateway_session_received_is_read_from_its_dispatch_alone() {
         discord.read_dispatch(&other).unwrap_err().reason(),
         Kind::Unread
     );
+    // Another application's interaction, and one of a kind that is not
+    // read, are answered as other, as one posted is, and not refused.
+    let mut another = typing();
+    another["application_id"] = json!("1566100000000000002");
+    let mut modal = typing();
+    modal["type"] = json!(5);
+    for unasked in [another, modal] {
+        let dispatched = dispatch("INTERACTION_CREATE", &unasked.to_string());
+        let read = discord.read_dispatch(&dispatched).unwrap();
+        assert!(matches!(read.as_slice(), [Interaction::Other]), "{unasked}");
+    }
+    // One of the inbox's own that names no member is still not read.
+    let mut memberless = typing();
+    memberless.as_object_mut().unwrap().remove("member");
+    let dispatched = dispatch("INTERACTION_CREATE", &memberless.to_string());
+    assert_eq!(
+        discord.read_dispatch(&dispatched).unwrap_err().reason(),
+        Kind::Unread
+    );
     for inbox in [
         Inbox::slack(),
         Inbox::matrix("!deploy", "@bot:example.org").unwrap(),

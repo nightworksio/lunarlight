@@ -745,12 +745,17 @@ impl Inbox {
     /// [`read`](Self::read) alone, so that no unsigned post is ever taken
     /// for a dispatch.
     ///
+    /// An interaction of another application, or of a kind that is not
+    /// read, is [`Interaction::Other`], as one posted is: a session may
+    /// be handed what is not the inbox's own, and that is no fault of the
+    /// connection.
+    ///
     /// # Errors
     ///
     /// [`Kind::Unsupported`] for every service but Discord;
     /// [`Kind::Unread`] where the dispatch is not an `INTERACTION_CREATE`,
-    /// or its data is not an interaction of the inbox's application, as
-    /// [`read`](Self::read) refuses one posted.
+    /// or its data is no interaction, or names no id, channel or member,
+    /// as [`read`](Self::read) refuses one posted.
     pub fn read_dispatch(&self, dispatch: &Dispatch) -> Result<Vec<Interaction>, Error> {
         let vendor = self.vendor();
         let Taking::Discord { application } = &self.taking else {
