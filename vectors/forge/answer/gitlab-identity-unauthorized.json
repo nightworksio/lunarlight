@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-identity-unauthorized",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "identity": {}
+    },
+    "status": 401,
+    "headers": [],
+    "body": "{\"message\": \"401 Unauthorized\"}"
+  },
+  "expect": {
+    "error": "unauthorized",
+    "said": "401 Unauthorized"
+  }
+}

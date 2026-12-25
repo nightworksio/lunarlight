@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-identity-too-long",
+  "input": {
+    "forge": "github",
+    "call": {
+      "identity": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": null
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

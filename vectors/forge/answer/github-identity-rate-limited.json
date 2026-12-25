@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "answer/github-identity-rate-limited",
+  "input": {
+    "forge": "github",
+    "call": {
+      "identity": {}
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{\"message\": \"API rate limit exceeded\"}"
+  },
+  "expect": {
+    "error": "rate_limited",
+    "said": "API rate limit exceeded"
+  }
+}

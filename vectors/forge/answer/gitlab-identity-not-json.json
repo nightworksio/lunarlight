@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-identity-not-json",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "identity": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "<html>"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

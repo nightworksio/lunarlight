@@ -1,0 +1,75 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-identity-token-goes-with-both-requests",
+  "input": {
+    "forge": "forgejo",
+    "token": {
+      "access": "t0ken"
+    },
+    "call": {
+      "identity": {}
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"id\": 42, \"login\": \"ana\", \"login_name\": \"\", \"full_name\": \"Ana Vidal\", \"email\": \"ana@example.com\", \"active\": true}"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "[{\"email\": \"ana@example.com\", \"verified\": true, \"primary\": true, \"user_id\": 42, \"username\": \"ana\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "id": 42,
+        "login": "ana",
+        "name": "Ana Vidal",
+        "email": "ana@example.com"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/user",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/json"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ],
+            [
+              "Authorization",
+              "token t0ken"
+            ]
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/user/emails",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/json"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ],
+            [
+              "Authorization",
+              "token t0ken"
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

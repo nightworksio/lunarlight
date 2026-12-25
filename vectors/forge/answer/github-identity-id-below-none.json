@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-identity-id-below-none",
+  "input": {
+    "forge": "github",
+    "call": {
+      "identity": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"login\": \"octocat\", \"id\": -1}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

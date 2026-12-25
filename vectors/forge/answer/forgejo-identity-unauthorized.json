@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-identity-unauthorized",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "identity": {}
+    },
+    "status": 401,
+    "headers": [],
+    "body": "{\"message\": \"token is required\"}"
+  },
+  "expect": {
+    "error": "unauthorized",
+    "said": "token is required"
+  }
+}

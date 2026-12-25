@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-identity-on-a-server-of-its-own",
+  "input": {
+    "forge": "gitlab",
+    "api": "https://git.example/gitlab/api/v4/",
+    "call": {
+      "identity": {}
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://git.example/gitlab/api/v4/user",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

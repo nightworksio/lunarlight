@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-identity-not-there-is-refused",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "identity": {}
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"404 Project Not Found\"}"
+  },
+  "expect": {
+    "error": "answered",
+    "said": "404 Project Not Found"
+  }
+}

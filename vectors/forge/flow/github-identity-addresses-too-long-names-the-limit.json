@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "flow/github-identity-addresses-too-long-names-the-limit",
+  "input": {
+    "forge": "github",
+    "call": {
+      "identity": {}
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"login\": \"octocat\", \"id\": 583231, \"type\": \"User\", \"name\": \"The Octocat\", \"email\": \"public@example.com\"}"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "[{\"email\": \"octocat@example.com\", \"primary\": true, \"verified\": true}]",
+        "most_bytes": 32
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_long",
+    "most_bytes": 32
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-identity-id-past-most-number",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "identity": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 9007199254740992, \"login\": \"ana\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

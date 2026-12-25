@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/github-identity-on-an-enterprise-server",
+  "input": {
+    "forge": "github",
+    "api": "https://ghe.example/api/v3",
+    "call": {
+      "identity": {}
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://ghe.example/api/v3/user",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

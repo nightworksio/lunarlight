@@ -1,0 +1,44 @@
+{
+  "component": "forge",
+  "case": "flow/github-identity-primary-and-verified",
+  "input": {
+    "forge": "github",
+    "call": {
+      "identity": {}
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"login\": \"octocat\", \"id\": 583231, \"type\": \"User\", \"name\": \"The Octocat\", \"email\": \"public@example.com\"}"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "[{\"email\": \"octocat@example.com\", \"primary\": true, \"verified\": true, \"visibility\": \"private\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "id": 583231,
+        "login": "octocat",
+        "name": "The Octocat",
+        "email": "octocat@example.com"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/user",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/user/emails?per_page=100",
+          "body": null
+        }
+      ]
+    }
+  }
+}
