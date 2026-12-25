@@ -40,6 +40,8 @@ mod revision;
 mod server;
 mod session;
 pub mod stdio;
+#[cfg(test)]
+mod tables;
 mod wire;
 
 pub use content::{Content, Contents, Outcome, Prompted, ToolResult};
