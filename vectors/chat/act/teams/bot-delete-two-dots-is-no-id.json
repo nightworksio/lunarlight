@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "act/teams/bot-delete-two-dots-is-no-id",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2"
+    },
+    "act": "delete",
+    "message": ".."
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

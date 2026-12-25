@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "done/slack/delete-gone-for-good",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123ABC"
+    },
+    "act": "delete",
+    "status": 410,
+    "headers": [],
+    "body": null
+  },
+  "expect": {
+    "ok": {}
+  }
+}

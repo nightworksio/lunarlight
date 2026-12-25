@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "post/teams/bot-conversation-one-dot",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "."
+    },
+    "post": {
+      "title": "Release",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "error": "bad_place"
+  }
+}

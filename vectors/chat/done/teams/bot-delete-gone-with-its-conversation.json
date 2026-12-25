@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "done/teams/bot-delete-gone-with-its-conversation",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2"
+    },
+    "act": "delete",
+    "status": 410,
+    "headers": [],
+    "body": "{\"error\":{\"code\":\"ConversationNotFound\",\"message\":\"Conversation not found.\"}}"
+  },
+  "expect": {
+    "ok": {}
+  }
+}

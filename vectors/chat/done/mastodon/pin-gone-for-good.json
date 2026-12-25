@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "done/mastodon/pin-gone-for-good",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "act": "pin",
+    "status": 410,
+    "headers": [],
+    "body": "{\"error\":\"Gone\"}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 410,
+    "message": "Gone"
+  }
+}
