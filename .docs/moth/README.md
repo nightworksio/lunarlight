@@ -87,6 +87,7 @@ assert_eq!(response.body(), b"Buy milk");
 | [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md) | sessions, CSRF, bearer tokens, sign-in by password, OAuth and OpenID sign-in, passkeys, policies |
 | [`lunarlight-moth-otel`](../../crates/lunarlight-moth-otel/README.md) | a span per request and job, metrics, Prometheus |
 | [`lunarlight-moth-contract`](../../crates/lunarlight-moth-contract/README.md) | OpenAPI, typed clients, and a check against the released contract |
+| [`lunarlight-moth-mail`](../../crates/lunarlight-moth-mail/README.md) | a mailer over SMTP or a provider's API, and sign-in's notices sent as mail |
 | [`lunarlight-moth-cli`](../../crates/lunarlight-moth-cli/README.md) | the same application as a command-line program |
 
 ## The pages
@@ -104,6 +105,8 @@ assert_eq!(response.body(), b"Buy milk");
 - [The hosts](hosts.md): tokio, Workers, Spin, Fastly and Lambda.
 - [Auth](auth.md): sessions, CSRF, bearer tokens, passwords, sign-in at
   a provider, passkeys and policies.
+- [Mail](mail.md): a mailer over SMTP or a provider's API, a mail of
+  your own, and the notices of sign-in.
 - [Queues](queues.md), [workflows](workflows.md) and [SQL](sql.md).
 - [From an ORM to SQL](from-an-orm.md): finding, filtering, relations,
   N+1, transactions, pages and factories, each as a statement.
