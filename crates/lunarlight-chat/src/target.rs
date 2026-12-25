@@ -45,8 +45,9 @@ pub(crate) enum Way {
     /// An incoming webhook, whose URL is the credential: Slack's,
     /// Discord's, or a Teams Workflows webhook.
     Webhook {
-        /// The webhook's URL.
-        url: Secret<String>,
+        /// The webhook's URL; none for one that is not addressed, which
+        /// no request is written to.
+        url: Option<Secret<String>>,
     },
     /// An API at `base`, reached with `token`, posting to `place`: a Slack
     /// channel, a Discord channel, a Matrix room, a Teams bot's
@@ -276,11 +277,21 @@ pub(crate) enum Later {
     InThread,
 }
 
+/// How much of a webhook's URL a request made from it shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Shown {
+    /// Its origin, `https://` and its host, the rest held.
+    Origin,
+    /// Nothing of it: the whole URL is one secret.
+    Nothing,
+}
+
 /// Where a post is said: a vendor, the way it is reached, the credential
 /// that reaches it, and the limits each message is held to.
 ///
 /// Its `Debug` shows no credential: a webhook's URL and every token is a
-/// [`Secret`].
+/// [`Secret`]. A request shows a webhook's URL by its origin alone, and
+/// nothing of it where the target is [`sealed`](Self::sealed).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
     pub(crate) vendor: Vendor,
@@ -309,6 +320,8 @@ pub struct Target {
     /// The Slack workspace every Web API call names, where the app is
     /// installed across an organization.
     pub(crate) team: Option<String>,
+    /// How much of a webhook's URL a request shows.
+    pub(crate) shown: Shown,
 }
 
 impl Target {
@@ -329,6 +342,7 @@ impl Target {
             marked: Marked::WhereRead,
             later: Later::InChannel,
             team: None,
+            shown: Shown::Origin,
         }
     }
 
@@ -336,7 +350,7 @@ impl Target {
     fn webhook(vendor: Vendor, url: Secret<String>) -> Result<Self, Error> {
         Base::endpoint(url.expose(), Plain::Loopback)
             .map_err(|_| Error::of(Kind::BadUrl, vendor))?;
-        Ok(Self::reached(vendor, Way::Webhook { url }))
+        Ok(Self::reached(vendor, Way::Webhook { url: Some(url) }))
     }
 
     /// The API of `vendor` at `base`, reached with `token`, or unsigned
@@ -448,6 +462,93 @@ impl Target {
     /// As [`slack_webhook`](Self::slack_webhook).
     pub fn teams_webhook(url: Secret<String>) -> Result<Self, Error> {
         Self::webhook(Vendor::Teams, url)
+    }
+
+    /// A Teams Workflows webhook that is not addressed: it cuts a post as
+    /// [`teams_webhook`](Self::teams_webhook) does, and reads an answer,
+    /// and writes no request until it is [`addressed`](Self::addressed).
+    ///
+    /// A webhook's URL is a credential, and how a post is cut does not
+    /// depend on it: what cuts a post, to show it or to count its
+    /// messages, then holds no credential at all, and only what sends it
+    /// is given the URL.
+    ///
+    /// ```
+    /// use lunarlight_chat::{Kind, Post, Target};
+    /// use lunarlight_secret::Secret;
+    ///
+    /// let target = Target::teams_webhook_unaddressed();
+    /// let thread = target.cut(&Post::new("Release 2.0", "It is out.")?)?;
+    /// let unsent = target.request(&thread, 0, &[]).unwrap_err();
+    /// assert_eq!(unsent.reason(), Kind::BadUrl);
+    ///
+    /// let url = Secret::new("https://example.webhook.office.com/workflows/abc".to_owned());
+    /// let request = target.addressed(url)?.sealed()?.request(&thread, 0, &[])?;
+    /// assert_eq!(request.url.redacted(), "[REDACTED]");
+    /// # Ok::<(), lunarlight_chat::Error>(())
+    /// ```
+    #[must_use]
+    pub fn teams_webhook_unaddressed() -> Self {
+        Self::reached(Vendor::Teams, Way::Webhook { url: None })
+    }
+
+    /// The same webhook, at `url` in place of the URL it had, or of none:
+    /// one that was [not addressed](Self::teams_webhook_unaddressed), or
+    /// one its chat issued anew. Everything else the target was told is
+    /// kept, so a thread it cut is one it sends.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for a target that is no webhook, and for a
+    /// Discord [`forum`](Self::forum) given a URL that names a thread;
+    /// [`Kind::BadUrl`] as [`slack_webhook`](Self::slack_webhook).
+    pub fn addressed(self, url: Secret<String>) -> Result<Self, Error> {
+        let vendor = self.vendor;
+        let threaded = self.forum && crate::answer::names_thread(url.expose());
+        if !self.is_webhook() || threaded {
+            return Err(Error::of(Kind::Unsupported, vendor));
+        }
+        let Self { way, .. } = Self::webhook(vendor, url)?;
+        Ok(Self { way, ..self })
+    }
+
+    /// Whether a request can be written to it: any target but a webhook
+    /// that is [not addressed](Self::teams_webhook_unaddressed).
+    #[must_use]
+    pub const fn is_addressed(&self) -> bool {
+        !matches!(self.way, Way::Webhook { url: None })
+    }
+
+    /// The same webhook, each request showing nothing of its URL.
+    ///
+    /// A request shows a webhook's URL by its origin, `https://` and its
+    /// host, and holds the rest, so that a log says where a request went
+    /// and not the credential it went with. Where the host says too much,
+    /// as the host of a Teams workflow names the region and the
+    /// environment it runs in, a sealed target holds all of it: the
+    /// request's `Debug` and `Display` show the URL as one secret, under
+    /// the name the caller gave it, bound to the hosts it was bound to.
+    /// What this crate adds to it, as Discord's `wait=true`, is no secret
+    /// and is shown.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for a target that is no webhook: its URL is
+    /// no credential.
+    pub fn sealed(self) -> Result<Self, Error> {
+        if !self.is_webhook() {
+            return Err(Error::of(Kind::Unsupported, self.vendor));
+        }
+        Ok(Self {
+            shown: Shown::Nothing,
+            ..self
+        })
+    }
+
+    /// Whether each request shows nothing of its webhook's URL.
+    #[must_use]
+    pub const fn is_sealed(&self) -> bool {
+        matches!(self.shown, Shown::Nothing)
     }
 
     /// The Matrix room `room` on the homeserver at `homeserver`, posted to
@@ -721,10 +822,10 @@ impl Target {
     /// Discord webhook whose URL names a thread as `thread_id`, which posts
     /// into that thread and opens none.
     pub fn forum(self) -> Result<Self, Error> {
-        let threaded = match &self.way {
-            Way::Webhook { url } => crate::answer::names_thread(url.expose()),
-            Way::Api { .. } | Way::Server { .. } | Way::Topic { .. } => false,
-        };
+        let threaded = matches!(
+            &self.way,
+            Way::Webhook { url: Some(url) } if crate::answer::names_thread(url.expose())
+        );
         if self.vendor != Vendor::Discord || threaded {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         }

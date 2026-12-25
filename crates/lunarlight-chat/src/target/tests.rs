@@ -500,6 +500,84 @@ fn a_target_is_signed_anew_with_another_token_and_a_webhook_with_none() {
     }
 }
 
+#[test]
+fn a_teams_webhook_not_addressed_cuts_a_post_and_writes_no_request() {
+    let url = "https://example.webhook.office.com/workflows/abc";
+    let unaddressed = Target::teams_webhook_unaddressed();
+    let hook = Target::teams_webhook(secret(url)).unwrap();
+    assert_eq!(unaddressed.vendor(), Vendor::Teams);
+    assert!(unaddressed.is_webhook());
+    assert!(unaddressed.is_signed());
+    assert!(!unaddressed.is_addressed());
+    assert!(hook.is_addressed());
+    // It cuts a post as the webhook does, held to the same message.
+    let post = crate::Post::new("t", "words").unwrap();
+    let thread = unaddressed.cut(&post).unwrap();
+    assert_eq!(thread, hook.cut(&post).unwrap());
+    assert_eq!(unaddressed.most_message(), hook.most_message());
+    let refused = unaddressed.request(&thread, 0, &[]).unwrap_err();
+    assert_eq!(
+        (refused.reason(), refused.vendor()),
+        (Kind::BadUrl, Some(Vendor::Teams))
+    );
+    // Addressed, it is the webhook, with all it was told.
+    let limits = Limits::new().parts(3);
+    let addressed = unaddressed
+        .clone()
+        .limits(limits)
+        .single()
+        .addressed(secret(url))
+        .unwrap();
+    assert_eq!(addressed, hook.clone().limits(limits).single());
+    assert_eq!(
+        addressed.request(&thread, 0, &[]).unwrap(),
+        hook.request(&thread, 0, &[]).unwrap()
+    );
+    for url in ["http://example.org/hook", "example.org"] {
+        let refused = unaddressed.clone().addressed(secret(url)).unwrap_err();
+        assert_eq!(refused.reason(), Kind::BadUrl, "{url}");
+    }
+    // A webhook its chat issued anew takes the place of the one it was.
+    let other = "https://example.webhook.office.com/workflows/def";
+    assert_eq!(
+        hook.addressed(secret(other)).unwrap(),
+        Target::teams_webhook(secret(other)).unwrap()
+    );
+    // What is reached by a token has no URL of its own to be given.
+    let slack = Target::slack(secret("t"), "C0123ABC").unwrap();
+    assert!(slack.is_addressed());
+    assert_eq!(
+        slack.addressed(secret(url)).unwrap_err().reason(),
+        Kind::Unsupported
+    );
+}
+
+#[test]
+fn a_discord_forum_is_addressed_to_no_thread() {
+    let threaded = "https://discord.com/api/webhooks/1/x?thread_id=2";
+    let plain = Target::discord_webhook(secret("https://discord.com/api/webhooks/1/x")).unwrap();
+    // A webhook that opens no thread of its own may post into one.
+    assert_eq!(
+        plain.clone().addressed(secret(threaded)).unwrap(),
+        Target::discord_webhook(secret(threaded)).unwrap()
+    );
+    let forum = plain.forum().unwrap();
+    assert_eq!(
+        forum
+            .clone()
+            .addressed(secret(threaded))
+            .unwrap_err()
+            .reason(),
+        Kind::Unsupported
+    );
+    let other = "https://discord.com/api/webhooks/2/y";
+    let made = Target::discord_webhook(secret(other)).unwrap();
+    assert_eq!(
+        forum.addressed(secret(other)).unwrap(),
+        made.forum().unwrap()
+    );
+}
+
 /// A Slack channel by a bot's token, in the workspace `T0123ABCD`.
 fn in_team() -> Target {
     Target::slack(secret("xoxb-hidden"), "C0123")

@@ -337,7 +337,8 @@ fn discord_posted<'d>(
         return (id, channel);
     }
     let channel = text(read, "channel_id");
-    let named = matches!(&target.way, Way::Webhook { url } if names_thread(url.expose()));
+    let named =
+        matches!(&target.way, Way::Webhook { url: Some(url) } if names_thread(url.expose()));
     let threaded = target.forum || channel == id || named;
     (id, channel.filter(|_| threaded))
 }

@@ -9,7 +9,6 @@
 //! again after its answer was lost then finds its work done.
 
 use lunarlight_crypto::{Framing, Parts};
-use lunarlight_http::base::{LED, led_from};
 use lunarlight_http::percent::{Kept, encode};
 use lunarlight_http::status::GONE;
 use lunarlight_http::{IdempotencyKey, Method, Request, Response};
@@ -263,13 +262,13 @@ impl Target {
         let id = self.aimed(message)?;
         let body = write::edit_body(self, &thread.head, part, index == 0, id);
         let request = match (&self.way, vendor) {
-            (Way::Webhook { url }, Vendor::Discord) => {
+            (Way::Webhook { url: Some(url) }, Vendor::Discord) => {
                 // A webhook's buttons are kept only where the edit asks
                 // for them, as its post did.
                 let buttons = index == 0 && !thread.head.buttons.is_empty();
                 Request::new(
                     Method::Patch,
-                    message_url(url, id, self.thread_of(message), buttons),
+                    self.message_url(url, id, self.thread_of(message), buttons),
                 )
             }
             (Way::Api { base, .. }, Vendor::Slack) => under(Method::Post, base, "chat.update"),
@@ -343,10 +342,10 @@ impl Target {
         let vendor = self.vendor;
         let id = self.aimed(message)?;
         let (request, body) = match (&self.way, vendor) {
-            (Way::Webhook { url }, Vendor::Discord) => (
+            (Way::Webhook { url: Some(url) }, Vendor::Discord) => (
                 Request::new(
                     Method::Delete,
-                    message_url(url, id, self.thread_of(message), false),
+                    self.message_url(url, id, self.thread_of(message), false),
                 ),
                 None,
             ),
@@ -625,36 +624,42 @@ impl Target {
         };
         self.identify(request).at_most(MOST_ANSWER_BYTES)
     }
-}
 
-/// The URL of the message `id` of the Discord webhook `url`: its path and
-/// `/messages/` and the id, then its query, which names the thread it posts
-/// in (<https://discord.com/developers/docs/resources/webhook#edit-webhook-message>),
-/// or else `thread`, the thread the message is in, where it is in one, and
-/// asks Discord to take the message's `components` where it carries
-/// `buttons`, which it otherwise passes over; its origin shown and the rest
-/// held, bound to the hosts the webhook's URL is.
-fn message_url(url: &Secret<String>, id: &str, thread: Option<&str>, buttons: bool) -> SecretText {
-    let whole = url.expose();
-    let (path, query) = whole
-        .split_once('?')
-        .map_or((whole.as_str(), None), |(path, query)| (path, Some(query)));
-    let path = path.trim_end_matches('/');
-    let named = thread
-        .filter(|_| !names_thread(whole))
-        .map(|thread| format!("thread_id={}", segment(thread)));
-    let shown = buttons.then_some(WITH_COMPONENTS);
-    let query: Vec<&str> = query
-        .into_iter()
-        .chain(named.as_deref())
-        .chain(shown)
-        .collect();
-    let built = if query.is_empty() {
-        format!("{path}/messages/{}", segment(id))
-    } else {
-        format!("{path}/messages/{}?{}", segment(id), query.join("&"))
-    };
-    led_from(url, &built, LED)
+    /// The URL of the message `id` of the Discord webhook `url`: its path
+    /// and `/messages/` and the id, then its query, which names the thread
+    /// it posts in (<https://discord.com/developers/docs/resources/webhook#edit-webhook-message>),
+    /// or else `thread`, the thread the message is in, where it is in one,
+    /// and asks Discord to take the message's `components` where it
+    /// carries `buttons`, which it otherwise passes over; held as
+    /// [`hooked`](Self::hooked) holds a URL made from the webhook's.
+    fn message_url(
+        &self,
+        url: &Secret<String>,
+        id: &str,
+        thread: Option<&str>,
+        buttons: bool,
+    ) -> SecretText {
+        let whole = url.expose();
+        let (path, query) = whole
+            .split_once('?')
+            .map_or((whole.as_str(), None), |(path, query)| (path, Some(query)));
+        let path = path.trim_end_matches('/');
+        let named = thread
+            .filter(|_| !names_thread(whole))
+            .map(|thread| format!("thread_id={}", segment(thread)));
+        let shown = buttons.then_some(WITH_COMPONENTS);
+        let query: Vec<&str> = query
+            .into_iter()
+            .chain(named.as_deref())
+            .chain(shown)
+            .collect();
+        let built = if query.is_empty() {
+            format!("{path}/messages/{}", segment(id))
+        } else {
+            format!("{path}/messages/{}?{}", segment(id), query.join("&"))
+        };
+        self.hooked(url, &built)
+    }
 }
 
 /// The request that redacts the event `id` of the Matrix room at the URL
