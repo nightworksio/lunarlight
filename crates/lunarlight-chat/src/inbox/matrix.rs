@@ -39,6 +39,14 @@ impl Own {
                 .is_some_and(|(named, _)| named == local),
         }
     }
+
+    /// Its id, where the whole of it is known.
+    pub(super) fn id(&self) -> Option<&str> {
+        match self {
+            Self::Id(id) => Some(id),
+            Self::Local(_) => None,
+        }
+    }
 }
 
 /// The commands of the transaction `body`: each text message that starts
