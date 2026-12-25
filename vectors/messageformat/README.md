@@ -31,6 +31,7 @@ is about messages: `mf1` or `mf2`; `style` stands beside `placeholders` and
 | `laravel_read` | Plain messages of Laravel. | The segments of each, under it. |
 | `laravel_segment` | Counts, under each message, under each locale. | The index of the segment Laravel takes for each count, under it. |
 | `laravel_coverage` | Plain messages, under each locale. | Under each message, `categories`, what it covers of each, and `findings`. |
+| `pseudo` | Groups, each `options` and the `messages` they are for. | Under each group, in the same order: each message as it is written, or why it is not, under it. |
 
 A place is the first byte of the message in UTF-8, and the one after the last.
 
@@ -195,6 +196,25 @@ Go's passes over an answer that is neither text nor an object, and an answer
 or a selection with a null, with a field of another name or of another type
 than its own, or without `text` or `matches`. Python's passes over a
 selection with a field of another name, or without `matches`.
+
+## A pseudo-localised message
+
+The files in `pseudo/` hold messages written as pseudo-localised ones of
+the syntax they are in, as `Pseudo::write` writes them.
+
+- `options` is `{ "preset" }`, the name of a preset in the crate's
+  `tables.json`, or all four of `accents` (true or false), `share` (a
+  whole number, not below 0), `open` and `close` (text).
+- A message that is written is its text. A tag in it, as `<b>`, is
+  written as it is and is not lengthened.
+- One that is not is `[kind]`: `share_out_of_bounds` (over 200),
+  `bracket_too_long` (over 16 bytes of UTF-8), `bracket_character` (one of
+  ``{}#'\|.<>``, or U+0000 to U+001F or U+007F to U+009F) or
+  `pseudo_too_long` (what would be written is over 65536 bytes).
+- The options are looked at first, the share before the brackets, and
+  `open` whole, its length first, before `close`.
+- A message that cannot be read is `[kind, start, end]`, the first error
+  `parse` gives.
 
 ## Placeholders
 
