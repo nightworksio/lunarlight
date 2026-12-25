@@ -817,3 +817,77 @@ fn a_matrix_room_has_no_pins_only_where_matrix_says_its_list_is_not_found() {
         Kind::Unsupported
     );
 }
+
+#[test]
+fn a_matrix_redaction_is_sent_under_the_caller_s_key_where_one_is_given() {
+    let target = matrix();
+    let message = posted(Vendor::Matrix, "$a:m.example");
+    let key = IdempotencyKey::new("withdraw 2/a").unwrap();
+    let keyed = target.delete_keyed(&message, &key).unwrap();
+    assert_eq!(
+        sent(&keyed),
+        (
+            Method::Put,
+            "https://m.example/_matrix/client/v3/rooms/%21room%3Am.example/redact/%24a%3Am.example/withdraw%202%2Fa"
+                .to_owned(),
+            json!({})
+        )
+    );
+    assert!(keyed.repeatable);
+    assert_eq!(keyed.most, Some(MOST_ANSWER_BYTES));
+    assert_eq!(
+        header(&keyed, "authorization").as_deref(),
+        Some("Bearer hidden")
+    );
+    assert_eq!(
+        header(&keyed, "content-type").as_deref(),
+        Some("application/json; charset=utf-8")
+    );
+    // The key names the transaction alone: the event is the message's.
+    let other = target
+        .delete_keyed(&posted(Vendor::Matrix, "$b:m.example"), &key)
+        .unwrap();
+    assert!(
+        other
+            .url
+            .expose()
+            .ends_with("/redact/%24b%3Am.example/withdraw%202%2Fa"),
+        "{}",
+        other.url.expose().as_str()
+    );
+    assert_ne!(
+        target.delete(&message).unwrap().url.expose(),
+        keyed.url.expose()
+    );
+}
+
+#[test]
+fn only_a_matrix_room_deletes_its_own_message_under_a_key() {
+    let key = IdempotencyKey::new("k").unwrap();
+    for (target, message) in [
+        (slack(), posted(Vendor::Slack, "1503435956.000247")),
+        (discord(), posted(Vendor::Discord, "333")),
+        (mastodon(), posted(Vendor::Mastodon, "103")),
+        (
+            discord_hook("https://discord.com/api/webhooks/1/t"),
+            posted(Vendor::Discord, "333"),
+        ),
+        // Another vendor's message is refused as the target's is not: a
+        // target that deletes under no key says so first.
+        (slack(), posted(Vendor::Matrix, "$a:m.example")),
+    ] {
+        assert_eq!(
+            target.delete_keyed(&message, &key).unwrap_err().reason(),
+            Kind::Unsupported,
+            "{:?}",
+            target.vendor()
+        );
+    }
+    let another = matrix()
+        .delete_keyed(&posted(Vendor::Discord, "333"), &key)
+        .unwrap_err();
+    assert_eq!(
+        (another.reason(), another.vendor()),
+        (Kind::BadId, Some(Vendor::Matrix))
+    );
+}

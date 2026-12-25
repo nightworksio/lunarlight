@@ -373,18 +373,8 @@ impl Target {
                     .part(id)
                     .digest()
                     .half_hex();
-                (
-                    Request::new(
-                        Method::Put,
-                        SecretText::plain(format!(
-                            "{}/redact/{}/{txn}",
-                            room_url(base, place),
-                            segment(id)
-                        )),
-                    )
-                    .repeatable(),
-                    Some("{}".to_owned()),
-                )
+                let room = room_url(base, place);
+                (redaction(&room, id, &txn), Some("{}".to_owned()))
             }
             (Way::Server { base, .. }, Vendor::Mastodon) => (
                 under(
@@ -397,6 +387,27 @@ impl Target {
             _ => return Err(Error::of(Kind::Unsupported, vendor)),
         };
         Ok(self.sent(request, body))
+    }
+
+    /// The request [`delete`](Self::delete) writes, sent to a Matrix room
+    /// under the transaction id `key`, which the caller keeps for this one
+    /// redaction, percent-encoded, as an edit under a key of the caller's
+    /// is: a caller that names each thing it does by a key of its own
+    /// names its redactions so too, and the same one sent again under
+    /// `key` is taken once.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for a target that is not a Matrix room, the
+    /// one vendor whose delete is taken once under a key; [`Kind::BadId`]
+    /// as [`edit`](Self::edit).
+    pub fn delete_keyed(&self, message: &Posted, key: &IdempotencyKey) -> Result<Request, Error> {
+        let (Way::Api { base, place, .. }, Vendor::Matrix) = (&self.way, self.vendor) else {
+            return Err(Error::of(Kind::Unsupported, self.vendor));
+        };
+        let id = self.aimed(message)?;
+        let request = redaction(&room_url(base, place), id, &segment(key.as_str()));
+        Ok(self.sent(request, Some("{}".to_owned())))
     }
 
     /// The request that pins `message`: to its channel on Slack's Web API
@@ -638,6 +649,17 @@ fn message_url(url: &Secret<String>, id: &str, thread: Option<&str>, buttons: bo
         format!("{path}/messages/{}?{}", segment(id), query.join("&"))
     };
     led_from(url, &built, LED)
+}
+
+/// The request that redacts the event `id` of the Matrix room at the URL
+/// `room`, under the transaction id `txn`, written as a segment of a path
+/// (<https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidredacteventidtxnid>).
+fn redaction(room: &str, id: &str, txn: &str) -> Request {
+    Request::new(
+        Method::Put,
+        SecretText::plain(format!("{room}/redact/{}/{txn}", segment(id))),
+    )
+    .repeatable()
 }
 
 /// The path of the Discord message `id` in the channel or thread
