@@ -4,7 +4,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{Credential, HttpError, TooLong, UnansweredKind};
+use lunarlight_http::{Credential, ServiceAnswer, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 /// What went wrong.
@@ -167,12 +167,11 @@ impl fmt::Display for Kind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     kind: Kind,
-    status: Option<u16>,
-    retry_after: Option<Duration>,
+    /// What the service answered: the status, the wait it asked for, what
+    /// it said, the limit an answer too long was read within and the
+    /// client's account, as every client of a service holds them.
+    answered: ServiceAnswer,
     text: Option<usize>,
-    said: Option<Box<Quoted>>,
-    long: Option<TooLong>,
-    unanswered: Option<Box<HttpError>>,
 }
 
 impl Error {
@@ -181,19 +180,15 @@ impl Error {
     pub const fn new(kind: Kind) -> Self {
         Self {
             kind,
-            status: None,
-            retry_after: None,
+            answered: ServiceAnswer::NONE,
             text: None,
-            said: None,
-            long: None,
-            unanswered: None,
         }
     }
 
     /// A refusal of `kind` the service answered with `status`.
     pub(crate) fn answered(kind: Kind, status: u16) -> Self {
         Self {
-            status: Some(status),
+            answered: ServiceAnswer::of(status),
             ..Self::new(kind)
         }
     }
@@ -201,7 +196,7 @@ impl Error {
     /// The same error, quoting `said` where there is anything to quote.
     pub(crate) fn saying(self, said: Option<Quoted>) -> Self {
         Self {
-            said: said.map(Box::new),
+            answered: self.answered.saying(said),
             ..self
         }
     }
@@ -209,7 +204,7 @@ impl Error {
     /// The same error, with the wait the service asked for.
     pub(crate) fn waiting(self, retry_after: Option<Duration>) -> Self {
         Self {
-            retry_after,
+            answered: self.answered.waiting(retry_after),
             ..self
         }
     }
@@ -219,16 +214,6 @@ impl Error {
         Self {
             text: Some(index),
             ..self
-        }
-    }
-
-    /// The client's `error`: nothing answered.
-    #[must_use]
-    pub fn unanswered(error: HttpError) -> Self {
-        let kind = Kind::Unanswered(error.unanswered());
-        Self {
-            unanswered: Some(Box::new(error)),
-            ..Self::new(kind)
         }
     }
 
@@ -245,71 +230,11 @@ impl Error {
         self.kind.name()
     }
 
-    /// The status the service answered with, where that is part of the
-    /// reason.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.status
-    }
-
-    /// How long the service asked to be left alone, by its `Retry-After`
-    /// or the reset of its rate limit, where it said.
-    ///
-    /// The wait is the service's own word and has no ceiling: whoever
-    /// waits decides how long is too long.
-    #[must_use]
-    pub const fn retry_after(&self) -> Option<Duration> {
-        self.retry_after
-    }
-
     /// The place of the text that is longer than the service takes in one
     /// request on its own, which no batch can send.
     #[must_use]
     pub const fn text(&self) -> Option<usize> {
         self.text
-    }
-
-    /// The most bytes of an answer that were read, where it was longer:
-    /// the limit that held, which may be less than the request asked for
-    /// where an egress policy reads less.
-    #[must_use]
-    pub const fn most(&self) -> Option<usize> {
-        TooLong::most_of(self.long)
-    }
-
-    /// What the service said of a refused request, with anything that reads
-    /// as a credential withheld, cut to the characters the
-    /// [`Limits`](crate::Limits) quote and withheld again.
-    ///
-    /// A service may repeat a text, which may hold anything, so what is
-    /// quoted is the caller's to show with care.
-    #[must_use]
-    pub fn said(&self) -> Option<&Quoted> {
-        self.said.as_deref()
-    }
-
-    /// The client's account of why nothing answered, where nothing did.
-    #[must_use]
-    pub fn unanswered_by(&self) -> Option<&HttpError> {
-        self.unanswered.as_deref()
-    }
-}
-
-/// Nothing answered: the client's error, as [`Error::unanswered`] keeps
-/// it, so that [`run`](crate::run) hands it on as a call's own.
-impl From<HttpError> for Error {
-    fn from(error: HttpError) -> Self {
-        Self::unanswered(error)
-    }
-}
-
-/// An answer longer than is read, named by the limit that held.
-impl From<TooLong> for Error {
-    fn from(long: TooLong) -> Self {
-        Self {
-            long: Some(long),
-            ..Self::new(Kind::TooLong)
-        }
     }
 }
 
@@ -317,28 +242,46 @@ impl From<TooLong> for Error {
 /// where there are any.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(error) = &self.unanswered {
-            return write!(f, "{}: {error}", self.kind);
-        }
-        fmt::Display::fmt(&self.kind, f)?;
-        if let Some(long) = self.long {
-            write!(f, "{}", long.clause())?;
-        }
-        if let Some(status) = self.status {
-            write!(f, " ({status})")?;
+        self.answered.fmt_after(&self.kind, f)?;
+        if self.answered.unanswered_by().is_some() {
+            return Ok(());
         }
         if let Some(text) = self.text {
             write!(f, ", text {text}")?;
         }
-        if let Some(wait) = self.retry_after {
+        if let Some(wait) = self.answered.retry_after() {
             write!(f, "; wait {}s", wait.as_secs())?;
         }
-        if let Some(said) = &self.said {
+        if let Some(said) = self.answered.said() {
             write!(f, ": {said}")?;
         }
         Ok(())
     }
 }
+
+lunarlight_http::answers!(Error.answered:
+    status,
+    /// By the service's `Retry-After` or the reset of its rate limit.
+    ///
+    /// The wait is the service's own word and has no ceiling: whoever
+    /// waits decides how long is too long.
+    retry_after,
+    most,
+    /// It is cut to the characters the [`Limits`](crate::Limits) quote and
+    /// withheld again.
+    ///
+    /// A service may repeat a text, which may hold anything, so what is
+    /// quoted is the caller's to show with care.
+    said,
+    unanswered_by,
+);
+
+// A call hands a client's error on as its own, and an answer longer than
+// is read is named by the limit that held.
+lunarlight_http::answers!(Error.answered where
+    unanswered => Kind::Unanswered,
+    too_long => Kind::TooLong,
+);
 
 impl std::error::Error for Error {}
 

@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use lunarlight_http::{HttpError, TooLong};
 use lunarlight_secret::SecretText;
 
 use super::*;
