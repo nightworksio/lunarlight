@@ -69,10 +69,11 @@ this is what each of them holds:
   `Escape` reading as they said, and any text escaped reading back as itself,
   and `xml_read`, the events end to end within the depth, an error given
   again, `parse` of the same mind, and any element read whole.
-- Three of `messageformat`: `messageformat_parse`, both syntaxes read, checked
+- Four of `messageformat`: `messageformat_parse`, both syntaxes read, checked
   and written, `messageformat_plural_forms`, the `Plural-Forms` reader alone
-  and in a PO header, and `messageformat_placeholders`, every syntax, each
-  placeholder read back alone from its own bytes, and compared.
+  and in a PO header, `messageformat_placeholders`, every syntax, each
+  placeholder read back alone from its own bytes, and compared, and
+  `messageformat_pseudo`, one written pseudo-localised and read back.
 - `locale_read` over every reader of `locale` and a name in any spelling read
   by the system told.
 - Two of `http`: `http_challenge` over `WWW-Authenticate`, and `http_host`,
