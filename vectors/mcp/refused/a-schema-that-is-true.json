@@ -1,0 +1,20 @@
+{
+  "component": "mcp",
+  "case": "refused/a-schema-that-is-true",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1",
+      "tools": [
+        {
+          "name": "a",
+          "input": "true"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "detail": "invalid"
+  }
+}

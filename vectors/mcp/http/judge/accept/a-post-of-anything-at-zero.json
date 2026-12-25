@@ -1,0 +1,21 @@
+{
+  "component": "mcp",
+  "case": "http/judge/accept/a-post-of-anything-at-zero",
+  "input": {
+    "method": "POST",
+    "headers": [
+      [
+        "Accept",
+        "*/*;q=0"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": "not_acceptable",
+      "status": 406,
+      "allow": null,
+      "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"the request does not accept what the endpoint answers with\"},\"id\":null}"
+    }
+  }
+}

@@ -1,0 +1,232 @@
+{
+  "component": "mcp",
+  "case": "session/resources/read-and-not-found",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "title": "Acme",
+      "limits": {
+        "page": 2,
+        "pending": 2,
+        "batch": 3,
+        "uri": 16
+      },
+      "tools": [
+        {
+          "name": "add",
+          "input": "{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"}},\"required\":[\"a\"]}",
+          "output": "{\"type\":\"object\",\"required\":[\"sum\"]}",
+          "title": "Add",
+          "description": "Adds."
+        },
+        {
+          "name": "echo",
+          "input": "{\"type\":\"object\"}"
+        },
+        {
+          "name": "third",
+          "input": "{\"type\":\"object\"}"
+        }
+      ],
+      "resources": [
+        {
+          "uri": "file:///a",
+          "name": "a",
+          "title": "A",
+          "description": "First.",
+          "mime": "text/plain"
+        }
+      ],
+      "templates": [
+        {
+          "uri": "file:///{p}",
+          "name": "files"
+        }
+      ],
+      "prompts": [
+        {
+          "name": "review",
+          "title": "Review",
+          "description": "Reviews.",
+          "arguments": [
+            {
+              "name": "code",
+              "description": "Code.",
+              "required": true
+            },
+            {
+              "name": "style"
+            }
+          ]
+        }
+      ]
+    },
+    "resumed": {
+      "revision": "2025-11-25",
+      "phase": "ready"
+    },
+    "steps": [
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources/read\",\"params\":{\"uri\":\"file:///a\"}}"
+      },
+      {
+        "answer": {
+          "ticket": 1,
+          "outcome": {
+            "tool": {
+              "content": [
+                {
+                  "text": "a"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "answer": {
+          "ticket": 1,
+          "outcome": {
+            "resource": [
+              {
+                "uri": "file:///a",
+                "mime": "text/plain",
+                "text": "hi"
+              },
+              {
+                "uri": "file:///a",
+                "blob": "Zm9v"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"resources/read\",\"params\":{\"uri\":\"file:///abcdefgh\"}}"
+      },
+      {
+        "answer": {
+          "ticket": 2,
+          "outcome": "not_found"
+        }
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"resources/read\",\"params\":{\"uri\":\"file:///abcdefghi\"}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"resources/read\",\"params\":{\"uri\":\"\"}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"resources/read\",\"params\":{\"uri\":1}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"resources/read\",\"params\":{}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"resources/read\"}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"resources/read\",\"params\":{\"uri\":\"a\",\"_meta\":[]}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "steps": [
+          {
+            "ask": {
+              "ticket": 1,
+              "progress": false,
+              "resource": {
+                "uri": "file:///a"
+              }
+            }
+          }
+        ],
+        "phase": "ready",
+        "pending": 1
+      },
+      {
+        "error": "mismatched",
+        "detail": null
+      },
+      {
+        "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"contents\":[{\"uri\":\"file:///a\",\"mimeType\":\"text/plain\",\"text\":\"hi\"},{\"uri\":\"file:///a\",\"blob\":\"Zm9v\"}]},\"id\":1}"
+      },
+      {
+        "steps": [
+          {
+            "ask": {
+              "ticket": 2,
+              "progress": false,
+              "resource": {
+                "uri": "file:///abcdefgh"
+              }
+            }
+          }
+        ],
+        "phase": "ready",
+        "pending": 1
+      },
+      {
+        "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32002,\"message\":\"Resource not found\",\"data\":{\"uri\":\"file:///abcdefgh\"}},\"id\":2}"
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32602,\"message\":\"Invalid params\"},\"id\":3}"
+          }
+        ],
+        "phase": "ready",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32602,\"message\":\"Invalid params\"},\"id\":3}"
+          }
+        ],
+        "phase": "ready",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32602,\"message\":\"Invalid params\"},\"id\":3}"
+          }
+        ],
+        "phase": "ready",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32602,\"message\":\"Invalid params\"},\"id\":3}"
+          }
+        ],
+        "phase": "ready",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32602,\"message\":\"Invalid params\"},\"id\":3}"
+          }
+        ],
+        "phase": "ready",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32602,\"message\":\"Invalid params\"},\"id\":3}"
+          }
+        ],
+        "phase": "ready",
+        "pending": 0
+      }
+    ]
+  }
+}

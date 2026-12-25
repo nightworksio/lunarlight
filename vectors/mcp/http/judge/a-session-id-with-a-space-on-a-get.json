@@ -1,0 +1,25 @@
+{
+  "component": "mcp",
+  "case": "http/judge/a-session-id-with-a-space-on-a-get",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "Accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "Mcp-Session-Id",
+        "a b"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": "bad_session",
+      "status": 400,
+      "allow": null,
+      "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"the request's session id is not written as one\"},\"id\":null}"
+    }
+  }
+}

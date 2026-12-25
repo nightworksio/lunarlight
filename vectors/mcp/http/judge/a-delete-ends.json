@@ -1,0 +1,22 @@
+{
+  "component": "mcp",
+  "case": "http/judge/a-delete-ends",
+  "input": {
+    "method": "DELETE",
+    "headers": [
+      [
+        "Mcp-Session-Id",
+        "abc"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "entry": "end",
+      "session": "abc",
+      "stated": null,
+      "revision": "2025-03-26",
+      "resume": null
+    }
+  }
+}

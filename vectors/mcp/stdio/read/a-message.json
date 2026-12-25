@@ -1,0 +1,17 @@
+{
+  "component": "mcp",
+  "case": "stdio/read/a-message",
+  "input": {
+    "chunks": [
+      "7b226a736f6e727063223a22322e30222c226964223a312c226d6574686f64223a2270696e67227d0a"
+    ],
+    "finish": false
+  },
+  "expect": {
+    "ok": [
+      {
+        "line": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+      }
+    ]
+  }
+}

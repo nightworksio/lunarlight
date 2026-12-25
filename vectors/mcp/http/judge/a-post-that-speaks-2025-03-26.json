@@ -1,0 +1,26 @@
+{
+  "component": "mcp",
+  "case": "http/judge/a-post-that-speaks-2025-03-26",
+  "input": {
+    "method": "POST",
+    "headers": [
+      [
+        "Accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "MCP-Protocol-Version",
+        "2025-03-26"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "entry": "post",
+      "session": null,
+      "stated": "2025-03-26",
+      "revision": "2025-03-26",
+      "resume": null
+    }
+  }
+}

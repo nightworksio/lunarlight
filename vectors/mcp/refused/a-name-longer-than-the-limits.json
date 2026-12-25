@@ -1,0 +1,22 @@
+{
+  "component": "mcp",
+  "case": "refused/a-name-longer-than-the-limits",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1",
+      "limits": {
+        "name": 4
+      },
+      "tools": [
+        {
+          "name": "abcde",
+          "input": "{\"type\":\"object\"}"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

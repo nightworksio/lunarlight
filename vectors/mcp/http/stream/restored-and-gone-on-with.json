@@ -1,0 +1,50 @@
+{
+  "component": "mcp",
+  "case": "http/stream/restored-and-gone-on-with",
+  "input": {
+    "limits": {
+      "events": 2,
+      "held": 64
+    },
+    "state": "{\"stream\":3,\"next\":4,\"floor\":1,\"kept\":[[2,\"{\\\"b\\\":1}\"],[3,\"c\"]]}",
+    "steps": [
+      {
+        "expose": true
+      },
+      {
+        "event": "d"
+      },
+      {
+        "replay": "3-2"
+      },
+      {
+        "replay": "3-1"
+      },
+      {
+        "expose": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "ok": "{\"stream\":3,\"next\":4,\"floor\":1,\"kept\":[[2,\"{\\\"b\\\":1}\"],[3,\"c\"]]}"
+      },
+      {
+        "ok": "id: 3-4\ndata: d\n\n"
+      },
+      {
+        "ok": [
+          "id: 3-3\ndata: c\n\n",
+          "id: 3-4\ndata: d\n\n"
+        ]
+      },
+      {
+        "error": "forgotten"
+      },
+      {
+        "ok": "{\"stream\":3,\"next\":5,\"floor\":2,\"kept\":[[3,\"c\"],[4,\"d\"]]}"
+      }
+    ]
+  }
+}

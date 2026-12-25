@@ -1,0 +1,18 @@
+{
+  "component": "mcp",
+  "case": "stdio/read/the-last-line-unended-and-not-finished",
+  "input": {
+    "bytes": 8,
+    "chunks": [
+      "61620a6364"
+    ],
+    "finish": false
+  },
+  "expect": {
+    "ok": [
+      {
+        "line": "ab"
+      }
+    ]
+  }
+}

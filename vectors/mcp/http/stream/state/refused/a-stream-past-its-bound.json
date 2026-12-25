@@ -1,0 +1,15 @@
+{
+  "component": "mcp",
+  "case": "http/stream/state/refused/a-stream-past-its-bound",
+  "input": {
+    "limits": {
+      "events": 2,
+      "held": 4
+    },
+    "state": "{\"stream\":4294967296,\"next\":1,\"floor\":0,\"kept\":[]}",
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_state"
+  }
+}

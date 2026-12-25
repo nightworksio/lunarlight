@@ -1,0 +1,23 @@
+{
+  "component": "mcp",
+  "case": "refused/a-uri-twice",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1",
+      "resources": [
+        {
+          "uri": "file:///a",
+          "name": "a"
+        },
+        {
+          "uri": "file:///a",
+          "name": "b"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "duplicate"
+  }
+}

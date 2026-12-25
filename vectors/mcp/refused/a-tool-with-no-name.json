@@ -1,0 +1,19 @@
+{
+  "component": "mcp",
+  "case": "refused/a-tool-with-no-name",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1",
+      "tools": [
+        {
+          "name": "",
+          "input": "{\"type\":\"object\"}"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}
