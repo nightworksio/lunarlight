@@ -8,7 +8,7 @@ place a credential hides held as a secret.
 | [`http`](#http) | a request and a response as values, the `Http` port, and the fields between | yes | yes | yes |
 | [`url`](#url) | a URL read as the WHATWG URL Standard reads one | yes | | yes |
 | [`ip`](#ip) | IP addresses and ranges, read and written one way | yes | yes | yes |
-| [`idna`](#idna) | a domain name in any script, as IDNA reads it | yes | | |
+| [`idna`](#idna) | a domain name in any script, as IDNA reads it | yes | | yes |
 | [`sse`](#sse) | server-sent events, written and read in any chunks | yes | yes | yes |
 | [`socket`](#socket) | the ports a connection and a WebSocket are made through, and a WebSocket's values | yes | yes | yes |
 
@@ -174,7 +174,8 @@ assert_eq!(a_label("XN--BCHER-KVA"), Some("b\u{fc}cher".chars().collect()));
 assert_eq!(a_label("xn--abc-"), None);
 ```
 
-`http`'s `HostName` and `url` read names through it. See the
+`http`'s `HostName` and `url` read names through it. The TypeScript
+package holds the checks of a label and no mapping. See the
 [crate README](../../crates/lunarlight-idna/README.md) and
 [the spec](../spec/l0.md).
 

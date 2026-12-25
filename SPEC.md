@@ -453,6 +453,7 @@ there, so no credential is written into the JSON either way.
 | `sse` | package | yes | no | no | no | no | An event stream is read a chunk at a time as it arrives, and an event written once for each message a server sends, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `socket` | package | yes | no | no | no | no | A frame is read a chunk at a time as it arrives, and written once for each message sent, which crossing into a binding costs more than; a Worker's `WebSocket` is the host's, and the package is the values a server that frames its own bytes takes. In PHP the extension is the one implementation, as it is of every component PHP has, and it carries what its socket receives besides (ADR-0013). The ports are Rust's alone. |
 | `ip` | package | yes | no | no | no | no | Addresses and ranges, a few bytes read for each request or each entry of a list, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `idna` | package | no | no | no | no | no | A label is a few dozen characters, checked against tables once for each name, which crossing into a binding costs more than. The package holds the checks of a label and no mapping: what `secret` asks of a host on a list and `schema` of a host name in any script. |
 | `named` | package | yes | no | no | no | no | A tool refuses a name it does not know with the name that was meant, once for each mistake, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. The macro that finds a name in a closed set is Rust's alone. |
 | `cbor` | package | yes | no | no | no | no | A passkey's key, an attestation or an extension is a few kilobytes read once for each ceremony, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `bytes` | package | no | no | no | no | no | A structure's bytes read big-endian are a few bytes read once for each structure, which crossing into a binding costs more than. The package of that name is what the other packages share, internal to them, and reads a structure with `ByteReader`, which refuses through the caller's own refusal. |
@@ -478,11 +479,10 @@ there, so no credential is written into the JSON either way.
 | `hls` | package | no | no | no | no | no | A playlist is read once for each fetch of it and rewritten once for each one served, from a few kilobytes to a few megabytes, which crossing into a binding costs more than. |
 | every other component | no | no | no | no | no | no | Rust only (ADR-0007). |
 
-A TypeScript package with no module to hand its work to is pure
-TypeScript, and answers the same vectors as the crate. A package that
-signs or checks with a key reads that key with the `crypto` package, as
-the crate reads it with `crypto`, so a key is refused for the same reason
-in both languages.
+A TypeScript package with no module to hand its work to is pure TypeScript,
+and answers the same vectors as the crate. A package that signs or checks
+with a key reads that key with the `crypto` package, as the crate reads it
+with `crypto`, so a key is refused for the same reason in both languages.
 
 The `crypto` package reads keys, names algorithms and makes and checks a
 password's hash, and is pure code. Every signature is made and checked in
