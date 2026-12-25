@@ -1748,6 +1748,7 @@ dependencies = [
  "lunarlight-locale",
  "lunarlight-mail",
  "lunarlight-markdown",
+ "lunarlight-mcp",
  "lunarlight-messageformat",
  "lunarlight-named",
  "lunarlight-oauth",
@@ -2702,6 +2703,23 @@ dependencies = [
  "serde_json",
  "toml",
  "unicode-segmentation",
+]
+
+[[package]]
+name = "lunarlight-mcp"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-problem",
+ "lunarlight-rand",
+ "lunarlight-schema",
+ "lunarlight-secret",
+ "lunarlight-sse",
+ "lunarlight-testkit",
+ "serde_json",
 ]
 
 [[package]]

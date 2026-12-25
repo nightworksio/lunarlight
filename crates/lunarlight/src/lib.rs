@@ -220,6 +220,9 @@ pub use lunarlight_mail as mail;
 #[cfg(feature = "markdown")]
 pub use lunarlight_markdown as markdown;
 
+#[cfg(feature = "mcp")]
+pub use lunarlight_mcp as mcp;
+
 #[cfg(feature = "messageformat")]
 pub use lunarlight_messageformat as messageformat;
 
