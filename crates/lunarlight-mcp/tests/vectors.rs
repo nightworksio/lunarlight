@@ -22,8 +22,9 @@
 //!   `resumed` as `{ "revision", "phase" }` where the session is taken up
 //!   and not new. Each step is one of `{ "receive": <a message> }`,
 //!   `{ "answer": { "ticket", "outcome" } }`, `{ "progress": { "ticket",
-//!   "progress", "total", "message" } }` and `{ "list_changed": <a list's
-//!   name> }`, and `expect` is `{ "ok": [...] }` with an answer for each.
+//!   "progress", "total", "message" } }` and, with a list's name,
+//!   `{ "list_changed" }`, and `expect` is `{ "ok": [...] }` with an
+//!   answer for each.
 //!   A message received answers `{ "steps", "phase", "pending" }`, each of
 //!   its steps as `{ "reply" }`, `{ "ask": { "ticket", "progress", … } }`
 //!   with one of `tool` (`{ "name", "arguments" }`), `resource` (`{ "uri"
