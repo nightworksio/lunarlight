@@ -204,9 +204,10 @@ func binding(one any) (secret.Bound, error) {
 // boundSent is why the secret of a vector of bound/sent/, bound in turn to
 // each of its bindings, is not sent to its host, and whether any rendering
 // of the secret, of what a request keeps of it or of the refusal shows its
-// value.
+// value. With derived, it is the secret Derived makes from that one, its
+// value the value followed by -derived, that is asked and shown.
 func boundSent(given map[string]any) (any, error) {
-	values, err := fields(given, "bound", "name", "value", "host", "secure")
+	values, err := fields(given, "bound", "name", "value", "host", "secure", "derived")
 	if err != nil {
 		return nil, err
 	}
@@ -222,6 +223,9 @@ func boundSent(given map[string]any) (any, error) {
 			return nil, err
 		}
 		held = held.BoundTo(bound)
+	}
+	if derived, _ := values[5].(bool); derived {
+		held = held.Derived(value + "-derived")
 	}
 	host, _ := values[3].(string)
 	secure, _ := values[4].(bool)
