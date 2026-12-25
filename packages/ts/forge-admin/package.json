@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-forge-admin",
-  "description": "GitHub's, GitLab's and Forgejo's administration past what @nightworksio/lunarlight-forge reads: an app's installations and an app by its slug, a GitLab namespace's kind, the access an account has to a repository, an account's id, a GitLab token's scopes, GitHub's workflow and Actions permissions, an owner's teams and their members, an owner's repositories in an order and their custom properties, webhooks, their secret and address held as secrets, and GitLab's integrations, and CI secrets read by name and written, each value in a sealed body",
+  "description": "GitHub's, GitLab's and Forgejo's administration past what @nightworksio/lunarlight-forge reads: an app's installations and an app by its slug, a GitLab namespace's kind, the access an account has to a repository, an account's id, a GitLab token's scopes, whose account a user's token is with its verified primary address, GitHub's workflow and Actions permissions, an owner's teams and their members, an owner's repositories in an order and their custom properties, webhooks, their secret and address held as secrets, and GitLab's integrations, and CI secrets read by name and written, each value in a sealed body",
   "version": "0.0.0",
   "private": true,
   "license": "LicenseRef-Hippocratic-3.0",

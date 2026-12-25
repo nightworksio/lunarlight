@@ -1,19 +1,21 @@
-// The calls of the access an account has to a repository, an account's id and a GitLab token's
-// scopes.
+// The calls of the access an account has to a repository, an account's id, a GitLab token's scopes
+// and whose account a token is.
 
 import type { Flow, Repository } from '../../forge/src/index.ts';
 import type { Calls } from '../../forge/test/calls.ts';
 import { number, text } from '../../tools/vectors.ts';
 import {
+    type Identity,
     type Permission,
     type TokenInfo,
+    identity,
     memberAccess,
     ownAccess,
     permission,
     tokenSelf,
     userId,
 } from '../src/index.ts';
-import { got, written } from './shown.ts';
+import { got, shown, written } from './shown.ts';
 
 /** A permission, as a vector writes one. */
 function permissionWritten(found: Permission): unknown {
@@ -23,6 +25,16 @@ function permissionWritten(found: Permission): unknown {
 /** A token, as a vector writes one. */
 function token(found: TokenInfo): unknown {
     return { name: found.name(), scopes: found.scopes(), expires: found.expires() ?? null };
+}
+
+/** An account a token is, as a vector writes one. */
+function identityWritten(found: Identity): unknown {
+    return {
+        id: found.id(),
+        login: found.login(),
+        name: found.name() ?? null,
+        email: found.email() ?? null,
+    };
 }
 
 /** The flow the call `name` makes of `value` on `asked`. */
@@ -36,14 +48,16 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             return got(memberAccess(asked, number(value)), permissionWritten);
         case 'user_id':
             return got(userId(asked.api(), text(value)), (id) => id);
+        case 'identity':
+            return shown(identity(asked.api()), identityWritten);
         default:
             return got(tokenSelf(asked.api()), token);
     }
 }
 
-/** The calls of access levels, an account's id and a token's scopes. */
+/** The calls of access levels, an account's id, a token's scopes and whose account a token is. */
 export const access: Calls = {
-    calls: ['own_access', 'permission', 'member_access', 'user_id', 'token_self'],
+    calls: ['own_access', 'permission', 'member_access', 'user_id', 'token_self', 'identity'],
     flow,
     written,
 };
