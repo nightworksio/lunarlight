@@ -390,6 +390,9 @@ impl Session {
         // The protocol is JSON-RPC 2.0: an envelope of 1.0 is no request
         // of it, and no notification either.
         if request.version() != Version::Two {
+            if request.is_notification() {
+                return None;
+            }
             return request
                 .id()
                 .map(|id| failed(answerable(id), Failure::INVALID_REQUEST));

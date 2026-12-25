@@ -38,8 +38,9 @@ lunarlight-secret.workspace = true
 lunarlight-sse.workspace = true
 
 [dev-dependencies]
-# The tables the twins read, written, and random bytes the tests chose.
-lunarlight-testkit = { workspace = true, features = ["rand", "tables"] }
+# The tables the twins read, written, random bytes the tests chose, and the
+# runner of the shared vectors.
+lunarlight-testkit = { workspace = true, features = ["rand", "tables", "vectors"] }
 serde_json.workspace = true
 
 [lints]
