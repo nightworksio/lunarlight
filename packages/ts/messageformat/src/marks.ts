@@ -1,5 +1,5 @@
 // The marks in what a message says: its markup, and the tags in its text, each as its kind
-// (`open`, `close` or `standalone`), its name and where it is.
+// (`open`, `close` or `standalone`), its name and where it is; and where in a text its tags are.
 import type { Pattern, Text } from './tree.ts';
 
 export type Mark = readonly ['open' | 'close' | 'standalone', string, number, number];
@@ -18,6 +18,26 @@ export function marksOf(pattern: Pattern): Mark[] {
         }
     }
     return marks.found;
+}
+
+/** A part of a text that is of a tag: where it starts in the text as it is read, and where it ends. */
+export type Tag = readonly [number, number];
+
+/**
+ * Where the tags of a pattern are in its texts, by the place of each text in the pattern.
+ *
+ * They are the tags {@link marksOf} finds, each from its `<` to its `>`, so a tag with a value in
+ * it, as `<a href="{url}">`, is in the text before the value and in the one after it. A `<` that
+ * starts no tag, and a tag no `>` of the pattern ends, are text like any other.
+ */
+export function tagged(pattern: Pattern): ReadonlyMap<number, readonly Tag[]> {
+    const tags = new Tags();
+    for (const [at, part] of pattern.entries()) {
+        if (part.type === 'text') {
+            tags.text(at, part);
+        }
+    }
+    return tags.found;
 }
 
 /** The marks that open something nothing closes, or close what is not open. */
@@ -64,6 +84,43 @@ class Marks {
             }
             rest = rest.slice(open + 1);
             this.#within = tag(rest, part);
+        }
+    }
+}
+
+class Tags {
+    readonly found: Map<number, Tag[]> = new Map<number, Tag[]>();
+    /** What the tag whose `>` is still to come has in the texts before the one that is read. */
+    #open: (readonly [number, Tag])[] | undefined = undefined;
+
+    text(at: number, part: Text): void {
+        const { text } = part;
+        // Where the open tag starts in this text, and where it is read from.
+        let start = 0;
+        let from = 0;
+        for (;;) {
+            if (this.#open !== undefined) {
+                const close = text.indexOf('>', from);
+                if (close < 0) {
+                    this.#open.push([at, [start, text.length]]);
+                    return;
+                }
+                from = close + 1;
+                const parts: readonly (readonly [number, Tag])[] = [
+                    ...this.#open,
+                    [at, [start, from]],
+                ];
+                for (const [place, piece] of parts) {
+                    this.found.set(place, [...(this.found.get(place) ?? []), piece]);
+                }
+                this.#open = undefined;
+            }
+            start = text.indexOf('<', from);
+            if (start < 0) {
+                return;
+            }
+            from = start + 1;
+            this.#open = tag(text.slice(from), part) === undefined ? undefined : [];
         }
     }
 }

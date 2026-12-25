@@ -44,6 +44,11 @@ export function isSpace(code: number): boolean {
     return code === 0x20 || code === 0x09 || code === 0x0d || code === 0x0a || code === 0x3000;
 }
 
+/** Whether it is white space of MF2, or a mark that only says in which direction to read. */
+export function isBlank(code: number): boolean {
+    return isSpace(code) || isBidi(code);
+}
+
 /** Whether a name may start with it. */
 export function startsName(code: number): boolean {
     if (code === 0x2b || code === 0x5f) {

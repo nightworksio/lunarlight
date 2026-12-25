@@ -13,6 +13,9 @@ import {
     MessageNumber,
     PluralForms,
     PluralRules,
+    Pseudo,
+    type PseudoPreset,
+    PseudoRefused,
     type Sample,
     type Selection,
     type Syntax,
@@ -24,6 +27,7 @@ import {
 const ASKED = [
     'parse',
     'arguments',
+    'pseudo',
     'check',
     'compare',
     'format',
@@ -53,6 +57,8 @@ export function answer(input: Fields): unknown {
                         .map(({ name, kinds, start, end }) => [name, [kinds, start, end]]),
                 ),
             );
+        case 'pseudo':
+            return list(given).map((group) => pseudo(fields(group), written));
         case 'check':
             return each(given, (locale, all) =>
                 texts(all, (one) => findings(read(one).check(locale))),
@@ -391,6 +397,34 @@ function asWritten({ first, last }: Sample): string {
 /** What `answer` gives for each of the texts, under the text. */
 function texts(given: unknown, answered: (text: string) => unknown): unknown {
     return Object.fromEntries(list(given).map((one) => [text(one), answered(text(one))]));
+}
+
+/** Each message of a group as its options write it, or why nothing is written: the kind, and for a message that cannot be read its first error. */
+function pseudo(group: Fields, syntax: Syntax): unknown {
+    const options = fields(group['options']);
+    const made = (): Pseudo =>
+        options['preset'] === undefined
+            ? new Pseudo(
+                  options['accents'] === true,
+                  Number(options['share']),
+                  text(options['open']),
+                  text(options['close']),
+              )
+            : Pseudo.preset(text(options['preset']) as PseudoPreset);
+    return texts(group['messages'], (one) => {
+        try {
+            return made().write(one, syntax);
+        } catch (error) {
+            if (error instanceof PseudoRefused) {
+                return [error.kind];
+            }
+            if (error instanceof Unreadable) {
+                const [first] = error.errors;
+                return [first?.kind, first?.start, first?.end];
+            }
+            throw error;
+        }
+    });
 }
 
 /** What `answer` gives for each entry of an object, under its name. */
