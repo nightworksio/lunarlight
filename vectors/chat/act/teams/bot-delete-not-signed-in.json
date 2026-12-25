@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "act/teams/bot-delete-not-signed-in",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "place": "19:abc@thread.tacv2"
+    },
+    "act": "delete",
+    "message": "1:1fJ-x_Yz0aBcD"
+  },
+  "expect": {
+    "ok": {
+      "method": "DELETE",
+      "url": "https://smba.trafficmanager.net/teams/v3/conversations/19%3Aabc%40thread.tacv2/activities/1%3A1fJ-x_Yz0aBcD",
+      "headers": [],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}
