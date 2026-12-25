@@ -45,6 +45,13 @@ of a number, its rules and CLDR's samples. `PluralForms` reads a
 `Unevaluable` where it has no value, and says how its forms go with the
 categories CLDR gives a locale.
 
+A `Pseudo(accents, share, open, close)`, or `Pseudo.preset("expanded")`,
+writes a message as a pseudo-localised one of the same syntax with
+`write(text, syntax)`: its letters accented, each text lengthened by the
+share in 100, and all it says in brackets. Options past their bounds, and
+a message that would be written too long, raise `PseudoRefused` with its
+`kind`.
+
 Every answer is the engine's, the answer of the Rust crate, the PHP
 extension and the TypeScript package to the cases of
 `vectors/messageformat/`.
