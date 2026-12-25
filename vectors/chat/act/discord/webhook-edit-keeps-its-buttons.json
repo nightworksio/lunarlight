@@ -1,0 +1,67 @@
+{
+  "component": "chat",
+  "case": "act/discord/webhook-edit-keeps-its-buttons",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/123/token-abc"
+    },
+    "act": "edit",
+    "message": "1566200000000000020",
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready",
+      "buttons": [
+        {
+          "label": "Notes",
+          "url": "https://example.org/releases/2"
+        },
+        {
+          "label": "Subscribe",
+          "id": "subscribe"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PATCH",
+      "url": "https://discord.com/api/webhooks/123/token-abc/messages/1566200000000000020?with_components=true",
+      "headers": [
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": {
+        "content": "",
+        "embeds": [
+          {
+            "title": "Release 2",
+            "description": "Now ready"
+          }
+        ],
+        "allowed_mentions": {
+          "parse": []
+        },
+        "components": [
+          {
+            "type": 1,
+            "components": [
+              {
+                "type": 2,
+                "style": 5,
+                "label": "Notes",
+                "url": "https://example.org/releases/2"
+              },
+              {
+                "type": 2,
+                "style": 2,
+                "label": "Subscribe",
+                "custom_id": "subscribe"
+              }
+            ]
+          }
+        ]
+      },
+      "repeatable": false
+    }
+  }
+}
