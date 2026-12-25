@@ -173,7 +173,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Each family of the forge's calls, a package of its own: its calls, each a free function of the
     // core's repository, owner or API, and what each finds; the flows, the readers and the core's
     // items are `forge`'s.
-    'forge-admin': 6_000,
+    // Raised for whose account a token is: the account read as each forge writes it, the list of
+    // its addresses, and the caps a login, a name and an address taken are held to.
+    'forge-admin': 6_700,
     // Raised for a commit's checks asked again by the validators of each page of their listings,
     // and for a run, its failed jobs or one job started again.
     'forge-ci': 4_200,

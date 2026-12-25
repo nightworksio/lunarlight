@@ -6,6 +6,9 @@ past what `@nightworksio/lunarlight-forge` reads:
 - an app's installations and an app by its slug;
 - a GitLab namespace's kind, the access an account has to a repository, an
   account's id and a GitLab token's scopes;
+- whose account a user's token is, after a sign-in that named no subject:
+  its number, login, name, and its primary address where the forge marks it
+  verified;
 - GitHub's workflow and Actions permissions;
 - an owner's teams and their members, and an owner's repositories in an
   order and their custom properties;
