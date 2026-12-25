@@ -271,8 +271,8 @@ The owner's choices for every slice:
   `lunarlight-bindings`.
 
 Every slice delivers, for the components it names: the shim, the language's
-package with the API of the PHP and TS packages, a runner that reads every
-file of `vectors/<component>/`, a secrets test that prints every type
+package with the API of the extension's classes and the TS packages, a
+runner that reads every file of `vectors/<component>/`, a secrets test that prints every type
 holding a credential with every printer the language has, and the release
 job for its registry.
 
@@ -370,8 +370,8 @@ Not now, each with what would change that:
 - [x] **P7.4 `store-spin`.** (agent: `lunarlight-extractor`, M) A `Kv`
       adapter over Spin's key-value store, run in Spin in CI.
 - [x] **P7.5 `yaml`.** (agent: `lunarlight-extractor`, then
-      `lunarlight-bindings`, L) A bounded YAML reader at L1, with vectors, and
-      PHP and TS twins that hand off to Rust where it loads.
+      `lunarlight-bindings`, L) A bounded YAML reader at L1, with vectors,
+      the extension's classes and a TS package.
 - [x] **P7.6 arch: what each layer may use from outside.** (agent:
       `lunarlight-architect`, M) A per-layer allow-list of outside crates and
       a list of the runtime crates no core crate may reach, checked over every
@@ -419,7 +419,7 @@ files are disjoint.
       clean and the sentence in SPEC that holds `jiff` at 0.2 replaced by
       the rule: the shared dependencies follow the versions the users
       hold. Every manifest names the licence as
-      `LicenseRef-Hippocratic-3.0`, as the PHP packages do, so a user's
+      `LicenseRef-Hippocratic-3.0`, as the Composer package does, so a user's
       `cargo deny` takes a Lunarlight crate without a clarification of its
       own for each. The owner's choice: `oxc` moves to its latest release
       in the same package, with the MSRV raised to the one it needs.
@@ -479,7 +479,8 @@ files are disjoint.
 - [x] **P8.8 `sse`.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, M) Server-Sent Events as WHATWG defines them:
       a bounded parser (line ends, `id`, `retry`, the NUL rule), a writer,
-      and the reconnect state, with vectors and PHP and TS twins.
+      and the reconnect state, with vectors, the extension's classes and
+      a TS package.
 - [x] **P8.9 `version`.** (agent: `lunarlight-extractor`, M) SemVer,
       Composer and PEP 440 versions read and ordered, image tags, an answer
       for "cannot tell", and the size of a step, with vectors.
@@ -493,9 +494,9 @@ files are disjoint.
       through the extension (P4.0).
 - [x] **P8.11 `doctor` renderers.** (agent: `lunarlight-extractor`, S)
       Markdown for a CI step summary, SARIF and GitLab Code Quality, in
-      every language, with vectors. The owner's choices: a finding's
-      fingerprint includes what it says, and SARIF takes an optional
-      `rooted_at`.
+      Rust, TS and Go and over the C ABI, with vectors. The owner's
+      choices: a finding's fingerprint includes what it says, and SARIF
+      takes an optional `rooted_at`.
 - [x] **P8.12 OAuth 2.0 token grants.** (agent: `lunarlight-extractor`, M)
       Requests as values and answers read: client credentials, refresh,
       JWT-bearer, a federated client assertion and token exchange, a token
@@ -535,8 +536,9 @@ files are disjoint.
       written; `.env` is read as Compose reads it; a dotted path's first
       step is an INI section and the rest a Qt key joined by `\`; and an
       INI value is read in Qt's whole syntax, its escapes, lists and `@`
-      types among it. The TypeScript package is in the tree; PHP has
-      none (SPEC 2.3).
+      types among it. `config` and `yaml` have TypeScript packages, and
+      of the two the extension carries `yaml` alone, with its edit
+      (SPEC 2.3).
 - [x] **P8.16 `files`.** (agent: `lunarlight-extractor`, M) Rust only,
       behind a port: a path joined below a directory, nothing followed
       through a link, an atomic owner-only write. The owner's choices:
@@ -548,8 +550,8 @@ files are disjoint.
       indenting writer with doc comments, with vectors. The owner's
       choices: a generated name is ASCII, any other character parting its
       words; one casing in every language (`HttpServer`); and Python is a
-      language it writes for, beside Rust, TypeScript and PHP. The PHP and
-      TS packages are in the tree.
+      language it writes for, beside Rust, TypeScript and PHP. The
+      extension's classes and the TS package are in the tree.
 - [x] **P8.18 OCI Distribution and forge clients.** (agent:
       `lunarlight-extractor`, L) Requests as values: an OCI registry (token
       challenge, tags, manifests, blobs, pushing an artifact), and GitHub,
@@ -573,7 +575,8 @@ files are disjoint.
       reads it; and push sealing is one port, `PushSealer`, beside
       `KeyAgreement`, as `Sealer` is. `schedule` has classes in the
       extension and a TypeScript package, and `webpush` a TypeScript
-      package alone (SPEC 2.3).
+      package alone (SPEC 2.3); the extension's `crypto` seals a push
+      message.
 - [x] **P8.20 `vectors/pace/`.** (agent: `lunarlight-extractor`, S)
       Rust's `pace` writes the answers of its retrying as vectors: when a
       request is sent again, how long it waits, the waits `Retry-After` and
