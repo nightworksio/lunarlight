@@ -81,9 +81,11 @@ this is what each of them holds:
   however often it is asked and for the bytes it reads alone, with and without
   the white space around them, the thresholds deciding between prose and other
   alone.
-- Two of `http`: `http_challenge` over `WWW-Authenticate`, and `http_host`,
-  any text held to the host-name grammar and to the special-use names it ends
-  in.
+- Three of `http`: `http_challenge` over `WWW-Authenticate`; `http_host`, any
+  text held to the host-name grammar and to the special-use names it ends in;
+  and `http_fields`, a cookie and a jar, a `Link`, a structured field, a
+  range, a media type, a path template, a form, an escape and a reference,
+  each within its bounds and what its writer writes read back as itself.
 - Two of `yaml`: `yaml_read` within its bounds however its aliases multiply,
   and `yaml_edit`, every `set` and `put` read again holding what it wrote with
   every other value as it was.
