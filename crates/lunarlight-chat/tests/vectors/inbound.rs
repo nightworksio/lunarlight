@@ -43,6 +43,16 @@
 //!   room the target's user is joined to, so that `read_joined` names no
 //!   `room`. An `inbox` of Matrix names `own`, its user's id, or `local`,
 //!   the localpart alone, with `account` where it learns the whole id.
+//! - `pressed_answer`: `input` is `{ "target", "inbox", "since", "body"
+//!   }`, a `read_joined` whose first command is the one asked about, and
+//!   `expect` is `{ "ok": <request> }`, the request for the message it
+//!   replies to.
+//! - `read_press`: `input` is a `pressed_answer`'s with `status`,
+//!   `headers` and `answer`, the answer to that request, its body `null`
+//!   where it was longer than is read. `expect` is `{ "ok": null }` where
+//!   the command presses nothing, or `{ "ok": { "press", "relates" } }`,
+//!   the press as an `interaction/` case shows one and the
+//!   `m.relates_to` of an answer to it.
 //! - `answer_written`: `input` is `{ "target", "reply", "parts" }`, the
 //!   reply `{ "room", "event", "thread" }` as it was kept, `thread` where
 //!   the command was given in one, and each part `{ "text", "html" }`, a
@@ -67,7 +77,7 @@ use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
 use crate::acting::{outcome, refused};
-use crate::common::{Aimed, Pressed, button, target, written};
+use crate::common::{Aimed, Pressed, button, response, target, written};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -521,6 +531,48 @@ fn answering_written(input: &Json) -> Json {
     outcome(answer())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Pressing {
+    #[serde(rename = "call")]
+    _call: String,
+    target: Aimed,
+    inbox: Taking,
+    since: Option<String>,
+    body: String,
+    status: Option<u16>,
+    #[serde(default)]
+    headers: Vec<(String, String)>,
+    answer: Option<String>,
+}
+
+/// A `call/` case of `pressed_answer`, or of `read_press` where it names
+/// a `status`.
+fn pressing(input: &Json) -> Json {
+    let asked = Pressing::deserialize(input).unwrap();
+    let since = asked.since.as_deref().map(Cursor::new);
+    let read = || -> Result<Json, Error> {
+        let inbox = inbox(&asked.inbox)?;
+        let target = target(asked.target)?;
+        let synced = inbox.read_joined(since.as_ref(), asked.body.as_bytes())?;
+        let Some(Interaction::Command(command)) = synced.interactions().first() else {
+            panic!("the sync gives no command first")
+        };
+        let Some(status) = asked.status else {
+            return Ok(written(&target.pressed_answer(command)?));
+        };
+        let found = response(status, asked.headers, asked.answer);
+        let Some(press) = inbox.read_press(&target, command, &found)? else {
+            return Ok(Json::Null);
+        };
+        let done = [Written::new("Done")];
+        let answer = target.answer_written(press.reply(), &done, Seen::Everyone)?;
+        let relates = written(&answer[0])["body"]["m.relates_to"].clone();
+        Ok(json!({ "press": shown(&Interaction::Press(press)), "relates": relates }))
+    };
+    outcome(read())
+}
+
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
@@ -532,6 +584,7 @@ pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
         "sync_joined" => Some(syncing(input, true)),
         "read_sync" | "read_joined" => Some(reading_sync(input)),
         "answer_written" => Some(answering_written(input)),
+        "pressed_answer" | "read_press" => Some(pressing(input)),
         _ => None,
     }
 }

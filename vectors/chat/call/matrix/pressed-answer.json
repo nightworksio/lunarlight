@@ -1,0 +1,31 @@
+{
+  "component": "chat",
+  "case": "call/matrix/pressed-answer",
+  "input": {
+    "call": "pressed_answer",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "inbox": {
+      "vendor": "matrix",
+      "prefix": "!deploy",
+      "own": "@deploybot:matrix.example"
+    },
+    "since": "s72595_4483_1934",
+    "body": "{\"next_batch\":\"s72596_4484_1935\",\"rooms\":{\"join\":{\"!ops:other.example\":{\"timeline\":{\"events\":[{\"type\":\"m.room.message\",\"event_id\":\"$press:other.example\",\"sender\":\"@bob:other.example\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy yes\",\"m.relates_to\":{\"m.in_reply_to\":{\"event_id\":\"$answer:matrix.example\"}}}}]}}}}}"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://matrix.example/_matrix/client/v3/rooms/%21ops%3Aother.example/event/%24answer%3Amatrix.example",
+      "headers": [
+        "Authorization: Bearer syt_test_token"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}
