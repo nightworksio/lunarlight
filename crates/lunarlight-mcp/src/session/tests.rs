@@ -810,6 +810,13 @@ fn prompts_are_listed_and_given_their_arguments_in_order() {
         )))],
         result("3", r#"{"messages":[]}"#)
     );
+}
+
+#[test]
+fn a_prompt_takes_the_arguments_it_names_and_needs_those_it_requires() {
+    let server = server();
+    let mut session = ready("2025-11-25");
+    let only = r#"{"name":"review","arguments":{"code":"fn"}}"#;
     for bad in [
         r#"{"name":"nope"}"#,
         r#"{"name":1}"#,

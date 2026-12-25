@@ -13,7 +13,7 @@ use crate::{Limits, Reason, Revision, http, method};
 #[test]
 fn the_tables_are_the_constants() {
     let limits = Limits::new();
-    let names = |revisions: &[Revision]| -> Vec<&str> {
+    let names = |revisions: &[Revision]| -> Vec<&'static str> {
         revisions.iter().map(|revision| revision.name()).collect()
     };
     let batches: Vec<Revision> = Revision::ALL
