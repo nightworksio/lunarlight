@@ -194,8 +194,9 @@ pub use history::{
 };
 pub use inbox::{
     Callback, Command, Completing, Inbox, Interaction, MOST_ANSWER_PARTS, MOST_CHOICE_CHARS,
-    MOST_CHOICES, MOST_DELIVERY_BYTES, MOST_PREFIX_BYTES, MOST_SYNC_BYTES, MOST_SYNC_WAIT_MS,
-    Press, Reply, SLACK_HOOKS, SYNC_MESSAGES, Seen, Synced, TEAMS_CHANNEL, Vouched,
+    MOST_CHOICES, MOST_DELIVERY_BYTES, MOST_JOINED_BYTES, MOST_PREFIX_BYTES, MOST_SYNC_BYTES,
+    MOST_SYNC_WAIT_MS, Press, Reply, SLACK_HOOKS, SYNC_MESSAGES, Seen, Synced, TEAMS_CHANNEL,
+    Vouched,
 };
 pub use limits::{Limits, MOST_PARTS};
 pub use mention::{MOST_MENTION_NAME_CHARS, MOST_MENTIONS, Mention, Whom};

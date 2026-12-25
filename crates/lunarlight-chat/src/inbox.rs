@@ -29,6 +29,7 @@ use crate::vendor::Vendor;
 
 mod callback;
 mod discord;
+mod joined;
 mod matrix;
 mod reply;
 mod slack;
@@ -38,6 +39,7 @@ mod written;
 
 use callback::Valued;
 pub use callback::{Callback, Completing, MOST_CHOICE_CHARS, MOST_CHOICES};
+pub use joined::MOST_JOINED_BYTES;
 pub use reply::MOST_ANSWER_PARTS;
 pub use sync::{MOST_SYNC_BYTES, MOST_SYNC_WAIT_MS, SYNC_MESSAGES, Synced};
 
@@ -458,7 +460,7 @@ enum Taking {
     Discord { application: String },
     /// The Matrix messages pushed to an application service, those that
     /// start with `prefix`, from anyone but `own`.
-    Matrix { prefix: String, own: String },
+    Matrix { prefix: String, own: matrix::Own },
     /// The activities Teams posts to the bot `app`, of the cloud `cloud`,
     /// through a service at `origin`.
     Teams {
@@ -516,6 +518,16 @@ impl Inbox {
     /// [`MOST_PREFIX_BYTES`] or holds white space or a control character;
     /// [`Kind::BadId`] where `own` is not a Matrix user id.
     pub fn matrix(prefix: &str, own: &str) -> Result<Self, Error> {
+        let inbox = Self::matrix_of(prefix, matrix::Own::Id(own.to_owned()))?;
+        if !user_id(own) {
+            return Err(Error::of(Kind::BadId, Vendor::Matrix));
+        }
+        Ok(inbox)
+    }
+
+    /// The Matrix messages that begin with the word `prefix`, from anyone
+    /// but `own`.
+    fn matrix_of(prefix: &str, own: matrix::Own) -> Result<Self, Error> {
         let word = (1..=MOST_PREFIX_BYTES).contains(&prefix.len())
             && !prefix
                 .chars()
@@ -523,14 +535,9 @@ impl Inbox {
         if !word {
             return Err(Error::of(Kind::BadCommand, Vendor::Matrix));
         }
-        if !user_id(own) {
-            return Err(Error::of(Kind::BadId, Vendor::Matrix));
-        }
+        let prefix = prefix.to_owned();
         Ok(Self {
-            taking: Taking::Matrix {
-                prefix: prefix.to_owned(),
-                own: own.to_owned(),
-            },
+            taking: Taking::Matrix { prefix, own },
         })
     }
 

@@ -5,7 +5,7 @@ use lunarlight_gateway::discord::{Effect, Identify, Session, Settings};
 use lunarlight_http::{Method, Request};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::FakeRandom;
-use serde_json::Value as Json;
+use serde_json::{Value as Json, json};
 
 use crate::{Statuses, Target};
 
@@ -48,6 +48,16 @@ pub(crate) fn matrix() -> Target {
 /// A Mastodon account, which writes statuses as the server's defaults say.
 pub(crate) fn mastodon() -> Target {
     Target::mastodon("https://social.example", secret("hidden"), Statuses::new()).unwrap()
+}
+
+/// The text message `body` that `sender` wrote in a Matrix room, as the
+/// event `id` a homeserver gives.
+pub(crate) fn matrix_text(id: &str, sender: &str, body: &str) -> Json {
+    json!({
+        "type": "m.room.message", "event_id": id, "sender": sender,
+        "origin_server_ts": 1_800_000_000_000_u64,
+        "content": { "msgtype": "m.text", "body": body }
+    })
 }
 
 /// The bodies of `requests`, as each is sent.

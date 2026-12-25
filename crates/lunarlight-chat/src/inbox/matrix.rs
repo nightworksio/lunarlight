@@ -17,11 +17,35 @@ use crate::write::{MATRIX_REPLACE, MATRIX_THREAD};
 /// The kind of message a member writes as text.
 const TEXT: &str = "m.text";
 
+/// Whose messages are the inbox's own, and give no command.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Own {
+    /// The user of this id.
+    Id(String),
+    /// The user of this localpart, whatever its server is named: every
+    /// user of that localpart is passed over, so that one of another
+    /// server gives no command either.
+    Local(String),
+}
+
+impl Own {
+    /// Whether `sender`, a user's id, is the inbox's own.
+    pub(super) fn sent(&self, sender: &str) -> bool {
+        match self {
+            Self::Id(id) => sender == id,
+            Self::Local(local) => sender
+                .strip_prefix('@')
+                .and_then(|rest| rest.split_once(':'))
+                .is_some_and(|(named, _)| named == local),
+        }
+    }
+}
+
 /// The commands of the transaction `body`: each text message that starts
 /// with the word `prefix`, sent by anyone but `own`, in the order they were
 /// sent. An edit is passed over, so a command is not given again by
 /// correcting a typo in it. None where it is no transaction.
-pub(super) fn read(prefix: &str, own: &str, body: &[u8]) -> Option<Vec<Interaction>> {
+pub(super) fn read(prefix: &str, own: &Own, body: &[u8]) -> Option<Vec<Interaction>> {
     let read = document(body, MOST_DELIVERY_BYTES)?;
     let events: Vec<Node<'_>> = at(&read.root(), "events")?.children().collect();
     Some(
@@ -39,14 +63,14 @@ pub(super) fn read(prefix: &str, own: &str, body: &[u8]) -> Option<Vec<Interacti
 /// one.
 pub(super) fn command(
     prefix: &str,
-    own: &str,
+    own: &Own,
     room: &str,
     event: &Node<'_>,
 ) -> Option<Interaction> {
     if text_at(event, "type") != Some(MATRIX_MESSAGE) {
         return None;
     }
-    let sender = text_at(event, "sender").filter(|sender| user_id(sender) && *sender != own)?;
+    let sender = text_at(event, "sender").filter(|sender| user_id(sender) && !own.sent(sender))?;
     let room = Some(room).filter(|room| room_id(room))?;
     let id = text_at(event, "event_id").filter(|id| shaped(Vendor::Matrix, id))?;
     let content = at(event, "content")?;
