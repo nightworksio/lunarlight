@@ -554,3 +554,49 @@ fn an_ntfy_topic_bound_to_hosts_holds_the_request_its_body_names_it_in() {
         Vec::<lunarlight_secret::Carried>::new()
     );
 }
+
+#[test]
+fn a_bot_not_signed_in_writes_each_request_with_no_credential() {
+    let unsigned = Target::teams_bot_unsigned("https://smba.example", "19:abc").unwrap();
+    let signed = unsigned.clone().signed(secret("a-token")).unwrap();
+    // It cuts a post as the signed bot does.
+    let thread = unsigned.cut(&post()).unwrap();
+    assert_eq!(thread, signed.cut(&post()).unwrap());
+    let bare = unsigned.request(&thread, 0, &[]).unwrap();
+    let carried = signed.request(&thread, 0, &[]).unwrap();
+    assert_eq!(header(&bare, "authorization"), None);
+    assert_eq!(
+        header(&carried, "authorization").as_deref(),
+        Some("Bearer a-token")
+    );
+    // The token its caller adds as the request is sent makes it the
+    // request the signed bot writes.
+    let token = lunarlight_http::Credential::new(secret("a-token")).unwrap();
+    let sent = bare.clone().bearer(&token);
+    assert_eq!(
+        header(&sent, "authorization"),
+        header(&carried, "authorization")
+    );
+    assert_eq!((bare.method, &bare.body), (carried.method, &carried.body));
+    assert_eq!(bare.url.expose(), carried.url.expose());
+    assert_eq!(
+        bare.headers.iter().count() + 1,
+        carried.headers.iter().count()
+    );
+    assert_eq!(
+        bare.url.expose().as_str(),
+        "https://smba.example/v3/conversations/19%3Aabc/activities"
+    );
+    // What it does to a message posted carries none either, and the
+    // answer to each is read.
+    let message = crate::Posted::kept(Vendor::Teams, "1712345678901").unwrap();
+    let edit = unsigned.edit(&thread, 0, &message).unwrap();
+    let delete = unsigned.delete(&message).unwrap();
+    for request in [&edit, &delete] {
+        assert_eq!(header(request, "authorization"), None);
+    }
+    assert_eq!(
+        header(&signed.delete(&message).unwrap(), "authorization").as_deref(),
+        Some("Bearer a-token")
+    );
+}
