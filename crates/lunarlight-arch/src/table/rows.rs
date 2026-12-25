@@ -81,9 +81,9 @@ pub(super) const ROWS: &[Component] = &[
     // below it.
     at(1, core("lunarlight-idna", Layer::Base)),
     // What Unicode says of a character, from one set of tables at one
-    // version: the combining marks, the properties IDNA reads and UTS #46's
-    // mapping, which `idna`, `secret` and `codegen` read characters by. It
-    // names nothing.
+    // version: the combining marks, the characters of a word, the small
+    // letters, the properties IDNA reads and UTS #46's mapping, which `idna`,
+    // `secret`, `codegen` and `locale` read characters by. It names nothing.
     core("lunarlight-unicode", Layer::Base),
     // Bytes written as text and read back, in base64, in hexadecimal and in
     // percent-encoding, which every component that writes or reads a key,
