@@ -5,6 +5,7 @@ use serde_json::{Value as Json, json};
 
 use super::{SERVICE, activity, command, public, secret};
 use crate::inbox::{Seen, matrix, teams};
+use crate::testing::bodies;
 use crate::{Button, Cloud, Kind, Limits, MOST_BUTTONS, Style, Target};
 
 /// The first message of the answer to a Matrix command given as `content`,
@@ -69,14 +70,6 @@ fn matrix_command() -> crate::Command {
             .into_iter()
             .next(),
     )
-}
-
-/// The bodies of the requests that answer, as each is sent.
-fn bodies(requests: &[lunarlight_http::Request]) -> Vec<Json> {
-    requests
-        .iter()
-        .map(|request| serde_json::from_slice(&request.body).unwrap())
-        .collect()
 }
 
 #[test]

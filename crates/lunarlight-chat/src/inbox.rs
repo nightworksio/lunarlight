@@ -34,6 +34,7 @@ mod reply;
 mod slack;
 mod sync;
 mod teams;
+mod written;
 
 use callback::Valued;
 pub use callback::{Callback, Completing, MOST_CHOICE_CHARS, MOST_CHOICES};
