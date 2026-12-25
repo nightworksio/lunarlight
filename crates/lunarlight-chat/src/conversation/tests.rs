@@ -539,3 +539,75 @@ fn without_send_messages_a_bot_holds_nothing_that_needs_it() {
         view | send | sending
     );
 }
+
+#[test]
+fn a_discord_bot_asks_its_channel_which_server_it_is_in() {
+    let request = discord().guild().unwrap();
+    assert_eq!(request.method, Method::Get);
+    assert_eq!(
+        request.url.expose().as_str(),
+        "https://discord.com/api/v10/channels/222"
+    );
+    assert_eq!(request.most, Some(MOST_PAGE_BYTES));
+    assert_eq!(
+        lunarlight_testkit::exchange::header(&request, "authorization").as_deref(),
+        Some("Bot hidden")
+    );
+    let hook = Target::discord_webhook(secret(
+        "https://discord.com/api/webhooks/1/abcdefghijklmnopqrstuvwxyz",
+    ))
+    .unwrap();
+    let channel = response(200, &[], r#"{"id":"222","guild_id":"600"}"#);
+    for target in [hook, slack()] {
+        let vendor = target.vendor();
+        let error = target.guild().unwrap_err();
+        assert_eq!(
+            (error.reason(), error.vendor()),
+            (Kind::Unsupported, Some(vendor))
+        );
+        let error = target.read_guild(&channel).unwrap_err();
+        assert_eq!(
+            (error.reason(), error.vendor()),
+            (Kind::Unsupported, Some(vendor))
+        );
+    }
+}
+
+#[test]
+fn the_server_a_channel_names_is_read_and_none_where_it_names_none() {
+    let read = |body: &str| discord().read_guild(&response(200, &[], body));
+    assert_eq!(
+        read(r#"{"id":"222","type":15,"guild_id":"600"}"#).unwrap(),
+        Some("600".to_owned())
+    );
+    // A direct message's channel is in no server.
+    assert_eq!(read(r#"{"id":"222","type":1}"#).unwrap(), None);
+    assert_eq!(read(r#"{"id":"222","guild_id":null}"#).unwrap(), None);
+    for unread in [
+        // Another channel's answer, or none's.
+        r#"{"id":"223","guild_id":"600"}"#,
+        r#"{"guild_id":"600"}"#,
+        r#"[{"id":"222","guild_id":"600"}]"#,
+        // A server's id that is not one.
+        r#"{"id":"222","guild_id":600}"#,
+        r#"{"id":"222","guild_id":"six"}"#,
+        r#"{"id":"222","guild_id":""}"#,
+        r#"{"id":"222","guild_id":"600","guild_id":"601"}"#,
+        "not json",
+    ] {
+        let error = read(unread).unwrap_err();
+        assert_eq!(error.reason(), Kind::Refused, "{unread}");
+        assert_eq!(error.status(), Some(200), "{unread}");
+    }
+    let most = format!(
+        r#"{{"id":"222","guild_id":"600","topic":"{}"}}"#,
+        "t".repeat(MOST_PAGE_BYTES)
+    );
+    assert_eq!(read(&most).unwrap_err().reason(), Kind::Refused);
+    let missing = response(403, &[], r#"{"message":"Missing Access","code":50001}"#);
+    let error = discord().read_guild(&missing).unwrap_err();
+    assert_eq!(error.reason(), Kind::AuthFailed);
+    let gone = response(404, &[], r#"{"message":"Unknown Channel","code":10003}"#);
+    let error = discord().read_guild(&gone).unwrap_err();
+    assert_eq!(error.status(), Some(404));
+}

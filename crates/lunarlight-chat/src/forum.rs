@@ -222,7 +222,7 @@ impl Target {
     }
 
     /// The API's base and the channel of a Discord bot.
-    fn discord_bot(&self) -> Result<(&str, &str), Error> {
+    pub(crate) fn discord_bot(&self) -> Result<(&str, &str), Error> {
         match (&self.way, self.vendor) {
             (Way::Api { base, place, .. }, Vendor::Discord) => Ok((base, place)),
             _ => Err(Error::of(Kind::Unsupported, self.vendor)),

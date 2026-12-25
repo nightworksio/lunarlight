@@ -41,6 +41,11 @@
 //!   "status", "headers", "body" }`, its answer, and `expect` `{ "ok": {
 //!   "private", "archived", "shared", "externally_shared",
 //!   "pending_externally_shared", "org_shared" } }`.
+//! - `guild`: `input` is `{ "call", "target" }`, and `expect` the request
+//!   that asks which server a Discord bot's channel is in; or `{ "call",
+//!   "target", "status", "headers", "body" }`, its answer, and `expect`
+//!   `{ "ok": { "guild" } }`, the server's id, `null` where the channel is
+//!   in none.
 //! - `permissions`: `input` is `{ "call", "target", "account", "guild" }`,
 //!   and `expect` `{ "ok": [ … ] }`, the three requests that ask what the
 //!   Discord bot `account` may do in the target's channel of the server
@@ -336,6 +341,17 @@ fn conversation(input: &Json) -> Result<Json, Error> {
     }))
 }
 
+/// A `guild` call's answer.
+fn guild(input: &Json) -> Result<Json, Error> {
+    let input = Asked::deserialize(input).unwrap();
+    let target = target(input.target)?;
+    let Some(status) = input.status else {
+        return Ok(written(&target.guild()?));
+    };
+    let read = target.read_guild(&response(status, input.headers, input.body))?;
+    Ok(json!({ "guild": read }))
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Permitting {
@@ -396,6 +412,7 @@ pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
         "replies" => Some(outcome(replies(input))),
         "pinned" => Some(outcome(pinned(input))),
         "conversation" => Some(outcome(conversation(input))),
+        "guild" => Some(outcome(guild(input))),
         "permissions" => Some(outcome(permissions(input))),
         _ => None,
     }

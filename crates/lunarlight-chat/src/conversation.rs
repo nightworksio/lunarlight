@@ -2,9 +2,9 @@
 //! to it: the scopes a Slack token was granted, whether its app is
 //! installed across an Enterprise Grid organization, and whether the
 //! channel is private or open, archived, and shared beyond its workspace;
-//! and the permissions a Discord bot holds in its channel, resolved from
-//! the server's roles and the channel's overwrites as Discord resolves
-//! them.
+//! and the server a Discord bot's channel is in, and the permissions the
+//! bot holds in the channel, resolved from the server's roles and the
+//! channel's overwrites as Discord resolves them.
 //!
 //! An application that checks its setup asks once what its token lacks,
 //! rather than learning it from the first refusal. One that tells one
@@ -600,17 +600,60 @@ impl Target {
             })
     }
 
+    /// The request that asks which server a Discord bot's channel is in:
+    /// the channel itself
+    /// (<https://discord.com/developers/docs/resources/channel#get-channel>),
+    /// which names its server. A bot that is given its channel alone asks
+    /// for the server once, and then asks what the server holds: its
+    /// [`permissions`](Self::permissions) there, and a forum's
+    /// [`pinned_posts`](Self::pinned_posts). It reads at most
+    /// [`MOST_PAGE_BYTES`] of its answer.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for any target but a Discord bot.
+    pub fn guild(&self) -> Result<Request, Error> {
+        let (base, place) = self.discord_bot()?;
+        Ok(self.reading(format!("{base}/channels/{place}"), MOST_PAGE_BYTES))
+    }
+
+    /// The id of the server that `response`, the answer to the request
+    /// [`guild`](Self::guild) wrote, says the target's channel is in.
+    /// Nothing for a channel in no server, a direct message's, which names
+    /// none.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`guild`](Self::guild); a refusal where the answer is one,
+    /// as [`read`](Self::read) says it; and [`Kind::Refused`] where the
+    /// answer is longer than [`MOST_PAGE_BYTES`], is not the target's
+    /// channel, or names a server whose id is not written as Discord
+    /// writes one.
+    pub fn read_guild(&self, response: &Response) -> Result<Option<String>, Error> {
+        let (_, place) = self.discord_bot()?;
+        self.listing(response, |root| {
+            if text_at(root, "id") != Some(place) {
+                return None;
+            }
+            match at(root, "guild_id") {
+                Some(named) if !matches!(named.value(), Value::Null) => named
+                    .as_str()
+                    .filter(|id| snowflake(id))
+                    .map(|id| Some(id.to_owned())),
+                _ => Some(None),
+            }
+        })
+    }
+
     /// The base of a Discord bot's API and its channel, where the target
     /// is one, `account` its bot and `guild` a server's id.
     fn permitting(&self, account: &Account, guild: &str) -> Result<(&str, &str), Error> {
         let vendor = self.vendor;
-        let (Way::Api { base, place, .. }, Vendor::Discord) = (&self.way, vendor) else {
-            return Err(Error::of(Kind::Unsupported, vendor));
-        };
+        let reached = self.discord_bot()?;
         if account.vendor() != vendor || !snowflake(account.id()) || !snowflake(guild) {
             return Err(Error::of(Kind::BadId, vendor));
         }
-        Ok((base, place))
+        Ok(reached)
     }
 }
 
