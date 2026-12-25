@@ -1,0 +1,37 @@
+{
+  "name": "@nightworksio/lunarlight-mcp",
+  "description": "A Model Context Protocol server as a state machine that does no I/O: messages in, replies and questions to the application out, over stdio's lines or streamable HTTP",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/mcp"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. mcp/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-bytes": "workspace:^",
+    "@nightworksio/lunarlight-encoding": "workspace:^",
+    "@nightworksio/lunarlight-http": "workspace:^",
+    "@nightworksio/lunarlight-json": "workspace:^",
+    "@nightworksio/lunarlight-schema": "workspace:^",
+    "@nightworksio/lunarlight-secret": "workspace:^",
+    "@nightworksio/lunarlight-sse": "workspace:^"
+  }
+}
