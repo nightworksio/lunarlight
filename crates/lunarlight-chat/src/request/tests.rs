@@ -600,3 +600,86 @@ fn a_bot_not_signed_in_writes_each_request_with_no_credential() {
         Some("Bearer a-token")
     );
 }
+
+#[test]
+fn a_sealed_webhook_shows_nothing_of_its_url() {
+    let url = "https://prod-00.westeurope.logic.azure.com:443/workflows/abc?sig=hidden";
+    let named: Secret<String> = Secret::named("HOOK", url);
+    let bound = named
+        .only_to(["prod-00.westeurope.logic.azure.com"])
+        .unwrap();
+    let open = Target::teams_webhook(bound.clone()).unwrap();
+    assert!(!open.is_sealed());
+    let sealed = open.clone().sealed().unwrap();
+    assert!(sealed.is_sealed());
+    let thread = sealed.cut(&post()).unwrap();
+    let request = sealed.request(&thread, 0, &[]).unwrap();
+    // The URL is one secret, under its own name, bound as it was.
+    assert_eq!(request.url.expose().as_str(), url);
+    assert_eq!(request.url.redacted(), "[REDACTED:HOOK]");
+    assert_eq!(request.url.bound().as_ref(), bound.bound());
+    let shown = format!("{request:?}{request}");
+    assert!(!shown.contains("azure"), "{shown}");
+    assert!(!shown.contains("hidden"), "{shown}");
+    // Unsealed, the same request shows where it goes.
+    let shows = open.request(&thread, 0, &[]).unwrap();
+    assert!(
+        shows
+            .url
+            .redacted()
+            .starts_with("https://prod-00.westeurope.logic.azure.com"),
+        "{shows}"
+    );
+    assert_eq!(shows.url.expose(), request.url.expose());
+    assert_eq!(
+        (shows.method, &shows.headers, &shows.body),
+        (request.method, &request.headers, &request.body)
+    );
+    // A webhook sealed before it is addressed is sealed all the same.
+    let later = Target::teams_webhook_unaddressed()
+        .sealed()
+        .unwrap()
+        .addressed(bound)
+        .unwrap();
+    assert_eq!(later, sealed);
+    // What is reached by a token has no URL that is a credential.
+    let slack = Target::slack(secret("t"), "C0123ABC").unwrap();
+    assert!(!slack.is_sealed());
+    let refused = slack.sealed().unwrap_err();
+    assert_eq!(
+        (refused.reason(), refused.vendor()),
+        (Kind::Unsupported, Some(Vendor::Slack))
+    );
+}
+
+#[test]
+fn what_is_added_to_a_sealed_webhook_s_url_is_shown() {
+    let open =
+        Target::discord_webhook(secret("https://discord.com/api/webhooks/1/hidden")).unwrap();
+    let sealed = open.clone().sealed().unwrap();
+    let thread = sealed.cut(&post()).unwrap();
+    let request = sealed.request(&thread, 0, &[]).unwrap();
+    assert_eq!(request.url.redacted(), "[REDACTED]?wait=true");
+    assert_eq!(
+        request.url.expose().as_str(),
+        "https://discord.com/api/webhooks/1/hidden?wait=true"
+    );
+    // The URL of a message it posted is made from the webhook's, and is
+    // held as the webhook's is.
+    let message = crate::Posted::kept(Vendor::Discord, "3").unwrap();
+    let delete = sealed.delete(&message).unwrap();
+    assert_eq!(delete.url.redacted(), "[REDACTED]");
+    assert_eq!(
+        delete.url.expose().as_str(),
+        "https://discord.com/api/webhooks/1/hidden/messages/3"
+    );
+    let edit = sealed.edit(&thread, 0, &message).unwrap();
+    assert_eq!(edit.url.redacted(), "[REDACTED]");
+    assert_eq!(edit.url.expose(), delete.url.expose());
+    let shows = open.delete(&message).unwrap();
+    assert_eq!(
+        shows.url.redacted(),
+        "https://discord.com[REDACTED:a URL the service led to]"
+    );
+    assert_eq!(shows.url.expose(), delete.url.expose());
+}

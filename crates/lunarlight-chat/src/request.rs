@@ -9,7 +9,7 @@ use lunarlight_secret::{Secret, SecretText};
 use crate::act::segment;
 use crate::answer::{MOST_ANSWER_BYTES, Posted, names_thread};
 use crate::error::{Error, Kind};
-use crate::target::{Later, Target, Way};
+use crate::target::{Later, Shown, Target, Way};
 use crate::thread::Thread;
 use crate::vendor::{MOST_DISCORD_NONCE_CHARS, Vendor};
 use crate::write::{self, Ids};
@@ -126,20 +126,24 @@ impl Target {
         };
         let request = match &self.way {
             Way::Webhook { url } => {
+                // A webhook that is not addressed has no URL to write to.
+                let url = url
+                    .as_ref()
+                    .ok_or_else(|| Error::of(Kind::BadUrl, vendor))?;
                 let url = match (vendor, &ids.root) {
                     // A later message of a forum post goes into the thread
                     // its first opened.
-                    (Vendor::Discord, Some(thread)) => {
-                        waited(url).and(format!("&thread_id={}", segment(thread)))
-                    }
+                    (Vendor::Discord, Some(thread)) => self
+                        .waited(url)
+                        .and(format!("&thread_id={}", segment(thread))),
                     // Discord answers with the message, and its id, only
                     // where it is asked to wait for it, and shows its
                     // buttons only where it is asked to.
                     (Vendor::Discord, None) if first && !thread.head.buttons.is_empty() => {
-                        waited(url).and("&with_components=true")
+                        self.waited(url).and("&with_components=true")
                     }
-                    (Vendor::Discord, None) => waited(url),
-                    _ => led_from(url, url.expose(), LED),
+                    (Vendor::Discord, None) => self.waited(url),
+                    _ => self.hooked(url, url.expose()),
                 };
                 Request::new(Method::Post, url).header("Content-Type", SecretText::plain(JSON))
             }
@@ -245,6 +249,28 @@ impl Target {
         }
     }
 
+    /// `written`, a URL made from the webhook's `url`, as a request holds
+    /// it: its origin shown and the rest held, or all of it held where the
+    /// target is [`sealed`](Self::sealed), either way under the name of
+    /// `url` and bound to the hosts it is bound to.
+    pub(crate) fn hooked(&self, url: &Secret<String>, written: &str) -> SecretText {
+        if self.shown == Shown::Nothing {
+            SecretText::secret(url.derived(written))
+        } else {
+            led_from(url, written, LED)
+        }
+    }
+
+    /// The URL of the Discord webhook `url`, asking it to wait for the
+    /// message and answer with it
+    /// (<https://discord.com/developers/docs/resources/webhook#execute-webhook>),
+    /// held as [`hooked`](Self::hooked) holds one.
+    fn waited(&self, url: &Secret<String>) -> SecretText {
+        let joint = if url.expose().contains('?') { '&' } else { '?' };
+        self.hooked(url, url.expose())
+            .and(format!("{joint}wait=true"))
+    }
+
     /// `request`, saying who sends it where the target names an agent.
     pub(crate) fn identify(&self, request: Request) -> Request {
         match self.agent() {
@@ -276,7 +302,9 @@ impl Target {
             (Way::Api { .. }, Vendor::Matrix) => (Some(id(0)?), Some(id(earlier)?)),
             (Way::Server { .. }, Vendor::Mastodon) => (None, Some(id(earlier)?)),
             // A webhook whose URL names a thread posts every message into it.
-            (Way::Webhook { url }, Vendor::Discord) if names_thread(url.expose()) => (None, None),
+            (Way::Webhook { url: Some(url) }, Vendor::Discord) if names_thread(url.expose()) => {
+                (None, None)
+            }
             // A later message goes into the thread the first is in, or
             // opened in a forum, which Discord names by the first's id.
             (_, Vendor::Discord) => {
@@ -328,14 +356,6 @@ pub(crate) fn activities_url(base: &str, conversation: &str) -> String {
         "{base}/v3/conversations/{}/activities",
         encode(conversation.as_bytes(), Kept::UNRESERVED)
     )
-}
-
-/// The URL of the Discord webhook `url`, asking it to wait for the message
-/// and answer with it (<https://discord.com/developers/docs/resources/webhook#execute-webhook>),
-/// its origin shown and the rest held, bound to the hosts the URL is.
-fn waited(url: &Secret<String>) -> SecretText {
-    let joint = if url.expose().contains('?') { '&' } else { '?' };
-    led_from(url, url.expose(), LED).and(format!("{joint}wait=true"))
 }
 
 #[cfg(test)]
