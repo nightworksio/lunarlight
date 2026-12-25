@@ -20,7 +20,7 @@ lunarlight/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -files-s3/ -files-r2/ -files-forge/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
     lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/ -cbor/
-    lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/ -jsonld/
+    lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/ -jsonld/ -mcp/
     lunarlight-slack/ -socket/ -schema/ -llm/ -llm-workers/ -llm-spin/ -token/ -webpush/ -ical/ -idna/ -encoding/
     lunarlight-unicode/ -lock/
     lunarlight-webauthn/ -session/ -registry/ -native/ -egress-tokio/
@@ -78,7 +78,7 @@ lunarlight/
                           schedule, config, llm, token, ip, ci, lines, csv,
                           units, registry, socket, aws, xml, crawl, jsonld,
                           schema, backoff, cbor, chat, gitconfig, ical, ident,
-                          webauthn, webpush, tar, gzip, translate
+                          webauthn, webpush, tar, gzip, translate, mcp
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
