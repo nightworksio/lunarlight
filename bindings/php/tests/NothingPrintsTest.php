@@ -73,6 +73,7 @@ use Lunarlight\MessageFormat\Message;
 use Lunarlight\MessageFormat\Number;
 use Lunarlight\MessageFormat\PluralForms;
 use Lunarlight\MessageFormat\PluralRules;
+use Lunarlight\MessageFormat\Pseudo;
 use Lunarlight\Named\Budget;
 use Lunarlight\Named\Nearest;
 use Lunarlight\Native\Trace;
@@ -127,6 +128,9 @@ final class NothingPrintsTest extends TestCase
 
     /** What no printing may show of {@see self::SECRET}: it, without the prefix every vendor shares. */
     private const string SHOWN = 'n0t-a-real-one-4u';
+
+    /** A bracket of a pseudo-localised message, which is 16 bytes at most and so shorter than {@see self::SHOWN}. */
+    private const string BRACKET = 'n0t-a-bracket';
 
     /** A span's context, read from a request. */
     private const string TRACEPARENT = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
@@ -448,6 +452,14 @@ final class NothingPrintsTest extends TestCase
                 static fn(): object => Printing::thrown(
                     static fn(): mixed => PluralForms::parse('nplurals=2; plural=n/0;')->evaluate('1'),
                 ),
+                self::SHOWN,
+            ],
+            Pseudo::class => [
+                static fn(): object => new Pseudo(true, 40, self::BRACKET, self::BRACKET),
+                self::BRACKET,
+            ],
+            'Lunarlight\\MessageFormat\\PseudoRefused' => [
+                static fn(): object => Printing::thrown(static fn(): mixed => new Pseudo(true, 0, self::SECRET, '')),
                 self::SHOWN,
             ],
             // secret: a binding, what is kept of a bound secret and a refusal hold a name and hosts and
