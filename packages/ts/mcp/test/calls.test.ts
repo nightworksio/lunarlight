@@ -144,6 +144,11 @@ test('a tool’s result is written with its structure and its failure', () => {
     expect(adding('2025-11-25').answer(server, 1, { tool: gave('no').failed() })).toBe(
         result('1', '{"content":[{"type":"text","text":"no"}],"isError":true}'),
     );
+    // A server that offers the tool no more promises nothing of it.
+    const bare = new Server({ name: 'acme', version: '1' });
+    expect(adding('2025-11-25').answer(bare, 1, { tool: gave('3') })).toBe(
+        result('1', '{"content":[{"type":"text","text":"3"}]}'),
+    );
 });
 
 test('each block is written where its revision has a form for it', () => {
