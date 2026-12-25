@@ -142,7 +142,8 @@ impl Target {
                     .most_message()
                     .unwrap_or(MOST_MATRIX_CONTENT_BYTES);
                 self.chunked(&profile, markdown, |message: &Message, _: Part| {
-                    matrix(message, event, thread.as_deref(), seen, pressed).len() <= most
+                    let line = (message.body(), message.html());
+                    matrix(line, event, thread.as_deref(), seen, pressed).len() <= most
                 })
             }
             // The Bot Framework counts a message in bytes of UTF-16, two to
@@ -256,16 +257,9 @@ impl Target {
                 thread,
             } => {
                 let base = api.ok_or_else(unsupported)?;
-                let place_of = u64::try_from(index).unwrap_or(u64::MAX);
-                let txn = Parts::new(Framing::BigEndian, ANSWER_TXN)
-                    .part(event.as_str())
-                    .part(place_of.to_be_bytes())
-                    .digest()
-                    .half_hex();
-                let url = format!("{}/send/{MATRIX_MESSAGE}/{txn}", room_url(base, room));
-                let request = Request::new(Method::Put, SecretText::plain(url)).repeatable();
-                let body = matrix(part, event, thread.as_deref(), seen, carried.pressed);
-                Ok(self.sent(request, Some(body)))
+                let line = (part.body(), part.html());
+                let body = matrix(line, event, thread.as_deref(), seen, carried.pressed);
+                Ok(self.matrix_answer(&room_url(base, room), event, index, body))
             }
             To::Teams {
                 service,
@@ -288,6 +282,27 @@ impl Target {
                 Ok(self.sent(request, Some(teams(part, activity, carried.buttons))))
             }
         }
+    }
+
+    /// The request that sends `body`, message `index` of the answer to
+    /// the command `event`, to the Matrix room at the URL `room`, under a
+    /// transaction id drawn from the two.
+    pub(super) fn matrix_answer(
+        &self,
+        room: &str,
+        event: &str,
+        index: usize,
+        body: String,
+    ) -> Request {
+        let place_of = u64::try_from(index).unwrap_or(u64::MAX);
+        let txn = Parts::new(Framing::BigEndian, ANSWER_TXN)
+            .part(event)
+            .part(place_of.to_be_bytes())
+            .digest()
+            .half_hex();
+        let url = format!("{room}/send/{MATRIX_MESSAGE}/{txn}");
+        let request = Request::new(Method::Put, SecretText::plain(url)).repeatable();
+        self.sent(request, Some(body))
     }
 
     /// `request`, carrying `body` as JSON and the target's agent and no
@@ -317,7 +332,7 @@ struct Carried<'a> {
 /// [`Kind::TooManyButtons`] where there are more than [`MOST_BUTTONS`], or
 /// more than one action; [`Kind::Unsupported`] where the action carries a
 /// value.
-fn matrix_buttons(buttons: &[Button]) -> Result<(Option<&str>, String), Error> {
+pub(super) fn matrix_buttons(buttons: &[Button]) -> Result<(Option<&str>, String), Error> {
     let too_many = |count, most| Error::of(Kind::TooManyButtons, Vendor::Matrix).sized(count, most);
     if buttons.len() > MOST_BUTTONS {
         return Err(too_many(buttons.len(), MOST_BUTTONS));
@@ -343,14 +358,15 @@ fn matrix_buttons(buttons: &[Button]) -> Result<(Option<&str>, String), Error> {
     Ok((action, lines.join("\n\n")))
 }
 
-/// A Matrix answer, `part`, as a notice in reply to the command `event`, in
-/// the thread `thread` names where it was given in one, mentioning no one.
+/// A Matrix answer, its body and the HTML beside it, as a notice in reply
+/// to the command `event`, in the thread `thread` names where it was given
+/// in one, mentioning no one.
 /// One given outside a thread and seen as `seen` says by the asker alone
 /// opens a thread under it, replying to it as a client that shows no
 /// threads falls back to
 /// (<https://spec.matrix.org/latest/client-server-api/#fallback-for-unthreaded-clients>).
-fn matrix(
-    part: &Message,
+pub(super) fn matrix(
+    (body, html): (&str, Option<&str>),
     event: &str,
     thread: Option<&str>,
     seen: Seen,
@@ -361,12 +377,7 @@ fn matrix(
         (None, Seen::Asker) => Some((event, true)),
         (None, Seen::Everyone) => None,
     };
-    matrix_notice(
-        part.body(),
-        part.html(),
-        matrix_reply(event, thread),
-        pressed,
-    )
+    matrix_notice(body, html, matrix_reply(event, thread), pressed)
 }
 
 /// A Teams answer, `part`, as a message in reply to the activity

@@ -50,6 +50,14 @@ pub(crate) fn mastodon() -> Target {
     Target::mastodon("https://social.example", secret("hidden"), Statuses::new()).unwrap()
 }
 
+/// The bodies of `requests`, as each is sent.
+pub(crate) fn bodies(requests: &[Request]) -> Vec<Json> {
+    requests
+        .iter()
+        .map(|request| serde_json::from_slice(&request.body).unwrap())
+        .collect()
+}
+
 /// The method, the URL and the body of `request`, `null` where it has none.
 pub(crate) fn sent(request: &Request) -> (Method, String, Json) {
     let body = if request.body.is_empty() {
