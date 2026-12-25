@@ -14,6 +14,9 @@
  *   samples of the numbers each category is for.
  * - {@link PluralForms} reads the `Plural-Forms` of a PO header within bounds, evaluates it as
  *   gettext does, and holds it against CLDR's categories for a locale.
+ * - A {@link Pseudo} writes a message as a pseudo-localised one of the same syntax: its letters
+ *   accented, each text lengthened and all it says in brackets. It refuses options past their
+ *   bounds, and a message it would write too long, with a {@link PseudoRefused} of its kind.
  *
  * Every error explains itself as a problem of `@nightworksio/lunarlight-problem`. The Rust crate
  * and the PHP extension answer the same cases, in `vectors/messageformat/`.
@@ -50,5 +53,6 @@ export { type Argument, type ArgumentKind } from './needs.ts';
 export { MessageNumber } from './number.ts';
 export { type Category, type Sample, type Samples } from './plural.ts';
 export { PluralForms } from './plural-forms.ts';
+export { Pseudo, type PseudoPreset, PseudoRefused, type PseudoRefusedKind } from './pseudo.ts';
 export { PluralRules } from './rules.ts';
 export { type FormattedPart } from './writing.ts';
