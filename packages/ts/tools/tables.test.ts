@@ -7,6 +7,10 @@
 // of the package reads it: a constant changed in the crate then fails the package's test, where one
 // written again in the test would pass.
 //
+// A crate that writes the file has a test of its package read it too, whatever it declares: a table
+// nobody reads holds nothing together. The architecture tests ask every crate with a package for
+// the file, but the few that declare no public constant.
+//
 // The rule asks for the file and for a test that reads it, and not for each constant in it: which
 // of a crate's constants its package repeats is the package's to say, in the test that reads them.
 import { existsSync, globSync, readFileSync } from 'node:fs';
@@ -45,17 +49,15 @@ export function owed(
     written: boolean,
     tests: readonly string[],
 ): string | undefined {
+    if (written) {
+        return tests.some((source) => reads(source, component))
+            ? undefined
+            : `no test of ${component} reads the tables.json of its crate`;
+    }
     const [first] = declared;
-    if (first === undefined) {
-        return undefined;
-    }
-    if (!written) {
-        return `lunarlight-${component} declares ${first} and has no tables.json to read`;
-    }
-    if (!tests.some((source) => reads(source, component))) {
-        return `no test of ${component} reads the tables of its crate, which declares ${first}`;
-    }
-    return undefined;
+    return first === undefined
+        ? undefined
+        : `lunarlight-${component} declares ${first} and has no tables.json to read`;
 }
 
 test('a public constant is found by its name, in a module or in a type', () => {
@@ -92,9 +94,9 @@ test('a test reads the tables of its own crate, and of no other', () => {
     expect(reads('// the tables of http', 'http')).toBe(false);
 });
 
-test('a package owes nothing to a crate that declares no public constant', () => {
+test('a package owes nothing to a crate that declares no public constant and writes no tables', () => {
     expect(owed('clock', [], false, [])).toBeUndefined();
-    expect(owed('clock', [], true, ['const a = 1;'])).toBeUndefined();
+    expect(owed('clock', [], false, ['const a = 1;'])).toBeUndefined();
 });
 
 test('a crate that declares a public constant owes its package a tables.json', () => {
@@ -103,11 +105,18 @@ test('a crate that declares a public constant owes its package a tables.json', (
     );
 });
 
-test('a package owes its crate a test that reads the tables', () => {
-    const said = 'no test of pace reads the tables of its crate, which declares TRIES';
+test('a package owes a crate that writes its tables a test that reads them', () => {
+    const said = 'no test of pace reads the tables.json of its crate';
     expect(owed('pace', ['TRIES'], true, [])).toBe(said);
     expect(owed('pace', ['TRIES'], true, ['const a = 1;', "tables('backoff')"])).toBe(said);
     expect(owed('pace', ['TRIES'], true, ['const a = 1;', "tables('pace')"])).toBeUndefined();
+});
+
+test('the tables of a crate that declares no public constant are read too', () => {
+    expect(owed('hls', [], true, ['const a = 1;'])).toBe(
+        'no test of hls reads the tables.json of its crate',
+    );
+    expect(owed('hls', [], true, ["tables('hls')"])).toBeUndefined();
 });
 
 test('a package whose crate declares a public constant reads its tables in a test', () => {
