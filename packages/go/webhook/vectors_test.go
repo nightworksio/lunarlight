@@ -210,14 +210,14 @@ func number(given any) (float64, bool) {
 }
 
 // rules is the rules of an ID token a vector writes.
-func rules(given map[string]any, now time.Time) (webhook.IDTokenRules, error) {
+func rules(given map[string]any) (webhook.IDTokenRules, error) {
 	issuers, okIssuers := vectors.Texts(given["issuers"])
 	audiences, okAudiences := vectors.Texts(given["audiences"])
 	if !okIssuers || !okAudiences {
 		return webhook.IDTokenRules{}, fmt.Errorf("the issuers and the audiences are lists of texts")
 	}
 	made := webhook.IDTokenRules{
-		Issuers: issuers, Audiences: audiences, Now: now,
+		Issuers: issuers, Audiences: audiences,
 		Profile: text(given, "profile"), Party: text(given, "party"), Nonce: text(given, "nonce"),
 		Leeway: seconds(given["leeway"]), MaxAge: seconds(given["max_age"]), Lifetime: seconds(given["lifetime"]),
 	}
@@ -249,12 +249,14 @@ func rules(given map[string]any, now time.Time) (webhook.IDTokenRules, error) {
 	return made, nil
 }
 
-// delivered is the delivery a vector writes, verified.
+// delivered is the delivery a vector writes, verified by a clock stopped
+// at its now.
 func delivered(given map[string]any) (*webhook.Verified, error) {
 	now, err := moment(given["now"])
 	if err != nil {
 		return nil, err
 	}
+	clock := stopped(now)
 	if held, ok := given["openid"].(map[string]any); ok {
 		keys, err := jwks(held["jwks"])
 		if err != nil {
@@ -262,17 +264,17 @@ func delivered(given map[string]any) (*webhook.Verified, error) {
 		}
 		return webhook.VerifyToken(webhook.PushedToken{
 			Headers: headers(given["headers"]), JWKS: keys,
-			Audience: text(held, "audience"), Email: text(held, "email"), Now: now,
+			Audience: text(held, "audience"), Email: text(held, "email"), Clock: clock,
 		})
 	}
 	if held, ok := given["id_token"].(map[string]any); ok {
-		made, err := rules(held, now)
+		made, err := rules(held)
 		if err != nil {
 			return nil, err
 		}
 		token := secret.New(text(held, "token"))
 		if held["screen"] == true {
-			if _, err := webhook.ScreenIDToken(token, made); err != nil {
+			if _, err := webhook.ScreenIDToken(token, made, clock); err != nil {
 				return nil, err
 			}
 		}
@@ -280,7 +282,7 @@ func delivered(given map[string]any) (*webhook.Verified, error) {
 		if err != nil {
 			return nil, err
 		}
-		checked, err := webhook.CheckIDToken(token, keys, made)
+		checked, err := webhook.CheckIDToken(token, keys, made, clock)
 		if err != nil {
 			return nil, err
 		}
@@ -294,7 +296,7 @@ func delivered(given map[string]any) (*webhook.Verified, error) {
 		}
 		framed, err := webhook.CheckBotFramework(webhook.Activity{
 			Headers: headers(given["headers"]), JWKS: keys,
-			AppID: text(held, "app_id"), Channel: text(held, "channel"), Now: now, Cloud: text(held, "cloud"),
+			AppID: text(held, "app_id"), Channel: text(held, "channel"), Clock: clock, Cloud: text(held, "cloud"),
 		})
 		if err != nil {
 			return nil, err
@@ -312,7 +314,7 @@ func delivered(given map[string]any) (*webhook.Verified, error) {
 		keys = append(keys, key(one))
 	}
 	delivery := webhook.Delivery{
-		Body: body, Headers: headers(given["headers"]), Keys: keys, Now: now,
+		Body: body, Headers: headers(given["headers"]), Keys: keys, Clock: clock,
 		Vendor: text(given, "vendor"), Method: text(given, "method"), URL: text(given, "url"),
 		Tolerance: tolerance(given["tolerance"]), MostSignatures: most(given["most_signatures"]),
 	}

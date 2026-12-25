@@ -64,7 +64,7 @@ func signedAndVerified(t *testing.T, id string) *webhook.Verified {
 	if err != nil {
 		t.Fatal(err)
 	}
-	verified, err := webhook.Verify(webhook.Delivery{Body: body, Headers: written, Keys: []webhook.Key{key}, Now: at, Vendor: "standard_webhooks"})
+	verified, err := webhook.Verify(webhook.Delivery{Body: body, Headers: written, Keys: []webhook.Key{key}, Clock: stopped(at), Vendor: "standard_webhooks"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestADeliveryThatNamesNoIDAsksTheStoreNothing(t *testing.T) {
 	token := "a-token-made-for-this-test"
 	verified, err := webhook.Verify(webhook.Delivery{
 		Body: []byte(`{}`), Headers: []webhook.Header{{Name: "X-Gitlab-Token", Value: token}},
-		Keys: []webhook.Key{webhook.NewKey(secret.New(token))}, Now: at, Vendor: "gitlab_token",
+		Keys: []webhook.Key{webhook.NewKey(secret.New(token))}, Clock: stopped(at), Vendor: "gitlab_token",
 	})
 	if err != nil {
 		t.Fatal(err)

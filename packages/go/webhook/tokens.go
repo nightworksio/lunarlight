@@ -21,14 +21,15 @@ func keys(jwks []byte) any {
 
 // PushedToken is a token pushed to the caller, in the Authorization
 // header among Headers, to be checked with the issuer's keys JWKS, as it
-// publishes them, for Audience and the account Email at Now. Issuers are
-// the names the issuer calls itself by, Google's where they are nil.
+// publishes them, for Audience and the account Email, at the instant Clock
+// tells: the host's clock, where it is nil. Issuers are the names the
+// issuer calls itself by, Google's where they are nil.
 type PushedToken struct {
 	Headers  []Header
 	JWKS     []byte
 	Audience string
 	Email    string
-	Now      time.Time
+	Clock    func() time.Time
 	Issuers  []string
 }
 
@@ -41,7 +42,7 @@ func VerifyToken(token PushedToken) (*Verified, error) {
 		"jwks":     keys(token.JWKS),
 		"audience": token.Audience,
 		"email":    token.Email,
-		"now":      instant(token.Now),
+		"now":      told(token.Clock),
 	}
 	if token.Issuers != nil {
 		request["issuers"] = token.Issuers
@@ -81,14 +82,15 @@ func IsTokenAlgorithm(name string) (bool, error) {
 }
 
 // IDTokenRules is what an ID token is held to: one of Issuers issued it
-// for one of Audiences, valid at Now. Profile is `id_token`, where it is
-// empty, or `jwt` for a bearer token that need not name `sub` or `iat`; a
-// rule that is empty or nil is the engine's own; the durations are counted
-// in whole seconds; Claims holds each claim named to a pattern.
+// for one of Audiences. Profile is `id_token`, where it is empty, or `jwt`
+// for a bearer token that need not name `sub` or `iat`; a rule that is
+// empty or nil is the engine's own; the durations are counted in whole
+// seconds; Claims holds each claim named to a pattern. The rules name no
+// time: a check reads it from its clock, so one set of rules holds every
+// token.
 type IDTokenRules struct {
 	Issuers       []string
 	Audiences     []string
-	Now           time.Time
 	Profile       string
 	Party         string
 	Nonce         string
@@ -103,15 +105,15 @@ type IDTokenRules struct {
 	Claims        map[string]string
 }
 
-// presented is token held to rules, as the engine is handed it: the token,
-// and what it is held to that was issued with it, each added to secrets
-// and named by its place.
-func presented(token secret.Secret, rules IDTokenRules, secrets *[]secret.Secret) map[string]any {
+// presented is token held to rules at the instant clock tells, as the
+// engine is handed it: the token, and what it is held to that was issued
+// with it, each added to secrets and named by its place.
+func presented(token secret.Secret, rules IDTokenRules, clock func() time.Time, secrets *[]secret.Secret) map[string]any {
 	request := map[string]any{
 		"token":     lend.Place(token, secrets),
 		"issuers":   append([]string{}, rules.Issuers...),
 		"audiences": append([]string{}, rules.Audiences...),
-		"now":       instant(rules.Now),
+		"now":       told(clock),
 	}
 	for name, value := range map[string]string{"profile": rules.Profile, "party": rules.Party} {
 		if value != "" {
@@ -240,11 +242,12 @@ func checkedBy(name string, request map[string]any, secrets []secret.Secret) (*I
 }
 
 // CheckIDToken is the ID token token, checked with the issuer's keys jwks,
-// as it publishes them, against rules. It refuses one that is not accepted
-// with a [*RefusedError].
-func CheckIDToken(token secret.Secret, jwks []byte, rules IDTokenRules) (*IDToken, error) {
+// as it publishes them, against rules, at the instant clock tells: the
+// host's clock, where it is nil. It refuses one that is not accepted with a
+// [*RefusedError].
+func CheckIDToken(token secret.Secret, jwks []byte, rules IDTokenRules, clock func() time.Time) (*IDToken, error) {
 	var secrets []secret.Secret
-	request := presented(token, rules, &secrets)
+	request := presented(token, rules, clock, &secrets)
 	if jwks != nil {
 		request["jwks"] = keys(jwks)
 	}
@@ -259,14 +262,15 @@ type Screened struct {
 	KeyID  string
 }
 
-// ScreenIDToken is the ID token token held to rules with no key, as
-// [CheckIDToken] holds it, for a caller that fetches the issuer's keys for
-// each token: the issuer and the key it names. Nothing is proven: a token
-// the screen passes is checked whole, its signature first. It refuses one
-// that is not accepted with a [*RefusedError].
-func ScreenIDToken(token secret.Secret, rules IDTokenRules) (Screened, error) {
+// ScreenIDToken is the ID token token held to rules with no key, at the
+// instant clock tells, as [CheckIDToken] holds it, for a caller that
+// fetches the issuer's keys for each token: the issuer and the key it
+// names. Nothing is proven: a token the screen passes is checked whole,
+// its signature first. It refuses one that is not accepted with a
+// [*RefusedError].
+func ScreenIDToken(token secret.Secret, rules IDTokenRules, clock func() time.Time) (Screened, error) {
 	var secrets []secret.Secret
-	request := presented(token, rules, &secrets)
+	request := presented(token, rules, clock, &secrets)
 	screened, err := native.Run(component, func(f *native.Frame) (Screened, error) {
 		if _, err := f.Call("lunarlight_webhook_screen_id_token", f.JSON(request), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
 			return Screened{}, err
@@ -291,14 +295,15 @@ func ScreenIDToken(token secret.Secret, rules IDTokenRules) (Screened, error) {
 // the Headers it arrived with, whose Authorization header carries the
 // token, to be checked with the keys of the framework's set JWKS, as it
 // publishes them, for the bot AppID, endorsed for Channel, such as
-// `msteams`, at Now, under the rules of Cloud: `public`, where it is
-// empty, or `us_government`.
+// `msteams`, under the rules of Cloud: `public`, where it is empty, or
+// `us_government`, at the instant Clock tells: the host's clock, where it
+// is nil.
 type Activity struct {
 	Headers []Header
 	JWKS    []byte
 	AppID   string
 	Channel string
-	Now     time.Time
+	Clock   func() time.Time
 	Cloud   string
 }
 
@@ -317,7 +322,7 @@ func CheckBotFramework(activity Activity) (*IDToken, error) {
 		"jwks":    keys(activity.JWKS),
 		"app_id":  activity.AppID,
 		"channel": activity.Channel,
-		"now":     instant(activity.Now),
+		"now":     told(activity.Clock),
 	}
 	if activity.Cloud != "" {
 		request["cloud"] = activity.Cloud

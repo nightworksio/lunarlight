@@ -15,7 +15,6 @@ verified, err := webhook.Verify(webhook.Delivery{
 	Body:    body,
 	Headers: webhook.HeadersOf(request.Header),
 	Keys:    []webhook.Key{webhook.NewKey(secret.NewNamed("STRIPE_WEBHOOK", signingSecret))},
-	Now:     time.Now(),
 	Vendor:  "stripe",
 })
 verified, err = verified.Once(store, time.Now().Add(24*time.Hour))
@@ -23,14 +22,19 @@ verified, err = verified.Once(store, time.Now().Add(24*time.Hour))
 
 `Verify` holds a delivery to its vendor's scheme, one of `Vendors()` or a
 `Scheme` of your own (`BodyScheme`, `StampedScheme`, `TokenScheme`), with
-the key it is signed with, at the instant you read from your own clock, and
-answers what is `Verified`.
+the key it is signed with, and answers what is `Verified`.
+
+Every check reads the time through its clock, a `func() time.Time`: the
+`Clock` of a `Delivery`, a `PushedToken` or an `Activity`, and the last
+argument of `CheckIDToken` and `ScreenIDToken`. It is asked once, and it
+is the host's clock where it is nil, so a test or a queue judges a
+delivery at the time it chooses.
 
 - `Verified.Once` accepts it once, asking your `Seen` store whether it has
   seen it, in one step, and `Verified.Release` asks it to forget one whose
   handling failed, so its sender's retry is accepted.
 - A `Delivery`'s `Tolerance` narrows or widens how far its signed time is
-  accepted from `Now`, to at most `MostTolerance` (20 minutes).
+  accepted from what the clock tells, to at most `MostTolerance` (20 minutes).
 - Its `MostSignatures` refuses one that carries more signatures than it as
   `Malformed`, to at most `MostSignatures` (16); without it the first 16
   are tried and the rest passed over.

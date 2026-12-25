@@ -213,6 +213,16 @@ func instant(moment time.Time) string {
 	return moment.Format(time.RFC3339Nano)
 }
 
+// told is the instant clock tells, as the engine reads one, and the
+// instant the host's clock tells where clock is nil. Every check calls it
+// once, so that one check judges every time it holds by one instant.
+func told(clock func() time.Time) string {
+	if clock == nil {
+		return instant(time.Now())
+	}
+	return instant(clock())
+}
+
 // Header is one header of a delivery, as it arrived: a delivery may carry
 // a header more than once, and its order is kept.
 type Header struct {
@@ -534,14 +544,14 @@ func (v *Verified) Release(seen Seen) error {
 }
 
 // Delivery is a delivery as it arrived: its Body and Headers, verified by
-// the scheme of Vendor or Scheme, one of them set, with one of Keys at Now.
-// Method and URL are what it was sent to, for a vendor that signs them
-// too.
+// the scheme of Vendor or Scheme, one of them set, with one of Keys, at the
+// instant Clock tells: the host's clock, where it is nil. Method and URL
+// are what it was sent to, for a vendor that signs them too.
 //
 // Tolerance, where it is set, is how far a signed time is accepted from
-// Now in place of the scheme's own, counted in whole seconds, from none to
-// [MostTolerance]: one below none is none, and one past the bound the
-// bound. MostSignatures, where it is set, refuses a delivery that carries
+// that instant in place of the scheme's own, counted in whole seconds,
+// from none to [MostTolerance]: one below none is none, and one past the
+// bound the bound. MostSignatures, where it is set, refuses a delivery that carries
 // more signatures than it as [Malformed], before any is checked, from one
 // to [MostSignatures]: one below one is one, and one past the bound the
 // bound. Where it is nil, the first [MostSignatures] are tried and the
@@ -550,7 +560,7 @@ type Delivery struct {
 	Body           []byte
 	Headers        []Header
 	Keys           []Key
-	Now            time.Time
+	Clock          func() time.Time
 	Vendor         string
 	Scheme         *Scheme
 	Method         string
@@ -567,7 +577,7 @@ func Verify(delivery Delivery) (*Verified, error) {
 	for _, key := range delivery.Keys {
 		keys = append(keys, key.signing(&secrets))
 	}
-	request := map[string]any{"headers": written(delivery.Headers, &secrets), "keys": keys, "now": instant(delivery.Now)}
+	request := map[string]any{"headers": written(delivery.Headers, &secrets), "keys": keys, "now": told(delivery.Clock)}
 	if delivery.Vendor != "" {
 		request["vendor"] = delivery.Vendor
 	}
