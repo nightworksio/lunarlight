@@ -63,7 +63,7 @@ fn changed(raw: &str, text: &str, new: String) -> String {
     } else if raw == text && serde_json::from_str::<serde_json::Number>(&new).is_ok() {
         new
     } else {
-        Value::from(new).to_string()
+        lunarlight_json::quoted(&new)
     }
 }
 
@@ -81,7 +81,7 @@ fn taken(raw: &str) -> String {
     if string(raw.trim()).is_some_and(|text| alone(&text)) {
         raw.to_owned()
     } else {
-        in_place(raw, &Value::from(REDACTED).to_string())
+        in_place(raw, &lunarlight_json::quoted(REDACTED))
     }
 }
 
