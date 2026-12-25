@@ -101,7 +101,10 @@
 //!   "elapsed" }`, and may have `refused`, the status that request is
 //!   answered with. `expect` is `{ "ok": { "asked" } }`: the URL of the
 //!   first request for the second manifest, or with `refused` of the
-//!   request that follows it, `null` where none does.
+//!   request that follows it, `null` where none does. With `only_to`, the
+//!   registry is given `robot` and a password bound to those hosts, and
+//!   `expect.ok` has `misdirected`: `{ "kind", "host" }`, why the request
+//!   asked may not be sent where it goes, or `null` where it may.
 //!
 //! An error is its kind, as `Kind::name` writes it.
 
@@ -238,6 +241,7 @@ mod runner {
         token: String,
         elapsed: u64,
         refused: Option<u16>,
+        only_to: Option<Vec<String>>,
     }
 
     type Answer = Result<Json, lunarlight_oci::Error>;
@@ -589,6 +593,14 @@ mod runner {
         let input: Renewing = serde_json::from_value(input).unwrap();
         let clock = FakeClock::default();
         let registry = Registry::at("https://registry.example")?.clock(clock.clone());
+        let registry = match &input.only_to {
+            Some(hosts) => {
+                let password: Secret<String> = Secret::new("hunter2");
+                let password = password.only_to(hosts).unwrap();
+                registry.credentials(Credentials::new("robot", &password)?)
+            }
+            None => registry,
+        };
         let mut session = Session::pull(&registry, "acme/app")?;
         {
             let mut flow = session.manifest("v1")?;
@@ -612,7 +624,17 @@ mod runner {
                 Step::Done(_) => None,
             },
         };
-        Ok(json!({ "asked": asked.map(|request| request.url.expose().to_string()) }))
+        let mut answer = json!({
+            "asked": asked.as_ref().map(|request| request.url.expose().to_string()),
+        });
+        if input.only_to.is_some() {
+            let refused = asked.as_ref().and_then(Request::misdirected);
+            answer["misdirected"] = refused.map_or(
+                Json::Null,
+                |refused| json!({ "kind": refused.kind(), "host": refused.host() }),
+            );
+        }
+        Ok(answer)
     }
 
     fn answer(case: &str, input: Json) -> Json {
