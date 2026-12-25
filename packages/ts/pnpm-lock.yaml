@@ -872,6 +872,9 @@ importers:
       '@nightworksio/lunarlight-encoding':
         specifier: workspace:^
         version: link:../encoding
+      '@nightworksio/lunarlight-idna':
+        specifier: workspace:^
+        version: link:../idna
       '@nightworksio/lunarlight-ip':
         specifier: workspace:^
         version: link:../ip
