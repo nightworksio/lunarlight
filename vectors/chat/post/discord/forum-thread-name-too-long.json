@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "post/discord/forum-thread-name-too-long",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177600",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "forum": true
+    },
+    "post": {
+      "title": "widget v0.1.0",
+      "markdown": "Out now"
+    },
+    "thread_name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

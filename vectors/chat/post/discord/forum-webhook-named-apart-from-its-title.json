@@ -1,0 +1,43 @@
+{
+  "component": "chat",
+  "case": "post/discord/forum-webhook-named-apart-from-its-title",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz",
+      "forum": true
+    },
+    "post": {
+      "title": "widget v0.1.0",
+      "markdown": "Out now"
+    },
+    "thread_name": "Releases of widget"
+  },
+  "expect": {
+    "ok": {
+      "title": "widget v0.1.0",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz?wait=true",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "embeds": [
+              {
+                "title": "widget v0.1.0",
+                "description": "Out now"
+              }
+            ],
+            "allowed_mentions": {
+              "parse": []
+            },
+            "thread_name": "Releases of widget"
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}
