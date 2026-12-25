@@ -188,7 +188,8 @@ impl Thread {
 
     /// Whom message `index` pings: the first as many of the post's
     /// mentions as its vendor's room holds beside its text, each message of
-    /// mentions alone after the text the next as many, and every other
+    /// mentions alone after the text the next as many, neither more than
+    /// the target's [`Limits`](crate::Limits) let it, and every other
     /// message no one; nothing where it has no message `index`.
     #[must_use]
     pub fn mentioned(&self, index: usize) -> &[Mention] {
@@ -374,9 +375,15 @@ impl Target {
                 parts = parts.iter().map(Text::ended).collect();
             }
         }
-        // One message pings no more than its room holds.
-        if single && let Some((size, most)) = self.over(&head, &Text::pinging(&mentions), true) {
-            return Err(narrow(vendor, size, most));
+        // One message pings no more than the limits let its first, nor
+        // than its room holds.
+        if single {
+            if let Some((count, most)) = past(mentions.len(), self.limits.most_first_mentions()) {
+                return Err(Error::of(Kind::TooManyMentions, vendor).sized(count, most));
+            }
+            if let Some((size, most)) = self.over(&head, &Text::pinging(&mentions), true) {
+                return Err(narrow(vendor, size, most));
+            }
         }
         if let Some(first) = parts.first_mut() {
             *first = first.clone().with(&firsts);
@@ -524,9 +531,13 @@ impl Target {
 
     /// How many of `mentions`, from the first, the first message pings: as
     /// many as its room holds beside a text, which is cut to fit beside
-    /// them.
+    /// them, and no more than the limits let it.
     fn first_pinged(&self, head: &Head, mentions: &[Mention]) -> usize {
-        (0..=mentions.len())
+        let most = self
+            .limits
+            .most_first_mentions()
+            .map_or(mentions.len(), |most| most.min(mentions.len()));
+        (0..=most)
             .rev()
             .find(|&count| {
                 let pinged: Vec<Mention> = mentions.iter().take(count).cloned().collect();
@@ -536,19 +547,24 @@ impl Target {
     }
 
     /// The messages of mentions alone that ping `rest` after the text, each
-    /// as many as its room holds, in order.
+    /// as many as its room holds and the limits let it, in order.
     ///
     /// # Errors
     ///
     /// [`Kind::TooNarrow`] where a mention does not fit a message of its
-    /// own.
+    /// own; [`Kind::TooManyMentions`], with how many are left to ping,
+    /// where the limits let such a message ping none.
     fn pinged(&self, head: &Head, rest: &[Mention]) -> Result<Vec<Text>, Error> {
+        let most = self.limits.most_rest_mentions();
+        if most == Some(0) && !rest.is_empty() {
+            return Err(Error::of(Kind::TooManyMentions, self.vendor).sized(rest.len(), 0));
+        }
         let mut messages: Vec<Text> = Vec::new();
         let mut group: Vec<Mention> = Vec::new();
         for mention in rest {
             let mut grown = group.clone();
             grown.push(mention.clone());
-            if self.fits(head, &Text::pinging(&grown), false) {
+            if past(grown.len(), most).is_none() && self.fits(head, &Text::pinging(&grown), false) {
                 group = grown;
                 continue;
             }
