@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163, P9.164 and P9.173: what a self-hosted
-application, its clients and its plugins need of the kit. [TODO.md](../../TODO.md) holds
+Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 and P9.179: what a
+self-hosted application, its clients and its plugins need of the kit. [TODO.md](../../TODO.md) holds
 the order, the rules and every other package. Each box lands whole, with
 its vectors, its twins and its docs, as a pull request of its own or a
 stack of them.
@@ -45,6 +45,16 @@ stack of them.
       segment a count takes; and what the conditions cover of CLDR's
       categories in a locale. Laravel's placeholders are compared by
       their keys.
+- [ ] **P9.179 `moth-auth`: sign-in by a link.** (agent:
+      `lunarlight-extractor`, M) `MagicLinks` mails a person a link that
+      signs them in: a `token` of its own purpose, fifteen minutes
+      unless the application says, spent once through its `Spend`. Who
+      may sign in is a port of the application's, asking answers alike
+      whoever the address is of and is held to a limit for each address
+      and each client, and the mail is the application's words with the
+      link escaped in its HTML part, through the port a password's
+      notices take. Every refusal is one `link`, its reason the log's.
+      The callback signs nobody in on `GET`, as the specification says.
 - [ ] **P9.134 `moth-contract`: the whole of an API.** (agent:
       `lunarlight-extractor`, L) A schema made at run time; several
       answers to an operation, and one written in place; a credential in
