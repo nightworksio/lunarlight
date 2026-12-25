@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "post/discord/forum-thread-name-on-two-lines",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz",
+      "forum": true
+    },
+    "post": {
+      "title": "widget v0.1.0",
+      "markdown": "Out now"
+    },
+    "thread_name": "Releases\nof widget"
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

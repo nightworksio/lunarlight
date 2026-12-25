@@ -1,0 +1,49 @@
+{
+  "component": "chat",
+  "case": "post/discord/forum-bot-named-apart-from-its-title",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177600",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "forum": true
+    },
+    "post": {
+      "title": "widget v0.1.0",
+      "markdown": "Out now"
+    },
+    "thread_name": "Releases of widget"
+  },
+  "expect": {
+    "ok": {
+      "title": "widget v0.1.0",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://discord.com/api/v10/channels/1566184281406177600/threads",
+          "headers": [
+            "Authorization: Bot bot-test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+          ],
+          "body": {
+            "name": "Releases of widget",
+            "message": {
+              "embeds": [
+                {
+                  "title": "widget v0.1.0",
+                  "description": "Out now"
+                }
+              ],
+              "allowed_mentions": {
+                "parse": []
+              }
+            }
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}
