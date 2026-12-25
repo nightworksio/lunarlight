@@ -361,11 +361,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // known secrets taken out of a text, the longest first; its count is held to be one by `bytes`.
     // Raised for the hosts a secret is bound to: a host read in the form it is matched in, a
     // binding narrowed and judged, and the refusal and its sentences; the grammar of a name is
-    // `bytes`' and an address `ip`'s. It asks the platform for the text an A-label writes, read
-    // through `bytes`' Punycode, near 150 of it, so that every release answers alike.
+    // `bytes`', what an A-label writes `idna`'s and an address `ip`'s.
     // Raised for the tables a word is read by, Unicode's Alphabetic and Lowercase and its numbers,
     // the crate's own: near 6,500 of it, and the two patterns made of them.
-    secret: 11_200,
+    secret: 11_000,
     // A session's id drawn and the key it is kept under, the limits of its standing, and the check
     // of where a request was sent from; base64url is `crypto`'s, SHA-256 and UTF-8 `bytes`', and an
     // origin's reading `http`'s. Raised for the module it hands its ids, standing and check to,

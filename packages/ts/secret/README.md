@@ -45,7 +45,8 @@ await connect(url.expose()); // the one place the password is written out
 - `Host.read` is the one reading of a host on a list. It refuses an entry by
   a `HostError`, and `Bound.of` by a `BoundError` that names the entry's
   place, its fault and the byte, and never the entry. An A-label is taken
-  where UTS #46 gives the name back as written, on every platform alike.
+  where UTS #46 gives the name back as written, which `idna` reads over the
+  Rust crate's tables, on every platform alike.
 - A `SecretBytes` is a secret that is bytes, such as a key, shown as a
   `Secret` is. Its bytes are copied in when it is made and out by `expose()`,
   so nothing outside it changes what it holds.
