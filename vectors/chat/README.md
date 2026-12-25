@@ -32,8 +32,10 @@ channel is in, and what a Discord bot may do in its channel.
 
 `crosspost` and `thread` act on a Discord message and its thread, `note`
 says one line about a message posted, in Markdown or as it is already
-written in Discord's markup, and `commands` and `role` register a Discord
-application's commands and act on a server's roles. `callback`,
+written for a Discord bot or a Matrix room, and `commands` and `role`
+register a Discord application's commands and act on a server's roles.
+
+`callback`,
 `completed` and `refusal` answer an interaction at once, and `sync` and
 `read_sync` read a Matrix room through the bot's own sync.
 
@@ -94,4 +96,5 @@ implementation follow it together.
 | Discord | a member typing into an option that completes, answered with at most 25 choices, and an interaction answered through its callback | [Autocomplete](https://discord.com/developers/docs/interactions/receiving-and-responding#interaction-response-object-autocomplete); [Create Interaction Response](https://discord.com/developers/docs/interactions/receiving-and-responding#create-interaction-response) |
 | Microsoft Teams | a press of a card's button refused with Teams' own error, and an answer as an Adaptive Card | [Universal actions](https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/universal-actions-for-adaptive-cards/work-with-universal-actions-for-adaptive-cards); [Format cards](https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format) |
 | Matrix | an answer seen by the asker alone as a thread under the command, and a room read through the bot's own `/sync` | [Fallback for unthreaded clients](https://spec.matrix.org/latest/client-server-api/#fallback-for-unthreaded-clients); [sync](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3sync) |
+| Matrix | a room's pinned events not read whole, a page of 15 events with its `end` for as long as there is more, an event's 65,536 bytes with what is bundled beside it, a redaction under the caller's key, and a notice already written | [m.room.pinned_events](https://spec.matrix.org/latest/client-server-api/#mroompinned_events); [Room messages](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomidmessages); [Size limits](https://spec.matrix.org/latest/client-server-api/#size-limits); [Aggregations of child events](https://spec.matrix.org/latest/client-server-api/#aggregations-of-child-events); [Redactions](https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidredacteventidtxnid); [m.notice](https://spec.matrix.org/latest/client-server-api/#mnotice) |
 | Slack | an answer through a response URL that replaces no message | [Message responses](https://docs.slack.dev/interactivity/handling-user-interaction#message_responses) |
