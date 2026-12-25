@@ -42,7 +42,7 @@ What Moth is not:
 | Crate | What it holds | May name |
 |-------|---------------|----------|
 | `moth` | the core: the router, the context and its extractors, the pipeline, the entry points | kit components, and the outside crates its row lists |
-| `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`, `moth-contract` | `moth`, kit components, and the outside crates its row lists |
+| `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`, `moth-contract`, `moth-mail` | `moth`, kit components, the feature crates and the outside crates its row lists |
 | `moth-<host>` | a host: `moth-tokio`, `moth-workers`, `moth-spin`, `moth-fastly`, `moth-lambda` | `moth`, the feature crates whose ports it gives, the kit's adapters for its host, and the outside crates its row lists |
 | `moth-cli` | the commands: a tool that drives an application, on the hosts' line | `moth`, the feature crates whose commands it runs, kit components, and the outside crates its row lists |
 
@@ -821,6 +821,40 @@ instance is known there by its workflow's name and its id joined by
 
 How `moth-auth` signs a client or a person in, what it keeps of them
 and what it refuses are in [Moth's auth](moth-auth.md).
+
+## Mail
+
+`moth-mail` is a mailer an application builds once: whom its mail is
+from, the domain its messages' ids are written at, and a transport. The
+message, its bounds, the SMTP dialogue and each provider's request and
+answer are `mail`'s.
+
+- **Transports.** A port of one method takes a written message. Two are
+  given: an SMTP server over the host's dialer, and a list of providers'
+  HTTP APIs over its HTTP client, asked in turn as `mail`'s `vendors`
+  says. Amazon SES's API is refused as the transport is built, since its
+  requests are signed by their caller.
+- **A mail.** Each address is read as one mailbox, so no text handed
+  over adds a field or a recipient. A message is dated by the clock,
+  known by an id of 128 random bits, and held to a megabyte as it is
+  written unless the application says another.
+- **Notices.** Behind the `auth` feature the mailer is `moth-auth`'s
+  `Sender`. A link that verifies or resets is the application's callback
+  with the token as its `token` parameter, written into the
+  application's wording where `{link}` stands, escaped in the HTML part.
+  A sign-in link's mail is sent as `moth-auth` wrote it.
+- **No wording, no mailer.** A notice with no wording, a link's wording
+  with a part that has no place for it, and a callback that is not
+  `https`, or `http` at this machine, are each refused as the
+  application starts.
+- **Failures.** An error names its kind, a stage, a code and a provider,
+  and never an address, a link or a server's words. It says whether the
+  same mail may pass later, the wait a provider asked for, and whether
+  the mail may have arrived all the same. The port answers `Unsent`.
+
+A feature crate names no other but one its row lists. `moth-mail` lists
+`moth-auth`, whose port for a notice it implements behind a feature, and
+`moth-auth` names no mail.
 
 ## Observing
 

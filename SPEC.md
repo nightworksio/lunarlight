@@ -245,7 +245,7 @@ L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin, 
 L4 proof     testkit · cassette · doctor
 moth core    moth
 moth features moth-sql · moth-queue · moth-workflow · moth-auth · moth-otel
-             moth-contract
+             moth-contract · moth-mail
 moth hosts   moth-tokio · moth-workers · moth-spin · moth-fastly · moth-lambda
              moth-cli
 umbrella     lunarlight
