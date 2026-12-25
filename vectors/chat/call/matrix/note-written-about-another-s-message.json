@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "call/matrix/note-written-about-another-s-message",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "message": "1566200000000000020",
+    "other": "discord",
+    "written": "ann reran the build of 2.1",
+    "noting": "in_thread"
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

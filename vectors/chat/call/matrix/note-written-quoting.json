@@ -1,0 +1,37 @@
+{
+  "component": "chat",
+  "case": "call/matrix/note-written-quoting",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "message": "$YUwRidLecu:matrix.example",
+    "noting": "quoting",
+    "written": "ann reran the build of 2.1"
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/5189325ade8805626fefb6006f24b52d",
+      "headers": [
+        "Authorization: Bearer syt_test_token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": {
+        "msgtype": "m.notice",
+        "body": "ann reran the build of 2.1",
+        "m.mentions": {},
+        "m.relates_to": {
+          "m.in_reply_to": {
+            "event_id": "$YUwRidLecu:matrix.example"
+          }
+        }
+      },
+      "repeatable": true
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "component": "chat",
+  "case": "call/matrix/note-written-as-it-is",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "message": "$YUwRidLecu:matrix.example",
+    "noting": "in_thread",
+    "written": "*not* <b>inert</b> @room",
+    "html": "<h1>@room</h1>"
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/550ba772c8ed17c0ceef2953f2b4baa1",
+      "headers": [
+        "Authorization: Bearer syt_test_token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": {
+        "msgtype": "m.notice",
+        "body": "*not* <b>inert</b> @room",
+        "format": "org.matrix.custom.html",
+        "formatted_body": "<h1>@room</h1>",
+        "m.mentions": {},
+        "m.relates_to": {
+          "rel_type": "m.thread",
+          "event_id": "$YUwRidLecu:matrix.example",
+          "is_falling_back": true,
+          "m.in_reply_to": {
+            "event_id": "$YUwRidLecu:matrix.example"
+          }
+        }
+      },
+      "repeatable": true
+    }
+  }
+}

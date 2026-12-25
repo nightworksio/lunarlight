@@ -41,9 +41,10 @@
 //!   that vendor's; `noting` is `in_thread`, `in_thread_and_channel` or
 //!   `quoting`, and `expect` the request that says the note. With
 //!   `written` in place of `markdown`, the note is a line already in the
-//!   vendor's markup, sent as it is written.
+//!   vendor's markup, sent as it is written, with `html` the HTML beside
+//!   it where it has any.
 
-use lunarlight_chat::{Act, Choice, Error, Noting, Posted, Registered, Role, Target};
+use lunarlight_chat::{Act, Choice, Error, Noting, Posted, Registered, Role, Target, Written};
 use lunarlight_http::IdempotencyKey;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -99,6 +100,7 @@ struct Noted {
     thread: Option<String>,
     markdown: Option<String>,
     written: Option<String>,
+    html: Option<String>,
     noting: String,
     key: Option<String>,
     other: Option<String>,
@@ -405,7 +407,14 @@ fn noting(input: &Json) -> Result<Json, Error> {
         .map(|key| IdempotencyKey::new(key).unwrap());
     let request = match (&input.markdown, &input.written) {
         (Some(markdown), None) => target.note(&message, markdown, noting, key.as_ref())?,
-        (None, Some(line)) => target.note_written(&message, line, noting, key.as_ref())?,
+        (None, Some(line)) => {
+            let line = Written::new(line);
+            let line = input
+                .html
+                .as_deref()
+                .map_or(line, |html| line.with_html(html));
+            target.note_written(&message, line, noting, key.as_ref())?
+        }
         _ => panic!("a note is of markdown or of a written line"),
     };
     Ok(written(&request))

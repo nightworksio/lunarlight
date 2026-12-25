@@ -1,0 +1,43 @@
+{
+  "component": "chat",
+  "case": "call/matrix/note-written-in-thread",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "message": "$YUwRidLecu:matrix.example",
+    "noting": "in_thread",
+    "written": "ann reran the build of 2.1",
+    "html": "<a href=\"https://example.org/ann\">ann</a> reran the build of <code>2.1</code>"
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/a5673e46b40ff32475f5dfdb9645b39e",
+      "headers": [
+        "Authorization: Bearer syt_test_token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": {
+        "msgtype": "m.notice",
+        "body": "ann reran the build of 2.1",
+        "format": "org.matrix.custom.html",
+        "formatted_body": "<a href=\"https://example.org/ann\">ann</a> reran the build of <code>2.1</code>",
+        "m.mentions": {},
+        "m.relates_to": {
+          "rel_type": "m.thread",
+          "event_id": "$YUwRidLecu:matrix.example",
+          "is_falling_back": true,
+          "m.in_reply_to": {
+            "event_id": "$YUwRidLecu:matrix.example"
+          }
+        }
+      },
+      "repeatable": true
+    }
+  }
+}

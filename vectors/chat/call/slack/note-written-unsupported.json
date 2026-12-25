@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "call/slack/note-written-unsupported",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "message": "1503435956.000247",
+    "written": "ann reran the build of 2.1",
+    "noting": "in_thread"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
