@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "call/matrix/note-written-in-thread-and-channel-unsupported",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "message": "$YUwRidLecu:matrix.example",
+    "written": "ann reran the build of 2.1",
+    "noting": "in_thread_and_channel"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
