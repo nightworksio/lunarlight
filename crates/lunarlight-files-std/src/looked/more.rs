@@ -92,9 +92,13 @@ fn opened_new(
 ) -> Result<Option<File>, FilesError> {
     let here = walked(directory, path, Some(kept), calls)?;
     meanwhile();
-    match (calls.create)(&here.join(path.name())) {
+    let at = here.join(path.name());
+    match (calls.create)(&at) {
         Ok(file) => Ok(Some(file)),
         Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(None),
+        // Windows refuses a file made at the name of a directory as denied
+        // and not as taken, so a refusal is asked of what stands there.
+        Err(_) if (calls.look)(&at).is_ok() => Ok(None),
         Err(error) => Err(failed(FilesErrorKind::Refused, path, error)),
     }
 }
