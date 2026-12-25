@@ -42,6 +42,11 @@ act(session.start(new Date()));
   up with `Session.resumeFrom`, after `suspend()` closed it and kept it on
   Discord's side. Its session id is a `Secret`, and its string, its JSON
   and what Node's inspector prints show it redacted.
+- A caller that keeps the time itself makes the session with
+  `new discord.Settings().callerWaits()`: each loss is told with no wait,
+  and the session connects when it is next ticked. `beatEvery()` says how
+  often the connection beats and `takenUp()` whether Discord took the
+  session up on it.
 - `slack.Session` hands out the request for `apps.connections.open`, with
   the app-level token as its bearer, for any client to send, connects at
   the address Slack answers with where it is under the session's domains,

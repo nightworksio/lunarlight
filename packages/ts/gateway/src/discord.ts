@@ -113,6 +113,7 @@ interface Held {
     readonly backoff: Backoff;
     readonly hello: number;
     readonly limits: Limits;
+    readonly callerWaits: boolean;
 }
 
 /** What an identification writes after its token, which no caller reads. */
@@ -193,6 +194,7 @@ export class Settings {
     #backoff: Backoff = Backoff.STANDARD;
     #hello = HELLO_WITHIN;
     #limits: Limits = new Limits();
+    #callerWaits = false;
 
     /**
      * The same, connecting first at `url`, as `GET /gateway/bot` answers it, with the query of
@@ -246,6 +248,22 @@ export class Settings {
         });
     }
 
+    /**
+     * The same, leaving the wait before it connects again to the caller: a connection lost is told
+     * with a wait of nothing, no wait grows from one loss to the next, and no draw is taken for one.
+     * The session connects at the first `tick` after the loss, which the caller calls once its own
+     * wait is over.
+     *
+     * The wait Discord itself asks for is kept: a session Discord says cannot be taken up again
+     * identifies afresh no sooner than a second after it, and that wait is the one the loss is told
+     * with.
+     */
+    callerWaits(): Settings {
+        return this.#with((settings) => {
+            settings.#callerWaits = true;
+        });
+    }
+
     static {
         held = (settings) => settings.#held();
     }
@@ -259,6 +277,7 @@ export class Settings {
             backoff: this.#backoff,
             hello: this.#hello,
             limits: this.#limits,
+            callerWaits: this.#callerWaits,
         };
     }
 
@@ -270,6 +289,7 @@ export class Settings {
         settings.#backoff = this.#backoff;
         settings.#hello = this.#hello;
         settings.#limits = this.#limits;
+        settings.#callerWaits = this.#callerWaits;
         change(settings);
         return settings;
     }
@@ -540,6 +560,24 @@ export class Session {
         return this.#id === undefined || this.#sequence === undefined
             ? undefined
             : new Resumable(this.#id, this.#sequence, this.#resume?.href);
+    }
+
+    /**
+     * How often the connection beats, in milliseconds, as Discord's greeting said: nothing before a
+     * connection is greeted, and once it is lost.
+     */
+    beatEvery(): number | undefined {
+        const state = this.#state;
+        return state.at === 'open' ? state.beat.every : undefined;
+    }
+
+    /**
+     * Whether Discord took the session up on the connection it holds: it dispatched `READY` or
+     * `RESUMED` there. Not before, and not once the connection is lost.
+     */
+    takenUp(): boolean {
+        const state = this.#state;
+        return state.at === 'open' && state.beat.ready;
     }
 
     /**
@@ -856,14 +894,26 @@ export class Session {
         if (!this.#resuming) {
             this.#forget();
         }
+        const wait = this.#waited(floor);
+        this.#state = { at: 'waiting', until: later(at, wait) };
+        const lost: Effect = { act: 'lost', cause, wait };
+        return close === undefined ? [lost] : [{ act: 'close', code: close }, lost];
+    }
+
+    /**
+     * How long the session waits before it connects again, at least `floor`: as its backoff says,
+     * one loss more counted, or `floor` alone where the wait is the caller's.
+     */
+    #waited(floor: number): number {
+        if (this.#settings.callerWaits) {
+            return floor;
+        }
         const wait = Math.max(
             this.#settings.backoff.wait(this.#failures, draw(this.#random)),
             floor,
         );
         this.#failures = Math.min(this.#failures + 1, MOST_U32);
-        this.#state = { at: 'waiting', until: later(at, wait) };
-        const lost: Effect = { act: 'lost', cause, wait };
-        return close === undefined ? [lost] : [{ act: 'close', code: close }, lost];
+        return wait;
     }
 
     /**
