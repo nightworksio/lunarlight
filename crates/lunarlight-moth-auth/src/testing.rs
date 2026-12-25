@@ -3,6 +3,8 @@
 
 use std::future::Future;
 use std::sync::Arc;
+use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::Ordering::SeqCst;
 use std::time::Duration;
 
 use http::header::{COOKIE, HeaderName};
@@ -12,6 +14,7 @@ use lunarlight_crypto::SharedKey;
 use lunarlight_http::SetCookie;
 use lunarlight_moth::{Answer, App, Response};
 use lunarlight_secret::Secret;
+use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled, sendable};
 
 /// The key the tests' bearer tokens are signed with.
@@ -44,6 +47,63 @@ impl Ports {
     /// The clock moved on by `seconds`.
     pub(crate) fn later(&self, seconds: u64) {
         self.clock.advance(Duration::from_secs(seconds));
+    }
+}
+
+/// A store that keeps what the store it wraps keeps, and does not answer
+/// a write of one kind of record once it has answered `pass` of them.
+pub(crate) struct Failing<'k> {
+    kv: &'k FakeKv,
+    kind: &'static str,
+    pass: AtomicUsize,
+}
+
+impl<'k> Failing<'k> {
+    /// The store, answering the first `pass` writes of `kind`.
+    pub(crate) fn after(kv: &'k FakeKv, kind: &'static str, pass: usize) -> Self {
+        Self {
+            kv,
+            kind,
+            pass: AtomicUsize::new(pass),
+        }
+    }
+}
+
+impl Kv for Failing<'_> {
+    fn get(
+        &self,
+        key: &[String],
+    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
+        self.kv.get(key)
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        let spend = |left: usize| left.checked_sub(1);
+        let of_kind = key.get(1).is_some_and(|kind| kind == self.kind);
+        if of_kind && self.pass.try_update(SeqCst, SeqCst, spend).is_err() {
+            return Err(StoreError::unavailable("down"));
+        }
+        self.kv.set_if(key, value, expected).await
+    }
+
+    fn delete_if(
+        &self,
+        key: &[String],
+        expected: Versionstamp,
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
+        self.kv.delete_if(key, expected)
+    }
+
+    fn list(
+        &self,
+        prefix: &[String],
+    ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
+        self.kv.list(prefix)
     }
 }
 
