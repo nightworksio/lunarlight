@@ -317,6 +317,29 @@ The other engines that speak to a service are in
   ordered owner repositories and custom properties, webhooks and
   integrations, and CI secrets; every hook URL, hook secret and secret
   value is a `Secret`, sent in a sealed body.
+- `Api::identity` answers whose account a user's token is, for a sign-in
+  that handed back a token and named no subject, as GitHub's OAuth does:
+  the account's number, which is the subject and outlives a rename, its
+  login, the name it shows, and its primary address where the forge
+  marks it verified. An address the forge does not mark is never taken.
+- GitHub is asked `GET /user` and then `GET /user/emails`, and the one
+  address both `primary` and `verified` is taken; Forgejo is asked the
+  same two. GitLab is asked `GET /user` alone, and its `email` is taken
+  where `confirmed_at` is a time. GitHub verifies by a link it mails.
+  A self-managed GitLab or Forgejo that asks for no confirmation marks
+  an address nobody proved theirs, so its mark is its administrator's.
+- The scopes are `GITHUB_IDENTITY_SCOPES` (`read:user`, `user:email`),
+  `GITLAB_IDENTITY_SCOPES` (`read_user`) and `FORGEJO_IDENTITY_SCOPES`
+  (`read:user`), and `identity_scopes(forge)` answers a forge's. The
+  token is a secret the caller binds to the forge's hosts.
+- A hostile answer is a refusal of a named kind. A login past
+  `MOST_LOGIN`, a name past `MOST_DISPLAY_NAME`, an address taken past
+  `MOST_EMAIL` and a list past `MOST_EMAILS` are `too_long`. A number
+  that is no whole number of none or more, a wrong type, two primary
+  addresses, and an address taken that is empty or holds a control
+  character or a space are `malformed`.
+- At most `MOST_EMAILS` addresses are asked for: a primary address past
+  them reads as none. `vectors/forge/request/`, `answer/`, `flow/`.
 - A tag says when its commit was committed (GitLab's
   `commit.committed_date`, Forgejo's `commit.created`, GitHub's by a
   second read of a lightweight tag's commit) and names its first tag
