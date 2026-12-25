@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/folded-block-of-no-lines-that-says-its-indentation-goes-single-before-a-line-less-deep",
+  "input": {
+    "text": "a: >2\n  x\n \t\n",
+    "path": [
+      "a"
+    ],
+    "value": ""
+  },
+  "expect": {
+    "ok": "a: ''\n \t\n"
+  }
+}
