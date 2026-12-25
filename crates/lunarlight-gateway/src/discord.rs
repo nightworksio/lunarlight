@@ -28,6 +28,7 @@ use lunarlight_secret::{Secret, SecretText};
 use lunarlight_url::Url;
 
 mod driven;
+mod standing;
 
 pub use driven::{Driven, Event};
 
@@ -179,6 +180,7 @@ pub struct Settings {
     backoff: Backoff,
     hello: Duration,
     limits: Limits,
+    caller_waits: bool,
 }
 
 impl Settings {
@@ -194,6 +196,7 @@ impl Settings {
             backoff: Backoff::STANDARD,
             hello: HELLO_WITHIN,
             limits: Limits::default(),
+            caller_waits: false,
         }
     }
 
@@ -910,12 +913,7 @@ impl<R: Random> Session<R> {
             self.sequence = None;
             self.resume = None;
         }
-        let wait = self
-            .settings
-            .backoff
-            .wait(self.failures, draw(&self.random))
-            .max(floor);
-        self.failures = self.failures.saturating_add(1);
+        let wait = self.waited(floor);
         self.state = State::Waiting(later(now, wait));
         close
             .map(Effect::Close)

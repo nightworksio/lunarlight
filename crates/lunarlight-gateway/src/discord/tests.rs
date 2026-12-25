@@ -793,3 +793,104 @@ fn a_resumption_outside_the_domains_is_taken_up_at_the_gateway() {
     let mut idle = fresh();
     assert_eq!(idle.suspend(), [], "nothing open to close");
 }
+
+#[test]
+fn a_session_says_how_often_it_beats_and_whether_discord_took_it_up() {
+    let mut session = fresh();
+    assert_eq!((session.beat_every(), session.taken_up()), (None, false));
+    session.start(at(0));
+    assert_eq!((session.beat_every(), session.taken_up()), (None, false));
+    hello(&mut session, 0);
+    let every = Some(Duration::from_millis(41_250));
+    assert_eq!((session.beat_every(), session.taken_up()), (every, false));
+    ready(&mut session, 10);
+    assert_eq!((session.beat_every(), session.taken_up()), (every, true));
+    // A beat sent changes neither.
+    session.tick(at(41_250));
+    assert_eq!((session.beat_every(), session.taken_up()), (every, true));
+    session.closed(at(41_260), None);
+    assert_eq!((session.beat_every(), session.taken_up()), (None, false));
+    // The next connection is greeted with its own interval, and is taken
+    // up only once Discord says so there.
+    session.tick(at(42_260));
+    received(
+        &mut session,
+        42_270,
+        &serde_json::json!({ "op": 10, "d": { "heartbeat_interval": 30_000 } }),
+    );
+    assert_eq!(
+        (session.beat_every(), session.taken_up()),
+        (Some(Duration::from_secs(30)), false)
+    );
+    received(
+        &mut session,
+        42_280,
+        &serde_json::json!({ "op": 0, "s": 2, "t": "RESUMED", "d": {} }),
+    );
+    assert!(session.taken_up());
+    session.stop();
+    assert_eq!((session.beat_every(), session.taken_up()), (None, false));
+}
+
+#[test]
+fn a_caller_that_waits_itself_is_told_of_each_loss_with_no_wait() {
+    // One draw alone: the first beat's, where no loss takes it.
+    let mut session = session_with(Settings::new().caller_waits(), FakeRandom::of([128, 0]));
+    session.start(at(0));
+    for now in [10, 20, 30] {
+        assert_eq!(session.closed(at(now), None), [lost(Lost::Closed(None), 0)]);
+        assert_eq!(session.deadline(), Some(at(now)), "it connects when asked");
+        assert_eq!(session.tick(at(now)), [Effect::Connect(GATEWAY.to_owned())]);
+    }
+    hello(&mut session, 40);
+    assert_eq!(
+        session.deadline(),
+        Some(at(40 + 20_625)),
+        "the draw was kept"
+    );
+    ready(&mut session, 50);
+    // Every way a connection is lost leaves the wait to the caller.
+    assert_eq!(
+        received(&mut session, 60, &serde_json::json!({ "op": 7 })),
+        [Effect::Close(RESUMING_CLOSE), lost(Lost::Asked, 0)]
+    );
+    assert_eq!(session.tick(at(60)).len(), 1);
+    assert_eq!(
+        session.tick(at(60 + 20_000)),
+        [Effect::Close(RESUMING_CLOSE), lost(Lost::Ungreeted, 0)]
+    );
+    // The wait Discord asks for before a session starts afresh is kept.
+    let mut invalid = session_with(Settings::new().caller_waits(), FakeRandom::of([]));
+    invalid.start(at(0));
+    hello(&mut invalid, 0);
+    ready(&mut invalid, 10);
+    assert_eq!(
+        received(
+            &mut invalid,
+            20,
+            &serde_json::json!({ "op": 9, "d": false })
+        ),
+        [Effect::Close(ENDING_CLOSE), lost(Lost::Invalid, 5_000)]
+    );
+    assert_eq!(invalid.deadline(), Some(at(5_020)));
+}
+
+#[test]
+fn a_session_that_waits_itself_counts_each_loss_and_one_that_does_not_counts_none() {
+    let mut own = fresh();
+    own.start(at(0));
+    own.closed(at(0), None);
+    own.tick(at(1_000));
+    assert_eq!(
+        own.closed(at(1_000), None),
+        [lost(Lost::Closed(None), 2_000)]
+    );
+    // Left to the caller and handed back, nothing was counted meanwhile.
+    let mut caller = session_with(Settings::new().caller_waits(), FakeRandom::of([]));
+    caller.start(at(0));
+    caller.closed(at(0), None);
+    caller.tick(at(0));
+    caller.closed(at(1), None);
+    assert!(format!("{caller:?}").contains("failures: 0"), "{caller:?}");
+    assert!(format!("{own:?}").contains("failures: 2"), "{own:?}");
+}

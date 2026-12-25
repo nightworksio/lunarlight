@@ -76,6 +76,13 @@
 //! names, as Slack does when it limits how often a connection is asked
 //! for, is waited in full.
 //!
+//! A caller with a loop of its own keeps the wait itself: a Discord session
+//! whose settings are [`caller_waits`](discord::Settings::caller_waits)
+//! tells each loss with no wait and connects when it is next ticked. It
+//! asks the session how often it beats
+//! ([`beat_every`](discord::Session::beat_every)) and whether Discord
+//! took it up ([`taken_up`](discord::Session::taken_up)).
+//!
 //! Each platform greets a connection with its first frame. One that is not
 //! greeted within the bound of the session's settings is closed, and the
 //! session connects again after a wait, as it does for one that was lost:
