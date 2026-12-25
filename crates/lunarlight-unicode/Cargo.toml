@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-unicode"
-description = "What Unicode says of a character, at Unicode 17.0.0: whether it is a letter, a small letter, a number, white space or a combining mark, where a grapheme cluster ends, the properties IDNA reads of a label's characters, and UTS #46's mapping, from one set of tables"
+description = "What Unicode says of a character, at Unicode 17.0.0: whether it is a letter, a small letter, a number, white space, a combining mark or of a word, a capital's small letter, where a grapheme cluster ends, the properties IDNA reads of a label's characters, and UTS #46's mapping, from one set of tables"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

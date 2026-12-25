@@ -288,8 +288,10 @@ class DataFiles(unittest.TestCase):
             ("crates/lunarlight-unicode/data/lowercase.txt", "unicode"),
             ("crates/lunarlight-unicode/data/marks.txt", "unicode"),
             ("crates/lunarlight-unicode/data/numeric.txt", "unicode"),
+            ("crates/lunarlight-unicode/data/small-letters.txt", "unicode"),
             ("crates/lunarlight-unicode/data/uts46.txt", "unicode"),
             ("crates/lunarlight-unicode/data/white-space.txt", "unicode"),
+            ("crates/lunarlight-unicode/data/word.txt", "unicode"),
         ])
 
     def test_every_table_of_unicode_s_is_one_crate_s_at_one_version(self):
@@ -416,7 +418,7 @@ class ReadAt(unittest.TestCase):
         unicode = pins.read_at(pins.ROOT, found)
         self.assertEqual(sorted(unicode), ["crates/lunarlight-unicode/data/regenerate.py"])
         read = [item for item in found if item.source == "unicode"]
-        self.assertEqual(len(read), 9)
+        self.assertEqual(len(read), 11)
         self.assertEqual(pins.stale(read, {}, [], unicode), [])
 
 
