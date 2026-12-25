@@ -13,6 +13,10 @@ White_Space, and the numbers of any kind, whose general category is `Nd`,
 `marks.txt` holds every combining mark of Unicode: each character whose
 general category is `Mn`, `Mc` or `Me`.
 
+`word.txt` holds the characters a word is made of, where a text is looked
+through for whole words, and `small-letters.txt` the small letter of each
+capital, by which a word is found in any case.
+
 `graphemes.txt` holds what says where a grapheme cluster ends, as
 UAX #29 reads a text: the Grapheme_Cluster_Break of each character, told
 further apart by its Indic_Conjunct_Break and by whether it is
@@ -29,7 +33,7 @@ Never edit them. [`regenerate.py`](regenerate.py) writes them all from
 files of Unicode 17.0.0 alone, so any Python runs it:
 
 - the directory `UCD.zip` of <https://www.unicode.org/Public/17.0.0/ucd/>
-  unpacks to, of which it reads the thirteen files below;
+  unpacks to, of which it reads the fourteen files below;
 - UTS #46's `IdnaMappingTable.txt`, which is no part of that archive:
   <https://www.unicode.org/Public/17.0.0/idna/IdnaMappingTable.txt>.
 
@@ -42,7 +46,8 @@ files of Unicode 17.0.0 alone, so any Python runs it:
 | `extracted/DerivedCombiningClass.txt` | The canonical combining class. |
 | `extracted/DerivedJoiningType.txt` | The joining type. |
 | `Scripts.txt` | The script. |
-| `UnicodeData.txt` | What a character is taken apart into, from which NFC and NFKC are made as UAX #15 says. |
+| `UnicodeData.txt` | What a character is taken apart into, from which NFC and NFKC are made as UAX #15 says, and its small letter. |
+| `SpecialCasing.txt` | The characters that are small as others than `UnicodeData.txt` says, whatever is around them. |
 | `DerivedNormalizationProps.txt` | Full_Composition_Exclusion, the composites NFC does not make. |
 | `CaseFolding.txt` | The full case folding. |
 | `auxiliary/GraphemeBreakProperty.txt` | Grapheme_Cluster_Break. |
@@ -83,6 +88,16 @@ or one alone.
 |------|---------------|
 | `marks` | The version of Unicode the marks were read at. |
 | `mark` | Every combining mark. |
+
+| Line of `word.txt` | What it holds |
+|------|---------------|
+| `word` | The version of Unicode the characters were read at. |
+| `part` | Every character of the general category of a letter (`L`), a mark (`M`), a number (`N`), a connector (`Pc`, as `_`) or a format character (`Cf`, as a soft hyphen), but for U+200B, the zero width space, which parts two words. |
+
+| Line of `small-letters.txt` | What it holds |
+|------|---------------|
+| `small-letters` | The version of Unicode the letters were read at. |
+| `small` | Each run of capitals as `first[-last]=small`: the small letter of the first, the others' following it in order. It is the simple lowercase mapping, without a character `SpecialCasing.txt` makes small as others wherever it stands, as `İ`, which is small as two. |
 
 A character is on one line of `graphemes.txt` at most, so one search
 answers for it, and a character on none is of no kind the rules name.
