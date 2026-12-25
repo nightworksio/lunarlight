@@ -324,7 +324,7 @@ fn what_is_no_request_of_the_protocol_is_refused_by_its_id() {
     assert_eq!(session.receive(&server, old), invalid("null"));
     let old = r#"{"method":"notifications/initialized","params":[],"id":null}"#;
     let mut greeted = Session::resumed(Revision::LATEST, Phase::Greeted);
-    greeted.receive(&server, old);
+    assert_eq!(greeted.receive(&server, old), Vec::new());
     assert_eq!(greeted.phase(), Phase::Greeted);
 
     assert_eq!(
