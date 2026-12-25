@@ -336,16 +336,102 @@ impl Target {
         let profile = self.held_profile(profile)?;
         let mentions = mention::held(post.mentions(), vendor, self.limits.most_mentions())?;
         let buttons = self.held_buttons(post.buttons())?;
+        let head = self.headed(post, &profile, buttons)?;
+        let key = post.idempotency_key().cloned();
+        let room = self.first_pinged(&head, &mentions);
+        let rest: Vec<Mention> = mentions.iter().skip(room).cloned().collect();
+        let firsts: Vec<Mention> = mentions.iter().take(room).cloned().collect();
+        // One message alone keeps the room its `…` takes, and anything after
+        // it, which is cut off, fits.
+        let single = self.single;
+        let fits = |text: &Text, part: Part| match (single, part) {
+            (true, Part::First) => self.fits(&head, &text.ended().with(&firsts), true),
+            (true, Part::Later) => true,
+            (false, Part::First) => self.fits(&head, &text.clone().with(&firsts), true),
+            (false, Part::Later) => self.fits(&head, text, false),
+        };
+        // Where no piece of the text fits, what the first message carries
+        // beside its text may leave it no room: the error then says how
+        // long that is. A piece wider than the room it is left is of the
+        // text's own making, and the error names no size.
+        let (cut, literal) = self
+            .chunked(&profile, post.markdown(), |message, part| {
+                fits(&Text::of(message), part)
+            })
+            .map_err(
+                |error| match self.over(&head, &Text::pinging(&firsts), true) {
+                    Some((size, most)) if error.reason() == Kind::TooNarrow => {
+                        error.sized(size, most)
+                    }
+                    _ => error,
+                },
+            )?;
+        let mut parts: Vec<Text> = cut.iter().map(Text::of).collect();
+        if single {
+            let more = parts.len() > 1;
+            parts.truncate(1);
+            if more {
+                parts = parts.iter().map(Text::ended).collect();
+            }
+        }
+        // One message pings no more than its room holds.
+        if single && let Some((size, most)) = self.over(&head, &Text::pinging(&mentions), true) {
+            return Err(narrow(vendor, size, most));
+        }
+        if let Some(first) = parts.first_mut() {
+            *first = first.clone().with(&firsts);
+        }
+        parts.extend(self.pinged(&head, &rest)?);
+        // A text of nothing is one part the cut never measures, so each part
+        // is held to its bounds once more, as it is sent, its mentions with
+        // it.
+        let unfit = parts
+            .iter()
+            .enumerate()
+            .find_map(|(index, part)| self.over(&head, part, index == 0));
+        if let Some((size, most)) = unfit {
+            return Err(narrow(vendor, size, most));
+        }
+        let most = self.limits.most_parts();
+        if parts.len() > most {
+            return Err(Error::of(Kind::TooManyParts, vendor).sized(parts.len(), most));
+        }
+        Ok(Thread {
+            head,
+            parts,
+            key,
+            literal,
+        })
+    }
+
+    /// What the messages of `post` share, written with `profile`: its
+    /// title, shortened to its limit, the name of the thread a forum post
+    /// opens, its link, with its marker where the link carries it, its
+    /// footer, and `buttons`, which are held to the target already.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::TooNarrow`], with how long the title is and how long it may
+    /// be, where no grapheme of it fits beside its `…`; [`Kind::Markdown`]
+    /// where the link or the footer is not written.
+    fn headed(
+        &self,
+        post: &Post,
+        profile: &Profile<'_>,
+        buttons: Vec<Button>,
+    ) -> Result<Head, Error> {
+        let vendor = self.vendor;
         let most = self.limits.most_title().unwrap_or_else(|| vendor.title());
         let plain = shortened(post.title(), most, vendor.measure())
-            .ok_or_else(|| Error::of(Kind::TooNarrow, vendor))?;
+            .ok_or_else(|| narrow(vendor, vendor.measure().count(post.title()), most))?;
         // A forum post opens a thread named by its title, which Discord
         // holds to fewer characters than an embed's title.
         let thread = self
             .forum
             .then(|| {
-                shortened(&plain, MOST_DISCORD_THREAD_NAME_CHARS, Measure::Chars)
-                    .ok_or_else(|| Error::of(Kind::TooNarrow, vendor))
+                let most = MOST_DISCORD_THREAD_NAME_CHARS;
+                shortened(&plain, most, Measure::Chars)
+                    .ok_or_else(|| narrow(vendor, Measure::Chars.count(&plain), most))
             })
             .transpose()?;
         let marker = post
@@ -376,7 +462,7 @@ impl Target {
             .map(|markdown| profile.convert(markdown))
             .transpose()
             .map_err(|error| Error::unreadable(&error, vendor))?;
-        let head = Head {
+        Ok(Head {
             vendor,
             title: profile.literal(&plain),
             plain,
@@ -388,58 +474,6 @@ impl Target {
             route: route.map(ToOwned::to_owned),
             thread,
             buttons,
-        };
-        let key = post.idempotency_key().cloned();
-        let room = self.first_pinged(&head, &mentions);
-        let rest: Vec<Mention> = mentions.iter().skip(room).cloned().collect();
-        let firsts: Vec<Mention> = mentions.into_iter().take(room).collect();
-        // One message alone keeps the room its `…` takes, and anything after
-        // it, which is cut off, fits.
-        let single = self.single;
-        let fits = |text: &Text, part: Part| match (single, part) {
-            (true, Part::First) => self.fits(&head, &text.ended().with(&firsts), true),
-            (true, Part::Later) => true,
-            (false, Part::First) => self.fits(&head, &text.clone().with(&firsts), true),
-            (false, Part::Later) => self.fits(&head, text, false),
-        };
-        let (cut, literal) = self.chunked(&profile, post.markdown(), |message, part| {
-            fits(&Text::of(message), part)
-        })?;
-        let mut parts: Vec<Text> = cut.iter().map(Text::of).collect();
-        if single {
-            let more = parts.len() > 1;
-            parts.truncate(1);
-            if more {
-                parts = parts.iter().map(Text::ended).collect();
-            }
-            // One message pings no more than its room holds.
-            if !rest.is_empty() {
-                return Err(Error::of(Kind::TooNarrow, vendor));
-            }
-        }
-        if let Some(first) = parts.first_mut() {
-            *first = first.clone().with(&firsts);
-        }
-        parts.extend(self.pinged(&head, &rest)?);
-        // A text of nothing is one part the cut never measures, so each part
-        // is held to its bounds once more, as it is sent, its mentions with
-        // it.
-        let measured = parts
-            .iter()
-            .enumerate()
-            .all(|(index, part)| self.fits(&head, part, index == 0));
-        if !measured {
-            return Err(Error::of(Kind::TooNarrow, vendor));
-        }
-        let most = self.limits.most_parts();
-        if parts.len() > most {
-            return Err(Error::of(Kind::TooManyParts, vendor).sized(parts.len(), most));
-        }
-        Ok(Thread {
-            head,
-            parts,
-            key,
-            literal,
         })
     }
 
@@ -518,14 +552,15 @@ impl Target {
                 group = grown;
                 continue;
             }
-            if group.is_empty() {
-                return Err(Error::of(Kind::TooNarrow, self.vendor));
+            // A mention that fits no message of its own fits none. One
+            // that does leaves the group before it whole, which is then
+            // not empty: alone, the mention would have joined it.
+            let alone = Text::pinging(std::slice::from_ref(mention));
+            if let Some((size, most)) = self.over(head, &alone, false) {
+                return Err(narrow(self.vendor, size, most));
             }
             messages.push(Text::pinging(&group));
             group = vec![mention.clone()];
-            if !self.fits(head, &Text::pinging(&group), false) {
-                return Err(Error::of(Kind::TooNarrow, self.vendor));
-            }
         }
         if !group.is_empty() {
             messages.push(Text::pinging(&group));
@@ -551,11 +586,18 @@ impl Target {
         }
     }
 
-    /// Whether `part` fits as the first message or a later one: its text
+    /// Whether `part` fits as the first message or a later one: within
+    /// every bound [`over`](Self::over) holds it to.
+    fn fits(&self, head: &Head, part: &Text, first: bool) -> bool {
+        self.over(head, part, first).is_none()
+    }
+
+    /// The first bound `part` passes as the first message or a later one,
+    /// as how long what is held to it is and how long it may be: its text
     /// within its bound, the fields of its vendor within theirs, and the
     /// whole message within the vendor's bound, each as the vendor counts
-    /// it.
-    fn fits(&self, head: &Head, part: &Text, first: bool) -> bool {
+    /// it; nothing where it fits.
+    fn over(&self, head: &Head, part: &Text, first: bool) -> Option<(usize, usize)> {
         let vendor = self.vendor;
         let measure = vendor.measure();
         let text = if first {
@@ -563,23 +605,20 @@ impl Target {
         } else {
             self.limits.most_rest().or_else(|| vendor.rest())
         };
-        let within = |most: Option<usize>, size: usize| most.is_none_or(|most| size <= most);
-        if !within(text, part.size(measure)) {
-            return false;
-        }
         let mentioned = write::mentioned(vendor, part.mentions());
-        let fields = match vendor {
+        let fields = || match vendor {
             // The link, the mentions and the footer are each a section of
             // their own, held to a section's bound.
             Vendor::Slack => {
                 let most = self.limits.most_rest().unwrap_or(MOST_SLACK_SECTION_CHARS);
-                let within_section = |piece: Option<&Message>| {
-                    piece.is_none_or(|piece| piece.size(Measure::Chars) <= most)
+                let section = |piece: Option<&Message>| {
+                    piece
+                        .filter(|_| first)
+                        .and_then(|piece| past(piece.size(Measure::Chars), Some(most)))
                 };
-                Measure::Chars.count(&mentioned) <= most
-                    && (!first
-                        || (within_section(head.link.as_ref().map(|(_, link)| link))
-                            && within_section(head.footer.as_ref())))
+                past(Measure::Chars.count(&mentioned), Some(most))
+                    .or_else(|| section(head.link.as_ref().map(|(_, link)| link)))
+                    .or_else(|| section(head.footer.as_ref()))
             }
             // The title and the description of an embed are counted
             // together, and the mentions are the message's content, each
@@ -605,36 +644,53 @@ impl Target {
                 let content = if first {
                     write::parted(&[&mentioned, write::footer(head, first)], write::BREAK)
                 } else {
-                    mentioned
+                    mentioned.clone()
                 };
-                Measure::Chars.count(&content) <= most
-                    && users <= MOST_DISCORD_ALLOWED_MENTIONS
-                    && roles <= MOST_DISCORD_ALLOWED_MENTIONS
-                    && (!first
-                        || Measure::Chars
-                            .count(&head.plain)
-                            .saturating_add(part.size(Measure::Chars))
-                            <= MOST_DISCORD_EMBED_CHARS)
+                let embed = Measure::Chars
+                    .count(&head.plain)
+                    .saturating_add(part.size(Measure::Chars));
+                past(Measure::Chars.count(&content), Some(most))
+                    .or_else(|| past(users, Some(MOST_DISCORD_ALLOWED_MENTIONS)))
+                    .or_else(|| past(roles, Some(MOST_DISCORD_ALLOWED_MENTIONS)))
+                    .or_else(|| past(embed, Some(MOST_DISCORD_EMBED_CHARS)).filter(|_| first))
             }
             Vendor::Teams | Vendor::Matrix | Vendor::Mastodon | Vendor::Ntfy | Vendor::Gotify => {
-                true
+                None
             }
         };
         let message = self.limits.most_message().or_else(|| self.most_message());
-        fields
-            && within(message, {
-                let ids = Ids::longest(self, first);
-                match vendor {
-                    Vendor::Mastodon => write::counted(self, head, part, first),
-                    Vendor::Ntfy => write::notice(head, part, first).len(),
-                    // The Bot Framework counts a message in bytes of UTF-16.
-                    Vendor::Teams if self.is_teams_bot() => Measure::Utf16
-                        .count(&write::body(self, head, part, first, &ids))
-                        .saturating_mul(2),
-                    _ => write::body(self, head, part, first, &ids).len(),
-                }
-            })
+        // The whole message is written, to be measured, only where a bound
+        // holds it.
+        let whole = |most: usize| {
+            let ids = Ids::longest(self, first);
+            let size = match vendor {
+                Vendor::Mastodon => write::counted(self, head, part, first),
+                Vendor::Ntfy => write::notice(head, part, first).len(),
+                // The Bot Framework counts a message in bytes of UTF-16.
+                Vendor::Teams if self.is_teams_bot() => Measure::Utf16
+                    .count(&write::body(self, head, part, first, &ids))
+                    .saturating_mul(2),
+                _ => write::body(self, head, part, first, &ids).len(),
+            };
+            past(size, Some(most))
+        };
+        past(part.size(measure), text)
+            .or_else(fields)
+            .or_else(|| message.and_then(whole))
     }
+}
+
+/// The refusal of what is `size` long and may be `most`, each as `vendor`
+/// counts it.
+pub(crate) fn narrow(vendor: Vendor, size: usize, most: usize) -> Error {
+    Error::of(Kind::TooNarrow, vendor).sized(size, most)
+}
+
+/// `size` and `most`, where `size` is past it: how long what does not fit
+/// is and how long it may be; nothing where it fits, or where nothing
+/// bounds it.
+pub(crate) fn past(size: usize, most: Option<usize>) -> Option<(usize, usize)> {
+    most.filter(|&most| size > most).map(|most| (size, most))
 }
 
 /// `title` within `most` as `measure` counts it, cut between graphemes and

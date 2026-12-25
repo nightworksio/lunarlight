@@ -410,10 +410,12 @@ fn a_matrix_edit_too_long_keeps_its_fallback_short() {
         .len();
     let narrow = matrix().limits(Limits::new().message(content));
     let thread = narrow.cut(&short).unwrap();
-    assert_eq!(
-        narrow.edit(&thread, 0, &message).unwrap_err().reason(),
-        Kind::TooNarrow
-    );
+    let error = narrow.edit(&thread, 0, &message).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooNarrow);
+    // The error says how long the edit is, and how long it may be.
+    let (size, most) = error.sizes().unwrap();
+    assert_eq!(most, content);
+    assert!(size > content, "{size}");
 }
 
 #[test]

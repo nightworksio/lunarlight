@@ -243,6 +243,8 @@ fn a_note_whose_first_piece_does_not_fit_its_message_is_too_narrow() {
         .note(&message, "e\u{301}", Noting::InThread, None)
         .unwrap_err();
     assert_eq!(error.reason(), Kind::TooNarrow);
+    // A piece of the text wider than its room is of no size the cut knows.
+    assert_eq!(error.sizes(), None);
 }
 
 #[test]
@@ -297,4 +299,18 @@ fn a_note_of_nothing_whose_request_is_longer_than_a_message_is_too_narrow() {
         .note(&message, "", Noting::InThread, None)
         .unwrap_err();
     assert_eq!(error.reason(), Kind::TooNarrow);
+    // The error says how long the request is, and how long it may be.
+    let whole = slack()
+        .note(&message, "", Noting::InThread, None)
+        .unwrap()
+        .body
+        .len();
+    assert_eq!(error.sizes(), Some((whole, 10)));
+    let fitting = slack().limits(crate::Limits::new().message(whole));
+    assert!(fitting.note(&message, "", Noting::InThread, None).is_ok());
+    let short = slack().limits(crate::Limits::new().message(whole - 1));
+    let error = short
+        .note(&message, "", Noting::InThread, None)
+        .unwrap_err();
+    assert_eq!(error.sizes(), Some((whole, whole - 1)));
 }
