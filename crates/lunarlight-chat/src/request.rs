@@ -220,21 +220,28 @@ impl Target {
     /// `request`, carrying the target's credential as its vendor takes it:
     /// a Discord bot's token under `Bot`, a Gotify application's in its own
     /// header, every other token as a bearer's, and none for a webhook,
-    /// whose URL is its credential, or an ntfy topic no token guards.
+    /// whose URL is its credential, an ntfy topic no token guards, or a
+    /// bot that is not signed in, whose caller adds it.
     pub(crate) fn authorized(&self, request: Request) -> Request {
         match &self.way {
-            Way::Api { token, .. } if self.vendor == Vendor::Discord => {
+            Way::Api {
+                token: Some(token), ..
+            } if self.vendor == Vendor::Discord => {
                 request.header("Authorization", token.under("Bot"))
             }
             Way::Server { token, .. } if self.vendor == Vendor::Gotify => {
                 request.header(GOTIFY_KEY, token.value())
             }
-            Way::Api { token, .. }
+            Way::Api {
+                token: Some(token), ..
+            }
             | Way::Server { token, .. }
             | Way::Topic {
                 token: Some(token), ..
             } => request.bearer(token),
-            Way::Webhook { .. } | Way::Topic { token: None, .. } => request,
+            Way::Webhook { .. } | Way::Api { token: None, .. } | Way::Topic { token: None, .. } => {
+                request
+            }
         }
     }
 

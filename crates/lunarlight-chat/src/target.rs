@@ -49,12 +49,15 @@ pub(crate) enum Way {
         url: Secret<String>,
     },
     /// An API at `base`, reached with `token`, posting to `place`: a Slack
-    /// channel, a Discord channel, a Matrix room.
+    /// channel, a Discord channel, a Matrix room, a Teams bot's
+    /// conversation.
     Api {
         /// The API's base, with no `/` at its end.
         base: String,
-        /// The token every request carries, checked when it was given.
-        token: Credential,
+        /// The token every request carries, checked when it was given;
+        /// none for a bot that is not signed in, whose requests carry no
+        /// credential.
+        token: Option<Credential>,
         /// The channel or the room.
         place: String,
     },
@@ -336,12 +339,12 @@ impl Target {
         Ok(Self::reached(vendor, Way::Webhook { url }))
     }
 
-    /// The API of `vendor` at `base`, reached with `token`, posting to
-    /// `place`.
+    /// The API of `vendor` at `base`, reached with `token`, or unsigned
+    /// where it is given none, posting to `place`.
     fn api(
         vendor: Vendor,
         base: &str,
-        token: Secret<String>,
+        token: Option<Secret<String>>,
         place: &str,
         named: fn(&str) -> bool,
     ) -> Result<Self, Error> {
@@ -350,7 +353,7 @@ impl Target {
         if place.is_empty() || place.len() > MOST_PLACE_BYTES || steps(place) || !named(place) {
             return Err(Error::of(Kind::BadPlace, vendor));
         }
-        let token = carried(token, vendor)?;
+        let token = token.map(|token| carried(token, vendor)).transpose()?;
         Ok(Self::reached(
             vendor,
             Way::Api {
@@ -388,7 +391,7 @@ impl Target {
     /// name; [`Kind::BadToken`] where `token` is no [`Credential`] a header
     /// carries as it is written.
     pub fn slack(token: Secret<String>, channel: &str) -> Result<Self, Error> {
-        Self::api(Vendor::Slack, SLACK_API, token, channel, printable)
+        Self::api(Vendor::Slack, SLACK_API, Some(token), channel, printable)
     }
 
     /// A Discord webhook at `url`, which Discord gives as
@@ -413,7 +416,13 @@ impl Target {
     /// [`Kind::BadPlace`] where `channel` is not a Discord id: 1 to 20
     /// digits; [`Kind::BadToken`] as [`slack`](Self::slack).
     pub fn discord(token: Secret<String>, channel: &str) -> Result<Self, Error> {
-        Self::api(Vendor::Discord, DISCORD_API, token, channel, snowflake)
+        Self::api(
+            Vendor::Discord,
+            DISCORD_API,
+            Some(token),
+            channel,
+            snowflake,
+        )
     }
 
     /// The Discord forum `forum`, posted to as the bot whose token is
@@ -455,7 +464,7 @@ impl Target {
     /// [`slack`](Self::slack).
     pub fn matrix(homeserver: &str, token: Secret<String>, room: &str) -> Result<Self, Error> {
         let base = base(homeserver, Vendor::Matrix)?;
-        Self::api(Vendor::Matrix, &base, token, room, room_id)
+        Self::api(Vendor::Matrix, &base, Some(token), room, room_id)
     }
 
     /// The Mastodon account whose access token is `token`, granted
@@ -488,9 +497,10 @@ impl Target {
     /// The service is the one an activity from Teams named as its
     /// `serviceUrl`, or the cloud's own
     /// [`Cloud::service`](crate::Cloud::service) for a message no activity
-    /// asked for. The token lasts about an hour, so a target is made anew
-    /// with each token the bot signs in for. A message after the first is
-    /// posted after it in the conversation, and each is held to
+    /// asked for. The token lasts about an hour, so a target is
+    /// [`signed`](Self::signed) anew with each token the bot signs in for.
+    /// A message after the first is posted after it in the conversation,
+    /// and each is held to
     /// [`MOST_TEAMS_BOT_BYTES`](crate::MOST_TEAMS_BOT_BYTES) as UTF-16.
     ///
     /// # Errors
@@ -505,7 +515,87 @@ impl Target {
         conversation: &str,
     ) -> Result<Self, Error> {
         let service = base(service, Vendor::Teams)?;
-        Self::api(Vendor::Teams, &service, token, conversation, printable)
+        Self::api(
+            Vendor::Teams,
+            &service,
+            Some(token),
+            conversation,
+            printable,
+        )
+    }
+
+    /// A Teams bot posting to `conversation` through `service`, as
+    /// [`teams_bot`](Self::teams_bot) names them, that is not signed in.
+    ///
+    /// A bot signs in over the network, and what it posts is decided
+    /// before that: this target cuts a post, writes each request and reads
+    /// each answer as a signed one does. Its requests carry no
+    /// `Authorization`, so the caller that holds the token adds it to
+    /// each as it is sent, with [`Request::bearer`](lunarlight_http::Request::bearer),
+    /// or makes the target [`signed`](Self::signed) once the bot is.
+    ///
+    /// ```
+    /// use lunarlight_chat::{Cloud, Post, Target};
+    /// use lunarlight_secret::Secret;
+    ///
+    /// let service = Cloud::Public.service();
+    /// let target = Target::teams_bot_unsigned(service, "19:abc@thread.tacv2")?;
+    /// assert!(!target.is_signed());
+    /// let thread = target.cut(&Post::new("Release 2.0", "It is out.")?)?;
+    /// let request = target.request(&thread, 0, &[])?;
+    /// assert!(request.headers.get("Authorization").is_none());
+    ///
+    /// let signed = target.signed(Secret::new("a-token".to_owned()))?;
+    /// let request = signed.request(&thread, 0, &[])?;
+    /// assert!(request.headers.get("Authorization").is_some());
+    /// # Ok::<(), lunarlight_chat::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] and [`Kind::BadPlace`] as
+    /// [`teams_bot`](Self::teams_bot).
+    pub fn teams_bot_unsigned(service: &str, conversation: &str) -> Result<Self, Error> {
+        let service = base(service, Vendor::Teams)?;
+        Self::api(Vendor::Teams, &service, None, conversation, printable)
+    }
+
+    /// The same target, each request carrying `token` in place of the one
+    /// it carried, or of none: a bot that was not signed in, a token that
+    /// ran out and was asked for again. Everything else the target was
+    /// told is kept, so a thread it cut is one it sends.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for a webhook, whose URL is its credential;
+    /// [`Kind::BadToken`] as [`slack`](Self::slack).
+    pub fn signed(self, token: Secret<String>) -> Result<Self, Error> {
+        let vendor = self.vendor;
+        // A webhook takes no token, whatever is given as one.
+        let way = match (self.way, carried(token, vendor)) {
+            (Way::Webhook { .. }, _) => return Err(Error::of(Kind::Unsupported, vendor)),
+            (_, Err(refused)) => return Err(refused),
+            (Way::Api { base, place, .. }, Ok(token)) => Way::Api {
+                base,
+                token: Some(token),
+                place,
+            },
+            (Way::Server { base, .. }, Ok(token)) => Way::Server { base, token },
+            (Way::Topic { base, topic, .. }, Ok(token)) => Way::Topic {
+                base,
+                topic,
+                token: Some(token),
+            },
+        };
+        Ok(Self { way, ..self })
+    }
+
+    /// Whether every request it writes carries the credential its vendor
+    /// asks for: any target but a bot that is
+    /// [not signed in](Self::teams_bot_unsigned).
+    #[must_use]
+    pub const fn is_signed(&self) -> bool {
+        !matches!(self.way, Way::Api { token: None, .. })
     }
 
     /// The topic `topic` on the ntfy server at `server`, such as

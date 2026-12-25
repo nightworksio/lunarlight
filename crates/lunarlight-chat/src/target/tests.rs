@@ -130,7 +130,7 @@ fn a_base_is_a_url_others_are_below_with_no_slash_at_its_end() {
         matrix.way,
         Way::Api {
             base: "https://matrix.example".to_owned(),
-            token: Credential::new(secret("t")).unwrap(),
+            token: Some(Credential::new(secret("t")).unwrap()),
             place: "!a:b".to_owned(),
         }
     );
@@ -399,6 +399,105 @@ fn a_teams_bot_names_its_service_and_its_conversation() {
             .reason(),
         Kind::BadToken
     );
+}
+
+#[test]
+fn a_teams_bot_not_signed_in_is_a_target_all_the_same() {
+    let service = "https://smba.trafficmanager.net/emea/";
+    let unsigned = Target::teams_bot_unsigned(service, "a:1x-Y_z").unwrap();
+    assert_eq!(unsigned.vendor(), Vendor::Teams);
+    assert!(!unsigned.is_webhook());
+    assert!(!unsigned.is_signed());
+    assert_eq!(
+        unsigned.way,
+        Way::Api {
+            base: "https://smba.trafficmanager.net/emea".to_owned(),
+            token: None,
+            place: "a:1x-Y_z".to_owned(),
+        }
+    );
+    // It is held to a bot's message, as a signed one is.
+    assert_eq!(unsigned.most_message(), Some(crate::MOST_TEAMS_BOT_BYTES));
+    for conversation in ["", "a b", ".", ".."] {
+        let refused = Target::teams_bot_unsigned(service, conversation).unwrap_err();
+        assert_eq!(
+            (refused.reason(), refused.vendor()),
+            (Kind::BadPlace, Some(Vendor::Teams)),
+            "{conversation}"
+        );
+    }
+    assert_eq!(
+        Target::teams_bot_unsigned("smba.example", "a")
+            .unwrap_err()
+            .reason(),
+        Kind::BadUrl
+    );
+    // Signed, it is the target its token makes, with all it was told.
+    let limits = Limits::new().parts(3);
+    let signed = unsigned.clone().limits(limits).signed(secret("t")).unwrap();
+    assert!(signed.is_signed());
+    let made = Target::teams_bot(service, secret("t"), "a:1x-Y_z").unwrap();
+    assert_eq!(signed, made.limits(limits));
+    let refused = unsigned.signed(secret("t\n")).unwrap_err();
+    assert_eq!(
+        (refused.reason(), refused.vendor()),
+        (Kind::BadToken, Some(Vendor::Teams))
+    );
+}
+
+#[test]
+fn a_target_is_signed_anew_with_another_token_and_a_webhook_with_none() {
+    let hook = Target::slack_webhook(secret("https://hooks.slack.com/services/T0/B0/x")).unwrap();
+    let slack = Target::slack(secret("old"), "C0123ABC").unwrap().single();
+    let mastodon = |token: &str| {
+        Target::mastodon("https://m.example", secret(token), Statuses::new()).unwrap()
+    };
+    let gotify = |token: &str| Target::gotify("https://g.example", secret(token)).unwrap();
+    let ntfy = |token: Option<&str>| {
+        Target::ntfy("https://ntfy.example", secret("topic"), token.map(secret)).unwrap()
+    };
+    // Every target but a bot that is not signed in carries its credential.
+    for target in [
+        hook.clone(),
+        slack.clone(),
+        mastodon("old"),
+        gotify("old"),
+        ntfy(None),
+        ntfy(Some("old")),
+    ] {
+        assert!(target.is_signed(), "{target:?}");
+    }
+    // An API's token, a server's and a topic's are each replaced, and a
+    // topic no token guarded is given one.
+    let made = Target::slack(secret("new"), "C0123ABC").unwrap().single();
+    assert_eq!(slack.clone().signed(secret("new")).unwrap(), made);
+    assert_eq!(
+        mastodon("old").signed(secret("new")).unwrap(),
+        mastodon("new")
+    );
+    assert_eq!(gotify("old").signed(secret("new")).unwrap(), gotify("new"));
+    for before in [None, Some("old")] {
+        let signed = ntfy(before).signed(secret("new")).unwrap();
+        assert_eq!(signed, ntfy(Some("new")));
+    }
+    // A token no header carries is refused, by the vendor it was for.
+    for target in [slack, mastodon("old"), gotify("old"), ntfy(None)] {
+        let vendor = target.vendor();
+        let refused = target.signed(secret("t\n")).unwrap_err();
+        assert_eq!(
+            (refused.reason(), refused.vendor()),
+            (Kind::BadToken, Some(vendor))
+        );
+    }
+    // A webhook's URL is its credential: it takes no token, good or not.
+    for token in ["new", "t\n"] {
+        let refused = hook.clone().signed(secret(token)).unwrap_err();
+        assert_eq!(
+            (refused.reason(), refused.vendor()),
+            (Kind::Unsupported, Some(Vendor::Slack)),
+            "{token:?}"
+        );
+    }
 }
 
 /// A Slack channel by a bot's token, in the workspace `T0123ABCD`.
