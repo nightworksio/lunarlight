@@ -15,6 +15,7 @@ natively, in a Worker and in a test, and a test needs no network.
 | [`chat`](#chat) | one post to Slack, Discord, Teams, Matrix, Mastodon, ntfy or Gotify | yes | | |
 | [`slack`](#chat) | Slack's address and error codes | yes | | |
 | [`gateway`](#gateway) | Discord's Gateway and Slack's Socket Mode as state machines | yes | | yes |
+| [`mcp`](#mcp) | a Model Context Protocol server as a state machine | yes | | |
 | [`forge`](#forge) | GitHub, GitLab and Forgejo REST calls and webhook events | yes | | yes |
 | [`registry`](#registry) | versions of a package on npm, crates.io, Packagist, a Python index and Docker Hub | yes | | |
 | [`oci`](#oci) | pulling and pushing images in a container registry | yes | | |
@@ -259,6 +260,41 @@ assert!(identify.to_string().contains("\"token\":[REDACTED]"));
 
 See the [crate README](../../crates/lunarlight-gateway/README.md) and
 [the spec](../spec/l2-services.md).
+
+## `mcp`
+
+A Model Context Protocol server as a state machine that does no I/O: you
+hand in each message a client sent, and it hands back a reply to write
+or a question to your application, which you answer by its ticket.
+
+It speaks `2025-11-25` and the two revisions before it, lists tools,
+resources and prompts a page at a time, and holds a tool's arguments to
+its schema before your code hears of the call. Here `server` offers a
+tool named `forecast`, and `session` was greeted by its client.
+
+<!-- from: crates/lunarlight-mcp/src/lib.rs -->
+
+```rust
+let call = concat!(
+    r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"#,
+    r#""name":"forecast","arguments":{"city":"Utrecht"}}}"#,
+);
+let steps = session.receive(&server, call);
+let [Step::Ask(asked)] = steps.as_slice() else {
+    unreachable!()
+};
+assert!(matches!(asked.ask(), Ask::Tool { name, .. } if name == "forecast"));
+
+let given = Outcome::Tool(ToolResult::new(vec![Content::text("Rain.")]));
+let reply = session.answer(&server, asked.ticket(), &given)?;
+```
+
+`stdio` frames one message a line, and `http` judges a request of the
+streamable HTTP transport, draws a session's id and keeps what a stream
+needs to be resumed. The reading, the writing and the route are yours.
+
+See the [crate README](../../crates/lunarlight-mcp/README.md) and
+[the spec](../spec/l2.md).
 
 ## `forge`
 

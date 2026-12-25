@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173, P9.174, P9.177 to
-P9.179 and P9.182: what a self-hosted application, its clients and its
+Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 to P9.175, P9.177
+to P9.179 and P9.182: what a self-hosted application, its clients and its
 plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
 rules and every other package. Each box lands whole, with its vectors, its
 twins and its docs, as a pull request of its own or a stack of them.
@@ -67,6 +67,15 @@ twins and its docs, as a pull request of its own or a stack of them.
       spelled as Prettier spells one. The lines both are held to are a
       fixture each formatter writes, which `just codegen-layout` makes
       again and CI compares.
+- [ ] **P9.175 `mcp`: a Model Context Protocol server.** (agent:
+      `lunarlight-extractor`, L) A server of the protocol as a state
+      machine in the engines layer: tools, resources and prompts, with
+      ping, cancellation, progress and paged lists, in `2025-11-25` and
+      the two revisions before it. Its transports are stdio's lines and
+      the whole of streamable HTTP, with sessions and resumed streams,
+      as values a host route drives. The crate, its vectors and its fuzz
+      targets are written; its TypeScript twin is not. Sampling,
+      elicitation, roots, tasks, completion and authorization wait.
 - [ ] **P9.134 `moth-contract`: the whole of an API.** (agent:
       `lunarlight-extractor`, L) A schema made at run time; several
       answers to an operation, and one written in place; a credential in
