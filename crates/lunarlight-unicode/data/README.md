@@ -61,8 +61,8 @@ changes nothing.
 
 A newer Unicode is a newer table: set `UNICODE` in the script and in the
 crate's `src/lib.rs`, set the digests to that version's files', run it,
-and run the vectors. `.github/scripts/pins.py` compares the version each
-file names with the newest.
+and run the vectors. `.github/scripts/pins.py` holds the version each
+file names to the script's `UNICODE`, and says when a newer one is out.
 
 A package in another language reads a table from a copy of its file,
 which the same script writes: `python3 -I regenerate.py --copies` writes
