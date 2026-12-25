@@ -25,10 +25,10 @@ is.
 as the head of the module of `crates/lunarlight-chat/tests/vectors/` that
 answers it says. `permalink` asks Slack for the link to a message posted.
 
-`message`, `replies`, `pinned`, `conversation` and `permissions` read back a
-message, the replies in its thread, a channel's pins or a forum's pinned
-posts, what a Slack channel is, and what a Discord bot may do in its
-channel.
+`message`, `replies`, `pinned`, `conversation`, `guild` and `permissions`
+read back a message, the replies in its thread, a channel's pins or a
+forum's pinned posts, what a Slack channel is, which server a Discord
+channel is in, and what a Discord bot may do in its channel.
 
 `crosspost` and `thread` act on a Discord message and its thread, `note`
 says one line about a message posted, and `commands` and `role` register a

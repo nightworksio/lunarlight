@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "call/discord/guild-of-a-forum",
+  "input": {
+    "call": "guild",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\":\"1566184281406177531\",\"type\":15,\"guild_id\":\"1566180000000000001\",\"name\":\"releases\",\"position\":3,\"permission_overwrites\":[],\"parent_id\":null,\"flags\":0}"
+  },
+  "expect": {
+    "ok": {
+      "guild": "1566180000000000001"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "call/discord/guild-of-a-direct-message",
+  "input": {
+    "call": "guild",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\":\"1566184281406177531\",\"type\":1,\"last_message_id\":\"1566200000000000020\",\"recipients\":[{\"id\":\"80351110224678912\",\"username\":\"ann\"}]}"
+  },
+  "expect": {
+    "ok": {
+      "guild": null
+    }
+  }
+}

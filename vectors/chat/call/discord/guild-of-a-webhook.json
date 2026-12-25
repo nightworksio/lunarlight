@@ -1,0 +1,14 @@
+{
+  "component": "chat",
+  "case": "call/discord/guild-of-a-webhook",
+  "input": {
+    "call": "guild",
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/123/token-abc"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
