@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "pins/matrix/unread-not-json",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "<html><body>It works</body></html>"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200
+  }
+}
