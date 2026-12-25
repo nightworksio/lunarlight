@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "post/teams/bot-sealed-unsupported",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2",
+      "sealed": true
+    },
+    "post": {
+      "title": "📦 widget v0.1.0",
+      "markdown": "## Added\n\n- the gate",
+      "link": "https://example.org/widget/releases/tag/v0.1.0"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -8,6 +8,9 @@
 //! requests carry no `Authorization`.
 //!
 //! A `target` may also have:
+//! - `unaddressed`: whether a Teams webhook is made with no URL, and then
+//!   given its `webhook` where the case names one;
+//! - `sealed`: whether a webhook's requests show nothing of its URL;
 //! - `forum`: whether a Discord target posts into a forum, each post a
 //!   thread of its own;
 //! - `archive_after`: `hour`, `day`, `three_days` or `week`, how long a
@@ -58,6 +61,8 @@ pub(crate) struct Aimed {
     limits: Option<Bounds>,
     #[serde(default)]
     single: bool,
+    unaddressed: Option<bool>,
+    sealed: Option<bool>,
     #[serde(default)]
     forum: bool,
     archive_after: Option<String>,
@@ -228,6 +233,12 @@ pub(crate) fn target(aimed: Aimed) -> Result<Target, Error> {
     let mut target = match (vendor, aimed.webhook) {
         (Vendor::Slack, Some(url)) => Target::slack_webhook(secret(Some(url)))?,
         (Vendor::Discord, Some(url)) => Target::discord_webhook(secret(Some(url)))?,
+        (Vendor::Teams, Some(url)) if aimed.unaddressed == Some(true) => {
+            Target::teams_webhook_unaddressed().addressed(secret(Some(url)))?
+        }
+        (Vendor::Teams, None) if aimed.unaddressed == Some(true) => {
+            Target::teams_webhook_unaddressed()
+        }
         (Vendor::Teams, Some(url)) => Target::teams_webhook(secret(Some(url)))?,
         (Vendor::Slack, None) => Target::slack(
             secret(aimed.token),
@@ -284,6 +295,9 @@ pub(crate) fn target(aimed: Aimed) -> Result<Target, Error> {
     }
     if aimed.single {
         target = target.single();
+    }
+    if aimed.sealed == Some(true) {
+        target = target.sealed()?;
     }
     if aimed.forum {
         target = target.forum()?;

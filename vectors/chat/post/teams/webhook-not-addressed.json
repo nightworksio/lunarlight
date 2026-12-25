@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "post/teams/webhook-not-addressed",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "unaddressed": true
+    },
+    "post": {
+      "title": "📦 widget v0.1.0",
+      "markdown": "## Added\n\n- the gate",
+      "link": "https://example.org/widget/releases/tag/v0.1.0"
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}
