@@ -20,17 +20,67 @@ fn a_label_is_one_line_within_its_bound() {
 }
 
 #[test]
-fn a_link_is_a_web_address_within_its_bound() {
-    let longest = format!("https://e.org/{}", "a".repeat(MOST_BUTTON_URL_CHARS - 14));
-    assert!(Button::link("Go", &longest).is_ok());
-    for url in [
-        format!("{longest}a"),
-        "ftp://example.org".to_owned(),
-        "https://example.org/<a>".to_owned(),
-    ] {
-        let error = Button::link("Go", &url).unwrap_err();
+fn a_link_is_a_web_address_of_any_length() {
+    let long = linked(MOST_SLACK_BUTTON_URL_CHARS + 1);
+    assert_eq!(
+        long.url().map(str::len),
+        Some(MOST_SLACK_BUTTON_URL_CHARS + 1)
+    );
+    for url in ["ftp://example.org", "https://example.org/<a>"] {
+        let error = Button::link("Go", url).unwrap_err();
         assert_eq!(error.reason(), Kind::BadButton, "{url}");
+        assert_eq!(error.sizes(), None);
     }
+}
+
+/// A link button whose URL is `chars` characters.
+fn linked(chars: usize) -> Button {
+    let start = "https://e.org/";
+    let url = format!("{start}{}", "a".repeat(chars.saturating_sub(start.len())));
+    Button::link("Go", &url).unwrap()
+}
+
+#[test]
+fn a_link_is_held_to_the_length_its_own_vendor_takes() {
+    assert_eq!(Vendor::Discord.most_button_url(), Some(512));
+    assert_eq!(Vendor::Slack.most_button_url(), Some(3_000));
+    for vendor in [
+        Vendor::Teams,
+        Vendor::Matrix,
+        Vendor::Mastodon,
+        Vendor::Ntfy,
+        Vendor::Gotify,
+    ] {
+        assert_eq!(vendor.most_button_url(), None, "{vendor:?}");
+    }
+    for (target, most) in [
+        (discord(), MOST_DISCORD_BUTTON_URL_CHARS),
+        (slack(), MOST_SLACK_BUTTON_URL_CHARS),
+    ] {
+        for chars in [most - 1, most] {
+            let held = target.held_buttons(&[linked(chars)]).unwrap();
+            assert_eq!(held, [linked(chars)]);
+        }
+        let error = target.held_buttons(&[linked(most + 1)]).unwrap_err();
+        assert_eq!(error.reason(), Kind::BadButton);
+        assert_eq!(error.vendor(), Some(target.vendor()));
+        assert_eq!(error.sizes(), Some((most + 1, most)));
+        // An action opens no address, and is of no length.
+        let go = Button::action("Go", &"a".repeat(MOST_BUTTON_ID_BYTES), Style::Primary).unwrap();
+        assert!(target.held_buttons(&[go, linked(most)]).is_ok());
+    }
+    // Teams bounds the card, and not the address on it.
+    let hook = Target::teams_webhook(secret("https://example.org/hook")).unwrap();
+    let long = linked(MOST_SLACK_BUTTON_URL_CHARS + 1);
+    assert!(hook.held_buttons(std::slice::from_ref(&long)).is_ok());
+    let post = crate::Post::new("t", "").unwrap().button(long);
+    assert_eq!(hook.cut(&post).unwrap().len(), 1);
+    let narrow = hook.limits(crate::Limits::new().message(MOST_SLACK_BUTTON_URL_CHARS));
+    let error = narrow.cut(&post).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooNarrow);
+    let (size, most) = error.sizes().unwrap();
+    assert!(size > most, "{size}");
+    assert_eq!(most, MOST_SLACK_BUTTON_URL_CHARS);
 }
 
 #[test]
