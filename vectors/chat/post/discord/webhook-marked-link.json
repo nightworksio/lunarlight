@@ -1,0 +1,44 @@
+{
+  "component": "chat",
+  "case": "post/discord/webhook-marked-link",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/123/token-abc",
+      "marking_links": true
+    },
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready",
+      "marker": "release-2",
+      "link": "https://example.org/r/2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Release 2",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://discord.com/api/webhooks/123/token-abc?wait=true",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "embeds": [
+              {
+                "title": "Release 2",
+                "description": "Now ready",
+                "url": "https://example.org/r/2#lunarlight-release-2"
+              }
+            ],
+            "allowed_mentions": {
+              "parse": []
+            }
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}
