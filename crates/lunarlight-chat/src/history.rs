@@ -483,10 +483,11 @@ impl Target {
     /// on the page, each with the marker it carries under the target's
     /// name, and where the next page begins.
     ///
-    /// Slack names the next page by its cursor, and Matrix by its token,
-    /// where there is one; Discord's and Mastodon's next page begins
-    /// before the oldest message of a page that is full. A Matrix edit or
-    /// a redacted event is no message of its own.
+    /// Slack names the next page by its cursor, where there is one, and
+    /// Matrix by its token for as long as the room may hold more, however
+    /// few events the page holds; Discord's and Mastodon's next page
+    /// begins before the oldest message of a page that is full. A Matrix
+    /// edit or a redacted event is no message of its own.
     ///
     /// # Errors
     ///
@@ -505,16 +506,10 @@ impl Target {
                     next: slack_next(root),
                 })
             }
-            Vendor::Matrix => {
-                let events = at(root, "chunk")?;
-                let next = text_at(root, "end")
-                    .filter(|_| events.children().next().is_some())
-                    .map(Cursor::new);
-                Some(Page {
-                    found: self.listed(back, account, events),
-                    next,
-                })
-            }
+            Vendor::Matrix => Some(Page {
+                found: self.listed(back, account, at(root, "chunk")?),
+                next: matrix_next(root),
+            }),
             _ => {
                 if !matches!(root.value(), Value::Array(_)) {
                     return None;
@@ -820,6 +815,18 @@ pub(crate) fn slack_next(root: &Node<'_>) -> Option<Cursor> {
     at(root, "response_metadata")
         .and_then(|metadata| text_at(&metadata, "next_cursor"))
         .filter(|cursor| !cursor.is_empty())
+        .map(Cursor::new)
+}
+
+/// Where the page after the Matrix page `root` begins: the token its `end`
+/// names. A homeserver names one for as long as the room may hold more,
+/// and a page of no events is not the room's last
+/// (<https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomidmessages>).
+/// A page that ends at the token it starts at leads nowhere: asked for
+/// from there, it is answered alike, so it names no page after it.
+fn matrix_next(root: &Node<'_>) -> Option<Cursor> {
+    text_at(root, "end")
+        .filter(|end| !end.is_empty() && text_at(root, "start") != Some(*end))
         .map(Cursor::new)
 }
 
