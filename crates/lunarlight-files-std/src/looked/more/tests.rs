@@ -171,6 +171,33 @@ fn a_handle_is_handed_back_for_a_file_made_new_and_none_where_one_is() {
         },
     );
     assert_eq!(reason(refused), FilesErrorKind::Refused);
+    // The same refusal at a name something stands at says the name is
+    // taken, as Windows refuses a file made at the name of a directory.
+    let standing = opened_new(
+        &files,
+        &below("config"),
+        Kept::OWNER,
+        &|| (),
+        &Calls {
+            create: &create,
+            ..SYSTEM
+        },
+    );
+    assert!(standing.unwrap().is_none());
+    // A name the platform says is taken is taken, though what stood at it
+    // is gone by the time it is looked at.
+    let taken = |_: &Path| Err(Error::from(ErrorKind::AlreadyExists));
+    let gone = opened_new(
+        &files,
+        &below("config/new"),
+        Kept::OWNER,
+        &|| (),
+        &Calls {
+            create: &taken,
+            ..SYSTEM
+        },
+    );
+    assert!(gone.unwrap().is_none());
     let unmade = create_open(
         &files,
         &below("missing/new"),
