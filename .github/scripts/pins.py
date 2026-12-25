@@ -6,9 +6,12 @@ Unicode Character Database and a file of another project's repository, each
 named on the first lines of the file made from it. A release counts once it
 is a week old, the cooldown dependabot.yml gives every ecosystem. A
 registry has no releases, only the date of its last change, which counts at
-once, and so does the day a file of a repository was last changed. It exits
-1 while any pin is behind."""
+once, and so does the day a file of a repository was last changed. A file
+read at a version of Unicode is held to the version the script beside it
+reads at, and a later Unicode is a notice that fails nothing. It exits 1
+while any pin is behind."""
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -38,6 +41,10 @@ IANA = "https://www.iana.org/assignments/{0}/{0}"
 # ReadMe of its directory, as `version 18.0.0 of the`.
 UCD = "https://www.unicode.org/Public/UCD/latest/ReadMe.txt"
 UCD_VERSION = re.compile(r"version (\d+\.\d+\.\d+) of the")
+# The script that writes a directory's data files, and the line of it that
+# names the version of Unicode it reads every file at.
+GENERATOR = "regenerate.py"
+READ_AT = re.compile(r'^UNICODE = "(\d+\.\d+\.\d+)"$', re.M)
 
 
 class Registry(NamedTuple):
@@ -196,20 +203,52 @@ def day(name: str, text: str) -> str:
     return match.group(1)
 
 
+def generator(path: str) -> str:
+    """The script beside the data file at `path`, from the repository's
+    root."""
+    return path.rpartition("/")[0] + "/" + GENERATOR
+
+
+def read_at(root: pathlib.Path, found: list[Data]) -> dict[str, str]:
+    """The version of Unicode each script that writes a file of `found` reads
+    at, by the script's path from `root`. A file of Unicode with no script
+    beside it, or a script that names no version, is refused rather than
+    passed over: nothing would say what the file is held to."""
+    versions = {}
+    for item in found:
+        if item.source != "unicode":
+            continue
+        script = root / generator(item.path)
+        match = READ_AT.search(script.read_text()) if script.is_file() else None
+        if not match:
+            raise ValueError(f"{item.path} is of Unicode, and no {GENERATOR} beside it says"
+                             ' `UNICODE = "…"`, so pins.py cannot tell what it is held to')
+        versions[generator(item.path)] = match.group(1)
+    return versions
+
+
 def stale(found: list[Data], dates: dict[str, str], releases: list[str],
-          unicode: str | None = None) -> list[str]:
+          unicode: dict[str, str]) -> list[str]:
     """Each data file made from an older registry than the one of its date in
-    `dates`, from an older CLDR than the newest of `releases`, or read at an
-    older Unicode than `unicode`, the latest. A file names CLDR by as many
-    numbers as it chooses, and a release is newer where it is greater in
-    those: a file that says 49 is current under 49.1."""
+    `dates`, from an older CLDR than the newest of `releases`, or read at
+    another Unicode than the script beside it reads at, which `unicode` has
+    by the script's path. A file names CLDR by as many numbers as it
+    chooses, and a release is newer where it is greater in those: a file
+    that says 49 is current under 49.1.
+
+    A file of Unicode is not held to the latest Unicode. A newer one changes
+    what every language answers, so moving to it is a change of its own,
+    made with the vectors and each language's copies, and no run is red
+    until it is made."""
     plain = [tag for tag in releases if re.fullmatch(NUMBER, tag)]
     newest = max(plain, key=numbers, default=None)
     lines = []
     for item in found:
         if item.source == "unicode":
-            if unicode and numbers(unicode) > numbers(item.version):
-                lines.append(f"{item.path} is of Unicode {item.version}, which has {unicode}")
+            held_to = unicode[generator(item.path)]
+            if held_to != item.version:
+                lines.append(f"{item.path} is of Unicode {item.version},"
+                             f" which {generator(item.path)} reads at {held_to}")
         elif item.source != "cldr":
             # ISO dates sort as text.
             if dates[item.source] > item.version:
@@ -218,6 +257,14 @@ def stale(found: list[Data], dates: dict[str, str], releases: list[str],
         elif newest and numbers(newest)[:len(numbers(item.version))] > numbers(item.version):
             lines.append(f"{item.path} is of CLDR {item.version}, which has {newest}")
     return lines
+
+
+def published(unicode: dict[str, str], latest: str) -> list[str]:
+    """Each script of `unicode` that reads at an older Unicode than `latest`,
+    the one published. It is something to know and nothing is behind: the
+    script moves when the answers of every language move with it."""
+    return [f"{script} reads Unicode {version}, and {latest} is published"
+            for script, version in sorted(unicode.items()) if numbers(latest) > numbers(version)]
 
 
 def latest_unicode(text: str) -> str:
@@ -254,7 +301,8 @@ def releases(repository: str) -> list[str]:
                " | .tag_name").split()
 
 
-def behind() -> list[str]:
+def behind() -> tuple[list[str], list[str]]:
+    """Each pin that is behind, and each notice that fails nothing."""
     found = []
     workflows = [path.read_text() for path in sorted((ROOT / ".github/workflows").glob("*.yml"))]
     pinned = tools(json.loads((ROOT / ".github/tools.json").read_text()))
@@ -274,13 +322,25 @@ def behind() -> list[str]:
              for name in sorted({item.source for item in held} & set(REGISTRIES))}
     dates |= {name: day(name, run(*changed(SOURCES[name])))
               for name in sorted({item.source for item in held} & set(SOURCES))}
-    unicode = None
-    if any(item.source == "unicode" for item in held):
-        unicode = latest_unicode(run("curl", "-sSfL", "--proto", "=https", "--tlsv1.2", "--retry", "3", UCD))
-    return found + stale(held, dates, releases(CLDR), unicode)
+    unicode = read_at(ROOT, held)
+    notices = []
+    if unicode:
+        latest = latest_unicode(run("curl", "-sSfL", "--proto", "=https", "--tlsv1.2", "--retry", "3", UCD))
+        notices = published(unicode, latest)
+    return found + stale(held, dates, releases(CLDR), unicode), notices
+
+
+def report(lines: list[str], notices: list[str], annotated: bool) -> tuple[str, int]:
+    """What a run prints and exits with: each notice, as an annotation of
+    the run where `annotated`, then each pin that is behind. Only a pin
+    that is behind fails it."""
+    start = "::notice::" if annotated else "notice: "
+    said = [start + notice for notice in notices]
+    said += lines or ["Every hand pin is current."]
+    return "\n".join(said), 1 if lines else 0
 
 
 if __name__ == "__main__":
-    lines = behind()
-    print("\n".join(lines) if lines else "Every hand pin is current.")
-    sys.exit(1 if lines else 0)
+    text, status = report(*behind(), os.environ.get("GITHUB_ACTIONS") == "true")
+    print(text)
+    sys.exit(status)

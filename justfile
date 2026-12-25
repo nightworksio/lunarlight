@@ -252,7 +252,8 @@ workflows:
     git ls-files -z '*.sh' | xargs -0 shellcheck
 
 # pins.py names each hand pin that has a newer release, and each data file
-# made from an older IANA registry or CLDR than the newest. It runs weekly
+# made from an older IANA registry or CLDR than the newest, or of another
+# Unicode than its regenerate.py reads at. It runs weekly
 # in CI (pins.yml) and asks GitHub, the image registry and IANA, so only
 # its reading of the pins is tested here.
 

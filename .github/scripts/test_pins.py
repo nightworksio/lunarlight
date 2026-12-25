@@ -356,9 +356,99 @@ class Sources(unittest.TestCase):
 
     def test_a_file_changed_since_is_named_and_one_of_the_same_day_is_not(self):
         table = pins.Data("laravel.txt", "laravel-message-selector", "2026-12-18")
-        self.assertEqual(pins.stale([table], {"laravel-message-selector": "2026-12-19"}, []),
+        self.assertEqual(pins.stale([table], {"laravel-message-selector": "2026-12-19"}, [], {}),
                          ["laravel.txt is of laravel-message-selector of 2026-12-18, which has changed on 2026-12-19"])
-        self.assertEqual(pins.stale([table], {"laravel-message-selector": "2026-12-18"}, []), [])
+        self.assertEqual(pins.stale([table], {"laravel-message-selector": "2026-12-18"}, [], {}), [])
+
+
+IDNA_FILE = "crates/e/data/idna.txt"
+IDNA_SCRIPT = "crates/e/data/regenerate.py"
+MARKS_SCRIPT = "crates/f/data/regenerate.py"
+
+
+class ReadAt(unittest.TestCase):
+    """The version of Unicode a file is held to is the one its script reads at."""
+    IDNA = pins.Data(IDNA_FILE, "unicode", "17.0.0")
+    SCRIPT = IDNA_SCRIPT
+
+    def tree(self, files: dict[str, str]) -> pathlib.Path:
+        root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name, text in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(text)
+        return root
+
+    def test_a_script_is_named_beside_its_file(self):
+        self.assertEqual(pins.generator(self.IDNA.path), self.SCRIPT)
+
+    def test_each_script_of_a_unicode_file_is_read_once_and_no_other_is(self):
+        root = self.tree({
+            self.SCRIPT: 'import sys\n\nUNICODE = "17.0.0"\nLAST = 0x10FFFF\n',
+            MARKS_SCRIPT: 'UNICODE = "16.0.0"\n',
+            "crates/g/data/regenerate.py": 'UNICODE = "15.0.0"\n',
+        })
+        found = [self.IDNA, pins.Data("crates/e/data/uts46.txt", "unicode", "17.0.0"),
+                 pins.Data("crates/f/data/marks.txt", "unicode", "17.0.0"),
+                 pins.Data("crates/g/data/likely.txt", "cldr", "49")]
+        self.assertEqual(pins.read_at(root, found),
+                         {self.SCRIPT: "17.0.0", MARKS_SCRIPT: "16.0.0"})
+        self.assertEqual(pins.read_at(root, found[3:]), {})
+
+    def test_a_file_with_no_script_or_a_script_that_names_no_version_is_refused(self):
+        for script in [None, "", 'UNICODE = "17.0"\n', '    UNICODE = "17.0.0"\n', 'UNICODE = "17.0.0" # now\n',
+                       'OLD_UNICODE = "17.0.0"\n', "UNICODE = 17\n"]:
+            with self.subTest(script):
+                root = self.tree({} if script is None else {self.SCRIPT: script})
+                with self.assertRaisesRegex(ValueError, IDNA_FILE + " is of Unicode, and no regenerate.py"):
+                    pins.read_at(root, [self.IDNA])
+
+    def test_a_directory_named_as_the_script_is_refused(self):
+        root = self.tree({self.SCRIPT + "/kept": ""})
+        with self.assertRaises(ValueError):
+            pins.read_at(root, [self.IDNA])
+
+    def test_the_crates_own_files_are_of_the_version_their_scripts_read_at(self):
+        found = pins.data(pins.ROOT)
+        unicode = pins.read_at(pins.ROOT, found)
+        self.assertEqual(sorted(unicode), ["crates/lunarlight-unicode/data/regenerate.py"])
+        read = [item for item in found if item.source == "unicode"]
+        self.assertEqual(len(read), 9)
+        self.assertEqual(pins.stale(read, {}, [], unicode), [])
+
+
+class Published(unittest.TestCase):
+    UNICODE = {"b/data/regenerate.py": "17.0.0", "a/data/regenerate.py": "16.0.0"}
+
+    def test_a_later_unicode_is_a_notice_of_each_script_in_order(self):
+        self.assertEqual(pins.published(self.UNICODE, "18.0.0"), [
+            "a/data/regenerate.py reads Unicode 16.0.0, and 18.0.0 is published",
+            "b/data/regenerate.py reads Unicode 17.0.0, and 18.0.0 is published",
+        ])
+
+    def test_the_same_unicode_or_an_older_one_is_none(self):
+        self.assertEqual(pins.published(self.UNICODE, "17.0.0"),
+                         ["a/data/regenerate.py reads Unicode 16.0.0, and 17.0.0 is published"])
+        self.assertEqual(pins.published(self.UNICODE, "16.0.0"), [])
+        self.assertEqual(pins.published(self.UNICODE, "9.0.0"), [])
+        self.assertEqual(pins.published({}, "18.0.0"), [])
+
+
+class Report(unittest.TestCase):
+    NOTICE = "a/data/regenerate.py reads Unicode 17.0.0, and 18.0.0 is published"
+
+    def test_a_notice_fails_nothing(self):
+        self.assertEqual(pins.report([], [self.NOTICE], False),
+                         ("notice: " + self.NOTICE + "\nEvery hand pin is current.", 0))
+        self.assertEqual(pins.report([], [], False), ("Every hand pin is current.", 0))
+
+    def test_a_pin_behind_fails_and_is_printed_after_the_notices(self):
+        self.assertEqual(pins.report(["x 1 has 2", "y 1 has 3"], [self.NOTICE], False),
+                         ("notice: " + self.NOTICE + "\nx 1 has 2\ny 1 has 3", 1))
+        self.assertEqual(pins.report(["x 1 has 2"], [], True), ("x 1 has 2", 1))
+
+    def test_a_notice_is_an_annotation_of_a_run_in_actions(self):
+        self.assertEqual(pins.report([], [self.NOTICE], True),
+                         ("::notice::" + self.NOTICE + "\nEvery hand pin is current.", 0))
 
 
 class LatestUnicode(unittest.TestCase):
@@ -377,42 +467,51 @@ class Stale(unittest.TestCase):
     CURRENT = {"language-subtag-registry": "2026-11-30", "iana-ipv4-special-registry": "2026-12-08"}
 
     def test_a_registry_changed_since_is_named(self):
-        self.assertEqual(pins.stale([self.REGISTRY], {"language-subtag-registry": "2026-12-01"}, []),
+        self.assertEqual(pins.stale([self.REGISTRY], {"language-subtag-registry": "2026-12-01"}, [], {}),
                          ["subtags.txt is of language-subtag-registry of 2026-11-30, which has changed on 2026-12-01"])
 
     def test_a_registry_of_the_same_date_or_an_older_one_is_not(self):
-        self.assertEqual(pins.stale([self.REGISTRY], self.CURRENT, []), [])
-        self.assertEqual(pins.stale([self.REGISTRY], {"language-subtag-registry": "2025-12-31"}, []), [])
+        self.assertEqual(pins.stale([self.REGISTRY], self.CURRENT, [], {}), [])
+        self.assertEqual(pins.stale([self.REGISTRY], {"language-subtag-registry": "2025-12-31"}, [], {}), [])
 
     def test_each_registry_is_judged_by_its_own_date(self):
         dates = {"language-subtag-registry": "2026-12-09", "iana-ipv4-special-registry": "2026-12-08"}
-        self.assertEqual(pins.stale([self.REGISTRY, self.IPV4], dates, []),
+        self.assertEqual(pins.stale([self.REGISTRY, self.IPV4], dates, [], {}),
                          ["subtags.txt is of language-subtag-registry of 2026-11-30, which has changed on 2026-12-09"])
         dates = {"language-subtag-registry": "2026-11-30", "iana-ipv4-special-registry": "2026-12-09"}
-        self.assertEqual(pins.stale([self.REGISTRY, self.IPV4], dates, []),
+        self.assertEqual(pins.stale([self.REGISTRY, self.IPV4], dates, [], {}),
                          ["special.txt is of iana-ipv4-special-registry of 2026-12-08, which has changed on 2026-12-09"])
 
     def test_a_newer_release_of_cldr_is_named_and_a_beta_is_not(self):
         releases = ["49.0.0", "50.0.0-BETA1", "50.0.0", "9.0.0"]
-        self.assertEqual(pins.stale([self.CLDR], {}, releases), ["likely.txt is of CLDR 49, which has 50.0.0"])
-        self.assertEqual(pins.stale([self.CLDR], {}, ["49.0.0", "50.0.0-BETA1", "48.2.3"]), [])
-        self.assertEqual(pins.stale([self.CLDR], {}, []), [])
+        self.assertEqual(pins.stale([self.CLDR], {}, releases, {}), ["likely.txt is of CLDR 49, which has 50.0.0"])
+        self.assertEqual(pins.stale([self.CLDR], {}, ["49.0.0", "50.0.0-BETA1", "48.2.3"], {}), [])
+        self.assertEqual(pins.stale([self.CLDR], {}, [], {}), [])
 
     def test_a_release_is_newer_only_in_the_numbers_the_file_names(self):
-        self.assertEqual(pins.stale([self.CLDR], {}, ["49.1.0"]), [])
+        self.assertEqual(pins.stale([self.CLDR], {}, ["49.1.0"], {}), [])
         exact = pins.Data("locales.txt", "cldr", "49.0")
-        self.assertEqual(pins.stale([exact], {}, ["49.1.0"]), ["locales.txt is of CLDR 49.0, which has 49.1.0"])
+        self.assertEqual(pins.stale([exact], {}, ["49.1.0"], {}), ["locales.txt is of CLDR 49.0, which has 49.1.0"])
 
-    def test_a_newer_unicode_is_named_and_the_same_or_none_is_not(self):
-        idna = pins.Data("idna.txt", "unicode", "16.0.0")
-        self.assertEqual(pins.stale([idna], {}, [], "18.0.0"), ["idna.txt is of Unicode 16.0.0, which has 18.0.0"])
-        self.assertEqual(pins.stale([idna], {}, [], "16.0.0"), [])
-        self.assertEqual(pins.stale([idna], {}, ["50.0.0"]), [])
+    def test_a_file_of_another_unicode_than_its_script_reads_at_is_named(self):
+        idna = pins.Data(IDNA_FILE, "unicode", "16.0.0")
+        for held_to in ["17.0.0", "15.1.0"]:
+            self.assertEqual(pins.stale([idna], {}, [], {IDNA_SCRIPT: held_to}), [
+                f"{IDNA_FILE} is of Unicode 16.0.0, which {IDNA_SCRIPT} reads at {held_to}"])
+
+    def test_a_file_of_the_unicode_its_script_reads_at_is_not_whatever_is_published(self):
+        idna = pins.Data(IDNA_FILE, "unicode", "16.0.0")
+        marks = pins.Data("crates/f/data/marks.txt", "unicode", "17.0.0")
+        unicode = {IDNA_SCRIPT: "16.0.0", MARKS_SCRIPT: "17.0.0"}
+        self.assertEqual(pins.stale([idna, marks], {}, ["50.0.0"], unicode), [])
+        self.assertEqual(pins.published(unicode, "18.0.0"), [
+            f"{IDNA_SCRIPT} reads Unicode 16.0.0, and 18.0.0 is published",
+            f"{MARKS_SCRIPT} reads Unicode 17.0.0, and 18.0.0 is published"])
 
     def test_each_file_is_judged_by_its_own_source(self):
         dates = {"language-subtag-registry": "2026-12-01"}
-        self.assertEqual(len(pins.stale([self.REGISTRY, self.CLDR], dates, ["50.0.0"])), 2)
-        self.assertEqual(pins.stale([self.REGISTRY, self.CLDR], self.CURRENT, ["49.0.0"]), [])
+        self.assertEqual(len(pins.stale([self.REGISTRY, self.CLDR], dates, ["50.0.0"], {})), 2)
+        self.assertEqual(pins.stale([self.REGISTRY, self.CLDR], self.CURRENT, ["49.0.0"], {}), [])
 
 
 if __name__ == "__main__":
