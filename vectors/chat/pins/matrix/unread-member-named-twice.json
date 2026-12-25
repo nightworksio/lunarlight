@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "pins/matrix/unread-member-named-twice",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"pinned\":[\"$a:matrix.example\"],\"pinned\":[]}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200
+  }
+}

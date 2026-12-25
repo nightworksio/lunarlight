@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "pins/matrix/not-found-under-another-code",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"errcode\":\"M_UNRECOGNIZED\",\"error\":\"Unrecognized request\"}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 404,
+    "code": "M_UNRECOGNIZED",
+    "message": "Unrecognized request"
+  }
+}
