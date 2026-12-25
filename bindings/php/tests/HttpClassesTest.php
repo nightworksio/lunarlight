@@ -41,6 +41,10 @@ final class HttpClassesTest extends TestCase
                     'MOST_HEADER_BYTES' => Http\Cookies::MOST_HEADER_BYTES,
                     'MOST_MAX_AGE' => Http\SetCookie::MOST_MAX_AGE,
                 ],
+                'FORM' => [
+                    'MOST_BYTES' => new Http\FormLimits()->mostBytes,
+                    'MOST_FIELDS' => new Http\FormLimits()->mostFields,
+                ],
                 'HOST' => [
                     'MOST_BYTES' => Http\HostName::MOST_BYTES,
                     'MOST_LABEL_BYTES' => Http\HostName::MOST_LABEL_BYTES,
