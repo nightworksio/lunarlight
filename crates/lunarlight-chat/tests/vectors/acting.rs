@@ -5,8 +5,9 @@
 //! was posted to, `null` where there is none.
 //!
 //! An `act/` case's `input` may name `thread`, the thread the message is
-//! in or opened, as the vendor gave it, and for `edit` `edit_key`, the key
-//! the edit is sent under.
+//! in or opened, as the vendor gave it, for `edit` `edit_key`, the key
+//! the edit is sent under, and for `delete` `delete_key`, the key the
+//! deletion is sent under.
 //!
 //! The calls that act on a message, each a case under `call/<vendor>/…`
 //! named by its file's first word:
@@ -69,6 +70,7 @@ struct Acting {
     #[serde(default)]
     index: usize,
     edit_key: Option<String>,
+    delete_key: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -149,7 +151,10 @@ pub(crate) fn acting(input: Json) -> Result<Json, Error> {
                 None => target.edit(&thread, input.index, &message)?,
             }
         }
-        Act::Delete => target.delete(&message)?,
+        Act::Delete => match &input.delete_key {
+            Some(key) => target.delete_keyed(&message, &IdempotencyKey::new(key).unwrap())?,
+            None => target.delete(&message)?,
+        },
         Act::Pin => target.pin(&message)?,
         Act::Unpin => target.unpin(&message)?,
         other => panic!("no act {other:?}"),
