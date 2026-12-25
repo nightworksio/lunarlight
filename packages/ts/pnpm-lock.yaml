@@ -639,6 +639,12 @@ importers:
         specifier: workspace:^
         version: link:../calendar
 
+  idna:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+
   ip:
     dependencies:
       '@nightworksio/lunarlight-bytes':
