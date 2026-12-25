@@ -49,10 +49,13 @@ handshake.unsendable(); // why it cannot be sent, or undefined
 - `Handshake` holds the URL and the headers' values as `SecretText`.
   `unsendable()` says why it cannot be sent: a header that is no header,
   a sub-protocol that is no token, or a secret over cleartext.
+- A secret bound to hosts is sent to no other: `misdirected()` names the
+  secret and the host, and `unsendable()` refuses the handshake.
 - `place()` reads where the URL leads, or throws `NotASocket`, and
   `web()` gives the `https:` URL beside it.
 - `Dial` says where a connection goes and whether it opens with TLS, or
-  throws `NotADial`.
+  throws `NotADial`. Its `misdirected()` says whether a bound secret may
+  be written over it.
 
 ## Secrets
 

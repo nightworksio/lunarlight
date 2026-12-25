@@ -149,6 +149,75 @@ describe('a handshake', () => {
         expect(() => cut.web()).toThrow(new NotASocket('scheme'));
     });
 
+    test('a bound secret is sent in a handshake to its host alone, and is not shown', () => {
+        const token = (): Secret =>
+            new Secret('tok-4f9a', 'GATEWAY_TOKEN').onlyTo(['gateway.example']);
+        const to = (url: string): Handshake => new Handshake(url).header('authorization', token());
+        const here = to('wss://Gateway.Example.:8443/?v=10');
+        expect(here.misdirected()).toBeUndefined();
+        expect(here.unsendable()).toBeUndefined();
+
+        const refused = to('wss://gateway.evil.example/?v=10').misdirected();
+        expect([refused?.kind, refused?.secretName, refused?.host]).toEqual([
+            'unlisted',
+            'GATEWAY_TOKEN',
+            'gateway.evil.example',
+        ]);
+        expect(to('wss://gateway.evil.example/?v=10').unsendable()).toBe(refused?.toString());
+        expect(`${String(refused)} ${inspect(refused)}`).not.toContain('tok-4f9a');
+
+        // A `ws:` socket is plain, whatever the handshake allows.
+        const plain = to('ws://gateway.example/').cleartextAllowed();
+        expect(plain.misdirected()?.kind).toBe('plain');
+        expect(plain.unsendable()).toBe(plain.misdirected()?.toString());
+        // What cannot be written at all is said first, and a secret bound to nothing is held to
+        // nothing.
+        expect(to('wss://gateway.evil.example/').protocol('a b').unsendable()).toBe(
+            'its sub-protocols cannot be sent',
+        );
+        const free = new Handshake('wss://other.example/').header('authorization', new Secret('t'));
+        expect(free.misdirected()).toBeUndefined();
+    });
+
+    test("a bound secret in a handshake's URL is held to its hosts, spelled anew or not", () => {
+        const url = (text: string): Secret =>
+            new Secret(text, 'GATEWAY_URL').onlyTo(['gateway.example']);
+        expect(
+            new Handshake(url('wss://gateway.example/?ticket=tk')).misdirected(),
+        ).toBeUndefined();
+        const refused = new Handshake(url('wss://other.example/?ticket=tk')).misdirected();
+        expect([refused?.secretName, refused?.host]).toEqual(['GATEWAY_URL', 'other.example']);
+        // The web URL and the socket's URL spelled from one are bound as the secret is.
+        const web = new Handshake(url('wss://gateway.example/?ticket=tk')).web();
+        expect(web.carried().map((carried) => carried.name)).toEqual(['GATEWAY_URL']);
+        const moved = new Handshake('wss://gateway.example/').atWeb(url('https://other.example/'));
+        expect(moved.misdirected()?.host).toBe('other.example');
+        // A URL no socket is opened to is judged as it is written.
+        expect(new Handshake(url('gopher://gateway.example/')).misdirected()?.kind).toBe(
+            'hostless',
+        );
+        expect(new Handshake(url('https://other.example/')).misdirected()?.host).toBe(
+            'other.example',
+        );
+    });
+
+    test('a dial says whether a bound secret may be written over it', () => {
+        const password = new Secret('hunter2', 'SMTP_PASSWORD').onlyTo(['smtp.example.org']);
+        const dial = Dial.plain('smtp.example.org', 587);
+        expect(dial.misdirected(password, true)).toBeUndefined();
+        expect(dial.misdirected(password, false)?.kind).toBe('plain');
+        expect(dial.cleartextAllowed().misdirected(password, false)?.kind).toBe('plain');
+        const elsewhere = Dial.tls('smtp.evil.example', 465).misdirected(password, true);
+        expect([elsewhere?.kind, elsewhere?.secretName, elsewhere?.host]).toEqual([
+            'unlisted',
+            'SMTP_PASSWORD',
+            'smtp.evil.example',
+        ]);
+        expect(
+            Dial.tls('smtp.evil.example', 465).misdirected(new Secret('free'), false),
+        ).toBeUndefined();
+    });
+
     test('the first header refused is the one it says', () => {
         const handshake = new Handshake('wss://example.com/').header('A B', 'x').header('C', 'y\n');
         expect(handshake.unsendable()).toBe(

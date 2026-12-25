@@ -161,14 +161,34 @@ function dial(input: Fields): unknown {
     };
 }
 
+/**
+ * `value`, a secret where `secret` says so, bound to the hosts `bound` names where it names any or
+ * none: a plain text is bound to nothing.
+ */
+function held(value: unknown, secret: unknown, bound: unknown): SecretText {
+    if (secret !== true) {
+        if (bound !== undefined) {
+            throw new TypeError('what is no secret is bound to no host');
+        }
+        return SecretText.of(text(value));
+    }
+    const made = new Secret(text(value));
+    return SecretText.of(bound === undefined ? made : made.onlyTo(list(bound).map(text)));
+}
+
 function handshake(input: Fields): unknown {
-    const given = fields(input, ['url', 'url_secret', 'headers', 'protocols', 'cleartext']);
-    const url = text(given['url']);
-    let made = new Handshake(given['url_secret'] === true ? new Secret(url) : url);
+    const given = fields(input, [
+        'url',
+        'url_secret',
+        'url_bound',
+        'headers',
+        'protocols',
+        'cleartext',
+    ]);
+    let made = new Handshake(held(given['url'], given['url_secret'], given['url_bound']));
     for (const header of list(given['headers'])) {
-        const { name, value, secret } = fields(header, ['name', 'value', 'secret']);
-        const held = secret === true ? SecretText.of(new Secret(text(value))) : text(value);
-        made = made.header(text(name), held);
+        const { name, value, secret, bound } = fields(header, ['name', 'value', 'secret', 'bound']);
+        made = made.header(text(name), held(value, secret, bound));
     }
     for (const protocol of list(given['protocols'])) {
         made = made.protocol(text(protocol));

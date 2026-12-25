@@ -4,7 +4,7 @@
 
 import { lower } from '@nightworksio/lunarlight-bytes';
 import { hostAndPort } from '@nightworksio/lunarlight-http';
-import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { SecretText } from '@nightworksio/lunarlight-secret';
 
 /** Why a URL is no WebSocket's a socket can be opened to, by the name it has in every language. */
 export type NotASocketKind = 'scheme' | 'user' | 'host' | 'port' | 'target';
@@ -130,7 +130,8 @@ const AS_SOCKET: readonly (readonly [string, string])[] = [
 /**
  * `url` with its scheme replaced as `schemes` pair them, any case of it matched, or nothing where it
  * has none of them. The scheme is in the first piece of the text, and where that piece is a secret,
- * the piece with its scheme replaced is one too.
+ * the piece with its scheme replaced is derived from it: named as the secret is, and bound to the
+ * hosts the secret is.
  */
 function rescheme(
     url: SecretText,
@@ -147,7 +148,10 @@ function rescheme(
     }
     const [from, to] = pair;
     const replaced = `${to}${text.slice(from.length)}`;
-    return new SecretText([typeof first === 'string' ? replaced : new Secret(replaced), ...rest]);
+    return new SecretText([
+        typeof first === 'string' ? replaced : first.derived(replaced),
+        ...rest,
+    ]);
 }
 
 /** `url`, a WebSocket's, as the web URL it shares a host and a port with, its secrets where they were. */

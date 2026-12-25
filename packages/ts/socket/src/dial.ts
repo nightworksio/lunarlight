@@ -2,6 +2,7 @@
 
 import { HostName, type HostNameError } from '@nightworksio/lunarlight-http';
 import { Address } from '@nightworksio/lunarlight-ip';
+import type { Misdirected, Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 /** What a dial was given that no connection can be made to, by the name it has in every language. */
 export type NotADialKind = 'host' | 'port';
@@ -99,6 +100,22 @@ export class Dial {
     /** The same dial, which may write a secret before it is secured, for a network nobody else is on. */
     cleartextAllowed(): Dial {
         return new Dial(this.host, this.address, this.port, this.opensSecured, true);
+    }
+
+    /**
+     * Why `secret` may not be written to this connection, or nothing where it may: a secret bound
+     * to hosts goes to the dial's host where it is one of them, and only once the connection is
+     * `secured`, unless its binding takes a plain one.
+     *
+     * A dial carries no secret itself: its protocol writes one after it opens, such as a password
+     * once `STARTTLS` is done. So the protocol asks this before it writes, and says whether TLS is
+     * on by then. It is `secret`'s one judgement, asked of the dial's host, so a connection and a
+     * request are held to a binding alike. Whether the dial
+     * {@link Dial.cleartextAllowed allows cleartext} changes nothing here: where a bound secret may
+     * go is its binding's to say.
+     */
+    misdirected(secret: Secret | SecretBytes, secured: boolean): Misdirected | undefined {
+        return secret.misdirected(this.host, secured);
     }
 
     /** Where it goes, as an error names it: the host and the port, an IPv6 address in brackets. */

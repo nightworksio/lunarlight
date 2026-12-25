@@ -2,8 +2,8 @@
 // and sub-protocols, and how long a message it reads.
 
 import { lower } from '@nightworksio/lunarlight-bytes';
-import { MOST_RESPONSE, httpRequest, isToken } from '@nightworksio/lunarlight-http';
-import { SecretText, type SecretTextLike } from '@nightworksio/lunarlight-secret';
+import { MOST_RESPONSE, httpRequest, isToken, misdirected } from '@nightworksio/lunarlight-http';
+import { type Misdirected, SecretText, type SecretTextLike } from '@nightworksio/lunarlight-secret';
 
 import { NotASocket, Place, socketOf, webOf } from './place.ts';
 
@@ -49,7 +49,9 @@ export interface Parts {
  *
  * The URL is a `SecretText`, since a service may hand out a ticket to connect with in its query, and
  * the headers' values are too. A socket to a `ws:` URL is never secured, so it sends no secret in
- * its handshake unless the handshake {@link Handshake.cleartextAllowed allows cleartext}.
+ * its handshake unless the handshake {@link Handshake.cleartextAllowed allows cleartext}. A secret
+ * bound to hosts is sent to no other, whatever the handshake allows, as
+ * {@link Handshake.misdirected} says.
  */
 export class Handshake {
     /** Where: a `wss:` URL, or a `ws:` one. */
@@ -179,8 +181,39 @@ export class Handshake {
     }
 
     /**
+     * The bound secret the handshake would take where it may not go, in its URL or in a header's
+     * value, and the host, or nothing where each may go to the host its URL names.
+     *
+     * A secret bound to hosts is held to them here as a request holds one: the
+     * {@link Handshake.web web} URL, which shares the socket's host, is judged by `http`'s
+     * `misdirected`, the one place a bound secret is held to a URL, so a `wss:` socket is judged as
+     * an `https:` request and a `ws:` one as plain `http`. A URL no socket can be opened to is
+     * judged as it is written, and no socket is opened to it.
+     *
+     * What is written to the socket once it is open goes to the host the handshake was held to, and
+     * to no other: a socket is not led elsewhere. So a secret written into a message is held to that
+     * host by the handshake that opened the socket, where the handshake carries it or the caller
+     * asks the secret's own `misdirected` for the host before it writes it.
+     */
+    misdirected(): Misdirected | undefined {
+        return misdirected(
+            httpRequest({ method: METHOD, url: this.#judged(), headers: this.headers }),
+        );
+    }
+
+    /** The URL its secrets are held to: its web URL, or itself where no socket can be opened to it. */
+    #judged(): SecretText {
+        try {
+            return this.web();
+        } catch {
+            return this.url;
+        }
+    }
+
+    /**
      * Why its sub-protocols, its headers or its secrets cannot be sent as they are, or nothing where
-     * they can, in the words of every language.
+     * they can, in the words of every language. A secret bound to hosts is sent to no other, as
+     * {@link Handshake.misdirected} says, whatever the handshake allows.
      */
     unsendable(): string | undefined {
         if (!this.protocols.every((name) => isToken(name))) {
@@ -192,6 +225,10 @@ export class Handshake {
         const own = this.headers.find(([name]) => OWN.has(lower(name)));
         if (own !== undefined) {
             return `the header ${own[0]} is the handshake's own`;
+        }
+        const refused = this.misdirected();
+        if (refused !== undefined) {
+            return refused.toString();
         }
         return this.exposesSecret()
             ? 'it is not secured, so no secret is sent in its handshake'

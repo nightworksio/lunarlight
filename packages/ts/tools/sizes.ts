@@ -344,8 +344,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     shown: 600,
     // A WebSocket's frames read and written as the Rust crate does, with UTF-8 checked as a text
     // arrives, where a handshake's URL leads, a dial and what a handshake cannot send; a header is
-    // judged by `http`'s request, and addresses are `ip`'s.
-    socket: 4_200,
+    // judged by `http`'s request, and addresses are `ip`'s. Raised for a handshake and a dial held
+    // to the hosts a secret is bound to, near 130 of it; the judgement is `http`'s and `secret`'s.
+    socket: 4_400,
     // The parser fed in any chunks, the frame writer and the reconnect state.
     sse: 2_200,
     // Every format read by its own code, which answers where no module is, beside what it hands the
