@@ -270,8 +270,8 @@ The owner's choices for every slice:
   `lunarlight-bindings`.
 
 Every slice delivers, for the components it names: the shim, the language's
-package with the API of the PHP and TS packages, a runner that reads every
-file of `vectors/<component>/`, a secrets test that prints every type
+package with the API of the extension's classes and the TS packages, a
+runner that reads every file of `vectors/<component>/`, a secrets test that prints every type
 holding a credential with every printer the language has, and the release
 job for its registry.
 
@@ -369,8 +369,8 @@ Not now, each with what would change that:
 - [x] **P7.4 `store-spin`.** (agent: `lunarlight-extractor`, M) A `Kv`
       adapter over Spin's key-value store, run in Spin in CI.
 - [x] **P7.5 `yaml`.** (agent: `lunarlight-extractor`, then
-      `lunarlight-bindings`, L) A bounded YAML reader at L1, with vectors, and
-      PHP and TS twins that hand off to Rust where it loads.
+      `lunarlight-bindings`, L) A bounded YAML reader at L1, with vectors,
+      the extension's classes and a TS package.
 - [x] **P7.6 arch: what each layer may use from outside.** (agent:
       `lunarlight-architect`, M) A per-layer allow-list of outside crates and
       a list of the runtime crates no core crate may reach, checked over every
@@ -418,7 +418,7 @@ files are disjoint.
       clean and the sentence in SPEC that holds `jiff` at 0.2 replaced by
       the rule: the shared dependencies follow the versions the users
       hold. Every manifest names the licence as
-      `LicenseRef-Hippocratic-3.0`, as the PHP packages do, so a user's
+      `LicenseRef-Hippocratic-3.0`, as the Composer package does, so a user's
       `cargo deny` takes a Lunarlight crate without a clarification of its
       own for each. The owner's choice: `oxc` moves to its latest release
       in the same package, with the MSRV raised to the one it needs.
@@ -478,7 +478,8 @@ files are disjoint.
 - [x] **P8.8 `sse`.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, M) Server-Sent Events as WHATWG defines them:
       a bounded parser (line ends, `id`, `retry`, the NUL rule), a writer,
-      and the reconnect state, with vectors and PHP and TS twins.
+      and the reconnect state, with vectors, the extension's classes and
+      a TS package.
 - [x] **P8.9 `version`.** (agent: `lunarlight-extractor`, M) SemVer,
       Composer and PEP 440 versions read and ordered, image tags, an answer
       for "cannot tell", and the size of a step, with vectors.
@@ -492,9 +493,9 @@ files are disjoint.
       through the extension (P4.0).
 - [x] **P8.11 `doctor` renderers.** (agent: `lunarlight-extractor`, S)
       Markdown for a CI step summary, SARIF and GitLab Code Quality, in
-      every language, with vectors. The owner's choices: a finding's
-      fingerprint includes what it says, and SARIF takes an optional
-      `rooted_at`.
+      Rust, TS and Go and over the C ABI, with vectors. The owner's
+      choices: a finding's fingerprint includes what it says, and SARIF
+      takes an optional `rooted_at`.
 - [x] **P8.12 OAuth 2.0 token grants.** (agent: `lunarlight-extractor`, M)
       Requests as values and answers read: client credentials, refresh,
       JWT-bearer, a federated client assertion and token exchange, a token
@@ -502,12 +503,12 @@ files are disjoint.
       PKCE and OIDC discovery. Vendor addresses stay with the caller.
       The owner's choice: plain `http` to a host that is not this machine
       only behind an opt-in. The vendors module (the `vendors` feature,
-      with the issuer of a tenant named by its id) and the PHP and TS
-      twins are in the tree.
+      with the issuer of a tenant named by its id) and the TS package
+      are in the tree.
 - [x] **P8.13 CODEOWNERS.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, M) The file as GitHub, GitLab and Forgejo read
       it, the owners of a path, and each skipped line with its reason, on
-      P8.4's globs, with vectors and a PHP twin. The owner's choices: it
+      P8.4's globs, with vectors, in Rust alone. The owner's choices: it
       builds on `lunarlight-glob`; on GitHub a `]` without `[` is itself
       and a `\` skips its line; the default limits are 3 MiB, 4000 lines
       and 100 owners on a line; and it has a `problem` feature.
@@ -533,7 +534,8 @@ files are disjoint.
       written; `.env` is read as Compose reads it; a dotted path's first
       step is an INI section and the rest a Qt key joined by `\`; and an
       INI value is read in Qt's whole syntax, its escapes, lists and `@`
-      types among it. The PHP and TS packages are in the tree.
+      types among it. `config` and `yaml` have TS packages, and the
+      extension carries `yaml` with its edit.
 - [x] **P8.16 `files`.** (agent: `lunarlight-extractor`, M) Rust only,
       behind a port: a path joined below a directory, nothing followed
       through a link, an atomic owner-only write. The owner's choices:
@@ -545,14 +547,14 @@ files are disjoint.
       indenting writer with doc comments, with vectors. The owner's
       choices: a generated name is ASCII, any other character parting its
       words; one casing in every language (`HttpServer`); and Python is a
-      language it writes for, beside Rust, TypeScript and PHP. The PHP and
-      TS packages are in the tree.
+      language it writes for, beside Rust, TypeScript and PHP. The
+      extension's classes and the TS package are in the tree.
 - [x] **P8.18 OCI Distribution and forge clients.** (agent:
       `lunarlight-extractor`, L) Requests as values: an OCI registry (token
       challenge, tags, manifests, blobs, pushing an artifact), and GitHub,
       GitLab and Forgejo (issues, pull requests, commits, releases), each
       held by cassettes. The OCI half is `lunarlight-oci`; the forge
-      clients are `lunarlight-forge`, with PHP and TS packages, a base
+      clients are `lunarlight-forge`, with a TS package, a base
       that is `https` unless the caller allows plain `http`, Forgejo's
       labels by id, a GitLab project by its number and a GitLab release
       that says whether it is upcoming. The owner's choices: a token is asked for
@@ -567,14 +569,15 @@ files are disjoint.
       when they jump, and a time they repeat fires once, the first time;
       a day field that starts with `*` narrows nothing, as Vixie cron
       reads it; and push sealing is one port, `PushSealer`, beside
-      `KeyAgreement`, as `Sealer` is. The PHP and TS packages are in the
-      tree.
+      `KeyAgreement`, as `Sealer` is. `schedule` has the extension's
+      classes and a TS package, `webpush` a TS package, and the
+      extension's `crypto` seals a push message.
 - [x] **P8.20 `vectors/pace/`.** (agent: `lunarlight-extractor`, S)
       Rust's `pace` writes the answers of its retrying as vectors: when a
       request is sent again, how long it waits, the waits `Retry-After` and
       the rate-limit fields name, and the deadline. The jitter is
       deterministic in the vectors, so every language gives the same waits.
-      P8.10 holds PHP and TS to them.
+      P8.10 holds TS to them.
 - [x] **P8.21 Host names.** (agent: `lunarlight-extractor`, S) One strict
       DNS host-name grammar in `http`: labels as RFC 1123 and RFC 952 write
       them, the length bounds of a label and a name, IDNA A-labels taken as
@@ -595,23 +598,23 @@ files are disjoint.
       folding and a plain-text body with an HTML alternative, and a
       sans-IO SMTP dialogue (RFC 5321) that hands out the bytes to send and
       reads the replies, so it runs over any stream and against a
-      recording, with vectors. Attachments and inline parts, and PHP and
-      TS packages, are in the tree.
+      recording, with vectors. Attachments and inline parts, and a TS
+      package, are in the tree.
 - [x] **P8.25 Discord's Gateway and Slack's Socket Mode.** (agent:
       `lunarlight-extractor`, M) Each as a state machine that does no I/O:
       the greeting, the heartbeat, acknowledgements, resuming and
       reconnecting, the close codes that end a session, and the rate
       limit, with the WebSocket, the timer and the HTTP client left to the
       caller, with vectors. Its waits are `backoff`'s, at L0, and it has
-      PHP and TS packages.
+      a TS package.
 - [x] **P8.26 ActivityPub.** (agent: `lunarlight-extractor`, M) The
       documents a server is found and known by (WebFinger, NodeInfo,
       actors), read within bounds as plain JSON; what an inbox checks of a
       delivery before anything reads it; and a delivery, a fetch and a
       discovery as requests sent by the caller's client, with vectors.
       It reads `Content-Digest` beside `Digest`, writes deliveries in
-      `outbox`, and has PHP and TS packages that read keys through the
-      `crypto` packages.
+      `outbox`, and has a TS package that reads keys through the
+      `crypto` package.
 - [x] **P8.27 Everything by default, a variant on request.** (agent:
       `lunarlight-architect`, M, ADR-0011) The `lunarlight` crate
       re-exports every component behind a feature of its short name, with
