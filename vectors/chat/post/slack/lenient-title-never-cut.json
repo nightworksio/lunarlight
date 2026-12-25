@@ -16,6 +16,8 @@
     }
   },
   "expect": {
-    "error": "too_narrow"
+    "error": "too_narrow",
+    "count": 9,
+    "most": 1
   }
 }
