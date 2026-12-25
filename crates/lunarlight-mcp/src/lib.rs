@@ -38,6 +38,7 @@ mod problem;
 mod revision;
 mod server;
 mod session;
+pub mod stdio;
 mod wire;
 
 pub use content::{Content, Contents, Outcome, Prompted, ToolResult};
