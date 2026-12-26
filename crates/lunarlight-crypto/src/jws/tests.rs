@@ -61,6 +61,29 @@ fn the_claims_a_signed_token_makes_are_read_unverified() {
     }
 }
 
+/// Of two values under one name one reader keeps the first and another the
+/// last, so a token that holds two says nothing.
+#[test]
+fn claims_that_name_a_member_twice_are_refused_however_deep() {
+    let claims = |payload: &str| {
+        let token = token(r#"{"alg":"none"}"#, payload, b"s");
+        Compact::read(&token).and_then(|read| read.unverified_claims())
+    };
+    // A colon and an escaped quote in a string, and one name in two objects.
+    let said = claims(r#"{"a":{"a":":","b:":"\":"},"b":[{"a":1},{"a":"\\"}]}"#).unwrap();
+    assert_eq!(said.len(), 2);
+    assert_eq!(claims("{}"), Ok(Map::new()));
+    for refused in [
+        r#"{"aud":"x","aud":"x"}"#,
+        r#"{"aud":"x","\u0061ud":"y"}"#,
+        r#"{"a":{"b":1,"b":2}}"#,
+        r#"{"a":[{"b":1,"b":2}]}"#,
+        r#"{"a":{"b":1,"b":2},"a":1}"#,
+    ] {
+        assert_eq!(claims(refused), Err(JwsError::Malformed), "{refused}");
+    }
+}
+
 #[test]
 fn the_signing_input_and_the_token_are_written_in_base64url() {
     let input = signing_input(b"{\"alg\":\"HS256\"}", &[0xfb, 0xff]);

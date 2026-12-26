@@ -288,15 +288,24 @@ impl<'a> Compact<'a> {
     /// taken on its word here: whoever the token is for checks its
     /// signature. A token with no signature at all is not taken for one.
     ///
+    /// Nor is one with an object that names a member twice, however deep in
+    /// the payload: one reader keeps the first of the two and another the
+    /// last, so such a token says one thing here and another to whoever
+    /// reads it next.
+    ///
     /// # Errors
     ///
-    /// [`JwsError::Malformed`] where the signature is empty or the payload
-    /// is not a JSON object.
+    /// [`JwsError::Malformed`] where the signature is empty, or the payload
+    /// is not a JSON object or names a member twice.
     pub fn unverified_claims(&self) -> Result<Map<String, Value>, JwsError> {
         if self.signature.is_empty() {
             return Err(JwsError::Malformed);
         }
-        match read_json(&self.payload) {
+        // Each member is written with one colon outside a string, so where
+        // more are written than are kept, one was written twice.
+        let claims = read_json(&self.payload)
+            .filter(|claims| members_kept(claims) == members_written(&self.payload));
+        match claims {
             Some(Value::Object(claims)) => Ok(claims),
             _ => Err(JwsError::Malformed),
         }
@@ -479,6 +488,39 @@ impl fmt::Debug for Compact<'_> {
             .field("kid", &self.key_id())
             .field("payload", &format_args!("{REDACTED}"))
             .finish_non_exhaustive()
+    }
+}
+
+/// How many members the objects of `json` are written with, which is how
+/// many colons are outside of its strings.
+fn members_written(json: &[u8]) -> usize {
+    let mut within = false;
+    let mut escaped = false;
+    json.iter()
+        .filter(|byte| {
+            if within {
+                // An escaped character is passed over, so an escaped quote
+                // ends nothing.
+                within = escaped || **byte != b'"';
+                escaped = !escaped && **byte == b'\\';
+                return false;
+            }
+            within = **byte == b'"';
+            **byte == b':'
+        })
+        .count()
+}
+
+/// How many members the objects in `value` hold, its own among them. It
+/// goes as deep as `serde_json` reads, which bounds it.
+fn members_kept(value: &Value) -> usize {
+    match value {
+        Value::Object(members) => members
+            .values()
+            .map(members_kept)
+            .fold(members.len(), usize::saturating_add),
+        Value::Array(values) => values.iter().map(members_kept).sum(),
+        _ => 0,
     }
 }
 
