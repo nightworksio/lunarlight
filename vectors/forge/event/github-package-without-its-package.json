@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "event/github-package-without-its-package",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "package"
+      ]
+    ],
+    "body": "{\"action\": \"published\", \"repository\": {\"id\": 7, \"name\": \"app\", \"full_name\": \"acme/app\", \"private\": false, \"html_url\": \"https://github.com/acme/app\", \"topics\": [\"cli\"]}}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

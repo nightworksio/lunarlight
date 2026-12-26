@@ -1,0 +1,42 @@
+{
+  "component": "forge",
+  "case": "event/github-create-of-neither-a-branch-nor-a-tag",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "create"
+      ]
+    ],
+    "body": "{\"ref\": \"main\", \"ref_type\": \"repository\", \"master_branch\": \"main\", \"description\": null, \"pusher_type\": \"user\", \"repository\": {\"id\": 7, \"name\": \"app\", \"full_name\": \"acme/app\", \"private\": false, \"html_url\": \"https://github.com/acme/app\", \"topics\": [\"cli\"]}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "name": "create",
+      "kind": "create",
+      "event": {
+        "repository": "acme/app",
+        "source": {
+          "id": 7,
+          "name": "app",
+          "title": "app",
+          "path": "acme/app",
+          "url": "https://github.com/acme/app",
+          "visibility": "public",
+          "topics": [
+            "cli"
+          ],
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
+        "said": "repository",
+        "branch": null,
+        "tag": null
+      }
+    }
+  }
+}

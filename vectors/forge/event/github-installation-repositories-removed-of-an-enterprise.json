@@ -1,0 +1,58 @@
+{
+  "component": "forge",
+  "case": "event/github-installation-repositories-removed-of-an-enterprise",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "installation_repositories"
+      ]
+    ],
+    "body": "{\"action\": \"removed\", \"installation\": {\"id\": 4, \"account\": {\"id\": 42, \"slug\": \"octo-business\", \"name\": \"Octo Business\"}, \"repository_selection\": \"selected\", \"app_id\": 2, \"app_slug\": \"release-bot\", \"target_type\": \"Enterprise\", \"permissions\": {\"metadata\": \"read\"}, \"suspended_at\": null}, \"repositories_removed\": [{\"id\": 8, \"node_id\": \"x\", \"name\": \"one\", \"full_name\": \"acme/one\", \"private\": true}]}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "name": "installation_repositories",
+      "kind": "installation_repositories",
+      "event": {
+        "installation": {
+          "id": 4,
+          "app": 2,
+          "slug": "release-bot",
+          "client_id": null,
+          "account": null,
+          "enterprise": {
+            "id": 42,
+            "slug": "octo-business",
+            "name": "Octo Business"
+          },
+          "target": "Enterprise",
+          "selection": "selected",
+          "permissions": {
+            "metadata": "read"
+          },
+          "suspended": null
+        },
+        "said": "removed",
+        "added": [],
+        "removed": [
+          {
+            "id": 8,
+            "name": "one",
+            "title": "one",
+            "path": "acme/one",
+            "url": null,
+            "visibility": "private",
+            "topics": null,
+            "properties": null,
+            "archived": null,
+            "fork": null,
+            "template": null,
+            "language": null
+          }
+        ]
+      }
+    }
+  }
+}

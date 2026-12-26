@@ -1,0 +1,38 @@
+{
+  "component": "forge",
+  "case": "event/forgejo-repository-created",
+  "input": {
+    "headers": [
+      [
+        "X-Forgejo-Event",
+        "repository"
+      ]
+    ],
+    "body": "{\"action\": \"created\", \"repository\": {\"id\": 5, \"name\": \"app\", \"full_name\": \"acme/app\", \"private\": false, \"internal\": false, \"html_url\": \"https://codeberg.org/acme/app\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "forgejo",
+      "name": "repository",
+      "kind": "repository",
+      "event": {
+        "repository": "acme/app",
+        "source": {
+          "id": 5,
+          "name": "app",
+          "title": "app",
+          "path": "acme/app",
+          "url": "https://codeberg.org/acme/app",
+          "visibility": "public",
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
+        "said": "created"
+      }
+    }
+  }
+}
