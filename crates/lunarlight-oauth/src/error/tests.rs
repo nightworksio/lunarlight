@@ -15,6 +15,7 @@ fn each_reason_has_its_name() {
         Reason::Malformed,
         Reason::Tokenless,
         Reason::Issuer,
+        Reason::Resource,
         Reason::State,
         Reason::Unsigned,
         Reason::Unrandom,
@@ -36,6 +37,7 @@ fn each_reason_has_its_name() {
             "malformed",
             "tokenless",
             "wrong_issuer",
+            "wrong_resource",
             "wrong_state",
             "unsigned",
             "unrandom",
@@ -125,14 +127,15 @@ fn every_reason_reads_as_the_end_of_a_sentence() {
             "the answer names another issuer than the one asked",
         ),
         (
+            Reason::Resource,
+            "the metadata names another API than the one it was asked for",
+        ),
+        (
             Reason::State,
             "the browser came back with another state than it was sent with",
         ),
         (Reason::Unrandom, "no random bytes could be drawn"),
-        (
-            Reason::Unanswered,
-            "nothing answered the request for the provider's keys",
-        ),
+        (Reason::Unanswered, "nothing answered the request"),
         (
             Reason::UnknownKey,
             "the provider publishes no key the token names",

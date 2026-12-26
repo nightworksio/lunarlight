@@ -184,5 +184,20 @@ pub(crate) fn text<'a>(root: &Node<'a>, name: &str) -> Result<Option<&'a str>, E
         .transpose()
 }
 
+/// The strings of the list `node`.
+///
+/// # Errors
+///
+/// [`Reason::Malformed`] where it is no list, or an item is no string.
+pub(crate) fn strings(node: &Node<'_>) -> Result<Vec<String>, Error> {
+    let malformed = || Error::new(Reason::Malformed);
+    let Value::Array(list) = node.value() else {
+        return Err(malformed());
+    };
+    list.items()
+        .map(|item| item.as_str().map(str::to_owned).ok_or_else(malformed))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests;

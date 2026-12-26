@@ -59,6 +59,21 @@
 //!   [`Http`](lunarlight_http::Http) it is handed, and kept: one request at
 //!   a time, a least time between two whoever asks, and the kept set used
 //!   until its last while no other can be fetched.
+//! - [`AccessTokens`], the JWT access tokens an API takes (RFC 9068): of
+//!   the issuers it names, for its own audience, signed with an algorithm
+//!   it allows by a key of [`ProviderKeys`], which are asked for a token
+//!   that could pass alone. An ID token never passes for one.
+//!   [`Introspector`], its opaque ones, each asked after at its issuer (RFC
+//!   7662), and the answer kept for a short time under the token's hash.
+//!   Either answers an [`AccessToken`], whom it is about and what it may
+//!   do, or a [`Refused`], why it is not taken; one bound to a key is no
+//!   bearer token, and is refused as that.
+//! - [`ProtectedResource`], what an API says of itself (RFC 9728): the
+//!   document it serves, which names the issuers of its tokens, and that
+//!   read by a client for the API it asked. [`BearerChallenge`], the
+//!   `WWW-Authenticate` a request without a good token is answered with
+//!   (RFC 6750): its [`BearerFault`], the scope it needs and where that
+//!   document is.
 //! - [`Error`], why a request cannot be written or an answer gives nothing,
 //!   with the [`Reason`] and, for a refusal, the code the service named it
 //!   by; for a URL refused, its fault, and for metadata, the endpoint.
@@ -71,10 +86,13 @@
 //! - [`Grant::allowing_http`], [`DeviceAuthorization::allowing_http`],
 //!   [`Revocation::allowing_http`] and [`Authorization::allowing_http`];
 //! - [`Device::read_allowing_http`], [`WellKnown::url_allowing_http`] and
-//!   [`Metadata::read_allowing_http`].
+//!   [`Metadata::read_allowing_http`];
+//! - [`Introspector::new_allowing_http`],
+//!   [`ProtectedResource::new_allowing_http`] and
+//!   [`ProtectedResource::read_allowing_http`].
 //!
-//! With the `problem` feature, which is off by default, an [`Error`]
-//! explains itself as a `lunarlight_problem::Problem`.
+//! With the `problem` feature, which is off by default, an [`Error`] and a
+//! [`Refused`] each explain themselves as a `lunarlight_problem::Problem`.
 //!
 //! With the `vendors` feature, which is off by default, `vendors` names the
 //! addresses of the services most callers ask: the Microsoft identity
@@ -90,22 +108,28 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod access;
 mod address;
 mod answer;
 mod assertion;
 mod authorization;
+mod bearer;
 mod client;
 mod device;
 mod discovery;
 mod error;
 mod form;
 mod grant;
+mod granted;
 mod held;
+mod introspection;
 mod keys;
 mod pkce;
 mod preview;
 #[cfg(feature = "problem")]
 mod problem;
+mod refused;
+mod resource;
 mod revocation;
 mod sending;
 #[cfg(test)]
@@ -114,17 +138,23 @@ mod token;
 #[cfg(feature = "vendors")]
 pub mod vendors;
 
+pub use access::AccessTokens;
 pub use assertion::Assertion;
 pub use authorization::{Authorization, MOST_CALLBACK_BYTES, MOST_CALLBACK_FIELDS, callback};
+pub use bearer::{BearerChallenge, BearerFault};
 pub use client::{CLIENT_ASSERTION_TYPE, Client};
 pub use device::{Device, DeviceAuthorization, Polling};
 pub use discovery::{Metadata, WellKnown};
 pub use error::{Error, Reason};
 pub use form::Encoding;
 pub use grant::{DEVICE_CODE, Exchange, Grant, JWT_BEARER, TOKEN_EXCHANGE, token_type};
+pub use granted::AccessToken;
 pub use held::Held;
+pub use introspection::Introspector;
 pub use keys::ProviderKeys;
 pub use pkce::{DRAWN_BYTES, MOST_STATE_CHARS, MOST_VERIFIER_CHARS, State, Verifier};
 pub use preview::Preview;
+pub use refused::Refused;
+pub use resource::ProtectedResource;
 pub use revocation::Revocation;
 pub use token::{MOST_ANSWER_BYTES, Token};

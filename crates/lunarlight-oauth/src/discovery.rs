@@ -2,11 +2,11 @@
 //! 1.0 and OAuth 2.0 Authorization Server Metadata (RFC 8414).
 
 use lunarlight_http::{Method, Plain, Request, Response, media};
-use lunarlight_json::{Node, Value};
+use lunarlight_json::Value;
 use lunarlight_secret::SecretText;
 
-use crate::address::{Tail, secure};
-use crate::answer::{self, member, text};
+use crate::address::{Tail, parted, secure};
+use crate::answer::{self, member, strings, text};
 use crate::error::{Error, Reason};
 use crate::token::MOST_ANSWER_BYTES;
 
@@ -94,12 +94,7 @@ impl WellKnown {
         Ok(match self {
             Self::OpenIdConfiguration => format!("{trimmed}/.well-known/openid-configuration"),
             Self::OAuthAuthorizationServer => {
-                let after = trimmed.find("://").map_or(0, |at| at.saturating_add(3));
-                let path = trimmed
-                    .get(after..)
-                    .and_then(|rest| rest.find('/'))
-                    .map_or(trimmed.len(), |at| at.saturating_add(after));
-                let (origin, path) = trimmed.split_at_checked(path).unwrap_or((trimmed, ""));
+                let (origin, path) = parted(trimmed);
                 format!("{origin}/.well-known/oauth-authorization-server{path}")
             }
         })
@@ -129,7 +124,7 @@ impl WellKnown {
 
     /// A `GET` of `url` that asks for JSON and reads at most
     /// [`MOST_ANSWER_BYTES`] of the answer.
-    fn fetching(url: String) -> Request {
+    pub(crate) fn fetching(url: String) -> Request {
         Request::new(Method::Get, SecretText::plain(url))
             .accepting(media::JSON)
             .at_most(MOST_ANSWER_BYTES)
@@ -341,17 +336,6 @@ impl Metadata {
     pub const fn iss_parameter(&self) -> bool {
         self.iss_parameter
     }
-}
-
-/// The strings of the list `node`.
-fn strings(node: &Node<'_>) -> Result<Vec<String>, Error> {
-    let malformed = || Error::new(Reason::Malformed);
-    let Value::Array(list) = node.value() else {
-        return Err(malformed());
-    };
-    list.items()
-        .map(|item| item.as_str().map(str::to_owned).ok_or_else(malformed))
-        .collect()
 }
 
 #[cfg(test)]

@@ -36,6 +36,8 @@ pub enum Reason {
     Tokenless,
     /// The answer names another issuer than the one asked.
     Issuer,
+    /// The metadata names another API than the one it was asked for.
+    Resource,
     /// The browser came back with another state than the one it was sent
     /// with, or with none.
     State,
@@ -43,8 +45,8 @@ pub enum Reason {
     Unsigned,
     /// No random bytes could be drawn.
     Unrandom,
-    /// Nothing answered the request for a provider's keys, or the client
-    /// that sends would not send it on to where it was led.
+    /// Nothing answered the request for a provider's keys or after a token,
+    /// or the client that sends would not send it on to where it was led.
     Unanswered,
     /// A token names a key its provider does not publish.
     UnknownKey,
@@ -68,6 +70,7 @@ impl Reason {
             Self::Malformed => "malformed",
             Self::Tokenless => "tokenless",
             Self::Issuer => "wrong_issuer",
+            Self::Resource => "wrong_resource",
             Self::State => "wrong_state",
             Self::Unsigned => "unsigned",
             Self::Unrandom => "unrandom",
@@ -88,10 +91,11 @@ impl Reason {
             Self::Malformed => "the answer is not written as its specification writes it",
             Self::Tokenless => "the answer holds no token or code that can be sent",
             Self::Issuer => "the answer names another issuer than the one asked",
+            Self::Resource => "the metadata names another API than the one it was asked for",
             Self::State => "the browser came back with another state than it was sent with",
             Self::Unsigned => "the assertion could not be signed",
             Self::Unrandom => "no random bytes could be drawn",
-            Self::Unanswered => "nothing answered the request for the provider's keys",
+            Self::Unanswered => "nothing answered the request",
             Self::UnknownKey => "the provider publishes no key the token names",
             Self::UnfitKey => "the provider publishes no key that fits how the token is signed",
         }

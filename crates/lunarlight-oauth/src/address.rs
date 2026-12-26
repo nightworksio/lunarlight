@@ -39,6 +39,18 @@ pub(crate) fn secure(url: &str, tail: Tail, plain: Plain) -> Result<&str, Error>
         .map_err(|refused| Error::url(refused.reason()))
 }
 
+/// `url`, a URL [`secure`] took, parted after its host: its scheme and
+/// authority, and the path or the query that follows them, where a
+/// well-known path is written between the two (RFC 8615).
+pub(crate) fn parted(url: &str) -> (&str, &str) {
+    let host = url.find("://").map_or(0, |at| at.saturating_add(3));
+    let ends = url
+        .get(host..)
+        .and_then(|rest| rest.find(['/', '?']))
+        .map_or(url.len(), |at| at.saturating_add(host));
+    url.split_at_checked(ends).unwrap_or((url, ""))
+}
+
 /// `base` with `pairs` added to its query, which it keeps.
 pub(crate) fn with_query(base: &str, pairs: &str) -> String {
     let joint = match base.find('?') {
@@ -155,6 +167,18 @@ mod tests {
             Err(Error::url(Fault::Query))
         );
         assert!(secure("https://server.example.com/?tenant=a", Tail::Query, http).is_ok());
+    }
+
+    #[test]
+    fn a_url_is_parted_after_its_host() {
+        for (url, origin, tail) in [
+            ("https://a", "https://a", ""),
+            ("https://a/", "https://a", "/"),
+            ("https://a:1/b/c?d", "https://a:1", "/b/c?d"),
+            ("https://a?b=/c", "https://a", "?b=/c"),
+        ] {
+            assert_eq!(parted(url), (origin, tail), "{url}");
+        }
     }
 
     #[test]

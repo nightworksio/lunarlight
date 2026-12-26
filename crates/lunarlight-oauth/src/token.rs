@@ -139,7 +139,7 @@ impl Token {
 /// `Credential` takes, since an access token is sent as a bearer token,
 /// one word of a token68's characters (RFC 6750, section 2.1), and a
 /// server would read one with a space as a token and something after it.
-fn sendable(token: &str) -> bool {
+pub(crate) fn sendable(token: &str) -> bool {
     !token.contains(' ') && Credential::refusal(token).is_none()
 }
 

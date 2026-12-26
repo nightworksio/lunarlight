@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-oauth"
-description = "OAuth 2.0 token requests as values and their answers read: client credentials, refresh, JWT-bearer, token exchange, the authorization code with PKCE, a device's grant, revocation, discovery, and an OpenID provider's keys fetched and kept"
+description = "OAuth 2.0 token requests as values and their answers read: client credentials, refresh, JWT-bearer, token exchange, the authorization code with PKCE, a device's grant, revocation, discovery, an OpenID provider's keys fetched and kept, and the access tokens an API takes, checked by them or asked after"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -51,7 +51,7 @@ zeroize.workspace = true
 
 [dev-dependencies]
 # The published keys an assertion is signed with in the tests.
-lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519", "rsa"] }
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "rsa"] }
 # A JWT's parts and the client's Basic credentials read back.
 lunarlight-encoding.workspace = true
 # Every vector answered, and every wrong answer named at once, a clock that

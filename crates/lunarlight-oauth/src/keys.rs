@@ -173,7 +173,7 @@ impl Wanted<'_> {
 
 /// Whether less than `lasts` has passed from `at` to `now`. A clock set
 /// back to before `at` cannot say how much has, so it is none that has not.
-fn within(at: Timestamp, now: Timestamp, lasts: Duration) -> bool {
+pub(crate) fn within(at: Timestamp, now: Timestamp, lasts: Duration) -> bool {
     Duration::try_from(now.duration_since(at)).is_ok_and(|passed| passed < lasts)
 }
 
