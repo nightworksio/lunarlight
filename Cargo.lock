@@ -1751,6 +1751,7 @@ dependencies = [
  "lunarlight-mail",
  "lunarlight-markdown",
  "lunarlight-mcp",
+ "lunarlight-merge",
  "lunarlight-messageformat",
  "lunarlight-named",
  "lunarlight-oauth",
@@ -2750,6 +2751,17 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-sse",
  "lunarlight-testkit",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-merge"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
+ "lunarlight-problem",
+ "lunarlight-testkit",
+ "serde",
  "serde_json",
 ]
 

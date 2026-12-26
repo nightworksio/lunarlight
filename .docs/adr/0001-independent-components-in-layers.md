@@ -38,7 +38,7 @@ not bring the others with it.
    | Layer | Components |
    |-------|------------|
    | L0 base | `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`, `calendar`, `idna`, `encoding`, `unicode`, `lock` |
-   | L1 values | `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `tar`, `gzip`, `schema`, `url`; `crypto`, and its adapters `crypto-rustcrypto` and `crypto-native` |
+   | L1 values | `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `tar`, `gzip`, `schema`, `url`, `merge`; `crypto`, and its adapters `crypto-rustcrypto` and `crypto-native` |
    | L2 engines | `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown`, `aws`, and its adapter `aws-lambda`; `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`, `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `registry`, `crawl`, `jsonld` |
    | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-tokio`, `egress-fetch`, `egress-spin`, `egress-workers`, `egress-fastly`; `native`, what the native adapters share; `pace`; `store`, and its adapters `store-js`, `store-postgres-dialect`, `store-sqlite-dialect` and `store-<backend>`, `store-fastly-kv` among them; `files`, and its adapter `files-std`; `activitypub`; `chat` |
    | L4 proof | `testkit`, `cassette`, `doctor` |
@@ -72,8 +72,9 @@ not bring the others with it.
      core crate names an adapter but as a dev-dependency, unless its row in
      the table lists it.
    - `http`, `socket`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`,
-     `schedule`, `csv`, `ident`, `gitconfig`, `tar`, `gzip`, `schema` and `crypto` name
-     `problem`, in their own layer, behind their `problem` feature.
+     `schedule`, `csv`, `ident`, `gitconfig`, `tar`, `gzip`, `schema`,
+     `merge` and `crypto` name `problem`, in their own layer, behind their
+     `problem` feature.
    - `secret`, `clock` and `rand` may name `port`, in their own layer, to
      write their ports: `port` names nothing, so no circle can close
      through it.

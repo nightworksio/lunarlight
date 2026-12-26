@@ -1,0 +1,36 @@
+{
+  "CONFLICTS": [
+    "both_edited",
+    "edited_and_deleted",
+    "both_added"
+  ],
+  "DIGEST": "first-word",
+  "DIGEST_CUT": " ",
+  "KINDS": [
+    [
+      "too_many_lines",
+      "a text has more lines than are merged"
+    ],
+    [
+      "too_many_edits",
+      "a side differs from the base by more lines than are merged"
+    ]
+  ],
+  "MARKERS": [
+    "<<<<<<<",
+    "|||||||",
+    "=======",
+    ">>>>>>>"
+  ],
+  "MOST_EDITS": 2048,
+  "MOST_LINES": 65536,
+  "SIDES": [
+    "ours",
+    "theirs"
+  ],
+  "VERSIONS": [
+    "base",
+    "ours",
+    "theirs"
+  ]
+}
