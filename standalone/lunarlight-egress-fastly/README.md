@@ -31,6 +31,9 @@ So:
   between two parts only once as long as the whole has passed, so a body
   that stalls can take up to twice the time before it fails as one that
   timed out.
+- A request blocks the program until it is answered, so nothing gives up
+  one that follows redirects as a whole: a policy with a
+  `deadline` is refused.
 - A request's `Content-Length` and `Transfer-Encoding` are Fastly's to
   write: its body is sent whole, with its length.
 
