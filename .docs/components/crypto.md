@@ -68,8 +68,11 @@ What is here:
   JWK and COSE, and `SharedKey`. Neither private kind prints its key, and
   both are zeroed when dropped.
 - `Signer`, `Verifier`, `Sealer`, `BoxSealer` and `KeyAgreement`, the ports.
-- JWS and JWT, X.509 certificates and chains, DER and PEM, VAPID, and
-  password hashes (Argon2id, bcrypt, PBKDF2).
+- JWS and JWT, DER and PEM, VAPID, and password hashes (Argon2id, bcrypt,
+  PBKDF2).
+- X.509: a certificate and its names read, a chain checked to your roots
+  and held to the name constraints of its authorities, and a certificate
+  signed by its own key or by an authority you hold (`x509::Authority`).
 
 An RSA key is taken from `FEWEST_RSA_BITS` to `MOST_RSA_BITS`. Each
 refusal is a kind, such as `KeyError` or `JwsError`, that names the
@@ -85,8 +88,12 @@ reason and never the key. See the
 | [`crypto-native`](../../crates/lunarlight-crypto-native/README.md) | native hosts | ring or aws-lc |
 | [`crypto-webcrypto`](../../crates/lunarlight-crypto-webcrypto/README.md) | Workers and browsers | the host's WebCrypto |
 
-The pure-Rust one draws keys and signs a certificate, from the random
-source you hand it:
+The pure-Rust one also writes a certificate and its key as a PKCS#12
+bundle, and reads one by its password. An algorithm such as SHA-1 or triple
+DES, which old bundles are under, is read only where you allow it by name.
+
+It draws keys and signs a certificate too, from the random source you hand
+it:
 
 <!-- from: crates/lunarlight-crypto-rustcrypto/src/drawing.rs -->
 
