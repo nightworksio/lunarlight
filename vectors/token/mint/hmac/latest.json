@@ -16,8 +16,8 @@
   },
   "expect": {
     "ok": {
-      "token": "llt1.2026-12.invite.99999913599.99999999999.AAECAwQFBgcICQoLDA0ODw..RX9DSbk13nlMsCFFgp8HxH5lRaVDG0l8N92E3wDrwZg",
-      "hash": "sha256:050d74b201bc10feef8cd2db6950c661d2c62ac0fdeadecc7311aa9493d627bf",
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTEyIn0.eyJleHAiOjk5OTk5OTk5OTk5LCJpYXQiOjk5OTk5OTEzNTk5LCJqdGkiOiJBQUVDQXdRRkJnY0lDUW9MREEwT0R3In0.rSZlOUnX5K3I31qJZ6lQjtOtC4jELVLmwibMg_Hknfo",
+      "hash": "sha256:824470ca942b9c3ba91508fb8f85b45afe094f91512a63a206252a593f93b0c8",
       "issued": "5138-11-15T09:46:39Z",
       "expires": "5138-11-16T09:46:39Z"
     }

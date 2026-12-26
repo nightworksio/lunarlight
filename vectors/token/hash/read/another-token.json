@@ -2,8 +2,8 @@
   "component": "token",
   "case": "hash/read/another-token",
   "input": {
-    "written": "sha256:130a83f7f792f8d5a7981e3bd7c6733e7d58957414d42fe1fe46bce9659d99b4",
-    "token": "llt1.2026-06.invite.1800000000.1800086400.LeJk_p-Ufr6vhitNa_4Gdg..FAy1fFfqpkbC3oQF0akAhw7ta_0gLlV58vkU7EL28oI"
+    "written": "sha256:6ba418713c24832c2c5c2005321a5ef4c3b69ba3f67f62486dd65d1810e0c003",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTA2In0.eyJleHAiOjE4MDAwODY0MDAsImlhdCI6MTgwMDAwMDAwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.Mpyp7fYr_jrXHtkDkGzkN3iFvHkMra1dyTcbqWjtuRQ"
   },
   "expect": {
     "ok": false

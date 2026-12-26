@@ -26,7 +26,7 @@
         }
       }
     ],
-    "token": "llt1.2026-12.invite.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw.w6lxdWlwZS3wn5CZ.1eZeZhROxJ2ag4vY9i4eNGIvenoiy3jCZzVxbiF4jG8",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTEyIn0.eyJzdWIiOiLDqXF1aXBlLfCfkJkiLCJleHAiOjE4MDAwODY0MDAsImlhdCI6MTgwMDAwMDAwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.zimKvy40W7FPAVWHfz5y4kgGBywb7dccm_SScOWuMpg",
     "purpose": "invite",
     "now": "2027-01-15T08:00:00Z"
   },
@@ -37,7 +37,8 @@
       "issued": "2027-01-15T08:00:00Z",
       "expires": "2027-01-16T08:00:00Z",
       "subject": "équipe-🐙",
-      "hash": "sha256:37ff1af97998ec1167fe63cdc27b85b1364e198e22d8a49512c581216a3d336b",
+      "issuer": null,
+      "hash": "sha256:abcb16cec5e43c120931d81805ace0f1f6b75a982d8b00c02b109603a3fa3287",
       "until": "2027-01-16T08:01:00Z"
     }
   }

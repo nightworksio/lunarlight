@@ -17,8 +17,8 @@
   },
   "expect": {
     "ok": {
-      "token": "llt1.2026-12.invite.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw.c3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3M.Xp1iJE95PQ876CbpqdqzH_Ppq1LF1S2mDCg3zdnPazE",
-      "hash": "sha256:2de186e7a09d846e438bc80e1188b1b41c6b4bfe71c1bc02f258cb5dbaec671b",
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTEyIn0.eyJzdWIiOiJzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3NzcyIsImV4cCI6MTgwMDA4NjQwMCwiaWF0IjoxODAwMDAwMDAwLCJqdGkiOiJBQUVDQXdRRkJnY0lDUW9MREEwT0R3In0.x9QsM8V5RHwrnKtaDZtPaIuFhvMJrn6zxiXqoOI48kc",
+      "hash": "sha256:0cf8382a40434fec48df1c8f90951afc36a7ce5f1cfbd20340b82a49bd67363b",
       "issued": "2027-01-15T08:00:00Z",
       "expires": "2027-01-16T08:00:00Z"
     }

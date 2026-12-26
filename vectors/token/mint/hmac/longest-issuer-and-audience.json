@@ -1,0 +1,27 @@
+{
+  "component": "token",
+  "case": "mint/hmac/longest-issuer-and-audience",
+  "input": {
+    "signing": {
+      "id": "2026-12",
+      "jwk": {
+        "kty": "oct",
+        "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+      }
+    },
+    "purpose": "invite",
+    "lasts": 86400,
+    "now": "2027-01-15T08:00:00Z",
+    "nonce": "000102030405060708090a0b0c0d0e0f",
+    "issuer": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+    "audience": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expect": {
+    "ok": {
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTEyIn0.eyJpc3MiOiJpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaSIsImF1ZCI6ImFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIiwiZXhwIjoxODAwMDg2NDAwLCJpYXQiOjE4MDAwMDAwMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.li0UlaDdNGrvVbba-ycRiyxBeXkYH2V_dFzhDVlD26c",
+      "hash": "sha256:0a5c2592c68bd2458f0a09abd7dd2112ff6ed1de28095837dba6f65855e574cf",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-16T08:00:00Z"
+    }
+  }
+}

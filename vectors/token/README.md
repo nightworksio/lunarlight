@@ -15,70 +15,92 @@ key here is a credential.
 
 ## The form of a token
 
-A token is eight parts of URL-safe ASCII joined by `.`:
+A token is a JWT (RFC 7519) in the compact form of a JWS (RFC 7515,
+section 7.1), held to RFC 8725: the header, the claims and the signature,
+each in base64url, joined by `.`. A header and claims are written as JSON
+with no space, their members in this order, and each text escaped as
+ECMAScript's `JSON.stringify` escapes it:
 
 ```text
-llt1.<key id>.<purpose>.<issued>.<expires>.<nonce>.<subject>.<signature>
+{"alg":"HS256","typ":"invite+jwt","kid":"2026-12"}
+{"iss":…,"sub":…,"aud":…,"exp":1800086400,"iat":1800000000,"jti":"AAECAwQFBgcICQoLDA0ODw"}
 ```
 
-| Part | What it is |
-|------|------------|
-| `llt1` | The version: `llt` and the version's digits. A first part of `llt` and one or more digits other than `1` is a token of another version, `unknown_version`; any other first part, `v1` or `LLT1` among them, is `malformed`. |
-| key id | 1 to 64 of `A`–`Z`, `a`–`z`, `0`–`9`, `-` and `_`: the id of the key it is signed under. |
-| purpose | 1 to 64 of the same: what the token is for. |
-| issued | Whole seconds since 1970-01-01T00:00:00Z, in decimal, with no sign and no leading zero (`0` itself is written `0`), at most 11 digits, so at most 99 999 999 999. |
-| expires | The same, after `issued` and at most 34 560 000 seconds (400 days) after it. |
-| nonce | 16 random bytes in base64url: 22 characters. |
-| subject | Empty, or 1 to 128 bytes of UTF-8 in base64url. |
-| signature | The HMAC-SHA-256 (32 bytes, 43 characters) or the Ed25519 signature (64 bytes, 86 characters), in base64url, of the bytes of `lunarlight-token` and a line feed (`0x0A`), then the token up to, and not including, its last `.`. |
+| Member | What it is |
+|--------|------------|
+| `alg` | The key's: `HS256` for an HMAC key, `EdDSA` for an Ed25519 key. `Ed25519` is read as `EdDSA` is. |
+| `typ` | The purpose and `+jwt`. A purpose is 1 to 64 of `A`–`Z`, `a`–`z`, `0`–`9`, `-` and `_`. |
+| `kid` | The id of the key it is signed under, written as a purpose is. |
+| `iss`, `sub`, `aud` | The issuer, the subject and the audience, each written only where the case names it: 1 to 128 bytes of UTF-8. |
+| `exp`, `iat` | When it expires and when it was issued, in whole seconds since 1970-01-01T00:00:00Z, from 0 to 99 999 999 999. It expires after it is issued, and at most 34 560 000 seconds (400 days) after. |
+| `jti` | 16 random bytes in base64url: 22 characters. |
+
+The signature is the HMAC-SHA-256 (32 bytes) or the Ed25519 signature (64
+bytes) of the token up to, and not including, its last `.`.
 
 Base64url is RFC 4648's alphabet of section 5, without padding, and a part
 is taken only as it is written: a character outside the alphabet, an `=`,
 a length no bytes have and a bit set past the last byte are each
-`malformed`. Re-encoding the decoded bytes gives the part back. A token is
-at most 512 bytes; a longer text is `malformed` before its version is
-read.
+`malformed`.
 
-The algorithm is the key's: a token names none. A key id names an HMAC key
-or an Ed25519 key, and a signature that is not as long as that key's is
-`bad_signature`, without asking a verifier.
+So a token has one text and one hash. Its header and its claims are signed
+as they are written, and no second signature holds for them: one of
+Ed25519 whose second half is not below the group's order holds for nothing
+(RFC 8032, section 5.1.7).
+
+## What is read of a token
+
+A reader takes the members in any order and passes over one it does not
+know, in the header and in the claims. Of a name written twice the last
+counts. A claim that is there holds what it is, or the token is
+`malformed`, `null` among the rest:
+
+- `exp`, `iat` and `jti` are there;
+- a time is a number that is whole by its value, so that `1.8e9` is one,
+  within the bounds above, and so is `nbf`, where it is there;
+- `iss`, `sub` and `jti` are each a text of 1 to 128 bytes, and `aud` is
+  one, or a list of them.
+
+A token is at most 4096 bytes; a longer text is `malformed` before any of
+it is decoded. A header that is no JSON object, or whose `kid` is no text,
+is `malformed` too.
 
 ## Finding a token
 
-A token's first part starts with `llt` so that a secret scanner finds one
-in a log, a commit or a paste. It is joined to the key id by a `.`, as
-every part is, and not by a `_`: a key id may start with `_`, and no part
-holds a `.`. A scanner matches a token of
-this version with this regular expression, which holds every part to the
-form, so a dotted name that starts with `llt1.` is not taken for one:
-
-```text
-llt1\.[A-Za-z0-9_-]{1,64}\.[A-Za-z0-9_-]{1,64}\.(?:0|[1-9][0-9]{0,10})\.[1-9][0-9]{0,10}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{0,171}\.[A-Za-z0-9_-]{43,86}
-```
-
-`lunarlight-redact` withholds what it matches as the shape
-`lunarlight_token`, and the repository's gitleaks configuration has it as
-the rule `lunarlight-token`.
+A token is a JWT, so every secret scanner that knows a JWT finds one, and
+no pattern of its own is needed. `lunarlight-redact` withholds it as the
+shape `jwt`.
 
 ## Reading a token
 
 A token is read in this order, and refused at the first step it fails:
 
-1. the purpose expected is a name as above, else `bad_purpose`;
-2. the form above: `malformed` or `unknown_version`;
-3. the key id among the keys: `unknown_key`;
-4. the signature, by that key: `bad_signature`;
-5. the purpose, compared byte for byte with the one expected:
+1. what is expected: the purpose is a name as above, else `bad_purpose`,
+   and the issuer and the audience, where the case names them, are 1 to
+   128 bytes, else `bad_issuer` and `bad_audience`;
+2. the form above, but for its claims: `malformed`;
+3. the key id among the keys: `unknown_key`, and so for a header with no
+   `kid`;
+4. the algorithm, which is that key's: `wrong_algorithm` for any other
+   `alg`, for none, and for a header with a `crit`;
+5. the signature, by that key: `bad_signature`, without asking a verifier
+   where it is not as long as that key's is;
+6. the type, compared byte for byte with the one of the purpose expected:
    `wrong_purpose`;
-6. the time: with `now` its whole second, rounded down, and the leeway in
-   whole seconds (60 where the case names none, and 34 560 000 where it
-   names more), `not_yet_valid` where `now + leeway < issued`, and
-   `expired` where `now >= expires + leeway`;
-7. in `once/`, the store: `already_used` where the write was not the
-   first.
+7. the claims above: `malformed`;
+8. the issuer, where the case names one, compared byte for byte:
+   `wrong_issuer`, also where the token names none;
+9. the audience: `wrong_audience` where the case names one the token does
+   not, and where the token names any and the case none;
+10. the time: with `now` its whole second, rounded down, and the leeway in
+    whole seconds (60 where the case names none, and 34 560 000 where it
+    names more), `not_yet_valid` where `now + leeway < iat`, or where it
+    is less than an `nbf`, and `expired` where `now >= exp + leeway`;
+11. in `once/`, the store: `already_used` where the write was not the
+    first.
 
-A token that holds is kept, where it is spent once, until `expires +
-leeway`, its `until`.
+A token that holds is kept, where it is spent once, until `exp + leeway`,
+its `until`.
 
 A token's hash is `sha256:` and the 64 lowercase hex digits of the SHA-256
 of its UTF-8. A kept hash in capitals, without the prefix or of another
@@ -145,23 +167,26 @@ HMAC key, its bytes `k`; an `OKP` JWK on `Ed25519` is an Ed25519 key, its
 private half where it signs and its public half where it reads.
 
 - `mint/…`: `input` is `{ "signing", "purpose", "lasts", "subject",
-  "now", "nonce" }`: the key that signs, the purpose, how many seconds the
-  token lasts, the subject where there is one, the time the clock reads,
-  and in hex the bytes the implementation draws for the nonce. `expect` is
+  "issuer", "audience", "now", "nonce" }`: the key that signs, the
+  purpose, how many seconds the token lasts, the subject, the issuer and
+  the audience where there is one, the time the clock reads, and in hex
+  the bytes the implementation draws for the `jti`. `expect` is
   `{ "ok": { "token", "hash", "issued", "expires" } }`. The errors, in the
   order they are asked: of the key, `bad_key_id` for an id that is not a
   name, `weak_key` for a shared key shorter than 32 bytes and `wrong_key`
   for a key that is neither shared nor Ed25519; then `bad_purpose`;
   `bad_lasts` for less than a second or more than 400 days; `bad_subject`
-  for an empty one or one longer than 128 bytes; `bad_time` for a clock
+  for an empty one or one longer than 128 bytes, and `bad_issuer` and
+  `bad_audience` alike; `bad_time` for a clock
   before 1970, or so late that the token would expire past
   99 999 999 999; and `unrandom` where fewer than 16 bytes are drawn.
-- `read/…`: `input` is `{ "keys", "token", "purpose", "now", "leeway" }`:
-  the keys in the order they are added, the token, the purpose expected,
-  the time the clock reads, and the leeway in seconds where it is not 60.
-  `expect` is `{ "ok": { "key_id", "purpose", "issued", "expires",
-  "subject", "hash", "until" } }`, the subject `null` where there is none,
-  or one of the errors above. Of the keys: `bad_key_id` for an id that is
+- `read/…`: `input` is `{ "keys", "token", "purpose", "issuer",
+  "audience", "now", "leeway" }`: the keys in the order they are added,
+  the token, the purpose expected, the issuer and the audience where they
+  are, the time the clock reads, and the leeway in seconds where it is not
+  60. `expect` is `{ "ok": { "key_id", "purpose", "issued", "expires",
+  "subject", "issuer", "hash", "until" } }`, the subject and the issuer
+  `null` where there is none, or one of the errors above. Of the keys: `bad_key_id` for an id that is
   not a name or that two keys have, `weak_key` and `wrong_key`, asked
   before the token is.
 - `once/…`: as `read/`, and `written`, whether the caller's store took the

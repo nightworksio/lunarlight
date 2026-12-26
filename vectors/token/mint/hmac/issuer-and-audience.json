@@ -1,0 +1,28 @@
+{
+  "component": "token",
+  "case": "mint/hmac/issuer-and-audience",
+  "input": {
+    "signing": {
+      "id": "2026-12",
+      "jwk": {
+        "kty": "oct",
+        "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+      }
+    },
+    "purpose": "invite",
+    "lasts": 86400,
+    "now": "2027-01-15T08:00:00Z",
+    "nonce": "000102030405060708090a0b0c0d0e0f",
+    "subject": "project-7",
+    "issuer": "https://id.example",
+    "audience": "notes"
+  },
+  "expect": {
+    "ok": {
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTEyIn0.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUiLCJzdWIiOiJwcm9qZWN0LTciLCJhdWQiOiJub3RlcyIsImV4cCI6MTgwMDA4NjQwMCwiaWF0IjoxODAwMDAwMDAwLCJqdGkiOiJBQUVDQXdRRkJnY0lDUW9MREEwT0R3In0.HdS8dV14iPqAnTuWISA_ODV2rE35PbBZ5AlACaGKfyo",
+      "hash": "sha256:26d226f9397e82b0c454aaf36668443086f2bf2f4c1d0c6df45727e840e7a569",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-16T08:00:00Z"
+    }
+  }
+}

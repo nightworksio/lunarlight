@@ -1,0 +1,45 @@
+{
+  "component": "token",
+  "case": "read/ok/claims-and-members-not-known",
+  "input": {
+    "keys": [
+      {
+        "id": "2026-12",
+        "jwk": {
+          "kty": "oct",
+          "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+        }
+      },
+      {
+        "id": "2026-06",
+        "jwk": {
+          "kty": "oct",
+          "k": "qEyLI8JwSTbRa_gD_eINgmRHfJ83297o9qD4GR1VTa8"
+        }
+      },
+      {
+        "id": "e1",
+        "jwk": {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      }
+    ],
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTEyIiwiY3R5IjoieCIsImprdSI6Imh0dHBzOi8va2V5cy5leGFtcGxlLyIsImp3ayI6eyJrdHkiOiJvY3QiLCJrIjoiQUEifX0.eyJleHAiOjE4MDAwODY0MDAsImlhdCI6MTgwMDAwMDAwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsInJvbGUiOlsiYWRtaW4iXSwibiI6bnVsbH0.eWjwnfoH2z2G3Vnfne9wZl5Ebv53rqQNih0Es-9zP-w",
+    "purpose": "invite",
+    "now": "2027-01-15T08:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "key_id": "2026-12",
+      "purpose": "invite",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-16T08:00:00Z",
+      "subject": null,
+      "issuer": null,
+      "hash": "sha256:a8a7324e50c582f2d25c0b258f76861bd8d67dd48c80ccb79c3eb5f419b9714a",
+      "until": "2027-01-16T08:01:00Z"
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "component": "token",
+  "case": "read/ok/eddsa-by-its-other-name",
+  "input": {
+    "keys": [
+      {
+        "id": "2026-12",
+        "jwk": {
+          "kty": "oct",
+          "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+        }
+      },
+      {
+        "id": "2026-06",
+        "jwk": {
+          "kty": "oct",
+          "k": "qEyLI8JwSTbRa_gD_eINgmRHfJ83297o9qD4GR1VTa8"
+        }
+      },
+      {
+        "id": "e1",
+        "jwk": {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      }
+    ],
+    "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiaW52aXRlK2p3dCIsImtpZCI6ImUxIn0.eyJleHAiOjE4MDAwODY0MDAsImlhdCI6MTgwMDAwMDAwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.fa1jYos2I7FVnC4252Zk57kwfwfEki9-ayNXd8-stKx61ob2G6l8lXp5LIO0Zu1yzG0iNBlKJRNHAuZzNpAqBA",
+    "purpose": "invite",
+    "now": "2027-01-15T08:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "key_id": "e1",
+      "purpose": "invite",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-16T08:00:00Z",
+      "subject": null,
+      "issuer": null,
+      "hash": "sha256:f6dd27925de2dc06417f803ec28f40925de1d470009d730fc04e860705bc016b",
+      "until": "2027-01-16T08:01:00Z"
+    }
+  }
+}
