@@ -78,6 +78,11 @@ something that needs it whole: `Json`, a form, `Text`, a webhook, an
 `Idempotency-Key` or the CSRF field of `SameOrigin`. The error names the route
 and both.
 
+An upload by someone signed in takes `SameOriginHeader` in place of
+`SameOrigin`. It checks what the browser says of where the request came from,
+and else a token in the `x-csrf-token` header, before a byte of the body is
+read.
+
 It does not start on AWS Lambda either, which hands a request over whole.
 Every [other host](../spec/moth-hosts.md#what-streams-a-body) streams.
 

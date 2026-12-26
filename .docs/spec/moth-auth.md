@@ -67,6 +67,10 @@ of a handler.
   A handler takes a `Bearer`, a `Session`, a `MaybeSession` or
   `SameOrigin` as an argument, and a request whose session or token was
   refused is answered with the refusal in its place.
+- **Beside a body in pieces.** `SameOrigin` looks for the token in a form's
+  field, so it needs the body whole. `SameOriginHeader` makes the same check
+  by the request's head alone, and an application that takes the first beside
+  a `BodyStream` is refused its start with the name of the second.
 - **What a sign-in sends.** `AppAuth::outbox` takes an `Outbox` of
   `signin`'s, gives it to each handler that takes `moth-auth`'s, and hands
   its work to the host as an `After` of the core's. A native process asks

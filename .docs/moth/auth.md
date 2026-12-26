@@ -41,6 +41,7 @@ extractors:
 | `Session` | the signed-in session; refused where there is none |
 | `MaybeSession` | a session where there is one, for a page anyone may see |
 | `SameOrigin` | a request that changes something and passed the CSRF check |
+| `SameOriginHeader` | the same by its head alone, beside a `BodyStream` |
 | `Allowed<P>` | the policy `P`, asked for who the request is from |
 | `Callback` | the browser back from a provider |
 | `Followed` | the browser that followed a sign-in link |
