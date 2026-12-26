@@ -8,6 +8,7 @@ use crate::FakeFiles;
 use crate::testing::finished;
 
 mod more;
+mod walked;
 
 /// One way files are written wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -201,14 +202,23 @@ impl Files for Flawed {
         self.0.list(directory, most).await
     }
 
+    async fn walk(
+        &self,
+        directory: Place<'_>,
+        walk: Walk,
+        after: &Cursor,
+    ) -> Result<Option<Walked>, FilesError> {
+        self.0.walk(directory, walk, after).await
+    }
+
     async fn modified(&self, path: &Below) -> Result<Option<SystemTime>, FilesError> {
         self.0.modified(path).await
     }
 }
 
 /// Files kept by their whole path, with no directories: each is a name and
-/// nothing stands on the way to another. It has no move and no listing,
-/// and says so.
+/// nothing stands on the way to another. It has no move, no listing and
+/// no walk, and says so.
 #[derive(Default)]
 struct Flat(Mutex<BTreeMap<String, Vec<u8>>>);
 
@@ -291,6 +301,19 @@ impl Files for Flat {
         directory: Place<'_>,
         _: usize,
     ) -> impl Future<Output = Result<Option<Vec<Entry>>, FilesError>> + Send {
+        ready(Err(FilesError::at(
+            FilesErrorKind::Unsupported,
+            directory,
+            "",
+        )))
+    }
+
+    fn walk(
+        &self,
+        directory: Place<'_>,
+        _: Walk,
+        _: &Cursor,
+    ) -> impl Future<Output = Result<Option<Walked>, FilesError>> + Send {
         ready(Err(FilesError::at(
             FilesErrorKind::Unsupported,
             directory,
