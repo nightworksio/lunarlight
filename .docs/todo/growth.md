@@ -22,7 +22,7 @@ pull request of its own or a stack of them.
       `lunarlight-extractor`, M) A phpstan type for each type of the
       model, for a client whose values are the arrays `json_decode`
       gives.
-- [ ] **P9.165 `codegen`: a scope of names.** (agent:
+- [x] **P9.165 `codegen`: a scope of names.** (agent:
       `lunarlight-extractor`, M) `Scope` numbers a name that is taken as
       the generator does, or cases a text and reports its name as a typed
       `Unnamed`: a text that gives no name, two sources of one name, a
@@ -30,14 +30,14 @@ pull request of its own or a stack of them.
       ASCII; case is folded in PHP's types and functions and where a
       scope is asked to; a scope holds 1024 names of 255 bytes; and it
       does not nest.
-- [ ] **P9.166 `codegen`: a text that stays plain in a doc comment.**
+- [x] **P9.166 `codegen`: a text that stays plain in a doc comment.**
       (agent: `lunarlight-extractor`, M) `inert` writes a text from
       anywhere so that rustdoc and `doctest` run nothing in it, no tag is
       read in it and it shows no link and no HTML; `span` writes one as
       inline code. A schema's description is written through `inert` in
       every language, unless the generator's `live_markdown` keeps its
       Markdown for a schema the caller vouches for.
-- [ ] **P9.169 `messageformat`: Laravel's plain messages.** (agent:
+- [x] **P9.169 `messageformat`: Laravel's plain messages.** (agent:
       `lunarlight-extractor`, M) A module, Rust only as the placeholders
       are, for a translation tool: the forms Laravel's translator chooses
       between in each locale, by its own table, as a `PluralForms`; a
@@ -45,7 +45,7 @@ pull request of its own or a stack of them.
       segment a count takes; and what the conditions cover of CLDR's
       categories in a locale. Laravel's placeholders are compared by
       their keys.
-- [ ] **P9.179 `moth-auth`: sign-in by a link.** (agent:
+- [x] **P9.179 `moth-auth`: sign-in by a link.** (agent:
       `lunarlight-extractor`, M) `MagicLinks` mails a person a link that
       signs them in: a `token` of its own purpose, fifteen minutes
       unless the application says, spent once through its `Spend`. Who
@@ -55,11 +55,11 @@ pull request of its own or a stack of them.
       link escaped in its HTML part, through the port a password's
       notices take. Every refusal is one `link`, its reason the log's.
       The callback signs nobody in on `GET`, as the specification says.
-- [ ] **P9.177 `codegen`: a property's name in TypeScript.** (agent:
+- [x] **P9.177 `codegen`: a property's name in TypeScript.** (agent:
       `lunarlight-extractor`, S) `property` writes a name bare where it
       is the same name and quoted where it is not: a kept word bare, a
       name of digits or beyond ASCII quoted, and `__proto__` computed.
-- [ ] **P9.178 `codegen`: files a formatter finds nothing to change in.**
+- [x] **P9.178 `codegen`: files a formatter finds nothing to change in.**
       (agent: `lunarlight-extractor`, M) The generator writes Rust as
       rustfmt does and TypeScript as Prettier does, each with its
       defaults: a line a name makes too wide is broken where the
@@ -67,7 +67,7 @@ pull request of its own or a stack of them.
       spelled as Prettier spells one. The lines both are held to are a
       fixture each formatter writes, which `just codegen-layout` makes
       again and CI compares.
-- [ ] **P9.175 `mcp`: a Model Context Protocol server.** (agent:
+- [x] **P9.175 `mcp`: a Model Context Protocol server.** (agent:
       `lunarlight-extractor`, L) A server of the protocol as a state
       machine in the engines layer: tools, resources and prompts, with
       ping, cancellation, progress and paged lists, in `2025-11-25` and
@@ -76,7 +76,7 @@ pull request of its own or a stack of them.
       as values a host route drives. The crate, its vectors, its fuzz
       targets and its TypeScript twin are written. Sampling, elicitation,
       roots, tasks, completion and authorization wait.
-- [ ] **P9.134 `moth-contract`: the whole of an API.** (agent:
+- [x] **P9.134 `moth-contract`: the whole of an API.** (agent:
       `lunarlight-extractor`, L) A schema made at run time; several
       answers to an operation, and one written in place; a credential in
       a header; an operation that streams events, or answers a file; a
@@ -85,7 +85,7 @@ pull request of its own or a stack of them.
 
 ## Files and processes
 
-- [ ] **P9.135 `files`: a directory's own work.** (agent:
+- [x] **P9.135 `files`: a directory's own work.** (agent:
       `lunarlight-extractor`, L) Moving, asking whether a file is there,
       making a directory, listing names and directories, the time a file
       changed, creating one only where none is and holding it open, and
@@ -116,7 +116,7 @@ pull request of its own or a stack of them.
 - [ ] **P9.143 `egress`: a client that keeps cookies, a deadline over a
       whole request, the refused ranges as a list, and a rule for a host
       of one label.** (agent: `lunarlight-extractor`, M)
-- [ ] **P9.144 `egress-tokio`: a `CONNECT` proxy.** (agent:
+- [x] **P9.144 `egress-tokio`: a `CONNECT` proxy.** (agent:
       `lunarlight-extractor`, L)
 
 ## Problems, keys and proofs
@@ -149,8 +149,9 @@ pull request of its own or a stack of them.
 
 ## Small pieces
 
-- [ ] **P9.152 `http`: a host and an origin checked apart, and a query's
-      pairs as they were written.** (agent: `lunarlight-extractor`, S)
+- [ ] **P9.152 `http`: a host and an origin checked apart.** (agent:
+      `lunarlight-extractor`, S) `Listening` admits a request by its
+      `Host` and its `Origin` together. Left: each asked on its own.
 - [ ] **P9.170 `locale`: the words of address.** (agent:
       `lunarlight-extractor`, M) The words eleven languages address a
       reader with, formally and informally, and where a text has them:
@@ -162,20 +163,19 @@ pull request of its own or a stack of them.
 - [ ] **P9.154 `yaml` and `config`.** (agent: `lunarlight-extractor`, M)
       A sequence's item added and removed, and XML and JSON as formats of
       a path.
-- [ ] **P9.155 `named`, `secret` and `testkit`.** (agent:
-      `lunarlight-extractor`, S) A budget that adds to a fewest, whether a
-      name says it holds a secret, and holders, a wait and a sweep for
-      tests.
+- [ ] **P9.155 `named` and `testkit`.** (agent:
+      `lunarlight-extractor`, S) A budget that adds to a fewest, and
+      holders, a wait and a sweep for tests.
 - [ ] **P9.156 `version`, and Python over it.** (agent:
       `lunarlight-extractor`, M) Two builds of one release put in order,
       and `oci`, `registry`, `version` and `forge` for a script in
       Python.
-- [ ] **P9.163 `files-forge`.** (agent: `lunarlight-extractor`, L) The
+- [x] **P9.163 `files-forge`.** (agent: `lunarlight-extractor`, L) The
       files port over one branch of a repository on GitHub, GitLab or
       Forgejo: each call one commit the forge takes only where the branch
       holds what was read, a stage of several files with an expectation
       of each, a handle that reads its own writes, and GitLab's guard.
-- [ ] **P9.164 `secret`, `http` and `egress`: a secret bound to the hosts
+- [x] **P9.164 `secret`, `http` and `egress`: a secret bound to the hosts
       it may be sent to.** (agent: `lunarlight-extractor`, L) Enforced by
       type: the binding is `secret`'s, a request is held to it by `http`,
       and `egress` refuses a redirect off the hosts. The Rust crates,
@@ -187,44 +187,41 @@ pull request of its own or a stack of them.
       `strict::unique` is the bounded reader and then serde, within
       `Limits`, refused as `strict::Unread`, a byte order mark as
       `strict::Mark` says. `llm`, `webhook`, `oci` and `moth` read through
-      it; `translate` does once it is on main.
+      it. Left: `translate`'s `read.rs`, which takes the two steps by
+      `parse_unique` and `serde_json` of its own.
 - [ ] **P9.189 `store`: the keys under a prefix, a page at a time.**
-      (agent: `lunarlight-extractor`, M) `Kv::page` answers at most a
-      `PageSize` of keys, one to 1000, and a `Cursor` for the next page,
-      which crosses a request as a text and is refused under another
-      prefix. `SqlKv` and the store in memory read the page alone,
-      `Sealed` and `Pieced` hand on the page beneath, every other store
-      cuts it from its keys, and `kv_conformance` holds each to it.
-      The owner's choices, open: whether `list` and `keys` become the
-      paged call; one order for every store, or each store's own; and
-      whether DynamoDB and Deno KV read a page alone.
-- [ ] **P9.190 `unicode`: Unicode's tables in one crate.** (agent:
+      (agent: `lunarlight-extractor`, M) `Kv::page` answers a `PageSize` of
+      keys and a `Cursor` for the next, and `kv_conformance` holds every
+      store to it. Left, each the owner's choice: whether `list` and
+      `keys` become the paged call; one order for every store, or each
+      store's own; and whether DynamoDB and Deno KV read a page alone.
+- [x] **P9.190 `unicode`: Unicode's tables in one crate.** (agent:
       `lunarlight-architect`, M) Letters, small letters, numbers, white
       space and combining marks, what IDNA reads of a character and
       UTS #46's mapping, each at one version, written by one script from
       Unicode's own files. `secret`, `codegen` and `idna` read through
       it, and their twins in TypeScript, Python and Go hold copies the
       script writes.
-- [ ] **P9.168 `unicode`: where a grapheme cluster ends.** (agent:
+- [x] **P9.168 `unicode`: where a grapheme cluster ends.** (agent:
       `lunarlight-architect`, M) UAX #29's extended grapheme clusters at
       the crate's one version: their ends in bytes, their count, and
       where the first so many end, which a text held to a limit in
       characters is cut by. Every test Unicode publishes of the rules is
       run, `vectors/unicode/graphemes/` holds the answers for any
       language, and a fuzz target holds the ends of any text.
-- [ ] **P9.173 `forge`: whose account a token is.** (agent:
+- [x] **P9.173 `forge`: whose account a token is.** (agent:
       `lunarlight-extractor`, M) `Api::identity` finishes a sign-in that
       handed back a token and no subject: the account's number, login and
       name, and its primary address only where GitHub, GitLab or Forgejo
       marks it verified. The Rust crate, its vectors and the TypeScript
       twin in `forge-admin` carry it.
-- [ ] **P9.182 `lock`: an async lock with no runtime, and one for each
+- [x] **P9.182 `lock`: an async lock with no runtime, and one for each
       key.** (agent: `lunarlight-extractor`, M) A base crate, in Rust
       alone: a lock whose wait is a future over the standard library's
       wakers, first come, first served and safe to cancel, and a lock for
       each key that keeps a key only while it is held or waited for,
       within a bound. `problem` explains the refusal of a key past it.
-- [ ] **P9.174 `messageformat`: a message written as a pseudo-localised
+- [x] **P9.174 `messageformat`: a message written as a pseudo-localised
       one.** (agent: `lunarlight-extractor`, M) `Pseudo` writes a message
       of MF1 or MF2 in the syntax it is read in: its letters accented,
       each text lengthened by a share, and all it says in brackets, with
@@ -233,7 +230,7 @@ pull request of its own or a stack of them.
       condition, `|` and `:name`. The crate, its vectors in
       `vectors/messageformat/pseudo/`, a fuzz target and every twin carry
       it.
-- [ ] **P9.176 `browser`: screenshots of a page's marked elements.**
+- [x] **P9.176 `browser`: screenshots of a page's marked elements.**
       (agent: `lunarlight-extractor`, L) A browser driven over the
       DevTools Protocol or WebDriver BiDi with no I/O; a run that shoots
       each page whole and each element marked with an attribute, cut out
@@ -241,13 +238,13 @@ pull request of its own or a stack of them.
       tool that starts a local Chrome, Chromium, Edge or Firefox and
       writes each PNG and a manifest. Safari is out: it has no WebSocket
       to drive it over.
-- [ ] **P9.181 `forge`: what a check came to, written on a commit.**
+- [x] **P9.181 `forge`: what a check came to, written on a commit.**
       (agent: `lunarlight-extractor`, M) A status on GitHub, GitLab and
       Forgejo, one set of states with one a forge cannot say refused;
       and GitHub's check run made and changed, its annotations fifty to a
       request and those sent counted where one fails. The Rust crate,
       its vectors and the TypeScript twin in `forge-ci` carry it.
-- [ ] **P9.183 `doctor`: a report as the annotations of a check run.**
+- [x] **P9.183 `doctor`: a report as the annotations of a check run.**
       (agent: `lunarlight-extractor`, M) A seventh rendering: each check
       that did not simply hold on its line, one about a whole file on
       line 1, and one that points at no file listed apart or put at a
@@ -255,18 +252,18 @@ pull request of its own or a stack of them.
       default, hands each over as the forge crate's annotation. The Rust
       crate, its vectors, the TypeScript twin, the bridge, the C surface
       and the Go module carry it.
-- [ ] **P9.184 `activitypub`: a key kept from an earlier delivery.**
+- [x] **P9.184 `activitypub`: a key kept from an earlier delivery.**
       (agent: `lunarlight-extractor`, S) `Owned::kept` makes the key an
       inbox checks a delivery with from one the caller keeps and vouches
       for, held to the actor's origin, and `is_kept` tells it from one a
       document confirmed. The Rust crate, its vectors and the TypeScript
       twin carry it.
-- [ ] **P9.185 `oci`: a listing leaves nothing out unsaid.** (agent:
+- [x] **P9.185 `oci`: a listing leaves nothing out unsaid.** (agent:
       `lunarlight-extractor`, S) A catalog passes over a name that is no
       repository and says which. A short page whose `Link` cannot be read,
       and a page with no entry whose `Link` leads on, end no listing. The
       Rust crate and its vectors carry it.
-- [ ] **P9.180 `files`: the files below a directory, walked.** (agent:
+- [x] **P9.180 `files`: the files below a directory, walked.** (agent:
       `lunarlight-extractor`, L) `Files::walk` names every file below a
       directory by pages, in the order of the bytes of the paths, within
       bounds on depth and on files, after a cursor bound to the root and
@@ -276,7 +273,7 @@ pull request of its own or a stack of them.
       walk, `files_conformance` holds them to it, and
       `vectors/files/walk/` and `aws`'s listing vectors hold the cursor
       and S3's answers.
-- [ ] **P9.186 `store-forge`: values moved in from an application's own
+- [x] **P9.186 `store-forge`: values moved in from an application's own
       files.** (agent: `lunarlight-extractor`, M) `BranchKv::moving` makes
       each value in the commit that removes its old files, is finished
       when it is run again, and is read right after on GitHub. `store`
