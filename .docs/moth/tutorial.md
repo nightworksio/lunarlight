@@ -44,8 +44,8 @@ It writes eight files:
 ## The crates it takes
 
 Nothing is published before 0.1, so the manifest takes the crates from
-git: Moth's core, the host, hand-written SQL, the contract, and the
-leases its migrations run under.
+git: Moth's core, the host, hand-written SQL, the contract, the leases its
+migrations run under, and the environment its settings are read from.
 
 <!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/Cargo.toml.txt -->
 
@@ -57,6 +57,7 @@ lunarlight-moth = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-moth-contract = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-moth-sql = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-moth-tokio = { git = "https://github.com/nightworksio/lunarlight" }
+lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-sql = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-store = { git = "https://github.com/nightworksio/lunarlight", features = ["lease"] }
 serde = { version = "1", features = ["derive"] }
@@ -349,7 +350,7 @@ serves the application until the process is told to stop:
 <!-- from: crates/lunarlight-moth-tokio/tests/starter/field-notes/src/main.rs -->
 
 ```rust
-    let config = Config::from_environment(|name| std::env::var(name).ok())?;
+    let config = Config::from_secrets(&EnvSecrets::from_env()).await?;
     let host = Host::open(config).await?;
     let served = app(host.store())?;
     host.serve(served).await?;

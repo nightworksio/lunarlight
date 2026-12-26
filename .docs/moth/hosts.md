@@ -40,6 +40,23 @@ file, fires jobs on a timer and polls queues from a table.
 It stops on `SIGTERM` or ctrl-c: no new connection, and the requests
 under way get the configured grace before they are cut.
 
+### Its settings and yours
+
+`Config::read` takes the `Reader` that reads your own settings, so every one
+that is missing or wrong, the host's or yours, is told in one error as the
+process starts:
+
+<!-- from: crates/lunarlight-moth-tokio/src/config.rs -->
+
+```rust
+let mut from = Reader::new(secrets);
+let host = Config::read(&mut from).await;
+let key = from.needed("API_KEY").await;
+from.finish(|| Ok(Self { host: host?, key: key? }))
+```
+
+Spin's `Config::read` does the same.
+
 ### Without a database
 
 `Server` serves an application and opens nothing for it. Scheduled jobs
@@ -49,11 +66,16 @@ run; an application that consumes a queue does not start:
 
 ```rust
 use lunarlight_moth::App;
-use lunarlight_moth_tokio::{Server, listen_from_environment};
+use lunarlight_moth_tokio::{Server, listen_address};
+use lunarlight_secret::EnvSecrets;
+use lunarlight_settings::Reader;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let listen = listen_from_environment(|name| std::env::var(name).ok())?;
+    let secrets = EnvSecrets::from_env();
+    let mut from = Reader::new(&secrets);
+    let listen = listen_address(&mut from).await;
+    let listen = from.finish(|| listen)?;
     let app = App::new(()).get("/hello", || async { "hello" })?;
     Server::new().serve(app, listen).await?;
     Ok(())
@@ -114,9 +136,9 @@ TRUSTED_PROXIES="10.0.0.0/8, 192.0.2.1"
 FORWARDED_HEADER="X-Forwarded-For"   # or Forwarded
 ```
 
-`Config::from_environment` reads both, and neither is needed where no
-proxy stands in front. On every host, `App::trusting` names them in code,
-as [Guards](routing.md#guards) shows, and `proxies_from_environment` answers what
+`Config::from_secrets` reads both, and neither is needed where no proxy
+stands in front. On every host, `App::trusting` names them in code,
+as [Guards](routing.md#guards) shows, and `trusted_proxies` answers what
 a `Server`'s application hands it.
 
 A header from any other address is never read. The proxy must add to the
@@ -180,10 +202,11 @@ request and each tick, so `export!` builds the application each time:
 
 ```rust
 use lunarlight_moth::{App, RouteError};
-use lunarlight_moth_spin::{Config, ConfigError, Host};
+use lunarlight_moth_spin::{Config, Host};
 use lunarlight_secret::EnvSecrets;
+use lunarlight_settings::Error;
 
-async fn config() -> Result<Config, ConfigError> {
+async fn config() -> Result<Config, Error> {
     Config::from_secrets(&EnvSecrets::from_env()).await
 }
 

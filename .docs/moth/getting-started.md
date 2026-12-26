@@ -32,6 +32,7 @@ application until the process is told to stop.
 ```rust
 use lunarlight_moth::{App, Holds, Part};
 use lunarlight_moth_tokio::{Config, Host, Store};
+use lunarlight_secret::EnvSecrets;
 
 /// The application's context: the database the host opened.
 struct Context {
@@ -50,7 +51,7 @@ async fn health(Part(_store): Part<Store>) -> &'static str {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let config = Config::from_environment(|name| std::env::var(name).ok())?;
+    let config = Config::from_secrets(&EnvSecrets::from_env()).await?;
     let host = Host::open(config).await?;
     let context = Context { store: host.store() };
     let app = App::new(context).get("/health", health)?;
@@ -61,7 +62,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Run it
 
-`Config::from_environment` reads three variables:
+`Config::from_secrets` reads three settings, each from a variable of its
+name:
 
 | Variable | What it says |
 |---|---|

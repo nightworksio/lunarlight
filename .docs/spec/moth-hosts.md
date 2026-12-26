@@ -86,7 +86,7 @@ pass the edge, and carries what that Worker put in it.
 over `hyper` on `tokio`.
 
 - **Its database, by configuration.** An address names it, read from
-  `DATABASE_URL` where the process reads its environment, as `store`'s
+  `DATABASE_URL` where the process reads its settings, as `store`'s
   `Address` reads one: `postgres://` or `postgresql://` for
   `store-postgres`, `sqlite:` or `sqlite://` and a path for a file of
   `store-sqlite`'s, and `sqlite::memory:` for a database in memory. A
@@ -95,6 +95,9 @@ over `hyper` on `tokio`.
   application names the host's store and not the backend, so one build
   runs over either, chosen where it is deployed. The address is a
   secret: an error names it, and never quotes it.
+- **Its settings beside the application's.** `Config::read` asks for each
+  through the `Reader` of [`settings`](l1.md) that the application asks for
+  its own, so one error tells of every one that is missing or wrong.
 - **Where it listens.** `LISTEN`, a whole address, or else `PORT`, at
   every address of the machine; `127.0.0.1:8080` without either.
 - **What it gives.** The database behind `store`'s `Sql` port and a `Kv`
@@ -329,8 +332,8 @@ WebSocket:
   future answers the `Config` the host is opened with, as a native process
   is handed one. It says how long SQLite is waited for, the certificate
   authority of the Postgres server, and how the queues are polled.
-- **Its database.** `Config::from_secrets` reads `DATABASE_URL` from the
-  secrets it is handed: a Postgres server, `postgres://…`, or a SQLite
+- **Its database.** `Config::read` asks for `DATABASE_URL` through the
+  `Reader` that reads the application's own settings: a Postgres server, `postgres://…`, or a SQLite
   database of Spin's, `sqlite:` and its label. One that is not set is
   refused, and Spin's own SQLite is named as any other, `sqlite:default`,
   there or by the application.
