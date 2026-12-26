@@ -28,6 +28,10 @@
 //!   page may frame any other answer.
 //! - `GET /retired`, `retired`, which is deprecated since 2026, goes in
 //!   2100, and is followed by `/hello`.
+//! - `GET /kept`, `kept`, which any cache may keep a minute, of the version
+//!   `"v1"`: `304` to whoever holds it, and `412` to who asks for another.
+//! - `GET /greeting`, `welcome`, which sets a cookie, and so is kept by no
+//!   cache that several clients share, though it says otherwise.
 //! - `GET /panicking`, which panics, on a host whose process unwinds.
 //! - `GET /staff`, `desk`, and `GET /staff/{name}`, the `name` the path
 //!   names: the routes of a group, behind its guard, which hides them,
@@ -55,17 +59,17 @@
 use std::hint::black_box;
 use std::time::Duration;
 
-use http::header::CONTENT_TYPE;
+use http::header::{CACHE_CONTROL, CONTENT_TYPE, SET_COOKIE};
 use http::request::Parts;
 use http::{HeaderName, HeaderValue, Method, Request, StatusCode};
 use lunarlight_clock::Clock;
 use lunarlight_http::proxy::Forwarding;
-use lunarlight_http::{Listening, Nonce, Retirement, SecurityHeaders};
+use lunarlight_http::{CacheControl, Listening, Nonce, Retirement, SecurityHeaders};
 use lunarlight_store::{Kv, Limit, Limiter, Rate};
 
 use crate::{
-    Answer, Answered, App, Before, Body, Cors, Fails, Group, Limits, Path, Peer, Query, RateLimits,
-    Refusal, Response, RouteError, TrustedProxies, before_fn,
+    Answer, Answered, App, Before, Body, Cors, Fails, File, FileAsked, Group, Limits, Path, Peer,
+    Query, RateLimits, Refusal, Response, RouteError, TrustedProxies, before_fn,
 };
 
 /// The most bytes of a body it reads.
@@ -121,6 +125,8 @@ where
         .get("/peer", peer)?
         .get("/client", client)?
         .get("/page", page)?
+        .get("/kept", kept)?
+        .get("/greeting", greeting)?
         .get("/panicking", || async { panicking(black_box(false)) })?
         .get("/limited", counted)?
         .get("/noted", noted)?
@@ -213,6 +219,28 @@ async fn page(nonce: Nonce) -> Response {
     let html = HeaderValue::from_static("text/html; charset=utf-8");
     page.headers_mut().insert(CONTENT_TYPE, html);
     page
+}
+
+/// How long an answer that any cache may keep is kept.
+const MINUTE: &str = "public, max-age=60";
+
+/// A file any cache may keep, of one version. What it says is read as it is
+/// written, so it is always said.
+async fn kept(asked: FileAsked) -> Result<File, Refusal> {
+    let file = File::new("kept").media("text/plain; charset=utf-8");
+    let file = file.and_then(|file| file.etag("\"v1\""))?;
+    let minute = CacheControl::read(MINUTE).unwrap_or_else(CacheControl::unkept);
+    Ok(file.kept(minute).asked(asked))
+}
+
+/// An answer that sets a cookie and says any cache may keep it.
+async fn greeting() -> Response {
+    let mut greeting = Response::new(b"welcome".to_vec());
+    let headers = greeting.headers_mut();
+    let cookie = HeaderValue::from_static("greeted=yes; Path=/; Secure; HttpOnly");
+    headers.insert(SET_COOKIE, cookie);
+    headers.insert(CACHE_CONTROL, HeaderValue::from_static(MINUTE));
+    greeting
 }
 
 /// Panics unless `holds`, which is what the suite asks of it, saying a
