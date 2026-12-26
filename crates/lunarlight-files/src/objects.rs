@@ -2,16 +2,11 @@
 //! was asked.
 
 use std::fmt;
-use std::future::ready;
 use std::time::SystemTime;
 
 use lunarlight_secret::withheld::Quoted;
 
 use crate::{Below, FilesError, FilesErrorKind, Place};
-
-/// What the port's own listing says: an implementation that names its keys
-/// writes [`Objects::list`] and says nothing of the kind.
-const UNNAMED: &str = "the store names no keys";
 
 lunarlight_port::port! {
     /// Whole objects by key, in a store with no directories: a bucket of
@@ -120,10 +115,7 @@ lunarlight_port::port! {
             prefix: &str,
             after: &str,
             deep: bool,
-        ) -> impl Future<Output = Result<Keys, ObjectsError>> + Send => list_boxed {
-            let _ = (prefix, after, deep);
-            ready(Err(ObjectsError::unsupported(UNNAMED)))
-        }
+        ) -> impl Future<Output = Result<Keys, ObjectsError>> + Send => list_boxed;
 
         /// What tells this store from every other its kind of
         /// implementation reaches: the bucket and where it is, as a URL of
@@ -132,9 +124,7 @@ lunarlight_port::port! {
         /// The cursor of a walk is bound to it, so one a walk of another
         /// bucket gave is refused here. Two stores that answer the same
         /// take each other's cursors.
-        fn identity(&self) -> String => identity_erased {
-            String::new()
-        }
+        fn identity(&self) -> String => identity_erased;
     }
     /// [`Objects`] as a trait object: every `Objects` is one.
     pub trait DynObjects;
