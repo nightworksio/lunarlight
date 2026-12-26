@@ -4,8 +4,8 @@
 //! (`.cargo/mutants-wasm.toml`).
 //!
 //! What only a browser shows is not here: which keys it hands to a page,
-//! where the focus is drawn, and what a screen reader says. The page in
-//! `examples/` is for a person to try those with.
+//! where Tab goes and whether the focus is seen. `.github/scripts/page.sh`
+//! asks those of a browser, over the page in `examples/`.
 
 // A `wasm_bindgen_test` is a test that clippy does not tell from other code,
 // so the crate says it is one.

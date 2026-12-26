@@ -1,7 +1,7 @@
-//! A page for a person to try, with a keyboard and with a screen reader:
-//! each part of `lunarlight-parts` and the shortcuts, over the elements of
-//! `page.html`. `.docs/guides/try-a-page.md` says how it is built and what
-//! to look for.
+//! A page that is tried by the keyboard: each part of `lunarlight-parts` and
+//! the shortcuts, over the elements of `page.html`. CI tries it in a browser
+//! (`.github/scripts/page.sh`), and a person with a screen reader, as
+//! `.docs/guides/try-a-page.md` says.
 //!
 //! It is written over the DOM alone, as an application with no framework
 //! would be, and its listeners last as long as the page.
@@ -17,8 +17,8 @@ pub(crate) mod shown {
         open, platform, pressed, say, scroll, settle, view,
     };
     use lunarlight_parts::{
-        Activation, Asking, Axis, Dialog, Field, Key, Leave, Leaving, List, Move, Name, Notices,
-        Plan, Role, State, Step, Tabs, Urgency, Way, id,
+        Activation, Asking, Axis, Changed, Dialog, Field, Key, Leave, Leaving, List, Move, Name,
+        Notices, Plan, Role, State, Step, Tabs, Urgency, Way, id,
     };
     use lunarlight_shortcuts::{
         Error, Keys, Platform, Scope, Shortcut, Shortcuts, Way as Spared, english,
@@ -115,6 +115,12 @@ pub(crate) mod shown {
         Box::leak(Box::new(value));
     }
 
+    /// The id of the element `event` was sent to.
+    fn target(event: &Event) -> String {
+        let at: Option<Element> = event.target().map(JsCast::unchecked_into);
+        at.map(|at| at.id()).unwrap_or_default()
+    }
+
     /// What a person typed in `element`.
     fn typed(element: &Element) -> String {
         Reflect::get(element, &"value".into())
@@ -123,9 +129,11 @@ pub(crate) mod shown {
             .unwrap_or_default()
     }
 
-    /// The list of rows, and the elements that are drawn for it.
+    /// The list of rows, and what it is filtered from and by.
     struct Rows {
         list: List,
+        all: Vec<String>,
+        filter: String,
     }
 
     impl Rows {
@@ -187,46 +195,102 @@ pub(crate) mod shown {
             page.focus(&moved.id)
         }
 
+        /// Gives the list the rows that the filter leaves, and answers what
+        /// became of the active one.
+        fn show(&mut self, page: &Page) -> Result<Changed, JsValue> {
+            let scroller = page.element("scroller")?;
+            let keys = self.all.iter().filter(|key| key.contains(&self.filter));
+            let changed = self
+                .list
+                .change(keys.cloned().collect(), view(&scroller, 0).top)
+                .map_err(|error| JsValue::from(error.to_string()))?;
+            self.draw(page)?;
+            scroll(&scroller, changed.top);
+            Ok(changed)
+        }
+
         /// Takes out the active row, whose neighbour gets the focus.
         fn remove(&mut self, page: &Page) -> Done {
             let Some(gone) = self.list.active().map(str::to_owned) else {
                 return page.say("No message is chosen");
             };
-            let scroller = page.element("scroller")?;
-            let mut left = self.list.keys().to_vec();
-            left.retain(|key| *key != gone);
-            let top = view(&scroller, 0).top;
-            let changed = self
-                .list
-                .change(left, top)
-                .map_err(|error| JsValue::from(error.to_string()))?;
-            scroll(&scroller, changed.top);
+            self.all.retain(|key| *key != gone);
+            let changed = self.show(page)?;
             self.go(page, changed.moved)?;
             if changed.emptied {
-                self.draw(page)?;
                 page.focus("title")?;
             }
             page.say(&format!("Message {gone} deleted"))
+        }
+
+        /// Holds the rows to those with `filter` in them. The focus is in
+        /// the field that is typed in, and stays there.
+        fn hold(&mut self, page: &Page, filter: String) -> Done {
+            self.filter = filter;
+            self.show(page)?;
+            page.say(&format!("{} messages", self.list.keys().len()))
+        }
+
+        /// Measures the rows that are drawn, which a larger text changes.
+        /// What is seen moves by as much as the rows above it were found to
+        /// differ, so the list is scrolled by that.
+        fn measure(&mut self, page: &Page) -> Done {
+            let scroller = page.element("scroller")?;
+            let seen = view(&scroller, 0);
+            let first = self.list.keys().get(self.list.draw(&seen).first).cloned();
+            let top = |list: &List| first.as_deref().and_then(|key| list.top(key));
+            let before = top(&self.list);
+            for row in Self::drawn(page)? {
+                if let Some(key) = row.id().strip_prefix("rows-") {
+                    self.list.measure(key, height(&row));
+                }
+            }
+            let after = top(&self.list);
+            self.draw(page)?;
+            if let (Some(before), Some(after)) = (before, after)
+                && before != after
+            {
+                scroll(&scroller, (seen.top + after).saturating_sub(before));
+            }
+            Ok(())
         }
     }
 
     /// A list of five thousand rows, walked by keys, and a dialog that asks
     /// before one is deleted.
     fn rows(page: &Rc<Page>) -> Result<Rc<RefCell<Rows>>, JsValue> {
-        let keys = (1..=ROWS).map(|at| at.to_string()).collect();
-        let list = List::new("rows", Role::Listbox, keys, 32)
+        let all: Vec<String> = (1..=ROWS).map(|at| at.to_string()).collect();
+        let list = List::new("rows", Role::Listbox, all.clone(), 32)
             .map_err(|error| JsValue::from(error.to_string()))?;
-        let rows = Rc::new(RefCell::new(Rows { list }));
+        let rows = Rc::new(RefCell::new(Rows {
+            list,
+            all,
+            filter: String::new(),
+        }));
         rows.borrow().draw(page)?;
 
         let scrolled = Rc::clone(&rows);
         page.on("scroller", "scroll", move |page, _| {
-            // The heights of what is drawn, which a larger text changes.
-            let mut rows = scrolled.borrow_mut();
-            for row in Rows::drawn(page)? {
-                if let Some(key) = row.id().strip_prefix("rows-") {
-                    rows.list.measure(key, height(&row));
-                }
+            scrolled.borrow_mut().measure(page)
+        })?;
+
+        let filtered = Rc::clone(&rows);
+        page.on("filter", "input", move |page, _| {
+            let filter = typed(&page.element("filter")?);
+            filtered.borrow_mut().hold(page, filter)
+        })?;
+
+        // A row the focus came to by Tab is the active one. Where the list
+        // is at work it is the list that moved the focus.
+        let focused = Rc::clone(&rows);
+        page.on("rows", "focusin", move |page, event| {
+            let Ok(mut rows) = focused.try_borrow_mut() else {
+                return Ok(());
+            };
+            let id = target(event);
+            let key = id.strip_prefix("rows-").unwrap_or_default();
+            if rows.list.active() == Some(key) || rows.list.go(key).is_none() {
+                return Ok(());
             }
             rows.draw(page)
         })?;
@@ -253,8 +317,7 @@ pub(crate) mod shown {
 
         let clicked = Rc::clone(&rows);
         page.on("rows", "click", move |page, event| {
-            let at: Option<Element> = event.target().map(JsCast::unchecked_into);
-            let id = at.map(|at| at.id()).unwrap_or_default();
+            let id = target(event);
             let mut rows = clicked.borrow_mut();
             let key = id.strip_prefix("rows-").unwrap_or_default().to_owned();
             let moved = rows.list.go(&key);
@@ -326,8 +389,7 @@ pub(crate) mod shown {
             Ok(())
         })?;
         page.on("tabs", "click", move |page, event| {
-            let at: Option<Element> = event.target().map(JsCast::unchecked_into);
-            let id = at.map(|at| at.id()).unwrap_or_default();
+            let id = target(event);
             let mut tabs = tabs.borrow_mut();
             if tabs
                 .go(id.strip_prefix("tabs-").unwrap_or_default())

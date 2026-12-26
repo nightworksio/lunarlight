@@ -255,11 +255,18 @@ out. What a browser lets a page do differs:
   none. `open` and `closed` do the same for a `<dialog>`.
 - `ask_before_closing` has the browser ask while its listener is held, and
   `stay` puts the page's address back after the browser went from it.
+- A row not measured is as high as was guessed, so measuring those above the
+  view moves what is seen. The caller scrolls by as much as `top` of the
+  first row in view changed, as the example page does.
+- A row that has the focus is the active one: the caller hands `go` the row
+  a `focusin` came to, or the first arrow after Tab would stay on it.
 - Its tests run in Node, over events that are a browser's and elements that
-  are not. Whether the focus is seen, what Tab reaches and what a screen
-  reader says, only a person in a browser can tell: the page in
-  `crates/lunarlight-dom/examples/` is for that, and
-  [its guide](../guides/try-a-page.md) says what to look for.
+  are not. What is the browser's to do is asked of a browser: `page.sh` opens
+  the page of `crates/lunarlight-dom/examples/` in the Chrome of CI's runner
+  and tries it by the keyboard alone, and reads the tree a screen reader is
+  handed.
+- What a screen reader makes of that tree, and whether the page is pleasant
+  to use, a person tells: [the guide](../guides/try-a-page.md) says how.
 
 The bounds and names are in `tables.json`, which the twins' tests read.
 Vectors under `vectors/parts/`.

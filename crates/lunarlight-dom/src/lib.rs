@@ -44,8 +44,9 @@
 //!   `Timer` waits for a person to pause.
 //! - `ask_before_closing` and `stay` hold a page whose text is not saved.
 //!
-//! What only a browser and a screen reader show, no test here does. The page
-//! in `examples/` is for a person to try it with.
+//! What only a browser does, such as moving the focus by Tab, is asked of
+//! one: `.github/scripts/page.sh` opens the page in `examples/` in Chrome. A
+//! person tries the same page with a screen reader.
 //!
 //! It exists on `wasm32-unknown-unknown`, beside the page: anywhere else
 //! this crate is empty.
