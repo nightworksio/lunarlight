@@ -25,6 +25,9 @@ fn at(second: u64) -> SystemTime {
 const SECOND: u64 = 784_111_777;
 const DATE: &str = "Sun, 06 Nov 1994 08:49:37 GMT";
 
+/// The last second an HTTP date is written of.
+const LAST: u64 = 253_402_207_200;
+
 /// Each header of `response`, by its name, in the order of the names.
 fn headers(response: &Response) -> Vec<(&str, &str)> {
     let mut said: Vec<_> = response
@@ -245,7 +248,7 @@ fn a_tag_that_is_none_and_a_time_no_date_writes_are_refused() {
             .to_owned()
     };
     assert_eq!(second(0), "Thu, 01 Jan 1970 00:00:00 GMT");
-    assert_eq!(second(date::LAST), "Fri, 31 Dec 9999 23:59:59 GMT");
+    assert_eq!(second(LAST), "Thu, 30 Dec 9999 22:00:00 GMT");
     // A part of a second is left out.
     let within = at(SECOND).checked_add(Duration::from_millis(999)).unwrap();
     let file = File::new("a").modified(within).unwrap();
@@ -253,7 +256,7 @@ fn a_tag_that_is_none_and_a_time_no_date_writes_are_refused() {
     let before = SystemTime::UNIX_EPOCH
         .checked_sub(Duration::from_nanos(1))
         .unwrap();
-    let after = at(date::LAST.saturating_add(1));
+    let after = at(LAST.saturating_add(1));
     for none in [before, after] {
         let refused = File::new("a").modified(none).err();
         assert_eq!(refused, Some(FileError::Modified), "{none:?}");

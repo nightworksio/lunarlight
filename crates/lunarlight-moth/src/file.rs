@@ -3,11 +3,10 @@
 //! for.
 
 mod asked;
-mod date;
 mod tag;
 
 use std::fmt;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use http::header::{
     ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, ETAG,
@@ -17,7 +16,7 @@ use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use lunarlight_http::multipart::safe_name;
 use lunarlight_http::percent::encode;
 use lunarlight_http::range;
-use lunarlight_http::{Kept, MediaType, media};
+use lunarlight_http::{Kept, MediaType, media, write_http_date};
 
 pub use self::asked::FileAsked;
 use self::asked::Verdict;
@@ -181,13 +180,12 @@ impl File {
     ///
     /// # Errors
     ///
-    /// [`FileError::Modified`] where `at` is before 1970 or after the
-    /// year 9999, which an HTTP date does not write.
+    /// [`FileError::Modified`] where `at` is before 1970 or past the end of
+    /// the year 9999, which an HTTP date does not write.
     pub fn modified(mut self, at: SystemTime) -> Result<Self, FileError> {
         let since = at.duration_since(SystemTime::UNIX_EPOCH).ok();
-        let second = since.map(|since| since.as_secs());
-        let second = second.filter(|second| *second <= date::LAST);
-        self.modified = Some(second.ok_or(FileError::Modified)?);
+        let written = since.filter(|_| write_http_date(at).is_some());
+        self.modified = Some(written.ok_or(FileError::Modified)?.as_secs());
         Ok(self)
     }
 
@@ -285,11 +283,17 @@ impl File {
         if let Some(tag) = &self.tag {
             said(headers, ETAG, &tag.written());
         }
-        let modified = self.modified.filter(|_| dated).and_then(date::written);
+        let modified = self.modified.filter(|_| dated).and_then(dated_at);
         if let Some(modified) = modified {
             said(headers, LAST_MODIFIED, &modified);
         }
     }
+}
+
+/// The HTTP date of `second`, counted from the start of 1970.
+fn dated_at(second: u64) -> Option<String> {
+    let at = SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(second))?;
+    write_http_date(at)
 }
 
 /// `headers` with `name` saying `value`, which is printable ASCII: a media
