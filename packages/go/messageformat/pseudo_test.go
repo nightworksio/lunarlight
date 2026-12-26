@@ -19,8 +19,12 @@ import (
 const (
 	shareSaid     = "the text is lengthened by 200 in 100 at most"
 	longSaid      = "a bracket is 16 bytes at most"
-	characterSaid = "a bracket holds no control character and none of {}#'\\|.<>"
+	characterSaid = "a bracket holds no control character and none of {}#'\\|.<>:"
 )
+
+// laravel is what the runner of the vectors calls a plain message of
+// Laravel by, which [messageformat.Pseudo.Laravel] writes.
+const laravel messageformat.Syntax = "laravel"
 
 // pseudoOptions is the Pseudo the options of a group make, or its refusal.
 func pseudoOptions(options map[string]any) (*messageformat.Pseudo, error) {
@@ -58,6 +62,9 @@ func pseudo(asked any, syntax messageformat.Syntax) (any, error) {
 		answered, err := underTexts(group["messages"], func(text string) (any, error) {
 			if refused != nil {
 				return pseudoAnswer("", refused)
+			}
+			if syntax == laravel {
+				return pseudoAnswer(made.Laravel(text))
 			}
 			return pseudoAnswer(made.Write(text, syntax))
 		})
@@ -160,6 +167,26 @@ func TestAMessageIsWrittenInTheSyntaxItIsReadIn(t *testing.T) {
 	wrote(t, own(t, false, 0, longest, longest), "a", messageformat.MF2, longest+"a"+longest)
 }
 
+func TestAPlainMessageOfLaravelIsWrittenByItsSegments(t *testing.T) {
+	expanded, bracketed := preset(t, "expanded"), preset(t, "bracketed")
+	for _, one := range []struct {
+		with         *messageformat.Pseudo
+		text, wanted string
+	}{
+		{expanded, "{0} None|[1,*] Some :n", "{0} [Ñöñé~~]|[1,*] [Šöɱé~~ :n]"},
+		{expanded, "Hi :Name", "[Ĥí~ :Name]"},
+		// What no syntax of a message reads is a text of Laravel.
+		{expanded, "{a", "[{á~]"},
+		{bracketed, "5", "5"},
+		{bracketed, "5 a", "[5 a]"},
+	} {
+		written, err := one.with.Laravel(one.text)
+		if err != nil || written != one.wanted {
+			t.Errorf("%q was written as %q, and not as %q: %v", one.text, written, one.wanted, err)
+		}
+	}
+}
+
 func TestOptionsPastTheirBoundsAreRefusedByTheirKind(t *testing.T) {
 	const share, long, character = "share_out_of_bounds", "bracket_too_long", "bracket_character"
 	for _, one := range []struct {
@@ -226,5 +253,11 @@ func TestWhatWouldBeWrittenTooLongIsRefused(t *testing.T) {
 		t.Fatalf("the longest message was written in %d bytes: %v", len(written), err)
 	}
 	_, err = accented.Write(strings.Repeat("a", half+1), messageformat.MF1)
+	refusedAs(t, err, "pseudo_too_long", "the pseudo-localised message is longer than 65536 bytes")
+	written, err = accented.Laravel(strings.Repeat("a", half))
+	if err != nil || len(written) != int(most) {
+		t.Fatalf("the longest message of Laravel was written in %d bytes: %v", len(written), err)
+	}
+	_, err = accented.Laravel(strings.Repeat("a", half+1))
 	refusedAs(t, err, "pseudo_too_long", "the pseudo-localised message is longer than 65536 bytes")
 }
