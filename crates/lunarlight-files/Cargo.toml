@@ -10,23 +10,42 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
+# The links to a directory of the host that a signed route serves, and the
+# grants they carry. Off by default, so that taking the port alone brings in
+# no hash and no HTTP.
+grants = [
+  "dep:lunarlight-clock",
+  "dep:lunarlight-crypto",
+  "dep:lunarlight-http",
+  "dep:serde_json",
+]
 # The errors convert into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# The path and the pin a cursor holds, in hexadecimal.
+# When a grant expires, behind `grants`.
+lunarlight-clock = { workspace = true, optional = true }
+# The JWS a grant is and its HMAC, behind `grants`.
+lunarlight-crypto = { workspace = true, optional = true }
+# The path and the pin a cursor holds, in hexadecimal, and a path in a
+# link's URL.
 lunarlight-encoding.workspace = true
 # Whether a path stays below its root, answered once for every component.
 lunarlight-glob.workspace = true
+# The URL a route is served below, and an upload's media type, behind
+# `grants`.
+lunarlight-http = { workspace = true, optional = true }
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What the platform said of a failure, with any credential it quoted taken out.
 lunarlight-secret.workspace = true
+# A grant's claims, behind `grants`.
+serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once.
-lunarlight-testkit = { workspace = true, features = ["files", "vectors"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "files", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 

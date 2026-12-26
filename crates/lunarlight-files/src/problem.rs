@@ -2,7 +2,9 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, FilesError, FilesErrorKind, ObjectsError};
+use crate::{Error, FilesError, FilesErrorKind, LinkError, LinkErrorKind, ObjectsError};
+#[cfg(feature = "grants")]
+use crate::{GrantError, UploadError};
 
 impl Explain for FilesError {
     fn explain(&self, code: Code) -> Problem {
@@ -83,6 +85,65 @@ impl Explain for ObjectsError {
     }
 }
 
+impl Explain for LinkError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, todo) = match self.reason() {
+            LinkErrorKind::Lifetime => (
+                "A link is asked to hold for a time no link does.",
+                "Ask for one that holds for at least a second and at most seven days.",
+            ),
+            LinkErrorKind::Path => (
+                "The file is named in a way a link cannot carry.",
+                "Name the file by a shorter path, without `${` in it.",
+            ),
+            LinkErrorKind::MediaType => (
+                "The media type an upload is held to is not one.",
+                "Name one as a Content-Type writes it, such as image/png.",
+            ),
+            LinkErrorKind::Refused => (
+                "The link to the file cannot be signed.",
+                "Read why below: the store's address, or the hosts its key is bound to.",
+            ),
+        };
+        Problem::new(code, what, "No link was made.", todo).with_detail(&self.to_string())
+    }
+}
+
+/// A key is the program's to put right. Every other is what a client sent,
+/// and is told to it as one thing: which it was is in the detail, for the
+/// program's own log.
+#[cfg(feature = "grants")]
+impl Explain for GrantError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, means, todo) = match self {
+            Self::Key => (
+                "The key that signs the links to files is too short.",
+                "No link is made or taken.",
+                "Set a key of at least 32 random bytes.",
+            ),
+            _ => (
+                "The link does not open this file.",
+                "Nothing was read or written.",
+                "Ask for a new link, and use it as it is before it expires.",
+            ),
+        };
+        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+    }
+}
+
+#[cfg(feature = "grants")]
+impl Explain for UploadError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "The upload is not what its link was made for.",
+            "Nothing was written.",
+            "Send the file the link was asked for, as the media type it was asked for.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         Problem::new(
@@ -142,6 +203,44 @@ mod tests {
         let unsupported = ObjectsError::unsupported("no conditional put").explain(FILES);
         assert_eq!(unsupported.what(), "The store cannot do this in one step.");
         assert_eq!(unsupported.means(), "Nothing was changed.");
+    }
+
+    #[test]
+    fn a_link_not_made_says_what_to_ask_for() {
+        for (reason, what, todo) in [
+            (LinkErrorKind::Lifetime, "a time no link does", "seven days"),
+            (LinkErrorKind::Path, "cannot carry", "shorter path"),
+            (LinkErrorKind::MediaType, "is not one", "image/png"),
+            (LinkErrorKind::Refused, "cannot be signed", "why below"),
+        ] {
+            let error = LinkError::new(reason, "said");
+            let problem = error.explain(FILES);
+            assert_eq!(problem.code(), FILES);
+            assert!(problem.what().contains(what), "{}", problem.what());
+            assert_eq!(problem.means(), "No link was made.");
+            assert!(problem.todo().contains(todo), "{}", problem.todo());
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+    }
+
+    #[cfg(feature = "grants")]
+    #[test]
+    fn a_grant_not_taken_is_one_thing_to_a_client_and_a_key_the_program_s() {
+        let key = GrantError::Key.explain(FILES);
+        assert_eq!(key.means(), "No link is made or taken.");
+        for refused in [GrantError::Forged, GrantError::Expired, GrantError::Path] {
+            let problem = refused.explain(FILES);
+            assert_eq!(problem.code(), FILES);
+            assert_eq!(problem.what(), "The link does not open this file.");
+            assert_eq!(problem.detail(), Some(refused.to_string().as_str()));
+        }
+        let upload = UploadError::Checksum.explain(FILES);
+        assert_eq!(upload.code(), FILES);
+        assert_eq!(upload.means(), "Nothing was written.");
+        assert_eq!(
+            upload.detail(),
+            Some(UploadError::Checksum.to_string().as_str())
+        );
     }
 
     #[test]

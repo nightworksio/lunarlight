@@ -147,6 +147,15 @@ the caller asks for printable ASCII or takes any.
 Unpacking stops at the first entry it refuses, and what it made stays.
 Unpack into a directory of its own, then move it into place.
 
+A client is handed the right to one file for a time, so that the program
+passes none of its bytes on. `SignedReads` signs a link that reads,
+`SignedUploads` an upload held to a size, a media type and a checksum, and
+`UnboundedUploads` one held to no size.
+
+A bucket of S3's signs all three, R2's the first and the last, and a
+directory of the host the first two, through a route that checks each
+grant. A link is a secret until it expires.
+
 See the
 [crate README](../../crates/lunarlight-files/README.md) and
 [the spec](../spec/l3-storage.md).

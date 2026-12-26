@@ -37,9 +37,41 @@
 //!   of the cursor before its last `.`, a NUL, the root, a NUL, and the
 //!   directory, which is empty for the root.
 //!
+//! - `grant/make/…`: `input` is `{ "key_hex", "route", "now", "seconds",
+//!   "path", "upload" }`: a grant to read the file at `path`, or to write
+//!   it where there is an `upload`, `{ "media_type", "most",
+//!   "sha256_hex" }`, whose checksum may be left out; signed with the key
+//!   at the instant `now` for so many `seconds`. `expect` is `{ "ok":
+//!   { "claims", "grant", "expires" } }`: the text of its claims, the grant
+//!   itself, and the second it expires at.
+//!
+//!   A grant is a JWS in its compact form under HS256, whose header is
+//!   `{"alg":"HS256","typ":"files-grant+jwt"}` to the byte and whose claims
+//!   are compact JSON: `aud`, the route; `exp`; `htm`, `GET` or `PUT`;
+//!   `path`; and for an upload `media`, the media type as RFC 9110 writes
+//!   it, `most`, and `sha256` in base64url where there is one.
+//!
+//! - `grant/check/…`: `input` is `{ "key_hex", "route", "now", "grant",
+//!   "method", "path" }`: what the grant lets the client do that asked for
+//!   `path` with `method`. `expect` is `{ "ok": null }` where that is to
+//!   read, and `{ "ok": <upload> }`, an upload as above, where it is to
+//!   write.
+//!
+//! - `grant/takes/…`: `input` is `{ "upload", "sent_as", "contents_hex" }`:
+//!   whether an upload takes the bytes, sent under that `Content-Type`, or
+//!   under none where it is left out. `expect` is `{ "ok": null }`.
+//!
 //! An error is its kind. Of a path: `absolute`, `backslash` or `parent`
 //! where it leaves its directory, `empty`, `nul` or `unportable`. Of a
-//! walk: `bad_cursor`, `too_deep` or `too_large`.
+//! walk: `bad_cursor`, `too_deep` or `too_large`. Of a grant made:
+//! `bad_key`, `bad_lifetime`, `bad_media_type` or `bad_path`. Of one
+//! checked, the first of `malformed`, `forged`, `other_route`, `expired`,
+//! `other_method` and `other_path`. Of what an upload takes, the first of
+//! `too_large`, `other_media_type` and `checksum`.
+
+#[cfg(test)]
+#[path = "vectors/grants.rs"]
+mod grants;
 
 #[cfg(test)]
 mod runner {
@@ -50,12 +82,14 @@ mod runner {
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
-    /// What a vector reads: a path, or a page of a walk.
+    /// What a vector reads: a path, a page of a walk, or a grant.
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum Input {
         Below(Read),
         Walk(Walked),
+        /// What is asked of a grant, read in `vectors/grants.rs`.
+        Grant(Json),
     }
 
     /// A path to read.
@@ -158,6 +192,10 @@ mod runner {
         let input = match input {
             Input::Walk(input) if case.starts_with("walk/") => return walked(case, input),
             Input::Below(input) if case.starts_with("below/") => input,
+            #[cfg(feature = "grants")]
+            Input::Grant(input) if case.starts_with("grant/") => {
+                return super::grants::answer(case, input);
+            }
             _ => panic!("{case} is no kind of case this runner knows"),
         };
         let names = match input.names.as_deref() {
@@ -192,6 +230,10 @@ mod runner {
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/files"),
             "files",
             |vector: Vector<Input>| {
+                // A build without the grants answers for all but them.
+                if cfg!(not(feature = "grants")) && vector.case.starts_with("grant/") {
+                    return (vector.expect.clone(), vector.expect);
+                }
                 let answer = answer(&vector.case, &vector.input);
                 (vector.expect, answer)
             },

@@ -60,6 +60,12 @@ What is here:
   `ObjectFiles`, the `Files` kept in one, each directory a
   marker, so that a file and a directory are kept apart in a bucket as
   they are on a disk.
+- `SignedReads`, `SignedUploads` and `UnboundedUploads`, the ports
+  that sign a link by which a client reads or writes one file without
+  the program passing its bytes on, each a promise its implementation's
+  store keeps. A link holds for a `Lifetime`, an upload to an
+  `Upload`, and what is signed is a `SignedLink` or a
+  `SignedForm`, neither of which shows itself.
 
 A core crate reaches no file system, so the implementations are crates
 of their own: `lunarlight-files-std`, over the standard library and, on
@@ -99,12 +105,37 @@ cursor, and hands out a name for it.
 A listing whose pin is gone is refused as
 `FilesErrorKind::Expired`, and is started again.
 
+## Links
+
+A client that sends a large file through the program holds the program
+up twice, so it is handed the right to one file for a time instead. What
+a store holds that client to differs, and each port says one promise:
+
+- `SignedReads`: one file read. A bucket of S3's or R2's, and a
+  directory a route serves.
+- `SignedUploads`: one file written, held to a size, a media type and
+  a checksum. S3's POST form, and a directory a route serves. R2 has no
+  such form, so its links implement no such port.
+- `UnboundedUploads`: one file written, held to its media type and to
+  no size. S3 and R2, by a presigned `PUT`.
+
+No link of any of them says what the bytes are: the media type is what
+the client sent them as. And none can be taken back, so each is short.
+
+With the `grants` feature, which is off by default, `Grants` makes and
+checks what a directory of the host is served by: a grant is a JWT (RFC
+7519, held to RFC 8725) for one method on one path of one route until it
+expires, and `GrantedLinks` the links that carry one. The route asks
+`Grants::check` before it opens the file, and `Upload::takes` before it
+keeps one.
+
 ## Credentials
 
 A path names a file and holds no secret, so `Below` prints as it is
 written. What a file holds may be one, and is handed back as bytes that
 this crate never prints. A `FilesError` quotes the platform's words
-through `lunarlight_secret::withheld::Quoted`.
+through `lunarlight_secret::withheld::Quoted`. A link is a credential
+until it expires, and is a secret.
 
 With the `problem` feature, which is off by default, the errors explain
 themselves as a `lunarlight_problem::Problem`.
