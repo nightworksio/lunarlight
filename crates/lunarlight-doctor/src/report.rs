@@ -8,7 +8,7 @@ use serde_json::value::RawValue;
 use crate::check::Check;
 use crate::finding::Finding;
 #[cfg(feature = "ci")]
-use crate::render::{CodeQuality, Github, Markdown, Sarif};
+use crate::render::{Annotated, CodeQuality, Github, Markdown, Sarif};
 use crate::render::{Json, Text};
 use crate::status::Status;
 
@@ -98,8 +98,9 @@ impl ExitCodes {
 /// checks ([`set_extension`](Self::set_extension)). The JSON report carries
 /// it as `extension`, and the SARIF log as its run's `properties.extension`.
 /// The text, the annotations and the step's summary are for a person, who
-/// reads the checks; and GitLab's Code Quality report is a list of issues
-/// with no place for anything beside them. So none of those four writes it.
+/// reads the checks; and GitLab's Code Quality report and the annotations
+/// of a check run are lists of what the checks found, with no place for
+/// anything beside them. So none of those five writes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Report {
     name: String,
@@ -324,6 +325,15 @@ impl Report {
     #[cfg(feature = "ci")]
     pub const fn code_quality(&self) -> CodeQuality<'_> {
         CodeQuality::of(self)
+    }
+
+    /// The report as the annotations of a check run on a forge, one for
+    /// each check that did not simply hold and points at a file, and the
+    /// checks that are none.
+    #[must_use]
+    #[cfg(feature = "ci")]
+    pub const fn annotated(&self) -> Annotated<'_> {
+        Annotated::of(self)
     }
 }
 
