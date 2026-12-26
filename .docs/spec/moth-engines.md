@@ -36,8 +36,8 @@ among them. `queue` and `sql` are tested over SQLite in memory,
 
 A feature crate re-exports nothing of its engine, which `lunarlight-arch`
 holds: an application names `lunarlight-queue` for a `Consumer` and
-`lunarlight-moth-queue` for `app.queue(consumer)`. An engine re-exports what its own caller writes
-beside it, as `queue` does `Failure`.
+`lunarlight-moth-queue` for `app.queue(consumer)`. An engine re-exports
+what its own caller writes beside it, as `queue` does `Failure`.
 
 An engine keeps its `problem` feature off, as every component does. The
 feature crate that joins it has the feature on, and turns on the
@@ -45,8 +45,8 @@ engine's.
 
 ## What an engine keeps
 
-What an engine writes is named apart from the crate that joins it, and is
-the same whoever runs it:
+What an engine writes to a store or a client is under a name that is part
+of its stored form, the same whoever runs it:
 
 - `queue`'s table is `lunarlight_queue`;
 - `sql`'s record of migrations is `moth_migrations`, its own layout under
