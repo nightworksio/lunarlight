@@ -60,6 +60,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+A command that serves this machine opens its page with
+[`lunarlight-open`](../components/web.md#open), once it listens.
+
 Take the crate with `default-features = false` to leave SQLite, Postgres
 and the outgoing clients out of the build.
 

@@ -12,6 +12,7 @@ nothing fetched that the caller did not send.
 | [`hls`](#hls) | HLS playlists read, with every address resolved | yes | | yes |
 | [`activitypub`](#activitypub) | an inbox's checks, and deliveries and fetches as requests | yes | | yes |
 | [`browser`](#browser) | a browser driven over its WebSocket, and screenshots of marked elements | yes | | yes |
+| [`open`](#open) | a page of this machine, opened in the person's browser | yes | | |
 
 ## `feed`
 
@@ -193,3 +194,28 @@ lunarlight-shots --out shots --browser firefox https://app.example/pricing
 It connects to the browser on this machine and to nothing else, and
 downloads no browser. See its
 [crate README](../../crates/lunarlight-shots/README.md).
+
+## `open`
+
+A command that serves a page on this machine opens it for whoever ran it:
+
+<!-- from: crates/lunarlight-open/src/lib.rs -->
+
+```rust
+use lunarlight_open::{Page, open};
+
+let page = Page::new("http://127.0.0.1:8080/?code=1&state=2")?;
+if let Err(none) = open(&page) {
+    println!("{none}. Open this page yourself: {}", page.address());
+}
+```
+
+A `Page` is at `localhost` or a loopback address, and any other is
+refused. It is handed to the platform's opener as one argument, which no
+shell reads. `open` waits five seconds at most, and answers a `NoBrowser`
+over SSH, with no display, with no opener or where the opener failed.
+
+It holds the thread it is called on. A server on one thread calls it from
+another, as `tokio`'s `spawn_blocking` does. See the
+[crate README](../../crates/lunarlight-open/README.md) and
+[the spec](../spec/l3.md).

@@ -1,0 +1,18 @@
+[package]
+name = "lunarlight-open"
+description = "A page of this machine's own opened in the person's browser: a loopback URL alone, handed to the platform's opener as an argument and never to a shell"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# A URL read as a browser reads one, so that the page checked here is the
+# page it opens.
+lunarlight-url.workspace = true
+
+[lints]
+workspace = true

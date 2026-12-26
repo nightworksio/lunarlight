@@ -114,6 +114,7 @@ lunarlight-named = { path = "crates/lunarlight-named" }
 lunarlight-native = { path = "crates/lunarlight-native" }
 lunarlight-oauth = { path = "crates/lunarlight-oauth" }
 lunarlight-oci = { path = "crates/lunarlight-oci" }
+lunarlight-open = { path = "crates/lunarlight-open" }
 lunarlight-pace = { path = "crates/lunarlight-pace" }
 lunarlight-port = { path = "crates/lunarlight-port" }
 lunarlight-problem = { path = "crates/lunarlight-problem" }

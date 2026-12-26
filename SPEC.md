@@ -255,7 +255,7 @@ L2 engines   .0 slack · redact · webhook · statement · messageformat · fact
                 mcp · browser · prose
              .1 gateway · activitypub · aws-lambda · llm-workers · llm-spin
              .2 chat
-L3 edges     .0 egress · pace · store · files
+L3 edges     .0 egress · pace · store · files · open
              .1 cache · native · egress-fetch · egress-spin · egress-workers
                 egress-fastly · store-postgres-dialect · store-sqlite-dialect
                 store-dynamodb · store-forge · store-fastly-kv · files-std
@@ -321,6 +321,8 @@ What stands above another in its own layer, and why:
   policy and resolver behind its `policy` feature. `egress-reqwest`,
   `egress-tokio`, `store-postgres` and `trace-grpc`, the native client
   `trace` sends gRPC through, use `native`.
+- **L3, alone.** `open` hands a page of this machine to the platform's
+  opener. It starts a process, so no core crate names it.
 - **L3, over a database's crate.** `store-postgres-dialect` and
   `store-sqlite-dialect` hold what the backends over one database share.
   `store-postgres` and `store-spin` use the first; `store-sqlite`,
@@ -431,7 +433,7 @@ Each layer's components are described in a file of their own:
   `translate`, `mcp`, `browser`, `prose`, `activitypub` and `chat`.
 - [L3 edges](.docs/spec/l3.md), [those that keep
   data](.docs/spec/l3-storage.md), [those that carry an application's
-  work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `pace`, `store`, `cache`,
+  work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `open`, `pace`, `store`, `cache`,
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `files`,
   `files-std`, `files-s3`, `files-r2`, `files-forge`, `queue`,
   `sql`, `workflow`, `mailer`, `signin`,
@@ -820,6 +822,7 @@ binding, package, vector and tool lives.
 - `lunarlight-files-std`'s tests and clippy run on Windows too, in `ci`'s
   `windows` job, where a change reaches the crate or one it builds from: its
   walk of a directory off Unix is held there to what Windows itself answers.
+  `lunarlight-open`'s run there beside them.
 - The gate is the kit's reusable workflows, which any project calls pinned by
   commit; `kit.yml` holds each to `examples/ci` and to twins that each break one
   tier at the step that checks it. The release train, `kit-train.yml`, is one of

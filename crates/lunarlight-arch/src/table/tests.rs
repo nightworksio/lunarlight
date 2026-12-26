@@ -95,6 +95,7 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_check_and_
             "lunarlight-egress-spin",
             "lunarlight-egress-workers",
             "lunarlight-egress-fastly",
+            "lunarlight-open",
             "lunarlight-store-d1",
             "lunarlight-store-deno-kv",
             "lunarlight-store-durable-object",
@@ -197,6 +198,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
         [
             "lunarlight-trace-grpc",
             "lunarlight-native",
+            "lunarlight-open",
             "lunarlight-moth-tokio",
             "lunarlight-moth-workers",
             "lunarlight-moth-spin",
@@ -214,7 +216,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-check",
             "lunarlight-shots",
         ],
-        "every other crate that is not core adapts a component, is the native client `trace` sends gRPC through, is what the native adapters share, is one of Moth's hosts, or is Moth's derives"
+        "every other crate that is not core adapts a component, is the native client `trace` sends gRPC through, is what the native adapters share, opens a page in the person's browser, is one of Moth's hosts, or is Moth's derives"
     );
     let by_hand: Vec<&str> = COMPONENTS
         .iter()

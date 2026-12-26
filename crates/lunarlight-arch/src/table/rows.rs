@@ -442,6 +442,14 @@ pub(super) const ROWS: &[Component] = &[
     // and behind its `policy` feature it reads `egress`'s policy and its
     // resolver is `egress`'s `Resolver`, a rank below it.
     at(1, Row::new("lunarlight-native", Layer::Edges, Role::Host)),
+    // A page of this machine's own opened in the person's browser by the
+    // platform's opener. It starts a process, so it is a host's and no core
+    // crate's, and adapts no component: it reads the page's address by
+    // `url`, in a layer below.
+    Component {
+        bans: Bans::Own,
+        ..Row::new("lunarlight-open", Layer::Edges, Role::Host)
+    },
     core("lunarlight-pace", Layer::Edges),
     core("lunarlight-store", Layer::Edges),
     // A value kept for a time over any store: it keeps its entries through

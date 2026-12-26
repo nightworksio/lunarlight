@@ -3289,6 +3289,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-open"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-url",
+]
+
+[[package]]
 name = "lunarlight-pace"
 version = "0.0.0"
 dependencies = [

@@ -147,6 +147,8 @@ the areas.
   migrations.
 - [`native`](components/egress.md#native),
   [`trace-grpc`](components/observing.md#trace): what native hosts share.
+- [`open`](components/web.md#open): a page of this machine, opened in the
+  person's browser.
 
 **Proof**, layer 4:
 

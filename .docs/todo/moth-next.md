@@ -173,6 +173,10 @@ write. What is missing is refused as the application starts.
       `moth-tokio` and of `moth-spin` read through it, so that a host tells
       its own settings and the application's in one error.
 
+- [x] **P10.72 A page opened in the person's browser.** (S) `open`, a host
+      crate of its own, hands a loopback page to the platform's opener as an
+      argument and never through a shell, waits a bounded time, and says why
+      where there is no browser, as over SSH.
 - [x] **P10.73 A mailer from the environment.** (S) `mailer`'s `Ways` names
       what a program can send through, SMTP, a provider's API or either, and
       the environment which of them, each credential a secret and every fault

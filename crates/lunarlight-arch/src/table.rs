@@ -49,7 +49,8 @@ pub enum Layer {
     /// the adapters of `llm`; and above those `chat`. These are the engines,
     /// and they answer the shared vectors.
     Engines,
-    /// L3: `egress`, `pace`, `store` and `files`; a rank above them
+    /// L3: `egress`, `pace`, `store`, `files` and `open`, which opens a page
+    /// in the person's browser and names none of them; a rank above them
     /// `cache`, which keeps its values through `store`,
     /// `workflow`, over `pace` and `store`, `mailer`, over `pace`,
     /// `signin`, over `store`, the runtime adapters of `egress`, `store`
