@@ -59,6 +59,12 @@ pub enum Fault {
     /// It holds a byte that is not printable ASCII: a space, a control or a
     /// character of another script, which a URL percent-encodes.
     Character,
+    /// Its host is written past ASCII, as `bücher.example` is. Such a host
+    /// is not percent-encoded: it is written in its ASCII form, here
+    /// `xn--bcher-kva.example`, which `lunarlight_idna::to_ascii` gives. It
+    /// is not written so for the caller, so that where a credential goes is
+    /// what the caller wrote.
+    HostNotAscii,
     /// It is neither `https://` nor `http://`, in lower case.
     Scheme,
     /// It is `http` to a host plain HTTP may not be sent to.
@@ -81,6 +87,7 @@ impl Fault {
     pub const fn kind(self) -> &'static str {
         match self {
             Self::Character => "character",
+            Self::HostNotAscii => "host_not_ascii",
             Self::Scheme => "scheme",
             Self::Plain => "plain",
             Self::Login => "login",
@@ -96,6 +103,9 @@ impl fmt::Display for Fault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Character => "the URL holds a character a URL writes encoded",
+            Self::HostNotAscii => {
+                "the URL has a host past ASCII: write it in its ASCII form (xn--), which lunarlight-idna gives"
+            }
             Self::Scheme => "the URL is neither https nor http",
             Self::Plain => "the URL is plain http to a host it may not be sent to",
             Self::Login => "the URL has a login in it",
@@ -186,7 +196,11 @@ impl Base {
     fn read(text: &str, plain: Plain, query: bool) -> Result<Self, BaseError> {
         let refused = |fault| Err(BaseError { fault });
         if text.bytes().any(|byte| !byte.is_ascii_graphic()) {
-            return refused(Fault::Character);
+            return refused(if host_past_ascii(text) {
+                Fault::HostNotAscii
+            } else {
+                Fault::Character
+            });
         }
         let parts = split(text);
         let secure = match (parts.scheme, parts.authority) {
@@ -284,6 +298,19 @@ impl Base {
                 .strip_prefix(root)
                 .is_some_and(|rest| rest.starts_with('/'))
     }
+}
+
+/// Whether `url` has a host with a character past ASCII in it: what is
+/// after the last `@` of its authority, as RFC 3986 splits it, and before
+/// the first `:` there. A login, a port or a path past ASCII is none.
+fn host_past_ascii(url: &str) -> bool {
+    split(url).authority.is_some_and(|authority| {
+        let after = authority
+            .rsplit_once('@')
+            .map_or(authority, |(_, after)| after);
+        let host = after.split_once(':').map_or(after, |(host, _)| host);
+        !host.is_ascii()
+    })
 }
 
 impl fmt::Display for Base {
