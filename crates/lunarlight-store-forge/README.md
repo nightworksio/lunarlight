@@ -48,15 +48,34 @@ a query of GitHub's or GitLab's GraphQL API, where the forge has one that
 reads them, so it asks a few requests for many values; its
 `keys` reads the tree alone.
 
-A caller that moves values it kept in files of its own into the store
-writes many a commit: `BranchKv::import` writes each value whose key
-holds none, as few commits of at most `lunarlight-forge`'s
-`MOST_CHANGED` files as it takes, and
-is run again to finish where it stopped.
+`BranchKv::parts` reads one level alone, the parts that come next after
+a prefix, at an entry of the forge's listing for each.
 
-`BranchKv::creating` adds the files of one value to a change the
-caller commits, beside the removal of its old file, so each commit
-leaves each value in one place alone.
+A file at a key's path that the store did not write is refused as
+`Foreign`, and never read as a
+value or written over. A list has nowhere to name it, so it is refused
+too; `BranchKv::listing` answers every value beside it, and names the
+keys it passed over.
+
+A caller that kept values in files of its own form moves them in with
+`BranchKv::moving`: each value is made in the commit that removes its
+old files, at most `lunarlight-forge`'s
+`MOST_CHANGED` files a commit, so a move
+that stops between two commits leaves each value in one place alone, and
+is run again to finish.
+
+A key that holds another value already keeps it, and so do the old files,
+as `Moved::Other` tells the caller, and an old file written since it
+was read refuses the commit.
+
+`BranchKv::import` writes values that were in no file so, each whose key
+holds none, and `BranchKv::creating` adds the files of one value to a
+change the caller commits.
+
+What the store imported or moved it reads right after, though GitHub still
+answers the branch without it. Another store, as in another process, knows
+of no such write, so one that finds nothing where there may be old files
+looks for them first.
 
 A store given the first commit of its branch,
 `BranchKv::making_branch`, makes the branch where a write finds it not
@@ -69,6 +88,10 @@ GitLab and Forgejo in one that holds none.
 
 Of two stores that make one branch, one makes it, and the other reads it
 and writes on it.
+
+Each commit is made with one message, the caller's or the store's own, or
+with one the caller makes of the key it writes,
+`BranchKv::message_for`, so the branch's history names what was written.
 
 A write is a commit, so a branch keeps what is written seldom: settings, a
 cursor, a lease, the state of a scheduled job. Every write is a request or

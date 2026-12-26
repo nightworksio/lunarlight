@@ -1,10 +1,10 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163, P9.164 and P9.173: what a self-hosted
-application, its clients and its plugins need of the kit. [TODO.md](../../TODO.md) holds
-the order, the rules and every other package. Each box lands whole, with
-its vectors, its twins and its docs, as a pull request of its own or a
-stack of them.
+Work packages P9.130 to P9.156, P9.163, P9.164, P9.173 and P9.186: what a
+self-hosted application, its clients and its plugins need of the kit.
+[TODO.md](../../TODO.md) holds the order, the rules and every other
+package. Each box lands whole, with its vectors, its twins and its docs,
+as a pull request of its own or a stack of them.
 
 ## Clients written from a contract
 
@@ -182,3 +182,10 @@ stack of them.
       name, and its primary address only where GitHub, GitLab or Forgejo
       marks it verified. The Rust crate, its vectors and the TypeScript
       twin in `forge-admin` carry it.
+- [ ] **P9.186 `store-forge`: values moved in from an application's own
+      files.** (agent: `lunarlight-extractor`, M) `BranchKv::moving` makes
+      each value in the commit that removes its old files, is finished
+      when it is run again, and is read right after on GitHub. `store`
+      tells what it did not write as `foreign`, and `listing` passes over
+      it and names it. `message_for` words a key's commit, a part may be
+      longer than a file's name, and `parts` lists one level.

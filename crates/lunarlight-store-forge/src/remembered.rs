@@ -17,8 +17,9 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use lunarlight_forge::Revision;
 
-/// How many paths are kept: past it the one written longest ago is
-/// forgotten, and read at the branch again.
+/// How many paths are kept: past it each write forgets the one written
+/// longest ago, which is read at the branch again. Many written at once are
+/// all kept.
 const MOST_PATHS: usize = 1024;
 
 /// How many revisions a path had before the store's writes are kept: a
@@ -58,6 +59,32 @@ pub(crate) struct Remembered {
 struct Paths {
     wrote: BTreeMap<String, Wrote>,
     next: u64,
+    /// The commit the store made last.
+    last: Option<String>,
+}
+
+impl Paths {
+    /// Keeps that `commit` wrote `path`, as [`Remembered::wrote`] says.
+    fn keep(&mut self, path: String, commit: &str, replaced: Option<Revision>, gone: bool) {
+        let order = self.next;
+        self.next = order.wrapping_add(1);
+        let mut before = self
+            .wrote
+            .remove(&path)
+            .map(|wrote| wrote.before)
+            .unwrap_or_default();
+        before.push(replaced);
+        let extra = before.len().saturating_sub(MOST_BEFORE);
+        before.drain(..extra);
+        let wrote = Wrote {
+            commit: commit.to_owned(),
+            gone,
+            before,
+            order,
+        };
+        self.wrote.insert(path, wrote);
+        self.last = Some(commit.to_owned());
+    }
 }
 
 impl Remembered {
@@ -91,17 +118,8 @@ impl Remembered {
     /// `replaced`, or where no file was, and removed it where `gone` says.
     pub(crate) fn wrote(&self, path: &str, commit: &str, replaced: Option<Revision>, gone: bool) {
         let mut paths = self.paths();
-        let order = paths.next;
-        paths.next = order.wrapping_add(1);
-        let mut before = paths
-            .wrote
-            .remove(path)
-            .map(|wrote| wrote.before)
-            .unwrap_or_default();
-        before.push(replaced);
-        let extra = before.len().saturating_sub(MOST_BEFORE);
-        before.drain(..extra);
-        if paths.wrote.len() >= MOST_PATHS {
+        paths.keep(path.to_owned(), commit, replaced, gone);
+        if paths.wrote.len() > MOST_PATHS {
             let oldest = paths
                 .wrote
                 .iter()
@@ -111,13 +129,24 @@ impl Remembered {
                 paths.wrote.remove(&oldest);
             }
         }
-        let wrote = Wrote {
-            commit: commit.to_owned(),
-            gone,
-            before,
-            order,
-        };
-        paths.wrote.insert(path.to_owned(), wrote);
+    }
+
+    /// Keeps that the store made the file at each of `made` by `commit`,
+    /// where none was: every one of them, past [`MOST_PATHS`] too, as a
+    /// caller that moves many values in at once reads them right after, and
+    /// held them all to write them. `commit` is the store's last where it
+    /// made none, as where it removed files that are not the store's.
+    pub(crate) fn wrote_many(&self, made: Vec<String>, commit: &str) {
+        let mut paths = self.paths();
+        for path in made {
+            paths.keep(path, commit, None, false);
+        }
+        paths.last = Some(commit.to_owned());
+    }
+
+    /// The commit the store made last, where it made one.
+    pub(crate) fn last(&self) -> Option<String> {
+        self.paths().last.clone()
     }
 
     /// Forgets `path`, which is read at the branch from then on.

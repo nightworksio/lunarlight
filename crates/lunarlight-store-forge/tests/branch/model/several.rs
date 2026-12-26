@@ -1,6 +1,6 @@
 //! What the model answers of the APIs that read or write several files at
 //! once: GitHub's and GitLab's GraphQL APIs, which read many blobs a query,
-//! GitHub's Git data API and Forgejo's API of changed files, which write
+//! and GitHub's, which writes many files a mutation, GitHub's Git data API and Forgejo's API of changed files, which write
 //! several files a commit.
 
 use std::collections::BTreeMap;
@@ -25,6 +25,12 @@ impl State {
         }
         let query = body.get("query")?.as_str()?;
         let variables = body.get("variables")?;
+        if let Some(input) = variables.get("input") {
+            return self.graphed(query, input);
+        }
+        if forge == Forge::GitHub && query.contains("ref(qualifiedName: $ref)") {
+            return self.graphed_head(query, variables);
+        }
         let text = |name: &str| variables.get(name).and_then(Value::as_str);
         // A file's text, where it is UTF-8, and its size.
         let blob = |files: &BTreeMap<String, File>, path: &str| {
@@ -88,6 +94,81 @@ impl State {
             Forge::Forgejo => return None,
         };
         Some(answer(200, &json!({ "data": data })))
+    }
+
+    /// GitHub's answer to a query of the branch's head, as late as it
+    /// answers the branch, and of each file asked for at it.
+    fn graphed_head(&self, query: &str, variables: &Value) -> Option<Response> {
+        let text = |name: &str| variables.get(name).and_then(Value::as_str);
+        if text("ref") != Some("refs/heads/state") {
+            return None;
+        }
+        let mut target = serde_json::Map::new();
+        target.insert("oid".to_owned(), format!("{:040x}", self.seen()).into());
+        for at in 0.. {
+            let Some(path) = text(&format!("p{at}")) else {
+                break;
+            };
+            if !query.contains(&format!("f{at}: file(path: $p{at}) {{ type mode oid }}")) {
+                return None;
+            }
+            let file = self.files_at("state").and_then(|files| files.get(path));
+            let entry = file.map_or(
+                Value::Null,
+                |file| json!({"type": "blob", "mode": 0o100_644, "oid": blob(&file.content)}),
+            );
+            target.insert(format!("f{at}"), entry);
+        }
+        let head = match self.branch {
+            Held::Branch => json!({ "target": target }),
+            Held::Elsewhere | Held::Empty => Value::Null,
+        };
+        let data = json!({ "repository": { "ref": head } });
+        Some(answer(200, &json!({ "data": data })))
+    }
+
+    /// GitHub's answer to the mutation that writes a commit of many files
+    /// on the branch, only where it is at the head the mutation names.
+    fn graphed(&mut self, query: &str, input: &Value) -> Option<Response> {
+        if !query.contains("createCommitOnBranch(input: $input) { commit { oid } }")
+            || input.pointer("/branch/branchName")?.as_str()? != "state"
+        {
+            return None;
+        }
+        if let Some(refused) = self.before_write() {
+            return Some(refused);
+        }
+        let stale = input.get("expectedHeadOid")?.as_str()? != self.head();
+        if stale || self.busy > 0 {
+            self.busy = self.busy.saturating_sub(1);
+            let error = json!({"type": "STALE_DATA", "message": "the branch moved on"});
+            return Some(answer(
+                200,
+                &json!({"data": {"createCommitOnBranch": null}, "errors": [error]}),
+            ));
+        }
+        let mut changes = Vec::new();
+        for file in input.pointer("/fileChanges/additions")?.as_array()? {
+            let content = decode_base64(file.get("contents")?.as_str()?)?;
+            changes.push((file.get("path")?.as_str()?.to_owned(), Some(content)));
+        }
+        for file in input.pointer("/fileChanges/deletions")?.as_array()? {
+            changes.push((file.get("path")?.as_str()?.to_owned(), None));
+        }
+        let headline = input.pointer("/message/headline")?.as_str()?.to_owned();
+        self.messages.push(headline);
+        let commit = self.commit_files(changes);
+        let written = json!({"createCommitOnBranch": {"commit": {"oid": commit}}});
+        Some(answer(200, &json!({ "data": written })))
+    }
+
+    /// GitHub's answer to a read of the commit `sha` for its tree.
+    pub(super) fn commit_read(&self, sha: &str) -> Response {
+        if self.history.contains_key(sha) {
+            answer(200, &json!({"sha": sha, "tree": {"sha": "t"}}))
+        } else {
+            answer(404, &json!({"message": "Not Found"}))
+        }
     }
 
     /// GitHub's answer to a step of a write of several files through its
@@ -156,6 +237,8 @@ impl State {
                     self.busy -= 1;
                     return Some(answer(422, &json!({"message": "the branch moved on"})));
                 }
+                // The commit it made there before is the branch's by its sha.
+                let parent = parent.map(|sha| self.landed.get(&sha).cloned().unwrap_or(sha));
                 if parent != Some(self.head()) {
                     return Some(answer(
                         422,
@@ -167,6 +250,7 @@ impl State {
                 let commit = self.commit_files(changes);
                 let files = self.history.get(&commit)?.clone();
                 self.history.insert(sha.clone(), files);
+                self.landed.insert(sha.clone(), commit);
                 Some(answer(
                     200,
                     &json!({"ref": "refs/heads/state", "object": {"sha": sha}}),
@@ -189,6 +273,7 @@ impl State {
                 let commit = self.commit_files(changes);
                 let files = self.history.get(&commit)?.clone();
                 self.history.insert(sha.clone(), files);
+                self.landed.insert(sha.clone(), commit);
                 Some(answer(
                     201,
                     &json!({"ref": "refs/heads/state", "object": {"sha": sha}}),

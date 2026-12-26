@@ -39,7 +39,8 @@ fn a_file_without_a_stamp_is_refused() {
         b"`00102030405060708090a0b0c0d0e0f\n",
     ] {
         let refused = read(file.to_vec()).unwrap_err();
-        assert_eq!(refused.failed(), lunarlight_store::FailedKind::Refused);
+        assert_eq!(refused.failed(), lunarlight_store::FailedKind::Foreign);
+        assert_eq!(refused, foreign());
         assert!(refused.reason().contains("no write stamp"));
     }
 }

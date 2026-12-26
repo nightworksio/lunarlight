@@ -38,6 +38,8 @@ pub enum Failing {
     Answer(u16, &'static str, &'static [(&'static str, &'static str)]),
     /// Nothing, as this kind of client failure.
     Unanswered(UnansweredKind),
+    /// What the forge would, so that one after it fails.
+    Pass,
 }
 
 /// A file on the branch.
@@ -70,9 +72,17 @@ struct State {
     files: BTreeMap<String, File>,
     /// The files as each commit left them, by its id.
     history: BTreeMap<String, BTreeMap<String, File>>,
+    /// The mode git holds a file at a path by, where it is no plain file.
+    modes: BTreeMap<String, &'static str>,
     /// How many commits behind the branch's head a read of the branch is
     /// answered, as GitHub may answer one after a write it took.
     lag: u64,
+    /// The commit a read of the branch is answered at, whatever was made
+    /// since, where it stands still.
+    still: Option<u64>,
+    /// How many commits there are once every request to change something
+    /// goes unanswered, as where the store's process ends there.
+    ending: Option<u64>,
     branch: Held,
     /// Whether the next branch GitHub's Git data API makes is refused as
     /// there, as though another made it, while a read says it is not.
@@ -89,6 +99,8 @@ struct State {
     /// The trees it made, by their sha: each file, and what it holds, or
     /// nothing where it is removed.
     trees: BTreeMap<String, Changes>,
+    /// The commit of the branch each it made there is, by its sha.
+    landed: BTreeMap<String, String>,
     /// The commits it made that no branch is at yet, by their sha: the
     /// tree, the parent, where it has one, and the message.
     pending: BTreeMap<String, (String, Option<String>, String)>,
@@ -161,7 +173,24 @@ impl Model {
     /// branch was `commits` commits before its head, as GitHub may answer
     /// one while it checks each write against the head.
     pub fn lagging(&self, commits: u64) {
-        self.state().lag = commits;
+        let mut state = self.state();
+        state.lag = commits;
+        state.still = None;
+    }
+
+    /// Answers each read of the branch as it is at this moment, whatever
+    /// is written to it from here on, until [`lagging`](Self::lagging)
+    /// says otherwise.
+    pub fn standing_still(&self) {
+        let mut state = self.state();
+        state.still = Some(state.commits);
+    }
+
+    /// Answers no request that changes something once `commits` more are
+    /// made, or answers them again.
+    pub fn ending_after(&self, commits: Option<u64>) {
+        let mut state = self.state();
+        state.ending = commits.map(|more| state.commits + more);
     }
 
     /// Refuses the next `writes` writes as though the branch moved on while
@@ -234,6 +263,12 @@ impl Model {
             .commit_files(vec![(path.to_owned(), Some(content.to_vec()))]);
     }
 
+    /// Holds the file at `path` by `mode`, as git holds an executable file
+    /// or a link.
+    pub fn mode(&self, path: &str, mode: &'static str) {
+        self.state().modes.insert(path.to_owned(), mode);
+    }
+
     /// What the file at `path` holds, where there is one.
     pub fn file(&self, path: &str) -> Option<Vec<u8>> {
         self.state()
@@ -283,7 +318,10 @@ impl Model {
                     "the model did not answer",
                 ));
             }
-            None => {}
+            Some(Failing::Pass) | None => {}
+        }
+        if request.method != Method::Get && state.ending.is_some_and(|end| state.commits >= end) {
+            return Ok(answer(503, &json!({"message": "Service Unavailable"})));
         }
         let (path, query) = below.split_once('?').unwrap_or((&below, ""));
         let query: BTreeMap<String, String> = Form::read(query.as_bytes(), Limits::new())
@@ -353,6 +391,12 @@ impl State {
         format!("{:040x}", self.commits)
     }
 
+    /// How many commits the branch has as a read of it is answered.
+    fn seen(&self) -> u64 {
+        self.still
+            .unwrap_or_else(|| self.commits.saturating_sub(self.lag))
+    }
+
     /// GitHub's or Forgejo's answer to `method` at `path`.
     fn hub(
         &mut self,
@@ -372,6 +416,9 @@ impl State {
             let tree = decoded(tree);
             let (reference, below) = tree.split_once(':').unwrap_or((&tree, ""));
             return Some(self.hub_tree(forge, reference, below, query));
+        }
+        if let (Method::Get, Some(commit)) = (method, path.strip_prefix("/git/commits/")) {
+            return Some(self.commit_read(commit));
         }
         if path.starts_with("/git/") {
             return self.git_data(method, path, body);
@@ -393,7 +440,8 @@ impl State {
             return answer(404, &json!({"message": "Branch not found"}));
         }
         let commit = if forge == Forge::GitHub {
-            json!({"sha": self.head(), "commit": {"tree": {"sha": "t"}}})
+            let head = format!("{:040x}", self.seen());
+            json!({"sha": head, "commit": {"tree": {"sha": "t"}}})
         } else {
             json!({"id": self.head()})
         };
@@ -439,16 +487,33 @@ impl State {
         if !self.on_branch(reference) {
             return self.history.get(reference);
         }
-        if self.lag == 0 {
+        let seen = self.seen();
+        if seen == self.commits {
             return Some(&self.files);
         }
-        let commit = self.commits.checked_sub(self.lag).filter(|at| *at > 0);
-        Some(commit.map_or(&EMPTY, |at| &self.history[&format!("{at:040x}")]))
+        Some(if seen == 0 {
+            &EMPTY
+        } else {
+            &self.history[&format!("{seen:040x}")]
+        })
+    }
+
+    /// The mode and the type git lists the entry at `path` by.
+    fn kind(&self, path: &str, directory: bool) -> (&'static str, &'static str) {
+        if directory {
+            return ("040000", "tree");
+        }
+        (self.modes.get(path).copied().unwrap_or("100644"), "blob")
     }
 
     fn hub_file(&self, path: &str, reference: &str) -> Response {
         let Some(file) = self.files_at(reference).and_then(|files| files.get(path)) else {
             return answer(404, &json!({"message": "Not Found"}));
+        };
+        let kind = if self.kind(path, false).0 == "120000" {
+            "symlink"
+        } else {
+            "file"
         };
         // GitHub breaks the base64 into lines of 60.
         let encoded = encode_base64(&file.content);
@@ -460,7 +525,7 @@ impl State {
         answer(
             200,
             &json!({
-                "type": "file",
+                "type": kind,
                 "encoding": "base64",
                 "size": file.content.len(),
                 "path": path,
@@ -544,14 +609,11 @@ impl State {
             return answer(404, &json!({"message": "Not Found"}));
         };
         let from = if below.is_empty() { 0 } else { below.len() + 1 };
+        let entries = level(entries, below, query);
         let written: Vec<Value> = entries
             .iter()
             .map(|(path, sha, directory)| {
-                let (mode, kind) = if *directory {
-                    ("040000", "tree")
-                } else {
-                    ("100644", "blob")
-                };
+                let (mode, kind) = self.kind(path, *directory);
                 json!({"path": &path[from..], "mode": mode, "type": kind, "sha": sha})
             })
             .collect();
@@ -585,14 +647,10 @@ impl State {
             let Some(entries) = self.tree(reference, &below) else {
                 return Some(answer(404, &json!({"message": "404 Tree Not Found"})));
             };
-            let written: Vec<Value> = entries
+            let written: Vec<Value> = level(entries, &below, query)
                 .iter()
                 .map(|(path, sha, directory)| {
-                    let (mode, kind) = if *directory {
-                        ("040000", "tree")
-                    } else {
-                        ("100644", "blob")
-                    };
+                    let (mode, kind) = self.kind(path, *directory);
                     let name = path.rsplit('/').next().unwrap_or(path);
                     json!({"id": sha, "name": name, "type": kind, "path": path, "mode": mode})
                 })
@@ -818,6 +876,27 @@ impl Written {
             revision: text(file, revision),
         })
     }
+}
+
+/// Those of `entries`, each below `below`, that `query` asks for: every one
+/// where it asks for the levels below too, and else those of the directory
+/// itself.
+fn level(
+    entries: Vec<(String, String, bool)>,
+    below: &str,
+    query: &BTreeMap<String, String>,
+) -> Vec<(String, String, bool)> {
+    let deep = query.contains_key("recursive");
+    let inside = |path: &str| {
+        path.strip_prefix(below)
+            .unwrap_or(path)
+            .trim_start_matches('/')
+            .contains('/')
+    };
+    entries
+        .into_iter()
+        .filter(|(path, _, _)| deep || !inside(path))
+        .collect()
 }
 
 /// The page `query` asks for of `entries`, and whether there are more.
