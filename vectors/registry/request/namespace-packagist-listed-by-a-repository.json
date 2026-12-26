@@ -1,0 +1,24 @@
+{
+  "component": "registry",
+  "case": "request/namespace-packagist-listed-by-a-repository",
+  "input": {
+    "registry": "packagist",
+    "call": "namespace",
+    "namespace": "acme",
+    "vendors": {
+      "listing": "repository",
+      "base": "https://satis.example/"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://satis.example/packages.json",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-registry"
+      ],
+      "body": null
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "registry",
+  "case": "request/namespace-packagist-at-its-public-base",
+  "input": {
+    "registry": "packagist",
+    "call": "namespace",
+    "namespace": "acme",
+    "api": "https://repo.packagist.org"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://repo.packagist.org/packages.json",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-registry"
+      ],
+      "body": null
+    }
+  }
+}

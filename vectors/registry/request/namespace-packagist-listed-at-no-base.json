@@ -1,0 +1,16 @@
+{
+  "component": "registry",
+  "case": "request/namespace-packagist-listed-at-no-base",
+  "input": {
+    "registry": "packagist",
+    "call": "namespace",
+    "namespace": "acme",
+    "vendors": {
+      "listing": "packagist",
+      "base": "http://packagist.example"
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}
