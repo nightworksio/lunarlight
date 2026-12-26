@@ -197,7 +197,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // in an empty repository through GitLab's and Forgejo's, and one ensured, made only where a
     // read finds none; and for a set of files written, each read and asked of, and those that
     // change committed a hundred a commit, with its error of the commits made before a refusal.
-    'forge-contents': 6_300,
+    // Raised for a tree whose absence is confirmed by the directories above it.
+    'forge-contents': 6_700,
     // A webhook delivery named by its headers and its push, release, pull request, run or issue read
     // from its body; the items it holds and their readers are `forge`'s.
     'forge-events': 4_200,

@@ -8,6 +8,8 @@ GitHub's, GitLab's and Forgejo's repository contents past what
   a milestone, and the issues in a milestone and those of a GitLab group;
 - an organization's or a group's security alerts;
 - a GitLab project's container images and their tags;
+- a tree or one directory found to be nothing only where nothing is there,
+  for a caller that acts on an empty one;
 - one directory with each entry's size, a file at any reference with its
   `ETag`, and a file's bytes alone, asked again only for a change;
 - a branch made with no history, its first commit a change of files, and
