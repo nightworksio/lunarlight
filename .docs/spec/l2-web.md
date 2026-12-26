@@ -247,3 +247,16 @@ The others are in [L2 engines](l2.md),
   caller: `Driven` is the crate's alone.
 - Safari is not driven: it speaks neither protocol over a WebSocket of
   its own, only `safaridriver`'s HTTP.
+- `lunarlight-shots`, a tool, is the run as a command. It starts the
+  first Chrome, Chromium, Edge or Firefox the PATH holds, or the program
+  `--binary` names, headless, on a profile it makes under the system's
+  temporary directory and removes, and reads where the browser listens
+  from the profile (`DevToolsActivePort`) or the browser's output; or it
+  takes a running browser's `--endpoint`. It never downloads a browser.
+- The command's one connection is to `ws://` at a loopback host, through
+  `egress-tokio`, held to a policy that lists that host alone and reaches
+  it directly. It writes `page-<n>.png`, `page-<n>-<p>-<name>.png` and
+  `manifest.json`, an address without its query, and exits `0`, `1`
+  where a page was not shot, or `2` where it could not begin. The
+  browser is killed and its profile removed on every return; a signal
+  that ends the command ends it first.
