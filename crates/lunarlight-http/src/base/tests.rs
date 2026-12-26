@@ -53,7 +53,16 @@ fn plain_http_goes_only_where_it_is_allowed() {
 fn each_fault_is_named() {
     for (text, expected) in [
         ("https://api.example/a b", Fault::Character),
-        ("https://bücher.example", Fault::Character),
+        ("https://bücher.example", Fault::HostNotAscii),
+        ("https://server.bücher.example", Fault::HostNotAscii),
+        ("https://bücher.example:8443/a b", Fault::HostNotAscii),
+        ("https://user:pass@bücher.example/", Fault::HostNotAscii),
+        ("https://bücher@api.example", Fault::Character),
+        ("https://bücher:pass@api.example", Fault::Character),
+        ("https://api.example:８０", Fault::Character),
+        ("https://api.example/bücher", Fault::Character),
+        ("https://api.example?q=bücher", Fault::Character),
+        ("bücher.example", Fault::Character),
         ("", Fault::Scheme),
         ("ftp://api.example", Fault::Scheme),
         ("HTTPS://api.example", Fault::Scheme),
@@ -155,6 +164,7 @@ fn an_error_names_its_fault_and_never_the_text() {
     assert!(!format!("{error:?}").contains("hunter2"));
     for (fault, kind) in [
         (Fault::Character, "character"),
+        (Fault::HostNotAscii, "host_not_ascii"),
         (Fault::Scheme, "scheme"),
         (Fault::Plain, "plain"),
         (Fault::Login, "login"),
@@ -165,6 +175,17 @@ fn an_error_names_its_fault_and_never_the_text() {
         assert_eq!(fault.kind(), kind);
         assert!(fault.to_string().starts_with("the URL "));
     }
+}
+
+#[test]
+fn a_host_past_ascii_is_told_how_to_be_written() {
+    let refused = Base::new("https://bücher.example", Plain::Refused).unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "the URL has a host past ASCII: write it in its ASCII form (xn--), which lunarlight-idna gives"
+    );
+    let ascii = Base::new("https://xn--bcher-kva.example", Plain::Refused).unwrap();
+    assert_eq!(ascii.origin(), "https://xn--bcher-kva.example");
 }
 
 #[test]

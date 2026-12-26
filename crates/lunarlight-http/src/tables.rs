@@ -104,8 +104,17 @@ fn the_tables_are_the_constants() {
 /// A base's kinds of fault, an authority's and the name of a URL a service
 /// led to.
 fn base() -> Value {
-    let kinds = every!(BaseFault: Character, Scheme, Plain, Login, Host, Query, Fragment)
-        .map(BaseFault::kind);
+    let kinds = every!(
+        BaseFault: Character,
+        HostNotAscii,
+        Scheme,
+        Plain,
+        Login,
+        Host,
+        Query,
+        Fragment
+    )
+    .map(BaseFault::kind);
     let authority = every!(AuthorityError: Host, Port).map(AuthorityError::kind);
     json!({ "AUTHORITY_KINDS": authority, "KINDS": kinds, "LED": base::LED })
 }
