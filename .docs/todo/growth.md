@@ -1,9 +1,9 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 to P9.169 and P9.173 to P9.186:
-what a self-hosted application, its clients and its plugins need of the
-kit. [TODO.md](../../TODO.md) holds the order, the rules and every other
-package. Each box lands whole, with its vectors, its twins and its docs,
+Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 to P9.186 and
+P9.192: what a self-hosted application, its clients and its plugins need
+of the kit. [TODO.md](../../TODO.md) holds the order, the rules and every
+other package. Each box lands whole, with its vectors, its twins and its docs,
 as a pull request of its own or a stack of them.
 
 ## Clients written from a contract
@@ -278,3 +278,13 @@ as a pull request of its own or a stack of them.
       tells what it did not write as `foreign`, and `listing` passes over
       it and names it. `message_for` words a key's commit, a part may be
       longer than a file's name, and `parts` lists one level.
+- [ ] **P9.192 `registry`: a listing read as its registry orders it.**
+      (agent: `lunarlight-extractor`, M) A reading back stops by the time
+      its listing is ordered by, and Docker Hub's tags are listed by name
+      where the caller says. A next page outside the API ends a listing
+      and keeps what was read, and a mirror's pages are asked for by
+      number. The caller says where and how a Packagist vendor is listed.
+      A refused listing says which name it was refused for, and a Docker
+      Hub namespace how many repositories it holds. An index's page is
+      read where it is answered as plain JSON. The Rust crate, its vectors
+      and the fuzz target carry it.
