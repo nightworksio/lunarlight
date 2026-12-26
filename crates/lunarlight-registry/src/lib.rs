@@ -67,10 +67,11 @@
 //!   one whose every file is yanked is not found. A page of another major
 //!   version of the API is refused (PEP 629). A private index takes its
 //!   token as HTTP Basic, with its account's username.
-//! - Docker Hub: a repository's tags, the most recently pushed first, page
-//!   by page; an official image named alone is in `library/`. An account's
-//!   personal access token is exchanged with its username for a token of
-//!   Docker Hub's own, in a sealed body, before the first request.
+//! - Docker Hub: a repository's tags, the most recently updated first, or by
+//!   name where [`Versions::tags_by`] says, page by page; an official image
+//!   named alone is in `library/`. An account's personal access token is
+//!   exchanged with its username for a token of Docker Hub's own, in a
+//!   sealed body, before the first request.
 //!
 //! An answer is read within [`Limits`]: its bytes, as many as each
 //! registry's largest answers take and no more, before it is parsed; the
@@ -120,6 +121,7 @@ mod testing;
 pub use answer::MOST_SAID;
 pub use api::{AGENT, Api};
 pub use error::{Error, Kind};
+pub use hub::TagOrder;
 pub use limits::{
     Limits, MOST_LISTED, MOST_METADATA_BYTES, MOST_PACKUMENT_BYTES, MOST_PAGE, MOST_PAGE_BYTES,
     MOST_PAGES, MOST_PROJECT_BYTES, MOST_TOKEN_BYTES, MOST_VERSIONS,

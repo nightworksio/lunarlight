@@ -18,16 +18,17 @@
 //!   it, and the page its site shows the version on, or `null`.
 //! - `request/…`: `input` adds `call`, `versions` or `dev_versions` with
 //!   `name`, or `namespace` with `namespace`, and may have `conditional`,
-//!   `{ "etag", "last_modified" }`, and `unscoped`. `expect` is `{ "ok": {
-//!   "method", "url", "headers", "body" } }`: the first request of the
-//!   call, its headers as `Name: value` in order, the credential in full,
-//!   and its body as the JSON it holds or `null`.
+//!   `{ "etag", "last_modified" }`, `tags_by` and `unscoped`. `expect` is
+//!   `{ "ok": { "method", "url", "headers", "body" } }`: the first request
+//!   of the call, its headers as `Name: value` in order, the credential in
+//!   full, and its body as the JSON it holds or `null`.
 //! - `versions/…`: `input` adds `name`, and may have `dev`, `true` for the
-//!   development versions, `since`, a moment, and `conditional`; and
-//!   `answers`, each `{ "status", "headers", "body" }`, `headers` as `[name,
-//!   value]` pairs and `body` a text, or `null` where it is longer than the
-//!   request reads, handed to the flow's requests in turn. `expect` is `{
-//!   "ok": { "answered", "found", "asked" } }`: `found`, `unchanged` or
+//!   development versions, `tags_by`, the order Docker Hub's tags are asked
+//!   for in, as `TagOrder::name` writes it, `since`, a moment, and
+//!   `conditional`; and `answers`, each `{ "status", "headers", "body" }`,
+//!   `headers` as `[name, value]` pairs and `body` a text, or `null` where
+//!   it is longer than the request reads, handed to the flow's requests in
+//!   turn. `expect` is `{ "ok": { "answered", "found", "asked" } }`: `found`, `unchanged` or
 //!   `missing`; where found, `{ "releases", "whole", "reached", "etag",
 //!   "last_modified", "newest", "highest", "highest_stable" }`, each release
 //!   `{ "version", "published", "pre_release" }` in the order read, the
@@ -49,7 +50,7 @@ mod runner {
     use jiff::Timestamp;
     use lunarlight_http::{Headers, Request, Response};
     use lunarlight_registry::{
-        Answered, Api, Error, Flow, Limits, Packages, Registry, Release, Releases, Step,
+        Answered, Api, Error, Flow, Limits, Packages, Registry, Release, Releases, Step, TagOrder,
         normalized_project,
     };
     use lunarlight_secret::Secret;
@@ -114,6 +115,7 @@ mod runner {
         call: Option<String>,
         #[serde(default)]
         dev: bool,
+        tags_by: Option<String>,
         since: Option<String>,
         conditional: Option<Validators>,
         #[serde(default)]
@@ -278,7 +280,10 @@ mod runner {
             package.versions()
         };
         let (etag, last_modified) = validated(input);
-        let flow = flow.conditional(etag, last_modified);
+        let mut flow = flow.conditional(etag, last_modified);
+        if let Some(order) = &input.tags_by {
+            flow = flow.tags_by(TagOrder::named(order).expect("an order the vectors name"));
+        }
         Ok(match &input.since {
             Some(at) => flow.since(at.parse::<Timestamp>().expect("a moment")),
             None => flow,

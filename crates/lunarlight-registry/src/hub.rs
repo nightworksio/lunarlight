@@ -1,5 +1,5 @@
-//! Docker Hub: a repository's tags page by page, the most recently pushed
-//! first, a namespace's repositories, and the exchange of an account's
+//! Docker Hub: a repository's tags page by page, the most recently updated
+//! first or by name, a namespace's repositories, and the exchange of an account's
 //! token for one of its own.
 
 use jiff::Timestamp;
@@ -12,19 +12,52 @@ use crate::error::{Error, Kind};
 use crate::name::OFFICIAL;
 use crate::release::{Page, Release};
 
+/// How Docker Hub orders a repository's tags, and so which of them its
+/// first page holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum TagOrder {
+    /// The most recently updated first, as a push updates a tag: the order
+    /// that can be read back to a moment.
+    #[default]
+    LastUpdated,
+    /// By name, in the order Docker Hub answers for it, which begins with
+    /// the last name. It says nothing of when a tag was pushed.
+    Name,
+}
+
+// `TagOrder::named`, the order whose name is the one asked for.
+lunarlight_named::named!(TagOrder);
+
+impl TagOrder {
+    /// Every order.
+    pub const ALL: [Self; 2] = [Self::LastUpdated, Self::Name];
+
+    /// Its name, as Docker Hub's `ordering` takes it: `last_updated` or
+    /// `name`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::LastUpdated => "last_updated",
+            Self::Name => "name",
+        }
+    }
+}
+
 /// `name`'s namespace and repository.
 fn split(name: &str) -> (&str, &str) {
     name.split_once('/').unwrap_or((OFFICIAL, name))
 }
 
-/// The path of the first page of `name`'s tags, `page` to a page, the most
-/// recently pushed first.
-pub(crate) fn path(name: &str, page: usize) -> String {
+/// The path of the first page of `name`'s tags, `page` to a page, in
+/// `order`.
+pub(crate) fn path(name: &str, page: usize, order: TagOrder) -> String {
     let (namespace, repository) = split(name);
     format!(
-        "/namespaces/{}/repositories/{}/tags?page_size={page}&ordering=last_updated",
+        "/namespaces/{}/repositories/{}/tags?page_size={page}&ordering={}",
         encode_segment(namespace),
-        encode_segment(repository)
+        encode_segment(repository),
+        order.name()
     )
 }
 
@@ -61,16 +94,20 @@ struct Tag {
 /// else last updated, where Docker Hub says; and the URL of the page after
 /// it, where there is one.
 ///
-/// The listing is ordered by when each tag was last updated, so that time
-/// alone says how far back the page reaches. A tag pushed long ago and
-/// updated since is listed among the first, before tags pushed after it.
+/// A listing ordered by when each tag was last updated reaches as far back
+/// as that time alone says: a tag pushed long ago and updated since is
+/// listed among the first, before tags pushed after it. One ordered by name
+/// reaches back to no moment.
 ///
 /// # Errors
 ///
 /// [`Kind::Malformed`] where the body is no such page.
-pub(crate) fn found(body: &[u8]) -> Result<Page, Error> {
+pub(crate) fn found(body: &[u8], order: TagOrder) -> Result<Page, Error> {
     let page: Tags = json(body)?;
-    let oldest = page.results.iter().filter_map(|tag| tag.updated).min();
+    let oldest = match order {
+        TagOrder::LastUpdated => page.results.iter().filter_map(|tag| tag.updated).min(),
+        TagOrder::Name => None,
+    };
     let found = page
         .results
         .into_iter()

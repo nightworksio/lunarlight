@@ -191,6 +191,38 @@ fn a_tag_pushed_long_ago_and_updated_since_ends_no_reading_back() {
 }
 
 #[test]
+fn tags_asked_for_by_name_are_read_to_their_end_or_their_bound() {
+    let since: Timestamp = "2026-01-15T00:00:00Z".parse().unwrap();
+    let named = |pages| {
+        api(Registry::DockerHub)
+            .limits(Limits::new().pages(pages))
+            .package("acme/app")
+            .unwrap()
+            .versions()
+            .tags_by(TagOrder::Name)
+            .since(since)
+    };
+    let second = "https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page=2";
+    let old = tags(&[("1.0", "2020-01-01T00:00:00Z")], Some(second));
+    let mut flow = named(2);
+    assert_eq!(
+        flow.start().url.expose().as_str(),
+        "https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page_size=100&ordering=name"
+    );
+    // A tag older than the moment ends no listing that is not by time.
+    assert!(sent(flow.answer(response(200, &[], old.clone())).unwrap()).is_some());
+    let last = tags(&[("0.9", "2020-01-01T00:00:00Z")], None);
+    let found = done(flow.answer(response(200, &[], last)).unwrap()).unwrap();
+    let releases = found.found().unwrap();
+    assert!(releases.whole());
+    assert!(!releases.reached());
+    let mut bounded = named(1);
+    bounded.start();
+    let found = done(bounded.answer(response(200, &[], old)).unwrap()).unwrap();
+    assert!(!found.found().unwrap().whole());
+}
+
+#[test]
 fn a_registry_that_answers_at_once_reaches_back_by_its_versions() {
     let body = r#"{"versions": {"1.0.0": {}, "2.0.0": {}},
         "time": {"1.0.0": "2026-01-01T00:00:00Z", "2.0.0": "2026-02-01T00:00:00Z"}}"#;
