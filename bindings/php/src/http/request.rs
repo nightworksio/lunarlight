@@ -17,8 +17,8 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 
 use super::{
-    HeaderCredential, Headers, HttpError, IdempotencyKey, Method, body_of, header_value_of,
-    headers_of, held, secret_text, url_of,
+    HeaderCredential, Headers, HttpError, IdempotencyKey, Method, body_of, changed, headed,
+    header_value_of, headers_of, held, secret_text, url_of,
 };
 use crate::number;
 use crate::secret::{Carried, Misdirected, Secret, SecretText};
@@ -136,8 +136,7 @@ impl Request {
     /// `Secret` nor a `SecretText`.
     #[php(sensitive(value))]
     pub fn header(&self, name: &str, value: &Zval) -> Result<Self, PhpException> {
-        let value = header_value_of(name, value)?;
-        self.changed(|request| request.header(name, value))
+        headed(self.0.as_ref(), name, value).map(Self)
     }
 
     /// The same request with the header `name` set to `value` alone, as
@@ -413,6 +412,6 @@ impl Request {
         &self,
         change: impl FnOnce(lunarlight_http::Request) -> lunarlight_http::Request,
     ) -> Result<Self, PhpException> {
-        Ok(Self(Some(change(held(self.0.as_ref())?.clone()))))
+        changed(self.0.as_ref(), change).map(Self)
     }
 }

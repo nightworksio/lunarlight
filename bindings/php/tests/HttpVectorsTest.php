@@ -63,6 +63,7 @@ use Lunarlight\Tests\Support\HttpAnswers;
 use Lunarlight\Tests\Support\HttpBound;
 use Lunarlight\Tests\Support\HttpFlows;
 use Lunarlight\Tests\Support\HttpMultipart;
+use Lunarlight\Tests\Support\HttpWritten;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\VectorsTestCase;
 use RuntimeException;
@@ -73,8 +74,9 @@ use stdClass;
  * runner answers it. A case's kind is told by its first directory, and by its second below one
  * that has several; the shapes are written at the head of `crates/lunarlight-http/tests/vectors.rs`.
  * What a client reads of a response and how a request goes are answered by {@see HttpAnswers}, a
- * poll and a session by {@see HttpFlows}, a form posted in parts by {@see HttpMultipart}, and a
- * request held to the hosts its secrets are bound to by {@see HttpBound}.
+ * poll and a session by {@see HttpFlows}, a form posted in parts by {@see HttpMultipart}, what a
+ * server writes beside a body by {@see HttpWritten}, and a request held to the hosts its secrets are
+ * bound to by {@see HttpBound}.
  */
 final class HttpVectorsTest extends VectorsTestCase
 {
@@ -92,6 +94,9 @@ final class HttpVectorsTest extends VectorsTestCase
         }
         if (HttpMultipart::answers($path)) {
             return HttpMultipart::answer($path, $input);
+        }
+        if (HttpWritten::answers($path)) {
+            return HttpWritten::answer($path, $input);
         }
         if (str_starts_with($path, HttpBound::KIND)) {
             return ['ok' => HttpBound::answer($input)];

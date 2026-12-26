@@ -25,11 +25,13 @@ mod authorization;
 mod base;
 mod coding;
 mod cookie;
+mod csp;
 mod date;
 mod errors;
 mod faults;
 mod flow;
 mod form;
+pub(crate) mod headed;
 mod headers;
 mod host;
 mod idempotency;
@@ -49,6 +51,8 @@ pub(crate) mod refusal;
 mod refused;
 mod request;
 mod response;
+mod retirement;
+mod security;
 mod session;
 mod structured;
 mod target;
@@ -64,6 +68,7 @@ pub(crate) use authorization::{Authorization, HeaderCredential};
 pub(crate) use base::{Base, Plain};
 pub(crate) use coding::ContentCoding;
 pub(crate) use cookie::{Cookies, SameSite, SetCookie};
+pub(crate) use csp::{Csp, CspDirective, CspSource, Nonce};
 pub(crate) use date::HttpDate;
 pub(crate) use errors::{
     AuthorityError, AuthorityFault, BaseError, BaseFault, ByteRangeError, ByteRangeKind,
@@ -79,6 +84,7 @@ pub(crate) use faults::{
 };
 pub(crate) use flow::Step;
 pub(crate) use form::{Form, FormLimits};
+pub(crate) use headed::headed;
 pub(crate) use headers::Headers;
 pub(crate) use host::HostName;
 pub(crate) use idempotency::IdempotencyKey;
@@ -97,6 +103,8 @@ pub(crate) use reference::Reference;
 pub(crate) use refused::ServiceRefusal;
 pub(crate) use request::Request;
 pub(crate) use response::Response;
+pub(crate) use retirement::{Retirement, RetirementError, RetirementFault};
+pub(crate) use security::{Quota, ReferrerPolicy, SecurityHeaders, SecurityPart};
 pub(crate) use session::Session;
 pub(crate) use structured::{Bare, InnerList, Item, Structured};
 pub(crate) use target::Target;
@@ -179,6 +187,13 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<ReadBack>()
         .class::<Step>()
         .class::<Session>()
+        .class::<CspSource>()
+        .class::<Nonce>()
+        .class::<Csp>()
+        .class::<SecurityHeaders>()
+        .class::<Quota>()
+        .class::<RetirementError>()
+        .class::<Retirement>()
 }
 
 /// Registers the component's enums, whose cases are named as every
@@ -221,6 +236,10 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
         cases::plain::<SessionKind>,
         cases::plain::<Untaken>,
         cases::plain::<After>,
+        cases::plain::<CspDirective>,
+        cases::plain::<SecurityPart>,
+        cases::plain::<ReferrerPolicy>,
+        cases::plain::<RetirementFault>,
         unanswered::startup,
         refused::startup,
         flow::startup,
@@ -244,7 +263,6 @@ pub(crate) fn held<T>(value: Option<&T>) -> Result<&T, PhpException> {
 /// # Errors
 ///
 /// As `held()`.
-#[cfg(any(feature = "egress", feature = "socket"))]
 pub(crate) fn changed<T: Clone>(
     value: Option<&T>,
     change: impl FnOnce(T) -> T,

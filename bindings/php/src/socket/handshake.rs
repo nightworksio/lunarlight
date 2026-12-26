@@ -11,10 +11,9 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 
 use super::NotASocket;
+use crate::http::headed::Headed;
 use crate::http::refusal::Refusal;
-use crate::http::{
-    Headers, changed, header_value_of, held, secret_text, text_of, url_of, withheld_url,
-};
+use crate::http::{Headers, changed, headed, held, secret_text, text_of, url_of, withheld_url};
 use crate::number::{limit, whole};
 use crate::secret::{Misdirected, SecretText};
 use crate::thrown::made_by_factories;
@@ -59,8 +58,7 @@ impl Handshake {
     /// A `TypeError` where `value` is none of those.
     #[php(sensitive(value))]
     pub fn header(&self, name: &str, value: &Zval) -> Result<Self, PhpException> {
-        let value = header_value_of(name, value)?;
-        self.changed(|handshake| handshake.header(name, value))
+        headed(self.0.as_ref(), name, value).map(Self)
     }
 
     /// The same handshake, which also offers the sub-protocol `name`, after
@@ -284,6 +282,12 @@ impl Handshake {
         change: impl FnOnce(lunarlight_socket::Handshake) -> lunarlight_socket::Handshake,
     ) -> Result<Self, PhpException> {
         changed(self.0.as_ref(), change).map(Self)
+    }
+}
+
+impl Headed for lunarlight_socket::Handshake {
+    fn headed(self, name: &str, value: lunarlight_secret::SecretText) -> Self {
+        self.header(name, value)
     }
 }
 

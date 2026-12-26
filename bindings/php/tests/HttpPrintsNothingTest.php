@@ -283,6 +283,25 @@ final class HttpPrintsNothingTest extends TestCase
                 ),
                 self::SHOWN,
             ],
+            // A policy and what a server writes of its limits and its routes hold no secret, and a
+            // nonce shows its redaction, which no page of its reader is written with.
+            Http\Csp::class => [static fn(): object => Http\Csp::strict(), self::SHOWN],
+            Http\CspSource::class => [static fn(): object => Http\CspSource::ownOrigin(), self::SHOWN],
+            Http\Nonce::class => [
+                static fn(): object => Http\Nonce::fromRandom(substr(self::SHOWN, 0, 16)),
+                self::SHOWN,
+                base64_encode(substr(self::SHOWN, 0, 16)),
+            ],
+            Http\SecurityHeaders::class => [static fn(): object => Http\SecurityHeaders::strict(), self::SHOWN],
+            Http\Quota::class => [static fn(): object => new Http\Quota('per-client', 5), self::SHOWN],
+            Http\Retirement::class => [
+                static fn(): object => Http\Retirement::read('2026-06-30T00:00:00Z'),
+                self::SHOWN,
+            ],
+            Http\RetirementError::class => [
+                static fn(): object => Printing::thrown(static fn(): mixed => Http\Retirement::read(self::SECRET)),
+                self::SHOWN,
+            ],
             // A poll's ids may be a private feed's links, and show how many there are alone.
             Http\Validators::class => [static fn(): object => new Http\Validators('"v1"'), self::SHOWN],
             Http\Stamped::class => [

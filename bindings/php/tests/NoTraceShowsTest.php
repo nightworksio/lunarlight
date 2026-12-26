@@ -583,6 +583,7 @@ final class NoTraceShowsTest extends TestCase
             'a percent-encoded text that is no UTF-8' => [
                 static fn(): mixed => Http\Percent::decodeText(self::SECRET . '%FF'),
             ],
+            'a nonce that is too long' => [static fn(): mixed => Http\Nonce::fromRandom(self::SECRET)],
             'a structured field that is not read' => [static fn(): mixed => Http\Structured::item(self::SECRET . '"')],
             'a link that is not closed' => [static fn(): mixed => Http\Link::parse('<' . self::SECRET)],
             'a target not in the origin form' => [static fn(): mixed => Http\Target::read(self::SECRET)],
