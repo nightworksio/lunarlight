@@ -89,6 +89,7 @@
 //! resource, fills the prompt. The host reads and writes: the lines of a
 //! process's input and output, or the requests of a route. Sampling,
 //! elicitation, roots, tasks, completion and authorization are not here.
+//!
 //! Nor is `subscriptions/listen`, so in `2026-07-28` a server says that no
 //! list of its changes, and a client goes by how long it may keep one, as
 //! [`Server::fresh_for`] says. An exchange is of the streamable HTTP
