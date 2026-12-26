@@ -21,6 +21,12 @@
 //!   `expect` is `{ "ok": { "standings", "steps" } }`: for each version,
 //!   in order, a list of how it stands against each, and a list of the
 //!   step to each.
+//! - `build/…`: `input` is `{ "form", "versions" }`, the form of a build's
+//!   suffix, `ls{build}`, and a list of image tags. `expect` is
+//!   `{ "ok": { "standings" } }`, for each tag, in order, a list of how it
+//!   stands against each with the builds of one release ordered by the
+//!   form, or `{ "error": kind }` for a text that is no form: `too_long`,
+//!   `no_build`, `repeated` or `syntax`.
 //! - `mixed/…`: `input` is `{ "a", "b" }`, each `{ "scheme", "text" }`, and
 //!   `expect` is `{ "ok": { "standing", "step" } }`, of `a` against `b`.
 //!
@@ -84,15 +90,17 @@
 //!   Specification, `[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}`; the other tag
 //!   cases are this crate's own reading of a version in a tag.
 //!
-//! An implementation also holds every `compare/` case to what an order is:
-//! each version stands the same as itself, the standing of `b` against `a`
-//! is that of `a` against `b` reversed, and the step between them is the
-//! same both ways.
+//! An implementation also holds every `compare/` case, and a `build/` case
+//! but for its steps, to what an order is: each version stands the same as
+//! itself, the standing of `b` against `a` is that of `a` against `b`
+//! reversed, and the step between them is the same both ways.
 
 #[cfg(test)]
 mod runner {
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_version::{Bump, BumpPattern, Bumps, Error, Limits, Scheme, Step, Version};
+    use lunarlight_version::{
+        BuildForm, Bump, BumpPattern, Bumps, Error, Limits, Scheme, Step, Version,
+    };
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -108,6 +116,13 @@ mod runner {
     #[serde(deny_unknown_fields)]
     struct Compare {
         scheme: String,
+        versions: Vec<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Built {
+        form: String,
         versions: Vec<String>,
     }
 
@@ -211,6 +226,28 @@ mod runner {
         json!({ "ok": { "standings": standings, "steps": steps } })
     }
 
+    fn built(input: Json, case: &str) -> Json {
+        let input: Built = serde_json::from_value(input).unwrap();
+        let form = match BuildForm::new(&input.form) {
+            Ok(form) => form,
+            Err(error) => return json!({ "error": error.kind() }),
+        };
+        let read = |text: &String| Version::read(Scheme::Tag, text, &Limits::default()).unwrap();
+        let versions: Vec<Version> = input.versions.iter().map(read).collect();
+        let mut standings = Vec::new();
+        for one in &versions {
+            let mut row = Vec::new();
+            for two in &versions {
+                let standing = one.against_built(two, &form);
+                let reversed = two.against_built(one, &form);
+                assert_eq!(reversed, standing.reversed(), "{case}: {one} {two}");
+                row.push(standing.name());
+            }
+            standings.push(row);
+        }
+        json!({ "ok": { "standings": standings } })
+    }
+
     fn mixed(input: Json) -> Json {
         let input: Mixed = serde_json::from_value(input).unwrap();
         match (version(&input.a), version(&input.b)) {
@@ -285,6 +322,7 @@ mod runner {
 
     fn answer(case: &str, input: Json) -> Json {
         match case.split('/').next() {
+            Some("build") => built(input, case),
             Some("bump") => bumped(input),
             Some("message") => messaged(input),
             Some("pattern") => patterned(input),

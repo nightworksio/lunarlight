@@ -3,8 +3,9 @@
 
 use std::fmt;
 
-use crate::number::{UNSIGNED, digits, number};
-use crate::{Error, Limits, Standing, Step};
+use crate::build::in_tag;
+use crate::number::whole;
+use crate::{BuildForm, Error, Limits, Standing, Step};
 
 /// The most bytes a tag has, each a character of ASCII, as the OCI
 /// distribution specification writes the grammar every registry takes:
@@ -26,7 +27,8 @@ pub const MOST_TAG_BYTES: usize = 128;
 /// read as zero, so `4.0` precedes `4.0.1` and is the same as `4.0.0`. Two
 /// tags of one release whose suffixes differ cannot be ordered, and nor can
 /// a tag that is not a version, `latest` or `nightly`, against any but
-/// itself.
+/// itself. Where the caller knows how a builder counts its builds,
+/// [`against_built`](Self::against_built) orders those of one release.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Tag {
     text: String,
@@ -53,9 +55,7 @@ impl Tag {
         if first.is_none() {
             return Err(Error::Syntax { at: 0 });
         }
-        let allowed =
-            |byte: &u8| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'-');
-        if let Some(wrong) = text.bytes().position(|byte| !allowed(&byte)) {
+        if let Some(wrong) = text.bytes().position(|byte| !in_tag(byte)) {
             return Err(Error::Syntax { at: wrong });
         }
         if text.len() > MOST_TAG_BYTES {
@@ -108,6 +108,29 @@ impl Tag {
         }
     }
 
+    /// How it stands against `other`, two builds of one release ordered by
+    /// the number their suffixes hold where both are of `form`: with
+    /// `ls{build}`, `4.0.15-ls123` is earlier than `4.0.15-ls124`, and the
+    /// same as `4.0.15-ls0123`.
+    ///
+    /// Tags of two releases are ordered by their releases, whatever their
+    /// builds. A build of another form, and the release's own tag, which has
+    /// no suffix, stay untellable against a build of this one: the form says
+    /// nothing of either.
+    #[must_use]
+    pub fn against_built(&self, other: &Self, form: &BuildForm) -> Standing {
+        // The step is a build where the release is one and the suffixes are
+        // not.
+        if self.step(other) != Step::Build {
+            return self.against(other);
+        }
+        let build = |tag: &Self| form.build(tag.suffix()?);
+        match (build(self), build(other)) {
+            (Some(one), Some(two)) => Standing::from(one.cmp(&two)),
+            _ => Standing::Untellable,
+        }
+    }
+
     /// How large the step to `other` is: the suffix alone moving is a
     /// [`Step::Build`], the same release built again.
     #[must_use]
@@ -137,13 +160,7 @@ impl fmt::Display for Tag {
 /// joined by dots, or one is too large to hold: a release that cannot be
 /// read whole is one whose order is not asserted.
 pub(crate) fn numbers(release: &str) -> Option<Vec<u64>> {
-    release
-        .split('.')
-        .map(|part| {
-            let whole = !part.is_empty() && digits(part) == part.len();
-            whole.then(|| number(part, 0, UNSIGNED).ok()).flatten()
-        })
-        .collect()
+    release.split('.').map(whole).collect()
 }
 
 /// The numbers of two releases side by side, the shorter's missing ones as

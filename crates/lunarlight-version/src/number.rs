@@ -27,6 +27,14 @@ pub(crate) fn number(digits: &str, at: usize, most: u64) -> Result<u64, Error> {
         .ok_or(Error::TooLarge { at })
 }
 
+/// The number `text` is, where it is ASCII digits and nothing else and no
+/// larger than [`UNSIGNED`]: a number that cannot be read whole is one whose
+/// order is not asserted.
+pub(crate) fn whole(text: &str) -> Option<u64> {
+    let is_whole = !text.is_empty() && digits(text) == text.len();
+    is_whole.then(|| number(text, 0, UNSIGNED).ok()).flatten()
+}
+
 /// How many ASCII digits `text` starts with.
 pub(crate) fn digits(text: &str) -> usize {
     text.bytes().take_while(u8::is_ascii_digit).count()
@@ -50,6 +58,16 @@ mod tests {
             number("9223372036854775808", 1, SIGNED),
             Err(Error::TooLarge { at: 1 })
         );
+    }
+
+    #[test]
+    fn a_whole_number_is_digits_alone_and_held() {
+        assert_eq!(whole("0"), Some(0));
+        assert_eq!(whole("007"), Some(7));
+        assert_eq!(whole("18446744073709551615"), Some(u64::MAX));
+        for text in ["", "a1", "1a", "1.0", "18446744073709551616"] {
+            assert_eq!(whole(text), None, "{text}");
+        }
     }
 
     #[test]
