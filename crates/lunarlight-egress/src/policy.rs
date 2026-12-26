@@ -34,7 +34,8 @@ pub struct Policy {
     pub idle: Timeout,
     /// How long a request may take, from sending it to the end of its
     /// answer, or no limit on the whole where there is none. A redirect
-    /// that is followed is a request of its own.
+    /// that is followed is a request of its own, which a
+    /// [`deadline`](Self::deadline) holds with the rest.
     ///
     /// None is for a request whose answer takes as long as the service
     /// holds it, a long poll or a stream of events, which
@@ -44,6 +45,21 @@ pub struct Policy {
     /// stopped answering; an answer that keeps coming is read until it ends
     /// or reaches the body's ceiling.
     pub total: Option<Timeout>,
+    /// How long everything one request comes to may take, or no limit where
+    /// there is none, as is the standard: every lookup, every redirect it
+    /// follows and every body read, to the end of the last answer.
+    ///
+    /// Without one, a request that follows redirects may take its
+    /// [`total`](Self::total) for each, and a lookup beside it. The client
+    /// is given up on where the time passes, on the timer of the resolver
+    /// the policy looks names up through, and the request fails as timed
+    /// out, saying [`DEADLINE_PASSED`](Self::DEADLINE_PASSED). An adapter
+    /// that has no timer to give a request up by refuses a policy with one,
+    /// as [`Unkept::Deadline`](crate::Unkept::Deadline).
+    ///
+    /// It is a request's: a dial and a WebSocket's handshake are held to
+    /// [`connect`](Self::connect).
+    pub deadline: Option<Timeout>,
     /// The most bytes of a response's body that are read, and never more than
     /// [`MOST_BODY_BYTES`](Self::MOST_BODY_BYTES). A request may ask for less;
     /// one that asks for no ceiling of its own reads this many, more than
@@ -132,6 +148,10 @@ impl Policy {
     /// [`total`](Self::total): what every adapter says, so that a timeout
     /// reads the same whichever one sent the request.
     pub const TOTAL_PASSED: &str = "it was not answered in the time the policy gives";
+    /// Why a request was given up on that took longer than the policy's
+    /// [`deadline`](Self::deadline), whichever adapter sent it.
+    pub const DEADLINE_PASSED: &str =
+        "it was not answered, with every redirect it followed, by the policy's deadline";
     /// Why a connection was given up on that did not open within
     /// [`connect`](Self::connect): what every adapter says, so that a
     /// timeout reads the same whichever one opened it.
@@ -142,6 +162,7 @@ impl Policy {
         connect: Timeout::seconds::<10>(),
         idle: Timeout::seconds::<30>(),
         total: Some(Timeout::seconds::<30>()),
+        deadline: None,
         body_most: Self::BODY,
         proxy: Proxy::Direct,
         proxy_basic: ProxyCredentials::OverTls,
@@ -190,6 +211,25 @@ impl Policy {
     #[must_use]
     pub fn idle(self, idle: Timeout) -> Self {
         Self { idle, ..self }
+    }
+
+    /// The policy with everything one request comes to, its redirects and
+    /// its body among it, done within `deadline`, as
+    /// [`deadline`](Self::deadline) says.
+    ///
+    /// ```
+    /// use lunarlight_egress::{Policy, Timeout};
+    ///
+    /// let policy = Policy { redirects: 3, ..Policy::STANDARD }
+    ///     .deadline(Timeout::seconds::<20>());
+    /// assert_eq!(policy.deadline, Some(Timeout::seconds::<20>()));
+    /// ```
+    #[must_use]
+    pub fn deadline(self, deadline: Timeout) -> Self {
+        Self {
+            deadline: Some(deadline),
+            ..self
+        }
     }
 
     /// The longest a request waits for any one part of its answer: the
@@ -527,6 +567,7 @@ mod tests {
                 connect: Timeout::new(Duration::from_secs(10)).unwrap(),
                 idle: Timeout::new(Duration::from_secs(30)).unwrap(),
                 total: Some(Timeout::new(Duration::from_secs(30)).unwrap()),
+                deadline: None,
                 body_most: 33_554_432,
                 proxy: Proxy::Direct,
                 proxy_basic: ProxyCredentials::OverTls,
@@ -560,6 +601,22 @@ mod tests {
             }
         );
         assert_eq!(waiting.connect, Policy::STANDARD.connect);
+    }
+
+    #[test]
+    fn a_deadline_changes_nothing_else() {
+        let policy = Policy {
+            redirects: 3,
+            ..Policy::STANDARD
+        };
+        let deadline = Timeout::seconds::<20>();
+        assert_eq!(
+            policy.clone().deadline(deadline),
+            Policy {
+                deadline: Some(deadline),
+                ..policy
+            }
+        );
     }
 
     #[test]

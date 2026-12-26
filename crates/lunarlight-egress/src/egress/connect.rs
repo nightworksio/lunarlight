@@ -16,12 +16,9 @@
 //! `connect` as well, which a lookup that took most of it would otherwise
 //! begin afresh.
 
-use std::future::poll_fn;
-use std::pin::pin;
-use std::task::Poll;
-
-use lunarlight_clock::Timer;
+use lunarlight_clock::{Timeout, Timer};
 use lunarlight_http::{HttpError, Method, Request, UnansweredKind};
+use lunarlight_port::{Raced, first};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{
     Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, NotASocket, WebSockets,
@@ -95,16 +92,23 @@ impl<D: Dialer, R: Resolver + Timer> Dialer for Egress<D, R> {
 
 impl<C, R: Timer> Egress<C, R> {
     /// What `work` came to within the policy's `connect`, on the resolver's
-    /// timer, or nothing where the time passed first. The work is asked
-    /// first, so work that is done as the time passes is taken.
+    /// timer, or nothing where the time passed first.
     pub(super) async fn in_time<T>(&self, work: impl Future<Output = T>) -> Option<T> {
-        let mut work = pin!(work);
-        let mut passed = pin!(self.resolver.sleep(self.policy.connect.get()));
-        poll_fn(|context| match work.as_mut().poll(context) {
-            Poll::Ready(done) => Poll::Ready(Some(done)),
-            Poll::Pending => passed.as_mut().poll(context).map(|()| None),
-        })
-        .await
+        self.within(self.policy.connect, work).await
+    }
+
+    /// What `work` came to within `time`, on the resolver's timer, or nothing
+    /// where the time passed first. The work is asked first, so work that is
+    /// done as the time passes is taken, and is dropped where it is not done.
+    pub(super) async fn within<T>(
+        &self,
+        time: Timeout,
+        work: impl Future<Output = T>,
+    ) -> Option<T> {
+        match first(work, self.resolver.sleep(time.get())).await {
+            Raced::One(done) => Some(done),
+            Raced::Other(()) => None,
+        }
     }
 }
 

@@ -3,10 +3,10 @@
 use std::time::Duration;
 
 use lunarlight_clock::{Clock, Timer};
-use lunarlight_http::{Http, HttpError, Request, Response};
+use lunarlight_http::{Http, HttpError, Request, Response, UnansweredKind};
 
 use crate::destination::Destination;
-use crate::hosted::{NoResolver, Unkept};
+use crate::hosted::{NoResolver, Timed, Unkept};
 use crate::origins::{self, Origins};
 use crate::outward::{self, Inward, Names};
 use crate::policy::{Outward, Policy, SpecialUse};
@@ -69,11 +69,30 @@ impl<H> Egress<H, NoResolver> {
     /// Where the policy asks what no such host can keep, as [`Unkept`] says.
     /// [`Policy::STANDARD`] does: how names are left has to be said, as
     /// [`Outward::NamesUnchecked`] or [`Outward::InternalAllowed`], through
-    /// [`Policy::outward`].
+    /// [`Policy::outward`]. So does one with a [`deadline`](Policy::deadline),
+    /// which a host with a timer keeps through
+    /// [`hosted_on`](Egress::hosted_on).
     pub fn hosted(client: H, policy: Policy) -> Result<Self, Unkept> {
-        match Unkept::of(&policy) {
+        let untimed = policy.deadline.map(|_| Unkept::Deadline);
+        match Unkept::of(&policy).or(untimed) {
             Some(unkept) => Err(unkept),
             None => Ok(Self::new(client, NoResolver, policy)),
+        }
+    }
+}
+
+impl<H, T> Egress<H, Timed<T>> {
+    /// `client`, held to `policy` as [`hosted`](Egress::hosted) holds one, on
+    /// a host whose `timer` a request is given up by, so that it keeps a
+    /// [`deadline`](Policy::deadline) as well.
+    ///
+    /// # Errors
+    ///
+    /// As [`hosted`](Egress::hosted), but for the deadline.
+    pub fn hosted_on(client: H, timer: T, policy: Policy) -> Result<Self, Unkept> {
+        match Unkept::of(&policy) {
+            Some(unkept) => Err(unkept),
+            None => Ok(Self::new(client, Timed::new(timer), policy)),
         }
     }
 }
@@ -185,6 +204,25 @@ fn anywhere(request: Request) -> Result<Request, Inward> {
 }
 
 impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
+    /// The answer to `request` by the policy's deadline, where it has one:
+    /// what [`sent`](Self::sent) comes to, or that it timed out, with
+    /// whatever was under way dropped.
+    async fn by_deadline(
+        &self,
+        request: Request,
+        origins: Option<&Origins>,
+    ) -> Result<Response, HttpError> {
+        let Some(deadline) = self.policy.deadline else {
+            return self.sent(request, origins).await;
+        };
+        let url = request.url.clone();
+        let sent = self.within(deadline, self.sent(request, origins)).await;
+        sent.unwrap_or_else(|| {
+            let passed = Policy::DEADLINE_PASSED;
+            Err(HttpError::new(UnansweredKind::TimedOut, &url, passed))
+        })
+    }
+
     /// The answer to `request`, with its redirects followed as the policy
     /// says, or as `origins` say where it is sent with them.
     async fn sent(
@@ -239,7 +277,7 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
 
 impl<H: Http, R: Resolver + Timer + Clock> Http for Egress<H, R> {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
-        self.sent(request, None).await
+        self.by_deadline(request, None).await
     }
 }
 
@@ -256,6 +294,6 @@ pub struct Following<'a, H, R> {
 
 impl<H: Http, R: Resolver + Timer + Clock> Http for Following<'_, H, R> {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
-        self.egress.sent(request, Some(self.origins)).await
+        self.egress.by_deadline(request, Some(self.origins)).await
     }
 }

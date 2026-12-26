@@ -8,6 +8,8 @@ mod bound;
 #[cfg(test)]
 mod connect;
 #[cfg(test)]
+mod deadline;
+#[cfg(test)]
 mod egress;
 #[cfg(test)]
 mod following;

@@ -54,7 +54,9 @@
 //!   connection, a request or a pause in its answer is waited for, which
 //!   is more than no time, `lunarlight_clock`'s, which every adapter holds
 //!   its timers to; a waiting call, a long poll or a stream, has no total
-//!   ([`Policy::without_total`]) and is still held to the others,
+//!   ([`Policy::without_total`]) and is still held to the others, and a
+//!   deadline ([`Policy::deadline`]) holds a request with every redirect it
+//!   follows and the bodies read,
 //!   [`Proxy`], with [`ProxyCredentials`], whether a proxy reached in the
 //!   clear may be told who asks, which it is not by default, and
 //!   [`Policy::proxy_at`], a proxy's URL read as that says, a [`ProxyAt`]
@@ -68,8 +70,9 @@
 //!   special-use name such as `printer.local` is refused unasked, as it is
 //!   by default, and [`OneLabel`], the hosts of one label, such as `db`, it may
 //!   lead to wherever they are, each other one being refused unasked.
-//! - [`Policy::IDLE_PASSED`] and [`Policy::TOTAL_PASSED`], why an adapter
-//!   says it gave a request up, the same in every one.
+//! - [`Policy::IDLE_PASSED`], [`Policy::TOTAL_PASSED`] and
+//!   [`Policy::DEADLINE_PASSED`], why a request was given up on, the same
+//!   whichever adapter sent it.
 //! - [`Origins`], the other origins one request may be redirected to, sent
 //!   through [`Egress::following`] as a [`Following`].
 //! - A request that carries a secret bound to hosts, as `lunarlight_secret`
@@ -85,7 +88,8 @@
 //!   host on either list is one every client reaches: an A-label that
 //!   writes no name UTS #46 takes, such as `xn--a`, is refused, as
 //!   browsers, Node and the Rust clients refuse it.
-//! - [`Unkept`] and [`NoResolver`], for a host that looks names up itself,
+//! - [`Unkept`] and [`NoResolver`], or [`Timed`] where it has a timer to keep a
+//!   deadline by, for a host that looks names up itself,
 //!   and so keeps less of a policy, with what every adapter for such a host
 //!   says alike: [`held_to_addresses`], the request or the connection it
 //!   cannot make, [`counted`], a limit in the unit the host counts in, and
@@ -148,7 +152,7 @@ mod tables;
 mod tunnel;
 
 pub use egress::{Egress, Following};
-pub use hosted::{NoResolver, Unkept, counted, held_to_addresses, timer_millis};
+pub use hosted::{NoResolver, Timed, Unkept, counted, held_to_addresses, timer_millis};
 pub use hosts::{Hosts, NotAHost};
 pub use identity::Identity;
 pub use list::EntryFault;
