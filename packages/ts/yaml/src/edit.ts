@@ -6,7 +6,7 @@
 // comment, every blank line and the order the author chose, so a program that changes one setting
 // in a file someone else owns changes the bytes of that one value and no others.
 
-import { firstLineEnd, utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { firstLineEnd, stepIndex, utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
 
 import { block } from './block.ts';
 import { YamlError, type Reason } from './error.ts';
@@ -297,7 +297,7 @@ class Walker {
             if (anchor !== 0) {
                 throw refusal('shared', this.#chars, start);
             }
-            if (!mapping && index(String(this.#path[depth])) === undefined) {
+            if (!mapping && stepIndex(String(this.#path[depth])) === undefined) {
                 throw refusal('mismatch', this.#chars, start);
             }
         }
@@ -363,7 +363,7 @@ class Walker {
         if (frame.depth === undefined || step === undefined) {
             return [undefined, frame.flow];
         }
-        const names = frame.mapping ? name === step : index(step) === next;
+        const names = frame.mapping ? name === step : stepIndex(step) === next;
         return [names ? frame.depth + 1 : undefined, frame.flow];
     }
 
@@ -373,12 +373,6 @@ class Walker {
             frame.end = Math.max(frame.end, end);
         }
     }
-}
-
-/** The index `step` names: decimal digits without a leading zero, as a safe integer. */
-export function index(step: string): number | undefined {
-    const number = Number(step);
-    return /^(?:0|[1-9]\d*)$/u.test(step) && Number.isSafeInteger(number) ? number : undefined;
 }
 
 /**

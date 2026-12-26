@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { afterLine, alike, index, lineEnd } from '../src/edit.ts';
+import { afterLine, alike, lineEnd } from '../src/edit.ts';
 import { Limits, Options, put, read, type Scalar, set, YamlError } from '../src/index.ts';
 import { own, properties } from '../src/properties.ts';
 
@@ -366,10 +366,6 @@ describe('a key put', () => {
 });
 
 test('the helpers answer at the edges of a text', () => {
-    expect(index('0')).toBe(0);
-    expect(index('10')).toBe(10);
-    expect(index('')).toBeUndefined();
-    expect(index('99999999999999999999999')).toBeUndefined();
     expect(afterLine(['a'], 0)).toBe(0);
     expect(afterLine(['a', '\n', 'b'], 1)).toBe(2);
     expect(afterLine(['a', '\r', '\n', 'b'], 1)).toBe(3);
