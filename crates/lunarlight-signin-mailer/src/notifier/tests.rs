@@ -63,6 +63,8 @@ fn wording() -> Wording {
         .verify("https://notes.example/v", Template::new("V", "{link}"))
         .and_then(|some| some.reset("https://notes.example/r", Template::new("R", "{link}")))
         .and_then(|some| some.taken(Template::new("T", "It is yours.")))
+        .and_then(|some| some.password_changed(Template::new("New", "It is new.")))
+        .and_then(|some| some.passkey(Template::new("Pass", "One was added.")))
         .and_then(|some| some.factor_on(Template::new("On", "It is on.")))
         .and_then(|some| some.factor_off(Template::new("Off", "It is off.")))
         .and_then(|some| some.recovery_codes(Template::new("Codes", "They are new.")))

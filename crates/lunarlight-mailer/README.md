@@ -75,7 +75,7 @@ assert_eq!(http.finish(), Ok(()));
   the application's own callback, and `Worded`, one that leaves none
   out, which writes each as a `Mail`. A notice with no wording is
   refused as the program starts, and never as it is sent; a program that
-  has no passwords, no second factor or no access keys says so.
+  has none of a kind, such as no passkeys, says so.
 
 ## What a mail may hold
 

@@ -24,6 +24,12 @@ const RESET: &str = "reset";
 /// The kind of the notice that tells an address's holder it is taken.
 const TAKEN: &str = "taken";
 
+/// The kind of the notice that a password was changed or reset.
+const PASSWORD_CHANGED: &str = "password_changed";
+
+/// The kind of the notice that a passkey was registered.
+const PASSKEY: &str = "passkey";
+
 /// The kind of the notice that a second factor was turned on.
 const FACTOR_ON: &str = "factor_on";
 
@@ -40,7 +46,10 @@ const RECOVERY_USED: &str = "recovery_used";
 const ACCESS_KEY: &str = "access_key";
 
 /// The notices of a password's work.
-const PASSWORDS: [&str; 3] = [VERIFY, RESET, TAKEN];
+const PASSWORDS: [&str; 4] = [VERIFY, RESET, TAKEN, PASSWORD_CHANGED];
+
+/// The notices of passkeys.
+const PASSKEYS: [&str; 1] = [PASSKEY];
 
 /// The notices of a second factor.
 const SECOND_FACTOR: [&str; 4] = [FACTOR_ON, FACTOR_OFF, RECOVERY_CODES, RECOVERY_USED];
@@ -100,13 +109,15 @@ enum Words {
 /// What each notice of a sign-in says, in the application's words: of a
 /// password's work, the mail that verifies an address, the one that resets
 /// a password, and the one that tells an address's holder that somebody
-/// asked for an account by it; and what tells a person that their second
-/// factor was changed or their recovery code used, or that an access key
-/// was made for them.
+/// asked for an account by it; and what tells a person that their password
+/// or their second factor was changed, their recovery code used, or a
+/// passkey or an access key made for them.
 ///
 /// The last are for whoever did not do it, who learns of it by nothing
 /// else. So a wording that says nothing of them is not whole: an
-/// application that has no second factor or no access keys says so, with
+/// application that has none of a kind says so, with
+/// [`without_passwords`](Self::without_passwords),
+/// [`without_passkeys`](Self::without_passkeys),
 /// [`without_second_factor`](Self::without_second_factor) and
 /// [`without_access_keys`](Self::without_access_keys).
 ///
@@ -123,13 +134,16 @@ enum Words {
 ///     .html("<p><a href=\"{link}\">Verify your address</a></p>");
 /// let reset = Template::new("Set a new password", "Open {link} to set one.");
 /// let taken = Template::new("Somebody asked", "An account was asked for by your address.");
+/// let changed = Template::new("Your password was changed", "Was it you?");
 /// let key = Template::new("A new access key", "The key \"{name}\" was made. Was it you?");
 ///
 /// let wording = Wording::new()
 ///     .verify("https://notes.example/verify", verify)?
 ///     .reset("https://notes.example/reset", reset)?
 ///     .taken(taken)?
+///     .password_changed(changed)?
 ///     .access_key(key)?
+///     .without_passkeys()
 ///     .without_second_factor();
 /// assert!(wording.whole().is_ok());
 /// # Ok::<(), lunarlight_mailer::MailError>(())
@@ -182,6 +196,26 @@ impl Wording {
     /// for a link: this mail carries none.
     pub fn taken(self, template: Template) -> Result<Self, MailError> {
         self.plain(TAKEN, template)
+    }
+
+    /// The same, the mail that tells a person that their password was
+    /// changed or reset worded as `template`.
+    ///
+    /// # Errors
+    ///
+    /// As [`taken`](Self::taken) says.
+    pub fn password_changed(self, template: Template) -> Result<Self, MailError> {
+        self.plain(PASSWORD_CHANGED, template)
+    }
+
+    /// The same, the mail that tells a person that a passkey signs in to
+    /// their account from here on worded as `template`.
+    ///
+    /// # Errors
+    ///
+    /// As [`taken`](Self::taken) says.
+    pub fn passkey(self, template: Template) -> Result<Self, MailError> {
+        self.plain(PASSKEY, template)
     }
 
     /// The same, the mail that tells a person that an authenticator app
@@ -238,10 +272,16 @@ impl Wording {
     }
 
     /// The same, for an application where nobody has a password, which
-    /// sends none of `verify`, `reset` and `taken`.
+    /// sends none of `verify`, `reset`, `taken` and `password_changed`.
     #[must_use]
     pub fn without_passwords(self) -> Self {
         self.lacking(&PASSWORDS)
+    }
+
+    /// The same, for an application where nobody has a passkey.
+    #[must_use]
+    pub fn without_passkeys(self) -> Self {
+        self.lacking(&PASSKEYS)
     }
 
     /// The same, for an application where nobody has a second factor.
@@ -266,7 +306,8 @@ impl Wording {
     /// A notice with no wording is refused here, as the application starts,
     /// and never as it is sent.
     pub fn whole(self) -> Result<Worded, MailError> {
-        let kinds = PASSWORDS.iter().chain(&SECOND_FACTOR).chain(&ACCESS_KEYS);
+        let first = PASSWORDS.iter().chain(&PASSKEYS);
+        let kinds = first.chain(&SECOND_FACTOR).chain(&ACCESS_KEYS);
         for kind in kinds.copied() {
             if !self.words.contains_key(kind) && !self.without.contains(kind) {
                 return Err(MailError::unworded(kind));

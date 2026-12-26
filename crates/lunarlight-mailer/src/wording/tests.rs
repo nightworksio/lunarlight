@@ -38,6 +38,8 @@ fn wording() -> Wording {
 fn changes(wording: Wording) -> Result<Wording, MailError> {
     let said = |kind: &str| Template::new(kind, &format!("Was it you? {kind}"));
     wording
+        .password_changed(said("password_changed"))?
+        .passkey(said("passkey"))?
         .factor_on(said("factor_on"))?
         .factor_off(said("factor_off"))?
         .recovery_codes(said("recovery_codes"))?
@@ -89,7 +91,14 @@ fn an_address_that_is_taken_is_told_so_and_sent_no_link() {
 #[test]
 fn a_change_to_an_account_is_told_in_the_words_of_its_kind() {
     let worded = worded();
-    for kind in ["factor_on", "factor_off", "recovery_codes", "recovery_used"] {
+    for kind in [
+        "password_changed",
+        "passkey",
+        "factor_on",
+        "factor_off",
+        "recovery_codes",
+        "recovery_used",
+    ] {
         let mail = worded.plain(kind, ADA).unwrap();
         assert_eq!(mail.subject, kind);
         assert_eq!(mail.text, format!("Was it you? {kind}"));
@@ -110,6 +119,7 @@ fn an_application_that_has_none_of_a_kind_says_so_and_words_the_rest() {
     let passwords = wording().whole().unwrap();
     let none = Wording::new()
         .without_passwords()
+        .without_passkeys()
         .without_second_factor()
         .without_access_keys();
     let none = none.whole().unwrap();
@@ -117,10 +127,12 @@ fn an_application_that_has_none_of_a_kind_says_so_and_words_the_rest() {
     for kind in ["taken", "factor_off"] {
         assert_eq!(none.plain(kind, ADA), Err(MailError::unworded(kind)));
     }
+    let first = || Wording::new().without_passwords();
     let left = [
-        (Wording::new().without_passwords(), "factor_on"),
+        (first(), "passkey"),
+        (first().without_passkeys(), "factor_on"),
         (
-            Wording::new().without_passwords().without_second_factor(),
+            first().without_passkeys().without_second_factor(),
             "access_key",
         ),
         (
@@ -193,7 +205,7 @@ fn a_wording_that_leaves_a_notice_out_is_not_whole() {
                 .unwrap()
                 .taken(telling_taken())
                 .unwrap(),
-            "factor_on",
+            "password_changed",
         ),
     ];
     for (wording, missing) in all_but {
