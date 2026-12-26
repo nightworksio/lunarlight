@@ -532,6 +532,7 @@ there, so no credential is written into the JSON either way.
 | `mcp` | package | no | no | no | no | no | A message of a few kilobytes is read and answered once for each request of a client, which crossing into a binding costs more than. |
 | `browser` | package | no | no | no | no | no | A run is a few commands for each page and waits on the browser between them, which crossing into a binding costs more than. |
 | `prose` | package | yes | no | no | no | no | A label, a message or a key is a few dozen characters, asked once for each text a tool reads and many thousands in a run, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `parts` | package | no | no | no | no | no | What a page's parts answer a key and a scroll with, many times a second, where the page is. In TypeScript the package is small, and crossing into the module would cost more than the work. No server has a focus. |
 | `shortcuts` | package | no | no | no | no | no | A press of a key is answered where the page is, in the time between it and what it does. In TypeScript the package is small, and crossing into the module at each press would cost more than the work. No server has a keyboard. |
 | `hls` | package | no | no | no | no | no | A playlist is read once for each fetch of it and rewritten once for each one served, from a few kilobytes to a few megabytes, which crossing into a binding costs more than. |
 | every other component | no | no | no | no | no | no | Rust only (ADR-0007). |

@@ -1,0 +1,411 @@
+// A list walked by keys, of a few rows or of many thousands.
+
+import { type Attributes, id } from './attribute.ts';
+import { PartsError, placesOf } from './error.ts';
+import { Heights, LEVELS } from './heights.ts';
+import { type Key, type Step, stepOf } from './step.ts';
+import type { Direction } from './writing.ts';
+
+/** The most rows of a list: 1,048,576. */
+export const MOST_ROWS: number = 2 ** LEVELS;
+
+/** The most rows that are drawn at once, however low each is said to be. */
+export const MOST_DRAWN = 500;
+
+/**
+ * The greatest height of a row, in the caller's unit: a greater one is taken as this, so that no sum
+ * of heights passes what a number holds exactly.
+ */
+export const MOST_HEIGHT: number = 2 ** 24;
+
+/** What a list is to a person who does not see it: chosen from, acted by, or read. */
+export type Role = 'listbox' | 'menu' | 'list';
+
+/** Each role of a list, with the role of its rows. */
+export const ROLES: ReadonlyMap<Role, string> = new Map<Role, string>([
+    ['listbox', 'option'],
+    ['menu', 'menuitem'],
+    ['list', 'listitem'],
+]);
+
+/**
+ * Where the browser's focus is while a list is walked.
+ *
+ * - `roving`: on the row itself, which alone can be reached by Tab. It is the way for a list of its
+ *   own, since the browser scrolls to the row and every screen reader follows the focus.
+ * - `pointed`: on another element, which names the row by `aria-activedescendant`: for a list beside
+ *   a text field that is typed in all the while, as one that filters it.
+ */
+export type Focus = 'roving' | 'pointed';
+
+/** Both ways. */
+export const FOCUSES: readonly Focus[] = ['roving', 'pointed'];
+
+/** What is seen of a list, along its own line and in the unit of its heights. */
+export interface View {
+    /** How far the list is scrolled. */
+    readonly top: number;
+    /** How much of it is seen. */
+    readonly height: number;
+    /** How far past each end of that rows are drawn. */
+    readonly beyond?: number;
+}
+
+/** The rows to draw, and the room to leave for the rest. */
+export interface Drawn {
+    /** The first row to draw, by its place. */
+    readonly first: number;
+    /** The place just past the last. */
+    readonly end: number;
+    /** The height of the rows before the first. */
+    readonly before: number;
+    /** The height of the rows from `end` on. */
+    readonly after: number;
+    /**
+     * The row that Tab reaches, or that is pointed at, where it is not among them. It is drawn all
+     * the same, at its own `top`: a row that has the focus and is taken out of the page drops the
+     * focus to the top of it, and `aria-activedescendant` that names no element says nothing.
+     */
+    readonly kept: number | undefined;
+}
+
+/** The row that is gone to. */
+export interface Move {
+    readonly key: string;
+    /** The `id` of its element. */
+    readonly id: string;
+    /** Whether the browser's focus goes to that element. */
+    readonly focus: boolean;
+}
+
+/** What came of rows that changed. */
+export interface Changed {
+    /** How far the list is to be scrolled for what was seen to stay where it was. */
+    readonly top: number;
+    /** The row that is active in the place of one that is gone. */
+    readonly moved: Move | undefined;
+    /**
+     * Whether the active row is gone and none is left to take its place, so that the focus goes where
+     * the caller's plan says.
+     */
+    readonly emptied: boolean;
+}
+
+/** How a list is, beside its rows. */
+export interface ListOptions {
+    /** How high a row is taken to be until it is measured. */
+    readonly guess: number;
+    /** Where the browser's focus is: `roving` where it is left out. */
+    readonly focus?: Focus;
+    /** The direction the rows are side by side in; one below the other where it is left out. */
+    readonly across?: Direction;
+}
+
+/**
+ * The height `height` as it is held: one at least, so that a row that is not laid out yet does not
+ * bring every row after it into view.
+ */
+function held(height: number): number {
+    return Math.min(Math.max(Math.round(height), 1), MOST_HEIGHT);
+}
+
+/** The place of each of `keys`, refused where they are no list. */
+function rowsOf(keys: readonly string[]): ReadonlyMap<string, number> {
+    if (keys.length > MOST_ROWS) {
+        throw new PartsError('many');
+    }
+    return placesOf(keys);
+}
+
+/**
+ * A list of rows, each known by a key of its own.
+ *
+ * It holds which row is active, which is chosen, and how high each is, all by the row's key: rows may
+ * be filtered, put in another order, added and taken away, and what was active stays so.
+ *
+ * Asking which rows to draw, taking a step and measuring a row cost the same in a list of a hundred
+ * thousand as in one of ten. Only the constructor and {@link change} pass over all the rows.
+ */
+export class List {
+    readonly #id: string;
+    readonly #role: Role;
+    readonly #guess: number;
+    readonly #focus: Focus;
+    readonly #across: Direction | undefined;
+    #keys: readonly string[];
+    #places: ReadonlyMap<string, number>;
+    #heights: Heights;
+    #active: number | undefined;
+    #chosen: string | undefined;
+
+    /**
+     * The list whose element has the id `id`, of the rows `keys`.
+     *
+     * @throws {PartsError} `twice` where two rows have one key, and `many` where there are more than
+     * {@link MOST_ROWS}.
+     */
+    constructor(id: string, role: Role, keys: readonly string[], options: ListOptions) {
+        this.#places = rowsOf(keys);
+        this.#id = id;
+        this.#role = role;
+        this.#keys = [...keys];
+        this.#guess = held(options.guess);
+        this.#focus = options.focus ?? 'roving';
+        this.#across = options.across;
+        this.#heights = new Heights(keys.map(() => this.#guess));
+    }
+
+    /** Its rows' keys, in their order. */
+    get keys(): readonly string[] {
+        return this.#keys;
+    }
+
+    /** The key of the active row, where one is. */
+    get active(): string | undefined {
+        return this.#active === undefined ? undefined : this.#keys[this.#active];
+    }
+
+    /** The height of all the rows. */
+    get height(): number {
+        return this.#heights.total();
+    }
+
+    /** The place of the row `key`, from nought. */
+    place(key: string): number | undefined {
+        return this.#places.get(key);
+    }
+
+    /** How far down the list the row `key` starts. */
+    top(key: string): number | undefined {
+        const at = this.place(key);
+        return at === undefined ? undefined : this.#heights.before(at);
+    }
+
+    /**
+     * The row Tab reaches: the active one, and else the first, so that a list that has rows can
+     * always be gone into. A list that is pointed into has none.
+     */
+    #stop(): number | undefined {
+        return this.#focus === 'pointed' || this.#keys.length === 0
+            ? undefined
+            : (this.#active ?? 0);
+    }
+
+    /** Chooses the row `key`, or none. A filter may have taken it out for now. */
+    choose(key: string | undefined): void {
+        this.#chosen = key;
+    }
+
+    /**
+     * Says how high the row `key` is, as it was measured. Answers whether that changed anything, so
+     * that the rows are drawn again.
+     */
+    measure(key: string, height: number): boolean {
+        const at = this.place(key);
+        if (at === undefined || this.#heights.of(at) === held(height)) {
+            return false;
+        }
+        this.#heights.set(at, held(height));
+        return true;
+    }
+
+    /**
+     * The rows to draw for `view`: those in it and `beyond` it, and the one Tab reaches or that is
+     * pointed at. There are at most {@link MOST_DRAWN}, and that one: those in the view come before
+     * those beyond it, and where there are more in it, those at its top.
+     */
+    draw(view: View): Drawn {
+        const beyond = view.beyond ?? 0;
+        const bottom = view.top + view.height;
+        const seen = this.#heights.at(view.top);
+        const until = this.#heights.at(bottom + beyond) + 1;
+        // What the view leaves of the most is shared by its two sides, and one that needs less than
+        // half leaves the rest to the other.
+        const left = Math.max(MOST_DRAWN - (this.#heights.at(bottom) + 1 - seen), 0);
+        const least = Math.min(until - MOST_DRAWN, seen - Math.floor(left / 2));
+        const first = Math.max(this.#heights.at(view.top - beyond), least);
+        const end = Math.min(until, first + MOST_DRAWN, this.#keys.length);
+        const stop = this.#stop() ?? this.#active;
+        const within = stop !== undefined && stop >= first && stop < end;
+        return {
+            first,
+            end,
+            before: this.#heights.before(first),
+            after: this.height - this.#heights.before(end),
+            kept: within ? undefined : stop,
+        };
+    }
+
+    /** Makes the row at `at` the active one. */
+    #activate(at: number): Move | undefined {
+        const key = this.#keys[at];
+        if (key === undefined) {
+            return undefined;
+        }
+        this.#active = at;
+        return { key, id: id(this.#id, key), focus: this.#focus === 'roving' };
+    }
+
+    /**
+     * Makes the row `key` the active one, as when a person presses on it or the focus came to it.
+     * Nothing where there is no such row.
+     */
+    go(key: string): Move | undefined {
+        const at = this.place(key);
+        return at === undefined ? undefined : this.#activate(at);
+    }
+
+    /**
+     * Takes `step` from the active row, where `page` is how much of the list is seen. It stays at an
+     * end it has come to, and goes at least one row by a page. From a list in which none is active it
+     * goes to the last row by `last`, and to the first by any other. Nothing where there are no rows.
+     *
+     * It is what a key does, and what an application asks for after an action: one that saves a row
+     * and goes on takes `next`.
+     */
+    step(step: Step, page: number): Move | undefined {
+        const last = this.#keys.length - 1;
+        return this.#activate(Math.min(this.#to(step, page, last), last));
+    }
+
+    /** The place `step` goes to, which may be past the last. */
+    #to(step: Step, page: number, last: number): number {
+        if (step === 'last') {
+            return last;
+        }
+        const at = this.#active;
+        if (step === 'first' || at === undefined) {
+            return 0;
+        }
+        const back = Math.max(at - 1, 0);
+        const top = this.#heights.before(at);
+        switch (step) {
+            case 'previous':
+                return back;
+            case 'next':
+                return at + 1;
+            case 'page_back':
+                return Math.min(this.#heights.at(top - page), back);
+            case 'page_on':
+                return Math.max(this.#heights.at(top + page), at + 1);
+        }
+    }
+
+    /** Answers `key`, where it is one that walks this list. */
+    press(key: Key, page: number): Move | undefined {
+        const across = this.#across;
+        const step =
+            across === undefined
+                ? stepOf(key, 'vertical', 'ltr')
+                : stepOf(key, 'horizontal', across);
+        return step === undefined ? undefined : this.step(step, page);
+    }
+
+    /**
+     * How far the list is to be scrolled for the active row to be seen whole, where it is not. One
+     * higher than the view is seen from its top.
+     */
+    reveal(view: View): number | undefined {
+        const at = this.#active;
+        if (at === undefined) {
+            return undefined;
+        }
+        const top = this.#heights.before(at);
+        const least = top + this.#heights.of(at) - view.height;
+        const to = Math.min(Math.max(view.top, least), top);
+        return to === view.top ? undefined : to;
+    }
+
+    /**
+     * Gives the list the rows `keys`, while it is scrolled to `top`.
+     *
+     * Each row that stays keeps its height, and the active one stays so. One that is gone hands it to
+     * its neighbour: the next row after it that stays, or else the nearest before it, or else the
+     * first row there is. What was at the top of the view stays there by the same rule.
+     *
+     * @throws {PartsError} as the constructor, and the list stays as it was.
+     */
+    change(keys: readonly string[], top: number): Changed {
+        const places = rowsOf(keys);
+        const heights = new Heights(
+            keys.map((key) => {
+                const at = this.place(key);
+                return at === undefined ? this.#guess : this.#heights.of(at);
+            }),
+        );
+        const seen = this.#heights.at(top);
+        const stays = this.#heir(seen, places);
+        const into = stays?.itself === true ? top - this.#heights.before(seen) : 0;
+        const active = this.#active;
+        const heir = active === undefined ? undefined : this.#heir(active, places);
+
+        this.#keys = [...keys];
+        this.#places = places;
+        this.#heights = heights;
+        this.#active = undefined;
+        const moved = active === undefined ? undefined : this.#activate(heir?.at ?? 0);
+        return {
+            top: stays === undefined ? 0 : heights.before(stays.at) + into,
+            moved: heir?.itself === true ? undefined : moved,
+            emptied: active !== undefined && moved === undefined,
+        };
+    }
+
+    /**
+     * Who takes the place of the row at `at` among the rows `places`, and whether it is that row
+     * itself: it, or the next after it that is there, or else the nearest before it.
+     */
+    #heir(
+        at: number,
+        places: ReadonlyMap<string, number>,
+    ): { readonly at: number; readonly itself: boolean } | undefined {
+        const inOrder = [...this.#keys.slice(at), ...this.#keys.slice(0, at).reverse()];
+        const heir = inOrder.find((key) => places.has(key));
+        const to = heir === undefined ? undefined : places.get(heir);
+        return to === undefined ? undefined : { at: to, itself: heir === this.#keys[at] };
+    }
+
+    /** The attributes of the list's own element. A plain list has no line in ARIA. */
+    attributes(): Attributes {
+        const axis = this.#across === undefined ? 'vertical' : 'horizontal';
+        return {
+            id: this.#id,
+            role: this.#role,
+            'aria-orientation': this.#role === 'list' ? undefined : axis,
+        };
+    }
+
+    /**
+     * The attributes of the element that keeps the browser's focus while the list is `pointed` into,
+     * a text field beside it or the list's own.
+     */
+    holder(): Attributes {
+        const active = this.active;
+        return {
+            'aria-controls': this.#id,
+            'aria-activedescendant': active === undefined ? undefined : id(this.#id, active),
+        };
+    }
+
+    /**
+     * The attributes of the element of the row `key`. Its place and how many there are are among
+     * them, since a screen reader counts the rows that are drawn and no others.
+     */
+    row(key: string): Attributes | undefined {
+        const at = this.place(key);
+        if (at === undefined) {
+            return undefined;
+        }
+        const stop = this.#stop() === at ? '0' : '-1';
+        const row = {
+            id: id(this.#id, key),
+            role: ROLES.get(this.#role),
+            'aria-posinset': String(at + 1),
+            'aria-setsize': String(this.#keys.length),
+            tabindex: this.#focus === 'roving' ? stop : undefined,
+        };
+        return this.#role === 'listbox'
+            ? { ...row, 'aria-selected': String(this.#chosen === key) }
+            : row;
+    }
+}

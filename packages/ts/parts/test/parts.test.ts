@@ -1,0 +1,446 @@
+import { expect, test } from 'vitest';
+
+import { tables } from '../../tools/files.ts';
+import { KINDS } from '../src/error.ts';
+import { Heights, LEVELS } from '../src/heights.ts';
+import {
+    ACTIVATIONS,
+    AXES,
+    Asking,
+    DIRECTIONS,
+    FOCUSES,
+    KEYS,
+    Leaving,
+    List,
+    MOST_DRAWN,
+    MOST_HEIGHT,
+    MOST_ROWS,
+    Notices,
+    PartsError,
+    ROLES,
+    STATES,
+    STEPS,
+    Tabs,
+    URGENCIES,
+    WAYS,
+    dialogAttributes,
+    fieldAttributes,
+    id,
+    region,
+    settle,
+    stepOf,
+    written,
+} from '../src/index.ts';
+import { AGAIN } from '../src/notice.ts';
+
+/** The rows `a`, `b`, `c` and so on, as many as `text` has letters, each ten high. */
+function listed(text: string): List {
+    return new List('l', 'listbox', Array.from(text), { guess: 10 });
+}
+
+/** The kind and the place `made` is refused by. */
+function refused(made: () => unknown): unknown {
+    try {
+        return made();
+    } catch (error) {
+        return error instanceof PartsError ? [error.kind, error.at] : error;
+    }
+}
+
+test('each table is the crate’s', () => {
+    expect({
+        ACTIVATIONS,
+        AGAIN,
+        AXES,
+        DIRECTIONS,
+        FOCUSES,
+        KEYS,
+        KINDS,
+        LEVELS,
+        MOST_DRAWN,
+        MOST_HEIGHT,
+        MOST_ROWS,
+        ROLES: [...ROLES],
+        STATES,
+        STEPS,
+        URGENCIES,
+        WAYS,
+    }).toEqual(tables('parts'));
+});
+
+test('a refusal says what is wrong and where', () => {
+    const twice = new PartsError('twice', 2);
+    expect([twice.name, twice.message]).toEqual(['PartsError', 'a key is in the list twice, at 2']);
+    expect(new PartsError('empty').message).toBe('the list has nothing in it');
+});
+
+test('heights are summed and found again', () => {
+    const heights = new Heights([10, 20, 30, 40, 50]);
+    const before = (): number[] => [0, 1, 2, 3, 4, 5].map((at) => heights.before(at));
+    expect(before()).toEqual([0, 10, 30, 60, 100, 150]);
+    expect(heights.total()).toBe(150);
+    const found = [-1, 0, 9, 10, 29, 30, 99, 100, 149, 150, 9_999];
+    expect(found.map((offset) => heights.at(offset))).toEqual([0, 0, 0, 1, 1, 2, 3, 4, 4, 4, 4]);
+    heights.set(1, 5);
+    heights.set(4, 60);
+    expect(before()).toEqual([0, 10, 15, 45, 85, 145]);
+    expect([heights.of(1), heights.of(4), heights.of(5)]).toEqual([5, 60, 0]);
+    const none = new Heights([]);
+    expect([none.total(), none.at(5), none.before(0)]).toEqual([0, 0, 0]);
+});
+
+test('a list holds the most rows and no more', () => {
+    const keys = Array.from({ length: MOST_ROWS }, (_, at) => String(at));
+    const long = new List('l', 'list', keys, { guess: 10 });
+    expect(long.height).toBe(10_485_760);
+    expect(long.measure('0', 20)).toBe(true);
+    expect(long.draw({ top: 5_000_010, height: 25 })).toEqual({
+        first: 500_000,
+        end: 500_003,
+        before: 5_000_010,
+        after: 5_485_730,
+        kept: 0,
+    });
+    // However far beyond the view they are, those in it are drawn.
+    const low = new List('l', 'list', keys.slice(0, 2_000), { guess: 1 });
+    const near = (top: number, height: number, beyond: number): unknown => {
+        const { first, end } = low.draw({ top, height, beyond });
+        return [first, end];
+    };
+    expect(near(1_000, 10, 100)).toEqual([900, 1_111]);
+    expect(near(1_000, 10, 600)).toEqual([756, 1_256]);
+    expect(near(1_985, 10, 600)).toEqual([1_500, 2_000]);
+    expect(near(1_000, 800, 600)).toEqual([1_000, 1_500]);
+    expect(near(20, 10, 600)).toEqual([0, 500]);
+    const more = (): unknown => new List('l', 'list', [...keys, 'more'], { guess: 10 });
+    expect(refused(more)).toEqual(['many', undefined]);
+    expect(refused(() => listed('aba'))).toEqual(['twice', 2]);
+});
+
+test('only what is near the view is drawn, with the row Tab reaches', () => {
+    const list = listed('abcdefghij');
+    expect(list.draw({ top: 5, height: 25, beyond: 15 })).toEqual({
+        first: 0,
+        end: 5,
+        before: 0,
+        after: 50,
+        kept: undefined,
+    });
+    list.go('e');
+    const kept = (top: number): number | undefined => list.draw({ top, height: 20 }).kept;
+    // Drawn from its first place, and gone just past its last.
+    expect([kept(40), kept(20), kept(19), kept(50)]).toEqual([undefined, undefined, 4, 4]);
+    expect(listed('').draw({ top: 0, height: 25 })).toEqual({
+        first: 0,
+        end: 0,
+        before: 0,
+        after: 0,
+        kept: undefined,
+    });
+});
+
+test('a row is never nothing high, and at most as high as is held', () => {
+    const list = new List('l', 'menu', ['a', 'b'], { guess: 0 });
+    expect(list.height).toBe(2);
+    expect(list.measure('a', 0.2)).toBe(false);
+    expect(list.measure('a', 10.6)).toBe(true);
+    expect(list.top('b')).toBe(11);
+    expect(list.measure('a', 2 ** 30)).toBe(true);
+    expect(list.top('b')).toBe(MOST_HEIGHT);
+    expect([list.top('x'), list.measure('x', 5)]).toEqual([undefined, false]);
+});
+
+test('a list is walked, and stays at its ends', () => {
+    const list = listed('abcdefghij');
+    const at = (...keys: readonly (typeof KEYS)[number][]): (string | undefined)[] =>
+        keys.map((key) => list.press(key, 25)?.key);
+    expect(at('ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown')).toEqual(['a', 'a', 'b', 'c']);
+    expect(at('PageDown', 'PageUp', 'PageUp', 'End')).toEqual(['e', 'b', 'a', 'j']);
+    expect(at('ArrowDown', 'PageDown', 'Home')).toEqual(['j', 'j', 'a']);
+    expect(at('ArrowLeft', 'ArrowRight', 'Enter', ' ')).toEqual(
+        Array.from('----', () => undefined),
+    );
+    expect([list.press('PageDown', 1)?.key, list.press('PageUp', 1)?.key]).toEqual(['b', 'a']);
+    expect(list.active).toBe('a');
+    expect(listed('abc').step('last', 10)?.key).toBe('c');
+    expect(listed('').step('last', 10)).toBeUndefined();
+    expect(listed('').step('first', 10)).toBeUndefined();
+    expect(listed('abc').active).toBeUndefined();
+});
+
+test('arrows follow the direction that is shown', () => {
+    const steps = (axis: 'vertical' | 'horizontal', direction: 'ltr' | 'rtl'): unknown[] =>
+        (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home'] as const).map((key) =>
+            stepOf(key, axis, direction),
+        );
+    const none = undefined;
+    expect(steps('vertical', 'ltr')).toEqual(['previous', 'next', none, none, 'first']);
+    expect(steps('vertical', 'rtl')).toEqual(['previous', 'next', none, none, 'first']);
+    expect(steps('horizontal', 'ltr')).toEqual([none, none, 'previous', 'next', 'first']);
+    expect(steps('horizontal', 'rtl')).toEqual([none, none, 'next', 'previous', 'first']);
+});
+
+test('a list whose rows are side by side is walked the way it is shown', () => {
+    const across = (direction: 'ltr' | 'rtl'): List =>
+        new List('l', 'listbox', ['a', 'b', 'c'], { guess: 10, across: direction });
+    const [ltr, rtl] = [across('ltr'), across('rtl')];
+    ltr.go('b');
+    rtl.go('b');
+    expect([ltr.press('ArrowLeft', 10)?.key, rtl.press('ArrowLeft', 10)?.key]).toEqual(['a', 'c']);
+    expect(ltr.press('ArrowDown', 10)).toBeUndefined();
+    expect(ltr.attributes()['aria-orientation']).toBe('horizontal');
+    expect(listed('a').attributes()).toEqual({
+        id: 'l',
+        role: 'listbox',
+        'aria-orientation': 'vertical',
+    });
+});
+
+test('the active row is brought into view', () => {
+    const list = listed('abcdefghij');
+    const reveal = (top: number, height: number): unknown => list.reveal({ top, height });
+    expect(reveal(50, 25)).toBeUndefined();
+    list.go('c');
+    expect([reveal(0, 25), reveal(5, 25), reveal(0, 30)]).toEqual([5, undefined, undefined]);
+    expect([reveal(20, 25), reveal(21, 25)]).toEqual([undefined, 20]);
+    expect([reveal(0, 5), reveal(20, 5), reveal(20, 10)]).toEqual([20, undefined, undefined]);
+});
+
+test('a row that is gone hands it to its neighbour', () => {
+    const heir = (to: string): unknown => {
+        const list = listed('abcdef');
+        list.go('c');
+        const { top, moved, emptied } = list.change(Array.from(to), 23);
+        return [top, moved?.key, emptied, list.active];
+    };
+    expect(heir('abdef')).toEqual([20, 'd', false, 'd']);
+    expect(heir('fba')).toEqual([0, 'f', false, 'f']);
+    expect(heir('ab')).toEqual([10, 'b', false, 'b']);
+    expect(heir('xyz')).toEqual([0, 'x', false, 'x']);
+    expect(heir('')).toEqual([0, undefined, true, undefined]);
+    expect(heir('cab')).toEqual([3, undefined, false, 'c']);
+    // The empty text is a key as any other, and stands for no row that is gone.
+    const named = new List('l', 'list', ['a', 'b'], { guess: 10 });
+    named.go('b');
+    expect(named.change(['x', ''], 0).moved?.key).toBe('x');
+    const idle = listed('ab').change([], 0);
+    expect(idle).toEqual({ top: 0, moved: undefined, emptied: false });
+});
+
+test('a list keeps the rows it was given, whatever becomes of theirs', () => {
+    const keys = ['a', 'b'];
+    const list = new List('l', 'list', keys, { guess: 10 });
+    keys.pop();
+    expect(list.keys).toEqual(['a', 'b']);
+    const next = ['b', 'c'];
+    list.change(next, 0);
+    next.pop();
+    expect(list.keys).toEqual(['b', 'c']);
+    expect(refused(() => list.change(['a', 'a'], 0))).toEqual(['twice', 1]);
+    expect([list.place('c'), list.place('a')]).toEqual([1, undefined]);
+});
+
+test('a row says its place, and one of them is reached by Tab', () => {
+    const list = listed('ab');
+    expect(list.row('a')).toEqual({
+        id: 'l-a',
+        role: 'option',
+        'aria-posinset': '1',
+        'aria-setsize': '2',
+        tabindex: '0',
+        'aria-selected': 'false',
+    });
+    list.go('b');
+    list.choose('b');
+    expect(list.row('a')?.['tabindex']).toBe('-1');
+    expect([list.row('b')?.['tabindex'], list.row('b')?.['aria-selected']]).toEqual(['0', 'true']);
+    expect(list.row('x')).toBeUndefined();
+    const plain = new List('p', 'list', ['a'], { guess: 1 });
+    expect(Object.keys(plain.row('a') ?? {})).not.toContain('aria-selected');
+    expect(plain.attributes()).toEqual({ id: 'p', role: 'list', 'aria-orientation': undefined });
+    const pointed = new List('p', 'listbox', ['a'], { guess: 1, focus: 'pointed' });
+    expect(pointed.holder()).toEqual({ 'aria-controls': 'p', 'aria-activedescendant': undefined });
+    expect(pointed.go('a')).toEqual({ key: 'a', id: 'p-a', focus: false });
+    expect(pointed.holder()['aria-activedescendant']).toBe('p-a');
+    expect(pointed.row('a')?.['tabindex']).toBeUndefined();
+    expect(pointed.draw({ top: 5, height: 1 }).kept).toBeUndefined();
+    // What names it finds it in the page, wherever the list is scrolled to.
+    pointed.change(['a', 'b'], 0);
+    expect(pointed.draw({ top: 5, height: 1 }).kept).toBe(0);
+});
+
+test('two keys never share an id', () => {
+    expect(['row-1', 'a b', 'a_20_b', '😀', ''].map((key) => id('l', key))).toEqual([
+        'l-row-1',
+        'l-a_20_b',
+        'l-a_5f_20_5f_b',
+        'l-_1f600_',
+        'l-',
+    ]);
+});
+
+test('the focus goes to the first place that is there', () => {
+    const plan = { wanted: ['opener', 'toolbar'], last: 'main' };
+    const to = (...there: readonly string[]): unknown => settle(plan, (one) => there.includes(one));
+    expect(to('main', 'toolbar', 'opener')).toBe('opener');
+    expect(to('main', 'toolbar')).toBe('toolbar');
+    expect([to('main'), to()]).toEqual(['main', undefined]);
+});
+
+test('a dialog, a field, a notice and a text say what they are', () => {
+    const back = { wanted: [], last: 'main' };
+    expect(dialogAttributes({ id: 'd', name: { by: 'title' }, back })).toEqual({
+        id: 'd',
+        role: undefined,
+        'aria-labelledby': 'title',
+        'aria-label': undefined,
+        'aria-describedby': undefined,
+    });
+    const urgent = { id: 'd', name: { text: 'Delete?' }, help: 'why', urgent: true, back };
+    expect(dialogAttributes(urgent)).toEqual({
+        id: 'd',
+        role: 'alertdialog',
+        'aria-labelledby': undefined,
+        'aria-label': 'Delete?',
+        'aria-describedby': 'why',
+    });
+    expect(fieldAttributes({ id: 'n' }).control).toEqual({
+        id: 'n',
+        'aria-describedby': undefined,
+        'aria-invalid': 'false',
+        required: undefined,
+    });
+    expect(fieldAttributes({ id: 'n', helped: true, wrong: true, required: true })).toEqual({
+        control: {
+            id: 'n',
+            'aria-describedby': 'n-error n-help',
+            'aria-invalid': 'true',
+            required: '',
+        },
+        label: { for: 'n' },
+        help: { id: 'n-help' },
+        error: { id: 'n-error' },
+    });
+    expect(region('assertive')['role']).toBe('alert');
+    expect(region('polite')).toEqual({
+        role: 'status',
+        'aria-live': 'polite',
+        'aria-atomic': 'true',
+    });
+    const notices = new Notices();
+    const said = ['Saved', 'Saved', 'Saved', 'Sent'].map((text) => notices.say(text));
+    expect(said).toEqual(['Saved', 'Saved\u00a0', 'Saved', 'Sent']);
+    // The region is empty from the start, so nothing is no change there.
+    expect(new Notices().say('')).toBe('\u00a0');
+    expect(written()).toEqual({ lang: '', dir: 'auto' });
+    expect(written({ language: 'ar', direction: 'rtl' })).toEqual({ lang: 'ar', dir: 'rtl' });
+});
+
+test('tabs go round and show one panel', () => {
+    const tabs = new Tabs('t', ['a', 'b', 'c'], 'automatic', 'horizontal', 'ltr');
+    const shown = (...keys: readonly (typeof KEYS)[number][]): (string | undefined)[] =>
+        keys.map((key) => tabs.press(key)?.shown);
+    expect(shown('ArrowLeft', 'ArrowRight', 'ArrowRight')).toEqual(['c', 'a', 'b']);
+    expect(shown('End', 'Home')).toEqual(['c', 'a']);
+    expect(shown('ArrowDown', 'PageUp', 'PageDown')).toEqual([undefined, undefined, undefined]);
+    expect([tabs.go('b'), tabs.go('x')]).toEqual([{ focus: 't-b', shown: 'b' }, undefined]);
+    expect(tabs.attributes()).toEqual({
+        id: 't',
+        role: 'tablist',
+        'aria-orientation': 'horizontal',
+    });
+    const made =
+        (...keys: readonly string[]) =>
+        (): unknown =>
+            new Tabs('t', keys, 'manual', 'vertical', 'ltr');
+    expect(refused(made())).toEqual(['empty', undefined]);
+    expect(refused(made('a', 'b', 'b'))).toEqual(['twice', 2]);
+});
+
+test('a tab that waits shows its panel when it is pressed', () => {
+    const tabs = new Tabs('t', ['a', 'b'], 'manual', 'vertical', 'ltr');
+    expect(tabs.press('ArrowDown')).toEqual({ focus: 't-b', shown: 'a' });
+    expect(tabs.tab('b')).toEqual({
+        id: 't-b',
+        role: 'tab',
+        'aria-selected': 'false',
+        'aria-controls': 't-b_panel',
+        tabindex: '0',
+    });
+    expect(tabs.tab('a')?.['tabindex']).toBe('-1');
+    tabs.left();
+    expect(tabs.tab('a')?.['tabindex']).toBe('0');
+    tabs.press('ArrowDown');
+    expect(tabs.press('Enter')).toEqual({ focus: 't-b', shown: 'b' });
+    tabs.press('ArrowDown');
+    expect([tabs.press(' ')?.shown, tabs.shown]).toEqual(['a', 'a']);
+    expect(tabs.panel('a', false)).toEqual({
+        id: 't-a_panel',
+        role: 'tabpanel',
+        'aria-labelledby': 't-a',
+        tabindex: '0',
+        hidden: undefined,
+    });
+    const hidden = tabs.panel('b', true);
+    expect([hidden?.['tabindex'], hidden?.['hidden']]).toEqual([undefined, '']);
+    expect([tabs.tab('x'), tabs.panel('x', true)]).toEqual([undefined, undefined]);
+});
+
+test('a text is asked about once, and an older answer passed over', () => {
+    const asking = new Asking<string>(300);
+    expect([asking.state, asking.dueMs, asking.good]).toEqual(['idle', undefined, undefined]);
+    expect(asking.tick(1_000)).toEqual({});
+    expect(asking.typed('', 1_000)).toEqual({});
+    expect(asking.dueMs).toBe(1_300);
+    asking.typed('a', 1_100);
+    asking.typed('a', 1_200);
+    expect([asking.state, asking.dueMs, asking.tick(1_399)]).toEqual(['waiting', 1_400, {}]);
+    expect(asking.tick(1_400)).toEqual({ asks: { number: 1, text: 'a' }, says: 'checking' });
+    expect(asking.tick(1_500)).toEqual({});
+    expect(asking.typed('ab', 1_600)).toEqual({ drops: 1 });
+    expect([asking.answered(1, 'late'), asking.failed(1), asking.good]).toEqual([
+        {},
+        {},
+        undefined,
+    ]);
+    // It is being checked still, which was said.
+    expect(asking.tick(1_900)).toEqual({ asks: { number: 2, text: 'ab' } });
+    expect(asking.answered(2, 'good')).toEqual({ says: 'checked' });
+    expect([asking.state, asking.good]).toEqual(['checked', { text: 'ab', answer: 'good' }]);
+    expect(asking.answered(2, 'again')).toEqual({});
+    expect(asking.again(2_000)).toEqual({ asks: { number: 3, text: 'ab' }, says: 'checking' });
+    expect(asking.again(2_100)).toEqual({ drops: 3, asks: { number: 4, text: 'ab' } });
+    expect(asking.failed(4)).toEqual({ says: 'failed' });
+    expect([asking.state, asking.good?.answer, asking.failed(4)]).toEqual(['failed', 'good', {}]);
+    asking.again(2_200);
+    asking.typed('abc', 2_300);
+    expect(asking.clear()).toEqual({});
+    expect([asking.state, asking.dueMs, asking.good]).toEqual(['idle', undefined, undefined]);
+    expect(asking.again(2_400)).toEqual({ asks: { number: 6, text: '' }, says: 'checking' });
+    expect(asking.clear()).toEqual({ drops: 6 });
+    asking.typed('d', 2_500);
+    expect(asking.tick(2_800)).toEqual({ asks: { number: 7, text: 'd' }, says: 'checking' });
+});
+
+test('a question nothing was typed for is about the empty text', () => {
+    const asking = new Asking<string>(300);
+    expect(asking.again(0).asks).toEqual({ number: 1, text: '' });
+});
+
+test('a person is asked once and goes the way they were going', () => {
+    const leaving = new Leaving();
+    expect(WAYS.map((way) => leaving.leave(way).name)).toEqual(['go', 'go', 'go']);
+    leaving.changed('title');
+    leaving.changed('body');
+    leaving.saved('title');
+    expect(leaving.isUnsaved).toBe(true);
+    const stay = (back: boolean, ask: boolean): unknown => ({ name: 'stay', back, ask });
+    expect(leaving.leave('link')).toEqual(stay(false, true));
+    expect(leaving.leave('back')).toEqual(stay(true, false));
+    expect(leaving.leave('close')).toEqual({ name: 'browser' });
+    expect([leaving.answered(false), leaving.isUnsaved]).toEqual([undefined, true]);
+    expect(leaving.leave('back')).toEqual(stay(true, true));
+    expect([leaving.answered(true), leaving.isUnsaved]).toEqual(['back', false]);
+    leaving.changed('body');
+    expect([leaving.answered(true), leaving.isUnsaved]).toEqual([undefined, true]);
+});

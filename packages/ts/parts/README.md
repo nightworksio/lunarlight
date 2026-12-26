@@ -1,0 +1,61 @@
+# @nightworksio/lunarlight-parts
+
+What the parts of a page do for a person who has no mouse, or does not see
+them: a long list walked by keys, a dialog, tabs, a notice, a field, an
+answer asked for while a person types, and a text that is not saved. It has
+no look, and names no browser type and no framework.
+
+It answers as the Rust crate `lunarlight-parts` does, and the shared vectors
+in `vectors/parts` hold both to that.
+
+```ts
+import { List } from '@nightworksio/lunarlight-parts';
+
+const rows = Array.from({ length: 5_000 }, (_, row) => `row-${row}`);
+const list = new List('messages', 'listbox', rows, { guess: 20 });
+
+// Only what is near the view is drawn, and the row Tab reaches.
+list.draw({ top: 40_000, height: 600, beyond: 100 }); // { first: 1995, end: 2036, …, kept: 0 }
+
+list.go('row-2000');
+list.press('ArrowDown', 600); // { key: 'row-2001', id: 'messages-row-2001', focus: true }
+list.row('row-2001'); // { id, role: 'option', 'aria-posinset': '2002', tabindex: '0', … }
+
+// The row that has the focus is taken away, and its neighbour gets it.
+const left = rows.filter((key) => key !== 'row-2001');
+list.change(left, 40_000).moved?.key; // 'row-2002'
+```
+
+- `List` keeps which row is active and how high each is by the row's key.
+  Drawing, walking and measuring cost the same in a list of any length, up
+  to `MOST_ROWS`.
+- `settle` answers where the focus goes after an action, by a `Plan`: the
+  first of the places the caller names that is in the page.
+- `dialogAttributes`, `Tabs`, `region` with `Notices`, and
+  `fieldAttributes` name and tie together the elements of each.
+- `written` is the `lang` and `dir` of one element's text.
+- `Asking` waits until a person pauses, says which question to ask and which
+  to drop, and passes over an answer that comes too late. It sends nothing.
+- `Leaving` answers what becomes of a link, of back and of closing the tab
+  while something is not saved.
+
+Attributes are an object. One that is `undefined` is an attribute the
+element is to lose:
+
+```ts
+import type { Attributes } from '@nightworksio/lunarlight-parts';
+
+function dress(element: Element, attributes: Attributes): void {
+    for (const [name, value] of Object.entries(attributes)) {
+        if (value === undefined) {
+            element.removeAttribute(name);
+        } else {
+            element.setAttribute(name, value);
+        }
+    }
+}
+```
+
+A height is a whole number of a unit the caller chooses, and one with a
+fraction is rounded. Rules and sources are in
+[the spec](../../../.docs/spec/l2-page.md).

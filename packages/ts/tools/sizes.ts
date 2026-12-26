@@ -382,6 +382,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // through a store; the bucket, the backoff and the breaker are `backoff`'s. Raised for a request
     // given up by its signal: a wait that ends with its reason, and a turn or a place given back.
     pace: 5_200,
+    // A list with the sums of its rows' heights and what is drawn of it, tabs, a dialog, a field, a
+    // notice, the plan of the focus, an answer asked for while a person types, and the guard over a
+    // text that is not saved.
+    parts: 5_300,
     // With `Retry`, whose waits are `backoff`'s; the withholder it re-exports is `secret`'s. Raised
     // for a document's extension members: the names a document writes itself, a name, a count, a
     // length and a depth each held to its bound, and the sentence of each of the seven refusals,

@@ -121,7 +121,7 @@ is tested as a function and held by vectors.
 The lists of keys and words are in `tables.json`, which the twins' tests
 read. Vectors under `vectors/shortcuts/`.
 
-## L2 `lunarlight-parts` (Rust only)
+## L2 `lunarlight-parts` (Rust + TS)
 
 - The behaviour of a page's parts, without a look. Each is a value that is
   handed a key, a height, a scroll place or a moment, and answers what is
