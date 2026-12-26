@@ -11,7 +11,9 @@
 //! "changing", "limits", "tools", "resources", "templates", "prompts" }`,
 //! all but the first two left out where it has none. `limits` holds any of
 //! the bounds by the name of its setter. A tool is `{ "name", "input",
-//! "output", "title", "description" }`, its schemas as JSON text; a
+//! "output", "title", "description", "hints" }`, its schemas as JSON text
+//! and its hints as any of `{ "read_only", "destructive", "idempotent",
+//! "open_world" }`, each true or false; a
 //! resource or a template `{ "uri", "name", "title", "description",
 //! "mime" }`; a prompt `{ "name", "title", "description", "arguments" }`
 //! with each argument as `{ "name", "description", "required" }`.
@@ -83,7 +85,7 @@ mod runner {
     use lunarlight_http::{Headers, Method};
     use lunarlight_mcp::http::{self, Entry, EventId, Gate, SessionId, Stream};
     use lunarlight_mcp::{
-        Argument, Ask, Content, Contents, Error, Info, Limits, List, Outcome, Phase, Prompt,
+        Argument, Ask, Content, Contents, Error, Hints, Info, Limits, List, Outcome, Phase, Prompt,
         Prompted, Resource, Revision, Server, Session, Step, Template, Ticket, Tool, ToolResult,
         stdio,
     };
@@ -167,6 +169,22 @@ mod runner {
         template
     }
 
+    fn hints(given: &Json) -> Hints {
+        type Say = fn(Hints, bool) -> Hints;
+        let each: [(&str, Say); 4] = [
+            ("read_only", Hints::read_only),
+            ("destructive", Hints::destructive),
+            ("idempotent", Hints::idempotent),
+            ("open_world", Hints::open_world),
+        ];
+        each.into_iter().fold(Hints::new(), |hints, (key, say)| {
+            match given.get(key).and_then(Json::as_bool) {
+                Some(so) => say(hints, so),
+                None => hints,
+            }
+        })
+    }
+
     fn tool(given: &Json) -> Tool {
         let mut tool = Tool::new(word(given, "name"), word(given, "input"));
         if let Some(title) = text(given, "title") {
@@ -177,6 +195,9 @@ mod runner {
         }
         if let Some(output) = text(given, "output") {
             tool = tool.output(output);
+        }
+        if let Some(given) = given.get("hints") {
+            tool = tool.hints(hints(given));
         }
         tool
     }

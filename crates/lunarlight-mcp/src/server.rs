@@ -50,6 +50,66 @@ impl Info {
     }
 }
 
+/// What a tool does to the world, said to a client that decides whether to
+/// ask a person before it calls the tool.
+///
+/// A client takes what is left out at the protocol's word, which is the
+/// worst of each: the tool changes something, may destroy it, does so once
+/// more each time it is called, and reaches beyond the server. They are
+/// hints, and a client trusts them as far as it trusts the server, so they
+/// stand in the place of no check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Hints {
+    pub(crate) read_only: Option<bool>,
+    pub(crate) destructive: Option<bool>,
+    pub(crate) idempotent: Option<bool>,
+    pub(crate) open_world: Option<bool>,
+}
+
+impl Hints {
+    /// No hint.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            read_only: None,
+            destructive: None,
+            idempotent: None,
+            open_world: None,
+        }
+    }
+
+    /// The same, saying whether the tool changes nothing.
+    #[must_use]
+    pub const fn read_only(mut self, so: bool) -> Self {
+        self.read_only = Some(so);
+        self
+    }
+
+    /// The same, saying whether the tool may destroy or overwrite what is
+    /// there, and does not only add to it.
+    #[must_use]
+    pub const fn destructive(mut self, so: bool) -> Self {
+        self.destructive = Some(so);
+        self
+    }
+
+    /// The same, saying whether a second call with the same arguments
+    /// changes nothing more.
+    #[must_use]
+    pub const fn idempotent(mut self, so: bool) -> Self {
+        self.idempotent = Some(so);
+        self
+    }
+
+    /// The same, saying whether the tool reaches things the server does not
+    /// keep, as a search of the web does.
+    #[must_use]
+    pub const fn open_world(mut self, so: bool) -> Self {
+        self.open_world = Some(so);
+        self
+    }
+}
+
 /// A tool: its name, what it does, the schema of its arguments, and the
 /// schema of what it gives where it promises one.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,6 +119,7 @@ pub struct Tool {
     description: Option<String>,
     input: String,
     output: Option<String>,
+    hints: Hints,
 }
 
 impl Tool {
@@ -72,6 +133,7 @@ impl Tool {
             description: None,
             input: input.to_owned(),
             output: None,
+            hints: Hints::new(),
         }
     }
 
@@ -96,6 +158,13 @@ impl Tool {
         self.output = Some(output.to_owned());
         self
     }
+
+    /// The same, saying what it does to the world with `hints`.
+    #[must_use]
+    pub const fn hints(mut self, hints: Hints) -> Self {
+        self.hints = hints;
+        self
+    }
 }
 
 /// A tool a server offers, with its schemas read.
@@ -109,6 +178,7 @@ pub(crate) struct Offered {
     pub(crate) input: Schema,
     /// The schema of what it gives, on one line, and read.
     pub(crate) output: Option<(String, Schema)>,
+    pub(crate) hints: Hints,
 }
 
 /// A resource: its URI, its name, and what is said of it.
@@ -342,6 +412,7 @@ impl Server {
             input_text,
             input,
             output,
+            hints: tool.hints,
         });
         Ok(self)
     }

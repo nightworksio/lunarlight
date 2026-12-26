@@ -22,8 +22,9 @@ hands it messages.
   listed and the page they are listed by, the requests held unanswered,
   a batch, and the events a stream keeps.
 - A `Server` is who the server is and what it offers: each `Tool`
-  with the JSON Schema of its arguments, each `Resource` and
-  `Template`, and each `Prompt`, held to the limits as it is given.
+  with the JSON Schema of its arguments and the `Hints` of what it does
+  to the world, each `Resource` and `Template`, and each `Prompt`,
+  held to the limits as it is given.
 - A `Session` reads one message at a time, and each `Step` it gives
   is a reply to write, a question to the application, an `Asked` that
   is answered with an `Outcome` by its `Ticket`, or a cancellation.

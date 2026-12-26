@@ -5,7 +5,7 @@ use lunarlight_json::rpc::Failure;
 use lunarlight_json::{New, Object};
 
 use crate::revision::Revision;
-use crate::server::{Argument, Offered, Prompt, Resource, Server};
+use crate::server::{Argument, Hints, Offered, Prompt, Resource, Server};
 use crate::wire::{MOST_COUNTED, counted};
 
 /// Whether the server has tools to speak of: it has one, or says its lists
@@ -133,7 +133,25 @@ fn tool_of(revision: Revision, tool: &Offered) -> New<'_> {
     {
         members.push(("outputSchema", New::Raw(output)));
     }
+    let hints = hinted(tool.hints);
+    if !hints.is_empty() {
+        members.push(("annotations", New::Object(hints)));
+    }
     New::Object(members)
+}
+
+/// The annotations of a tool, each that is said and no other: a client
+/// reads what is left out as the protocol has it.
+fn hinted(hints: Hints) -> Vec<(&'static str, New<'static>)> {
+    [
+        ("readOnlyHint", hints.read_only),
+        ("destructiveHint", hints.destructive),
+        ("idempotentHint", hints.idempotent),
+        ("openWorldHint", hints.open_world),
+    ]
+    .into_iter()
+    .filter_map(|(key, so)| so.map(|so| (key, New::Bool(so))))
+    .collect()
 }
 
 /// A page of the resources, as the result of `resources/list`.

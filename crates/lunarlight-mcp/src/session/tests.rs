@@ -1,6 +1,6 @@
 use super::*;
 use crate::content::{Content, Contents, Prompted, ToolResult};
-use crate::server::{Argument, Info, Prompt, Resource, Template, Tool};
+use crate::server::{Argument, Hints, Info, Prompt, Resource, Template, Tool};
 
 const OBJECT: &str = r#"{"type":"object"}"#;
 const ADD: &str = r#"{"type":"object","properties":{"a":{"type":"integer"}},"required":["a"]}"#;
@@ -419,6 +419,39 @@ fn the_tools_are_listed_a_page_at_a_time() {
     assert_eq!(
         old.receive(&bare().changing(), &call("1", "tools/list", "{}")),
         result("1", r#"{"tools":[]}"#)
+    );
+}
+
+#[test]
+fn a_tool_is_listed_with_the_hints_it_was_given_and_no_other() {
+    let listed = |hints: Option<Hints>| {
+        let tool = Tool::new("t", OBJECT);
+        let tool = hints.map_or(tool.clone(), |hints| tool.hints(hints));
+        let server = bare().tool(tool).unwrap();
+        let mut session = Session::resumed(Revision::March2025, Phase::Ready);
+        session.receive(&server, &call("1", "tools/list", "{}"))
+    };
+    let said = |annotations: &str| {
+        result(
+            "1",
+            &format!(r#"{{"tools":[{{"name":"t","inputSchema":{OBJECT}{annotations}}}]}}"#),
+        )
+    };
+    assert_eq!(listed(None), said(""));
+    assert_eq!(listed(Some(Hints::new())), said(""));
+    assert_eq!(
+        listed(Some(Hints::new().read_only(true))),
+        said(r#","annotations":{"readOnlyHint":true}"#)
+    );
+    let all = Hints::new()
+        .read_only(false)
+        .destructive(true)
+        .idempotent(false)
+        .open_world(true);
+    let all_said = r#"{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":true}"#;
+    assert_eq!(
+        listed(Some(all)),
+        said(&format!(r#","annotations":{all_said}"#))
     );
 }
 
