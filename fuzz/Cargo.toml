@@ -878,6 +878,15 @@ test = false
 doc = false
 bench = false
 
+# `gzip`'s writer over any pieces, flushed anywhere: read again as what went
+# in, the same however it was cut, and no longer than it says.
+[[bin]]
+name = "gzip_write"
+path = "fuzz_targets/gzip_write.rs"
+test = false
+doc = false
+bench = false
+
 # `translate`'s readers, taking any answer of each service with any status
 # and the headers it is read with: a translation of each text with its
 # kept parts as they were written, a glossary DeepL holds, or a refusal of
