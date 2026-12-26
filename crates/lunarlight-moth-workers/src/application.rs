@@ -18,10 +18,14 @@ use lunarlight_workflow::Workflows;
 /// jobs by a cron trigger, the work it does once it has answered through
 /// `waitUntil`, the consumers of its queues by Workers Queues, and its
 /// workflows on Cloudflare's.
+///
+/// Cloudflare's edge packs what a Worker answers, by the client's
+/// `Accept-Encoding`, so the application packs nothing.
 pub(crate) fn runs() -> Runs {
     Runs::nothing()
         .jobs()
         .afterwards()
+        .packs()
         .feature::<Consumers>()
         .feature::<KeptWorkflows>()
 }

@@ -69,7 +69,7 @@ try {
   try {
     const send = overHttp(port);
     await listening(send);
-    said(await conform(send, { unwinds: false }));
+    said(await conform(send, { unwinds: false, packs: false }));
   } finally {
     await worker.dispose();
   }

@@ -225,3 +225,14 @@ fn a_held_connection_s_route_answers_once_the_connections_let_it_in() {
         (200, &b"hello"[..])
     );
 }
+
+#[test]
+fn what_a_worker_answers_is_left_for_the_edge_to_pack() {
+    let long = || async { "a line\n".repeat(400) };
+    let app = App::new(()).get("/", long).unwrap();
+    let app = answered(app.start(runs())).unwrap().unwrap();
+    let request = Request::get("/").header("accept-encoding", "gzip");
+    let response = answered(app.answer(request.body(Vec::<u8>::new()).unwrap())).unwrap();
+    assert!(!response.headers().contains_key("content-encoding"));
+    assert_eq!(response.body().len(), 2800);
+}
