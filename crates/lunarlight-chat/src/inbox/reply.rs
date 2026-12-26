@@ -94,8 +94,9 @@ impl Target {
     /// As [`answer`](Self::answer)'s, and as a post's buttons are refused:
     /// [`Kind::Unsupported`], [`Kind::TooManyButtons`] and
     /// [`Kind::BadButton`]. Matrix refuses an action that carries a value,
-    /// which it has no place for, as [`Kind::Unsupported`], and a second
-    /// action as [`Kind::TooManyButtons`].
+    /// which it has no place for, or asks to be confirmed, as
+    /// [`Kind::Unsupported`], and a second action as
+    /// [`Kind::TooManyButtons`].
     pub fn answer_with(
         &self,
         reply: &Reply,
@@ -331,7 +332,7 @@ struct Carried<'a> {
 ///
 /// [`Kind::TooManyButtons`] where there are more than [`MOST_BUTTONS`], or
 /// more than one action; [`Kind::Unsupported`] where the action carries a
-/// value.
+/// value or asks to be confirmed.
 pub(super) fn matrix_buttons(buttons: &[Button]) -> Result<(Option<&str>, String), Error> {
     let too_many = |count, most| Error::of(Kind::TooManyButtons, Vendor::Matrix).sized(count, most);
     if buttons.len() > MOST_BUTTONS {
@@ -344,7 +345,10 @@ pub(super) fn matrix_buttons(buttons: &[Button]) -> Result<(Option<&str>, String
     if actions.len() > 1 {
         return Err(too_many(actions.len(), 1));
     }
-    if actions.iter().any(|action| action.carries().is_some()) {
+    if actions
+        .iter()
+        .any(|action| action.carries().is_some() || action.confirms().is_some())
+    {
         return Err(Error::of(Kind::Unsupported, Vendor::Matrix));
     }
     let lines: Vec<String> = buttons

@@ -14,6 +14,12 @@ use crate::target::{Target, Way};
 use crate::thread::past;
 use crate::vendor::Vendor;
 
+mod confirm;
+
+pub use confirm::{
+    Confirm, MOST_CONFIRM_LABEL_CHARS, MOST_CONFIRM_TEXT_CHARS, MOST_CONFIRM_TITLE_CHARS,
+};
+
 /// The most buttons one message carries: Discord shows five rows of five
 /// (<https://discord.com/developers/docs/components/reference#action-row>),
 /// and Slack's `actions` block holds 25 elements
@@ -119,12 +125,31 @@ enum Does {
     /// Opens the web address.
     Link(String),
     /// Sends the press back in, naming the id, with the value where it
-    /// carries one.
+    /// carries one, once the member confirmed it where it asks.
     Action {
         id: String,
         style: Style,
-        value: Option<String>,
+        value: Option<Carried>,
+        confirm: Option<Confirm>,
     },
+}
+
+/// The value an action's press carries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Carried {
+    /// A JSON object, as it was written.
+    Object(String),
+    /// Any text.
+    Plain(String),
+}
+
+impl Carried {
+    /// The value, as a press names it.
+    fn text(&self) -> &str {
+        match self {
+            Self::Object(text) | Self::Plain(text) => text,
+        }
+    }
 }
 
 /// A button a message carries: a link a member opens, or an action whose
@@ -154,8 +179,9 @@ impl Button {
     /// # Errors
     ///
     /// [`Kind::BadButton`] where the label is empty or longer than
-    /// [`MOST_BUTTON_LABEL_CHARS`], or `url` is not a web address as a
-    /// post's [`link`](crate::Post::link) is. How long it may be is each
+    /// [`MOST_BUTTON_LABEL_CHARS`], with the [`sizes`](Error::sizes) where
+    /// it is longer, or `url` is not a web address as a post's
+    /// [`link`](crate::Post::link) is. How long an address may be is each
     /// vendor's own to say, [`Vendor::most_button_url`], so a button is
     /// held to it by the target it is posted to, and a link that one chat
     /// takes is not refused for another's bound.
@@ -164,7 +190,7 @@ impl Button {
             return Err(Error::new(Kind::BadButton));
         }
         Ok(Self {
-            label: labelled(label)?,
+            label: labelled(label, MOST_BUTTON_LABEL_CHARS)?,
             does: Does::Link(url.to_owned()),
         })
     }
@@ -187,11 +213,12 @@ impl Button {
             return Err(Error::new(Kind::BadButton));
         }
         Ok(Self {
-            label: labelled(label)?,
+            label: labelled(label, MOST_BUTTON_LABEL_CHARS)?,
             does: Does::Action {
                 id: id.to_owned(),
                 style,
                 value: None,
+                confirm: None,
             },
         })
     }
@@ -210,16 +237,70 @@ impl Button {
         let limits = Limits::default().bytes(value.len()).depth(MOST_VALUE_DEPTH);
         let object = value.chars().count() <= MOST_BUTTON_VALUE_CHARS
             && parse_object(value.as_bytes(), &Options::new().limits(limits)).is_ok();
+        if !object {
+            return Err(Error::new(Kind::BadButton));
+        }
+        self.carrying(Carried::Object(value.to_owned()))
+    }
+
+    /// The same action, its press carrying `value`, any text, such as the
+    /// one name the action is about: Slack's button `value`
+    /// (<https://docs.slack.dev/reference/block-kit/block-elements/button-element/>),
+    /// which a press names as it was given. The `data` of Teams'
+    /// `Action.Execute` is an object, so a post to Teams refuses an action
+    /// that carries a plain value, as one to Discord refuses any.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadButton`] where the button is a link, or `value` is not 1
+    /// to [`MOST_BUTTON_VALUE_CHARS`] characters.
+    pub fn plain_value(self, value: &str) -> Result<Self, Error> {
+        if !(1..=MOST_BUTTON_VALUE_CHARS).contains(&value.chars().count()) {
+            return Err(Error::new(Kind::BadButton));
+        }
+        self.carrying(Carried::Plain(value.to_owned()))
+    }
+
+    /// The same action, its press carrying `carried`.
+    fn carrying(self, carried: Carried) -> Result<Self, Error> {
         match self.does {
-            Does::Action { id, style, .. } if object => Ok(Self {
+            Does::Action {
+                id, style, confirm, ..
+            } => Ok(Self {
                 does: Does::Action {
                     id,
                     style,
-                    value: Some(value.to_owned()),
+                    value: Some(carried),
+                    confirm,
                 },
                 ..self
             }),
-            Does::Action { .. } | Does::Link(_) => Err(Error::new(Kind::BadButton)),
+            Does::Link(_) => Err(Error::new(Kind::BadButton)),
+        }
+    }
+
+    /// The same action, a member asked in the dialog `confirm` before its
+    /// press is sent in, on Slack. No other vendor asks, so a post to one
+    /// refuses an action that does, rather than posting a button that acts
+    /// at once.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadButton`] where the button is a link.
+    pub fn confirm(self, confirm: Confirm) -> Result<Self, Error> {
+        match self.does {
+            Does::Action {
+                id, style, value, ..
+            } => Ok(Self {
+                does: Does::Action {
+                    id,
+                    style,
+                    value,
+                    confirm: Some(confirm),
+                },
+                ..self
+            }),
+            Does::Link(_) => Err(Error::new(Kind::BadButton)),
         }
     }
 
@@ -260,24 +341,44 @@ impl Button {
     #[must_use]
     pub fn carries(&self) -> Option<&str> {
         match &self.does {
-            Does::Action { value, .. } => value.as_deref(),
+            Does::Action { value, .. } => value.as_ref().map(Carried::text),
+            Does::Link(_) => None,
+        }
+    }
+
+    /// The dialog a member confirms its press in, where it is an action
+    /// given one.
+    #[must_use]
+    pub const fn confirms(&self) -> Option<&Confirm> {
+        match &self.does {
+            Does::Action { confirm, .. } => confirm.as_ref(),
             Does::Link(_) => None,
         }
     }
 }
 
-/// `label` folded onto one line.
+/// `label` folded onto one line, every run of white space one space and
+/// none at either end, of 1 to `most` characters.
 ///
 /// # Errors
 ///
-/// [`Kind::BadButton`] where it is empty, or longer than
-/// [`MOST_BUTTON_LABEL_CHARS`].
-fn labelled(label: &str) -> Result<String, Error> {
-    let label = label.split_whitespace().collect::<Vec<_>>().join(" ");
-    if label.is_empty() || label.chars().count() > MOST_BUTTON_LABEL_CHARS {
-        return Err(Error::new(Kind::BadButton));
+/// As [`held`]'s.
+fn labelled(label: &str, most: usize) -> Result<String, Error> {
+    let words: Vec<&str> = label.split_whitespace().collect();
+    held(words.join(" "), most)
+}
+
+/// `text`, where it is of 1 to `most` characters.
+///
+/// # Errors
+///
+/// [`Kind::BadButton`] where it is not, with the sizes where it is longer.
+fn held(text: String, most: usize) -> Result<String, Error> {
+    match text.chars().count() {
+        0 => Err(Error::new(Kind::BadButton)),
+        count if count > most => Err(Error::new(Kind::BadButton).sized(count, most)),
+        _ => Ok(text),
     }
-    Ok(label)
 }
 
 /// Whether `id` is one word of 1 to `most` characters, none of them a
@@ -340,8 +441,10 @@ impl Target {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] where the vendor shows no buttons, an action
-    /// carries a value to Discord, which carries none, or a Teams webhook
-    /// is given an action, whose press reaches no bot;
+    /// carries a value to Discord, which carries none, or one that is no
+    /// JSON object to Teams, an action asks to be confirmed on a vendor
+    /// but Slack, or a Teams webhook is given an action, whose press
+    /// reaches no bot;
     /// [`Kind::TooManyButtons`] where there are more than [`MOST_BUTTONS`];
     /// [`Kind::BadButton`] where a link is longer than
     /// [`Vendor::most_button_url`] or an action's id than
@@ -361,8 +464,13 @@ impl Target {
         let teams_webhook = vendor == Vendor::Teams && matches!(self.way, Way::Webhook { .. });
         for (at, button) in buttons.iter().enumerate() {
             let unsupported = match &button.does {
-                Does::Action { value, .. } => {
-                    teams_webhook || (vendor == Vendor::Discord && value.is_some())
+                Does::Action { value, confirm, .. } => {
+                    let uncarried = match value {
+                        None => false,
+                        Some(Carried::Object(_)) => vendor == Vendor::Discord,
+                        Some(Carried::Plain(_)) => vendor != Vendor::Slack,
+                    };
+                    teams_webhook || uncarried || (vendor != Vendor::Slack && confirm.is_some())
                 }
                 Does::Link(_) => false,
             };
@@ -431,11 +539,21 @@ pub(crate) fn discord(buttons: &[Button]) -> Option<New<'_>> {
     Some(New::Array(rows))
 }
 
+/// Slack's text object of `text`, plain
+/// (<https://docs.slack.dev/reference/block-kit/composition-objects/text-object/>).
+fn plain(text: &str) -> New<'_> {
+    New::Object(vec![
+        ("type", New::String("plain_text")),
+        ("text", New::String(text)),
+    ])
+}
+
 /// Slack's `actions` block of `buttons`
 /// (<https://docs.slack.dev/reference/block-kit/blocks/actions-block/>),
 /// each a `button` with its label as plain text, a link's `url`, an
-/// action's `action_id`, its `value` where it carries one and its style
-/// where it is not the plain one; nothing where there are none.
+/// action's `action_id`, its `value` where it carries one, its style where
+/// it is not the plain one and the dialog that confirms it where it asks;
+/// nothing where there are none.
 pub(crate) fn slack(buttons: &[Button]) -> Option<New<'_>> {
     if buttons.is_empty() {
         return None;
@@ -445,23 +563,25 @@ pub(crate) fn slack(buttons: &[Button]) -> Option<New<'_>> {
         .map(|button| {
             let mut written = vec![
                 ("type", New::String("button")),
-                (
-                    "text",
-                    New::Object(vec![
-                        ("type", New::String("plain_text")),
-                        ("text", New::String(&button.label)),
-                    ]),
-                ),
+                ("text", plain(&button.label)),
             ];
             match &button.does {
                 Does::Link(url) => written.push(("url", New::String(url))),
-                Does::Action { id, style, value } => {
+                Does::Action {
+                    id,
+                    style,
+                    value,
+                    confirm,
+                } => {
                     written.push(("action_id", New::String(id)));
                     if let Some(value) = value {
-                        written.push(("value", New::String(value)));
+                        written.push(("value", New::String(value.text())));
                     }
-                    if let Some(style) = style.slack() {
-                        written.push(("style", New::String(style)));
+                    if let Some(named) = style.slack() {
+                        written.push(("style", New::String(named)));
+                    }
+                    if let Some(confirm) = confirm {
+                        written.push(("confirm", confirm.slack(*style)));
                     }
                 }
             }
@@ -494,7 +614,9 @@ pub(crate) fn teams<'a>(buttons: &'a [Button], version: &'a str) -> (Option<New<
                 ("title", New::String(&button.label)),
                 ("url", New::String(url)),
             ]),
-            Does::Action { id, style, value } => {
+            Does::Action {
+                id, style, value, ..
+            } => {
                 executes = true;
                 let mut written = vec![
                     ("type", New::String("Action.Execute")),
@@ -502,7 +624,7 @@ pub(crate) fn teams<'a>(buttons: &'a [Button], version: &'a str) -> (Option<New<
                     ("verb", New::String(id)),
                 ];
                 if let Some(value) = value {
-                    written.push(("data", New::Raw(value)));
+                    written.push(("data", New::Raw(value.text())));
                 }
                 if let Some(style) = style.teams() {
                     written.push(("style", New::String(style)));

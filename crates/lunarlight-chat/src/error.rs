@@ -100,9 +100,9 @@ pub enum Kind {
     /// A delivery is not what its service sends in: not its form or its
     /// JSON, or naming no place, member or answer of the service's own.
     Unread,
-    /// A button is not one the vendor shows: its label, its link or its id
-    /// is empty, longer than the vendor takes, or not written as the
-    /// vendor writes one.
+    /// A button is not one the vendor shows: its label, its link, its id,
+    /// its value or a part of the dialog that confirms it is empty, longer
+    /// than the vendor takes, or not written as the vendor writes one.
     BadButton,
     /// A message carries more buttons than its vendor shows.
     TooManyButtons,

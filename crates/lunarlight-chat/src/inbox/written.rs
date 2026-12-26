@@ -99,7 +99,7 @@ impl Target {
     /// As [`answer_written`](Self::answer_written)'s, each part measured
     /// with the action it carries; [`Kind::TooManyButtons`] for a second
     /// action, and [`Kind::Unsupported`] for an action that carries a
-    /// value and for a link.
+    /// value or asks to be confirmed, and for a link.
     pub fn answer_written_with(
         &self,
         reply: &Reply,
