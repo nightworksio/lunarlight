@@ -150,7 +150,8 @@ this is what each of them holds:
   limits, a push listing no more commits than are read.
 - `config_edit`: a `.env`, an INI and a PHP file read back as themselves, a
   value set read back with every other setting as it was, a region put and
-  taken out, and a marked file the caller's until a byte of it changes.
+  taken out, a marked file the caller's until a byte of it changes, and a
+  value set at a path of JSON or XML read back.
 - `toml_edit`: a TOML file read back as itself, a value put read back with
   every other setting as it was, a value renamed and taken out, every value
   where the file says it is written, any text written as a string that reads
