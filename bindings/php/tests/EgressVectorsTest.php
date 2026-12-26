@@ -16,7 +16,8 @@ use Throwable;
 /**
  * The vectors under `vectors/egress/` that a policy answers by itself, answered by the extension's
  * classes as the crate's own runner answers them: how a proxy's URL is reached and who asks is
- * told (`proxy/`), and the pins a list writes (`pins/`). The shapes are written at the head of
+ * told (`proxy/`), the pins a list writes (`pins/`), and the ranges refused as internal
+ * (`ranges/`). The shapes are written at the head of
  * `crates/lunarlight-egress/tests/vectors.rs`. Whatever is answered, no dump of the policy or of
  * the answer shows the proxy's password, who asks, or a line of the list.
  */
@@ -40,6 +41,7 @@ final class EgressVectorsTest extends VectorsTestCase
         return match (strtok($case, '/')) {
             'proxy' => self::proxied($input),
             'pins' => self::pinned($input),
+            'ranges' => ['ok' => array_map(strval(...), Policy::internalRanges())],
             default => throw new RuntimeException("no kind of case {$case}"),
         };
     }
