@@ -40,6 +40,9 @@ bytes = ["dep:lunarlight-bytes"]
 # `lunarlight_clock::NoTimeout` converts into a `Problem`, for the same
 # reason and off by default the same way.
 clock = ["dep:lunarlight-clock"]
+# `lunarlight_lock::TooManyKeys` converts into a `Problem`, for the same
+# reason and off by default the same way.
+lock = ["dep:lunarlight-lock"]
 
 [[bin]]
 name = "lunarlight-problem-index"
@@ -60,6 +63,7 @@ lunarlight-ip = { workspace = true, optional = true }
 # `problem` feature would turn on the conversion, and `lines` brings in
 # nothing of its own.
 lunarlight-lines.workspace = true
+lunarlight-lock = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 lunarlight-units = { workspace = true, optional = true }
