@@ -2,8 +2,9 @@ use lunarlight_store::{Cursor, Page, PageSize, names};
 
 use super::*;
 use crate::FakeKv;
+use crate::a_turn;
 use crate::held::Held;
-use crate::testing::{a_turn, finished};
+use crate::testing::finished;
 
 /// One way a store is written wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

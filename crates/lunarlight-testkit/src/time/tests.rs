@@ -1,8 +1,9 @@
 use std::sync::Mutex;
 
 use super::*;
+use crate::a_turn;
 use crate::conformance::together;
-use crate::testing::{a_turn, finished};
+use crate::testing::finished;
 
 const SECOND: Duration = Duration::from_secs(1);
 
@@ -113,17 +114,7 @@ fn no_time_passes_while_some_of_the_work_goes_on() {
     let noted = Mutex::new(Vec::new());
     let goes_on = async {
         for _ in 0..3 {
-            poll_fn({
-                let mut had = false;
-                move |context| {
-                    if std::mem::replace(&mut had, true) {
-                        return Poll::Ready(());
-                    }
-                    context.waker().wake_by_ref();
-                    Poll::Pending
-                }
-            })
-            .await;
+            a_turn().await;
         }
         noted.lock().unwrap().push(clock.now());
     };
@@ -140,7 +131,15 @@ fn no_time_passes_while_some_of_the_work_goes_on() {
 #[test]
 fn work_that_waits_for_something_else_is_left_to_it() {
     let timer = FakeTimer::default();
-    finished(timer.run(a_turn()));
+    let mut asked = false;
+    // It asks nobody to be polled again, as `a_turn` does.
+    finished(timer.run(poll_fn(|_| {
+        if std::mem::replace(&mut asked, true) {
+            Poll::Ready(())
+        } else {
+            Poll::Pending
+        }
+    })));
     assert_eq!(timer.waits(), []);
     assert_eq!(timer.0.now(), at(0));
 }
@@ -176,18 +175,8 @@ fn work_is_gone_on_with_when_another_s_wait_is_over() {
 fn work_is_run_here_with_its_waits_let_pass_and_what_waits_for_nothing_is_said_to() {
     let clock = FakeClock::default();
     let timer = FakeTimer::new(&clock);
-    let mut yielded = false;
-    // A turn given to others, as a runtime's `yield_now` gives one.
-    let turn = std::future::poll_fn(|context| {
-        if yielded {
-            return Poll::Ready(());
-        }
-        yielded = true;
-        context.waker().wake_by_ref();
-        Poll::Pending
-    });
     let work = async {
-        turn.await;
+        a_turn().await;
         timer.sleep(SECOND).await;
         timer.sleep(SECOND * 2).await;
         7

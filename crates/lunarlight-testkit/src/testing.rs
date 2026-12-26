@@ -1,6 +1,6 @@
 //! What the tests of more than one module share.
 
-use std::future::{Future, poll_fn};
+use std::future::Future;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
@@ -18,26 +18,13 @@ pub(crate) fn finished<F: Future>(future: F) -> F::Output {
         .expect("the future answers")
 }
 
-/// Gives every other future a turn.
-pub(crate) async fn a_turn() {
-    let mut had = false;
-    poll_fn(|_| {
-        if had {
-            return Poll::Ready(());
-        }
-        had = true;
-        Poll::Pending
-    })
-    .await;
-}
-
 /// What `answer` says, or nothing where `deadline` passes first: a caller's
 /// deadline, as a test writes one without a runtime. Only the fakes that
 /// answer late, of a request and of a connection, are raced against one.
 #[cfg(any(feature = "http", feature = "socket"))]
 pub(crate) async fn first<T>(answer: impl Future<Output = T>, deadline: impl Future) -> Option<T> {
     let (mut answer, mut deadline) = (pin!(answer), pin!(deadline));
-    poll_fn(|context| {
+    std::future::poll_fn(|context| {
         if let Poll::Ready(answered) = answer.as_mut().poll(context) {
             return Poll::Ready(Some(answered));
         }
