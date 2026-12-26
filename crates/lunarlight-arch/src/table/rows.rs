@@ -541,7 +541,9 @@ pub(super) const ROWS: &[Component] = &[
         ),
     ),
     // Files below a directory: the port and the rules of its paths, which
-    // name `glob` for whether a path stays below its root.
+    // name `glob` for whether a path stays below its root. The grants of a
+    // directory a signed route serves, behind a feature, are `crypto`'s JWS,
+    // timed by `clock`, over `http`'s media types.
     core("lunarlight-files", Layer::Edges),
     // The files port over the host's file system, through the directory-handle
     // calls on Unix, with an archive `tar` reads, out of `gzip` where it is
