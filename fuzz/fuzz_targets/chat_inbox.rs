@@ -14,7 +14,9 @@
 //! as another service's is refused as `unvouched`, whatever it says; a
 //! Gateway's dispatch, read by a session from a frame that carries the body
 //! as its data, is read as a post is by Discord's inbox alone, and refused
-//! as `unsupported` by every other.
+//! as `unsupported` by every other. So is the envelope a Slack session
+//! reads from a frame that carries the body as its payload: Slack's inbox
+//! alone reads it, as a command, as a press or as neither.
 //!
 //! A Matrix inbox reads the body as a sync's answer too, as the first
 //! sync's and as a later one's: the first gives no command, and both name
@@ -35,7 +37,8 @@ use lunarlight_chat::{Cloud, Cursor, Inbox, Kind, Seen, TEAMS_CHANNEL, Vendor, V
 use lunarlight_crypto::PrivateKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_gateway::discord::{Dispatch, Effect, Identify, Session, Settings};
-use lunarlight_http::Headers;
+use lunarlight_gateway::slack::{self, Envelope, Link};
+use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, FakeRandom, answered};
 use lunarlight_webhook::openid::{BotFramework, FEWEST_RSA_BITS, IdToken};
@@ -203,6 +206,8 @@ fuzz_target!(|body: &[u8]| {
         Vouched::Bot(&made.teams),
     ];
     let dispatch = dispatched(body);
+    let envelopes =
+        ["slash_commands", "interactive", "events_api"].map(|kind| enveloped(kind, body));
     for (at, inbox) in inboxes(&made.app).iter().enumerate() {
         let own = vouched[at];
         match inbox.read(own, body) {
@@ -239,6 +244,12 @@ fuzz_target!(|body: &[u8]| {
                 assert_eq!(refused, Err(Kind::Unsupported), "{inbox:?}");
             }
         }
+        for envelope in envelopes.iter().flatten() {
+            let read = inbox.read_envelope(envelope);
+            drop(format!("{read:?}"));
+            let unsupported = read.is_err_and(|error| error.reason() == Kind::Unsupported);
+            assert_eq!(unsupported, inbox.vendor() != Vendor::Slack, "{inbox:?}");
+        }
         if inbox.vendor() == Vendor::Matrix {
             synced(inbox, body);
         }
@@ -266,6 +277,26 @@ fn dispatched(body: &[u8]) -> Option<Dispatch> {
         .as_slice()
     {
         [Effect::Dispatch(dispatch)] if dispatch.data() == data => Some(dispatch.clone()),
+        _ => None,
+    }
+}
+
+/// The envelope of `kind` a Socket Mode session hands over for a frame
+/// that carries `body` as its payload, where the session reads it as one:
+/// an [`Envelope`] is made by a session alone.
+fn enveloped(kind: &str, body: &[u8]) -> Option<Envelope> {
+    let payload = std::str::from_utf8(body).ok()?;
+    let now = Timestamp::UNIX_EPOCH;
+    let token = Secret::new(String::from("app-token"));
+    let mut session =
+        slack::Session::new(token, slack::Settings::new(), FakeRandom::of([])).ok()?;
+    drop(session.start());
+    let opened = r#"{"ok":true,"url":"wss://wss.slack.com/link/?ticket=1"}"#;
+    let opened = Ok(Response::new(200, Headers::new(), opened));
+    drop(session.answered(now, &opened));
+    let frame = format!(r#"{{"envelope_id":"e-1","type":"{kind}","payload":{payload}}}"#);
+    match session.received(now, Link::new(1), &frame).ok()?.as_slice() {
+        [slack::Effect::Envelope(envelope)] => Some(envelope.clone()),
         _ => None,
     }
 }
