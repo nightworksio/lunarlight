@@ -1,0 +1,44 @@
+{
+  "component": "files",
+  "case": "walk/bound/of-a-directory-below",
+  "input": {
+    "adapter": "objects",
+    "root": "https://s3.eu-west-1.amazonaws.com/notes",
+    "directory": "docs/deep",
+    "deep": true,
+    "after": "w1.objects.d.1.646f63732f646565702f632e6d64..03d4c630fa3762b8",
+    "entries": [
+      {
+        "path": "docs",
+        "kind": "directory"
+      },
+      {
+        "path": "docs/b.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs/a.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs/deep",
+        "kind": "directory"
+      },
+      {
+        "path": "docs/deep/c.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs.md",
+        "kind": "file"
+      },
+      {
+        "path": "readme.md",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_cursor"
+  }
+}

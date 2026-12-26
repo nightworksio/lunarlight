@@ -1,0 +1,59 @@
+{
+  "component": "files",
+  "case": "walk/bytes-order/an-accent-after-z",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "entries": [
+      {
+        "path": "é.txt",
+        "kind": "file"
+      },
+      {
+        "path": "z.txt",
+        "kind": "file"
+      },
+      {
+        "path": "Z.txt",
+        "kind": "file"
+      },
+      {
+        "path": "a.txt",
+        "kind": "file"
+      },
+      {
+        "path": "_.txt",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "Z.txt",
+          "kind": "file"
+        },
+        {
+          "path": "_.txt",
+          "kind": "file"
+        },
+        {
+          "path": "a.txt",
+          "kind": "file"
+        },
+        {
+          "path": "z.txt",
+          "kind": "file"
+        },
+        {
+          "path": "é.txt",
+          "kind": "file"
+        }
+      ],
+      "next": null,
+      "pin": null
+    }
+  }
+}
