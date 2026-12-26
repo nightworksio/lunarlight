@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/other-script-with-no-authority",
+  "input": {
+    "text": "bücher.example",
+    "plain": "refused"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

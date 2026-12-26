@@ -6,6 +6,6 @@
     "plain": "allowed"
   },
   "expect": {
-    "error": "character"
+    "error": "host_not_ascii"
   }
 }

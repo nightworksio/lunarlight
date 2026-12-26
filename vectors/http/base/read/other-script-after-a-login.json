@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/other-script-after-a-login",
+  "input": {
+    "text": "https://user:pass@bücher.example/",
+    "plain": "refused"
+  },
+  "expect": {
+    "error": "host_not_ascii"
+  }
+}
