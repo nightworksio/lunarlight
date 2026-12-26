@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/a-weight-of-a-point-and-no-digit",
+  "input": {
+    "field": "gzip;q=0.",
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "identity"
+  }
+}

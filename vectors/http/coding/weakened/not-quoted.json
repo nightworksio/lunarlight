@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "coding/weakened/not-quoted",
+  "input": {
+    "text": "v1"
+  },
+  "expect": {
+    "ok": null
+  }
+}

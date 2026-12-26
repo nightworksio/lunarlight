@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/any-stands-for-one-not-named",
+  "input": {
+    "field": "*",
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "gzip"
+  }
+}

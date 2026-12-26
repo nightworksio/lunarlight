@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "coding/weakened/a-space-within",
+  "input": {
+    "text": "\"a b\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

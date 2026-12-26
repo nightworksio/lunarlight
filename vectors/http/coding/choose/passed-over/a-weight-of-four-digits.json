@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/passed-over/a-weight-of-four-digits",
+  "input": {
+    "field": "gzip;q=0.5000",
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "identity"
+  }
+}

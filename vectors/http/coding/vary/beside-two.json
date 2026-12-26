@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "coding/vary/beside-two",
+  "input": {
+    "field": "Origin,Cookie",
+    "name": "Accept-Encoding"
+  },
+  "expect": {
+    "ok": "Origin, Cookie, Accept-Encoding"
+  }
+}

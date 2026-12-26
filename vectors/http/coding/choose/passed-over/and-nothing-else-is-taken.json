@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "coding/choose/passed-over/and-nothing-else-is-taken",
+  "input": {
+    "field": "gzip;q=x",
+    "offered": [
+      "gzip"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

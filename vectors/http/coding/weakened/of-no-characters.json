@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "coding/weakened/of-no-characters",
+  "input": {
+    "text": "\"\""
+  },
+  "expect": {
+    "ok": "W/\"\""
+  }
+}

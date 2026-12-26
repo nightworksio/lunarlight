@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "coding/vary/a-longer-name-is-another",
+  "input": {
+    "field": "Accept-Encoding-Extra",
+    "name": "Accept-Encoding"
+  },
+  "expect": {
+    "ok": "Accept-Encoding-Extra, Accept-Encoding"
+  }
+}

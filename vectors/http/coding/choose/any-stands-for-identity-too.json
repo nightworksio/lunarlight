@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/any-stands-for-identity-too",
+  "input": {
+    "field": "gzip;q=0.1, *;q=0.2",
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "identity"
+  }
+}

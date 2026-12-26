@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/identity-named-as-heavy-as-another",
+  "input": {
+    "field": "gzip;q=0.5, identity;q=0.5",
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "gzip"
+  }
+}

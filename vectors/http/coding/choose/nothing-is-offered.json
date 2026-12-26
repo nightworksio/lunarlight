@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "coding/choose/nothing-is-offered",
+  "input": {
+    "field": "gzip",
+    "offered": []
+  },
+  "expect": {
+    "ok": null
+  }
+}

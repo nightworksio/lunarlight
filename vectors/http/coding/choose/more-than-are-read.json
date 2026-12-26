@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/more-than-are-read",
+  "input": {
+    "field": "br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,br,gzip",
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "identity"
+  }
+}

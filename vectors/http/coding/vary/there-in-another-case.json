@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "coding/vary/there-in-another-case",
+  "input": {
+    "field": "origin, accept-encoding",
+    "name": "Accept-Encoding"
+  },
+  "expect": {
+    "ok": "origin, accept-encoding"
+  }
+}

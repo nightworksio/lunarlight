@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "coding/vary/any-beside-another",
+  "input": {
+    "field": "Origin",
+    "name": "*"
+  },
+  "expect": {
+    "ok": "*"
+  }
+}

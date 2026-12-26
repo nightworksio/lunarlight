@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/identity-not-named-comes-last",
+  "input": {
+    "field": "gzip;q=0.001",
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "gzip"
+  }
+}

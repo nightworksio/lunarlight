@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "coding/choose/no-field",
+  "input": {
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "identity"
+  }
+}

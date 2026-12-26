@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/passed-over/one-beside-another",
+  "input": {
+    "field": "b@d, gzip;q=x, br",
+    "offered": [
+      "gzip",
+      "br"
+    ]
+  },
+  "expect": {
+    "ok": "br"
+  }
+}
