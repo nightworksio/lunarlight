@@ -469,6 +469,7 @@ mod handler;
 #[cfg(feature = "health")]
 mod health;
 mod held;
+mod hosted;
 mod ids;
 mod incoming;
 #[cfg(feature = "schedule")]
@@ -525,6 +526,7 @@ pub use held::Accepted;
 #[cfg(not(feature = "sse"))]
 pub use held::Events;
 pub use held::{Connection, Held, Hold, Unheld};
+pub use hosted::Feature;
 pub use ids::{MOST_ID_BYTES, RequestId, RequestIds};
 pub use incoming::Incoming;
 #[cfg(feature = "schedule")]
