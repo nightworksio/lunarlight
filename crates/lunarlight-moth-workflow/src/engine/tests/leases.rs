@@ -3,6 +3,9 @@
 //! is taken over, steps that renew it at once, runners that kept stopping,
 //! and runs of one engine, each under a name of its own.
 
+use lunarlight_testkit::a_turn;
+use lunarlight_testkit::conformance::together;
+
 use super::*;
 
 #[test]
@@ -132,27 +135,6 @@ fn a_runner_whose_lease_was_taken_over_while_a_step_worked_records_nothing_and_a
     assert_eq!(*log.lock().unwrap(), [key.as_str(), "charge 1", "ship 1"]);
 }
 
-/// A future that is not ready the first time it is polled, and asks to be
-/// polled again.
-#[derive(Default)]
-struct Yield(bool);
-
-impl Future for Yield {
-    type Output = ();
-
-    fn poll(
-        mut self: std::pin::Pin<&mut Self>,
-        context: &mut std::task::Context<'_>,
-    ) -> std::task::Poll<()> {
-        if self.0 {
-            return std::task::Poll::Ready(());
-        }
-        self.0 = true;
-        context.waker().wake_by_ref();
-        std::task::Poll::Pending
-    }
-}
-
 /// A store whose every write waits a turn before it is made, as a store
 /// over the network does, so that steps that run at once interleave.
 struct Yielding(Arc<FakeKv>);
@@ -168,7 +150,7 @@ impl Kv for Yielding {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
-        Yield::default().await;
+        a_turn().await;
         self.0.set_if(key, value, expected).await
     }
 
@@ -179,32 +161,6 @@ impl Kv for Yielding {
     async fn list(&self, prefix: &[String]) -> Result<Vec<lunarlight_store::Pair>, StoreError> {
         self.0.list(prefix).await
     }
-}
-
-/// Both futures, polled in turn until each answers.
-async fn both<A: Future, B: Future>(one: A, two: B) -> (A::Output, B::Output) {
-    let (mut one, mut two) = (Box::pin(one), Box::pin(two));
-    let (mut first, mut second) = (None, None);
-    std::future::poll_fn(move |context| {
-        if first.is_none()
-            && let std::task::Poll::Ready(answer) = one.as_mut().poll(context)
-        {
-            first = Some(answer);
-        }
-        if second.is_none()
-            && let std::task::Poll::Ready(answer) = two.as_mut().poll(context)
-        {
-            second = Some(answer);
-        }
-        match (first.take(), second.take()) {
-            (Some(first), Some(second)) => std::task::Poll::Ready((first, second)),
-            (one, two) => {
-                (first, second) = (one, two);
-                std::task::Poll::Pending
-            }
-        }
-    })
-    .await
 }
 
 #[test]
@@ -219,13 +175,11 @@ fn steps_that_run_at_once_renew_the_lease_in_turn_and_keep_it() {
         let body = move |steps: Steps, _: String| {
             let log = Arc::clone(&log);
             async move {
-                let (charge, reserve) = both(
-                    steps.run("charge", TRIES, logged(&log, "charge", None)),
-                    steps.run("reserve", TRIES, logged(&log, "reserve", None)),
-                )
-                .await;
-                charge?;
-                reserve?;
+                let both = ["charge", "reserve"]
+                    .map(|name| steps.run(name, TRIES, logged(&log, name, None)));
+                for done in together(both).await {
+                    done?;
+                }
                 Ok(())
             }
         };
