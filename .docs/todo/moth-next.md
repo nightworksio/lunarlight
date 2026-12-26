@@ -253,15 +253,11 @@ hand, on [a page made for it](../guides/try-a-page.md).
       them, over `reactive_graph`, which is Leptos' own and holds its signals.
       It waits for the owner's word on `paste`, which every Leptos is built
       on and which RUSTSEC-2024-0436 says nobody maintains.
-- [ ] **P10.91 The page opened by a browser in CI.** (M) A headless Chrome
-      opens `lunarlight-dom`'s example and is driven by the keyboard alone, by
-      `Input.dispatchKeyEvent`. Tab stops once in the list and the next leaves
-      it. The focus is on Cancel as the dialog opens, on the button that
-      opened it after Escape, and on the neighbour once a row is deleted, the
-      last one too. Nothing acts behind an open dialog, on a letter typed in a
-      field, or during a composition set by `Input.imeSetComposition`. A row
-      that was scrolled away is come back to by an arrow, and the arrows of
-      the tabs turn with the page. `Accessibility.getFullAXTree` has the role,
-      name and state of each part.
-      The runners have Chrome, and `lunarlight-shots` starts one and
-      `lunarlight-browser` writes and reads its frames. Node has no page.
+- [x] **P10.91 The page opened by a browser in CI.** (M) The runner's own
+      Chrome opens `lunarlight-dom`'s example and is driven by the keyboard
+      alone. Tab stops at each part once. The focus is seen, and goes where it
+      is to after a dialog, a deletion and a filter. Nothing acts behind a
+      dialog, on a letter in a field or during a composition. The rows of a
+      long list say their place, arrows follow the direction that is shown,
+      and a text that is not saved is asked about. Each part has its role,
+      name and states in the tree a screen reader is handed.
