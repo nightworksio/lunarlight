@@ -6,7 +6,12 @@ use crate::testing::{Counting, NOW, carrying};
 
 /// A reset asked for by `address`, and the token of the link it was sent,
 /// where it was sent one.
-fn forgotten(passwords: &Passwords, book: &Book, held: &Ports, address: &str) -> Option<String> {
+pub(super) fn forgotten(
+    passwords: &Passwords,
+    book: &Book,
+    held: &Ports,
+    address: &str,
+) -> Option<String> {
     let sender = Recorded::new();
     run(passwords.forgot(&ports(book, held), &sender, address)).unwrap();
     let sent = sender.last()?;
@@ -203,7 +208,7 @@ fn what_is_kept_for_nobody_opens_nothing() {
         let written = pairs.into_iter().map(|pair| String::from_utf8(pair.value));
         written.map(Result::unwrap).collect()
     };
-    let resets = r#"{"subject":"","mark":"","expires":1800003600}"#;
+    let resets = r#"{"subject":"","mark":"","address":"","expires":1800003600}"#;
     assert_eq!(kept("password-reset"), [resets]);
     let verifies = r#"{"subject":"","address":"","expires":1800086400}"#;
     assert!(kept("address-verify").contains(&verifies.to_owned()));
@@ -233,7 +238,7 @@ fn the_store_keeps_the_token_s_hash_with_whose_it_is_and_never_the_token() {
     let record = String::from_utf8(pairs[0].value.clone()).unwrap();
     assert_eq!(
         record,
-        format!(r#"{{"subject":"u0","mark":"{mark}","expires":1800003600}}"#)
+        format!(r#"{{"subject":"u0","mark":"{mark}","address":"{ADA}","expires":1800003600}}"#)
     );
     // Nothing the store holds, under any key, is the token.
     for pair in run(held.kv.list(&[])).unwrap() {
@@ -336,6 +341,24 @@ fn a_reset_asked_for_before_the_password_changed_opens_nothing() {
         Err(SignInRefusal::NoToken)
     );
     assert!(signed_in(&passwords(), &book, &held, ADA, "changed by hand").is_ok());
+}
+
+/// Whoever reads the mailbox an account left is not to have the account by a
+/// link it was sent there.
+#[test]
+fn a_reset_sent_to_an_address_the_account_left_opens_nothing() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let left = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    book.change("u0", |account| {
+        "ada@elsewhere.test".clone_into(&mut account.address);
+    });
+    let refused = reset(&book, &held, &left, "an attacker's own");
+    assert_eq!(refused, Err(SignInRefusal::NoToken));
+    let elsewhere = "ada@elsewhere.test";
+    assert!(signed_in(&passwords(), &book, &held, elsewhere, GOOD).is_ok());
+    let sent = forgotten(&passwords(), &book, &held, elsewhere).unwrap();
+    assert_eq!(reset(&book, &held, &sent, "a new password"), Ok(()));
 }
 
 #[test]
@@ -572,17 +595,23 @@ fn a_record_that_is_no_link_s_opens_nothing() {
     let (book, held) = fresh();
     registered(&book, &held, ADA, GOOD);
     let mark = Hash::of(book.account("u0").hash.as_ref().unwrap().expose()).hex();
-    let whole = format!(r#"{{"subject":"u0","mark":"{mark}","expires":1800000001}}"#);
+    let whole =
+        format!(r#"{{"subject":"u0","mark":"{mark}","address":"{ADA}","expires":1800000001}}"#);
     let records = [
         // No UTF-8, no JSON, and an object with no second it ends at.
         b"\xff".to_vec(),
         b"[]".to_vec(),
-        format!(r#"{{"subject":"u0","mark":"{mark}"}}"#).into_bytes(),
-        format!(r#"{{"subject":"u0","mark":"{mark}","expires":"soon"}}"#).into_bytes(),
-        // No subject, no mark, and the mark of another password.
-        format!(r#"{{"mark":"{mark}","expires":1800000001}}"#).into_bytes(),
-        br#"{"subject":"u0","expires":1800000001}"#.to_vec(),
-        br#"{"subject":"u0","mark":"","expires":1800000001}"#.to_vec(),
+        whole.replace(r#","expires":1800000001"#, "").into_bytes(),
+        whole.replace("1800000001", r#""soon""#).into_bytes(),
+        // No subject, no mark, the mark of another password, and no address.
+        whole.replace(r#""subject":"u0","#, "").into_bytes(),
+        whole
+            .replace(&format!(r#""mark":"{mark}","#), "")
+            .into_bytes(),
+        whole.replace(&mark, "").into_bytes(),
+        whole
+            .replace(&format!(r#""address":"{ADA}","#), "")
+            .into_bytes(),
     ];
     for record in records {
         planted(&held, "password-reset", "planted", &record);

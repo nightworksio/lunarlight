@@ -152,15 +152,18 @@ impl Accounts for Book {
     fn keep(
         &self,
         subject: &str,
-        hash: &Secret<String>,
-    ) -> impl Future<Output = Result<(), Unkept>> + Send {
+        new: NewHash<'_>,
+    ) -> impl Future<Output = Result<bool, Unkept>> + Send {
         ready(self.write(|accounts| {
-            for account in accounts.iter_mut() {
-                if account.subject == subject {
-                    account.hash = Some(hash.clone());
-                    self.keeps.fetch_add(1, SeqCst);
-                }
-            }
+            let mut accounts = accounts.iter_mut();
+            let found = accounts
+                .find(|account| account.subject == subject && account.hash.as_ref() == new.was());
+            let Some(account) = found else {
+                return false;
+            };
+            account.hash = Some(new.hash().clone());
+            self.keeps.fetch_add(1, SeqCst);
+            true
         }))
     }
 
@@ -175,11 +178,51 @@ impl Accounts for Book {
     }
 }
 
+/// The accounts of a [`Book`], in which a password is reset to
+/// [`RESET`] while another request is judged: just before a hash is kept.
+struct Overtaken<'b>(&'b Book);
+
+/// The password a reset set while another request was judged.
+const RESET: &str = "the owner's new one";
+
+impl Accounts for Overtaken<'_> {
+    fn find(&self, address: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send {
+        self.0.find(address)
+    }
+
+    fn of(&self, subject: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send {
+        self.0.of(subject)
+    }
+
+    fn add(
+        &self,
+        address: &str,
+        hash: &Secret<String>,
+    ) -> impl Future<Output = Result<Option<String>, Unkept>> + Send {
+        self.0.add(address, hash)
+    }
+
+    fn keep(
+        &self,
+        subject: &str,
+        new: NewHash<'_>,
+    ) -> impl Future<Output = Result<bool, Unkept>> + Send {
+        self.0.change(subject, |account| {
+            account.hash = Some(hashed(CHEAP, RESET));
+        });
+        self.0.keep(subject, new)
+    }
+
+    fn verify(&self, subject: &str) -> impl Future<Output = Result<(), Unkept>> + Send {
+        self.0.verify(subject)
+    }
+}
+
 /// The ports of a password's work over `book` and what `held` holds.
-fn ports<'p>(
-    book: &'p Book,
+fn ports<'p, A>(
+    book: &'p A,
     held: &'p Ports,
-) -> PasswordPorts<'p, Book, FakeKv, FakeRandom, FakeClock> {
+) -> PasswordPorts<'p, A, FakeKv, FakeRandom, FakeClock> {
     PasswordPorts {
         accounts: book,
         kv: &held.kv,
@@ -268,6 +311,46 @@ fn epoch(held: &Ports, subject: &str) -> Option<String> {
     ];
     let kept = run(held.kv.get(&key)).unwrap()?;
     Some(String::from_utf8(kept.value).unwrap())
+}
+
+#[test]
+fn a_password_reset_while_another_request_is_judged_is_the_one_that_is_kept() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let started = signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap();
+    let (sessions, told) = (Sessions::new(), Recorded::new());
+    let kept = || {
+        let account = book.account("u0");
+        let hash = PasswordHash::read(account.hash.as_ref().unwrap().expose()).unwrap();
+        hash.verifies(&secret(RESET))
+    };
+    let overtaken = Overtaken(&book);
+    let with = ports(&overtaken, &held);
+    let (passwords, current) = (passwords(), secret(GOOD));
+    let theirs = secret("an attacker's own");
+    // Whoever knew the old password changes nothing by it any more.
+    let changed = passwords.change(
+        &with,
+        &told,
+        &sessions,
+        started.session(),
+        &current,
+        &theirs,
+    );
+    assert_eq!(run(changed).unwrap_err(), SignInRefusal::Credentials);
+    assert!(kept());
+    // Nor does a link that was asked for under it.
+    book.change("u0", |account| account.hash = Some(hashed(CHEAP, GOOD)));
+    let token = links::forgotten(&passwords, &book, &held, ADA).unwrap();
+    let set = run(passwords.reset(&with, &told, &sessions, &token, &theirs));
+    assert_eq!(set, Err(SignInRefusal::NoToken));
+    assert!(kept());
+    assert_eq!(told.sent(), Vec::<Notice>::new(), "nothing was changed");
+    // Nor does the hash a sign-in makes again of the old one.
+    book.change("u0", |account| account.hash = Some(hashed(OLDER, GOOD)));
+    let none = HeaderMap::new();
+    assert!(run(passwords.sign_in(&with, &sessions, &none, ADA, &current)).is_ok());
+    assert!(kept());
 }
 
 #[test]
@@ -617,11 +700,18 @@ fn accounts_and_a_sender_handed_over_as_trait_objects_or_owned_are_the_ports() {
     let added = polled(accounts.add(ADA, &hash)).unwrap();
     assert_eq!(added, Ok(Some("u0".to_owned())));
     assert_eq!(polled(accounts.add_boxed(ADA, &hash)).unwrap(), Ok(None));
-    assert_eq!(polled(accounts.keep("u0", &hash)).unwrap(), Ok(()));
+    let kept = |was: &Account| {
+        let new = NewHash::over(was, &hash);
+        assert_eq!(new.hash(), &hash);
+        polled(accounts.keep("u0", new)).unwrap()
+    };
+    assert_eq!(kept(&Account::new("u0", ADA)), Ok(false));
+    assert_eq!(kept(&book.account("u0")), Ok(true));
     assert_eq!(polled(accounts.verify("u0")).unwrap(), Ok(()));
     let found = polled(accounts.find(ADA)).unwrap().unwrap().unwrap();
     assert_eq!(polled(accounts.of("u0")).unwrap(), Ok(Some(found.clone())));
     assert_eq!((found.subject(), found.is_verified()), ("u0", true));
+    assert_eq!(found.hash(), Some(&hash));
     assert_eq!(book.keeps.load(SeqCst), 1);
 
     let recorded = Arc::new(Recorded::new());

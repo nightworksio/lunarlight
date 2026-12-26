@@ -78,11 +78,51 @@ impl Account {
         self.verified
     }
 
+    /// Its password's hash, as [`Accounts::add`] and [`Accounts::keep`] were
+    /// handed it: for an [`Accounts`] to compare with the one it is told a new
+    /// one is kept in place of.
+    #[must_use]
+    pub const fn hash(&self) -> Option<&Secret<String>> {
+        self.hash.as_ref()
+    }
+
     /// Whether it has a password: an account that signs in at a provider
     /// or by a passkey alone has none.
     #[must_use]
     pub const fn has_password(&self) -> bool {
         self.hash.is_some()
+    }
+}
+
+/// A password's hash to be kept, and the one it is kept in place of: what
+/// [`Accounts::keep`] is handed.
+#[derive(Debug, Clone, Copy)]
+pub struct NewHash<'h> {
+    was: Option<&'h Secret<String>>,
+    hash: &'h Secret<String>,
+}
+
+impl<'h> NewHash<'h> {
+    /// `hash`, in place of the one the account `was` read with.
+    #[must_use]
+    pub const fn over(was: &'h Account, hash: &'h Secret<String>) -> Self {
+        Self {
+            was: was.hash.as_ref(),
+            hash,
+        }
+    }
+
+    /// The hash the account has still, or none where it has no password: with
+    /// another, it is left as it is.
+    #[must_use]
+    pub const fn was(self) -> Option<&'h Secret<String>> {
+        self.was
+    }
+
+    /// The hash the account has from here on.
+    #[must_use]
+    pub const fn hash(self) -> &'h Secret<String> {
+        self.hash
     }
 }
 
@@ -150,13 +190,19 @@ lunarlight_port::port! {
         /// [`Unkept`] where the accounts did not answer.
         fn add(&self, address: &str, hash: &Secret<String>) -> impl Future<Output = Result<Option<String>, Unkept>> + Send => add_boxed;
 
-        /// The password of the account of `subject`, kept as `hash` in place
-        /// of the one it had.
+        /// The password of the account of `subject`, kept as `new`'s
+        /// [`hash`](NewHash::hash) in place of the one it
+        /// [`was`](NewHash::was): whether it was, which it is not where the
+        /// account has another by then, or is gone.
+        ///
+        /// The check and the write are one step, such as an `UPDATE` whose
+        /// `WHERE` names the old hash: a password judged against the old one
+        /// is then never written over the one a reset kept meanwhile.
         ///
         /// # Errors
         ///
         /// [`Unkept`] where the accounts did not answer.
-        fn keep(&self, subject: &str, hash: &Secret<String>) -> impl Future<Output = Result<(), Unkept>> + Send => keep_boxed;
+        fn keep(&self, subject: &str, new: NewHash<'_>) -> impl Future<Output = Result<bool, Unkept>> + Send => keep_boxed;
 
         /// The address of the account of `subject`, kept as verified.
         ///

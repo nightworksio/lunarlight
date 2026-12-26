@@ -23,7 +23,7 @@ It reaches your accounts and your mail through two ports you implement.
 | `Accounts` | `find(address)` | the account that signs in by an address |
 | | `of(subject)` | the account of your own id |
 | | `add(address, hash)` | a new account, or none where the address is taken, in one step |
-| | `keep(subject, hash)` | a password's hash in place of the one it had |
+| | `keep(subject, new)` | a password's hash in place of the one it `was`, in one step; not where the account has another by then |
 | | `verify(subject)` | the address kept as verified |
 | `Notices` | `send(notice)` | a `Notice` sent to its address: a link, or word of a change |
 
@@ -76,10 +76,10 @@ A handler hands the ports over as `PasswordPorts`:
 
 ```rust
 /// The ports of a password's work over `book` and what `held` holds.
-fn ports<'p>(
-    book: &'p Book,
+fn ports<'p, A>(
+    book: &'p A,
     held: &'p Ports,
-) -> PasswordPorts<'p, Book, FakeKv, FakeRandom, FakeClock> {
+) -> PasswordPorts<'p, A, FakeKv, FakeRandom, FakeClock> {
     PasswordPorts {
         accounts: book,
         kv: &held.kv,

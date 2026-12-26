@@ -102,6 +102,11 @@ nothing prints one.
   session and the current password, counted against the account alike.
   Once the new one is kept, every other session of the account is ended
   and this one begun again under a new id.
+- **A password kept.** A hash is written only in place of the one that was
+  judged, in one step of the application's accounts, so nothing judged under
+  an old password undoes a reset that was kept meanwhile. A change is then
+  `credentials` and a reset by another link `no_token`; a hash made again as
+  its holder signs in is let go.
 - **Links.** A reset and a verification are each opened by a token of
   256 random bits, kept in the store under its SHA-256 and the kind of
   link it is, with the account's subject and the second it ends at: an

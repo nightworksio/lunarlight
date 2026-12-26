@@ -30,7 +30,7 @@ use lunarlight_secret::Secret;
 use lunarlight_store::{Kv, Limit, Rate};
 use lunarlight_token::Hash;
 
-use crate::account::{Account, Accounts, named, unkept};
+use crate::account::{Account, Accounts, NewHash, named, unkept};
 use crate::kept::Record;
 use crate::limited::{self, by_address, by_subject};
 use crate::link::Link;
@@ -55,8 +55,8 @@ const SUBJECT: &str = "subject";
 /// was asked for.
 const MARK: &str = "mark";
 
-/// The member of a verification's record that holds the address it
-/// verifies.
+/// The member of a link's record that holds the address it is sent to,
+/// which a verification's verifies.
 const ADDRESS: &str = "address";
 
 /// What the record of a token kept for nobody holds in place of a
@@ -350,8 +350,9 @@ impl Passwords {
         {
             // The password just checked, so its holder is signed in
             // whether its new hash was kept or not: one that was not is
-            // made again at the next sign-in.
-            let _ = ports.accounts.keep(&account.subject, &hash.written()).await;
+            // made again at the next sign-in. It is kept over the hash that
+            // was checked alone, so never over a password reset meanwhile.
+            let _ = written_over(ports.accounts, &account, &hash).await;
         }
         Ok(account)
     }
@@ -380,8 +381,9 @@ impl Passwords {
     /// where `new` is not one that is taken;
     /// [`SignInRefusal::Throttled`] past the account's guesses;
     /// [`SignInRefusal::Credentials`] where `current` is not the account's
-    /// password, or the account is gone; [`SignInRefusal::NoSession`] where
-    /// the account's sessions were all ended since `session` was found;
+    /// password, one reset while it was judged among them, or the account is
+    /// gone; [`SignInRefusal::NoSession`] where `session` was ended since it
+    /// was found;
     /// and otherwise as [`register`](Self::register) says.
     pub async fn change<A, K, R, C>(
         &self,
@@ -405,8 +407,9 @@ impl Passwords {
         let found = ports.accounts.of(subject).await.map_err(unkept)?;
         let (account, _) = self.proven(ports.random, found, current)?;
         let hash = self.made(ports.random, new)?;
-        let kept = ports.accounts.keep(&account.subject, &hash.written()).await;
-        kept.map_err(unkept)?;
+        if !written_over(ports.accounts, &account, &hash).await? {
+            return Err(SignInRefusal::Credentials);
+        }
         outbox.put(Notice::PasswordChanged {
             address: account.address,
         });
@@ -420,9 +423,9 @@ impl Passwords {
     /// to the address once this is answered. The answer is the same where
     /// none does, and where the notice could not be sent.
     ///
-    /// The token is kept as its SHA-256, with the account's subject and a
-    /// mark of the password it has, for [`RESET_LASTS`] unless the
-    /// application says. One is drawn and kept for an address with no
+    /// The token is kept as its SHA-256, with the account's subject, a mark
+    /// of the password it has and the address it is sent to, for
+    /// [`RESET_LASTS`] unless the application says. One is drawn and kept for an address with no
     /// account too, naming nobody, and let go of: so neither the time an
     /// answer takes nor a store that does not answer tells the two apart.
     ///
@@ -452,7 +455,12 @@ impl Passwords {
             || (NOBODY, NOBODY.to_owned()),
             |account| (account.subject.as_str(), marked(account.hash.as_ref())),
         );
-        let members = vec![(SUBJECT, New::String(subject)), (MARK, New::String(&mark))];
+        let sent_to = found.as_ref().map_or(NOBODY, Account::address);
+        let members = vec![
+            (SUBJECT, New::String(subject)),
+            (MARK, New::String(&mark)),
+            (ADDRESS, New::String(sent_to)),
+        ];
         let issued = self
             .reset
             .issue(ports.kv, ports.random, ports.clock, members);
@@ -474,7 +482,9 @@ impl Passwords {
     /// requests that carry it at once one is answered. One made before
     /// the account's password last changed opens nothing: a reset that
     /// was used, or a password changed since, ends every link asked for
-    /// before it. Nobody is signed in by it.
+    /// before it, one that is being followed as well. Nor does one sent to an
+    /// address the account no longer signs in by: whoever reads that mailbox
+    /// may be somebody else. Nobody is signed in by it.
     ///
     /// [`Notice::PasswordChanged`] is put in `outbox` for the account's
     /// address once the password is kept.
@@ -549,18 +559,21 @@ impl Passwords {
         C: Clock + ?Sized,
     {
         let (subject, mark) = pair(taken, SUBJECT, MARK).ok_or(SignInRefusal::NoToken)?;
+        let (_, sent_to) = pair(taken, SUBJECT, ADDRESS).ok_or(SignInRefusal::NoToken)?;
         let found = ports.accounts.of(&subject).await.map_err(unkept)?;
         let account = found.ok_or(SignInRefusal::NoToken)?;
-        if marked(account.hash.as_ref()) != mark {
+        if marked(account.hash.as_ref()) != mark || account.address != sent_to {
             return Err(SignInRefusal::NoToken);
         }
         let hash = self.made(ports.random, new)?;
         sessions
             .end_all(ports.kv, ports.clock, &account.subject)
             .await?;
-        let kept = ports.accounts.keep(&account.subject, &hash.written()).await;
-        kept.map_err(unkept)?;
-        Ok(account)
+        if written_over(ports.accounts, &account, &hash).await? {
+            Ok(account)
+        } else {
+            Err(SignInRefusal::NoToken)
+        }
     }
 
     /// The link that verifies its address, put in `outbox` again for the
@@ -742,6 +755,18 @@ impl Passwords {
             _ => SignInRefusal::Setting { what: HASHING },
         })
     }
+}
+
+/// Whether `hash` was kept as the password of `account`, which it is where
+/// the account has the hash still that it was read with.
+async fn written_over<A: Accounts + ?Sized>(
+    accounts: &A,
+    account: &Account,
+    hash: &PasswordHash,
+) -> Result<bool, SignInRefusal> {
+    let hash = hash.written();
+    let kept = accounts.keep(&account.subject, NewHash::over(account, &hash));
+    kept.await.map_err(unkept)
 }
 
 /// `account` and its kept hash, where it has a password.

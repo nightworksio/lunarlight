@@ -4,7 +4,9 @@
 use std::collections::BTreeMap;
 
 use lunarlight_secret::Secret;
-use lunarlight_signin::{Account, Accounts, Addresses, Contacts, Notice, Notices, Unkept, Unsent};
+use lunarlight_signin::{
+    Account, Accounts, Addresses, Contacts, NewHash, Notice, Notices, Unkept, Unsent,
+};
 
 use crate::awaited::awaited;
 use crate::held::Held;
@@ -33,21 +35,26 @@ impl Book {
         Ok(&mut self.accounts)
     }
 
-    /// The account of `subject` replaced by what `changed` makes of it. An
-    /// account that is not there is none to change.
+    /// The account of `subject` replaced by what `changed` makes of it,
+    /// where it makes something: whether it did. An account that is not there
+    /// is none to change.
     fn change(
         &mut self,
         subject: &str,
-        changed: impl FnOnce(Account) -> Account,
-    ) -> Result<(), Unkept> {
+        changed: impl FnOnce(&Account) -> Option<Account>,
+    ) -> Result<bool, Unkept> {
         let accounts = self.answering()?;
         let found = accounts
             .iter_mut()
             .find(|account| account.subject() == subject);
-        if let Some(account) = found {
-            *account = changed(account.clone());
-        }
-        Ok(())
+        let Some(account) = found else {
+            return Ok(false);
+        };
+        let Some(changed) = changed(account) else {
+            return Ok(false);
+        };
+        *account = changed;
+        Ok(true)
     }
 }
 
@@ -99,14 +106,18 @@ impl Accounts for FakeAccounts {
         awaited(|| self.add_now(address, hash)).await
     }
 
-    async fn keep(&self, subject: &str, hash: &Secret<String>) -> Result<(), Unkept> {
-        let kept = |account: Account| account.password(hash.clone());
+    async fn keep(&self, subject: &str, new: NewHash<'_>) -> Result<bool, Unkept> {
+        let kept = |account: &Account| {
+            let judged = account.hash() == new.was();
+            judged.then(|| account.clone().password(new.hash().clone()))
+        };
         awaited(|| self.held.lock().change(subject, kept)).await
     }
 
     async fn verify(&self, subject: &str) -> Result<(), Unkept> {
-        let verified = |account: Account| account.verified(true);
-        awaited(|| self.held.lock().change(subject, verified)).await
+        let verified = |account: &Account| Some(account.clone().verified(true));
+        let changed = awaited(|| self.held.lock().change(subject, verified)).await;
+        changed.map(|_| ())
     }
 }
 
@@ -272,7 +283,19 @@ mod tests {
         );
         accounts.hold(ada.clone());
         accounts.hold(bo.clone());
-        assert_eq!(finished(accounts.keep("bo", &hash("new"))), Ok(()));
+        let kept = |subject: &str, was: Option<&str>, new| {
+            let account = Account::new(subject, "a");
+            let was = match was {
+                Some(was) => account.password(hash(was)),
+                None => account,
+            };
+            finished(accounts.keep(subject, NewHash::over(&was, &hash(new))))
+        };
+        assert_eq!(kept("bo", Some("none it has"), "no"), Ok(false));
+        assert_eq!(kept("nobody", None, "no"), Ok(false));
+        assert_eq!(kept("bo", None, "old"), Ok(true));
+        assert_eq!(kept("bo", None, "no"), Ok(false));
+        assert_eq!(kept("bo", Some("old"), "new"), Ok(true));
         assert_eq!(finished(accounts.verify("bo")), Ok(()));
         assert_eq!(finished(accounts.verify("nobody")), Ok(()));
         let changed = bo.password(hash("new")).verified(true);

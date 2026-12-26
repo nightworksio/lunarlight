@@ -305,7 +305,7 @@ pub use access_key::{
     AccessKey, AccessKeys, FEWEST_MARK, KEY_CHECK_DIGITS, KEY_DIGITS, KEY_TOUCH, KeyFault,
     KeyPorts, MOST_KEY_LASTS, MOST_KEY_NAME, MOST_KEYS, MOST_MARK, MadeKey, Maker, NewKey, Unmade,
 };
-pub use account::{Account, Accounts, DynAccounts, MOST_ADDRESS, Unkept};
+pub use account::{Account, Accounts, DynAccounts, MOST_ADDRESS, NewHash, Unkept};
 pub use bearer::{Bearer, Bearers};
 pub use contacts::{AccountContacts, Contacts, DynContacts};
 pub use csrf::{CSRF_FIELD, CSRF_HEADER, Csrf};
