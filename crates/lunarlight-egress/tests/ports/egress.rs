@@ -53,6 +53,12 @@ fn a_request_is_sent_held_to_the_addresses_it_was_checked_for() {
 }
 
 #[test]
+fn a_client_says_which_policy_it_is_held_to() {
+    let egress = Egress::new((), NoResolver, following(3));
+    assert_eq!(egress.policy(), &following(3));
+}
+
+#[test]
 fn a_request_that_leads_inward_is_refused_unsent_and_the_address_is_not_named() {
     let http = ScriptedHttp::default();
     let egress = Egress::new(&http, at(&["10.0.0.5"]), Policy::STANDARD);

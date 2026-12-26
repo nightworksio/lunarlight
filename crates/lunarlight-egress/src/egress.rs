@@ -43,6 +43,14 @@ impl<H, R> Egress<H, R> {
             policy,
         }
     }
+
+    /// The policy each request is held to: for a component that is handed a
+    /// client and sends to addresses somebody else chose, which refuses one
+    /// whose policy lets a request lead further than it may.
+    #[must_use]
+    pub const fn policy(&self) -> &Policy {
+        &self.policy
+    }
 }
 
 impl<H, R> Egress<H, R> {
