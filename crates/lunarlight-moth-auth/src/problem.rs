@@ -2,6 +2,8 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+#[cfg(feature = "oauth")]
+use crate::access::AccessRefused;
 use crate::refused::AuthRefusal;
 
 /// Each refusal says what the engine says of it: what was refused and what
@@ -10,6 +12,15 @@ use crate::refused::AuthRefusal;
 impl Explain for AuthRefusal {
     fn explain(&self, code: Code) -> Problem {
         self.0.explain(code)
+    }
+}
+
+/// Why an access token does not let a request past, as it is answered with
+/// no code: the same three sentences, the detail its own.
+#[cfg(feature = "oauth")]
+impl Explain for AccessRefused {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::of(code, self.explanation(), self)
     }
 }
 
@@ -37,6 +48,18 @@ mod tests {
             Some(
                 "the application's setting of the session's cookie cannot be used (session's cookie)"
             )
+        );
+    }
+
+    #[cfg(feature = "oauth")]
+    #[test]
+    fn a_refused_access_token_says_what_to_send() {
+        let explained = AccessRefused::Unread.explain(REFUSED);
+        assert_eq!(explained.code(), REFUSED);
+        assert_eq!(explained.what(), AccessRefused::Unread.explanation()[0]);
+        assert_eq!(
+            explained.detail(),
+            Some("the request's credentials cannot be read")
         );
     }
 }

@@ -11,10 +11,10 @@ publish.workspace = true
 
 [features]
 default = ["oauth", "problem"]
-# The arguments and the answer of a sign-in at a provider. On by default,
-# as every part of an application is; one that signs in no such way turns
-# it off and builds no OAuth.
-oauth = ["lunarlight-signin/oauth"]
+# The arguments and the answer of a sign-in at a provider, and the access
+# tokens of an authorization server's. On by default, as every part of an
+# application is; one that takes neither turns it off and builds no OAuth.
+oauth = ["dep:lunarlight-http", "dep:lunarlight-oauth", "lunarlight-signin/oauth"]
 # Every refusal explains itself as a `lunarlight_problem::Problem` under the
 # application's code. On by default, as Moth's core is, since an application
 # answers each error as a problem; the crate of problems stays an optional
@@ -33,8 +33,14 @@ http.workspace = true
 lunarlight-clock.workspace = true
 # The port a bearer token's signature is checked through.
 lunarlight-crypto.workspace = true
+# The client an authorization server is asked through, with the `oauth`
+# feature.
+lunarlight-http = { workspace = true, optional = true }
 # The application, its extractors and the answers a handler returns.
 lunarlight-moth.workspace = true
+# The check of an access token, its challenge and what an API says of
+# itself, with the `oauth` feature.
+lunarlight-oauth = { workspace = true, optional = true }
 # The future the work after an answer is boxed as.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
@@ -59,9 +65,9 @@ lunarlight-oauth.workspace = true
 # The key the tests' tokens are signed with.
 lunarlight-secret.workspace = true
 # The store in memory whose next answer can fail, the clock a test moves,
-# random bytes drawn in order, and the check that a future may move to
-# another thread.
-lunarlight-testkit = { workspace = true, features = ["clock", "rand", "store"] }
+# random bytes drawn in order, the scripted answers of an authorization
+# server, and the check that a future may move to another thread.
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "store"] }
 # The tokens made in the tests.
 lunarlight-token.workspace = true
 

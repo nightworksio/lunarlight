@@ -16,10 +16,14 @@ What is here:
   `app.sessions(sessions, kv, clock)`. It puts what each request it
   routes carries beside it, on every host alike: an extractor reads what
   a request holds and does not wait, so what has to wait for the store
-  or a verifier is done before the handler runs. `app.outbox(outbox)`
+  or a verifier is done before the handler runs.
+  `app.access_tokens(access)` admits the tokens of an authorization
+  server's, such as a company's sign-in server, as `ApiAccess` says,
+  and answers the API's metadata (RFC 9728). `app.outbox(outbox)`
   sends what a sign-in put there once the request was answered.
 - The arguments a handler takes: a `Session`, a `MaybeSession` for a
-  page anyone may see, a `Bearer`, `SameOrigin` for a request that
+  page anyone may see, a `Bearer`, an `AccessToken` with the
+  `Scopes` its route needs, `SameOrigin` for a request that
   changes something, an `Allowed` policy, a `Callback` for the
   browser that comes back from a provider, a `Followed` for the
   browser that followed a sign-in link, and an `Outbox` for what a
@@ -32,6 +36,9 @@ What is here:
   with its challenge where a bearer token was asked for, and a line in
   the log. Each refusal of the engine converts into one, so a handler
   hands it on by `?`.
+- `AccessRefused`, why an access token does not let a request past,
+  answered with the challenge that names the scopes the route needs and
+  where the API says who issues its tokens.
 - With the `testing` feature, which is off by default, `TestSession`: a
   session begun for a test in the store the application admits sessions
   from, and the actor a request of the core's `TestHost` is made as, so
@@ -50,9 +57,9 @@ signed in is answered is theirs alone.
 
 A request that carries what was refused is answered with the refusal in
 the handler's place. An application one of whose routes takes a
-`Bearer` or a `Session`, a `MaybeSession` and the subject of a
-policy among them, and that admits none does not start: its start names
-the route and which call of `AppAuth` it lacks.
+`Bearer`, an `AccessToken` or a `Session`, a `MaybeSession` and
+the subject of a policy among them, and that admits none does not start:
+its start names the route and which call of `AppAuth` it lacks.
 
 A connection a host holds past the router reads them from its request's
 extensions by `Bearer::admitted` and `Session::admitted`.
@@ -66,8 +73,8 @@ other feature crate, builds for both wasm32 targets, and reaches no
 runtime. The one outside crate its row in the architecture table lists
 is `http`, whose request it reads.
 
-The arguments of a sign-in at a provider come with the `oauth` feature,
-on by default as it is the engine's. With the `problem` feature, on by
+The arguments of a sign-in at a provider, and access tokens, come with
+the `oauth` feature, on by default as it is the engine's. With the `problem` feature, on by
 default as Moth's core has it, each refusal explains itself as a
 `lunarlight_problem::Problem` under the application's code.
 

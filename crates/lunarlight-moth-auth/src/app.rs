@@ -10,10 +10,14 @@
 use http::request::Parts;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{DynVerifier, Verifier};
+#[cfg(feature = "oauth")]
+use lunarlight_moth::RouteError;
 use lunarlight_moth::{Admission, App, Hold, mark_admitted};
 use lunarlight_signin::{Bearers, Outbox, Sessions, SignInRefusal};
 use lunarlight_store::{DynKv, Kv};
 
+#[cfg(feature = "oauth")]
+use crate::access::ApiAccess;
 use crate::bearer::Carried;
 use crate::outbox::Posting;
 use crate::session::Admitted;
@@ -125,6 +129,70 @@ pub trait AppAuth: Sized {
         K: Kv + Send + 'static,
         T: Clock + Send + 'static;
 
+    /// The application, checking the access token of each request it routes
+    /// as `access` says, for the [`AccessToken`](crate::AccessToken) a
+    /// handler takes, and answering a `GET` of the API's metadata at its
+    /// well-known path (RFC 9728), which each refusal's challenge names.
+    ///
+    /// The tokens are an authorization server's, such as a company's sign-in
+    /// server, and not the application's own, which [`AppAuth::bearers`]
+    /// admits. A route that takes one of either is asked for that one alone.
+    ///
+    /// ```
+    /// use lunarlight_http::{Headers, Method, Response};
+    /// use lunarlight_moth::App;
+    /// use lunarlight_moth_auth::{AccessToken, ApiAccess, AppAuth, Scopes};
+    /// use lunarlight_oauth::{Client, Introspector, ProtectedResource};
+    /// use lunarlight_secret::Secret;
+    /// use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+    ///
+    /// /// What reading the notes needs.
+    /// struct Reads;
+    ///
+    /// impl Scopes for Reads {
+    ///     const SCOPES: &[&str] = &["notes:read"];
+    /// }
+    ///
+    /// async fn notes(token: AccessToken<Reads>) -> String {
+    ///     format!("the notes of {}", token.subject().unwrap_or("nobody"))
+    /// }
+    ///
+    /// let endpoint = "https://id.example/introspect";
+    /// let says = r#"{"active":true,"sub":"ada","aud":"https://api.example","scope":"notes:read"}"#;
+    /// let http = ScriptedHttp::default().answering(
+    ///     Method::Post,
+    ///     endpoint,
+    ///     Response::new(200, Headers::new(), says),
+    /// );
+    ///
+    /// let api = ProtectedResource::new("https://api.example")?
+    ///     .authorization_server("https://id.example")
+    ///     .scope("notes:read");
+    /// let client = Client::basic("notes-api", Secret::named("CLIENT_SECRET", "s3cr3t"));
+    /// let issuer = Introspector::new(endpoint, client)?.audience("https://api.example");
+    /// let access = ApiAccess::introspected(api, issuer, http, FakeClock::default())?;
+    /// let app = App::new(()).access_tokens(access)?.get("/notes", notes)?;
+    ///
+    /// let asked = http::Request::get("/notes").header("authorization", "Bearer 2YotnFZ");
+    /// let answer = answered(app.answer(asked.body(Vec::new())?))?;
+    /// assert_eq!(answer.body(), b"the notes of ada");
+    ///
+    /// let refused = answered(app.answer(http::Request::get("/notes").body(Vec::new())?))?;
+    /// assert_eq!(refused.status(), 401);
+    /// assert_eq!(
+    ///     refused.headers()["www-authenticate"],
+    ///     r#"Bearer scope="notes:read", resource_metadata="https://api.example/.well-known/oauth-protected-resource""#
+    /// );
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// As `App::route` says, where the application has a route at the path
+    /// of the metadata already.
+    #[cfg(feature = "oauth")]
+    fn access_tokens(self, access: ApiAccess) -> Result<Self, RouteError>;
+
     /// The application, handing `outbox` to each handler that takes an
     /// [`Outbox`](crate::Outbox), and sending what is put in it once the
     /// request was answered, as the work `App::after` keeps: a native
@@ -171,6 +239,11 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
         T: Clock + Send + 'static,
     {
         self.admitting(SessionAdmission::new(sessions, kv, clock))
+    }
+
+    #[cfg(feature = "oauth")]
+    fn access_tokens(self, access: ApiAccess) -> Result<Self, RouteError> {
+        access.mounted(self)
     }
 
     fn outbox(self, outbox: Outbox) -> Self {
