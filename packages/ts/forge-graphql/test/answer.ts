@@ -15,11 +15,11 @@ import { restWritten } from '../../forge/test/rest.ts';
 import {
     type Answered,
     type Batch,
+    type Found,
     type Member,
-    type Unresolved,
     type Variables,
-    type Watched,
     FileAt,
+    Unresolved,
     batch,
     commitFilesGraphed,
     connection,
@@ -111,10 +111,10 @@ function release(found: Release): unknown {
 function batched(asked: Repository, value: unknown): Flow<unknown> {
     const read = fields(value, ['members', 'releases', 'tags', 'fields']);
     const members = list(read['members']).map((named): Member => {
-        const member = fields(named, ['path', 'project']);
-        return member['path'] === undefined
-            ? { project: number(member['project']) }
-            : { path: text(member['path']) };
+        const asking = fields(named, ['path', 'project']);
+        return asking['path'] === undefined
+            ? { project: number(asking['project']) }
+            : { path: text(asking['path']) };
     });
     const asking = read['fields'] === undefined ? 'light' : text(read['fields']);
     if (asking !== 'light' && asking !== 'full') {
@@ -127,18 +127,23 @@ function batched(asked: Repository, value: unknown): Flow<unknown> {
     if (read['tags'] !== undefined && number(read['tags']) > 0) {
         batching = batching.tags(number(read['tags']));
     }
-    return writing(batching, (found: (Watched | undefined)[]) =>
-        found.map((watched) =>
-            watched === undefined
-                ? null
-                : {
-                      id: watched.id(),
-                      url: watched.url() ?? null,
-                      releases: watched.releases().map(release),
-                      tags: watched.tags().map(restWritten),
-                  },
-        ),
-    );
+    return writing(batching, (found: Found[]) => found.map(member));
+}
+
+/** What a batch found of a member. */
+function member(found: Found): unknown {
+    if (found === undefined) {
+        return null;
+    }
+    if (found instanceof Unresolved) {
+        return { refused: unresolvedIn(found) };
+    }
+    return {
+        id: found.id(),
+        url: found.url() ?? null,
+        releases: found.releases().map(release),
+        tags: found.tags().map(restWritten),
+    };
 }
 
 /** The flow the call `name` makes of `value` on `asked`. */

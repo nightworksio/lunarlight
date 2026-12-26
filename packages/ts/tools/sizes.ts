@@ -213,7 +213,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // repositories' releases and tags in one query; the GraphQL request and its readers are
     // `forge`'s. Raised for many files read in one query, each blob's size read as Rust's `u64`
     // reads one, and for a change written on a GitHub branch in one query and one mutation.
-    'forge-graphql': 5_400,
+    // Raised for a batch's member that GitHub refuses alone.
+    'forge-graphql': 5_600,
     // Raised for the pull requests from one head, each read in detail to pass over a fork's, and
     // the pull request of a branch kept up to date.
     'forge-pulls': 7_900,

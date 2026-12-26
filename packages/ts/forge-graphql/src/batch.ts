@@ -3,7 +3,8 @@
 // A poll of many repositories that asks each for its newest releases sends one request where REST
 // sends one or more for each. GitHub names each repository by its path, under an alias, `m0` for
 // the first, `m1` for the next, and answers `null` at the alias of one it has no such one of, or
-// shows none of to the token; GitLab names each project by its id in one `projects(ids:)`
+// shows none of to the token, and lists an error at the alias of one it refuses, which leaves the
+// others read; GitLab names each project by its id in one `projects(ids:)`
 // connection, and leaves out one it shows none of. Forgejo has no GraphQL API.
 //
 // A batch asked in `light` fields reads enough of a release or a tag to tell it from those a poll
@@ -25,7 +26,6 @@ import {
 import { checked } from '@nightworksio/lunarlight-forge/family/answer';
 import {
     GITLAB_PROJECT,
-    aliased,
     data,
     globalNumber,
     graphqlRequest,
@@ -47,7 +47,14 @@ import {
 } from '@nightworksio/lunarlight-forge/family/read';
 import type { Node } from '@nightworksio/lunarlight-json';
 
-import { GRAPHQL_MOST_FIRST, GRAPHQL_MOST_NODES, type Variables, unique } from './query.ts';
+import {
+    GRAPHQL_MOST_FIRST,
+    GRAPHQL_MOST_NODES,
+    Unresolved,
+    type Variables,
+    aliased,
+    unique,
+} from './query.ts';
 
 /**
  * A repository a batch asks of: by its path, as GitHub's batch names one, or by its project id, as
@@ -101,6 +108,14 @@ const LAB_RELEASE_FULL =
 const COMMIT = 'Commit';
 /** What GitHub names an annotated tag's object by. */
 const TAG = 'Tag';
+
+/**
+ * What a {@link Batch} found of one member: the repository, `undefined` where the forge has none such
+ * or shows none to the token, or, on GitHub, the error it listed of that member alone, such as a
+ * `FORBIDDEN` of an organization that lets the token in nowhere, beside which the others are read. A
+ * member that was refused is not one that is gone, so a caller that drops what is gone keeps it.
+ */
+export type Found = Watched | Unresolved | undefined;
 
 /** A repository a batch read: its id, its page, and its newest releases and tags. */
 export class Watched {
@@ -167,7 +182,7 @@ function within(count: number): number {
  * query: what it finds is each member's, in the order of the members, or `undefined` where the
  * forge names no such one, or shows none to the token.
  */
-export class Batch implements Flow<(Watched | undefined)[]> {
+export class Batch implements Flow<Found[]> {
     readonly #api: Api;
     readonly #members: Asked;
     readonly #releases: number;
@@ -239,12 +254,12 @@ export class Batch implements Flow<(Watched | undefined)[]> {
     }
 
     /**
-     * @throws {ForgeError} as a GraphQL answer is refused, where it lists an error but one that says
-     *   a member is not there; `malformed` where it is no answer of the query, names an object's key
+     * @throws {ForgeError} as a GraphQL answer is refused, where it lists an error of none of the
+     *   members or the rate limit's; `malformed` where it is no answer of the query, names an object's key
      *   more than once, leaves out a member's alias, or a time, a project's id or a repository's is
      *   not one
      */
-    answer(response: HttpResponse): Step<(Watched | undefined)[]> {
+    answer(response: HttpResponse): Step<Found[]> {
         unique(checked(this.#api.forge(), response));
         const asked = this.#members;
         const found =
@@ -255,7 +270,7 @@ export class Batch implements Flow<(Watched | undefined)[]> {
     }
 
     /** What the flow finds, its request sent by `send`, as `run` of the http package finds it. */
-    run(send: Send): Promise<(Watched | undefined)[]> {
+    run(send: Send): Promise<Found[]> {
         return run(this, send);
     }
 
@@ -303,24 +318,21 @@ export class Batch implements Flow<(Watched | undefined)[]> {
     }
 }
 
-/** What GitHub answered in `response` of a batch of `count` members: each at its alias. */
-function hubFound(count: number, response: HttpResponse): (Watched | undefined)[] {
-    const answered = aliased('github', response, members);
-    if (answered === undefined) {
-        throw malformed();
-    }
-    return Array.from({ length: count }, (_, index) => {
-        // `null` at an alias is a member not there, and no alias at all no answer of the query.
-        const node = answered.get(`m${String(index)}`);
-        if (node === undefined) {
-            throw malformed();
+/**
+ * What GitHub answered in `response` of a batch of `count` members: each at its alias, or the error
+ * it lists of it.
+ */
+function hubFound(count: number, response: HttpResponse): Found[] {
+    return aliased('github', response, count).map((answered) => {
+        if (answered instanceof Unresolved) {
+            return answered;
         }
-        return node.kind === 'null' ? undefined : hubRepository(members(node));
+        return answered.kind === 'null' ? undefined : hubRepository(members(answered));
     });
 }
 
 /** What GitLab answered in `response`: each of the projects `ids`, where it names it. */
-function labFound(ids: readonly number[], response: HttpResponse): (Watched | undefined)[] {
+function labFound(ids: readonly number[], response: HttpResponse): Found[] {
     const answered = data('gitlab', response, members);
     if (answered === undefined) {
         throw malformed();

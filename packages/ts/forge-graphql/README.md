@@ -7,7 +7,8 @@ A caller's own queries of GitHub's and GitLab's GraphQL APIs, past what
   lists and GitHub's rate limit read where it asks;
 - a connection of such a query listed page by page by the cursor each page
   ends at;
-- several repositories' newest releases and tags asked in one query;
+- several repositories' newest releases and tags asked in one query, one that
+  is refused leaving the others read;
 - many files read in one query, each blob the answer holds whole as text;
 - a change of files written on a GitHub branch as one commit in two
   requests, whatever the files.
