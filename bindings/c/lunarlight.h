@@ -475,6 +475,13 @@ enum LunarlightStatus lunarlight_egress_opening(const struct LunarlightEgress *e
                                                 struct LunarlightTask **task,
                                                 struct LunarlightFailure *failure);
 
+// The ranges a policy refuses as internal, a JSON list of texts in CIDR
+// notation, in the order of their addresses. An address is judged by
+// `lunarlight_egress_dialing` and not by this list, as an IPv6 address
+// that carries an IPv4 one is judged by the IPv4 one.
+enum LunarlightStatus lunarlight_egress_ranges(struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
 // Frees `egress`. A null `egress` is nothing to free.
 void lunarlight_egress_free(struct LunarlightEgress *egress);
 

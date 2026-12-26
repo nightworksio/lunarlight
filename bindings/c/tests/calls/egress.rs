@@ -5,7 +5,7 @@
 use std::ptr;
 
 use lunarlight_bridge::Step as Bridged;
-use lunarlight_bridge::egress::Egress as Judged;
+use lunarlight_bridge::egress::{Egress as Judged, internal_ranges as judged_ranges};
 use lunarlight_bridge::secret::Secret as Held;
 use lunarlight_c::egress::{
     lunarlight_egress_dialing, lunarlight_egress_free, lunarlight_egress_new,
@@ -14,7 +14,7 @@ use lunarlight_c::egress::{
 use lunarlight_c::secret::LunarlightSecrets;
 use serde_json::json;
 
-use super::surface::egress::Egress;
+use super::surface::egress::{Egress, internal_ranges};
 use super::surface::secret::{Secret, lent};
 use super::surface::{Failure, Out, Step, called};
 use super::{NOT_UTF8, NOWHERE, UNREAD, declined, nowhere, said};
@@ -81,6 +81,11 @@ fn a_dial_and_a_handshake_are_judged_as_the_bridge_judges_them() {
     let unhanded = through(egress.opening(&handshake, &[]));
     assert_eq!(unhanded.1.map_err(|failure| failure.kind), Err("request"));
     assert_eq!(Egress::new("{}").err(), Judged::new("{}").err());
+}
+
+#[test]
+fn the_ranges_refused_are_the_bridge_s() {
+    assert_eq!(internal_ranges(), judged_ranges());
 }
 
 #[test]

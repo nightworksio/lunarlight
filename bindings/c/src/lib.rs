@@ -23,7 +23,8 @@
 //! - `doctor`: a doctor's report, from what its checks found, and its seven
 //!   renderings;
 //! - `egress`: the address check, where a connection may be made by a
-//!   policy, with the host's resolver asked through the question loop;
+//!   policy, with the host's resolver asked through the question loop, and
+//!   the ranges it refuses as internal;
 //! - `locale`: language tags, the ranges someone asks for,
 //!   `Accept-Language`, and how systems spell a language;
 //! - `messageformat`: reading, checking and writing translated messages,
