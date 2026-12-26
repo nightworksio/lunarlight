@@ -33,7 +33,7 @@ try {
     return host;
   };
   const { port, gone } = await started(serve, (port) => hello(overHttp(port)));
-  said(await Promise.race([asked(port, { unwinds: false }), gone]));
+  said(await Promise.race([asked(port, { unwinds: false, files: false }), gone]));
 } finally {
   host?.kill();
 }
