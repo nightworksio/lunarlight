@@ -9,7 +9,7 @@
 use http::request::Parts;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{DynVerifier, Verifier};
-use lunarlight_moth::{Admission, App, Hold};
+use lunarlight_moth::{Admission, App, Hold, mark_admitted};
 use lunarlight_signin::{Bearers, Sessions, SignInRefusal};
 use lunarlight_store::{DynKv, Kv};
 
@@ -200,6 +200,10 @@ impl Admission for BearerAdmission {
         {
             checked = Err(refused);
         }
+        // What is answered to a token that held is its bearer's alone.
+        if checked.is_ok() {
+            mark_admitted(request);
+        }
         request.extensions.insert(Carried(checked));
     }
 }
@@ -234,6 +238,10 @@ impl Admission for SessionAdmission {
         // A page anyone may see is answered whatever the cookie was, so a
         // refusal is put beside the request and refuses nothing here.
         let found = found.and_then(|session| session.ok_or(SignInRefusal::NoSession));
+        // What is answered to a session is of whoever holds it.
+        if found.is_ok() {
+            mark_admitted(request);
+        }
         request.extensions.insert(Admitted(found));
     }
 }

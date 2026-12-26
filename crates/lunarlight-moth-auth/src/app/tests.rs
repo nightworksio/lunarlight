@@ -45,6 +45,14 @@ fn an_application_admits_bearer_tokens_and_sessions_side_by_side() {
     assert_eq!(me.body(), b"account-8");
     let anyone = get(&app, "/page", HeaderMap::new());
     assert_eq!(anyone.body(), b"anyone");
+    // What each is answered is kept by no cache, and what anyone is, is
+    // the page's to say.
+    for answer in [&api, &page, &me] {
+        assert_eq!(answer.headers()["cache-control"], "private, no-store");
+    }
+    assert!(!anyone.headers().contains_key("cache-control"));
+    let refused = get(&app, "/api", bearing("no-token"));
+    assert!(!refused.headers().contains_key("cache-control"));
     // A bearer token opens no route that takes a session.
     let crossed = get(&app, "/me", bearing(&token));
     assert_eq!(crossed.status(), StatusCode::UNAUTHORIZED);

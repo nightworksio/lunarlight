@@ -42,6 +42,10 @@ type of this crate alone.
 
 ## Mounted in an application
 
+The answer to a request whose token or session held is `Cache-Control:
+private, no-store`, unless its handler writes another: what whoever
+signed in is answered is theirs alone.
+
 A request that carries what was refused is answered with the refusal in
 the handler's place. An application one of whose routes takes a
 `Bearer` or a `Session`, a `MaybeSession` and the subject of a
