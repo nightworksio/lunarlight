@@ -17,6 +17,11 @@ export default defineConfig({
                 find: /^@nightworksio\/lunarlight-forge\/family\/(.*)$/,
                 replacement: fileURLToPath(new URL('./forge/src/family/$1.ts', import.meta.url)),
             },
+            // Schema's entry of formats, which `cloudevents` asks for a URI and a moment.
+            {
+                find: '@nightworksio/lunarlight-schema/formats',
+                replacement: fileURLToPath(new URL('./schema/src/formats.ts', import.meta.url)),
+            },
             {
                 find: /^@nightworksio\/lunarlight-(.*)$/,
                 replacement: fileURLToPath(new URL('./$1/src/index.ts', import.meta.url)),

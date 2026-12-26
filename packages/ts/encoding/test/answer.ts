@@ -2,7 +2,7 @@
 // head of `crates/lunarlight-encoding/tests/vectors.rs`. The kind of a case is the two directories
 // it is below, which `cases.ts` hands over as `kind`. A reader that refuses answers `null`.
 
-import { type Fields, fields, hexBytes, number, text } from '../../tools/vectors.ts';
+import { type Fields, base64Bytes, fields, hexBytes, number, text } from '../../tools/vectors.ts';
 import {
     FORM_KEPT,
     UNRESERVED,
@@ -37,15 +37,6 @@ function chosen(value: unknown): boolean {
 /** What a reader read, written by `write`, or `null` where it refused. */
 function nothingOr(read: Uint8Array | undefined, write: (bytes: Uint8Array) => string): unknown {
     return read === undefined ? null : write(read);
-}
-
-/** The bytes a vector writes in standard base64 with its padding. */
-function bytes(value: unknown): Uint8Array {
-    const read = fromBase64(text(value));
-    if (read === undefined) {
-        throw new TypeError(`${JSON.stringify(value)} is no base64`);
-    }
-    return read;
 }
 
 /** What this package answers for `input`, by its kind. */
@@ -84,7 +75,7 @@ export function answer(input: Fields): unknown {
         }
         case 'hex/encode': {
             const { base64: written, upper } = fields(rest, ['base64', 'upper']);
-            return chosen(upper) ? hexUpper(bytes(written)) : hex(bytes(written));
+            return chosen(upper) ? hexUpper(base64Bytes(written)) : hex(base64Bytes(written));
         }
         case 'hex/decode': {
             const { text: written, lower } = fields(rest, ['text', 'lower']);

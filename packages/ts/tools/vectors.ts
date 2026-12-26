@@ -5,7 +5,7 @@
 // By their sources, as `engines.ts` takes bytes: Node runs a tool as it is written, and the tools
 // are no package that could find bytes or http by its name.
 import { byUnits } from '../bytes/src/index.ts';
-import { fromHex } from '../encoding/src/index.ts';
+import { fromBase64, fromHex } from '../encoding/src/index.ts';
 import { HeaderError } from '../http/src/index.ts';
 
 /** A vector, without its seams. */
@@ -116,6 +116,15 @@ export function number(value: unknown): number {
         throw new TypeError(`${JSON.stringify(value)} is no number`);
     }
     return value;
+}
+
+/** The bytes `value` writes in standard base64 with its padding, as {@link hexBytes} reads hex. */
+export function base64Bytes(value: unknown): Uint8Array<ArrayBuffer> {
+    const read = fromBase64(text(value));
+    if (read === undefined) {
+        throw new TypeError(`${JSON.stringify(value)} is no base64`);
+    }
+    return read;
 }
 
 /**
