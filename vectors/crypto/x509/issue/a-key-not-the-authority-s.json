@@ -1,0 +1,23 @@
+{
+  "component": "crypto",
+  "case": "x509/issue/a-key-not-the-authority-s",
+  "input": {
+    "authority": "MIIBpzCCAVmgAwIBAgIBBzAFBgMrZXAwRDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEYMBYGA1UEAwwPVmVjdG9ycyBJc3N1aW5nMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowRDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEYMBYGA1UEAwwPVmVjdG9ycyBJc3N1aW5nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURqjcDBuMBIGA1UdEwEB/wQIMAYBAf8CAQAwDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBQh/jHfoVSiYWJr+FQEb9InG3vtSzApBgNVHR4BAf8EHzAdoBswDYILZXhhbXBsZS5vcmcwCocIwAACAP///wAwBQYDK2VwA0EA7vYmsaHyCjoP80TL5qXocyv2CDGnCO5Sf4SY77zt4U84yyQV2GFjcFOHHlE/wVlh6xl5MuGoWJA9uqO98Pu2Cw==",
+    "authority_key": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+      "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+      "d": "jpsQnnGQmL-YBIffH1136cspYG6-0iY7X1fCE9-E9LI"
+    },
+    "key": "MCowBQYDK2VwAyEADrcC3sKjlLilzPGe2S+HD2NDxQtBDRwUi/xjKMrAzHw=",
+    "names": [
+      {
+        "dns": "example.net"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unpaired"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/names/of-a-set",
+  "input": {
+    "der": "MIIBOjCB7aADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8HoxowGDAWBgNVHREEDzENggtleGFtcGxlLm9yZzAFBgMrZXADQQBv3ogwFTXM0wV6usQUO1esGq8KyglxvZf54oGNFb8Mp4XqABpLHJsYqUxZaKvUVNBH/SiIgArarhJXSWUobBAC"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

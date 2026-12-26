@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/names/uri-of-no-character",
+  "input": {
+    "der": "MIIBLzCB4qADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8How8wDTALBgNVHREEBDAChgAwBQYDK2VwA0EAZERO1Y4syOYSjDQIpCHmvCTowgFQCMtKSXHI+FrUNxJ5bJtJJjuJEHkbbhxaf92mL/07WsxfZr9FDCvLtShNDw=="
+  },
+  "expect": {
+    "error": "unreadable_name"
+  }
+}

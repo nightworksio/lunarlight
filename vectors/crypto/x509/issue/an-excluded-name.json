@@ -1,0 +1,22 @@
+{
+  "component": "crypto",
+  "case": "x509/issue/an-excluded-name",
+  "input": {
+    "authority": "MIIBojCCAVSgAwIBAgIBBzAFBgMrZXAwRDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEYMBYGA1UEAwwPVmVjdG9ycyBJc3N1aW5nMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowRDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEYMBYGA1UEAwwPVmVjdG9ycyBJc3N1aW5nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURqjazBpMBIGA1UdEwEB/wQIMAYBAf8CAQAwDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBQh/jHfoVSiYWJr+FQEb9InG3vtSzAkBgNVHR4BAf8EGjAYoRYwFIISc2VjcmV0LmV4YW1wbGUub3JnMAUGAytlcANBAPvvqRQdNvg0v7VK79Q10tLRUfKNqzCORUYOrWx4mLlCNgNxvaYZQyHLrJQATjl0lN4QkPti0+Tfr9V0RMg5DAM=",
+    "authority_key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "key": "MCowBQYDK2VwAyEADrcC3sKjlLilzPGe2S+HD2NDxQtBDRwUi/xjKMrAzHw=",
+    "names": [
+      {
+        "dns": "secret.example.org"
+      }
+    ]
+  },
+  "expect": {
+    "error": "outside_constraints"
+  }
+}

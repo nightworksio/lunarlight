@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pkcs12-read/of-a-certificate-that-cannot-be-read",
+  "input": {
+    "bundle": "MIGNAgEDMEkGCSqGSIb3DQEHAaA8BDowODA2BgkqhkiG9w0BBwGgKQQnMCUwIwYLKoZIhvcNAQwKAQOgFDASBgoqhkiG9w0BCRYBoAQEAjAAMD0wMTANBglghkgBZQMEAgEFAAQgyJNu3fmqohyxOAqm1yhn/okOZYbCAIM/YIjWj+2upHMECAEBAQEBAQEB",
+    "password": "p"
+  },
+  "expect": {
+    "error": "unreadable_certificate"
+  }
+}

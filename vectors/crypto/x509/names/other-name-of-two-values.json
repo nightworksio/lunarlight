@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/names/other-name-of-two-values",
+  "input": {
+    "der": "MIIBOTCB7KADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8HoxkwFzAVBgNVHREEDjAMoAoGAioDoAQFAAUAMAUGAytlcANBAKMN+W/CCs9p3iE3j1HmxAanHI7nTNETYdMqiGi2I/NeZPZsgtNS1kWEZiUTVCfrHtRzgd5TLlSyX8vs1dSLeA8="
+  },
+  "expect": {
+    "error": "unreadable_name"
+  }
+}

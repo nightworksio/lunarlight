@@ -12,6 +12,6 @@
     "now": 1800000000
   },
   "expect": {
-    "error": "critical_extension"
+    "ok": true
   }
 }

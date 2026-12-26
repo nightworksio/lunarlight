@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pkcs12-read/of-a-key-that-cannot-be-read",
+  "input": {
+    "bundle": "MHsCAQMwNwYJKoZIhvcNAQcBoCoEKDAmMCQGCSqGSIb3DQEHAaAXBBUwEzARBgsqhkiG9w0BDAoBAaACMAAwPTAxMA0GCWCGSAFlAwQCAQUABCDUCtbqLY75fjOigSk+yJ/lbWyaI69vRLTZb1y3uEJ81gQIAQEBAQEBAQE=",
+    "password": "p"
+  },
+  "expect": {
+    "error": "unreadable_key"
+  }
+}

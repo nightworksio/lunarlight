@@ -1,0 +1,19 @@
+{
+  "component": "crypto",
+  "case": "x509/names/a-wildcard-and-a-name-that-is-no-host-s",
+  "input": {
+    "der": "MIIBUzCCAQWgAwIBAgIBAzAFBgMrZXAwOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAeFw0yNTAxMDEwMDAwMDBaFw0zNTAxMDEwMDAwMDBaMDkxCzAJBgNVBAYTAk5MMRswGQYDVQQKDBJMdW5hcmxpZ2h0IFZlY3RvcnMxDTALBgNVBAMMBGxlYWYwKjAFBgMrZXADIQDPZnnH/Y3r6PJh7FienNl/OfHoXFYIMrVHZRGgz7GvB6MyMDAwLgYDVR0RBCcwJYINKi5leGFtcGxlLm9yZ4IUdW5kZXJfc2NvcmUuZXhhbXBsZS4wBQYDK2VwA0EAFRTH2Gq3JOBqFZe9SGqr13vh7O/rtkT9+E+0y0SHAMqQDb7EMC0IJ86100x6M6qHFWEw0gYlot087uW/KdB9BA=="
+  },
+  "expect": {
+    "ok": [
+      [
+        "dns",
+        "*.example.org"
+      ],
+      [
+        "dns",
+        "under_score.example."
+      ]
+    ]
+  }
+}

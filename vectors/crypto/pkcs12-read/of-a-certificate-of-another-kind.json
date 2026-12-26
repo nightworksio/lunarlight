@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pkcs12-read/of-a-certificate-of-another-kind",
+  "input": {
+    "bundle": "MIGMAgEDMEgGCSqGSIb3DQEHAaA7BDkwNzA1BgkqhkiG9w0BBwGgKAQmMCQwIgYLKoZIhvcNAQwKAQOgEzARBgoqhkiG9w0BCRYCoAMWAWEwPTAxMA0GCWCGSAFlAwQCAQUABCAJAqrR8NFEbptky1dAGT5t9QA/UTLBIikmEdKuQ1l+TwQIAQEBAQEBAQE=",
+    "password": "p"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

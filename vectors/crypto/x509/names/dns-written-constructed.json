@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/names/dns-written-constructed",
+  "input": {
+    "der": "MIIBPDCB76ADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8HoxwwGjAYBgNVHREEETAPog0WC2V4YW1wbGUub3JnMAUGAytlcANBAMTmKtzZcOoS/FwutNajLIU3kAbmAMcoRZQO7j+lUH/UoYQOy0uoTj2CnltbXVIuDG0Pv1uNjJJ3MQsNnjn+4As="
+  },
+  "expect": {
+    "error": "unreadable_name"
+  }
+}

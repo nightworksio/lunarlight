@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "pkcs12-read/of-an-old-scheme-of-no-iterations",
+  "input": {
+    "bundle": "MIHUAgEDMIGPBgkqhkiG9w0BBwGggYEEfzB9MHsGCSqGSIb3DQEHAaBuBGwwajBoBgsqhkiG9w0BDAoBAqBZMFcwGwYKKoZIhvcNAQwBAzANBAgCAgICAgICAgIBAAQ4oKSwxv/mQUJDJbrAl0y4tv00zqNzcUM+Y9tdM8oMI/4ZuCENsF0vcUkz2xTKefPBNAbpDO+izNgwPTAxMA0GCWCGSAFlAwQCAQUABCCyX7XNSI9+fvRM4fnBzjLxwyWpa2qWRraRFQs97OdTSAQIAQEBAQEBAQE=",
+    "password": "p",
+    "allowed": [
+      "sha1",
+      "triple_des",
+      "rc2"
+    ]
+  },
+  "expect": {
+    "error": "iterations"
+  }
+}

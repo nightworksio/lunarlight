@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pkcs12-read/empty",
+  "input": {
+    "bundle": "",
+    "password": "p"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

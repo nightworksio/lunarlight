@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/names/registered-identifier-cut-short",
+  "input": {
+    "der": "MIIBMTCB5KADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8HoxEwDzANBgNVHREEBjAEiAIqhjAFBgMrZXADQQAu6sJk21HpfSIDIf+pqclVLwtZCEBV0Q+pmZVSQ9XoFfUUA6bRVxgt/WA8iiF5Y28xIL+Gph4cIxGDWI/55qQF"
+  },
+  "expect": {
+    "error": "unreadable_name"
+  }
+}

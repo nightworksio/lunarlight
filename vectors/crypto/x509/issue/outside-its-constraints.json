@@ -1,0 +1,25 @@
+{
+  "component": "crypto",
+  "case": "x509/issue/outside-its-constraints",
+  "input": {
+    "authority": "MIIBpzCCAVmgAwIBAgIBBzAFBgMrZXAwRDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEYMBYGA1UEAwwPVmVjdG9ycyBJc3N1aW5nMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowRDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEYMBYGA1UEAwwPVmVjdG9ycyBJc3N1aW5nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURqjcDBuMBIGA1UdEwEB/wQIMAYBAf8CAQAwDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBQh/jHfoVSiYWJr+FQEb9InG3vtSzApBgNVHR4BAf8EHzAdoBswDYILZXhhbXBsZS5vcmcwCocIwAACAP///wAwBQYDK2VwA0EA7vYmsaHyCjoP80TL5qXocyv2CDGnCO5Sf4SY77zt4U84yyQV2GFjcFOHHlE/wVlh6xl5MuGoWJA9uqO98Pu2Cw==",
+    "authority_key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "key": "MCowBQYDK2VwAyEADrcC3sKjlLilzPGe2S+HD2NDxQtBDRwUi/xjKMrAzHw=",
+    "names": [
+      {
+        "dns": "db.example.org"
+      },
+      {
+        "dns": "example.net"
+      }
+    ]
+  },
+  "expect": {
+    "error": "outside_constraints"
+  }
+}

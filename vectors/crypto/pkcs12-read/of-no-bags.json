@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "pkcs12-read/of-no-bags",
+  "input": {
+    "bundle": "MGgCAQMwJAYJKoZIhvcNAQcBoBcEFTATMBEGCSqGSIb3DQEHAaAEBAIwADA9MDEwDQYJYIZIAWUDBAIBBQAEIOowAhZQlR5okQogFdKOkjA1tWnZs2aAO3/hPWs839qpBAgBAQEBAQEBAQ==",
+    "password": "p"
+  },
+  "expect": {
+    "ok": {
+      "key": null,
+      "certificates": []
+    }
+  }
+}

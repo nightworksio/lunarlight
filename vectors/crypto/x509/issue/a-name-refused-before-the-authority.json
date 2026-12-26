@@ -1,0 +1,22 @@
+{
+  "component": "crypto",
+  "case": "x509/issue/a-name-refused-before-the-authority",
+  "input": {
+    "authority": "MIIBZjCCARigAwIBAgIBBzAFBgMrZXAwRDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEYMBYGA1UEAwwPVmVjdG9ycyBJc3N1aW5nMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowRDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEYMBYGA1UEAwwPVmVjdG9ycyBJc3N1aW5nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURqjLzAtMAwGA1UdEwEB/wQCMAAwHQYDVR0OBBYEFCH+Md+hVKJhYmv4VARv0icbe+1LMAUGAytlcANBAPdp8JbAClJJMF3sEmVQAnufoeJoKBlvIB+4BxQlPIZ8zGsco45wOHgXN8bTZddwWAxl4lZq5GRqZRBAm42K2AI=",
+    "authority_key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "key": "MCowBQYDK2VwAyEADrcC3sKjlLilzPGe2S+HD2NDxQtBDRwUi/xjKMrAzHw=",
+    "names": [
+      {
+        "dns": "a..b"
+      }
+    ]
+  },
+  "expect": {
+    "error": "name"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "crypto",
+  "case": "x509/issue/a-subject-outside-its-constraints",
+  "input": {
+    "authority": "MIIBoTCCAVOgAwIBAgIBBzAFBgMrZXAwRDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEYMBYGA1UEAwwPVmVjdG9ycyBJc3N1aW5nMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowRDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEYMBYGA1UEAwwPVmVjdG9ycyBJc3N1aW5nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURqjajBoMBIGA1UdEwEB/wQIMAYBAf8CAQAwDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBQh/jHfoVSiYWJr+FQEb9InG3vtSzAjBgNVHR4BAf8EGTAXoBUwE6QRMA8xDTALBgNVBAoMBEFjbWUwBQYDK2VwA0EAq2v5L7EEOY03HoYyAWw33L85pDle03OJxtJKusMUT+nPoppvJiH2zBoO2UppoCEFRCEWCSzkrR8hP78scBCgBQ==",
+    "authority_key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "key": "MCowBQYDK2VwAyEADrcC3sKjlLilzPGe2S+HD2NDxQtBDRwUi/xjKMrAzHw=",
+    "names": [
+      {
+        "dns": "localhost"
+      }
+    ]
+  },
+  "expect": {
+    "error": "outside_constraints"
+  }
+}

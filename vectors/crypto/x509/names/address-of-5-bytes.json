@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/names/address-of-5-bytes",
+  "input": {
+    "der": "MIIBNDCB56ADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8HoxQwEjAQBgNVHREECTAHhwUAAAAAADAFBgMrZXADQQDfP9tYfpkMGpkYM2wUn5oz+o+R2826UsFrnoM4Lm9BK0iTB0Yacm2wd1RsiCzaZgn9ZCmuzb7zNSqlTM7XLlIO"
+  },
+  "expect": {
+    "error": "unreadable_name"
+  }
+}

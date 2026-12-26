@@ -1,5 +1,6 @@
-//! What `x509/read/`, `x509/chain/`, `x509/make/`, `pkcs12/` and `x5c/`
-//! answer, as the head of the runner writes each.
+//! What `x509/read/`, `x509/chain/`, `x509/names/`, `x509/make/`,
+//! `x509/issue/`, `pkcs12/`, `pkcs12-read/` and `x5c/` answer, as the head
+//! of the runner writes each.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -8,10 +9,11 @@ use base64::engine::general_purpose::STANDARD;
 use lunarlight_crypto::der::{self, Reader, Tag};
 use lunarlight_crypto::jws::{Compact, JwsError};
 use lunarlight_crypto::x509::{
-    Certificate, ChainError, Check, MadeError, Name, Named, Purpose, Reading, SelfSigned, X509Error,
+    AlternativeName, Authority, Certificate, ChainError, Check, MadeError, Name, Named, Purpose,
+    Reading, SelfSigned, X509Error,
 };
-use lunarlight_crypto::{Algorithm, KeyKind, PrivateKey};
-use lunarlight_crypto_rustcrypto::{Bundling, RustCrypto};
+use lunarlight_crypto::{Algorithm, KeyKind, PrivateKey, PublicKey};
+use lunarlight_crypto_rustcrypto::{Bundling, OldAlgorithm, RustCrypto, Unbundling};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -74,6 +76,29 @@ pub(super) fn read(input: &Value) -> Result<Value, &'static str> {
         "may_sign_certificates": read.may_sign_certificates(),
         "purposes": read.purposes(),
     }))
+}
+
+/// What `x509/names/` answers.
+pub(super) fn names(input: &Value) -> Result<Value, &'static str> {
+    let read = Certificate::read(&bytes(&input["der"])).unwrap();
+    let names = read.alternative_names().map_err(X509Error::kind)?;
+    let written = names.iter().map(|name| {
+        let value = match name {
+            AlternativeName::Email(text)
+            | AlternativeName::Dns(text)
+            | AlternativeName::Uri(text)
+            | AlternativeName::Registered(text) => json!(text),
+            AlternativeName::Address(IpAddr::V4(address)) => json!(hex(&address.octets())),
+            AlternativeName::Address(IpAddr::V6(address)) => json!(hex(&address.octets())),
+            AlternativeName::Directory(name) => attributes(name),
+            AlternativeName::Other { oid, value } => json!([oid, hex(value)]),
+            AlternativeName::X400(content) | AlternativeName::EdiParty(content) => {
+                json!(hex(content))
+            }
+        };
+        json!([name.kind(), value])
+    });
+    Ok(written.collect())
 }
 
 /// The certificates `list` holds, each in base64.
@@ -182,22 +207,55 @@ pub(super) fn make(input: &Value, expected: &Value) -> Result<Value, &'static st
         std::task::Poll::Ready(made) => made.map_err(|error| error.kind())?,
         std::task::Poll::Pending => panic!("the implementation answers at once"),
     };
-    assert_eq!(made.key(), &signer.public_half(&key).unwrap());
-    assert_eq!(Certificate::read(made.der()).as_ref(), Ok(&made));
+    let public = signer.public_half(&key).unwrap();
+    assert_eq!(made.key(), &public);
+    Ok(signed(&made, &public, expected))
+}
+
+/// What `x509/issue/` answers, as [`make`] does of a certificate its own
+/// key signed. It is a chain of itself to the authority alone.
+pub(super) fn issue(input: &Value, expected: &Value) -> Result<Value, &'static str> {
+    let asked = asked(input).map_err(|error| error.kind())?;
+    let roots = [Certificate::read(&bytes(&input["authority"])).unwrap()];
+    let key = jwk(&input["authority_key"])?.private().unwrap().clone();
+    let certified = PublicKey::from_spki(&bytes(&input["key"])).unwrap();
+    let signer = seeded();
+    let authority = Authority::new(&roots[0], &key).map_err(|error| error.kind())?;
+    let issued = lunarlight_testkit::poll_once(authority.issue(&signer, &asked, &certified));
+    let made = match issued {
+        std::task::Poll::Ready(made) => made.map_err(|error| error.kind())?,
+        std::task::Poll::Pending => panic!("the implementation answers at once"),
+    };
+    assert_eq!(made.key(), &certified);
+    let now = jiff::Timestamp::from_second(made.not_before()).unwrap();
+    let verifier = RustCrypto::verifying();
+    let check = Check::new(&roots, now);
+    let checked =
+        lunarlight_testkit::poll_once(check.verify(&verifier, std::slice::from_ref(&made)));
+    assert_eq!(checked, std::task::Poll::Ready(Ok(())));
+    Ok(signed(&made, roots[0].key(), expected))
+}
+
+/// The signed part of `made`, and its signature where `expected` names one,
+/// once it reads back as it was made and its signature is by `public` over
+/// its signed part alone.
+fn signed(made: &Certificate, public: &PublicKey, expected: &Value) -> Value {
+    let signer = seeded();
+    assert_eq!(Certificate::read(made.der()).as_ref(), Ok(made));
     let mut whole = Reader::new(der::whole(made.der(), Tag::SEQUENCE).unwrap());
     let part = whole.any().unwrap().encoded();
     whole.element(Tag::SEQUENCE).unwrap();
     let written = der::bits(whole.element(Tag::BIT_STRING).unwrap()).unwrap();
-    let algorithm = made.signed_with(made.key()).unwrap();
-    let signature = match key.kind() {
+    let algorithm = made.signed_with(public).unwrap();
+    let signature = match public.kind() {
         KeyKind::Ec(curve) => curve.signature_from_der(written).unwrap(),
         _ => written.to_vec(),
     };
-    let holds = |message: &[u8]| signer.verified(algorithm, made.key().into(), message, &signature);
+    let holds = |message: &[u8]| signer.verified(algorithm, public.into(), message, &signature);
     assert_eq!(holds(part), Ok(true));
     assert_eq!(holds(b"another message"), Ok(false));
     let shown = (expected["ok"]["signature"] != Value::Null).then(|| STANDARD.encode(written));
-    Ok(json!({ "signed": STANDARD.encode(part), "signature": shown }))
+    json!({ "signed": STANDARD.encode(part), "signature": shown })
 }
 
 /// What `pkcs12/` answers, held to the floor unless the case says
@@ -222,4 +280,37 @@ pub(super) fn pkcs12(input: &Value) -> Result<Value, &'static str> {
         .bundled(&certificate, &key, &bundling)
         .map_err(|error| error.kind())?;
     Ok(json!(STANDARD.encode(bundle.expose())))
+}
+
+/// What `pkcs12-read/` answers.
+pub(super) fn unbundled(input: &Value) -> Result<Value, &'static str> {
+    let bundle = Secret::new(bytes(&input["bundle"]));
+    let password = Secret::new(text(&input["password"]).to_owned());
+    let old = [
+        OldAlgorithm::Sha1,
+        OldAlgorithm::TripleDes,
+        OldAlgorithm::Rc2,
+    ];
+    let allowed: Vec<OldAlgorithm> = input
+        .get("allowed")
+        .map(|named| named.as_array().unwrap().as_slice())
+        .unwrap_or_default()
+        .iter()
+        .map(|named| *old.iter().find(|old| *named == old.name()).unwrap())
+        .collect();
+    let mut unbundling = Unbundling::new(&password).allowing(&allowed);
+    if let Some(iterations) = input.get("iterations") {
+        unbundling = unbundling.within(u32::try_from(iterations.as_u64().unwrap()).unwrap());
+    }
+    let read = seeded()
+        .unbundled(&bundle, &unbundling)
+        .map_err(|error| error.kind())?;
+    let key = read
+        .key()
+        .map(|key| STANDARD.encode(key.pkcs8_der().expose()));
+    let certificates = read.certificates().iter();
+    let certificates: Vec<String> = certificates
+        .map(|held| STANDARD.encode(held.der()))
+        .collect();
+    Ok(json!({ "key": key, "certificates": certificates }))
 }

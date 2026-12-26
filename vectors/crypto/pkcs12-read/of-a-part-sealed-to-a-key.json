@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pkcs12-read/of-a-part-sealed-to-a-key",
+  "input": {
+    "bundle": "MGYCAQMwIgYJKoZIhvcNAQcBoBUEEzARMA8GCSqGSIb3DQEHA6ACMAAwPTAxMA0GCWCGSAFlAwQCAQUABCDkxiPfPklJ4tspPuAnRqM1WdmBDfZT9CQSF3/OBGZc5QQIAQEBAQEBAQE=",
+    "password": "p"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

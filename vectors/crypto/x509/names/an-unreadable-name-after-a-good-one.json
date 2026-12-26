@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/names/an-unreadable-name-after-a-good-one",
+  "input": {
+    "der": "MIIBPTCB8KADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8Hox0wGzAZBgNVHREEEjAQggtleGFtcGxlLm9yZ4IBfzAFBgMrZXADQQBIdlO4boJTQfNpf7nWCVXA2pQIF0Tkf5BQTPMOYTz+NtbLMrrf+juMkT0uxEQbjiNvkcgCySn4OqaasvHizyEI"
+  },
+  "expect": {
+    "error": "unreadable_name"
+  }
+}

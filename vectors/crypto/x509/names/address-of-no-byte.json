@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/names/address-of-no-byte",
+  "input": {
+    "der": "MIIBLzCB4qADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8How8wDTALBgNVHREEBDAChwAwBQYDK2VwA0EAbwAi+aCuhKpsW1iXIQ3p6UDuwviOJ3ReTmv5cQFMd5Pq6xs1fX39l4EdHw4BVqfEfQegZTPMGf9X9dZFhvGlBw=="
+  },
+  "expect": {
+    "error": "unreadable_name"
+  }
+}
