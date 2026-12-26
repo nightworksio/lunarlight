@@ -92,6 +92,11 @@ impl Limits {
     }
 
     /// The same limits, reading a body of at most `body` bytes.
+    ///
+    /// A host that waits for a body gives the whole of it a time to arrive,
+    /// as a native process does with thirty seconds: an application that
+    /// raises this raises that time in its host too, or a client on a slow
+    /// line is refused as late.
     #[must_use]
     pub const fn body(mut self, body: usize) -> Self {
         self.body = body;
