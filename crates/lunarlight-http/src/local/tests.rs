@@ -163,6 +163,26 @@ fn an_origin_names_where_this_listens_or_is_left_out() {
 }
 
 #[test]
+fn a_host_and_an_origin_are_each_asked_on_their_own() {
+    let here = Listening::here(8080);
+    let asked = |headers: &[(&str, &str)]| {
+        let headers = Headers::received(headers.iter().copied());
+        [here.admits_host(&headers), here.admits_origin(&headers)]
+            .map(|answer| answer.err().map(|refused| refused.kind()))
+    };
+    let (host, origin) = (("Host", "localhost:8080"), ("Origin", "http://[::1]:8080"));
+    let (rebound, elsewhere) = (("Host", "a.example:8080"), ("Origin", "https://a.example"));
+    assert_eq!(asked(&[host, origin]), [None, None]);
+    assert_eq!(asked(&[host, elsewhere]), [None, Some("origin")]);
+    assert_eq!(asked(&[rebound, origin]), [Some("host"), None]);
+    assert_eq!(asked(&[rebound, elsewhere]), [Some("host"), Some("origin")]);
+    // A `Host` has to be there, and an `Origin` does not.
+    assert_eq!(asked(&[]), [Some("host"), None]);
+    assert_eq!(asked(&[host, host]), [Some("host"), None]);
+    assert_eq!(asked(&[origin, origin]), [Some("host"), Some("origin")]);
+}
+
+#[test]
 fn each_refusal_is_named_and_says_what_named_elsewhere() {
     for (kind, name, said) in [
         (NotHereKind::Host, "host", "Host"),
