@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/refused/a-comment-the-block-above-would-take",
+  "input": {
+    "text": "- |\n  x\n- y\n    # c\n",
+    "path": [],
+    "index": 1
+  },
+  "expect": {
+    "error": "layout"
+  }
+}

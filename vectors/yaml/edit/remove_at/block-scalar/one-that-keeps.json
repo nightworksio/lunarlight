@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/block-scalar/one-that-keeps",
+  "input": {
+    "text": "- |\n  one\n\n  two\n\n- >-\n  f\n- |+\n  k\n\n- end\n",
+    "path": [],
+    "index": 2
+  },
+  "expect": {
+    "ok": "- |\n  one\n\n  two\n\n- >-\n  f\n\n- end\n"
+  }
+}

@@ -13,6 +13,9 @@
 //! so what the reader refuses is refused here, and reads the text it
 //! writes again, so an edit that would pass the bounds is refused too.
 //!
+//! [`push`], [`insert_at`] and [`remove_at`] add an item to a sequence and
+//! take one out.
+//!
 //! A path is a list of steps. A step names a key of a mapping, or, where
 //! the value is a sequence, the item at an index written in decimal digits,
 //! from 0, without a leading zero. The empty path names the document's own
@@ -48,6 +51,8 @@
 //! the new value is what the caller wrote, and a tag such as `!secret`
 //! would make it say something else, the name of a value kept elsewhere.
 
+use std::ops::Range;
+
 use lunarlight_lines::{Ends, first_end};
 use saphyr_parser::{Event, Parser, ScalarStyle};
 
@@ -57,7 +62,10 @@ use crate::read::{held, own};
 use crate::{Error, Kind, Options, Quoting, read};
 
 mod block;
+mod items;
 mod spell;
+
+pub use items::{insert_at, push, remove_at};
 
 /// A value written at a path.
 ///
@@ -313,15 +321,7 @@ impl Walker<'_, '_> {
                 if anchor != 0 {
                     return Some(Err((Kind::Shared, start)));
                 }
-                let end = match style {
-                    ScalarStyle::Literal | ScalarStyle::Folded => trimmed(self.text, end),
-                    // The parser's quoted scalar goes on over the comment
-                    // after its closing quote, which is no part of it.
-                    ScalarStyle::SingleQuoted | ScalarStyle::DoubleQuoted => {
-                        closing(self.text, start).unwrap_or(end)
-                    }
-                    ScalarStyle::Plain => end,
-                };
+                let end = scalar_end(self.text, start, end, style);
                 let member = self.open.last().is_some_and(|frame| frame.mapping);
                 let holder = match self.open.last() {
                     Some(frame) if frame.mapping => frame.column,
@@ -410,13 +410,10 @@ impl Walker<'_, '_> {
                 return Err((Kind::Mismatch, start));
             }
         }
-        // A flow collection's event ends past its bracket; a block
-        // collection's is empty, or ends at its first key after an anchor.
         // A mapping of one pair inside a flow sequence, `[a: 1]`, has no
         // bracket of its own, and is flow as all it stands in is.
-        let before = self.text.get(..end).unwrap_or_default();
         let inside = self.open.last().is_some_and(|frame| frame.flow);
-        let flow = inside || before.ends_with(['[', '{']);
+        let flow = inside || opens_flow(self.text, start, end);
         // A block mapping's event ends where its first entry starts, at its
         // key or at the `?` before it, past any anchor: the column its keys
         // are written at.
@@ -511,6 +508,33 @@ fn index(step: &str) -> Option<usize> {
     let digits = step.bytes().all(|byte| byte.is_ascii_digit());
     let leading = step.len() > 1 && step.starts_with('0');
     (digits && !leading).then(|| step.parse().ok()).flatten()
+}
+
+/// Whether the event of a collection from `start` to `end` opens one in
+/// brackets. Such an event goes on past its bracket, and past the white
+/// space and the comment after it. A block collection's is empty, or ends
+/// at its first entry after an anchor, which may start with a bracket of
+/// its own, as the item of `- [a]` does.
+fn opens_flow(text: &str, start: usize, end: usize) -> bool {
+    let at = own(text, start);
+    end > at
+        && text
+            .get(at..)
+            .is_some_and(|rest| rest.starts_with(['[', '{']))
+}
+
+/// Where the scalar of `style` whose event is from `start` to `end` ends
+/// itself: a block with its last line that holds anything, and a quoted one
+/// past its closing quote, where the parser's goes on over the comment after
+/// it.
+fn scalar_end(text: &str, start: usize, end: usize, style: ScalarStyle) -> usize {
+    match style {
+        ScalarStyle::Literal | ScalarStyle::Folded => trimmed(text, end),
+        ScalarStyle::SingleQuoted | ScalarStyle::DoubleQuoted => {
+            closing(text, start).unwrap_or(end)
+        }
+        ScalarStyle::Plain => end,
+    }
 }
 
 /// Where the quoted scalar whose properties start at byte `start` ends:
@@ -718,17 +742,20 @@ fn after_dash(text: &str, start: usize) -> Option<usize> {
 /// Whether the target already says what `value` says, a text to the readers
 /// `quoting` names.
 fn says(target: &Target, value: Scalar<'_>, quoting: Quoting) -> bool {
-    if target.tagged {
-        // A tag says something of the value the new one does not.
-        return false;
-    }
-    // Whether the target has an anchor says nothing of what it says.
-    match (held(&target.text, target.style, false), value) {
+    // A tag says something of the value the new one does not.
+    !target.tagged && same(&target.text, target.style, value, quoting)
+}
+
+/// Whether the scalar `text` of `style` says what `value` does, a text to
+/// the readers `quoting` names.
+fn same(text: &str, style: ScalarStyle, value: Scalar<'_>, quoting: Quoting) -> bool {
+    // Whether it has an anchor says nothing of what it says.
+    match (held(text, style, false), value) {
         (Ok(Held::Null), Scalar::Null) => true,
         (Ok(Held::Bool(old)), Scalar::Bool(new)) => old == new,
         (Ok(Held::Integer(old)), Scalar::Integer(new)) => old == new,
         (Ok(Held::String(old, ..)), Scalar::Text(new)) => {
-            &*old == new && (target.style != ScalarStyle::Plain || spell::is_text(new, quoting))
+            &*old == new && (style != ScalarStyle::Plain || spell::is_text(new, quoting))
         }
         _ => false,
     }
@@ -737,32 +764,10 @@ fn says(target: &Target, value: Scalar<'_>, quoting: Quoting) -> bool {
 /// `text` with the keys of `path` added after the last member of the block
 /// mapping at `place`, each a mapping within the one before but the last,
 /// which holds `value`.
-///
-/// A text that does not end in a line end is given one before the keys,
-/// but for one whose last line is spaces alone: a block that keeps its
-/// line ends reads such a line as one of them where a line end follows it,
-/// and at the end of the text only where it is as deep as the block's
-/// lines, or where the block has no other line. Where ending the line would
-/// make it one more, it holds nothing the text says, and the keys take its
-/// place. A tab may be a block's text, and is never taken away.
 fn added(text: &str, place: &Place, path: &[&str], value: Scalar<'_>, quoting: Quoting) -> String {
     let end = line_end(text);
-    let mut at = after_line(text, place.end);
-    let after = text.get(at..).unwrap_or_default();
-    let mut lines = String::new();
-    if at == text.len() && !text.is_empty() && !text.ends_with(['\n', '\r']) {
-        let last = text
-            .rfind(['\n', '\r'])
-            .map_or(0, |at| at.saturating_add(1));
-        let blank = text
-            .get(last..)
-            .is_some_and(|line| line.trim_start_matches(' ').is_empty());
-        if blank && !alike(text, &format!("{text}{end}")) {
-            at = last;
-        } else {
-            lines.push_str(end);
-        }
-    }
+    let (range, lead) = opening(text, place.end);
+    let mut lines = String::from(lead);
     let mut indent = place.column;
     for (number, name) in path.iter().enumerate() {
         lines.push_str(&" ".repeat(indent));
@@ -775,8 +780,38 @@ fn added(text: &str, place: &Place, path: &[&str], value: Scalar<'_>, quoting: Q
         lines.push_str(end);
         indent = indent.saturating_add(place.step);
     }
-    let before = text.get(..at).unwrap_or_default();
+    let before = text.get(..range.start).unwrap_or_default();
+    let after = text.get(range.end..).unwrap_or_default();
     format!("{before}{lines}{after}")
+}
+
+/// Where a line is added after the one that byte `end` of `text` is on: the
+/// bytes it takes the place of, and the line end it is given before it.
+///
+/// A text that does not end in a line end is given one before the line,
+/// but for one whose last line is spaces alone: a block that keeps its
+/// line ends reads such a line as one of them where a line end follows it,
+/// and at the end of the text only where it is as deep as the block's
+/// lines, or where the block has no other line. Where ending the line would
+/// make it one more, it holds nothing the text says, and what is added
+/// takes its place. A tab may be a block's text, and is never taken away.
+fn opening(text: &str, end: usize) -> (Range<usize>, &'static str) {
+    let at = after_line(text, end);
+    if at < text.len() || text.is_empty() || text.ends_with(['\n', '\r']) {
+        return (at..at, "");
+    }
+    let last = text
+        .rfind(['\n', '\r'])
+        .map_or(0, |at| at.saturating_add(1));
+    let blank = text
+        .get(last..)
+        .is_some_and(|line| line.trim_start_matches(' ').is_empty());
+    let end = line_end(text);
+    if blank && !alike(text, &format!("{text}{end}")) {
+        (last..at, "")
+    } else {
+        (at..at, end)
+    }
 }
 
 /// Whether `one` and `other` read as the same events, wherever each is.

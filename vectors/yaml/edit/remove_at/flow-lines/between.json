@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/flow-lines/between",
+  "input": {
+    "text": "a: [\n  x, # one\n  # two\n  y,\n  z # three\n]\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "index": 1
+  },
+  "expect": {
+    "ok": "a: [\n  x, # one\n  # two\n  z # three\n]\nb: 1\n"
+  }
+}

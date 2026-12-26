@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/block-scalar/before-one",
+  "input": {
+    "text": "- |\n  one\n\n  two\n\n- >-\n  f\n- |+\n  k\n\n- end\n",
+    "path": [],
+    "index": 0,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "- n\n- |\n  one\n\n  two\n\n- >-\n  f\n- |+\n  k\n\n- end\n"
+  }
+}

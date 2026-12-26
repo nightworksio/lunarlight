@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/block/after-the-document-starts",
+  "input": {
+    "text": "---\n- a\n...\n",
+    "path": [],
+    "index": 0,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "---\n- n\n- a\n...\n"
+  }
+}

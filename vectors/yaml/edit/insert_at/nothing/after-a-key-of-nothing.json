@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/nothing/after-a-key-of-nothing",
+  "input": {
+    "text": "-\n- a:\n- \n-   # c\n- z\n",
+    "path": [],
+    "index": 2,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "-\n- a:\n- n\n- \n-   # c\n- z\n"
+  }
+}

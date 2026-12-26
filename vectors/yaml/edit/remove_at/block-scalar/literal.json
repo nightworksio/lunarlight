@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/block-scalar/literal",
+  "input": {
+    "text": "- |\n  one\n\n  two\n\n- >-\n  f\n- |+\n  k\n\n- end\n",
+    "path": [],
+    "index": 0
+  },
+  "expect": {
+    "ok": "\n- >-\n  f\n- |+\n  k\n\n- end\n"
+  }
+}

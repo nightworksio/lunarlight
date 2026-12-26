@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/flow-lines/first",
+  "input": {
+    "text": "a: [\n  x, # one\n  # two\n  y,\n  z # three\n]\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "index": 0,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a: [\n  n,\n  x, # one\n  # two\n  y,\n  z # three\n]\nb: 1\n"
+  }
+}

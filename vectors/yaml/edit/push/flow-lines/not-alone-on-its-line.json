@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/flow-lines/not-alone-on-its-line",
+  "input": {
+    "text": "a: [x, y # c\n  ]\n",
+    "path": [
+      "a"
+    ],
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a: [x, y, n # c\n  ]\n"
+  }
+}

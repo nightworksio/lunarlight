@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/flow-lines/before-the-bracket-on-its-line",
+  "input": {
+    "text": "a: [\n  x,\n  y]\n",
+    "path": [
+      "a"
+    ],
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a: [\n  x,\n  y, n]\n"
+  }
+}

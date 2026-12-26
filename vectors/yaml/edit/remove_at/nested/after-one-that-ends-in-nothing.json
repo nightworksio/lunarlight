@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/nested/after-one-that-ends-in-nothing",
+  "input": {
+    "text": "- - a\n  -\n- b\n",
+    "path": [],
+    "index": 1
+  },
+  "expect": {
+    "ok": "- - a\n  -\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/indentless/first",
+  "input": {
+    "text": "a:\n- x\n  # more of x\n- y\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "ok": "a:\n  # more of x\n- y\nb: 1\n"
+  }
+}

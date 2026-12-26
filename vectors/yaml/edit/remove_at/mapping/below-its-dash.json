@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/mapping/below-its-dash",
+  "input": {
+    "text": "- a: 1\n  # in\n  b: 2\n-\n  # in\n  c\n",
+    "path": [],
+    "index": 1
+  },
+  "expect": {
+    "ok": "- a: 1\n  # in\n  b: 2\n"
+  }
+}

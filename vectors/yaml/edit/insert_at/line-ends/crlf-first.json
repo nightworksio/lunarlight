@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/line-ends/crlf-first",
+  "input": {
+    "text": "a:\r\n  - x\r\n  - y\r\nb: 1\r\n",
+    "path": [
+      "a"
+    ],
+    "index": 0,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a:\r\n  - n\r\n  - x\r\n  - y\r\nb: 1\r\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/flow/empty-with-a-comment",
+  "input": {
+    "text": "a: [ # c\n  ]\n",
+    "path": [
+      "a"
+    ],
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a: [ # c\n  n]\n"
+  }
+}

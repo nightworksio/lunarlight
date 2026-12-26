@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/line-ends/crlf-last",
+  "input": {
+    "text": "a:\r\n  - x\r\n  - y\r\nb: 1\r\n",
+    "path": [
+      "a"
+    ],
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a:\r\n  - x\r\n  - y\r\n  - n\r\nb: 1\r\n"
+  }
+}

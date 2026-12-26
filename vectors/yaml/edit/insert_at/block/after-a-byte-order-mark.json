@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/block/after-a-byte-order-mark",
+  "input": {
+    "text": "\ufeff- a\n",
+    "path": [],
+    "index": 0,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "\ufeff- n\n- a\n"
+  }
+}

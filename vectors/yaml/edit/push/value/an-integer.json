@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/push/value/an-integer",
+  "input": {
+    "text": "- a\n",
+    "path": [],
+    "value": 7
+  },
+  "expect": {
+    "ok": "- a\n- 7\n"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/block-scalar/folded",
+  "input": {
+    "text": "- |\n  one\n\n  two\n\n- >-\n  f\n- |+\n  k\n\n- end\n",
+    "path": [],
+    "index": 1
+  },
+  "expect": {
+    "ok": "- |\n  one\n\n  two\n\n- |+\n  k\n\n- end\n"
+  }
+}

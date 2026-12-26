@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/only/with-comments-around",
+  "input": {
+    "text": "a: # why\n  # x\n  - x # own\n  # after\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "ok": "a: [] # why\n  # x\n  # after\nb: 1\n"
+  }
+}

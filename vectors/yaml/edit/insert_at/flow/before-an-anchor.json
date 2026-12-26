@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/flow/before-an-anchor",
+  "input": {
+    "text": "a: &s\n  - x\nb: *s\nc: [&k x, y]\nd:\n  - {e: &f 1}\n",
+    "path": [
+      "c"
+    ],
+    "index": 0,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a: &s\n  - x\nb: *s\nc: [n, &k x, y]\nd:\n  - {e: &f 1}\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/flow/beside-an-explicit-pair",
+  "input": {
+    "text": "a: [? x : 1, y]\n",
+    "path": [
+      "a"
+    ],
+    "index": 1
+  },
+  "expect": {
+    "ok": "a: [? x : 1]\n"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/line-ends/return-alone-in-brackets",
+  "input": {
+    "text": "a: [\r  x,\r  y\r]\r",
+    "path": [
+      "a"
+    ],
+    "index": 1,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a: [\r  x,\r  n,\r  y\r]\r"
+  }
+}

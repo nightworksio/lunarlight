@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/only/of-an-item",
+  "input": {
+    "text": "- - a\n",
+    "path": [
+      "0"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "ok": "- []\n"
+  }
+}

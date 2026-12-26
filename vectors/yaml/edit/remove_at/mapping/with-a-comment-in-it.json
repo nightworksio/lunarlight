@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/mapping/with-a-comment-in-it",
+  "input": {
+    "text": "- a: 1\n  # in\n  b: 2\n-\n  # in\n  c\n",
+    "path": [],
+    "index": 0
+  },
+  "expect": {
+    "ok": "-\n  # in\n  c\n"
+  }
+}

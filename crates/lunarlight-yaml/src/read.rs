@@ -515,7 +515,7 @@ pub(crate) fn own(text: &str, at: usize) -> usize {
 }
 
 /// Byte `at` of `text` moved past white space, line ends and comments.
-fn blanks(text: &str, at: usize) -> usize {
+pub(crate) fn blanks(text: &str, at: usize) -> usize {
     let mut at = at;
     loop {
         let rest = text.get(at..).unwrap_or_default();

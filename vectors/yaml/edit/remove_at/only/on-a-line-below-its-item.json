@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/only/on-a-line-below-its-item",
+  "input": {
+    "text": "-\n  - x\n- y\n",
+    "path": [
+      "0"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "ok": "-\n  []\n- y\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/flow/a-pair",
+  "input": {
+    "text": "z: &z 1\na: [{k: v}, [1, 2], p: q, 'r', \"s\"  , *z]\n",
+    "path": [
+      "a"
+    ],
+    "index": 2
+  },
+  "expect": {
+    "ok": "z: &z 1\na: [{k: v}, [1, 2], 'r', \"s\"  , *z]\n"
+  }
+}

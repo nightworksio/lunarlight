@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/push/block/before-the-document-ends",
+  "input": {
+    "text": "---\n- a\n...\n",
+    "path": [],
+    "value": "n"
+  },
+  "expect": {
+    "ok": "---\n- a\n- n\n...\n"
+  }
+}

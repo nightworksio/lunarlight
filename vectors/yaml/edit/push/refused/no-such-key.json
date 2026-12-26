@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/refused/no-such-key",
+  "input": {
+    "text": "a: [1]\n",
+    "path": [
+      "b"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/push/refused/no-index",
+  "input": {
+    "text": "a: [1]\n",
+    "path": [
+      "a",
+      "x"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

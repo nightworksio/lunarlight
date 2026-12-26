@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "edit/push/bounds/values-one-past",
+  "input": {
+    "text": "- a\n",
+    "path": [],
+    "limits": {
+      "bytes": 100,
+      "depth": 8,
+      "values": 2
+    },
+    "value": "b"
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

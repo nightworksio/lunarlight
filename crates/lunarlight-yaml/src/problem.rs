@@ -79,6 +79,11 @@ impl Explain for Kind {
                 UNCHANGED,
                 "Write the mapping as a block, a key on each line, or add the setting by hand.",
             ),
+            Kind::Layout => (
+                "The list cannot be changed with its comments as they are.",
+                UNCHANGED,
+                "Move the comment beside the item to a line of its own, or change the list by hand.",
+            ),
         };
         Problem::new(code, what, means, todo).with_detail(&self.to_string())
     }
@@ -269,6 +274,24 @@ mod tests {
             assert_eq!(problem.what(), what, "{text}");
             assert_eq!(problem.means(), UNCHANGED, "{text}");
         }
+    }
+
+    #[test]
+    fn an_item_that_cannot_go_alone_says_what_to_move() {
+        let text = "- - a\n  # c\n  - b\n";
+        let removed = crate::edit::remove_at(text, &["0"], 0, &Options::new());
+        let error = removed.expect_err("the comment has nowhere to stay");
+        assert_eq!(error.kind(), "layout");
+        let problem = error.explain(NO_FILE);
+        assert_eq!(
+            problem.what(),
+            "The list cannot be changed with its comments as they are."
+        );
+        assert_eq!(problem.means(), UNCHANGED);
+        assert_eq!(
+            problem.todo(),
+            "Move the comment beside the item to a line of its own, or change the list by hand."
+        );
     }
 
     #[test]

@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/push/block/a-comment-with-no-line-end",
+  "input": {
+    "text": "- a\n  # c",
+    "path": [],
+    "value": "y"
+  },
+  "expect": {
+    "ok": "- a\n  # c\n- y\n"
+  }
+}

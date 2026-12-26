@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/indentless/after-brackets",
+  "input": {
+    "text": "a:\n- [x]\n",
+    "path": [
+      "a"
+    ],
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a:\n- [x]\n- n\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/only/in-brackets-with-its-comma",
+  "input": {
+    "text": "a: [ x, ]\n",
+    "path": [
+      "a"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "ok": "a: []\n"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/block/between",
+  "input": {
+    "text": "hosts:\n  # First.\n  - a # one\n  # Second.\n  - b\n\n  # Third.\n  - c\nport: 80\n",
+    "path": [
+      "hosts"
+    ],
+    "index": 1,
+    "value": "new"
+  },
+  "expect": {
+    "ok": "hosts:\n  # First.\n  - a # one\n  - new\n  # Second.\n  - b\n\n  # Third.\n  - c\nport: 80\n"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/nested/first",
+  "input": {
+    "text": "- - a\n  - b\n- c\n",
+    "path": [
+      "0"
+    ],
+    "index": 0,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "- - n\n  - a\n  - b\n- c\n"
+  }
+}

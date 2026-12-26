@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/refused/a-comment-that-is-not-its-own",
+  "input": {
+    "text": "- - a # own\n  # c\n  - b\n",
+    "path": [
+      "0"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "error": "layout"
+  }
+}

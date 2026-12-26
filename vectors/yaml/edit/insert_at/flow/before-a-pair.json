@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/flow/before-a-pair",
+  "input": {
+    "text": "z: &z 1\na: [{k: v}, [1, 2], p: q, 'r', \"s\"  , *z]\n",
+    "path": [
+      "a"
+    ],
+    "index": 2,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "z: &z 1\na: [{k: v}, [1, 2], n, p: q, 'r', \"s\"  , *z]\n"
+  }
+}

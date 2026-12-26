@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/block/above-a-comment-after-a-mark",
+  "input": {
+    "text": "\ufeff# h\n- a\n",
+    "path": [],
+    "index": 0,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "\ufeff- n\n# h\n- a\n"
+  }
+}

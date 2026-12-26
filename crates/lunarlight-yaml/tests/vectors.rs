@@ -30,6 +30,9 @@
 //!   has `path`, a list of steps, and `value`: `null`, a boolean, an
 //!   integer as below, or a string. `expect` is `{ "ok": <text> }`, or the
 //!   kind of the error.
+//! - `edit/push/…`, `edit/insert_at/…` and `edit/remove_at/…`: the text
+//!   with `value` added to the sequence at `path`, after its last item or
+//!   as the one at `index`, or without the one at `index`.
 //!
 //! # The shape of a value
 //!
@@ -71,6 +74,8 @@ mod runner {
         /// The steps to the value an edit writes, or a case asks where it
         /// is.
         path: Option<Vec<String>>,
+        /// The index of the item an edit adds or takes out.
+        index: Option<usize>,
         /// Whether tags are taken.
         #[serde(default)]
         tags: bool,
@@ -257,6 +262,15 @@ mod runner {
             let edited = match how.split('/').next() {
                 Some("put") => edit::put(&input.text, &path, value, &options),
                 Some("set") => edit::set(&input.text, &path, value, &options),
+                Some("push") => edit::push(&input.text, &path, value, &options),
+                Some("insert_at") => {
+                    let index = input.index.expect("an item is added at an index");
+                    edit::insert_at(&input.text, &path, index, value, &options)
+                }
+                Some("remove_at") => {
+                    let index = input.index.expect("an item is taken out by its index");
+                    edit::remove_at(&input.text, &path, index, &options)
+                }
                 _ => panic!("{case} is no kind of edit this runner knows"),
             };
             answered(edited.map(Json::String))

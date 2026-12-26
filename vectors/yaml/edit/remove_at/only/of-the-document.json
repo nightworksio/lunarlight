@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/only/of-the-document",
+  "input": {
+    "text": "# h\n- x # own\n",
+    "path": [],
+    "index": 0
+  },
+  "expect": {
+    "ok": "# h\n[]\n"
+  }
+}

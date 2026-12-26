@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/explicit/only",
+  "input": {
+    "text": "? k\n: - x\n",
+    "path": [
+      "k"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "ok": "? k\n: []\n"
+  }
+}

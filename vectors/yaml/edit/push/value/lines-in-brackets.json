@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/push/value/lines-in-brackets",
+  "input": {
+    "text": "[a]\n",
+    "path": [],
+    "value": "l1\nl2"
+  },
+  "expect": {
+    "ok": "[a, \"l1\\nl2\"]\n"
+  }
+}

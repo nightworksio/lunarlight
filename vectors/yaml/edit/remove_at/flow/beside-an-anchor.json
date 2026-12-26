@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/flow/beside-an-anchor",
+  "input": {
+    "text": "a: &s\n  - x\nb: *s\nc: [&k x, y]\nd:\n  - {e: &f 1}\n",
+    "path": [
+      "c"
+    ],
+    "index": 1
+  },
+  "expect": {
+    "ok": "a: &s\n  - x\nb: *s\nc: [&k x]\nd:\n  - {e: &f 1}\n"
+  }
+}

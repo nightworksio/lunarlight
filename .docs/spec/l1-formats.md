@@ -233,6 +233,13 @@ in [L1 values](l1.md).
   an alias or an anchor, or that would add a key to a flow mapping is
   refused, each by a kind of its own. `config` and `markdown`'s front
   matter edit YAML with it.
+- `edit::push`, `edit::insert_at` and `edit::remove_at` add a scalar to a
+  sequence and take any item out, in a block or in brackets, every comment
+  that is not on the item's own lines kept above what it stands above.
+  `[]` is left where the last item goes. The text is read again and held to
+  the old one, event for event, but for the one item: where it says
+  anything else, as where a comment left behind would be a line of the
+  block above, the edit is refused as `layout`.
 - A text set over a literal or a folded block is a block of that mark at
   its column, with the chomping indicator that says how the text ends, and
   an empty line more in a folded one where the block would join two lines.
@@ -247,8 +254,8 @@ in [L1 values](l1.md).
 - The extension's `Lunarlight\Yaml\…` answers every kind of
   `vectors/yaml/` over the crate: `Yaml::read()` and `readAll()` within
   `Options` and their `Limits`, a `Document` of `Node`s, `Sequence`s,
-  `Mapping`s and `Key`s whose texts are behind methods, `Edit::set()` and
-  `put()`, the enums `Style`, `MergeKeys`, `Quoting` and `Reason`, and `YamlError`,
+  `Mapping`s and `Key`s whose texts are behind methods, `Edit::set()`,
+  `put()`, `push()`, `insertAt()` and `removeAt()`, the enums `Style`, `MergeKeys`, `Quoting` and `Reason`, and `YamlError`,
   whose `at`, `textLine` and `limit` say where and which bound, and which
   implements `Problem\Explain` where the build carries `problem`. A text
   that is not UTF-8 is refused as `syntax` at its first byte that is no

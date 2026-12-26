@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/push/value/a-comma-in-brackets",
+  "input": {
+    "text": "[a]\n",
+    "path": [],
+    "value": "a, b"
+  },
+  "expect": {
+    "ok": "[a, 'a, b']\n"
+  }
+}

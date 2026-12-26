@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/push/value/lines",
+  "input": {
+    "text": "- a\n",
+    "path": [],
+    "value": "l1\nl2"
+  },
+  "expect": {
+    "ok": "- a\n- \"l1\\nl2\"\n"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/flow/before-an-alias",
+  "input": {
+    "text": "z: &z 1\na: [{k: v}, [1, 2], p: q, 'r', \"s\"  , *z]\n",
+    "path": [
+      "a"
+    ],
+    "index": 5,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "z: &z 1\na: [{k: v}, [1, 2], p: q, 'r', \"s\"  , n, *z]\n"
+  }
+}

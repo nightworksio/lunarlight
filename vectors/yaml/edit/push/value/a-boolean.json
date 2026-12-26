@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/push/value/a-boolean",
+  "input": {
+    "text": "- a\n",
+    "path": [],
+    "value": true
+  },
+  "expect": {
+    "ok": "- a\n- true\n"
+  }
+}

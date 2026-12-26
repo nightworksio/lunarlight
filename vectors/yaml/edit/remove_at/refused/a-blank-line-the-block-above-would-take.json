@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/refused/a-blank-line-the-block-above-would-take",
+  "input": {
+    "text": "- |+\n  x\n\n- y\n\n",
+    "path": [],
+    "index": 1
+  },
+  "expect": {
+    "error": "layout"
+  }
+}
