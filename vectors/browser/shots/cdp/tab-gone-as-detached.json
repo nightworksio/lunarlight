@@ -1,0 +1,233 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/tab-gone-as-detached",
+  "input": {
+    "plan": {
+      "urls": [
+        "https://app.example/pricing"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": {
+          "id": 1,
+          "result": {
+            "targetId": "T1"
+          }
+        }
+      },
+      {
+        "at_ms": 20,
+        "frame": {
+          "id": 2,
+          "result": {
+            "sessionId": "S1"
+          }
+        }
+      },
+      {
+        "at_ms": 30,
+        "frame": {
+          "id": 3,
+          "result": {},
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 40,
+        "frame": {
+          "id": 4,
+          "result": {},
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 50,
+        "frame": {
+          "id": 5,
+          "result": {},
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 60,
+        "frame": {
+          "method": "Target.detachedFromTarget",
+          "params": {
+            "sessionId": "S9"
+          }
+        }
+      },
+      {
+        "at_ms": 70,
+        "frame": {
+          "method": "Inspector.targetCrashed",
+          "params": {},
+          "sessionId": "S9"
+        }
+      },
+      {
+        "at_ms": 80,
+        "frame": {
+          "method": "Inspector.targetCrashed",
+          "params": {}
+        }
+      },
+      {
+        "at_ms": 90,
+        "frame": {
+          "method": "Target.detachedFromTarget",
+          "params": {
+            "sessionId": "S1"
+          }
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "out": [
+          {
+            "send": {
+              "id": 1,
+              "method": "Target.createTarget",
+              "params": {
+                "url": "about:blank"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 2,
+              "method": "Target.attachToTarget",
+              "params": {
+                "flatten": true,
+                "targetId": "T1"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 3,
+              "method": "Page.enable",
+              "params": {},
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 4,
+              "method": "Page.setLifecycleEventsEnabled",
+              "params": {
+                "enabled": true
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 5,
+              "method": "Emulation.setDeviceMetricsOverride",
+              "params": {
+                "deviceScaleFactor": 1,
+                "height": 800,
+                "mobile": false,
+                "width": 1280
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 6,
+              "method": "Page.navigate",
+              "params": {
+                "url": "https://app.example/pricing"
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "failed": {
+              "index": 0,
+              "reason": "crashed",
+              "url": "https://app.example/pricing"
+            }
+          },
+          {
+            "done": true
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "cdp/message/failure-without-a-code",
+  "input": {
+    "frame": "{\"id\":3,\"error\":{\"message\":\"gone\"},\"sessionId\":\"S1\"}"
+  },
+  "expect": {
+    "ok": {
+      "failure": {
+        "code": null,
+        "id": 3,
+        "session": "S1"
+      }
+    }
+  }
+}

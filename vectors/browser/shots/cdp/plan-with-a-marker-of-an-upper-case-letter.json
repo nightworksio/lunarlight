@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/plan-with-a-marker-of-an-upper-case-letter",
+  "input": {
+    "plan": {
+      "marker": "data-Shot",
+      "urls": [
+        "https://app.example/pricing"
+      ]
+    },
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_marker"
+  }
+}

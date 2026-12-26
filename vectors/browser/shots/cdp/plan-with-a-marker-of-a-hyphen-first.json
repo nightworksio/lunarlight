@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/plan-with-a-marker-of-a-hyphen-first",
+  "input": {
+    "plan": {
+      "marker": "-data",
+      "urls": [
+        "https://app.example/pricing"
+      ]
+    },
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_marker"
+  }
+}

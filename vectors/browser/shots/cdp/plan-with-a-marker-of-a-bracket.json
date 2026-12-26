@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/plan-with-a-marker-of-a-bracket",
+  "input": {
+    "plan": {
+      "marker": "data-shot]",
+      "urls": [
+        "https://app.example/pricing"
+      ]
+    },
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_marker"
+  }
+}

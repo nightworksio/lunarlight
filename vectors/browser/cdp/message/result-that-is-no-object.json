@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/message/result-that-is-no-object",
+  "input": {
+    "frame": "{\"id\":7,\"result\":[]}"
+  },
+  "expect": {
+    "at": 0,
+    "error": "malformed"
+  }
+}

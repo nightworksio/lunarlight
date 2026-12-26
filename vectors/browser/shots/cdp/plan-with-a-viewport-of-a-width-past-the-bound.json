@@ -1,0 +1,19 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/plan-with-a-viewport-of-a-width-past-the-bound",
+  "input": {
+    "plan": {
+      "urls": [
+        "https://app.example/pricing"
+      ],
+      "viewport": [
+        16385,
+        800
+      ]
+    },
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_viewport"
+  }
+}

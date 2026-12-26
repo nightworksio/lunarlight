@@ -1,0 +1,117 @@
+{
+  "component": "browser",
+  "case": "shots/bidi/tab-answered-without-its-id",
+  "input": {
+    "plan": {
+      "urls": [
+        "https://app.example/pricing"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": {
+          "id": 1,
+          "result": {
+            "capabilities": {},
+            "sessionId": "session-1"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 20,
+        "frame": {
+          "id": 2,
+          "result": {
+            "subscription": "sub-1"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 30,
+        "frame": {
+          "id": 3,
+          "result": {
+            "context": 7,
+            "targetId": 7
+          },
+          "type": "success"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "out": [
+          {
+            "send": {
+              "id": 1,
+              "method": "session.new",
+              "params": {
+                "capabilities": {}
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 2,
+              "method": "session.subscribe",
+              "params": {
+                "events": [
+                  "browsingContext.contextDestroyed"
+                ]
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 3,
+              "method": "browsingContext.create",
+              "params": {
+                "type": "tab"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "failed": {
+              "index": 0,
+              "reason": "malformed",
+              "url": "https://app.example/pricing"
+            }
+          },
+          {
+            "done": true
+          }
+        ]
+      }
+    ]
+  }
+}

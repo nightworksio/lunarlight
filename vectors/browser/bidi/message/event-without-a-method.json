@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "bidi/message/event-without-a-method",
+  "input": {
+    "frame": "{\"type\":\"event\",\"params\":{}}"
+  },
+  "expect": {
+    "at": 0,
+    "error": "malformed"
+  }
+}

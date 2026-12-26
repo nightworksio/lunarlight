@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/message/id-that-is-null",
+  "input": {
+    "frame": "{\"id\":null,\"method\":\"Page.x\"}"
+  },
+  "expect": {
+    "at": 6,
+    "error": "malformed"
+  }
+}

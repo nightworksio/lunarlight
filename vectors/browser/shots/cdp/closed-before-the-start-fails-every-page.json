@@ -1,0 +1,50 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/closed-before-the-start-fails-every-page",
+  "input": {
+    "plan": {
+      "urls": [
+        "https://a.example/",
+        "https://b.example/"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "closed": true
+      },
+      {
+        "at_ms": 0,
+        "start": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "out": [
+          {
+            "failed": {
+              "index": 0,
+              "reason": "closed",
+              "url": "https://a.example/"
+            }
+          },
+          {
+            "failed": {
+              "index": 1,
+              "reason": "closed",
+              "url": "https://b.example/"
+            }
+          },
+          {
+            "done": true
+          }
+        ]
+      },
+      {
+        "out": []
+      }
+    ]
+  }
+}

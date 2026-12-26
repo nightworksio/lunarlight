@@ -1,0 +1,18 @@
+{
+  "component": "browser",
+  "case": "cdp/message/reply-in-a-session",
+  "input": {
+    "frame": "{\"id\":9,\"result\":{\"data\":\"iVBORw0KGgo=\"},\"sessionId\":\"S1\"}"
+  },
+  "expect": {
+    "ok": {
+      "reply": {
+        "id": 9,
+        "result": {
+          "data": "iVBORw0KGgo="
+        },
+        "session": "S1"
+      }
+    }
+  }
+}

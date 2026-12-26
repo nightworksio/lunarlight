@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/message/id-below-nothing",
+  "input": {
+    "frame": "{\"id\":-1,\"result\":{}}"
+  },
+  "expect": {
+    "at": 6,
+    "error": "malformed"
+  }
+}
