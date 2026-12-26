@@ -125,7 +125,8 @@ the Rust crates do:
 - `XmlReader`: an XML document read an event at a time, as the Rust crate
   `lunarlight-xml` reads it, an element read whole with `complete` once it
   starts, and `xmlChild`, `xmlChildren`, `xmlPath` and `xmlOwnText` to
-  find what is in one. A document type is refused where it stands, and a
+  find what is in one. An element and an attribute say where each part of
+  them is written, and `xmlHolds` whether XML can hold a text. A document type is refused where it stands, and a
   reference resolves only where it is one of the five XML defines,
   `XML_ENTITIES`, or a character by its number, so nothing a document
   declares is expanded. A

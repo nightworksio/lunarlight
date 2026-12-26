@@ -21,8 +21,13 @@ export class Refusal extends Error {
 }
 
 export interface Attribute {
+    /** Its name as it is written, its prefix with it. */
+    readonly name: string;
     readonly local: string;
     readonly value: string;
+    /** Where its value is written, within its quotes: from its first unit to past its last. */
+    readonly from: number;
+    readonly to: number;
 }
 
 /** A run of text or a CDATA section, as it says, and where it starts. */
@@ -32,16 +37,26 @@ export interface Text {
 }
 
 export interface Element {
+    /** Its name as it is written, its prefix with it. */
+    readonly name: string;
     readonly local: string;
     readonly attributes: readonly Attribute[];
     /** Where its start tag starts. */
     readonly start: number;
+    /** Where what it holds starts: past its start tag. */
+    readonly inner: number;
+    /** Where its end tag starts, once it is read whole. One written `<a/>` ends where it starts. */
+    end: number;
+    /** Whether it is written `<a/>`. */
+    readonly empty: boolean;
+    /** Whether it holds a comment or an instruction, once it is read whole. */
+    marked: boolean;
     readonly content: (Element | Text)[];
 }
 
 export type Event =
     | { readonly start: Element }
-    | { readonly end: true }
+    | { readonly end: number }
     | { readonly text: Text }
     | { readonly eof: true }
     | { readonly other: true };
@@ -50,9 +65,13 @@ export type Event =
 const UNALLOWED = /[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\ud800-\udfff]/;
 /** The space between the parts of a tag. */
 const SPACE = /[ \t\n\r]/;
-/** A name, read where it starts: the characters of names that a format read here holds. */
-const NAME =
-    /[A-Za-z_:\u00c0-\ud7ff\uf900-\ufffd\ud800-\udfff][-A-Za-z0-9_:.\u00b7\u00c0-\ud7ff\uf900-\ufffd\ud800-\udfff]*/y;
+/** The characters a name may start with, as XML 1.0 lists them in its fifth edition. */
+const STARTS = String.raw`A-Za-z_:\u{c0}-\u{d6}\u{d8}-\u{f6}\u{f8}-\u{2ff}\u{370}-\u{37d}\u{37f}-\u{1fff}\u{200c}\u{200d}\u{2070}-\u{218f}\u{2c00}-\u{2fef}\u{3001}-\u{d7ff}\u{f900}-\u{fdcf}\u{fdf0}-\u{fffd}\u{10000}-\u{effff}`;
+/** A name, read where it starts, with the characters it may hold after its first. */
+const NAME = new RegExp(
+    String.raw`[${STARTS}][${STARTS}0-9.\u{b7}\u{300}-\u{36f}\u{203f}\u{2040}\-]*`,
+    'uy',
+);
 /**
  * What each of the five entities XML names stands for, and HTML names too: the one table of them,
  * which a reader asks by `get`, so that no name an object inherits, `constructor` or `toString`,
@@ -113,9 +132,12 @@ export class Reader {
                 inner.content.push(event.start);
                 open.push(event.start);
             } else if ('end' in event) {
+                inner.end = event.end;
                 open.pop();
             } else if ('text' in event) {
                 inner.content.push(event.text);
+            } else {
+                inner.marked = true;
             }
         }
         return element;
@@ -126,7 +148,7 @@ export class Reader {
         if (this.#closing) {
             this.#closing = false;
             this.#open.pop();
-            return { end: true };
+            return { end: this.#at };
         }
         const at = this.#at;
         if (at >= text.length) {
@@ -219,7 +241,7 @@ export class Reader {
         }
         this.#open.pop();
         this.#at = end + 1;
-        return { end: true };
+        return { end: at };
     }
 
     #opening(at: number): Event {
@@ -252,7 +274,9 @@ export class Reader {
         this.#open.push(name);
         this.#rooted = true;
         this.#closing = empty;
-        return { start: { local: local(name), attributes, start: at, content: [] } };
+        const element = { name, local: local(name), attributes, start: at, content: [] };
+        const inner = this.#at;
+        return { start: { ...element, inner, end: inner, empty, marked: false } };
     }
 }
 
@@ -291,7 +315,9 @@ function attributeAt(
     if (raw.includes('<')) {
         throw new Refusal('malformed', place);
     }
-    return [{ local: local(name), value: decoded(raw, place + 1, true) }, closing + 1];
+    const from = place + 1;
+    const value = decoded(raw, from, true);
+    return [{ name, local: local(name), value, from, to: closing }, closing + 1];
 }
 
 /**
@@ -333,6 +359,11 @@ function referenced(name: string, at: number): string {
         return named;
     }
     throw new Refusal(nameAt(name, 0) === name ? 'entity' : 'malformed', at);
+}
+
+/** Whether XML can hold every character of `text`, as it is or as a reference. */
+export function holds(text: string): boolean {
+    return !UNALLOWED.test(text);
 }
 
 /** The first element in `element` of the name `name`. */

@@ -98,6 +98,7 @@ export {
     lower,
     same,
     sameAscii,
+    stepIndex,
     textOf,
     trimmed,
     trimmedAscii,
@@ -123,6 +124,7 @@ export {
     type Text as XmlText,
     child as xmlChild,
     children as xmlChildren,
+    holds as xmlHolds,
     ownText as xmlOwnText,
     path as xmlPath,
 } from './xml.ts';
