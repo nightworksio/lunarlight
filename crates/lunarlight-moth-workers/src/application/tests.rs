@@ -5,7 +5,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use jiff::tz::TimeZone;
 use lunarlight_http::Listening;
 use lunarlight_json::{New, Node};
-use lunarlight_moth::{After, Fired, Limits};
+use lunarlight_moth::{After, Feature, Fired, Limits};
 use lunarlight_moth_queue::{Consumer, Failure, Message, Queue, QueueName, Received, Unfit};
 use lunarlight_moth_workflow::{Flow, Steps, Stop, Workflow, WorkflowName};
 use lunarlight_rand::Undrawn;
@@ -133,6 +133,34 @@ fn it_has_its_workflows_where_it_keeps_any() {
         .map(WorkflowName::as_str)
         .collect();
     assert_eq!(names, ["orders"]);
+}
+
+/// A part of an application no Worker runs.
+struct Other;
+
+impl Feature for Other {
+    fn work(&self) -> Option<&'static str> {
+        Some("its tapes")
+    }
+}
+
+#[test]
+fn a_worker_runs_the_jobs_the_consumers_and_the_workflows_of_an_application() {
+    let mail = Queue::new(QueueName::new("mail").unwrap());
+    let handler = |_: Received<Note>| async { Ok::<(), Failure>(()) };
+    let every = Schedule::new(Cron::parse("*/5 * * * *").unwrap(), TimeZone::UTC);
+    let app = App::new(())
+        .queue(Consumer::new(mail, handler, Undrawn))
+        .unwrap()
+        .keep_workflows(Workflows::new())
+        .schedule("sweep", every, swept)
+        .unwrap();
+    let app = answered(app.start(runs())).unwrap().unwrap();
+    let refused = answered(app.keep(Other).start(runs())).unwrap();
+    assert_eq!(
+        refused.unwrap_err().to_string(),
+        "the application keeps what its host does not run: its tapes"
+    );
 }
 
 /// A message of no fields.

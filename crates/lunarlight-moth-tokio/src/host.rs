@@ -12,8 +12,8 @@ use lunarlight_egress::Egress;
 use lunarlight_egress_reqwest::ReqwestHttp;
 use lunarlight_egress_tokio::{Native, SystemResolver};
 use lunarlight_files_std::Directory;
-use lunarlight_moth::{App, Hold, Line};
-use lunarlight_moth_queue::{AppQueues as _, SqlQueue};
+use lunarlight_moth::{App, Hold, Line, Runs};
+use lunarlight_moth_queue::{AppQueues as _, Consumers, SqlQueue};
 use lunarlight_rand::SystemRandom;
 use lunarlight_redact::Redactor;
 use lunarlight_store::SqlKv;
@@ -255,7 +255,8 @@ impl Host {
     /// # Errors
     ///
     /// [`HostError::Start`] where the application did not start, a step
-    /// that laid the queues' table out among those it names; nothing is
+    /// that laid the queues' table out among those it names, and workflows
+    /// it keeps for a host that has some, as this one has none; nothing is
     /// served then.
     pub async fn serve_on<C: Send + Sync + 'static, K: Hold>(
         self,
@@ -275,7 +276,8 @@ impl Host {
             let table = Arc::clone(&queue);
             app = app.starting("the queues' table", async move { table.lay_out().await });
         }
-        let mut app = app.start().await.map_err(HostError::Start)?;
+        let runs = Runs::nothing().jobs().feature::<Consumers>();
+        let mut app = app.start(runs).await.map_err(HostError::Start)?;
         // The consumers are read once, as the host sets up: the
         // application answers no request with them.
         let queues = app.take_queues();

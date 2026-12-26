@@ -12,7 +12,7 @@ use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgMatches, Command};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
-use lunarlight_moth::{App, Hold, Level, Unheld, host_line};
+use lunarlight_moth::{App, Hold, Level, Runs, Unheld, host_line};
 #[cfg(feature = "sql")]
 use lunarlight_moth_sql::AppSql as _;
 use lunarlight_port::Boxed;
@@ -427,7 +427,8 @@ fn jobs<C: Send + Sync + 'static, K: Hold>(app: &App<C, K>, clock: &dyn Clock) -
 }
 
 /// `app` started, and the job `matches` name run once, for the instant
-/// they give or for `clock`'s now.
+/// they give or for `clock`'s now. Its queues and its workflows are the
+/// serving program's to run, so nothing is said of a command's leaving them.
 fn job<C: Send + Sync + 'static, K: Hold>(
     app: App<C, K>,
     matches: &ArgMatches,
@@ -445,7 +446,7 @@ fn job<C: Send + Sync + 'static, K: Hold>(
         _ => SystemTime::try_from(clock.now()),
     };
     let ran = async move {
-        let app = app.start().await?;
+        let app = app.start(Runs::everything()).await?;
         app.fire(&name, due?).await?;
         Ok::<_, Fault>(format!("the job `{name}` ran"))
     };
@@ -461,7 +462,7 @@ fn owned<C: Send + Sync + 'static, K: Hold>(
     redactor: Option<Redactor>,
 ) -> Boxed<'static, Outcome> {
     let ran = async move {
-        let app = app.start().await?;
+        let app = app.start(Runs::everything()).await?;
         run(Arc::clone(app.context()), matches).await
     };
     said(ran, redactor)

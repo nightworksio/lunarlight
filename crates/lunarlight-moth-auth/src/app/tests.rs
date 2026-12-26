@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use http::{Request, StatusCode};
 use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_moth::{Health, Response};
+use lunarlight_moth::{Health, Response, Runs};
 use lunarlight_testkit::FakeRandom;
 use lunarlight_token::{Keys, Mint, Signing};
 
@@ -92,7 +92,7 @@ fn an_application_admits_bearer_tokens_and_sessions_side_by_side() {
     // A bearer token opens no route that takes a session.
     let crossed = get(&app, "/me", bearing(&token));
     assert_eq!(crossed.status(), StatusCode::UNAUTHORIZED);
-    assert!(run(app.start()).is_ok());
+    assert!(run(app.start(Runs::nothing())).is_ok());
 }
 
 #[test]
@@ -225,7 +225,7 @@ fn an_application_whose_routes_take_a_session_it_admits_none_of_does_not_start()
         (page.status(), page.body().as_slice()),
         (StatusCode::OK, &b"false"[..])
     );
-    let refused = run(app.start()).unwrap_err();
+    let refused = run(app.start(Runs::nothing())).unwrap_err();
     assert_eq!(refused.kind(), "unwired");
     assert_eq!(
         refused.to_string(),
@@ -256,12 +256,12 @@ fn the_doctor_s_report_is_answered_past_a_bearer_token() {
     let refused = get(&app, "/doctor", http::HeaderMap::new());
     assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(refused.headers()[http::header::WWW_AUTHENTICATE], "Bearer");
-    assert!(run(app.start()).is_ok());
+    assert!(run(app.start(Runs::nothing())).is_ok());
     let unwired = App::new(()).doctor::<Bearer>("/doctor", &health).unwrap();
     let faulted = get(&unwired, "/doctor", bearing(&token));
     assert_eq!(faulted.status(), StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(
-        run(unwired.start()).unwrap_err().to_string(),
+        run(unwired.start(Runs::nothing())).unwrap_err().to_string(),
         "the application lacks what its routes take: \
          GET /doctor takes a bearer token, which `AppAuth::bearers` gives"
     );

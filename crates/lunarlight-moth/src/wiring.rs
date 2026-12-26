@@ -142,7 +142,7 @@ type Put = Box<dyn Fn(&mut Extensions) + Send + Sync>;
 /// use http::StatusCode;
 /// use http::request::Parts;
 /// use lunarlight_moth::{
-///     Answer, Answered, App, Before, Extract, Incoming, Need, Refusal, Wiring,
+///     Answer, Answered, App, Before, Extract, Incoming, Need, Refusal, Runs, Wiring,
 /// };
 ///
 /// /// The tenant a request is for, which [`Tenants`] puts beside it.
@@ -191,10 +191,10 @@ type Put = Box<dyn Fn(&mut Extensions) + Send + Sync>;
 /// }
 ///
 /// let wired = App::new(()).before(Tenants).get("/", home)?;
-/// assert!(matches!(lunarlight_port::poll_once(wired.start()), Poll::Ready(Ok(_))));
+/// assert!(matches!(lunarlight_port::poll_once(wired.start(Runs::nothing())), Poll::Ready(Ok(_))));
 ///
 /// let bare = App::new(()).get("/", home)?;
-/// let Poll::Ready(Err(refused)) = lunarlight_port::poll_once(bare.start()) else {
+/// let Poll::Ready(Err(refused)) = lunarlight_port::poll_once(bare.start(Runs::nothing())) else {
 ///     return Err("nothing gives the route its tenant".into());
 /// };
 /// assert_eq!(refused.kind(), "unwired");

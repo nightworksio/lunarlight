@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use http::Method;
 use http::header::{CONTENT_LENGTH, CONTENT_TYPE};
-use lunarlight_moth::{After, Body, Limits, RouteError};
+use lunarlight_moth::{After, Body, Feature, Limits, RouteError};
 use lunarlight_rand::SystemRandom;
 
 use super::*;
@@ -176,6 +176,25 @@ fn an_application_whose_start_failed_answers_nothing_and_its_request_is_not_read
     let unserved = unserved(built, &Method::POST, "/echo");
     assert!(
         matches!(&unserved, Unserved::Unstarted(failed) if failed.step() == Some("migrate")),
+        "{unserved}"
+    );
+}
+
+/// Consumers of queues, which no Compute service hands a message.
+struct Consumers;
+
+impl Feature for Consumers {
+    fn work(&self) -> Option<&'static str> {
+        Some("the consumers of its queues")
+    }
+}
+
+#[test]
+fn an_application_that_keeps_work_of_its_own_is_not_started() {
+    let built = app().map(|app| app.keep(Consumers));
+    let unserved = unserved(built, &Method::GET, "/started");
+    assert!(
+        matches!(&unserved, Unserved::Unstarted(failed) if failed.kind() == "unrun"),
         "{unserved}"
     );
 }

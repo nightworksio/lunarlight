@@ -1,5 +1,5 @@
 use http::StatusCode;
-use lunarlight_moth::App;
+use lunarlight_moth::{App, Runs};
 
 use super::*;
 use crate::session::{Admitted, Sessions};
@@ -311,7 +311,7 @@ fn a_route_needs_what_admits_its_policy_s_subject() {
         .get("/token", |_: Allowed<ByToken>| async {})
         .unwrap();
     assert_eq!(
-        run(app.start()).unwrap_err().to_string(),
+        run(app.start(Runs::nothing())).unwrap_err().to_string(),
         "the application lacks what its routes take: \
          GET /edit takes a session, which `AppAuth::sessions` gives; \
          GET /list takes a session, which `AppAuth::sessions` gives; \

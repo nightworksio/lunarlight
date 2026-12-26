@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::Poll;
 
 use lunarlight_json::Limits as JsonLimits;
-use lunarlight_moth::{App, Limits, Stage, StartError};
+use lunarlight_moth::{App, Limits, Runs, Stage, StartError};
 use serde::Deserialize;
 
 use super::*;
@@ -62,7 +62,7 @@ fn notes() -> App<()> {
 
 /// What the start of `app` comes to.
 fn started(app: App<()>) -> Result<App<()>, StartError> {
-    lunarlight_testkit::answered(app.start()).unwrap()
+    lunarlight_testkit::answered(app.start(Runs::nothing())).unwrap()
 }
 
 /// Why `app` does not start.

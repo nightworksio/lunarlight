@@ -7,7 +7,7 @@ use http::{Method, Request};
 
 pub use self::answer::{TestAnswer, Unmet};
 pub use self::request::{Actor, TestRequest, Unasked};
-use crate::{App, Hold, Peer, Response, StartError, Then, Unheld};
+use crate::{App, Hold, Peer, Response, Runs, StartError, Then, Unheld};
 
 mod answer;
 mod request;
@@ -89,12 +89,15 @@ impl<C: Send + Sync + 'static, K: Hold> TestHost<C, K> {
     /// hands the application a request; each request it answers comes
     /// from loopback's IPv4 address.
     ///
+    /// It fires no job and delivers no message of its own, and so refuses
+    /// none: a test calls what it means to run, through [`TestHost::app`].
+    ///
     /// # Errors
     ///
     /// [`StartError`] where a start step failed, as the application's
     /// [`App::start`] says.
     pub fn start(app: App<C, K>) -> impl Future<Output = Result<Self, StartError>> + Send {
-        let started = app.start();
+        let started = app.start(Runs::everything());
         async move {
             Ok(Self {
                 app: started.await?,

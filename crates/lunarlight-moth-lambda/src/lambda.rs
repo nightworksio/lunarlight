@@ -11,7 +11,7 @@ use lunarlight_aws::lambda::RequestPayload;
 use lunarlight_aws_lambda::{Context, Failure, Function, Invocation, Serve, Served};
 use lunarlight_clock::Clock;
 use lunarlight_http::{Http, Response};
-use lunarlight_moth::{App, JobError, Peer, StartError, Unserved};
+use lunarlight_moth::{App, JobError, Peer, Runs, StartError, Unserved};
 use lunarlight_secret::SecretText;
 
 use crate::deliveries::{Deliveries, Delivering};
@@ -175,9 +175,15 @@ impl<C: Send + Sync + 'static> Lambda<C> {
     /// before the first invocation is taken, as
     /// [`App::start`](lunarlight_moth::App::start) says.
     ///
+    /// The function runs the application's jobs, and the consumers of its
+    /// [`Deliveries`] alone: consumers the application keeps are taken out
+    /// of it and handed to its deliveries, with `moth-queue`'s
+    /// `AppQueues::take_queues`.
+    ///
     /// # Errors
     ///
-    /// [`StartError`] where a step failed.
+    /// [`StartError`] where a step failed, or the application keeps what the
+    /// function does not run, its own consumers or workflows.
     pub async fn start(self) -> Result<Self, StartError> {
         let Self {
             app,
@@ -185,7 +191,7 @@ impl<C: Send + Sync + 'static> Lambda<C> {
             prefix,
         } = self;
         Ok(Self {
-            app: app.start().await?,
+            app: app.start(Runs::nothing().jobs()).await?,
             deliveries,
             prefix,
         })

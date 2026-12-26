@@ -5,6 +5,12 @@ use std::any::{Any, TypeId};
 
 use crate::app::App;
 use crate::held::Hold;
+use crate::start::StartError;
+
+/// What the scheduled jobs of an application are called where its host fires
+/// none.
+#[cfg(feature = "schedule")]
+const JOBS: &str = "its scheduled jobs";
 
 /// What a feature crate adds to an application: the consumers of its
 /// queues, its workflows, the contract of its routes.
@@ -57,9 +63,74 @@ pub trait Feature: Send + Sync + 'static {
     fn work(&self) -> Option<&'static str>;
 }
 
-/// A part an application keeps, its type forgotten but for its identity.
+/// What a host runs of an application beside its requests, which it says as
+/// it starts one with [`App::start`].
+///
+/// An application that keeps work its host leaves undone, a consumer no
+/// message would reach or a workflow no instance of which would run, is
+/// refused [`StartError::Unrun`]: found out later, it would be by what piled
+/// up.
+///
+/// ```
+/// use lunarlight_moth::Runs;
+///
+/// // A host with a timer, and no queue and no workflows of its own.
+/// let runs = Runs::nothing().jobs();
+/// # drop(runs);
+/// ```
+#[derive(Debug, Clone)]
+#[must_use]
+pub struct Runs {
+    everything: bool,
+    kinds: Vec<TypeId>,
+}
+
+/// The scheduled jobs of an application, which are the core's own and so no
+/// [`Feature`], among what a host runs.
+enum Jobs {}
+
+impl Runs {
+    /// A host that answers requests, and runs nothing beside them.
+    pub const fn nothing() -> Self {
+        Self {
+            everything: false,
+            kinds: Vec::new(),
+        }
+    }
+
+    /// Whatever an application keeps: for what starts one and serves none
+    /// of its work, as a command that does one thing or a test, which calls
+    /// what it means to run itself.
+    pub const fn everything() -> Self {
+        Self {
+            everything: true,
+            kinds: Vec::new(),
+        }
+    }
+
+    /// The same, firing the application's scheduled jobs.
+    pub fn jobs(mut self) -> Self {
+        self.kinds.push(TypeId::of::<Jobs>());
+        self
+    }
+
+    /// The same, running the part `F` of the application.
+    pub fn feature<F: Feature>(mut self) -> Self {
+        self.kinds.push(TypeId::of::<F>());
+        self
+    }
+
+    /// Whether it runs what `kind` is the type of.
+    fn has(&self, kind: TypeId) -> bool {
+        self.everything || self.kinds.contains(&kind)
+    }
+}
+
+/// A part an application keeps, its type forgotten but for its identity,
+/// and what of it is its host's to run.
 struct Kept {
     kind: TypeId,
+    work: Option<&'static str>,
     part: Box<dyn Any + Send + Sync>,
 }
 
@@ -75,6 +146,7 @@ impl Features {
         self.0.retain(|kept| kept.kind != kind);
         self.0.push(Kept {
             kind,
+            work: part.work(),
             part: Box::new(part),
         });
     }
@@ -113,6 +185,27 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// trait that adds to the part, and for a host that owns what it runs.
     pub fn take_feature<F: Feature>(&mut self) -> Option<F> {
         self.features.take()
+    }
+
+    /// Whether a host that runs `runs` leaves none of its work undone.
+    ///
+    /// # Errors
+    ///
+    /// [`StartError::Unrun`], with everything it would leave.
+    pub(crate) fn run_by(&self, runs: &Runs) -> Result<(), StartError> {
+        #[cfg(feature = "schedule")]
+        let jobs = self.jobs().next().map(|_| JOBS);
+        #[cfg(not(feature = "schedule"))]
+        let jobs: Option<&'static str> = None;
+        let jobs = jobs.filter(|_| !runs.has(TypeId::of::<Jobs>()));
+        let parts = self.features.0.iter();
+        let parts = parts.filter(|kept| !runs.has(kept.kind));
+        let work: Vec<&'static str> = parts.filter_map(|kept| kept.work).chain(jobs).collect();
+        if work.is_empty() {
+            Ok(())
+        } else {
+            Err(StartError::Unrun { work })
+        }
     }
 }
 

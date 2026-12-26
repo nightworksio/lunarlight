@@ -161,7 +161,7 @@ mod tests {
             .starting("migrations", async {
                 Err::<(), _>(io::Error::other("postgres://admin:hunter2@db"))
             })
-            .start();
+            .start(lunarlight_moth::Runs::nothing());
         // The step fails at once.
         lunarlight_testkit::answered(start).unwrap().unwrap_err()
     }

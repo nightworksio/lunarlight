@@ -132,10 +132,12 @@ assert_eq!(response.body(), b"Buy milk");
   `App::jobs`, maps to a trigger of its own, and runs with
   `App::fire`; `App::due` and `App::next_due` say which is due
   when, and `JobError` why a job was not added or did not run.
-- `App::extend`: what a part of the application that the core does
-  not know keeps in it, one value of each type, which a feature crate
-  adds through an extension trait of its own and a host reads with
-  `App::extension` as it sets up.
+- `Feature`: what a feature crate adds to an application, a typed part
+  of it that the crate's own extension trait keeps with `App::keep`
+  and reads with `App::feature`; and `Runs`, what a host runs of the
+  parts and the jobs, which it says as it starts the application. One
+  that keeps work its host leaves undone does not start:
+  `StartError::Unrun` names it.
 - `App::watch`: a `Watch` told of each request and each job as it
   begins, which follows it with a `Watching` told how it `Ended`:
   how a feature crate traces or counts them, which the core knows

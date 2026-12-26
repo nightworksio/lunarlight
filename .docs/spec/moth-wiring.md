@@ -57,3 +57,43 @@ template names, and answers none for a name it does not.
 An extractor that takes what its wiring does not say, and an application
 handed a request that was not started, are refused `unwired` (500) at the
 request: the one place left where such a fault shows.
+
+## What a feature crate adds
+
+The core names no feature crate, and what one adds is a typed part of the
+application. A part is a type of the crate that adds it, which says so by
+implementing `Feature`, and an application keeps one of each.
+
+- **Put and read by name.** The crate's extension trait puts its part there
+  and reads it: `app.queue(consumer)` and `app.queues()` of `moth-queue`,
+  `app.keep_workflows(workflows)` of `moth-workflow`,
+  `app.migrating()` of `moth-sql`, `app.contract()` of `moth-contract`. A
+  value of any other type cannot be put in an application.
+- **Never read by a request.** A host or a command reads a part as it sets
+  up. A handler takes what it needs from the context or its request.
+- **It says what is left to a host.** `Feature::work` names what of the
+  part its host is to run, the consumers of its queues or its workflows,
+  or nothing, as for a contract that is read or migrations the start runs.
+
+## What a host runs
+
+A host says what it runs of an application beside its requests as it
+starts it, `App::start(runs)`: its scheduled jobs, and each part by its
+type. An application that keeps work its host leaves undone is refused
+`unrun` before any step runs, with all of it named, since it would be
+found out otherwise by what piled up.
+
+| Host | Jobs | The consumers of its queues | Its workflows |
+|---|---|---|---|
+| a native process, `Host` | yes | yes | by a job |
+| a native process, `Server` | yes | no | by a job |
+| Cloudflare Workers | yes | yes | yes |
+| Spin | yes | yes | by a job |
+| Fastly Compute | no | no | no |
+| AWS Lambda | yes | those its deliveries are handed | by a job |
+
+Workflows kept with `keep_workflows` are left to the host, and those of
+`run_workflows` to a job of the application. On Lambda the consumers an
+application keeps are taken out with `take_queues` and handed to its
+`Deliveries`. A command of `moth-cli` and a `TestHost` run what they are
+told to and refuse nothing.

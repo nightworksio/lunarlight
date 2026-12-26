@@ -45,7 +45,8 @@ assert!(app.workflows().is_some());
 ```
 
 `run_workflows` adds the job that runs them over an `Engine`. On Workers,
-`keep_workflows` hands them to Cloudflare's Workflows instead.
+`keep_workflows` hands them to Cloudflare's Workflows instead, and any
+other host refuses to start an application that leaves them to it.
 
 ## Starting one, and where it stands
 

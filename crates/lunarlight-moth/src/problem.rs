@@ -337,6 +337,10 @@ impl Explain for StartError {
                 "Give each route the detail names what its handler takes, as the application is built.",
                 self.to_string(),
             ),
+            Self::Unrun { .. } => (
+                "Serve it on a host that runs what the detail names, or build it without that for this one.",
+                self.to_string(),
+            ),
             Self::Failed { fault, .. } => (
                 "Mend what the step that failed needs, as the detail says, and start it again.",
                 format!("{self}: {fault}"),
@@ -917,7 +921,16 @@ mod tests {
     }
 
     #[test]
-    fn a_start_a_route_was_not_wired_for_names_the_route_and_what_it_takes() {
+    fn a_start_refused_names_what_is_not_wired_or_not_run() {
+        let unrun = StartError::Unrun {
+            work: vec!["its workflows"],
+        }
+        .explain(REFUSED);
+        assert!(unrun.todo().starts_with("Serve it on a host"));
+        assert_eq!(
+            unrun.detail(),
+            Some("the application keeps what its host does not run: its workflows")
+        );
         let need = Need::parameter("id");
         let unwired = Unwired::of("GET /notes", None, vec![need]).collect();
         let refused = StartError::Unwired { unwired }.explain(REFUSED);
