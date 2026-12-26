@@ -33,7 +33,7 @@ mod app {
     async fn recorded(sqlite: &Arc<Sqlite>, history: &str) -> Vec<(i64, String)> {
         Database::new(&**sqlite)
             .rows(
-                "SELECT version, state FROM moth_migrations WHERE history = $1 ORDER BY version",
+                "SELECT version, state FROM lunarlight_sql_migrations WHERE history = $1 ORDER BY version",
                 (history,),
             )
             .await

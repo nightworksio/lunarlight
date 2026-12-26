@@ -49,9 +49,9 @@ What an engine writes to a store or a client is under a name that is part
 of its stored form, the same whoever runs it:
 
 - `queue`'s table is `lunarlight_queue`;
-- `sql`'s record of migrations is `moth_migrations`, its own layout under
-  the history `moth-sql`, and a cursor is signed for
-  `lunarlight-moth-sql.cursor.v1`;
+- `sql`'s record of migrations is `lunarlight_sql_migrations`, its own
+  layout under the history `lunarlight-sql`, and a cursor is signed for
+  `lunarlight-sql.cursor.v1`;
 - `workflow`'s keys are below `moth-workflow`.
 
 ## Sign-in

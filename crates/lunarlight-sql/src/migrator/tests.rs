@@ -256,7 +256,7 @@ fn its_own_statements_are_written_in_the_dialect() {
             vec!["app".into(), 1.into(), STARTED.into()]
         ),
         Statement::change(
-            "DELETE FROM moth_migrations WHERE history = ?1 AND version = ?2 AND state = ?3",
+            "DELETE FROM lunarlight_sql_migrations WHERE history = ?1 AND version = ?2 AND state = ?3",
             vec!["app".into(), 1.into(), STARTED.into()]
         )
     );
@@ -273,7 +273,7 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
         (
             MigrationError::Foreign { ran: Box::default() },
             "foreign",
-            "the table moth_migrations holds a row that records no migration".to_owned(),
+            "the table lunarlight_sql_migrations holds a row that records no migration".to_owned(),
         ),
         (
             MigrationError::Busy {
@@ -407,7 +407,7 @@ fn a_layout_that_could_not_be_made_is_the_source() {
     assert_eq!(error.kind(), "layout");
     assert_eq!(
         error.to_string(),
-        format!("the table moth_migrations could not be made: {layout}")
+        format!("the table lunarlight_sql_migrations could not be made: {layout}")
     );
     assert_eq!(
         error.source().map(ToString::to_string),

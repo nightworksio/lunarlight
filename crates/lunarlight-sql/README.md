@@ -159,6 +159,17 @@ transaction of its own that records it. It refuses to run any where:
 - one begins or ends a transaction of its own, which would end the one
   it runs in.
 
+The record is the table `lunarlight_sql_migrations`, whose own layout
+the store records under the history `lunarlight-sql`. A run reads no
+other, so a database whose record is a table of another name has it
+renamed before a program runs, and no migration is run twice:
+
+```text
+ALTER TABLE <the record> RENAME TO lunarlight_sql_migrations;
+UPDATE lunarlight_migrations SET history = 'lunarlight-sql'
+    WHERE history = '<the record's>';
+```
+
 A migration that fails is rolled back with its record where the
 database rolls back a change of its layout, as Postgres and SQLite do.
 

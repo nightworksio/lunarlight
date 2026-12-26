@@ -161,13 +161,13 @@ fn a_cursor_is_its_values_and_a_tag_in_the_one_spelling() {
     // build of the application.
     assert_eq!(
         notes().cursor((11_i64,)),
-        Ok("AQAAAAAAAAALHw8HOf2tgsUO4HFwX6CIrTeK4ftLV0d73EcjZNtVDoI".to_owned())
+        Ok("AQAAAAAAAAALyXJlp7qV-jI-RQj8jzZlozK3R5ROMAHwa4-IrcFWTTo".to_owned())
     );
     let every = (None::<i64>, -2_i64, "ada", vec![0_u8, 0xff]);
     assert_eq!(
         notes().cursor(every),
         Ok(
-            "AAH__________gIAAAADYWRhAwAAAAIA_4iU5NVMgTHRqD9JXTSOFAECfN8Zhb0H0KKpbMAwy-LZ"
+            "AAH__________gIAAAADYWRhAwAAAAIA_we-MzPPZEuFdprkh4tf4t8PxiWa8qQWzgzANQnujUdH"
                 .to_owned()
         )
     );

@@ -1,11 +1,11 @@
 //! Bringing a database to the layout an application's migrations lead to,
 //! once, however many copies of the application start together.
 //!
-//! The migrations that ran are recorded in the table `moth_migrations`,
+//! The migrations that ran are recorded in the table `lunarlight_sql_migrations`,
 //! one row for each, under the name of its list: its version, its name,
 //! the checksum of its text, whether it finished, and when it ran by the
 //! database's clock. Its layout is made through the store's own
-//! [`migrate`], under the history `moth-sql`, so that it can be changed
+//! [`migrate`], under the history `lunarlight-sql`, so that it can be changed
 //! as any layout is.
 //!
 //! A runner takes the list's lease before it reads the record, and holds
@@ -35,26 +35,26 @@ use crate::migration::{Migration, Migrations};
 /// checksum is text of any length, which holds a SHA-256's 64 digits in
 /// both, and the time a migration ran is the text the database writes its
 /// clock as.
-const LAYOUT: &str = "CREATE TABLE IF NOT EXISTS moth_migrations (history TEXT NOT NULL, version BIGINT NOT NULL, name TEXT NOT NULL, checksum TEXT NOT NULL, state TEXT NOT NULL, ran_at TEXT NOT NULL, PRIMARY KEY (history, version))";
+const LAYOUT: &str = "CREATE TABLE IF NOT EXISTS lunarlight_sql_migrations (history TEXT NOT NULL, version BIGINT NOT NULL, name TEXT NOT NULL, checksum TEXT NOT NULL, state TEXT NOT NULL, ran_at TEXT NOT NULL, PRIMARY KEY (history, version))";
 
-/// The history the layout of `moth_migrations` is kept under, in the
+/// The history the layout of `lunarlight_sql_migrations` is kept under, in the
 /// store's own record.
-const HISTORY: &str = "moth-sql";
+const HISTORY: &str = "lunarlight-sql";
 
 /// The record of the migrations of one list, in the order of their
 /// versions.
-const READ: &str = "SELECT version, name, checksum, state, ran_at FROM moth_migrations WHERE history = $1 ORDER BY version";
+const READ: &str = "SELECT version, name, checksum, state, ran_at FROM lunarlight_sql_migrations WHERE history = $1 ORDER BY version";
 
 /// Records a migration, in the state the last parameter names.
-const RECORD: &str = "INSERT INTO moth_migrations (history, version, name, checksum, state, ran_at) VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)";
+const RECORD: &str = "INSERT INTO lunarlight_sql_migrations (history, version, name, checksum, state, ran_at) VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)";
 
 /// Records a migration that was begun as finished, with the name and the
 /// checksum it finished as.
-const FINISH: &str = "UPDATE moth_migrations SET state = $1, name = $2, checksum = $3, ran_at = CURRENT_TIMESTAMP WHERE history = $4 AND version = $5 AND state = $6";
+const FINISH: &str = "UPDATE lunarlight_sql_migrations SET state = $1, name = $2, checksum = $3, ran_at = CURRENT_TIMESTAMP WHERE history = $4 AND version = $5 AND state = $6";
 
 /// Forgets a migration that was begun and did not finish.
 const FORGET: &str =
-    "DELETE FROM moth_migrations WHERE history = $1 AND version = $2 AND state = $3";
+    "DELETE FROM lunarlight_sql_migrations WHERE history = $1 AND version = $2 AND state = $3";
 
 /// The state of a migration that finished.
 const DONE: &str = "done";
@@ -185,7 +185,7 @@ pub struct Migrated {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum MigrationError {
-    /// The table `moth_migrations` could not be made.
+    /// The table `lunarlight_sql_migrations` could not be made.
     Layout(MigrateError),
     /// The record or the lease could not be read or written.
     Unreached {
@@ -194,7 +194,7 @@ pub enum MigrationError {
         /// The migrations the run ran before, in order.
         ran: Box<[Applied]>,
     },
-    /// The table `moth_migrations` holds a row that records no migration.
+    /// The table `lunarlight_sql_migrations` holds a row that records no migration.
     Foreign {
         /// The migrations the run ran before, in order.
         ran: Box<[Applied]>,
@@ -349,14 +349,14 @@ impl fmt::Display for MigrationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Layout(error) => {
-                write!(f, "the table moth_migrations could not be made: {error}")
+                write!(f, "the table lunarlight_sql_migrations could not be made: {error}")
             }
             Self::Unreached { error, .. } => write!(
                 f,
                 "the record of the migrations, or their lease, could not be read or written: {error}"
             ),
             Self::Foreign { .. } => f.write_str(
-                "the table moth_migrations holds a row that records no migration",
+                "the table lunarlight_sql_migrations holds a row that records no migration",
             ),
             Self::Busy {
                 holder: Some(holder),
@@ -552,7 +552,7 @@ fn refusal(entry: &Entry, out_of_order: bool) -> Option<MigrationError> {
 /// call [`run`](Self::run); [`status`](Self::status) and
 /// [`repair`](Self::repair) are a command's.
 ///
-/// The runner lays out its own record, the table `moth_migrations`, and
+/// The runner lays out its own record, the table `lunarlight_sql_migrations`, and
 /// not the store its leases are kept in, which is another's to lay out:
 /// where that is a table of the database, as an `SqlKv` keeps, its
 /// `lay_out` runs before the first run, or the lease cannot be taken and
@@ -947,7 +947,7 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
         recorded.into_iter().find(|row| row.version == version)
     }
 
-    /// Makes the table `moth_migrations` where it is not made.
+    /// Makes the table `lunarlight_sql_migrations` where it is not made.
     async fn laid_out(&self) -> Result<(), MigrationError> {
         let layout = [lunarlight_store::Migration::new(
             "the record of the migrations that ran",

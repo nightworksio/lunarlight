@@ -27,7 +27,7 @@ pub const MOST_CURSOR: usize = 1024;
 /// What a cursor's tag is made over before the query's name and the
 /// cursor's values: the tag of no other format, and of no later version of
 /// this one, is a cursor's. The NUL ends it, which no text holds.
-const DOMAIN: &[u8] = b"lunarlight-moth-sql.cursor.v1\0";
+const DOMAIN: &[u8] = b"lunarlight-sql.cursor.v1\0";
 
 /// The bytes of a cursor's tag: an HMAC over SHA-256, whole.
 const TAG: usize = 32;

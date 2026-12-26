@@ -16,7 +16,7 @@ mod migrator {
         Applied, Database, Ddl, Migrated, Migration, MigrationError, Migrations, Migrator, Repair,
         SetError, Sql, migrations,
     };
-    use lunarlight_store::{Kv as _, Leases, SqlKv, StoreError, Taken};
+    use lunarlight_store::{Kv as _, Leases, SqlKv, Statement, StoreError, Taken};
     use lunarlight_store_sqlite::Sqlite;
     use lunarlight_testkit::{FakeClock, FakeKv, sendable};
 
@@ -141,7 +141,7 @@ mod migrator {
     async fn recorded(sqlite: &Sqlite) -> Vec<(i64, String)> {
         Database::new(sqlite)
             .rows(
-                "SELECT version, state FROM moth_migrations WHERE history = $1 ORDER BY version",
+                "SELECT version, state FROM lunarlight_sql_migrations WHERE history = $1 ORDER BY version",
                 ("app",),
             )
             .await
@@ -608,8 +608,8 @@ mod migrator {
     #[tokio::test]
     async fn a_row_the_record_cannot_read_is_foreign() {
         for row in [
-            "INSERT INTO moth_migrations VALUES ('app', 7, 'x', 'y', 'odd', 'now')",
-            "INSERT INTO moth_migrations VALUES ('app', 'seven', 'x', 'y', 'done', 'now')",
+            "INSERT INTO lunarlight_sql_migrations VALUES ('app', 7, 'x', 'y', 'odd', 'now')",
+            "INSERT INTO lunarlight_sql_migrations VALUES ('app', 'seven', 'x', 'y', 'done', 'now')",
         ] {
             let (sqlite, timer) = (database().await, Passing::default());
             let runner = migrator(&sqlite, &sqlite, &timer, "web-1");
@@ -673,6 +673,33 @@ mod migrator {
                 file: "notes.sql".to_owned()
             })
         );
+    }
+
+    #[tokio::test]
+    async fn a_record_renamed_to_the_runner_s_own_has_no_migration_run_twice() {
+        let (sqlite, timer) = (database().await, Passing::default());
+        let runner = migrator(&sqlite, &sqlite, &timer, "web-1");
+        let all = list(&[NOTES, TAGS]);
+        assert_eq!(runner.run(&all).await.unwrap().ran.len(), 2);
+        let changes = |texts: [&str; 2]| texts.map(|text| Statement::change(text, vec![])).to_vec();
+        // A database whose record has another name, as its own list has.
+        let elsewhere = changes([
+            "ALTER TABLE lunarlight_sql_migrations RENAME TO ran_before",
+            "UPDATE lunarlight_migrations SET history = 'before' WHERE history = 'lunarlight-sql'",
+        ]);
+        sqlite.transaction(elsewhere).await.unwrap();
+        let renamed = changes([
+            "ALTER TABLE ran_before RENAME TO lunarlight_sql_migrations",
+            "UPDATE lunarlight_migrations SET history = 'lunarlight-sql' WHERE history = 'before'",
+        ]);
+        let counts = sqlite.transaction(renamed).await.unwrap();
+        assert_eq!(
+            counts[1].changed, 1,
+            "the layout is recorded as the crate's"
+        );
+        let ran = runner.run(&all).await.unwrap().ran;
+        assert_eq!(ran, applied(&[]));
+        assert_eq!(recorded(&sqlite).await.len(), 2);
     }
 
     #[tokio::test]
