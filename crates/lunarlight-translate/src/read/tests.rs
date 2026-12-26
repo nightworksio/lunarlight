@@ -32,6 +32,10 @@ fn json_is_read_within_its_limits() {
     assert_eq!(json("[[1]]", &limits.depth(1)), Err(Kind::TooDeep));
     assert_eq!(json("{\"a\":1,\"a\":2}", &limits), Err(Kind::Malformed));
     assert_eq!(json("{", &limits), Err(Kind::Malformed));
+    // What the bounded reader takes and serde does not: a byte order mark,
+    // and a number no double holds.
+    assert_eq!(json("\u{feff}{}", &limits), Err(Kind::Malformed));
+    assert_eq!(json("1e999", &limits), Err(Kind::Malformed));
 }
 
 #[test]
