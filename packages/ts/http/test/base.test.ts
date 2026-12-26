@@ -77,7 +77,16 @@ test('plain http goes only where it is allowed', () => {
 test('each fault is named', () => {
     for (const [text, expected] of [
         ['https://api.example/a b', 'character'],
-        ['https://bücher.example', 'character'],
+        ['https://bücher.example', 'host_not_ascii'],
+        ['https://server.bücher.example', 'host_not_ascii'],
+        ['https://bücher.example:8443/a b', 'host_not_ascii'],
+        ['https://user:pass@bücher.example/', 'host_not_ascii'],
+        ['https://bücher@api.example', 'character'],
+        ['https://bücher:pass@api.example', 'character'],
+        ['https://api.example:\uff18\uff10', 'character'],
+        ['https://api.example/bücher', 'character'],
+        ['https://api.example?q=bücher', 'character'],
+        ['bücher.example', 'character'],
         ['https://api.example/\x7f', 'character'],
         ['', 'scheme'],
         ['ftp://api.example', 'scheme'],
@@ -177,6 +186,7 @@ test('an error names its fault and never the text', () => {
     }
     for (const kind of [
         'character',
+        'host_not_ascii',
         'scheme',
         'plain',
         'login',
@@ -439,11 +449,21 @@ test("GraphQL is asked where the REST API's version would be", () => {
 
 test('a fault says what is wrong in a sentence of its own', () => {
     expect(
-        (['character', 'scheme', 'plain', 'login', 'host', 'query', 'fragment'] as const).map(
-            (kind) => new BaseError(kind).message,
-        ),
+        (
+            [
+                'character',
+                'host_not_ascii',
+                'scheme',
+                'plain',
+                'login',
+                'host',
+                'query',
+                'fragment',
+            ] as const
+        ).map((kind) => new BaseError(kind).message),
     ).toEqual([
         'the URL holds a character a URL writes encoded',
+        'the URL has a host past ASCII: write it in its ASCII form (xn--), which lunarlight-idna gives',
         'the URL is neither https nor http',
         'the URL is plain http to a host it may not be sent to',
         'the URL has a login in it',
