@@ -5,10 +5,10 @@
 //! address the standard library reads, it reads as the same; an address it
 //! reads, it reads again from its standard spelling, and an IPv6 one from
 //! that in brackets too; and `addresses` asks the resolver about no host that
-//! is an address, and refuses a special-use name unasked. Then the host is
-//! put in a URL, and where a browser reads
-//! that URL's host as an internal address, `checked` refuses the request,
-//! whatever the resolver says.
+//! is an address, and refuses a special-use name and a name of one label
+//! unasked. Then the host is put in a URL, and where a browser reads that
+//! URL's host as an internal address, `checked` refuses the request, whatever
+//! the resolver says.
 
 #![no_main]
 
@@ -18,7 +18,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_egress::outward::{Inward, addresses, checked, internal, literal};
 use lunarlight_egress::{Resolver, Unresolved};
-use lunarlight_http::host::{customary, special_use};
+use lunarlight_http::host::{customary, special_use, unrooted};
 use lunarlight_http::{Method, Request};
 use lunarlight_secret::SecretText;
 use lunarlight_testkit::answered;
@@ -81,6 +81,7 @@ fuzz_target!(|data: &[u8]| {
         }
         None => match special_use(host).or_else(|| customary(host)) {
             Some(listed) => Err(Inward::SpecialUse(listed)),
+            None if !unrooted(host).contains('.') => Err(Inward::OneLabel),
             None => Ok(vec![OUTSIDE]),
         },
     };
