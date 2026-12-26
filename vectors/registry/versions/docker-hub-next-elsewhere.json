@@ -14,6 +14,28 @@
     ]
   },
   "expect": {
-    "error": "elsewhere"
+    "ok": {
+      "answered": "found",
+      "found": {
+        "releases": [
+          {
+            "version": "1.0",
+            "published": "2026-01-01T00:00:00Z",
+            "pre_release": false
+          }
+        ],
+        "whole": false,
+        "reached": false,
+        "elsewhere": "https://evil.example",
+        "etag": null,
+        "last_modified": null,
+        "newest": "1.0",
+        "highest": "1.0",
+        "highest_stable": "1.0"
+      },
+      "asked": [
+        "https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page_size=100&ordering=last_updated"
+      ]
+    }
   }
 }
