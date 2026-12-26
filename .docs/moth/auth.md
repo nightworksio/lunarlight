@@ -88,8 +88,10 @@ they are, and sets its cookie on the answer:
 <!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
 
 ```rust
-async fn sign_in(notes: Arc<Notes>, path: Path) -> Result<Response, Refusal> {
-    let subject: String = path.parse("subject")?;
+async fn sign_in(
+    notes: Arc<Notes>,
+    Param(subject): Param<Subject>,
+) -> Result<Response, Refusal> {
     let (kv, headers) = (&*notes.kv, http::HeaderMap::new());
     let random = SystemRandom;
     let started = notes
