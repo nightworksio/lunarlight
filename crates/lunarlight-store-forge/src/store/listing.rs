@@ -4,8 +4,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use lunarlight_forge::{Entry, EntryKind, Error, FileAt, Forge, List, MOST_TEXTS, Revision, run};
-use lunarlight_http::{Http, status};
+use lunarlight_forge::{
+    Confirming, Entry, EntryKind, Error, FileAt, Forge, MOST_TEXTS, Revision, run,
+};
+use lunarlight_http::Http;
 use lunarlight_rand::Random;
 use lunarlight_store::{FailedKind, Pair, Stamped, StoreError};
 
@@ -160,64 +162,26 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         Ok(branch.map(|branch| branch.sha().to_owned()))
     }
 
-    /// The entries `listing` finds of `directory` at `at`, and none where it
-    /// is not there.
+    /// The entries `listing` finds, and none where what it lists is not
+    /// there.
+    ///
+    /// The listing confirms that it is not: Forgejo answers a tree it could
+    /// not read as it answers one that is not there, and a caller told that
+    /// a store is empty which was not read would do over what it had done.
     ///
     /// # Errors
     ///
-    /// Where they are more than are read, or the forge does not answer.
-    async fn entries(
-        &self,
-        listing: Result<List<Entry>, Error>,
-        at: &str,
-        directory: &str,
-    ) -> Result<Vec<Entry>, StoreError> {
+    /// Where they are more than are read, or the forge does not answer, or
+    /// does not read a tree that is there.
+    async fn entries(&self, listing: Result<Confirming, Error>) -> Result<Vec<Entry>, StoreError> {
         let flow = listing.map_err(failed)?;
-        match run(flow, &self.http).await {
-            Ok(Some(listed)) if !listed.whole() => Err(StoreError::refused(
+        match run(flow, &self.http).await.map_err(failed)? {
+            Some(listed) if !listed.whole() => Err(StoreError::refused(
                 "the tree below the prefix is longer than is read: raise the API's limits",
             )),
-            Ok(Some(listed)) => Ok(listed.into_items()),
-            Ok(None) => Ok(Vec::new()),
-            Err(error) => {
-                if unread(&error) && self.absent(at, directory).await? {
-                    return Ok(Vec::new());
-                }
-                Err(failed(error))
-            }
+            Some(listed) => Ok(listed.into_items()),
+            None => Ok(Vec::new()),
         }
-    }
-
-    /// Whether `directory` is not there at `at`, as a directory above it
-    /// that is there says by not listing it.
-    ///
-    /// Forgejo answers `400` of a tree that is not there and of one it could
-    /// not read alike, so its answer alone does not say a store is empty. A
-    /// caller told so of a store that was not read would do over what it
-    /// had done.
-    ///
-    /// # Errors
-    ///
-    /// Where the forge refuses otherwise, or does not answer.
-    async fn absent(&self, at: &str, directory: &str) -> Result<bool, StoreError> {
-        let mut below = directory;
-        while !below.is_empty() {
-            let above = below.rsplit_once('/').map_or("", |(above, _)| above);
-            let flow = self
-                .repository
-                .directory(at, rooted(above))
-                .map_err(failed)?;
-            match run(flow, &self.http).await {
-                Ok(listed) => {
-                    return Ok(listed.is_some_and(|listed| {
-                        listed.whole() && listed.items().iter().all(|entry| entry.path() != below)
-                    }));
-                }
-                Err(error) if unread(&error) => below = above,
-                Err(error) => return Err(failed(error)),
-            }
-        }
-        Ok(false)
     }
 
     /// Each part that comes next after `prefix` in a key below it, in
@@ -251,8 +215,8 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         // prefix's own.
         let mut unread = vec![(below.clone(), String::new())];
         while let Some((directory, written)) = unread.pop() {
-            let listing = self.repository.directory(&at, rooted(&directory));
-            for entry in self.entries(listing, &at, &directory).await? {
+            let listing = self.repository.confirmed_directory(&at, rooted(&directory));
+            for entry in self.entries(listing).await? {
                 let name = entry.path().rsplit('/').next().unwrap_or_default();
                 // In a long part's directory, its value or a part after it
                 // is a key of the part itself; the prefix's own is of none.
@@ -321,8 +285,8 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         let below = directory(&self.root, prefix);
         let entries = match self.listed_at().await? {
             Some(at) => {
-                let tree = self.repository.tree(&at, rooted(&below));
-                self.entries(tree, &at, &below).await?
+                let tree = self.repository.confirmed_tree(&at, rooted(&below));
+                self.entries(tree).await?
             }
             None => Vec::new(),
         };
@@ -373,12 +337,6 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             .collect();
         Ok(Standing { files, others })
     }
-}
-
-/// Whether `error` is Forgejo's answer of a tree it did not read, which may
-/// not be there; GitHub and GitLab answer one that is not there `404`.
-fn unread(error: &Error) -> bool {
-    error.status() == Some(status::BAD_REQUEST)
 }
 
 /// The directory of the branch a listing asks for, and none where it is
