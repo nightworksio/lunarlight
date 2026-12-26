@@ -112,6 +112,11 @@ lunarlight-moth-contract.workspace = true
 # A meter of how long each request took, scraped past the same token as
 # Prometheus' text.
 lunarlight-moth-otel.workspace = true
+# The tools an application lists for assistants, behind the access tokens
+# of an authorization server the test stands for.
+lunarlight-mcp.workspace = true
+lunarlight-moth-mcp.workspace = true
+lunarlight-oauth.workspace = true
 # The statements and the migrations of the starter project.
 lunarlight-moth-sql.workspace = true
 lunarlight-sql.workspace = true
@@ -120,10 +125,10 @@ lunarlight-sql.workspace = true
 lunarlight-store = { workspace = true, features = ["lease", "limit", "once"] }
 # The events the tests' streams are handed.
 lunarlight-sse.workspace = true
-# The fakes: a clock and its timer, a queue that keeps what it is sent, who
+# The fakes: a clock and its timer, the answers of a server, a queue that keeps what it is sent, who
 # is sent webhooks, a directory of a test's own, and the suite every
 # implementation of the files port passes.
-lunarlight-testkit = { workspace = true, features = ["clock", "files", "queue", "schedule", "webhook-sender"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "files", "http", "queue", "schedule", "webhook-sender"] }
 # The webhooks the host's client sends, kept in its database.
 lunarlight-webhook-sender.workspace = true
 # The types the starter project reads a body into and answers with, and
