@@ -13,6 +13,7 @@ pub(crate) const ISSUER: &str = "https://id.example";
 pub(crate) const TOKEN: &str = "https://id.example/token";
 pub(crate) const DEVICE: &str = "https://id.example/device";
 const AUTHORIZE: &str = "https://id.example/authorize";
+const KEYS: &str = "https://id.example/keys";
 const REVOKE: &str = "https://id.example/revoke";
 const REDIRECT: &str = "https://notes.example/signed-in";
 const CLIENT: &str = "notes";
@@ -95,6 +96,21 @@ fn granting(id_token: &str) -> ScriptedHttp {
     ScriptedHttp::default().answering(Method::Post, TOKEN, granted(Some(id_token)))
 }
 
+/// The provider's keys as the application keeps them, none fetched yet.
+pub(crate) fn kept() -> oauth::ProviderKeys {
+    let document = New::Object(vec![
+        ("issuer", New::String(ISSUER)),
+        ("jwks_uri", New::String(KEYS)),
+    ]);
+    let metadata = oauth::Metadata::read(&answer(200, &document.compact()), ISSUER).unwrap();
+    oauth::ProviderKeys::new(&metadata).unwrap()
+}
+
+/// `http`, which also answers with the keys the provider publishes, once.
+pub(crate) fn publishing(http: ScriptedHttp) -> ScriptedHttp {
+    http.answering(Method::Get, KEYS, answer(200, &published().to_json()))
+}
+
 /// The application's provider: `OpenID` Connect, asking for `email`.
 pub(crate) fn provider() -> Provider {
     let client = oauth::Client::basic(CLIENT, Secret::new("client-secret".to_owned()));
@@ -151,6 +167,18 @@ fn finished(
     let verifier = crypto();
     let keys = published();
     run(provider.finish(&ports.kv, http, &verifier, &ports.clock, callback, &keys))
+}
+
+/// The sign-in `callback` came back to, finished with the keys `keys`
+/// keeps.
+fn finished_kept(
+    ports: &Ports,
+    provider: &Provider,
+    http: &ScriptedHttp,
+    callback: &Callback,
+    keys: &oauth::ProviderKeys,
+) -> Result<SignedIn, AuthRefusal> {
+    run(provider.finish_kept(&ports.kv, http, &crypto(), &ports.clock, callback, keys))
 }
 
 #[test]
@@ -226,6 +254,124 @@ fn a_sign_in_is_finished_once_with_its_verifier_and_its_nonce() {
     assert!(!shown.contains("access-1"));
     assert!(!shown.contains("refresh-1"));
     assert!(!shown.contains("person-1"));
+}
+
+#[test]
+fn a_sign_in_is_finished_with_keys_that_are_fetched_once_and_kept() {
+    let ports = Ports::seeded(1);
+    let (provider, keys) = (provider(), kept());
+    for asked in [true, false] {
+        let begun = begun(&ports, &provider);
+        let id_token = id_token(begun.nonce.as_deref());
+        let http = granting(&id_token);
+        let http = if asked { publishing(http) } else { http };
+        let signed_in = finished_kept(&ports, &provider, &http, &coded(&begun), &keys).unwrap();
+        assert_eq!(signed_in.subject(), Some("person-1"));
+        assert_eq!(
+            written(signed_in.cleared()),
+            "__Host-sign-in=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax"
+        );
+        http.finish().unwrap();
+    }
+    // The nonce is held to as ever.
+    let begun = begun(&ports, &provider);
+    let http = granting(&id_token(Some("another-sign-ins-nonce")));
+    assert_eq!(
+        finished_kept(&ports, &provider, &http, &coded(&begun), &keys).unwrap_err(),
+        AuthRefusal::IdToken {
+            refused: Refused::WrongNonce
+        }
+    );
+    http.finish().unwrap();
+}
+
+#[test]
+fn a_sign_in_whose_keys_are_not_had_is_refused_for_what_kept_them() {
+    let ports = Ports::seeded(1);
+    let provider = provider();
+    let elsewhere = JwkSet::of([
+        Jwk::public_of(crypto().public_half(&signing_key()).unwrap())
+            .unwrap()
+            .with_id("two"),
+    ]);
+    let sealing = JwkSet::of([elsewhere
+        .only()
+        .unwrap()
+        .clone()
+        .with_id("one")
+        .with_usage("enc")]);
+    let answers = [
+        (
+            Ok(answer(200, &elsewhere.to_json())),
+            AuthRefusal::IdToken {
+                refused: Refused::UnknownKey,
+            },
+        ),
+        (
+            Ok(answer(200, &sealing.to_json())),
+            AuthRefusal::IdToken {
+                refused: Refused::UnfitKey,
+            },
+        ),
+        (
+            Ok(answer(503, "")),
+            AuthRefusal::Keys {
+                reason: oauth::Reason::Busy,
+            },
+        ),
+        (
+            Ok(answer(200, "[]")),
+            AuthRefusal::Keys {
+                reason: oauth::Reason::Malformed,
+            },
+        ),
+        (Err(UnansweredKind::TimedOut), AuthRefusal::Unreachable),
+    ];
+    for (answered, refusal) in answers {
+        let begun = begun(&ports, &provider);
+        let http = granting(&id_token(begun.nonce.as_deref()));
+        let http = match answered {
+            Ok(answered) => http.answering(Method::Get, KEYS, answered),
+            Err(unanswered) => http.failing(Method::Get, KEYS, unanswered),
+        };
+        assert_eq!(
+            finished_kept(&ports, &provider, &http, &coded(&begun), &kept()).unwrap_err(),
+            refusal
+        );
+        http.finish().unwrap();
+    }
+}
+
+#[test]
+fn a_provider_is_asked_for_no_key_of_a_token_that_cannot_pass() {
+    let ports = Ports::seeded(1);
+    // Rules of another audience than the token's.
+    let elsewhere = provider().openid(Rules::new(ISSUER, "another"));
+    let begun = begun(&ports, &elsewhere);
+    let http = granting(&id_token(begun.nonce.as_deref()));
+    assert_eq!(
+        finished_kept(&ports, &elsewhere, &http, &coded(&begun), &kept()).unwrap_err(),
+        AuthRefusal::IdToken {
+            refused: Refused::WrongAudience
+        }
+    );
+    http.finish().unwrap();
+    // Nor where there is no ID token.
+    let begun = self::begun(&ports, &provider());
+    let http = ScriptedHttp::default().answering(Method::Post, TOKEN, granted(None));
+    assert_eq!(
+        finished_kept(&ports, &provider(), &http, &coded(&begun), &kept()).unwrap_err(),
+        AuthRefusal::NoIdToken
+    );
+    http.finish().unwrap();
+    // Nor by a provider of OAuth alone, whose ID token is not looked at.
+    let client = oauth::Client::public(CLIENT);
+    let alone = Provider::new(client, AUTHORIZE, TOKEN, REDIRECT);
+    let begun = self::begun(&ports, &alone);
+    let http = granting("not-a-token");
+    let signed_in = finished_kept(&ports, &alone, &http, &coded(&begun), &kept()).unwrap();
+    assert!(signed_in.id_token().is_none());
+    http.finish().unwrap();
 }
 
 #[test]

@@ -42,7 +42,7 @@ lunarlight-json.workspace = true
 # The application, its extractors and the answers a handler returns.
 lunarlight-moth.workspace = true
 # Sign-in by OAuth: the state, the PKCE verifier, the code's exchange, a
-# device's sign-in and a token's revocation.
+# device's sign-in, a token's revocation and a provider's keys kept.
 lunarlight-oauth.workspace = true
 # What declares the ports an application's accounts and its notices are
 # reached through, each with its twin that is a trait object.

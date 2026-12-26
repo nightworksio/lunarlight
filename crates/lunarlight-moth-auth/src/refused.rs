@@ -93,6 +93,13 @@ pub enum AuthRefusal {
         /// Why `lunarlight-oauth` read no token.
         reason: lunarlight_oauth::Reason,
     },
+    /// The `OpenID` provider's published keys could not be read, and none
+    /// that is kept is the ID token's: a refusal, an answer that is no key
+    /// set or is too long, or a request to wait. `502`.
+    Keys {
+        /// Why `lunarlight-oauth` read no keys.
+        reason: lunarlight_oauth::Reason,
+    },
     /// Nothing answered at the provider's endpoint. `502`.
     Unreachable,
     /// An `OpenID` provider answered with no ID token. `502`.
@@ -200,6 +207,7 @@ impl AuthRefusal {
             Self::Callback { .. } => "callback",
             Self::Denied { .. } => "denied",
             Self::Exchange { .. } => "exchange",
+            Self::Keys { .. } => "provider_keys",
             Self::Unreachable => "unreachable",
             Self::NoIdToken => "no_id_token",
             Self::IdToken { .. } => "id_token",
@@ -252,7 +260,9 @@ impl AuthRefusal {
                 StatusCode::UNPROCESSABLE_ENTITY
             }
             Self::Throttled { .. } => StatusCode::TOO_MANY_REQUESTS,
-            Self::Exchange { .. } | Self::Unreachable | Self::NoIdToken => StatusCode::BAD_GATEWAY,
+            Self::Exchange { .. } | Self::Keys { .. } | Self::Unreachable | Self::NoIdToken => {
+                StatusCode::BAD_GATEWAY
+            }
             Self::Store { .. } | Self::Unrandom | Self::Accounts => StatusCode::SERVICE_UNAVAILABLE,
             Self::Setting { .. } => StatusCode::INTERNAL_SERVER_ERROR,
         }
@@ -308,7 +318,7 @@ impl AuthRefusal {
                 "The answer the browser came back with cannot be taken."
             }
             Self::Denied { .. } => "The provider did not sign the person in.",
-            Self::Exchange { .. } | Self::Unreachable | Self::NoIdToken => {
+            Self::Exchange { .. } | Self::Keys { .. } | Self::Unreachable | Self::NoIdToken => {
                 "The provider gave no answer that signs the person in."
             }
             Self::IdToken { .. } => "The provider's answer was refused.",
@@ -360,6 +370,7 @@ impl AuthRefusal {
             | Self::Callback { .. }
             | Self::Denied { .. }
             | Self::Exchange { .. }
+            | Self::Keys { .. }
             | Self::Unreachable
             | Self::NoIdToken
             | Self::IdToken { .. }
@@ -388,7 +399,7 @@ impl AuthRefusal {
             Self::FlowExpired => "Begin the sign-in again, and finish it sooner.",
             Self::State | Self::Callback { .. } => "Begin the sign-in again.",
             Self::Denied { .. } => "Begin the sign-in again, and allow it at the provider.",
-            Self::Exchange { .. } | Self::Unreachable | Self::NoIdToken => {
+            Self::Exchange { .. } | Self::Keys { .. } | Self::Unreachable | Self::NoIdToken => {
                 "Try again later; if it goes on, tell whoever runs the application."
             }
             Self::IdToken { .. } => {
@@ -423,7 +434,9 @@ impl AuthRefusal {
     pub const fn cause(&self) -> Option<&'static str> {
         match self {
             Self::Bearer { reason } => Some(reason.name()),
-            Self::Callback { reason } | Self::Exchange { reason } => Some(reason.name()),
+            Self::Callback { reason } | Self::Exchange { reason } | Self::Keys { reason } => {
+                Some(reason.name())
+            }
             Self::IdToken { refused } => Some(refused.kind()),
             Self::Passkey { reason } => Some(reason.name()),
             Self::Link { reason } => Some(reason.name()),
@@ -454,6 +467,7 @@ impl fmt::Display for AuthRefusal {
             Self::Callback { .. } => "the browser came back without an answer that can be read",
             Self::Denied { .. } => "the provider would not sign the person in",
             Self::Exchange { .. } => "the provider answered with no token",
+            Self::Keys { .. } => "the provider's keys could not be read",
             Self::Unreachable => "nothing answered at the provider",
             Self::NoIdToken => "the provider answered with no ID token",
             Self::IdToken { .. } => "the provider's ID token is not one the application takes",
