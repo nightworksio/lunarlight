@@ -28,8 +28,9 @@ fn a_tag_was_published_when_it_was_last_pushed_or_else_updated() {
             {"name": "0.0.9", "last_updated": "2026-09-01T00:00:00Z"},
             {"name": "untimed", "tag_last_pushed": null}
         ]}"#;
-    let (found, next) = found(body).unwrap();
-    let read: Vec<(&str, Option<String>)> = found
+    let page = found(body).unwrap();
+    let read: Vec<(&str, Option<String>)> = page
+        .found
         .iter()
         .map(|release| {
             (
@@ -46,8 +47,10 @@ fn a_tag_was_published_when_it_was_last_pushed_or_else_updated() {
             ("untimed", None),
         ]
     );
+    // The listing is ordered by the update, never by the push before it.
+    assert_eq!(page.oldest, "2026-09-01T00:00:00Z".parse().ok());
     assert_eq!(
-        next.as_deref(),
+        page.next.as_deref(),
         Some("https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page=2")
     );
     assert_eq!(
@@ -55,6 +58,24 @@ fn a_tag_was_published_when_it_was_last_pushed_or_else_updated() {
             .unwrap_err()
             .reason(),
         Kind::Malformed
+    );
+}
+
+#[test]
+fn a_page_reaches_back_by_its_updates_alone() {
+    let pushed_long_ago = br#"{"results": [
+        {"name": "2.0", "tag_last_pushed": "2020-01-01T00:00:00Z", "last_updated": "2026-10-02T00:00:00Z"},
+        {"name": "1.9", "tag_last_pushed": "2026-10-01T00:00:00Z", "last_updated": "2026-10-01T00:00:00Z"}
+    ]}"#;
+    let page = found(pushed_long_ago).unwrap();
+    assert_eq!(page.oldest, "2026-10-01T00:00:00Z".parse().ok());
+    let never_updated =
+        br#"{"results": [{"name": "1.0", "tag_last_pushed": "2020-01-01T00:00:00Z"}]}"#;
+    let page = found(never_updated).unwrap();
+    assert_eq!(page.oldest, None);
+    assert_eq!(
+        page.found[0].published(),
+        "2020-01-01T00:00:00Z".parse().ok()
     );
 }
 

@@ -26,7 +26,7 @@ fn versions_of(found: Answered<Releases>) -> Vec<String> {
 fn tags(names: &[(&str, &str)], next: Option<&str>) -> String {
     let results: Vec<_> = names
         .iter()
-        .map(|(name, at)| json!({ "name": name, "tag_last_pushed": at }))
+        .map(|(name, at)| json!({ "name": name, "tag_last_pushed": at, "last_updated": at }))
         .collect();
     json!({ "results": results, "next": next }).to_string()
 }
@@ -160,6 +160,53 @@ fn a_reading_back_follows_each_page_until_it_reaches_its_moment() {
     assert!(!releases.whole());
     let read: Vec<&str> = releases.releases().iter().map(Release::version).collect();
     assert_eq!(read, ["1.1", "1.0", "0.9"]);
+}
+
+#[test]
+fn a_tag_pushed_long_ago_and_updated_since_ends_no_reading_back() {
+    let since: Timestamp = "2026-01-15T00:00:00Z".parse().unwrap();
+    let second = "https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page=2";
+    let page = |updated: &str| {
+        json!({
+            "results": [{
+                "name": "1.0",
+                "tag_last_pushed": "2020-01-01T00:00:00Z",
+                "last_updated": updated,
+            }],
+            "next": second,
+        })
+        .to_string()
+    };
+    let mut flow = package(Registry::DockerHub, "acme/app")
+        .versions()
+        .since(since);
+    flow.start();
+    let updated = page("2026-01-15T00:00:01Z");
+    let asked = sent(flow.answer(response(200, &[], updated)).unwrap()).unwrap();
+    assert_eq!(asked.url.expose().as_str(), second);
+    // One updated at the moment itself is as far back as is asked.
+    let at_since = page("2026-01-15T00:00:00Z");
+    let found = done(flow.answer(response(200, &[], at_since)).unwrap()).unwrap();
+    assert!(found.found().unwrap().reached());
+}
+
+#[test]
+fn a_registry_that_answers_at_once_reaches_back_by_its_versions() {
+    let body = r#"{"versions": {"1.0.0": {}, "2.0.0": {}},
+        "time": {"1.0.0": "2026-01-01T00:00:00Z", "2.0.0": "2026-02-01T00:00:00Z"}}"#;
+    for (since, reached) in [
+        ("2026-01-01T00:00:00Z", true),
+        ("2025-12-31T23:59:59Z", false),
+    ] {
+        let mut flow = package(Registry::Npm, "left-pad")
+            .versions()
+            .since(since.parse().unwrap());
+        flow.start();
+        let found = done(flow.answer(response(200, &[], body)).unwrap()).unwrap();
+        let releases = found.found().unwrap();
+        assert_eq!(releases.reached(), reached, "{since}");
+        assert!(releases.whole());
+    }
 }
 
 #[test]

@@ -7,7 +7,7 @@ use serde::Deserialize;
 
 use crate::answer::{json, moment};
 use crate::error::{Error, Kind};
-use crate::release::Release;
+use crate::release::{Page, Release};
 
 /// The path `name`'s versions are listed at, which a listing's next page
 /// names a query of.
@@ -64,20 +64,27 @@ fn next(meta: Meta) -> Result<Option<String>, Error> {
 }
 
 /// Each version of a page of a crate's that is not yanked, and the query
-/// of the page after it, where there is one.
+/// of the page after it, where there is one. The listing is ordered by when
+/// each version was made, a yanked one among them, so a yanked version says
+/// how far back the page reaches as any other does.
 ///
 /// # Errors
 ///
 /// [`Kind::Malformed`] where the body is no such page.
-pub(crate) fn found(body: &[u8]) -> Result<(Vec<Release>, Option<String>), Error> {
+pub(crate) fn found(body: &[u8]) -> Result<Page, Error> {
     let page: Versions = json(body)?;
-    let releases = page
+    let oldest = page.versions.iter().map(|version| version.created_at).min();
+    let found = page
         .versions
         .into_iter()
         .filter(|version| !version.yanked)
         .map(|version| Release::new(version.num, Scheme::SemVer, Some(version.created_at)))
         .collect();
-    Ok((releases, next(page.meta)?))
+    Ok(Page {
+        found,
+        oldest,
+        next: next(page.meta)?,
+    })
 }
 
 #[derive(Deserialize)]

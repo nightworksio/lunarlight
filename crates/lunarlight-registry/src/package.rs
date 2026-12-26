@@ -10,7 +10,7 @@ use crate::answer::checked;
 use crate::api::Api;
 use crate::error::{Error, Kind};
 use crate::registry::Registry;
-use crate::release::{Answered, Read, Release, Releases};
+use crate::release::{Answered, Page, Read, Release, Releases};
 use crate::{crates_io, hub, npm, packagist, pypi};
 
 /// One package on a registry, named as the registry names it.
@@ -135,7 +135,7 @@ impl Versions {
 
     /// The same flow, reading the versions back to `at`, where the registry
     /// lists them page by page, the most recent first: from the first page
-    /// on, until one holds a version published at or before `at`, the
+    /// on, until one reaches `at` by the time the listing is ordered by, the
     /// listing ends, or [`Limits::most_pages`](crate::Limits::most_pages)
     /// pages are read. Without it, the first page is read alone.
     /// [`Releases::reached`] says whether every version published since
@@ -187,37 +187,39 @@ impl Versions {
         self.asked_with.asked(self.get(&url))
     }
 
-    /// The versions one page holds, and the URL of the page after it where
-    /// the registry names one.
-    fn page(&self, response: &Response) -> Result<(Vec<Release>, Option<String>), Error> {
+    /// The versions one page holds, how far back it reaches, and the URL of
+    /// the page after it where the registry names one.
+    fn page(&self, response: &Response) -> Result<Page, Error> {
         let body = checked(response)?;
         let name = &self.package.name;
         Ok(match self.package.registry() {
-            Registry::Npm => (npm::found(body)?, None),
-            Registry::Packagist => (packagist::found(name, body)?, None),
-            Registry::PyPi => (pypi::found(name, response, body)?, None),
+            Registry::Npm => Page::whole(npm::found(body)?),
+            Registry::Packagist => Page::whole(packagist::found(name, body)?),
+            Registry::PyPi => Page::whole(pypi::found(name, response, body)?),
             Registry::DockerHub => hub::found(body)?,
             Registry::CratesIo => {
-                let (found, query) = crates_io::found(body)?;
-                let next = query.map(|query| {
+                let page = crates_io::found(body)?;
+                let next = page.next.map(|query| {
                     let path = crates_io::versions_path(name);
                     format!("{}{path}{query}", self.package.api.base())
                 });
-                (found, next)
+                Page { next, ..page }
             }
         })
     }
 
     /// What follows `response`, an answer with versions.
     fn read(&mut self, response: &Response) -> Result<Step<Answered<Releases>>, Error> {
-        let (found, next) = self.page(response)?;
+        let Page {
+            found,
+            oldest,
+            next,
+        } = self.page(response)?;
         self.pages = self.pages.saturating_add(1);
-        if let Some(since) = self.since {
-            let reached = found
-                .iter()
-                .any(|release| release.published().is_some_and(|at| at <= since));
-            self.read.reached |= reached;
-        }
+        self.read.reached |= self
+            .since
+            .zip(oldest)
+            .is_some_and(|(since, oldest)| oldest <= since);
         self.found.extend(found);
         if self.found.len() > self.package.api.read_within().most_versions() {
             return Err(Error::new(Kind::TooMany));
