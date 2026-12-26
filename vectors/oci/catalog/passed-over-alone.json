@@ -1,0 +1,30 @@
+{
+  "component": "oci",
+  "case": "catalog/passed-over-alone",
+  "input": {
+    "page": 2,
+    "first_page": 2,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"acme//a\"]}",
+        "link": "</v2/_catalog?n=2&last=acme%2F%2Fa>; rel=\"next\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "repositories": [],
+      "asked": [
+        "https://registry.example/v2/_catalog?n=2"
+      ],
+      "more": true,
+      "passed_over": {
+        "names": [
+          "acme//a"
+        ],
+        "count": 1
+      }
+    }
+  }
+}
