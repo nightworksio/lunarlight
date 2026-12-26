@@ -26,6 +26,7 @@ import { type Members, type Sent, bodyOf } from './body.ts';
 import { HEADS } from './branch.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
+import { moveFrom, moveSettled, moveUnsaid, readStanding, standing } from './moving.ts';
 import { MOST_NAME, blank, escaped, queried, segment } from './names.ts';
 import {
     lastIn,
@@ -505,6 +506,12 @@ type Stage = 'whole' | 'head' | 'compared' | 'climbing';
  * data API for several, whose files are compared at the branch's head and whose commit moves the
  * branch on from that head alone.
  *
+ * GitHub's Git data API compares no head: it moves a branch to any commit that follows on from
+ * where it is, one set back to an older commit since it was read among them. So GitHub's GraphQL
+ * API is asked to move it. Where that API refuses the token, or is not there, the Git data API
+ * moves it after all, and a branch set back while the change was made is moved forward again, over
+ * the commit it was set back to.
+ *
  * Its requests are not said to be repeatable: sent twice, a change that expects no file there is
  * refused the second time.
  */
@@ -548,7 +555,12 @@ export class Committing implements Flow<Committed> {
      * @throws {ForgeError} `conflict` where the branch holds other than the change expects, naming
      *   the file that differs where the files are compared one by one, or moved on while it was
      *   written; `missing` where the repository or the branch is not there; and as the forge
-     *   refuses, or answers what is not what it made
+     *   refuses, or answers what is not what it made.
+     *
+     *   An answer that is no refusal of the last request that writes, such as a gateway's `502`,
+     *   may come after the branch moved. GitHub's branch is read after it where its GraphQL API was
+     *   asked to move it, and the error stands where that finds the head, or finds nothing. The
+     *   caller reads the branch to know, as after a request nothing answers
      */
     answer(response: HttpResponse): Step<Committed> {
         const forge = this.#repository.forge();
@@ -647,8 +659,13 @@ export interface Head {
     readonly tree: string;
 }
 
-/** Where a commit through the Git data API stands. */
-type Rung = 'blob' | 'tree' | 'commit' | 'reference';
+/**
+ * Where a commit through the Git data API stands: a blob, the tree or the commit made; the
+ * repository read for its node id, which the branch is moved by where its head is compared; the
+ * branch moved so; the branch read for what became of a move not said to be made; or the branch's
+ * reference put at the commit by the Git data API.
+ */
+type Rung = 'blob' | 'tree' | 'commit' | 'identified' | 'compared' | 'unsaid' | 'reference';
 
 /**
  * A commit of files written through GitHub's Git data API, one rung a request: a blob of each file
@@ -658,6 +675,13 @@ type Rung = 'blob' | 'tree' | 'commit' | 'reference';
  * has the head as its parent, and the branch is moved on to it only where it is still at that head.
  * A branch with no history climbs it from nothing: its tree holds its files alone, its commit has
  * no parent, and its reference is made, which GitHub refuses where it is there.
+ *
+ * The Git data API moves a reference to any commit that follows on from where it is, so by itself it
+ * would undo a branch set back to an older commit while the change was made. So the branch is moved
+ * through GitHub's GraphQL API, which compares it with the head. A token may be let in to the REST
+ * API alone, or a proxy pass no other. The read of the repository's node id, which the move names it
+ * by, tells: where it is refused, the reference is moved through the Git data API, which refuses a
+ * branch that moved on and not one that was set back.
  *
  * @internal
  */
@@ -674,6 +698,9 @@ export class Ladder {
     #at = 0;
     #tree!: string;
     #commit!: string;
+    // The commit the branch is moved from, and why that was not said to be made, where it was not.
+    #from!: string;
+    #unsaid!: ForgeError;
 
     constructor(repository: Repository, branch: string, change: Change, head: Head | undefined) {
         this.#repository = repository;
@@ -692,7 +719,7 @@ export class Ladder {
      * the commit, once the branch names it.
      *
      * @throws {ForgeError} as the forge refuses, or answers what is not what it made: a reference
-     *   moved on from the head, or made where it is there, as a `conflict`
+     *   that is not at the head, or made where it is there, as a `conflict`
      */
     answer(response: HttpResponse): Step<Committed> {
         const forge = this.#repository.forge();
@@ -703,13 +730,72 @@ export class Ladder {
             case 'tree':
                 this.#tree = shaOf(checked(forge, response));
                 return { act: 'send', request: this.#go('commit') };
-            case 'commit':
+            case 'commit': {
                 this.#commit = shaOf(checked(forge, response));
-                return { act: 'send', request: this.#go('reference') };
+                if (this.#head === undefined) {
+                    return { act: 'send', request: this.#go('reference') };
+                }
+                this.#from = this.#head.commit;
+                return { act: 'send', request: this.#read('identified') };
+            }
+            case 'identified':
+                return { act: 'send', request: this.#moving(response) };
+            case 'compared': {
+                const unsaid = moveUnsaid(response);
+                if (unsaid === undefined) {
+                    return { act: 'done', found: new Committed(this.#commit) };
+                }
+                this.#unsaid = unsaid;
+                return { act: 'send', request: this.#read('unsaid') };
+            }
+            case 'unsaid':
+                return { act: 'done', found: this.#settled(response) };
             default:
                 written(forge, response);
                 return { act: 'done', found: new Committed(this.#commit) };
         }
+    }
+
+    /** The read of the repository's node id and of the branch, where the ladder stands at `rung`. */
+    #read(rung: 'identified' | 'unsaid'): HttpRequest {
+        this.#rung = rung;
+        return readStanding(this.#repository, this.#branch);
+    }
+
+    /**
+     * The request that moves the branch to the commit, as `response` says of the repository: from
+     * the head alone where it names it by its node id, and else through the Git data API.
+     *
+     * @throws {ForgeError} as the GraphQL API refuses the read where it may answer later: nothing is
+     *   moved meanwhile, and only an API that will not answer is done without
+     */
+    #moving(response: HttpResponse): HttpRequest {
+        let id: string;
+        try {
+            ({ id } = standing(response));
+        } catch (error) {
+            // All that reading an answer throws.
+            if ((error as ForgeError).transient()) {
+                throw error;
+            }
+            return this.#go('reference');
+        }
+        this.#rung = 'compared';
+        return moveFrom(this.#repository, id, this.#branch, this.#from, this.#commit);
+    }
+
+    /**
+     * The commit, where `response` says the branch is at it.
+     *
+     * A move GitHub refused is a `conflict`, as the Git data API's own refusal of one is: GitHub may
+     * answer the read after it as the branch was before another's write, so a branch read at the
+     * head is no proof that it was not the head that differed.
+     */
+    #settled(response: HttpResponse): Committed {
+        const { kind, status, said } = this.#unsaid;
+        const unsaid =
+            kind === 'declined' ? new ForgeError('conflict', { status, said }) : this.#unsaid;
+        return new Committed(moveSettled(this.#from, this.#commit, unsaid, response));
     }
 
     /**
@@ -729,7 +815,7 @@ export class Ladder {
     }
 
     /** The request of `rung`, a rung past the blobs, which is where the ladder stands after it. */
-    #go(rung: Exclude<Rung, 'blob'>): HttpRequest {
+    #go(rung: 'tree' | 'commit' | 'reference'): HttpRequest {
         this.#rung = rung;
         const repository = this.#repository;
         const head = this.#head;

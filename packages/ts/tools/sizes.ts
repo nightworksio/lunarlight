@@ -153,8 +153,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // container registry beside an API. Raised for an enterprise an app is installed on, and
     // for the repository a package is linked to as the forge describes it. Raised for packages said
     // to be the newest first, for a request of a path held below the API, and for the member an
-    // answer did not read for.
-    forge: 33_800,
+    // answer did not read for. Raised for GitHub's branch moved from its head alone, near 750 of it.
+    forge: 34_600,
     // The building blocks of the families' packages, each an entry a family imports alone for what
     // it needs. Built alone, each holds what it re-exports of the core, which the families share
     // with `forge` in a bundle, and the error the core refuses with, near 2,100 of it, is in each.
@@ -178,7 +178,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // from each answer, and the refusal a branch that moved on is told by, which a branch with no
     // history climbs from nothing. Raised for the move of a branch from one commit alone, with the
     // GraphQL request and the readers of its answer, near 1,900 of it, which `forge` holds too.
-    'forge/family/files': 7_500,
+    'forge/family/files': 7_650,
     // A GraphQL request and its readers, a connection's pages, a node written as its JSON and a
     // tag's message. Raised for a mutation's request of what a file holds, its body sealed.
     'forge/family/graphql': 5_050,
