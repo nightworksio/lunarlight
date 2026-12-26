@@ -2,7 +2,7 @@
 // its main module, runs it inside workerd, and prints what failed of it, or
 // that it conforms: its requests, the files port over R2, its job fired by a
 // cron trigger, its queue's messages done, tried again, set aside and sent
-// from an outbox in D1, a
+// from an outbox in D1, an event's two receivers, a
 // workflow whose steps Cloudflare's Workflows record, a stream of events and a
 // WebSocket held in the isolate, the same stream answered in its Durable
 // Object, the SQL of the object, and a room of sockets and streams the object
@@ -189,8 +189,18 @@ try {
           r2Buckets: ["FILES"],
           durableObjects: { HELD: { className: "Held", useSQLite: true } },
           workflows: { FLOWS: { name: "flows", className: "Flow" } },
-          queueProducers: { WORK: { queueName: "work" }, DEAD: { queueName: "dead" } },
-          queueConsumers: { work: { maxBatchTimeout: 1, maxRetries: 5 }, dead: { maxBatchTimeout: 1 } },
+          queueProducers: {
+            WORK: { queueName: "work" },
+            DEAD: { queueName: "dead" },
+            MAILING: { queueName: "mailing" },
+            COUNTING: { queueName: "counting" },
+          },
+          queueConsumers: {
+            work: { maxBatchTimeout: 1, maxRetries: 5 },
+            dead: { maxBatchTimeout: 1 },
+            mailing: { maxBatchTimeout: 1, maxRetries: 5 },
+            counting: { maxBatchTimeout: 1, maxRetries: 5 },
+          },
           compatibilityDate: "2026-07-01",
         },
         { name: "metrics", modules: true, script: dataset },
@@ -245,7 +255,7 @@ try {
           "Env { .. }",
           'Worker { every: 60s, dead_letters: Some("DEAD"), .. }',
           'Some("unbound NOWHERE the Worker has no binding `NOWHERE`")',
-          'WorkersQueues { queues: [QueueName("work")] }',
+          'WorkersQueues { queues: [QueueName("work"), QueueName("mailing"), QueueName("counting")] }',
           "WorkersWorkflows { .. }",
         ].join("\n"),
     );
@@ -375,6 +385,17 @@ try {
       queued = await (await ask("/queued")).text();
     }
     check(`each word kept is sent once, not ${JSON.stringify(queued)}`, queued === withPlaced);
+    // One event and two receivers: each has it in a queue of its own, and the
+    // one that is busy at its first try is tried again alone.
+    answer = await ask("/paid/tea", { method: "POST" });
+    check("the event is sent to each receiver", answer.status === 202);
+    await answer.arrayBuffer();
+    const received = () => queued.split(",").filter((said) => said.includes(":tea:")).join();
+    for (let tries = 0; tries < 60 && received() !== "counting:tea:2,mailing:tea:1"; tries += 1) {
+      await sleep(250);
+      queued = await (await ask("/queued")).text();
+    }
+    check(`each receiver did the event, not ${JSON.stringify(received())}`, received() === "counting:tea:2,mailing:tea:1");
     // What the glue asked of the queue, word by word: the delay each
     // message was sent with, and the options of the first retry of the one
     // its handler tried again.

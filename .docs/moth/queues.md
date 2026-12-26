@@ -150,6 +150,34 @@ request that sent it, `trace` being the
 consumer reads it with `received.trace()`, and begins its span with that as
 the parent.
 
+## One event, several receivers
+
+Where several parts of your application act on one event, list them in one
+`Receivers`. Each has the event in a queue of its own, so one that fails is
+tried again alone and holds up no other:
+
+<!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
+
+```rust
+Ok(Receivers::new(envelope)
+    .with(mailing, tries, receiving("mailing", false), Undrawn)?
+    .with(counting, tries, receiving("counting", true), Undrawn)?)
+```
+
+`app.receivers(receivers)` consumes each of them, and `receivers.topic()`,
+kept in your context, sends the event to all:
+
+<!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
+
+```rust
+let event = notes.paid.outgoing(id, &Word(word)).map_err(|_| failed)?;
+let sent = notes.paid.send(&notes.queues, &event).await;
+```
+
+A receiver you add later gets the events sent from then on, and none from
+before. With the data it belongs to, an event is `topic.sent(&table, &event)`
+or `topic.written(&outbox, about, &event)`, a statement for each receiver.
+
 ## A message sent with its data
 
 An order that is saved and a message about it are kept together or not at

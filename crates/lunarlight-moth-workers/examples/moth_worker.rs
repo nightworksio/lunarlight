@@ -42,7 +42,7 @@ mod worker {
     use lunarlight_moth_workflow::AppWorkflows;
     use lunarlight_queue::{
         Consumer, Envelope, EventError, Failure, Message, MessageId, Outbox, Queue, QueueName,
-        Received, Sender as _, Tries, UNREAD, Unfit,
+        Received, Receivers, Sender as _, Topic, Tries, UNREAD, Unfit,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
@@ -62,8 +62,8 @@ mod worker {
     };
     use send_wrapper::SendWrapper;
 
-    /// What the handlers use: the D1 database, the queue it sends to and the
-    /// outbox it sends from, the database of the Durable Object `kept`, the workflow of orders with
+    /// What the handlers use: the D1 database, the queues it sends to, the
+    /// outbox it sends from and who receives a word paid for, the database of the Durable Object `kept`, the workflow of orders with
     /// the Workflow its instances run in, the files of an R2 bucket, and
     /// the sessions it begins, kept in D1; the counter of its requests to
     /// `/counted`, whose points are written to Analytics Engine; and how
@@ -74,6 +74,7 @@ mod worker {
         files: R2Files,
         queues: WorkersQueues,
         outbox: Arc<Words>,
+        paid: Topic<Word>,
         kept: Reached,
         orders: Flow<String>,
         flows: WorkersWorkflows,
@@ -132,6 +133,43 @@ mod worker {
             ..Tries::STANDARD
         };
         Ok(Queue::new(QueueName::new("work")?, words()?).tries(tries))
+    }
+
+    /// Who receives a word that is paid for, each in a queue of its own:
+    /// the mailing, which writes down that it had the word, and the
+    /// counting, which is busy at its first try.
+    fn paid(db: &Arc<D1>) -> Result<Receivers<Word>, Box<dyn Error>> {
+        let envelope = Envelope::new("https://words.example", "example.word.paid")?;
+        let receiving = |name: &'static str, busy: bool| {
+            let db = Arc::clone(db);
+            move |received: Received<Word>| {
+                let db = Arc::clone(&db);
+                async move {
+                    let attempt = received.attempt();
+                    if busy && attempt == 1 {
+                        return Err(Failure::after("busy", Duration::from_secs(1)));
+                    }
+                    let word = received.into_message().0;
+                    kept_said(&db, format!("{name}:{word}:{attempt}"))
+                        .await
+                        .map_err(Failure::again)
+                }
+            }
+        };
+        let (mailing, counting) = (QueueName::new("mailing")?, QueueName::new("counting")?);
+        let tries = Tries::STANDARD;
+        Ok(Receivers::new(envelope)
+            .with(mailing, tries, receiving("mailing", false), Undrawn)?
+            .with(counting, tries, receiving("counting", true), Undrawn)?)
+    }
+
+    /// The queues the Worker sends to, each by its producer binding.
+    fn queues(env: &Env) -> Result<WorkersQueues, Box<dyn Error>> {
+        Ok(env.queues(&[
+            (QueueName::new("work")?, "WORK"),
+            (QueueName::new("mailing")?, "MAILING"),
+            (QueueName::new("counting")?, "COUNTING"),
+        ])?)
     }
 
     /// The words an application writes in D1 with their data, and what
@@ -461,18 +499,35 @@ mod worker {
         Ok(StatusCode::ACCEPTED)
     }
 
+    /// Tells each receiver that a word is paid for.
+    async fn pay(notes: Arc<Notes>, Param(word): Param<Written>) -> Result<StatusCode, StatusCode> {
+        let failed = StatusCode::INTERNAL_SERVER_ERROR;
+        let id = MessageId::new(&word).map_err(|_| StatusCode::BAD_REQUEST)?;
+        let event = notes.paid.outgoing(id, &Word(word)).map_err(|_| failed)?;
+        let sent = notes.paid.send(&notes.queues, &event).await;
+        sent.map_err(|_| failed)?;
+        Ok(StatusCode::ACCEPTED)
+    }
+
     /// The job that sends the words of the outbox, a hundred at most.
     async fn relay(notes: Arc<Notes>, _: Fired) -> Result<(), StoreError> {
         notes.outbox.run(&notes.queues, 10).await.map(drop)
     }
 
     /// `app`, whose words are kept with their messages in `outbox`, laid out
-    /// as it starts, and sent from there every five minutes.
-    fn outboxed(app: App<Notes>, outbox: Arc<Words>) -> Result<App<Notes>, Box<dyn Error>> {
+    /// as it starts, and sent from there every five minutes, and whose words
+    /// that are paid for go to each of `receivers`.
+    fn outboxed(
+        app: App<Notes>,
+        outbox: Arc<Words>,
+        receivers: Receivers<Word>,
+    ) -> Result<App<Notes>, Box<dyn Error>> {
         let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
         let app = app
+            .receivers(receivers)?
             .starting("outbox", async move { outbox.lay_out().await })
             .post("/outbox/{word}", place)?
+            .post("/paid/{word}", pay)?
             .schedule("relay", every_five, relay)?;
         Ok(app)
     }
@@ -743,7 +798,7 @@ mod worker {
         let queue = work()?;
         let dead = Queue::new(QueueName::new("dead")?, words()?.also(UNREAD));
         let outbox = Outbox::new(Arc::clone(&db), SystemClock, Duration::from_mins(5))?;
-        let outbox = Arc::new(outbox);
+        let (outbox, receivers) = (Arc::new(outbox), paid(&db)?);
         let orders_flow = Flow::new(WorkflowName::new("orders")?);
         let (bearers, sessions, kv) = signing(env, &db)?;
         let (counted, analytics) = metered(env)?;
@@ -751,8 +806,9 @@ mod worker {
         let context = Notes {
             db: Arc::clone(&db),
             files: env.r2("FILES")?,
-            queues: env.queues(&[(queue.name().clone(), "WORK")])?,
+            queues: queues(env)?,
             outbox: Arc::clone(&outbox),
+            paid: receivers.topic(),
             kept: env.object_sql("HELD", "kept")?,
             orders: orders_flow.clone(),
             flows: env.workflows("FLOWS")?,
@@ -797,7 +853,7 @@ mod worker {
         };
         let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
         let app = signed_in(App::new(context), bearers, sessions, &kv)?;
-        let app = outboxed(checked(app, &db)?, outbox)?
+        let app = outboxed(checked(app, &db)?, outbox, receivers)?
             .log(Console)
             .listening(Listening::here(env.var("PORT")?.parse()?))
             .limits(Limits::new().body(16))
