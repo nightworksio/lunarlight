@@ -1,0 +1,28 @@
+{
+  "component": "merge",
+  "case": "keyed/digest/a-text-without-the-cut-is-its-own-digest",
+  "input": {
+    "base": {
+      "a": "v1",
+      "b": "v1"
+    },
+    "ours": {
+      "a": "v1",
+      "b": "v2"
+    },
+    "theirs": {
+      "a": "v1x",
+      "b": "v1"
+    },
+    "judge": "digest"
+  },
+  "expect": {
+    "ok": {
+      "merged": {
+        "a": "v1x",
+        "b": "v2"
+      },
+      "conflicts": []
+    }
+  }
+}

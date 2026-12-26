@@ -1,0 +1,23 @@
+{
+  "component": "merge",
+  "case": "text/limits/no-edits-merge-the-same-texts",
+  "input": {
+    "base": "1\n2\n3\n",
+    "ours": "1\n2\n3\n",
+    "theirs": "1\n2\n3\n",
+    "limits": {
+      "edits": 0
+    }
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "1\n2\n3\n"
+        }
+      ],
+      "written": "1\n2\n3\n"
+    }
+  }
+}

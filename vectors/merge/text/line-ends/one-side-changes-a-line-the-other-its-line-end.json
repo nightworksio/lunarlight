@@ -1,0 +1,25 @@
+{
+  "component": "merge",
+  "case": "text/line-ends/one-side-changes-a-line-the-other-its-line-end",
+  "input": {
+    "base": "a\nb\n",
+    "ours": "A\nb\n",
+    "theirs": "a\r\nb\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "base": "a\n",
+          "ours": "A\n",
+          "theirs": "a\r\n"
+        },
+        {
+          "clean": "b\n"
+        }
+      ],
+      "written": "<<<<<<< ours\nA\n=======\na\r\n>>>>>>> theirs\nb\n"
+    }
+  }
+}

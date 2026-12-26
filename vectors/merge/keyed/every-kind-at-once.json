@@ -1,0 +1,55 @@
+{
+  "component": "merge",
+  "case": "keyed/every-kind-at-once",
+  "input": {
+    "base": {
+      "edited": "e",
+      "gone-ours": "g",
+      "gone-theirs": "h"
+    },
+    "ours": {
+      "added": "mine",
+      "edited": "mine",
+      "gone-theirs": "mine"
+    },
+    "theirs": {
+      "added": "yours",
+      "edited": "yours",
+      "gone-ours": "yours"
+    }
+  },
+  "expect": {
+    "ok": {
+      "merged": {},
+      "conflicts": [
+        {
+          "key": "added",
+          "kind": "both_added",
+          "ours": "mine",
+          "theirs": "yours"
+        },
+        {
+          "key": "edited",
+          "kind": "both_edited",
+          "base": "e",
+          "ours": "mine",
+          "theirs": "yours"
+        },
+        {
+          "key": "gone-ours",
+          "kind": "edited_and_deleted",
+          "deleted": "ours",
+          "base": "g",
+          "theirs": "yours"
+        },
+        {
+          "key": "gone-theirs",
+          "kind": "edited_and_deleted",
+          "deleted": "theirs",
+          "base": "h",
+          "ours": "mine"
+        }
+      ]
+    }
+  }
+}

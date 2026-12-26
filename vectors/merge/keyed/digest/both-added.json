@@ -1,0 +1,27 @@
+{
+  "component": "merge",
+  "case": "keyed/digest/both-added",
+  "input": {
+    "base": {},
+    "ours": {
+      "a": "v2 ours"
+    },
+    "theirs": {
+      "a": "v3 theirs"
+    },
+    "judge": "digest"
+  },
+  "expect": {
+    "ok": {
+      "merged": {},
+      "conflicts": [
+        {
+          "key": "a",
+          "kind": "both_added",
+          "ours": "v2 ours",
+          "theirs": "v3 theirs"
+        }
+      ]
+    }
+  }
+}

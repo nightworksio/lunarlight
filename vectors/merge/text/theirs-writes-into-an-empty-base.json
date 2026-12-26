@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/theirs-writes-into-an-empty-base",
+  "input": {
+    "base": "",
+    "ours": "",
+    "theirs": "new\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "new\n"
+        }
+      ],
+      "written": "new\n"
+    }
+  }
+}

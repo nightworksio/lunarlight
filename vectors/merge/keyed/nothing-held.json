@@ -1,0 +1,15 @@
+{
+  "component": "merge",
+  "case": "keyed/nothing-held",
+  "input": {
+    "base": {},
+    "ours": {},
+    "theirs": {}
+  },
+  "expect": {
+    "ok": {
+      "merged": {},
+      "conflicts": []
+    }
+  }
+}

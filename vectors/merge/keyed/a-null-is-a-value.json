@@ -1,0 +1,43 @@
+{
+  "component": "merge",
+  "case": "keyed/a-null-is-a-value",
+  "input": {
+    "base": {
+      "a": null,
+      "b": null,
+      "c": "3"
+    },
+    "ours": {
+      "a": null,
+      "b": "2",
+      "c": null
+    },
+    "theirs": {
+      "a": null,
+      "c": "three"
+    }
+  },
+  "expect": {
+    "ok": {
+      "merged": {
+        "a": null
+      },
+      "conflicts": [
+        {
+          "key": "b",
+          "kind": "edited_and_deleted",
+          "deleted": "theirs",
+          "base": null,
+          "ours": "2"
+        },
+        {
+          "key": "c",
+          "kind": "both_edited",
+          "base": "3",
+          "ours": null,
+          "theirs": "three"
+        }
+      ]
+    }
+  }
+}

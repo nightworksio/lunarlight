@@ -1,0 +1,28 @@
+{
+  "component": "merge",
+  "case": "text/conflict/sides-that-share-lines-are-not-narrowed",
+  "input": {
+    "base": "a\nb\n",
+    "ours": "a\nX\nshared\nb\n",
+    "theirs": "a\nY\nshared\nb\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "a\n"
+        },
+        {
+          "base": "",
+          "ours": "X\nshared\n",
+          "theirs": "Y\nshared\n"
+        },
+        {
+          "clean": "b\n"
+        }
+      ],
+      "written": "a\n<<<<<<< ours\nX\nshared\n=======\nY\nshared\n>>>>>>> theirs\nb\n"
+    }
+  }
+}

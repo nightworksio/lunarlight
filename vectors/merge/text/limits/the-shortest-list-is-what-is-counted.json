@@ -1,0 +1,23 @@
+{
+  "component": "merge",
+  "case": "text/limits/the-shortest-list-is-what-is-counted",
+  "input": {
+    "base": "A\nB\nC\nA\nB\nB\nA\n",
+    "ours": "C\nB\nA\nB\nA\nC\n",
+    "theirs": "A\nB\nC\nA\nB\nB\nA\n",
+    "limits": {
+      "edits": 5
+    }
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "C\nB\nA\nB\nA\nC\n"
+        }
+      ],
+      "written": "C\nB\nA\nB\nA\nC\n"
+    }
+  }
+}

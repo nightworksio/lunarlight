@@ -1,0 +1,16 @@
+{
+  "component": "merge",
+  "case": "text/both-delete-everything",
+  "input": {
+    "base": "one\ntwo\nthree\nfour\nfive\n",
+    "ours": "",
+    "theirs": ""
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [],
+      "written": ""
+    }
+  }
+}

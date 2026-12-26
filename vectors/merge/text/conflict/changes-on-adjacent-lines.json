@@ -1,0 +1,28 @@
+{
+  "component": "merge",
+  "case": "text/conflict/changes-on-adjacent-lines",
+  "input": {
+    "base": "a\nb\nc\nd\n",
+    "ours": "a\nB\nc\nd\n",
+    "theirs": "a\nb\nC\nd\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "a\n"
+        },
+        {
+          "base": "b\nc\n",
+          "ours": "B\nc\n",
+          "theirs": "b\nC\n"
+        },
+        {
+          "clean": "d\n"
+        }
+      ],
+      "written": "a\n<<<<<<< ours\nB\nc\n=======\nb\nC\n>>>>>>> theirs\nd\n"
+    }
+  }
+}

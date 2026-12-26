@@ -1,0 +1,17 @@
+{
+  "component": "merge",
+  "case": "keyed/both-delete-everything",
+  "input": {
+    "base": {
+      "a": "1"
+    },
+    "ours": {},
+    "theirs": {}
+  },
+  "expect": {
+    "ok": {
+      "merged": {},
+      "conflicts": []
+    }
+  }
+}

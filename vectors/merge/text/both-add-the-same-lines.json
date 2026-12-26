@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/both-add-the-same-lines",
+  "input": {
+    "base": "a\n",
+    "ours": "a\nb\nc\n",
+    "theirs": "a\nb\nc\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "a\nb\nc\n"
+        }
+      ],
+      "written": "a\nb\nc\n"
+    }
+  }
+}

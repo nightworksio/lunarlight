@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/no-final-newline/a-line-put-in-before-the-last",
+  "input": {
+    "base": "a\nc",
+    "ours": "a\nb\nc",
+    "theirs": "a\nc"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "a\nb\nc"
+        }
+      ],
+      "written": "a\nb\nc"
+    }
+  }
+}

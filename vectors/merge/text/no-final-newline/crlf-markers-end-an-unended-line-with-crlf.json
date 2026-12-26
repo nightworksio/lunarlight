@@ -1,0 +1,25 @@
+{
+  "component": "merge",
+  "case": "text/no-final-newline/crlf-markers-end-an-unended-line-with-crlf",
+  "input": {
+    "base": "a\r\nb",
+    "ours": "a\r\nours",
+    "theirs": "a\r\ntheirs"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "a\r\n"
+        },
+        {
+          "base": "b",
+          "ours": "ours",
+          "theirs": "theirs"
+        }
+      ],
+      "written": "a\r\n<<<<<<< ours\r\nours\r\n=======\r\ntheirs\r\n>>>>>>> theirs\r\n"
+    }
+  }
+}

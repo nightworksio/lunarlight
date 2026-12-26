@@ -1,0 +1,34 @@
+{
+  "component": "merge",
+  "case": "keyed/everything-conflicts-from-an-empty-base",
+  "input": {
+    "base": {},
+    "ours": {
+      "a": "1",
+      "b": "2"
+    },
+    "theirs": {
+      "a": "x",
+      "b": "y"
+    }
+  },
+  "expect": {
+    "ok": {
+      "merged": {},
+      "conflicts": [
+        {
+          "key": "a",
+          "kind": "both_added",
+          "ours": "1",
+          "theirs": "x"
+        },
+        {
+          "key": "b",
+          "kind": "both_added",
+          "ours": "2",
+          "theirs": "y"
+        }
+      ]
+    }
+  }
+}

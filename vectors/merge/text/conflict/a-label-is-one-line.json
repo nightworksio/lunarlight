@@ -1,0 +1,27 @@
+{
+  "component": "merge",
+  "case": "text/conflict/a-label-is-one-line",
+  "input": {
+    "base": "a\n",
+    "ours": "ours\n",
+    "theirs": "theirs\n",
+    "markers": {
+      "ours": "mine\n=======",
+      "theirs": "yours\r\n>>>>>>>",
+      "base": "\nbase"
+    }
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "base": "a\n",
+          "ours": "ours\n",
+          "theirs": "theirs\n"
+        }
+      ],
+      "written": "<<<<<<< mine\nours\n|||||||\na\n=======\ntheirs\n>>>>>>> yours\n"
+    }
+  }
+}
