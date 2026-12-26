@@ -260,13 +260,13 @@ L3 edges     .0 egress · pace · store · files
                 files-s3 · files-r2 · files-forge · workflow
                 mailer · signin
              .2 egress-reqwest · egress-tokio · trace-grpc · store-js
-                store-postgres · store-spin · store-sqlite
+                store-postgres · store-spin · store-sqlite · signin-mailer
              .3 store-d1 · store-deno-kv · store-durable-object · queue
                 sql
 L4 proof     testkit · cassette · doctor
 moth core    moth
 moth features moth-sql · moth-queue · moth-workflow · moth-auth
-              moth-otel · moth-contract · moth-mail
+              moth-otel · moth-contract
 moth hosts   moth-tokio · moth-workers · moth-spin · moth-fastly · moth-lambda
              moth-cli
 moth derive  moth-derive
@@ -333,6 +333,8 @@ What stands above another in its own layer, and why:
   that was not sent as a failure `pace` decides a try by.
 - **L3, over `store`.** `signin` keeps a session, a sign-in under way and a
   limit's count in the store's keys and values.
+- **L3, over `signin` and `mailer`.** `signin-mailer` sends the notices of
+  the first through the second, so that neither names the other.
 - **L3, over an adapter, for its tests.** A rank counts a crate's tests:
   those of `queue` and `sql` are run over `store-sqlite`.
 - **Adapters.** An adapter uses the component it adapts, so it stands a
@@ -428,7 +430,8 @@ Each layer's components are described in a file of their own:
   work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `pace`, `store`, `cache`,
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `files`,
   `files-std`, `files-s3`, `files-r2`, `files-forge`, `queue`,
-  `sql`, `workflow`, `mailer`, `signin`.
+  `sql`, `workflow`, `mailer`, `signin`,
+  `signin-mailer`.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
 
 ### 2.3 Bindings

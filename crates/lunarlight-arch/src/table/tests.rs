@@ -517,6 +517,7 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
             ("workflow", 1),
             ("mailer", 1),
             ("signin", 1),
+            ("signin-mailer", 2),
         ]
     );
     assert_eq!(ranked(Layer::MothFeatures), [] as [(&str, u8); 0]);
@@ -613,7 +614,6 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
             ("lunarlight-moth-auth", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-otel", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-contract", Layer::MothFeatures, Role::Core),
-            ("lunarlight-moth-mail", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-tokio", Layer::MothHosts, Role::Host),
             ("lunarlight-moth-workers", Layer::MothHosts, Role::Host),
             ("lunarlight-moth-spin", Layer::MothHosts, Role::Host),

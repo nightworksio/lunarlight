@@ -11,6 +11,7 @@ bytes, and starts no task of its own.
 | [`workflow`](#workflow) | work in steps, each recorded before the next | yes | | |
 | [`mailer`](#mailer) | mail over an SMTP server or a provider's API | yes | | |
 | [`signin`](#signin) | who a request is from: sessions and every sign-in | yes | | |
+| [`signin-mailer`](#signin-mailer) | the notices of a sign-in, sent as mail | yes | | |
 
 [Moth](../moth/README.md) joins each to an application, and each works
 without it.
@@ -156,4 +157,12 @@ link of its account. Turn the default features off to leave `password`,
 
 Moth's [auth page](../moth/auth.md) shows each of them in an application.
 See the [crate README](../../crates/lunarlight-signin/README.md) and
+[the spec](../spec/l3-signin.md).
+
+## `signin-mailer`
+
+A `Notifier` is the `Notices` that `signin` hands what a person is sent,
+over a `Mailer`. You say once what each notice says, in a `Wording`. See
+Moth's [mail page](../moth/mail.md#the-notices-of-sign-in), the
+[crate README](../../crates/lunarlight-signin-mailer/README.md) and
 [the spec](../spec/l3-signin.md).

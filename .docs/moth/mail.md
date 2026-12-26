@@ -3,8 +3,8 @@
 [`lunarlight-mailer`](../../crates/lunarlight-mailer/README.md) sends an
 application's mail: one `Mailer` built as it starts, over an SMTP server or
 a provider's HTTP API, whichever its host can reach. It works without Moth.
-[`lunarlight-moth-mail`](../../crates/lunarlight-moth-mail/README.md)
-sends the notices of its sign-in through one.
+[`lunarlight-signin-mailer`](../../crates/lunarlight-signin-mailer/README.md)
+sends the notices of its sign-in through one, and works without Moth too.
 
 | Part | What it is | Built on |
 |---|---|---|
@@ -14,7 +14,7 @@ sends the notices of its sign-in through one.
 | `Apis` | Postmark, Resend, Mailgun, Microsoft Graph and Gmail, in turn | `mail`'s `vendors`, `http` |
 | `Template` | what a mail says, with `{link}` where a link goes | `xml`'s HTML escape |
 | `Wording` | what each notice of a password's work says | `Template` |
-| `Notifier` | `signin`'s `Notices`: each sent as mail, in `lunarlight-moth-mail` | `signin` |
+| `Notifier` | `signin`'s `Notices`: each sent as mail, in `lunarlight-signin-mailer` | `signin` |
 
 | Host | The transport it gives |
 |---|---|

@@ -42,7 +42,7 @@ What Moth is not:
 | Crate | What it holds | May name |
 |-------|---------------|----------|
 | `moth` | the core: the router, the context and its extractors, the pipeline, the entry points | kit components, and the outside crates its row lists |
-| `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`, `moth-contract`, `moth-mail` | `moth`, kit components, the feature crates and the outside crates its row lists |
+| `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`, `moth-contract` | `moth`, kit components, and the outside crates its row lists |
 | `moth-<host>` | a host: `moth-tokio`, `moth-workers`, `moth-spin`, `moth-fastly`, `moth-lambda` | `moth`, the feature crates whose ports it gives, the kit's adapters for its host, and the outside crates its row lists |
 | `moth-cli` | the commands: a tool that drives an application, on the hosts' line | `moth`, the feature crates whose commands it runs, kit components, and the outside crates its row lists |
 | `moth-derive` | optional derives of `Named` and `Typed`, each an `impl` written by hand otherwise; no crate names it | kit components, and `proc-macro2`, `quote` and `syn` |
@@ -626,11 +626,9 @@ component of the kit, and how `moth-auth` joins it to an application is in
 An application sends its mail through [`mailer`](l3-work.md), a component
 of the kit, over the dialer or the HTTP client its host gives.
 
-`moth-mail`'s `Notifier` is `signin`'s `Notices` over one: a link that
-verifies or resets is written into the application's wording, a sign-in
-link's mail is sent as `signin` wrote it, and the port answers `Unsent`
-for any failure. A wording that leaves a notice out is refused as the
-application starts.
+The notices of its sign-in go through one by [`signin-mailer`](l3-signin.md),
+a component too, whose `Notifier` an application hands `Passwords` and
+`MagicLinks`.
 
 A feature crate names no other.
 

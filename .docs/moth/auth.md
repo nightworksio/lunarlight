@@ -147,7 +147,7 @@ Each port has a twin that is a trait object, `DynAccounts` and
 `DynNotices`, for an application that chooses one as it starts. An
 `Unkept` and an `Unsent` each explain themselves as a problem.
 
-[`lunarlight-moth-mail`](mail.md) is a `Notices` that mails each notice
+[`lunarlight-signin-mailer`](mail.md) is a `Notices` that mails each notice
 in your words, for an application that writes none of its own.
 
 Over a table of your own, `find` is a `SELECT` and `add` an `INSERT`

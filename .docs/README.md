@@ -139,6 +139,8 @@ the areas.
   provider's API.
 - [`signin`](components/work.md#signin): sessions and sign-ins, kept in
   your store.
+- [`signin-mailer`](components/work.md#signin-mailer): a sign-in's
+  notices, sent as mail.
 - [`sql`](components/storage.md#sql): SQL written by hand, and
   migrations.
 - [`native`](components/egress.md#native),

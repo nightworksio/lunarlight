@@ -1,6 +1,6 @@
 [package]
-name = "lunarlight-moth-mail"
-description = "The notices of a Moth application's sign-in sent as mail, each written from the application's own wording"
+name = "lunarlight-signin-mailer"
+description = "The notices of a sign-in sent as mail, each written from the application's own wording"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,17 +10,15 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-default = ["problem"]
 # A mail that was not sent explains itself as a
-# `lunarlight_problem::Problem` under the application's code. On by
-# default, as Moth's core is, since an application answers each error as a
-# problem; an application that answers otherwise turns it off.
+# `lunarlight_problem::Problem`. Off by default, so that taking this crate
+# never brings in the error model.
 problem = ["lunarlight-mailer/problem", "lunarlight-signin/problem"]
 
 [dependencies]
 # The clock of the mailer a notice is sent through.
 lunarlight-clock.workspace = true
-# The engine: the mailer, its transport and the wording of each notice.
+# The mailer, its transport and the wording of each notice.
 lunarlight-mailer.workspace = true
 # The random bytes of the mailer a notice is sent through.
 lunarlight-rand.workspace = true
@@ -36,8 +34,8 @@ lunarlight-crypto-rustcrypto.workspace = true
 # The key of a link held so that nothing prints it.
 lunarlight-secret.workspace = true
 # The fakes: a clock, random bytes drawn in order, a transport that keeps
-# each mail, what keeps each notice, the store a sign-in link's limits are kept in, and the check
-# that a future may move to another thread.
+# each mail, what keeps each notice, the store a sign-in link's limits are
+# kept in, and the check that a future may move to another thread.
 lunarlight-testkit = { workspace = true, features = ["clock", "mailer", "rand", "signin", "store"] }
 # The token a notice carries, drawn in the tests.
 lunarlight-token.workspace = true
