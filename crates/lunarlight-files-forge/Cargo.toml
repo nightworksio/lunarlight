@@ -20,7 +20,7 @@ lunarlight-http.workspace = true
 
 [dev-dependencies]
 # What the forges in the tests write a file's bytes as.
-base64.workspace = true
+lunarlight-encoding.workspace = true
 # The suite every implementation of the files port passes, and a future
 # polled by hand.
 lunarlight-testkit = { workspace = true, features = ["files", "http"] }
