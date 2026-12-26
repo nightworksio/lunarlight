@@ -4,9 +4,10 @@
 
 use std::fmt::Display;
 
+use http::Request;
 use lunarlight_clock::SystemClock;
 use lunarlight_http::Boxed;
-use lunarlight_moth::{App, Level, Line, Taken, Then, Unserved};
+use lunarlight_moth::{App, Level, Line, Taken, Then, Unread, Unserved};
 use wasip2::exports::http::incoming_handler::{IncomingRequest, ResponseOutparam};
 use wasip2::http::types::{Fields, IncomingBody, OutgoingBody, OutgoingResponse};
 use wasip2::io::streams::StreamError;
@@ -74,8 +75,8 @@ where
 ///
 /// A component that cannot answer is answered as `Unserved` says, and
 /// writes why to its log: `503` where its application could not be built
-/// or did not start, `400` where the request is no HTTP request or its
-/// body broke off, and `500` where its start or its answer waited.
+/// or did not start, `400` where the request is no HTTP request, and
+/// `500` where its start or its answer waited.
 pub fn serve<C, E>(
     configure: fn(Config) -> Config,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
@@ -101,7 +102,8 @@ pub fn serve<C, E>(
 
 /// What the application answers `request`, and the work it does once it
 /// has answered; or what the component answers in its place where it
-/// cannot answer it, and no work.
+/// cannot answer it, and no work. A request whose body broke off is the
+/// application's to refuse, and a line of the component's says so.
 fn answered<C, E>(
     configure: fn(Config) -> Config,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
@@ -118,21 +120,22 @@ where
     };
     let head = head_of(request);
     let is_head = head.is_head();
-    let mut asked_for = match head.request(Vec::new()) {
-        Ok(asked_for) => asked_for,
+    let (parts, _) = match head.request(Vec::new()) {
+        Ok(asked_for) => asked_for.into_parts(),
         Err(unreceived) => {
             let line = format!("{}: {unreceived}", Unserved::Unread);
             notes.push(app.host_line(Level::Warning, &line));
             return (Sent::unserved(Unserved::Unread), None);
         }
     };
-    let Some(body) = read(request, app.taken(asked_for.headers())) else {
+    let answer = if let Some(body) = read(request, app.taken(&parts.headers)) {
+        run(app.answer(Request::from_parts(parts, body)))
+    } else {
         let line = format!("{}: its body broke off", Unserved::Unread);
         notes.push(app.host_line(Level::Warning, &line));
-        return (Sent::unserved(Unserved::Unread), None);
+        run(app.answer_unread(Request::from_parts(parts, ()), Unread::Broken))
     };
-    *asked_for.body_mut() = body;
-    match run(app.answer(asked_for)) {
+    match answer {
         Ok(response) => (Sent::of(response, is_head), app.afterwards(Then::Stops)),
         Err(stalled) => {
             let line = format!("the request was not answered: {stalled}");
