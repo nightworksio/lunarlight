@@ -30,8 +30,8 @@ extension, the module and the twins.
 
 What Moth is not:
 
-- Not a container. Nothing is registered or looked up by type while the
-  application runs; every wire is checked by the compiler.
+- Not a container. The application writes every wire, and one it left out
+  is [found before it serves](moth-wiring.md), by the compiler or its start.
 - Not an ORM. SQL is written by hand, with its parameters typed, and
   its rows read into the application's own structs.
 - No procedural macro an application needs. It is plain Rust: builders,
@@ -96,8 +96,8 @@ An application names a `Context` of its own: the ports and the config its
 handlers use. Each host builds it from what that host has, egress through
 the host's `egress` adapter, the store, the SQL database, the queue, the
 clock, randomness and files, and hands it to each handler. A handler asks
-for its parts by extractors, the context's ports among them, and the
-compiler checks that each is there.
+for its parts by extractors, and the compiler checks that the context
+holds each; [Moth's wiring](moth-wiring.md) says how the rest is checked.
 
 An application is built with `App::new(context)` and its builders:
 
@@ -158,7 +158,7 @@ answered: `moth-queue` keeps the consumers of its queues so, and
   their order, and the first that cannot be is answered in its place.
   An extractor reads the request and the context and does not wait.
 - The extractors: a `Part<T>` of the context, which the context
-  `Holds<T>`; the context whole; the `Path`'s values, each decoded
+  `Holds<T>`; the context whole; a `Param` or the whole `Path`, decoded
   strictly; the `Query`, read as `http`'s form reads one, `+` a space,
   within its bound on fields, and refused where a name or a value does
   not decode to text, or where a name the handler reads one value of is
@@ -184,12 +184,10 @@ answered: `moth-queue` keeps the consumers of its queues so, and
   read](moth-requests.md#a-body-that-was-not-read), `media` (415), a
   body that is not of the type the handler reads, `unfit` (422), a JSON
   body that is not of the application's type, `unverified` (as below),
-  `unnamed` (500), a handler that asks for a parameter its route does
-  not name, `unwritten` (500), an answer that cannot be written as JSON,
-  `unhooked` (500), a handler that asks for a webhook's delivery on a
-  route that verifies none, `unheld` (500), a handler that asks for a
-  stream of events or a socket on a route that holds neither,
-  `unupgraded` (426), a socket's request that asks for no WebSocket, and
+  `unwritten` (500), an answer that cannot be written as JSON, `unwired`
+  (500), an extractor that took what [it does not
+  say](moth-wiring.md#what-the-start-checks), `unupgraded` (426), a
+  socket's request that asks for no WebSocket, and
   `handshake` (400), one whose handshake is broken. Each names a
   parameter and never a value the request wrote, and explains itself as
   a problem.
@@ -447,9 +445,9 @@ on for each part below):
   is checked against the origin it was given, never one the request's
   `Host` names. The body is checked as it was received, byte for byte,
   and the handler then reads it as any other does, with what was proven
-  as an argument; a handler of another route that asks for that is
-  refused as `unhooked`, and what was proven is carried under a type of
-  the core's own, so that no host can put one beside a request.
+  as an argument; an application whose handler of another route takes one
+  does not start, and what was proven is carried under a type of the
+  core's own, so that no host can put one beside a request.
 - A delivery that fails reaches no handler and is refused as
   `unverified`: `403`, `500` where the application's keys or its
   address can verify none, and `503` where the store of deliveries did

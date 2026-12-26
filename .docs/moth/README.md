@@ -25,10 +25,12 @@ packages.
   application, and gives it the host's database, queue and clock.
 - **No runtime in the core.** `lunarlight-moth` builds for both wasm32
   targets, and a handler returns `impl Future + Send`.
-- **No container, no ORM, no macro you need.** Every wire is checked
-  by the compiler, SQL is written by hand, and an application is plain
-  builders. Two derives are an optional crate, each an `impl` you can
-  write by hand.
+- **No container, no ORM, no macro you need.** You write every wire. The
+  compiler checks what a handler takes of the context, and the start of
+  the application the rest: a route that takes what nothing gives it is
+  refused before a request is served. SQL is written by hand, and an
+  application is plain builders. Two derives are an optional crate, each
+  an `impl` you can write by hand.
 - **Nobody has to take it.** No component of the kit names Moth
   ([ADR-0012](../adr/0012-moth-a-framework-above-the-kit.md)).
 
@@ -44,7 +46,7 @@ request the host hands it.
 use std::sync::Arc;
 use std::task::Poll;
 
-use lunarlight_moth::{App, Holds, Part, Path, Refusal};
+use lunarlight_moth::{App, Holds, Param, Parameter, Part, Refusal};
 
 /// Where the application keeps its notes: a port a host gives it.
 #[derive(Clone)]
@@ -61,8 +63,18 @@ impl Holds<Notes> for Context {
     }
 }
 
-async fn show(path: Path, Part(notes): Part<Notes>) -> Result<String, Refusal> {
-    let id: usize = path.parse("id")?;
+/// The note a path names.
+struct NoteId;
+
+impl Parameter for NoteId {
+    const NAME: &str = "id";
+    type Value = usize;
+}
+
+async fn show(
+    Param(id): Param<NoteId>,
+    Part(notes): Part<Notes>,
+) -> Result<String, Refusal> {
     notes.0.get(id).cloned().ok_or(Refusal::NotFound)
 }
 

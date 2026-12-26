@@ -49,10 +49,11 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
    architecture table lists the outside crates it may use, and the test
    fails any other.
 
-5. **The compiler wires the application.** An application's `Context`
-   holds its ports, built by each host; handlers take its parts by
-   extractors. There is no container, no lookup by type at run time, and
-   no procedural macro an application needs: builders, and declarative
+5. **The application writes its wires.** Its `Context` holds its ports,
+   built by each host; handlers take its parts by extractors, which the
+   compiler checks. What it cannot check, a session no admission finds,
+   the start refuses before a request is served. There is no container,
+   and no procedural macro an application needs: builders, and declarative
    macros as `port!` is. The derives of `moth-derive` are optional, and
    each writes an `impl` that is written by hand against public API.
 

@@ -117,7 +117,8 @@ socket to any site a page asks it to, with that site's cookies, so
 `App::listening` and its `Origin` check matter most here: a socket opened
 from another site's page is refused before the handler runs.
 
-A handler of any other route that asks for an `EventStream` or an
-`Upgrade` is refused `unheld`.
+An application whose handler of any other route takes an `EventStream`
+or an `Upgrade` does not start:
+[routing](routing.md#what-a-handler-is-given) says how it is told.
 
 The specification is [moth.md](../spec/moth.md#streams-and-connections).

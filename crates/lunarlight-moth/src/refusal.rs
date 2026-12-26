@@ -90,13 +90,6 @@ pub enum Refusal {
     /// The body broke off before its end, or was sent as no body is
     /// written, so its host could not read it whole. `400`.
     Broken,
-    /// The handler asks for a parameter of the path that its route's
-    /// template does not name: the application's fault, not the
-    /// request's. `500`.
-    Unnamed {
-        /// The parameter.
-        name: String,
-    },
     /// The handler answered with a value that cannot be written as JSON,
     /// such as a map whose keys are not text: the application's fault.
     /// `500`.
@@ -194,7 +187,6 @@ impl Refusal {
             Self::TooLarge { .. } => "too_large",
             Self::Late => "late",
             Self::Broken => "broken",
-            Self::Unnamed { .. } => "unnamed",
             Self::Unwritten => "unwritten",
             #[cfg(feature = "webhook")]
             Self::Unverified { .. } => "unverified",
@@ -233,9 +225,7 @@ impl Refusal {
             Self::Unfit { .. } => StatusCode::UNPROCESSABLE_ENTITY,
             Self::TooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Late => StatusCode::REQUEST_TIMEOUT,
-            Self::Unnamed { .. } | Self::Unwritten | Self::Unwired { .. } => {
-                StatusCode::INTERNAL_SERVER_ERROR
-            }
+            Self::Unwritten | Self::Unwired { .. } => StatusCode::INTERNAL_SERVER_ERROR,
             #[cfg(feature = "webhook")]
             Self::Unverified { refused } => match refused {
                 lunarlight_webhook::Refused::Unkept { .. } => StatusCode::SERVICE_UNAVAILABLE,
@@ -377,10 +367,6 @@ impl fmt::Display for Refusal {
                 f.write_str("the body did not arrive in the time its host waits for one")
             }
             Self::Broken => f.write_str("the body broke off before it was read whole"),
-            Self::Unnamed { name } => write!(
-                f,
-                "the handler asks for the path's value of `{name}`, which its route does not name"
-            ),
             Self::Unwritten => f.write_str("the handler's answer cannot be written as JSON"),
             #[cfg(feature = "webhook")]
             Self::Unverified { .. } => {
@@ -489,7 +475,6 @@ mod tests {
 
     #[test]
     fn each_refusal_of_the_body_or_the_handler_has_its_own_kind_status_and_sentence() {
-        let name = || "id".to_owned();
         each_says([
             (Refusal::Text, "text", 400, "the body is not UTF-8 text"),
             (
@@ -547,12 +532,6 @@ mod tests {
                 "broken",
                 400,
                 "the body broke off before it was read whole",
-            ),
-            (
-                Refusal::Unnamed { name: name() },
-                "unnamed",
-                500,
-                "the handler asks for the path's value of `id`, which its route does not name",
             ),
             (
                 Refusal::Unwritten,

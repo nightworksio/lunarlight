@@ -40,9 +40,7 @@ pub trait Extract<C>: Sized {
     /// here, and one that hands the request to another extractor says that
     /// one's. One that reads the request and the context alone says
     /// [`Wiring::nothing`].
-    fn wiring() -> Wiring {
-        Wiring::nothing()
-    }
+    fn wiring() -> Wiring;
 
     /// It, taken from `incoming` and `context`.
     ///
@@ -205,6 +203,10 @@ impl<C> Extract<C> for Logger {
 /// decodes one: a `%` that starts no escape, or bytes that are no UTF-8,
 /// refuse the request as [`Refusal::Parameter`], so a value is one text and
 /// is never read two ways.
+///
+/// It is for a handler that reads whatever its route names. One that reads
+/// a parameter it knows takes a [`Param`](crate::Param), which a route that
+/// does not name it is refused for before it is served.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Path {
     values: Vec<(String, String)>,
@@ -216,20 +218,6 @@ impl Path {
     #[must_use]
     pub fn get(&self, name: &str) -> Option<&str> {
         named(&self.values, name)
-    }
-
-    /// The value of the parameter `name`, read as a `T`.
-    ///
-    /// # Errors
-    ///
-    /// [`Refusal::Unreadable`] where the value is not a `T`, and
-    /// [`Refusal::Unnamed`] where the route has no such parameter, which is
-    /// the application's fault and answers `500`.
-    pub fn parse<T: FromStr>(&self, name: &str) -> Result<T, Refusal> {
-        let value = self.get(name).ok_or_else(|| Refusal::Unnamed {
-            name: name.to_owned(),
-        })?;
-        read(name, value)
     }
 
     /// Each parameter's name and value, in the order the template names
