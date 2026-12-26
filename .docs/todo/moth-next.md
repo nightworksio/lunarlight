@@ -57,6 +57,10 @@ write. What is missing is refused as the application starts.
       host that has no compression of its own compresses by `Accept-Encoding`
       (RFC 9110), above a size, never an answer that is compressed already,
       and never one that holds a secret beside what a client sent.
+      The kit has its half: `gzip` writes, whole or in pieces, and `http`'s
+      `coding` chooses by `Accept-Encoding` and writes `Vary` and the weak
+      `ETag`. Left is Moth's: when an answer is packed, above which size, of
+      which media types, and never one that holds a secret.
 - [ ] **P10.51 Limits a client can see.** (S) A limited route names what is
       left and when it is whole again, in the `RateLimit` fields of the IETF
       draft, whose version is named in one place.
@@ -129,6 +133,10 @@ write. What is missing is refused as the application starts.
       by which a client puts or gets one object for a time, held to a size, a
       media type and a checksum. A directory of the host answers by a signed
       route.
+      The kit has its half: `files`' three ports, `files-s3`'s `S3Links` and
+      `R2Links`, and the `Grants` a signed route checks. Left is Moth's: the
+      route that serves a directory by its grants, holding a body to its
+      upload, and the ports in an application's context on each host.
 - [ ] **P10.68 The reader's language.** (M) After the pilot of `translate`: a
       request's language is found by RFC 4647 among those an application has,
       handed to the handler as a value, and pages, mails and problems are
