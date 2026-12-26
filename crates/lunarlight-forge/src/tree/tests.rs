@@ -144,6 +144,43 @@ fn forgejo_and_gitlab_page_a_tree() {
 }
 
 #[test]
+fn a_tree_that_is_not_there_is_nothing_by_each_forges_own_status() {
+    let on = |forge: Forge| match forge {
+        Forge::GitHub => Api::github().repository("a/b").unwrap(),
+        Forge::GitLab => Api::gitlab().repository("a/b").unwrap(),
+        Forge::Forgejo => Api::codeberg().repository("a/b").unwrap(),
+    };
+    let cases: [(Forge, &[u16], &[u16]); 3] = [
+        (Forge::GitHub, &[404, 422], &[400, 409]),
+        (Forge::Forgejo, &[400, 404], &[422, 409]),
+        (Forge::GitLab, &[404], &[400, 422]),
+    ];
+    for (forge, none, refused) in cases {
+        for status in none {
+            let tree = on(forge).tree("main", None).unwrap();
+            assert_eq!(answered(tree, *status, "{}").unwrap(), None, "{status}");
+            let alone = on(forge).directory("main", Some("gone")).unwrap();
+            assert_eq!(answered(alone, *status, "{}").unwrap(), None, "{status}");
+        }
+        for status in refused {
+            let tree = on(forge).tree("main", None).unwrap();
+            let error = answered(tree, *status, "{}").unwrap_err();
+            assert_eq!(error.status(), Some(*status), "{forge:?}");
+        }
+    }
+    // Only the first page says it: a later one refused is a refusal.
+    let mut tree = on(Forge::Forgejo).tree("main", None).unwrap();
+    tree.start();
+    let page = r#"{"sha":"t","truncated":true,"tree":[{"path":"x","mode":"100644","type":"blob","sha":"1"}]}"#;
+    assert!(matches!(
+        tree.answer(response(200, &[], page)),
+        Ok(Step::Send(_))
+    ));
+    let later = tree.answer(response(400, &[], "{}")).unwrap_err();
+    assert_eq!(later.status(), Some(400));
+}
+
+#[test]
 fn each_kind_of_entry_has_its_name() {
     let names: Vec<&str> = EntryKind::ALL.iter().map(|kind| kind.name()).collect();
     assert_eq!(
