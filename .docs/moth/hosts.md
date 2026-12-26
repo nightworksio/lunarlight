@@ -21,7 +21,8 @@ connection: that is an `App<C, Held>`, and such a host takes an `App<C>`.
 
 A host answers in the application's place only where the application
 cannot, with its status alone: `503` where it did not start, `400` where
-the request cannot be handed to it.
+the request cannot be handed to it. A body that breaks off is the
+application's own refusal, `broken`.
 
 ## A native process
 

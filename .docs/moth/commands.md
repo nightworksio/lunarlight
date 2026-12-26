@@ -73,7 +73,7 @@ Ok(ExitCode::from(outcome.code()))
 | Command | What it does |
 |---|---|
 | `serve` | serves until the process is told to stop; the default where no command is named |
-| `routes` | each route, its method and its template |
+| `routes` | each route, its method and its template, and the fallback last |
 | `jobs` | each scheduled job and when it is next due |
 | `job NAME [--at INSTANT]` | runs one job once, for the instant given or now |
 | `migrate run` | runs the migrations that have not run |

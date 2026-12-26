@@ -13,10 +13,32 @@ A route is a method, a path template and a handler:
 - A template is `lunarlight-http`'s: `/notes/{id}`, or
   `/v1/{name}:cancel`.
 - Text is tried before a parameter. A path no route matches is `404`,
-  and one routed for other methods `405`, with an `Allow` header.
+  unless the application has [a fallback](#a-path-no-route-matches), and
+  one routed for other methods `405`, with an `Allow` header.
 - A `HEAD` is answered by its `GET`, with no body.
 - A template that is no template is refused as `template`; the same
   method on a template written alike, as `repeated`.
+
+## A path no route matches
+
+`App::fallback` takes a handler of every path no route matches, whatever
+the method. It is behind the same guards, limits, admissions and
+middleware as a route:
+
+<!-- from: crates/lunarlight-moth/src/fallback.rs -->
+
+```rust
+async fn nowhere(request: Request<Vec<u8>>) -> (StatusCode, String) {
+    let said = format!("nothing answers a {} here", request.method());
+    (StatusCode::NOT_FOUND, said)
+}
+
+let app = App::new(()).get("/hello", || async { "hello" })?.fallback(nowhere)?;
+```
+
+The path is as the client wrote it, so check it before you read a file by
+it. It never becomes a metric's label. An application has one fallback,
+added outside any group.
 
 ## Groups
 
@@ -91,6 +113,7 @@ answer.
 | `Query` | the query, read as a form |
 | `Body`, `Text`, `Json<T>` | the body as bytes, as text, or as JSON of your type |
 | `http::Method`, `http::Uri`, `http::Version`, `http::HeaderMap` | the request's head, as the `http` crate holds it |
+| `http::Request<Vec<u8>>` | the request whole, its body copied |
 | `Logger` | a logger whose lines pass the redactor |
 | `lunarlight_http::Headers` | the headers as received ones, for a verifier |
 | `Option<Peer>` | the address the request came from, where its host puts it beside the request |
@@ -148,6 +171,7 @@ parameter but never a value the request wrote:
 - `not_found` (404) and `method_not_allowed` (405);
 - `parameter`, `query`, `missing`, `repeated`, `unreadable`, `text` and
   `json` (400), `too_large` (413), `media` (415), `unfit` (422);
+- `late` (408) and `broken` (400), a body its host could not read whole;
 - `unverified`, a webhook that failed its check;
 - `unnamed`, `unwritten`, `unhooked` and `unheld` (500), a handler that
   asks for what its route does not give.
@@ -203,6 +227,31 @@ assert_eq!(response.headers().get("x-request-id").ok_or("no id")?, "1");
 `App::codes` names a code of `lunarlight-problem`'s for a refusal, so its
 document has your type instead of `about:blank`.
 
+`App::refusals` writes a refusal's whole answer, such as a page for a
+person, and leaves to the problem document any it answers `None` for:
+
+<!-- from: crates/lunarlight-moth/src/app.rs -->
+
+```rust
+/// The page of an address that leads nowhere.
+fn page(refusal: &Refusal) -> Option<Response<Vec<u8>>> {
+    if !matches!(refusal, Refusal::NotFound) {
+        return None;
+    }
+    Response::builder()
+        .status(refusal.status())
+        .header("content-type", "text/html; charset=utf-8")
+        .body(b"<h1>There is no such page</h1>".to_vec())
+        .ok()
+}
+
+let app = App::new(()).refusals(page);
+```
+
+The pipeline still adds what a client needs: the `Allow` of a `405`, a
+`Retry-After`, a challenge, the request's id and the CORS headers. The
+refusal's kind is logged whatever your page says.
+
 ## Middleware of your own
 
 `App::before` takes a `Before`: what the application does with each
@@ -228,7 +277,7 @@ Where it sits is fixed, so it takes out no guard of the application's:
 
 1. the guard of `App::listening`, the body limit, a preflight and the
    rate limits hold the request;
-2. a route is found for it, or it is `404` or `405`;
+2. a route is found for it, or the fallback, or it is `404` or `405`;
 3. each admission puts beside it who sent it;
 4. each `Before` is asked, in the order the application took them;
 5. the guards of the route's group are asked, then its extractors, then
