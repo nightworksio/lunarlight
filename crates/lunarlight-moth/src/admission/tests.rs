@@ -10,6 +10,7 @@ use crate::answer::Response;
 use crate::extract::Extract;
 use crate::ids::RequestId;
 use crate::incoming::Incoming;
+use crate::wiring::{Need, Wiring};
 
 /// Who a request was found to be sent by, as the tests' admission puts it
 /// beside the request.
@@ -45,6 +46,10 @@ impl Admission for After {
 
 impl<C> Extract<C> for Sender {
     type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        Wiring::of(Need::admission::<Named>("a sender", "`Named`"))
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
         incoming
@@ -139,6 +144,10 @@ struct Seen(usize);
 impl<C> Extract<C> for Seen {
     type Refused = StatusCode;
 
+    fn wiring() -> Wiring {
+        Wiring::of(Need::admission::<After>("what was found", "`After`"))
+    }
+
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
         incoming
             .extensions()
@@ -212,9 +221,7 @@ fn a_request_admitted_past_the_router_is_refused_as_any_refusal_is_answered() {
 fn ada_alone(head: &Parts) -> Result<(), crate::Refusal> {
     match head.extensions.get::<Sender>() {
         Some(Sender("ada")) => Ok(()),
-        _ => Err(crate::Refusal::Unnamed {
-            name: "sender".to_owned(),
-        }),
+        _ => Err(crate::Refusal::Unwritten),
     }
 }
 

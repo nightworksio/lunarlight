@@ -9,6 +9,7 @@ use crate::extract::Extract;
 use crate::incoming::Incoming;
 use crate::pipeline::Limits;
 use crate::refusal::Refusal;
+use crate::wiring::Wiring;
 
 /// What the tests' watches were told, in order.
 type Told = Arc<Mutex<Vec<String>>>;
@@ -77,6 +78,10 @@ struct Marked(&'static str);
 
 impl<C> Extract<C> for Marked {
     type Refused = Refusal;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
         incoming

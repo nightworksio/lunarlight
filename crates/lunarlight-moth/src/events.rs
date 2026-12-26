@@ -28,6 +28,7 @@ use crate::extract::Extract;
 use crate::held::{self, Connection, Holds};
 use crate::incoming::Incoming;
 use crate::refusal::Refusal;
+use crate::wiring::{Need, Wiring};
 
 /// How long a stream stays quiet before its host writes a comment line, so
 /// that neither its client nor a proxy between them takes it for dead: well
@@ -55,9 +56,8 @@ const LAST_EVENT_ID: HeaderName = HeaderName::from_static("last-event-id");
 /// takes: the event the client last read, where it reconnects, and the
 /// means to answer with a stream of events.
 ///
-/// A handler of any other route that asks for one is refused
-/// [`Refusal::Unheld`], the application's fault, so that no application a
-/// host cannot hold a stream for answers with one.
+/// An application one of whose other routes takes one does not start, so
+/// that none a host cannot hold a stream for answers with one.
 pub struct EventStream {
     last_event_id: Option<String>,
 }
@@ -77,9 +77,13 @@ impl fmt::Debug for EventStream {
 impl<C> Extract<C> for EventStream {
     type Refused = Refusal;
 
+    fn wiring() -> Wiring {
+        Wiring::of(Self::need())
+    }
+
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
         if incoming.extensions().get::<Holds>() != Some(&Holds::Events) {
-            return Err(Refusal::Unheld);
+            return Err(Refusal::Unwired { need: Self::need() });
         }
         let unreadable = || Refusal::Unreadable {
             name: Reconnect::HEADER.to_owned(),
@@ -99,6 +103,11 @@ impl<C> Extract<C> for EventStream {
 }
 
 impl EventStream {
+    /// What gives a request a stream to answer with.
+    fn need() -> Need {
+        Need::given::<Self>("a stream of events", "`App::events`")
+    }
+
     /// The id of the event the client last read, which it names as it
     /// reconnects, so that the stream goes on after it: `None` on a first
     /// connection.

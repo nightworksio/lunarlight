@@ -6,6 +6,7 @@
 //! group's prefix and its own, so a host, the contract and a log line each
 //! see one whole template.
 
+use std::any::TypeId;
 use std::fmt;
 use std::sync::Arc;
 
@@ -23,6 +24,7 @@ use crate::incoming::Incoming;
 use crate::limit::RateLimits;
 use crate::refusal::Refusal;
 use crate::router::RouteError;
+use crate::wiring::{Unwired, Wiring, keeping};
 
 /// What parts the segments of a path and of a template.
 const SLASH: char = '/';
@@ -39,7 +41,8 @@ struct Layer {
     guards: Vec<Guard>,
     #[cfg(feature = "limit")]
     limits: Option<Arc<RateLimits>>,
-    middleware: Vec<Arc<dyn DynBefore + Send>>,
+    /// Each by its type, which an extractor asks for it by.
+    middleware: Vec<(TypeId, Arc<dyn DynBefore + Send>)>,
 }
 
 impl Layer {
@@ -68,7 +71,7 @@ impl Layer {
                 counted.map_err(Answer::answer)?;
             }
         }
-        for before in &self.middleware {
+        for (_, before) in &self.middleware {
             before.before_boxed(incoming.parts_mut()).await?;
         }
         Ok(())
@@ -183,8 +186,10 @@ impl Group {
     /// request past, and the guards and the limits of this group did; a
     /// group inside this one asks its own after it.
     #[must_use]
-    pub fn before(mut self, before: impl Before + Send + 'static) -> Self {
-        self.layer.middleware.push(Arc::new(before));
+    pub fn before<B: Before + Send + 'static>(mut self, before: B) -> Self {
+        self.layer
+            .middleware
+            .push((TypeId::of::<B>(), Arc::new(before)));
         self
     }
 }
@@ -274,6 +279,14 @@ impl Scope {
         Ok(format!("{}{template}", self.prefix))
     }
 
+    /// `wiring`, but for what the middleware of each group here gives.
+    fn given(&self, wiring: Wiring) -> Wiring {
+        self.layers
+            .iter()
+            .flat_map(|layer| &layer.middleware)
+            .fold(wiring, |wiring, (kind, _)| wiring.given(*kind))
+    }
+
     /// `handler`, answering a request once each group here let it past,
     /// the outermost first; the first that does not answers it in the
     /// handler's place.
@@ -341,6 +354,11 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// under the prefix of each group it is added inside and behind what
     /// each holds a request by: the one way a route reaches the table.
     ///
+    /// What `wiring` keeps is put beside each request as the last thing
+    /// before `handler` reads it. What it needs that neither the route nor a
+    /// group of it gives is kept, for the application's start to refuse
+    /// where nothing gives it by then.
+    ///
     /// # Errors
     ///
     /// As [`App::route`] says.
@@ -348,11 +366,17 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         &mut self,
         method: Method,
         template: &str,
+        wiring: Wiring,
         handler: Erased<C>,
     ) -> Result<(), RouteError> {
         let written = self.scope.written(template)?;
-        self.router
-            .add(method, &written, self.scope.guarded(handler))
+        let Wiring { needs, kept } = self.scope.given(wiring);
+        let route = format!("{method} {written}");
+        let handler = self.scope.guarded(keeping(kept, handler));
+        let template = self.router.add(method, &written, handler)?;
+        self.unwired
+            .extend(Unwired::of(&route, Some(&template), needs));
+        Ok(())
     }
 }
 

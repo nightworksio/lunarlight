@@ -8,6 +8,7 @@ use http::{Method, StatusCode};
 
 use crate::cors::CorsRefused;
 use crate::feature::FeatureRefusal;
+use crate::wiring::Need;
 
 /// Why a request is answered in its handler's place, or by its handler
 /// without being acted on.
@@ -111,15 +112,15 @@ pub enum Refusal {
         /// Why, as `lunarlight-webhook` says it.
         refused: lunarlight_webhook::Refused,
     },
-    /// The handler asks for a webhook's verified delivery, and its route
-    /// verifies none: the application's fault. `500`.
-    #[cfg(feature = "webhook")]
-    Unhooked,
-    /// The handler asks for a connection, a stream of events or a
-    /// WebSocket, and its route was not declared to hold one with
-    /// `App::events` or `App::socket`: the application's fault, which would
-    /// otherwise reach a host that cannot hold it. `500`.
-    Unheld,
+    /// The handler takes what nothing gave the request, the application's
+    /// fault: an extractor took it that did not say so in its
+    /// [`Extract::wiring`](crate::Extract::wiring), or the application was
+    /// handed a request without being started, which refuses each route
+    /// whose extractors say it. `500`.
+    Unwired {
+        /// What the handler takes, and what gives it.
+        need: Need,
+    },
     /// The request to a WebSocket's route asks for no WebSocket, or for one
     /// of a version other than RFC 6455's `13`: it is answered with the
     /// `Upgrade` and the `Sec-WebSocket-Version` it is to ask with. `426`.
@@ -197,9 +198,7 @@ impl Refusal {
             Self::Unwritten => "unwritten",
             #[cfg(feature = "webhook")]
             Self::Unverified { .. } => "unverified",
-            #[cfg(feature = "webhook")]
-            Self::Unhooked => "unhooked",
-            Self::Unheld => "unheld",
+            Self::Unwired { .. } => "unwired",
             Self::Unupgraded => "unupgraded",
             Self::Handshake => "handshake",
             Self::Misdirected => "misdirected",
@@ -234,7 +233,9 @@ impl Refusal {
             Self::Unfit { .. } => StatusCode::UNPROCESSABLE_ENTITY,
             Self::TooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Late => StatusCode::REQUEST_TIMEOUT,
-            Self::Unnamed { .. } | Self::Unwritten => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::Unnamed { .. } | Self::Unwritten | Self::Unwired { .. } => {
+                StatusCode::INTERNAL_SERVER_ERROR
+            }
             #[cfg(feature = "webhook")]
             Self::Unverified { refused } => match refused {
                 lunarlight_webhook::Refused::Unkept { .. } => StatusCode::SERVICE_UNAVAILABLE,
@@ -243,9 +244,6 @@ impl Refusal {
                 | lunarlight_webhook::Refused::Unaddressed => StatusCode::INTERNAL_SERVER_ERROR,
                 _ => StatusCode::FORBIDDEN,
             },
-            #[cfg(feature = "webhook")]
-            Self::Unhooked => StatusCode::INTERNAL_SERVER_ERROR,
-            Self::Unheld => StatusCode::INTERNAL_SERVER_ERROR,
             Self::Unupgraded => StatusCode::UPGRADE_REQUIRED,
             Self::Handshake => StatusCode::BAD_REQUEST,
             Self::Misdirected => StatusCode::MISDIRECTED_REQUEST,
@@ -388,13 +386,9 @@ impl fmt::Display for Refusal {
             Self::Unverified { .. } => {
                 f.write_str("the request is not a delivery the route's webhook verifies")
             }
-            #[cfg(feature = "webhook")]
-            Self::Unhooked => f.write_str(
-                "the handler asks for a webhook's delivery, and its route verifies none",
-            ),
-            Self::Unheld => f.write_str(
-                "the handler asks for a connection, and its route was not declared to hold one",
-            ),
+            Self::Unwired { need } => {
+                write!(f, "the handler was not given what it takes: {need}")
+            }
             Self::Unupgraded => f.write_str(
                 "the request asks for no WebSocket of the version the route speaks, 13",
             ),
@@ -566,6 +560,14 @@ mod tests {
                 500,
                 "the handler's answer cannot be written as JSON",
             ),
+            (
+                Refusal::Unwired {
+                    need: Need::parameter("id"),
+                },
+                "unwired",
+                500,
+                "the handler was not given what it takes: the path's `id`, which its template does not name",
+            ),
         ]);
     }
 
@@ -600,12 +602,6 @@ mod tests {
         assert_eq!(
             forged.detailed(),
             "the request is not a delivery the route's webhook verifies (wrong_signature: no key verifies the delivery)"
-        );
-        assert_eq!(Refusal::Unhooked.kind(), "unhooked");
-        assert_eq!(Refusal::Unhooked.status().as_u16(), 500);
-        assert_eq!(
-            Refusal::Unhooked.to_string(),
-            "the handler asks for a webhook's delivery, and its route verifies none"
         );
         assert_eq!(Refusal::Text.detailed(), Refusal::Text.to_string());
     }
@@ -698,12 +694,6 @@ mod tests {
     #[test]
     fn each_refusal_of_a_connection_has_its_own_kind_status_and_sentence() {
         each_says([
-            (
-                Refusal::Unheld,
-                "unheld",
-                500,
-                "the handler asks for a connection, and its route was not declared to hold one",
-            ),
             (
                 Refusal::Unupgraded,
                 "unupgraded",

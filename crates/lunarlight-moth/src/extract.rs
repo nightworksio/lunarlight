@@ -17,6 +17,7 @@ use crate::incoming::{Incoming, borrowed, named};
 use crate::log::Logger;
 use crate::peer::Peer;
 use crate::refusal::Refusal;
+use crate::wiring::Wiring;
 
 /// What a handler takes as an argument, from the request its route answers
 /// and the application's context `C`.
@@ -29,6 +30,19 @@ pub trait Extract<C>: Sized {
     /// What the request is answered with where it cannot be taken: a
     /// [`Refusal`], or [`Infallible`] where it always can.
     type Refused: Answer;
+
+    /// What something else has to give it, and what it makes once for every
+    /// request: the application asks it as each route is added, and does
+    /// not start where a route's handler takes what nothing gives.
+    ///
+    /// An extractor that takes something put beside the request by an
+    /// admission, by middleware or by the way its route was added names it
+    /// here, and one that hands the request to another extractor says that
+    /// one's. One that reads the request and the context alone says
+    /// [`Wiring::nothing`].
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     /// It, taken from `incoming` and `context`.
     ///
@@ -59,6 +73,10 @@ pub struct Part<T>(pub T);
 impl<C: Holds<T>, T> Extract<C> for Part<T> {
     type Refused = Infallible;
 
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
     fn extract(_: &Incoming, context: &Arc<C>) -> Result<Self, Infallible> {
         Ok(Self(context.part()))
     }
@@ -68,6 +86,10 @@ impl<C: Holds<T>, T> Extract<C> for Part<T> {
 impl<C> Extract<C> for Arc<C> {
     type Refused = Infallible;
 
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
     fn extract(_: &Incoming, context: &Arc<C>) -> Result<Self, Infallible> {
         Ok(Arc::clone(context))
     }
@@ -75,6 +97,10 @@ impl<C> Extract<C> for Arc<C> {
 
 impl<C> Extract<C> for Method {
     type Refused = Infallible;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         Ok(incoming.method().clone())
@@ -84,6 +110,10 @@ impl<C> Extract<C> for Method {
 impl<C> Extract<C> for Uri {
     type Refused = Infallible;
 
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         Ok(incoming.uri().clone())
     }
@@ -91,6 +121,10 @@ impl<C> Extract<C> for Uri {
 
 impl<C> Extract<C> for Version {
     type Refused = Infallible;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         Ok(incoming.version())
@@ -100,6 +134,10 @@ impl<C> Extract<C> for Version {
 /// The headers as the `http` crate holds them.
 impl<C> Extract<C> for HeaderMap {
     type Refused = Infallible;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         Ok(incoming.headers().clone())
@@ -112,6 +150,10 @@ impl<C> Extract<C> for HeaderMap {
 impl<C> Extract<C> for Headers {
     type Refused = Infallible;
 
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         Ok(Self::from(incoming.headers()))
     }
@@ -120,6 +162,10 @@ impl<C> Extract<C> for Headers {
 /// The request's id, where the application gives requests one.
 impl<C> Extract<C> for Option<RequestId> {
     type Refused = Infallible;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         Ok(incoming.id().cloned())
@@ -130,6 +176,10 @@ impl<C> Extract<C> for Option<RequestId> {
 impl<C> Extract<C> for Option<Peer> {
     type Refused = Infallible;
 
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         Ok(incoming.extensions().get::<Peer>().copied())
     }
@@ -138,6 +188,10 @@ impl<C> Extract<C> for Option<Peer> {
 /// What the handler logs through, each line the request's.
 impl<C> Extract<C> for Logger {
     type Refused = Infallible;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         Ok(incoming.logger().clone())
@@ -196,6 +250,10 @@ impl fmt::Debug for Path {
 
 impl<C> Extract<C> for Path {
     type Refused = Refusal;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
         let mut values = Vec::new();
@@ -299,6 +357,10 @@ impl fmt::Debug for Query {
 impl<C> Extract<C> for Query {
     type Refused = Refusal;
 
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
         let written = incoming.uri().query().unwrap_or_default();
         // A form's reader takes a `%` that starts no escape as itself, and
@@ -326,6 +388,10 @@ impl fmt::Debug for Body {
 impl<C> Extract<C> for Body {
     type Refused = Infallible;
 
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         Ok(Self(incoming.body().to_vec()))
     }
@@ -339,6 +405,10 @@ impl<C> Extract<C> for Body {
 /// printed, a credential among its headers as well.
 impl<C> Extract<C> for Request<Vec<u8>> {
     type Refused = Infallible;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         let body = incoming.body().to_vec();
@@ -361,6 +431,10 @@ impl fmt::Debug for Text {
 impl<C> Extract<C> for Text {
     type Refused = Refusal;
 
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
         String::from_utf8(incoming.body().to_vec())
             .map(Self)
@@ -369,7 +443,7 @@ impl<C> Extract<C> for Text {
 }
 
 /// `value`, the value of `name`, read as a `T`.
-fn read<T: FromStr>(name: &str, value: &str) -> Result<T, Refusal> {
+pub(crate) fn read<T: FromStr>(name: &str, value: &str) -> Result<T, Refusal> {
     value.parse().map_err(|_| Refusal::Unreadable {
         name: name.to_owned(),
     })

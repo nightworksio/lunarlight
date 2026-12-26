@@ -513,7 +513,7 @@ fn a_step_that_fails_fails_the_start_with_its_error_kept() {
         panic!("a step that fails at once fails the start");
     };
     assert_eq!(failed.kind(), "failed");
-    assert_eq!(failed.step(), "migrations");
+    assert_eq!(failed.step(), Some("migrations"));
     let fault = std::error::Error::source(&failed).unwrap();
     assert_eq!(fault.to_string(), "no database");
 }

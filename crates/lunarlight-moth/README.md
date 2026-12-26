@@ -35,7 +35,7 @@ context. A host hands the application each request it receives, as the
 use std::sync::Arc;
 use std::task::Poll;
 
-use lunarlight_moth::{App, Holds, Part, Path, Refusal};
+use lunarlight_moth::{App, Holds, Param, Parameter, Part, Refusal};
 
 /// Where the application keeps its notes: a port a host gives it.
 #[derive(Clone)]
@@ -52,8 +52,18 @@ impl Holds<Notes> for Context {
     }
 }
 
-async fn show(path: Path, Part(notes): Part<Notes>) -> Result<String, Refusal> {
-    let id: usize = path.parse("id")?;
+/// The note a path names.
+struct NoteId;
+
+impl Parameter for NoteId {
+    const NAME: &str = "id";
+    type Value = usize;
+}
+
+async fn show(
+    Param(id): Param<NoteId>,
+    Part(notes): Part<Notes>,
+) -> Result<String, Refusal> {
     notes.0.get(id).cloned().ok_or(Refusal::NotFound)
 }
 
@@ -81,12 +91,15 @@ assert_eq!(response.body(), b"Buy milk");
 - `Handler`: every `async fn` and closure whose arguments are
   extractors, up to eight, and whose future can be sent.
 - `Extract`, and the extractors: a `Part` of the context, which the
-  context `Holds`, the context whole as an `Arc`, the `Path`'s
+  context `Holds`, the context whole as an `Arc`, a `Param` of the
+  path, by the `Parameter` that names it, or each of the `Path`'s
   values, the `Query` read as a form, the `Body` as bytes, as
   `Text` or as a `Json` document of a type of the application's,
   and the request's method, target, version and headers, or the whole
   of it, as the `http` crate holds them, or its headers as
   `lunarlight-http`'s received.
+- `Extract::wiring`: what an extractor says something else has to give
+  it, a `Wiring` of each `Need`, as Wiring says.
 - `Answer`: what a handler returns, a text, bytes, a `Json`
   document, a status, a response, a `Refusal`, a
   `lunarlight_problem::Problem`, or a `Result` of them.
@@ -221,6 +234,28 @@ application takes it out with `App::without`:
   body through `App::taken`, a `Taken` that reads no more of it
   than the application needs to refuse it.
 
+## Wiring
+
+An application writes each of its wires, and one it left out is found
+before it serves.
+
+- What a handler takes of the context, a `Part`, the compiler checks:
+  where the context does not hold it, the application does not build.
+- What it takes of the request that something else has to put there, a
+  session, a verified delivery, a stream to answer with or a parameter
+  of the path, `App::start` checks. Each extractor says it in its
+  `Extract::wiring`, a `Need` met by the type that gives it: an
+  admission, middleware of the application or of the route's group, or
+  the way the route was added.
+
+Where nothing meets one, the application does not start:
+`StartError::Unwired` names each such route and what it takes, all of
+them at once, and no start step is run.
+
+An extractor of an application's own says its wiring as the kit's do.
+What it makes once for every request, as a schema read, it keeps with
+its route through `Wiring::keeping`, and in no state of the process.
+
 ## Guards
 
 Each guard is off until the application declares it, as each needs
@@ -282,9 +317,9 @@ serves an `App<C>` alone, so an application that holds one does not
 build for it: it fails as the application is compiled, before it is
 deployed, and not at its first request.
 
-A handler of any other route that asks for an `EventStream` or an
-`Upgrade` is refused `Refusal::Unheld`, so that no `App<C>` answers
-with a connection.
+An application whose handler of any other route takes an
+`EventStream` or an `Upgrade` does not start, as Wiring
+says, so that no `App<C>` answers with a connection.
 
 ```rust
 use std::sync::mpsc;

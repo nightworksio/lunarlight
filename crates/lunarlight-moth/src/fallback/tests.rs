@@ -185,13 +185,10 @@ fn a_request_is_held_to_the_rate_limits_first() {
 #[test]
 fn it_has_no_parameter_and_refuses_as_a_route_does() {
     let app = App::new(())
-        .fallback(|path: Path| async move {
-            assert_eq!(path.values().count(), 0);
-            path.parse::<u8>("id").map(|id| id.to_string())
-        })
+        .fallback(|path: Path| async move { path.values().count().to_string() })
         .unwrap();
-    let unnamed = answered(&app, request(Method::GET, "/notes/7", b""));
-    assert_eq!(kind(&unnamed), "unnamed");
+    let none = answered(&app, request(Method::GET, "/notes/7", b""));
+    assert_eq!(none.body(), b"0");
     let app = App::new(())
         .fallback(|| async { Err::<(), _>(Refusal::NotFound) })
         .unwrap();
@@ -207,7 +204,11 @@ fn it_opens_no_connection_its_host_was_not_told_of() {
         .fallback(|stream: crate::EventStream| async move { stream.channel(4).1 })
         .unwrap();
     let refused = answered(&app, request(Method::GET, "/feed", b""));
-    assert_eq!(kind(&refused), "unheld");
+    assert_eq!(kind(&refused), "unwired");
+    assert_eq!(
+        crate::testing::unwired(app),
+        ["the fallback takes a stream of events, which `App::events` gives"]
+    );
 }
 
 #[test]

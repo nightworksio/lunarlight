@@ -10,7 +10,7 @@ use lunarlight_secret::SecretText;
 use lunarlight_socket::{Received, WebSocket};
 
 use super::*;
-use crate::testing::{answered, kind};
+use crate::testing::{answered, kind, unwired};
 use crate::{App, Held};
 
 /// A request of `method` for `/socket`, with `headers`.
@@ -278,8 +278,12 @@ fn a_socket_asked_for_on_a_route_that_holds_none_is_the_application_s_fault() {
         .unwrap();
     let mut refused = answered(&app, asked(Method::GET, &HANDSHAKE));
     assert_eq!(refused.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(kind(&refused), "unheld");
+    assert_eq!(kind(&refused), "unwired");
     assert!(Connection::taken(&mut refused).is_none());
+    assert_eq!(
+        unwired(app),
+        ["GET /socket takes a WebSocket, which `App::socket` gives"]
+    );
 }
 
 #[test]

@@ -61,6 +61,11 @@ impl Admissions {
         }
     }
 
+    /// The type of each.
+    pub(crate) fn kinds(&self) -> impl Iterator<Item = TypeId> {
+        self.0.iter().map(|(kind, _)| *kind)
+    }
+
     /// `request`, with what each admission found of it put beside it, each
     /// in turn.
     pub(crate) async fn admit(&self, request: &mut Parts) {

@@ -191,9 +191,7 @@ fn a_refusal_of_the_application_s_fault_is_logged_as_an_error() {
     let (lines, sink) = kept();
     let mut pipeline = Pipeline::new();
     pipeline.logs = Arc::new(Logs::new().to(sink));
-    let refusal = Refusal::Unnamed {
-        name: "id".to_owned(),
-    };
+    let refusal = Refusal::Unwritten;
     let response = finished(&pipeline, refusal, &Method::GET, None);
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
     let levels: Vec<Level> = lines.lock().unwrap().iter().map(Line::level).collect();
@@ -342,9 +340,7 @@ fn a_fault_of_the_application_s_is_logged_as_an_error_whatever_its_page_says() {
     let mut pipeline = Pipeline::new();
     pipeline.logs = Arc::new(Logs::new().to(sink));
     pipeline.writer = Some(Box::new(|_: &Refusal| page(StatusCode::OK)));
-    let refusal = Refusal::Unnamed {
-        name: "id".to_owned(),
-    };
+    let refusal = Refusal::Unwritten;
     let response = finished(&pipeline, refusal, &Method::GET, None);
     assert_eq!(response.status(), StatusCode::OK);
     let levels: Vec<Level> = lines.lock().unwrap().iter().map(Line::level).collect();

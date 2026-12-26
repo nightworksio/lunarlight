@@ -8,6 +8,8 @@ use std::future::Future;
 
 use lunarlight_port::Boxed;
 
+use crate::wiring::Unwired;
+
 /// A fault of a step, its type forgotten.
 pub(crate) type Fault = Box<dyn Error + Send + Sync + 'static>;
 
@@ -45,6 +47,14 @@ impl Step {
 /// Why an application did not start.
 #[non_exhaustive]
 pub enum StartError {
+    /// Its routes' handlers take what nothing gives them: a session where
+    /// it admits none, say, or a parameter a route's template does not
+    /// name. No step was run.
+    Unwired {
+        /// Each route and what it takes, in the order the routes were
+        /// added.
+        unwired: Vec<Unwired>,
+    },
     /// A step failed, and those after it were not run. The step's own error
     /// is the source.
     Failed {
@@ -60,36 +70,46 @@ impl StartError {
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
+            Self::Unwired { .. } => "unwired",
             Self::Failed { .. } => "failed",
         }
     }
 
-    /// The name of the step that failed.
+    /// The name of the step that failed, where one did.
     #[must_use]
-    pub fn step(&self) -> &str {
+    pub fn step(&self) -> Option<&str> {
         match self {
-            Self::Failed { step, .. } => step,
+            Self::Failed { step, .. } => Some(step),
+            Self::Unwired { .. } => None,
         }
     }
 }
 
-/// The step's name alone: its fault's own words may quote whatever it
+/// The step's name, and never its fault: its fault's own words may quote whatever it
 /// connects to, a database's address and its password among them, and are
 /// read through [`Error::source`] by a caller that chooses to.
 impl fmt::Display for StartError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Unwired { unwired } => {
+                let each: Vec<String> = unwired.iter().map(ToString::to_string).collect();
+                write!(
+                    f,
+                    "the application lacks what its routes take: {}",
+                    each.join("; ")
+                )
+            }
             Self::Failed { step, .. } => write!(f, "the start step `{step}` failed"),
         }
     }
 }
 
-/// Its kind and its step, and not its fault, as its `Display`.
+/// Its kind and its sentence, and not a step's fault, as its `Display`.
 impl fmt::Debug for StartError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("StartError")
             .field("kind", &self.kind())
-            .field("step", &self.step())
+            .field("said", &format_args!("{self}"))
             .finish_non_exhaustive()
     }
 }
@@ -97,6 +117,7 @@ impl fmt::Debug for StartError {
 impl Error for StartError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
+            Self::Unwired { .. } => None,
             Self::Failed { fault, .. } => Some(&**fault),
         }
     }
@@ -124,6 +145,7 @@ mod tests {
     use lunarlight_port::poll_once;
 
     use super::*;
+    use crate::wiring::Need;
 
     /// A step's error, which quotes what it connected to.
     #[derive(Debug)]
@@ -165,14 +187,33 @@ mod tests {
             .unwrap_err();
         assert_eq!(*ran.lock().unwrap(), ["a", "b"]);
         assert_eq!(failed.kind(), "failed");
-        assert_eq!(failed.step(), "b");
+        assert_eq!(failed.step(), Some("b"));
         assert_eq!(failed.to_string(), "the start step `b` failed");
         let source = failed.source().unwrap();
         assert_eq!(source.to_string(), "postgres://admin:hunter2@db");
         assert!(source.downcast_ref::<Refused>().is_some());
         let shown = format!("{failed:?}");
-        assert_eq!(shown, r#"StartError { kind: "failed", step: "b", .. }"#);
+        assert_eq!(
+            shown,
+            r#"StartError { kind: "failed", said: the start step `b` failed, .. }"#
+        );
         assert!(!shown.contains("hunter2"));
+    }
+
+    #[test]
+    fn an_application_not_wired_names_each_route_and_what_it_takes() {
+        let takes = |route| Unwired::of(route, None, vec![Need::parameter("id")]);
+        let unwired: Vec<Unwired> = takes("GET /a").chain(takes("the fallback")).collect();
+        let refused = StartError::Unwired { unwired };
+        assert_eq!(refused.kind(), "unwired");
+        assert_eq!(refused.step(), None);
+        assert!(refused.source().is_none());
+        assert_eq!(
+            refused.to_string(),
+            "the application lacks what its routes take: \
+             GET /a takes the path's `id`, which its template does not name; \
+             the fallback takes the path's `id`, which its template does not name"
+        );
     }
 
     #[test]

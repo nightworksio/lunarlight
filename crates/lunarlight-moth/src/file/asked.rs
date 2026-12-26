@@ -13,6 +13,7 @@ use lunarlight_http::{Headers, http_date, range};
 use super::tag::{Listed, Tag};
 use crate::extract::Extract;
 use crate::incoming::Incoming;
+use crate::wiring::Wiring;
 
 /// Whether `name` is a header a request asks something of a file with.
 fn asks(name: &HeaderName) -> bool {
@@ -44,6 +45,10 @@ pub struct FileAsked {
 
 impl<C> Extract<C> for FileAsked {
     type Refused = Infallible;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         let method = incoming.method();

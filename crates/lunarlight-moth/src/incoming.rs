@@ -109,8 +109,8 @@ impl Incoming {
     }
 
     /// What the host and the pipeline put beside it, to put more: what a
-    /// webhook's check proved, and the connection its route holds.
-    #[cfg(any(feature = "webhook", feature = "sse", feature = "socket"))]
+    /// webhook's check proved, the connection its route holds, and what an
+    /// extractor of its handler made once for every request.
     pub(crate) const fn extensions_mut(&mut self) -> &mut Extensions {
         &mut self.parts.extensions
     }

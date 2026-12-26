@@ -1,5 +1,7 @@
 //! An application: its context, its routes, and how it answers a request.
 
+#[cfg(feature = "webhook")]
+use std::any::TypeId;
 use std::error::Error;
 use std::fmt;
 use std::future::Future;
@@ -47,6 +49,7 @@ use crate::watch::Watch;
 use crate::watch::{self, Ended};
 #[cfg(feature = "webhook")]
 use crate::webhook::{Hooked, Webhook};
+use crate::wiring::Unwired;
 
 mod answering;
 
@@ -57,9 +60,13 @@ pub(crate) type Erased<C> = Box<dyn Fn(Incoming, &Arc<C>) -> Answering + Send + 
 /// use, and its routes.
 ///
 /// It is made with [`App::new`] and its builders, and a host hands it each
-/// request with [`App::answer`]. Every wire is checked by the compiler: a
-/// handler that asks for a part the context does not hold does not build,
-/// and nothing is looked up while the application runs.
+/// request with [`App::answer`]. The compiler checks what a handler takes of
+/// the context: one that asks for a part the context does not hold does
+/// not build. What it takes of the request that something else has to put
+/// there, a session or a parameter of the path, is checked as the
+/// application starts, by what each extractor says in its
+/// [`Extract::wiring`](crate::Extract::wiring), and never while a request
+/// is answered.
 ///
 /// Every request passes through its pipeline, each [`Stage`] of which is
 /// on until the application takes it out with [`App::without`].
@@ -83,6 +90,9 @@ pub struct App<C, K: Hold = Unheld> {
     pub(crate) middleware: Middleware,
     /// What each route added now shares: the groups it is added inside.
     pub(crate) scope: Scope,
+    /// What its routes take that neither they nor their groups give, which
+    /// its start asks of the admissions and the middleware it took.
+    pub(crate) unwired: Vec<Unwired>,
     /// The steps it runs as it starts. A future that can be sent need not
     /// be shared, so they are behind a lock, which the application's
     /// builders and its start reach through `&mut` alone, for the
@@ -119,6 +129,7 @@ impl<C: Send + Sync + 'static> App<C> {
             admissions: Admissions::default(),
             middleware: Middleware::default(),
             scope: Scope::default(),
+            unwired: Vec::new(),
             steps: Mutex::new(Vec::new()),
             extensions: Extensions::default(),
             #[cfg(feature = "schedule")]
@@ -143,6 +154,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             admissions: self.admissions,
             middleware: self.middleware,
             scope: self.scope,
+            unwired: self.unwired,
             steps: self.steps,
             extensions: self.extensions,
             #[cfg(feature = "schedule")]
@@ -176,17 +188,22 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// The application, its start steps run: what a host awaits once,
     /// before it hands the application a request.
     ///
-    /// The steps run in the order they were added, and the first that
-    /// fails stops the rest.
+    /// Each route is asked first whether something gives it what its
+    /// handler takes, so an application that could not answer one runs no
+    /// step. The steps then run in the order they were added, and the first
+    /// that fails stops the rest.
     ///
     /// # Errors
     ///
-    /// [`StartError::Failed`] where a step failed, its own error the
-    /// source.
+    /// [`StartError::Unwired`] where a route's handler takes what nothing
+    /// gives it, and [`StartError::Failed`] where a step failed, its own
+    /// error the source.
     pub fn start(mut self) -> impl Future<Output = Result<Self, StartError>> + Send {
         let steps = self.steps.get_mut().unwrap_or_else(PoisonError::into_inner);
         let steps = std::mem::take(steps);
+        let wired = self.wired();
         async move {
+            wired?;
             start::run(steps).await?;
             Ok(self)
         }
@@ -512,7 +529,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         H: Handler<C, Args>,
     {
         let erased: Erased<C> = Box::new(move |incoming, context| handler.call(incoming, context));
-        self.add(method, template, erased)?;
+        self.add(method, template, H::wiring(), erased)?;
         Ok(self)
     }
 
@@ -618,7 +635,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 }
             })
         });
-        self.add(Method::POST, template, erased)?;
+        let wiring = H::wiring().given(TypeId::of::<Hooked>());
+        self.add(Method::POST, template, wiring, erased)?;
         Ok(self)
     }
 

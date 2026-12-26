@@ -175,7 +175,7 @@ fn an_application_whose_start_failed_answers_nothing_and_its_request_is_not_read
     let built = app().map(|app| app.starting("migrate", failing));
     let unserved = unserved(built, &Method::POST, "/echo");
     assert!(
-        matches!(&unserved, Unserved::Unstarted(failed) if failed.step() == "migrate"),
+        matches!(&unserved, Unserved::Unstarted(failed) if failed.step() == Some("migrate")),
         "{unserved}"
     );
 }

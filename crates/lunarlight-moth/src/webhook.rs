@@ -13,6 +13,7 @@ use lunarlight_webhook::{DynSeen, Keys, Refused, Scheme, Seen, Sent, Verified};
 use crate::extract::Extract;
 use crate::incoming::Incoming;
 use crate::refusal::Refusal;
+use crate::wiring::{Need, Wiring};
 
 /// How the deliveries of one vendor to one route are verified: the
 /// vendor's [`Scheme`], the [`Keys`] that are active now, the `crypto`
@@ -170,20 +171,32 @@ impl fmt::Debug for Webhook {
 #[derive(Clone)]
 pub(crate) struct Hooked(pub(crate) Verified);
 
+impl Hooked {
+    /// What gives a request a verified delivery.
+    fn need() -> Need {
+        Need::given::<Self>("a webhook's verified delivery", "`App::webhook`")
+    }
+}
+
 /// What was proven of a webhook's delivery, for the handler of a route
 /// [`App::webhook`](crate::App::webhook) verifies.
 ///
-/// A handler of any other route that asks for one is refused as
-/// [`Refusal::Unhooked`], the application's fault.
+/// An application one of whose other routes takes one does not start.
 impl<C> Extract<C> for Verified {
     type Refused = Refusal;
+
+    fn wiring() -> Wiring {
+        Wiring::of(Hooked::need())
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
         incoming
             .extensions()
             .get::<Hooked>()
             .map(|hooked| hooked.0.clone())
-            .ok_or(Refusal::Unhooked)
+            .ok_or_else(|| Refusal::Unwired {
+                need: Hooked::need(),
+            })
     }
 }
 

@@ -13,6 +13,7 @@ use crate::answer::Answer;
 use crate::extract::Extract;
 use crate::incoming::Incoming;
 use crate::testing::{answered, kind, listening};
+use crate::wiring::{Need, Wiring};
 use crate::{Group, Limits, Refusal, Response};
 
 /// The tenant a request is for, as the tests' middleware puts it beside
@@ -22,6 +23,10 @@ struct Tenant(String);
 
 impl<C> Extract<C> for Tenant {
     type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        Wiring::of(Need::middleware::<Tenants>("a tenant", "`Tenants`"))
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
         let found = incoming.extensions().get::<Self>().cloned();

@@ -111,13 +111,12 @@ impl Explain for Refusal {
                 UNDONE,
                 "If the vendor sent it, have whoever runs the application check the webhook's keys and its store of deliveries.",
             ),
-            #[cfg(feature = "webhook")]
-            Self::Unhooked => (
-                "The application asked for a webhook's delivery on a route that verifies none.",
+            Self::Unwired { .. } => (
+                "The application asked for what nothing in it gives.",
                 FAULTED,
-                "Report it to whoever runs the application: a handler asks for a verified delivery on a route that is no webhook's.",
+                "Report it to whoever runs the application: a handler takes what its extractor does not say it needs, or the application was not started.",
             ),
-            Self::Unheld | Self::Unupgraded | Self::Handshake => self.held(),
+            Self::Unupgraded | Self::Handshake => self.held(),
             Self::Misdirected | Self::CrossOrigin | Self::Preflight { .. } => self.guarded(),
             #[cfg(feature = "limit")]
             Self::RateLimited { .. } | Self::LimitUnkept { .. } => self.guarded(),
@@ -172,11 +171,6 @@ impl Refusal {
     /// to do.
     fn held(&self) -> (&'static str, &'static str, &'static str) {
         match self {
-            Self::Unheld => (
-                "The application asked for a connection on a route that holds none.",
-                FAULTED,
-                "Report it to whoever runs the application: a handler asks for a stream of events or a WebSocket on a route not declared to hold one.",
-            ),
             Self::Unupgraded => (
                 "The request asks for no WebSocket the route speaks.",
                 UNDONE,
@@ -343,14 +337,21 @@ impl Explain for RouteError {
 /// may quote what the step connected to.
 impl Explain for StartError {
     fn explain(&self, code: Code) -> Problem {
-        let detail = match self {
-            Self::Failed { fault, .. } => format!("{self}: {fault}"),
+        let (todo, detail) = match self {
+            Self::Unwired { .. } => (
+                "Give each route the detail names what its handler takes, as the application is built.",
+                self.to_string(),
+            ),
+            Self::Failed { fault, .. } => (
+                "Mend what the step that failed needs, as the detail says, and start it again.",
+                format!("{self}: {fault}"),
+            ),
         };
         Problem::new(
             code,
             "The application did not start.",
             "It serves no request until a start of it succeeds.",
-            "Mend what the step that failed needs, as the detail says, and start it again.",
+            todo,
         )
         .with_detail(&detail)
     }
@@ -479,6 +480,7 @@ mod tests {
     use lunarlight_http::TemplateError;
 
     use super::*;
+    use crate::wiring::{Need, Unwired};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -709,8 +711,10 @@ mod tests {
             ),
             (Refusal::Unwritten, "The application's answer", FAULTED),
             (
-                Refusal::Unheld,
-                "The application asked for a connection",
+                Refusal::Unwired {
+                    need: Need::parameter("id"),
+                },
+                "The application asked for what nothing",
                 FAULTED,
             ),
             (
@@ -755,13 +759,6 @@ mod tests {
                 "the request is not a delivery the route's webhook verifies (wrong_signature: no key verifies the delivery)"
             )
         );
-        let unhooked = Refusal::Unhooked.explain(REFUSED);
-        assert!(
-            unhooked
-                .what()
-                .starts_with("The application asked for a webhook's")
-        );
-        assert_eq!(unhooked.means(), FAULTED);
     }
 
     #[test]
@@ -926,6 +923,21 @@ mod tests {
         assert_eq!(
             failed.detail(),
             Some("the start step `migrations` failed: the database refused the connection")
+        );
+    }
+
+    #[test]
+    fn a_start_a_route_was_not_wired_for_names_the_route_and_what_it_takes() {
+        let need = Need::parameter("id");
+        let unwired = Unwired::of("GET /notes", None, vec![need]).collect();
+        let refused = StartError::Unwired { unwired }.explain(REFUSED);
+        assert_eq!(refused.what(), "The application did not start.");
+        assert!(refused.todo().starts_with("Give each route"));
+        assert_eq!(
+            refused.detail(),
+            Some(
+                "the application lacks what its routes take: GET /notes takes the path's `id`, which its template does not name"
+            )
         );
     }
 

@@ -61,7 +61,7 @@ mod app {
             .migrate(runner(&sqlite), one("INSERT INTO nowhere VALUES (1);"))
             .unwrap();
         let failed = app.start().await.unwrap_err();
-        assert_eq!(failed.step(), "migrations of app");
+        assert_eq!(failed.step(), Some("migrations of app"));
         let source = failed.source().unwrap();
         let migration = source.downcast_ref::<MigrationError>().unwrap();
         assert_eq!(migration.kind(), "failed");
@@ -89,7 +89,7 @@ mod app {
             .migrate(runner(&sqlite), one("CREATE TABLE notes (id INTEGER);"))
             .unwrap();
         let failed = app.start().await.unwrap_err();
-        assert_eq!(failed.step(), LEASES);
+        assert_eq!(failed.step(), Some(LEASES));
         assert_eq!(failed.source().unwrap().to_string(), "no room");
     }
 

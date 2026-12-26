@@ -441,7 +441,7 @@ mod served {
         let HostError::Start(failed) = refused else {
             panic!("the start failed");
         };
-        assert_eq!(failed.step(), "the queues' table");
+        assert_eq!(failed.step(), Some("the queues' table"));
     }
 
     #[tokio::test]
@@ -458,7 +458,7 @@ mod served {
         let HostError::Start(failed) = refused else {
             panic!("the start failed");
         };
-        assert_eq!(failed.step(), "the queues' table");
+        assert_eq!(failed.step(), Some("the queues' table"));
     }
 
     /// A scheduled job's wait runs beside the connections and stops with them;

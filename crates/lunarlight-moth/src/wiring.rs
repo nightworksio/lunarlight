@@ -1,0 +1,351 @@
+//! What a handler's extractors are wired to: what each needs an
+//! application or a route to give it, known as the route is added, so
+//! that an application that gives it to none is refused as it starts.
+
+use std::any::TypeId;
+use std::fmt;
+use std::sync::Arc;
+
+use http::Extensions;
+use lunarlight_http::PathTemplate;
+
+use crate::admission::Admission;
+use crate::app::{App, Erased};
+use crate::before::Before;
+use crate::held::Hold;
+use crate::incoming::Incoming;
+use crate::start::StartError;
+
+/// The one thing an extractor takes that something else has to give it,
+/// and what gives it.
+///
+/// An extractor names it in its [`Wiring`], and an application one of
+/// whose routes needs what nothing gives does not start, as
+/// [`StartError::Unwired`](crate::StartError::Unwired) says.
+///
+/// What gives it is named by its type, and not by a word: the admission or
+/// the middleware the application is handed is the one the extractor asked
+/// for or it is not, and no two are taken for each other. The words beside
+/// it are for whoever reads the refusal: what is taken, and what gives it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Need(Asked);
+
+/// What a [`Need`] is met by.
+#[derive(Clone, PartialEq, Eq)]
+enum Asked {
+    /// A parameter of the route's path, which its template names.
+    Parameter(&'static str),
+    /// A type that puts something beside the request: an admission,
+    /// middleware, or the way its route was added.
+    Given {
+        kind: TypeId,
+        what: &'static str,
+        by: &'static str,
+    },
+    /// Nothing: what is taken cannot be made, whatever the application is
+    /// handed.
+    Fault(String),
+}
+
+impl Need {
+    /// The value of the path's parameter `name`, which the template of the
+    /// route is to name, a group's prefix among it.
+    #[must_use]
+    pub const fn parameter(name: &'static str) -> Self {
+        Self(Asked::Parameter(name))
+    }
+
+    /// `what`, which the admission `A` finds of each request, and which
+    /// `by` hands the application: "a session", which
+    /// "`AppAuth::sessions`" gives.
+    #[must_use]
+    pub fn admission<A: Admission + 'static>(what: &'static str, by: &'static str) -> Self {
+        Self::given::<A>(what, by)
+    }
+
+    /// `what`, which the middleware `B` puts beside each request, handed
+    /// to the application with [`App::before`](crate::App::before) or to a
+    /// group the route is in with [`Group::before`](crate::Group::before),
+    /// and which `by` names.
+    ///
+    /// Middleware is known by its type, so what an extractor needs is a
+    /// type the application wrote: what [`before_fn`](crate::before_fn)
+    /// makes of a function has none that can be named.
+    #[must_use]
+    pub fn middleware<B: Before + 'static>(what: &'static str, by: &'static str) -> Self {
+        Self::given::<B>(what, by)
+    }
+
+    /// Something that cannot be made whatever the application is handed,
+    /// as `fault` says, a noun and why: a body whose type has no schema,
+    /// say. An application one of whose routes takes it never starts.
+    #[must_use]
+    pub fn fault(fault: impl Into<String>) -> Self {
+        Self(Asked::Fault(fault.into()))
+    }
+
+    /// `what`, which the type `T` puts beside a request and `by` names.
+    pub(crate) fn given<T: 'static>(what: &'static str, by: &'static str) -> Self {
+        Self(Asked::Given {
+            kind: TypeId::of::<T>(),
+            what,
+            by,
+        })
+    }
+
+    /// Whether what the type `kind` puts beside a request meets it.
+    pub(crate) fn is_given_by(&self, kind: TypeId) -> bool {
+        matches!(&self.0, Asked::Given { kind: asked, .. } if *asked == kind)
+    }
+
+    /// Whether `template` names the parameter it is.
+    fn is_named_by(&self, template: &PathTemplate) -> bool {
+        matches!(&self.0, Asked::Parameter(name) if template.parameters().any(|named| named == *name))
+    }
+}
+
+impl fmt::Display for Need {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.0 {
+            Asked::Parameter(name) => {
+                write!(f, "the path's `{name}`, which its template does not name")
+            }
+            Asked::Given { what, by, .. } => write!(f, "{what}, which {by} gives"),
+            Asked::Fault(fault) => f.write_str(fault),
+        }
+    }
+}
+
+/// Its sentence: the identity of a type says nothing to whoever reads it.
+impl fmt::Debug for Need {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Need").field(&self.to_string()).finish()
+    }
+}
+
+/// What puts a value an extractor made once beside a request.
+type Put = Box<dyn Fn(&mut Extensions) + Send + Sync>;
+
+/// What an extractor is wired to: each [`Need`] something else meets, and
+/// what it made once, as its route was added, for every request the route
+/// answers.
+///
+/// Every extractor says it, as [`Extract::wiring`](crate::Extract::wiring).
+/// One that reads the request alone says [`Wiring::nothing`]; one that
+/// reads what an admission, middleware or its route put beside the request
+/// says [`Wiring::of`] that; and one made of others says what they say:
+///
+/// ```
+/// use std::sync::Arc;
+/// use std::task::Poll;
+///
+/// use http::StatusCode;
+/// use http::request::Parts;
+/// use lunarlight_moth::{
+///     Answer, Answered, App, Before, Extract, Incoming, Need, Refusal, Wiring,
+/// };
+///
+/// /// The tenant a request is for, which [`Tenants`] puts beside it.
+/// #[derive(Clone)]
+/// struct Tenant(String);
+///
+/// /// Middleware that reads the tenant of each request.
+/// struct Tenants;
+///
+/// impl Before for Tenants {
+///     fn before(&self, request: &mut Parts) -> impl Future<Output = Result<(), Answered>> + Send {
+///         let named = request.headers.get("x-tenant");
+///         let tenant = named.and_then(|name| name.to_str().ok()).map(str::to_owned);
+///         std::future::ready(match tenant {
+///             Some(tenant) => {
+///                 request.extensions.insert(Tenant(tenant));
+///                 Ok(())
+///             }
+///             None => Err(StatusCode::BAD_REQUEST.answer()),
+///         })
+///     }
+/// }
+///
+/// impl Tenant {
+///     /// What gives a request its tenant.
+///     fn need() -> Need {
+///         Need::middleware::<Tenants>("a tenant", "the middleware `Tenants`")
+///     }
+/// }
+///
+/// impl<C> Extract<C> for Tenant {
+///     type Refused = Refusal;
+///
+///     fn wiring() -> Wiring {
+///         Wiring::of(Self::need())
+///     }
+///
+///     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
+///         let found = incoming.extensions().get::<Self>().cloned();
+///         found.ok_or_else(|| Refusal::Unwired { need: Self::need() })
+///     }
+/// }
+///
+/// async fn home(Tenant(name): Tenant) -> String {
+///     name
+/// }
+///
+/// let wired = App::new(()).before(Tenants).get("/", home)?;
+/// assert!(matches!(lunarlight_port::poll_once(wired.start()), Poll::Ready(Ok(_))));
+///
+/// let bare = App::new(()).get("/", home)?;
+/// let Poll::Ready(Err(refused)) = lunarlight_port::poll_once(bare.start()) else {
+///     return Err("nothing gives the route its tenant".into());
+/// };
+/// assert_eq!(refused.kind(), "unwired");
+/// assert_eq!(
+///     refused.to_string(),
+///     "the application lacks what its routes take: \
+///      GET / takes a tenant, which the middleware `Tenants` gives"
+/// );
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+#[must_use]
+pub struct Wiring {
+    pub(crate) needs: Vec<Need>,
+    pub(crate) kept: Vec<Put>,
+}
+
+impl Wiring {
+    /// The wiring of an extractor that reads the request and the context
+    /// alone, which nothing else has to give it.
+    pub const fn nothing() -> Self {
+        Self {
+            needs: Vec::new(),
+            kept: Vec::new(),
+        }
+    }
+
+    /// The wiring of an extractor that takes `need`.
+    pub fn of(need: Need) -> Self {
+        Self {
+            needs: vec![need],
+            kept: Vec::new(),
+        }
+    }
+
+    /// This and `other`: what an extractor made of two others needs.
+    pub fn and(mut self, other: Self) -> Self {
+        self.needs.extend(other.needs);
+        self.kept.extend(other.kept);
+        self
+    }
+
+    /// The same, with `value` put beside each request the route answers,
+    /// for the extractor to read from its extensions: what is made once,
+    /// as the route is added, and is the same for every request, a schema
+    /// read say. It is the route's, and gone with its application.
+    ///
+    /// It is found by its type, so it is of a type of the extractor's own.
+    pub fn keeping<T: Clone + Send + Sync + 'static>(mut self, value: T) -> Self {
+        self.kept.push(Box::new(move |extensions: &mut Extensions| {
+            extensions.insert(value.clone());
+        }));
+        self
+    }
+
+    /// The same, but for what the type `kind` puts beside each request of
+    /// the route.
+    pub(crate) fn given(mut self, kind: TypeId) -> Self {
+        self.needs.retain(|need| !need.is_given_by(kind));
+        self
+    }
+}
+
+/// Its needs, and how much it keeps: what is kept is the extractor's.
+impl fmt::Debug for Wiring {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Wiring")
+            .field("needs", &self.needs)
+            .field("kept", &self.kept.len())
+            .finish()
+    }
+}
+
+/// A route of an application whose handler takes what nothing gives it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unwired {
+    route: String,
+    need: Need,
+}
+
+impl Unwired {
+    /// Each of `needs` that the route `route`, whose template is
+    /// `template` where it has one, does not meet itself by the names of
+    /// its parameters.
+    pub(crate) fn of(
+        route: &str,
+        template: Option<&PathTemplate>,
+        needs: Vec<Need>,
+    ) -> impl Iterator<Item = Self> {
+        needs
+            .into_iter()
+            .filter(move |need| template.is_none_or(|template| !need.is_named_by(template)))
+            .map(move |need| Self {
+                route: route.to_owned(),
+                need,
+            })
+    }
+
+    /// The route, by its method and its whole template, `GET /me`, or `the
+    /// fallback`.
+    #[must_use]
+    pub fn route(&self) -> &str {
+        &self.route
+    }
+
+    /// What its handler takes that nothing gives.
+    #[must_use]
+    pub const fn need(&self) -> &Need {
+        &self.need
+    }
+}
+
+impl fmt::Display for Unwired {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} takes {}", self.route, self.need)
+    }
+}
+
+/// `handler`, each request handed to it with what `kept` puts beside it.
+pub(crate) fn keeping<C: 'static>(kept: Vec<Put>, handler: Erased<C>) -> Erased<C> {
+    Box::new(move |mut incoming: Incoming, context: &Arc<C>| {
+        for put in &kept {
+            put(incoming.extensions_mut());
+        }
+        handler(incoming, context)
+    })
+}
+
+impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
+    /// Whether each of its routes is given what its handler takes: by the
+    /// route itself, which was asked as it was added, or by an admission or
+    /// middleware the application took, before it or after.
+    ///
+    /// # Errors
+    ///
+    /// [`StartError::Unwired`], with every need nothing meets, in the order
+    /// the routes were added.
+    pub(crate) fn wired(&self) -> Result<(), StartError> {
+        let given: Vec<TypeId> = self
+            .admissions
+            .kinds()
+            .chain(self.middleware.kinds())
+            .collect();
+        let unmet = |unwired: &&Unwired| !given.iter().any(|kind| unwired.need.is_given_by(*kind));
+        let unwired: Vec<Unwired> = self.unwired.iter().filter(unmet).cloned().collect();
+        if unwired.is_empty() {
+            Ok(())
+        } else {
+            Err(StartError::Unwired { unwired })
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

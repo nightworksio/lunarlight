@@ -12,7 +12,7 @@ use super::*;
 use crate::app::App;
 use crate::extract::Text;
 use crate::log::{Line, kept};
-use crate::testing::answered;
+use crate::testing::{answered, unwired};
 
 /// The delivery the tests send, and its signature by GitHub's scheme
 /// under [`SECRET`]: a hex HMAC-SHA256 of the body.
@@ -61,6 +61,7 @@ fn a_delivery_its_vendor_signed_reaches_the_handler_with_what_was_proven() {
     assert_eq!(signed.body(), format!("signed {BODY}").as_bytes());
     let routes: Vec<&str> = app.routes().map(|(method, _)| method.as_str()).collect();
     assert_eq!(routes, ["POST"]);
+    assert_eq!(unwired(app), Vec::<String>::new());
 }
 
 #[test]
@@ -161,7 +162,11 @@ fn a_handler_of_another_route_that_asks_for_a_delivery_is_the_application_s_faul
     let unhooked = answered(&app, delivery("/plain", Some(SIGNATURE), BODY));
     assert_eq!(unhooked.status(), StatusCode::INTERNAL_SERVER_ERROR);
     let document = String::from_utf8(unhooked.body().clone()).unwrap();
-    assert!(document.ends_with(r#","kind":"unhooked"}"#));
+    assert!(document.ends_with(r#","kind":"unwired"}"#));
+    assert_eq!(
+        unwired(app),
+        ["POST /plain takes a webhook's verified delivery, which `App::webhook` gives"]
+    );
 }
 
 #[test]
