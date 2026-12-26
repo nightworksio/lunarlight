@@ -41,7 +41,7 @@ fn incoming(method: Method, uri: &str, template: &str, body: &[u8]) -> Incoming 
     Incoming::new(
         parts,
         body.to_vec(),
-        Arc::new(template),
+        Some(Arc::new(template)),
         values,
         logger,
         limits,
@@ -85,13 +85,18 @@ fn the_method_target_version_and_headers_are_the_request_s() {
     let second = Incoming::new(
         parts,
         Vec::new(),
-        Arc::new(PathTemplate::new("/").unwrap()),
+        None,
         Vec::new(),
         Logger::new(Arc::new(Logs::new()), None),
         Limits::new(),
     );
     let Ok(version) = taken::<Version>(&second);
     assert_eq!(version, Version::HTTP_2);
+    assert_eq!(second.template().map(PathTemplate::as_str), None);
+    assert_eq!(
+        format!("{second:?}"),
+        "Incoming { method: GET, template: None, .. }"
+    );
     let Ok(headers) = taken::<HeaderMap>(&request);
     assert_eq!(headers.get("x-seen").unwrap(), "yes");
     let Ok(received) = taken::<Headers>(&request);
@@ -241,6 +246,22 @@ fn a_body_is_taken_as_bytes_or_as_text() {
 }
 
 #[test]
+fn a_request_is_taken_whole() {
+    let request = incoming(Method::PATCH, "/a?b=c", "/a", b"sent");
+    let Ok(whole) = taken::<Request<Vec<u8>>>(&request);
+    assert_eq!(whole.method(), Method::PATCH);
+    assert_eq!(whole.uri(), "/a?b=c");
+    assert_eq!(whole.version(), Version::HTTP_11);
+    assert_eq!(whole.headers(), request.headers());
+    assert_eq!(whole.headers()["x-seen"], "yes");
+    assert_eq!(whole.body(), b"sent");
+    let mut beside = get("/", "/");
+    beside.parts_mut().extensions.insert(7_u8);
+    let Ok(whole) = taken::<Request<Vec<u8>>>(&beside);
+    assert_eq!(whole.extensions().get::<u8>(), Some(&7));
+}
+
+#[test]
 fn what_may_carry_a_credential_shows_its_names_or_its_length_alone() {
     let path = taken::<Path>(&get("/reset/s3cret", "/reset/{key}")).unwrap();
     assert_eq!(format!("{path:?}"), r#"Path(["key"])"#);
@@ -257,7 +278,7 @@ fn what_may_carry_a_credential_shows_its_names_or_its_length_alone() {
     let shown = format!("{request:?}");
     assert_eq!(
         shown,
-        r#"Incoming { method: POST, template: "/reset/{key}", .. }"#
+        r#"Incoming { method: POST, template: Some("/reset/{key}"), .. }"#
     );
 }
 
@@ -275,7 +296,10 @@ fn a_request_gives_each_parameter_its_value_as_written() {
     let request = get("/notes/caf%C3%A9", "/notes/{name}");
     assert_eq!(request.value("name"), Some("caf%C3%A9"));
     assert_eq!(request.value("other"), None);
-    assert_eq!(request.template().as_str(), "/notes/{name}");
+    assert_eq!(
+        request.template().map(PathTemplate::as_str),
+        Some("/notes/{name}")
+    );
     assert_eq!(request.body(), b"");
     assert!(request.extensions().is_empty());
 }

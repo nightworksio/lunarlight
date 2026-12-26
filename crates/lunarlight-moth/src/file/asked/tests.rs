@@ -24,7 +24,7 @@ pub(in crate::file) fn asking(method: Method, headers: &[(HeaderName, &str)]) ->
     let incoming = Incoming::new(
         parts,
         Vec::new(),
-        template,
+        Some(template),
         Vec::new(),
         logger,
         Limits::new(),

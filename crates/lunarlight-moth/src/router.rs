@@ -59,6 +59,13 @@ pub enum RouteError {
         /// The template, as it was written.
         written: String,
     },
+    /// The application has a fallback already, and one handler answers
+    /// each path no route matches.
+    FallbackRepeated,
+    /// The fallback was added inside a group. It answers each path no route
+    /// of the application matches, and would be held to neither the group's
+    /// prefix nor its guards.
+    FallbackGrouped,
 }
 
 impl RouteError {
@@ -69,6 +76,8 @@ impl RouteError {
         match self {
             Self::Template { .. } => "template",
             Self::Repeated { .. } => "repeated",
+            Self::FallbackRepeated => "fallback_repeated",
+            Self::FallbackGrouped => "fallback_grouped",
         }
     }
 }
@@ -83,6 +92,10 @@ impl fmt::Display for RouteError {
                 f,
                 "{method} is routed already to a template written as `{written}` is"
             ),
+            Self::FallbackRepeated => f.write_str("the application has a fallback already"),
+            Self::FallbackGrouped => {
+                f.write_str("a fallback is the whole application's, and was added inside a group")
+            }
         }
     }
 }
@@ -91,7 +104,7 @@ impl std::error::Error for RouteError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Template { fault, .. } => Some(fault),
-            Self::Repeated { .. } => None,
+            Self::Repeated { .. } | Self::FallbackRepeated | Self::FallbackGrouped => None,
         }
     }
 }

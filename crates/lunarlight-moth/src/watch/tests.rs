@@ -171,6 +171,26 @@ fn every_watch_is_told_in_the_order_it_was_taken_of_a_request_refused_before_it_
 }
 
 #[test]
+fn a_request_the_fallback_answers_is_told_of_with_no_route() {
+    let told = Told::default();
+    let watcher = Watcher {
+        told: Arc::clone(&told),
+        follows: true,
+    };
+    let app = App::new(()).watch(watcher).fallback(marked).unwrap();
+    let request = Request::get("/a/s3cret").body(Vec::<u8>::new()).unwrap();
+    let response = answered(app.answer(request)).unwrap();
+    assert_eq!(response.body(), b"watched");
+    assert_eq!(
+        *told.lock().unwrap(),
+        [
+            "begun GET /a/s3cret 1",
+            "Answered { status: 200, route: None }",
+        ]
+    );
+}
+
+#[test]
 fn a_watch_that_follows_nothing_is_told_only_that_each_request_began() {
     let told = Told::default();
     let watcher = Watcher {

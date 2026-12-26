@@ -6,7 +6,7 @@ use std::fmt;
 use std::str::FromStr;
 use std::sync::Arc;
 
-use http::{HeaderMap, Method, Uri, Version};
+use http::{HeaderMap, Method, Request, Uri, Version};
 use lunarlight_http::Headers;
 use lunarlight_http::form::{Form, Limits as FormLimits};
 use lunarlight_http::percent::decode_text;
@@ -328,6 +328,21 @@ impl<C> Extract<C> for Body {
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         Ok(Self(incoming.body().to_vec()))
+    }
+}
+
+/// The request whole, its head, what was put beside it and its body, as the
+/// `http` crate holds one: for a handler that hands it on, as one before
+/// another service does, or that answers more than one path or method.
+///
+/// It is a copy, its body among it, and shows what it holds where it is
+/// printed, a credential among its headers as well.
+impl<C> Extract<C> for Request<Vec<u8>> {
+    type Refused = Infallible;
+
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
+        let body = incoming.body().to_vec();
+        Ok(Self::from_parts(incoming.parts().clone(), body))
     }
 }
 

@@ -83,8 +83,9 @@
 //!   context [`Holds`], the context whole as an `Arc`, the [`Path`]'s
 //!   values, the [`Query`] read as a form, the [`Body`] as bytes, as
 //!   [`Text`] or as a [`Json`] document of a type of the application's,
-//!   and the request's method, target, version and headers, as the `http`
-//!   crate holds them or as `lunarlight-http`'s headers received.
+//!   and the request's method, target, version and headers, or the whole
+//!   of it, as the `http` crate holds them, or its headers as
+//!   `lunarlight-http`'s received.
 //! - [`Answer`]: what a handler returns, a text, bytes, a [`Json`]
 //!   document, a status, a response, a [`Refusal`], a
 //!   `lunarlight_problem::Problem`, or a `Result` of them.
@@ -137,6 +138,9 @@
 //! - [`App::group`]: routes that share a [`Group`]'s prefix, guards, rate
 //!   limits and middleware, each a route of the one flat table under its
 //!   whole template.
+//! - [`App::fallback`]: the handler of each path no route matches, behind
+//!   the guards, the limits, the admissions and the middleware a route is
+//!   behind.
 //! - [`App::after`]: an [`After`]'s work, done once the application has
 //!   answered, which its host asks for with [`App::afterwards`] where it
 //!   can do work that answers no one, [`Then`] saying whether it goes on
@@ -420,6 +424,7 @@ mod events;
 mod extensions;
 mod extract;
 mod failure;
+mod fallback;
 mod feature;
 mod file;
 mod form;

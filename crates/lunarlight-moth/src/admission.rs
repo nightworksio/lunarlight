@@ -17,10 +17,10 @@ use crate::app::App;
 use crate::held::Hold;
 
 lunarlight_port::port! {
-    /// What an application finds of each request its route answers, once
-    /// its guards let the request past and before the handler runs, put
-    /// beside it in its extensions: who sent it, as a bearer token or a
-    /// session says.
+    /// What an application finds of each request its route or its fallback
+    /// answers, once its guards let the request past and before the handler
+    /// runs, put beside it in its extensions: who sent it, as a bearer
+    /// token or a session says.
     ///
     /// The core names no feature crate, so an application hands each
     /// admission it takes to [`App::admitting`], and every host runs it
@@ -79,9 +79,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     ///
     /// A request is admitted once the guards of [`App::listening`], the
     /// body limit, a browser's preflight and the rate limits have let it
-    /// past, and once a route is found for it, so a request refused before
-    /// then, or answered `404` or `405`, costs no store and no verifier
-    /// anything.
+    /// past, and once a route is found for it or [`App::fallback`] is to
+    /// answer it, so a request refused before then, or answered `404` or
+    /// `405`, costs no store and no verifier anything.
     #[must_use]
     pub fn admitting(mut self, admission: impl Admission + Send + 'static) -> Self {
         self.admissions.put(admission);

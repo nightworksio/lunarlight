@@ -9,10 +9,10 @@ use crate::app::App;
 use crate::held::Hold;
 
 lunarlight_port::port! {
-    /// What an application does with each request a route of its answers,
-    /// before the handler runs: a check of its own that may answer in the
-    /// handler's place, or something it puts beside the request for the
-    /// handler's extractors to read.
+    /// What an application does with each request a route of its, or its
+    /// fallback, answers, before the handler runs: a check of its own that
+    /// may answer in the handler's place, or something it puts beside the
+    /// request for the handler's extractors to read.
     ///
     /// It is asked after everything the application itself holds a request
     /// by, and so can take none of it out: the guard of where the request
@@ -130,12 +130,13 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     ///
     /// A request is asked of it once the guards of [`App::listening`], the
     /// body limit, a browser's preflight and the rate limits have let it
-    /// past, a route is found for it and each admission of
-    /// [`App::admitting`] has put beside it what it found; so it reads who
-    /// sent the request, and a request answered `404` or `405` is not asked
-    /// of it. It is asked before the guards of a [`Group`](crate::Group)
-    /// and before the handler's extractors. A request a host hands past the
-    /// router with [`App::admit`] is asked of it too.
+    /// past, a route is found for it or [`App::fallback`] is to answer it,
+    /// and each admission of [`App::admitting`] has put beside it what it
+    /// found; so it reads who sent the request, and a request answered `404`
+    /// or `405` is not asked of it. It is asked before the guards of a
+    /// [`Group`](crate::Group) and before the handler's extractors. A
+    /// request a host hands past the router with [`App::admit`] is asked of
+    /// it too.
     ///
     /// ```
     /// use std::task::Poll;

@@ -1,0 +1,82 @@
+//! The handler of each path no route of an application matches: a page of
+//! an application's own for an address that leads nowhere, or what stands
+//! before another service and hands on what it does not answer itself.
+
+use crate::app::App;
+use crate::handler::Handler;
+use crate::held::Hold;
+use crate::router::RouteError;
+
+impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
+    /// The application, with each request to a path no route's template
+    /// matches answered by `handler`, whatever its method.
+    ///
+    /// The handler is one as any route's is, and takes the request whole as
+    /// an `http::Request<Vec<u8>>`. It is behind everything a route is: the
+    /// guards of [`App::listening`], the body limit, a browser's preflight
+    /// and the rate limits hold the request first, and then each admission
+    /// and each [`App::before`] sees it. A path routed for other methods
+    /// alone is a route's still, answered `405` with its `Allow`.
+    ///
+    /// The path is as the client wrote it, encoded, and nothing of it was
+    /// checked against a template: it may hold a `..`, encoded or not, be
+    /// the `*` of an `OPTIONS *`, or be empty. A handler that reads a file
+    /// or asks another service by it checks it first. It is written in the
+    /// request's line in the log, through the redactor, as the path of any
+    /// request no route answers is, and a watch is told of no route, so it
+    /// becomes the label of no metric.
+    ///
+    /// ```
+    /// use std::task::Poll;
+    ///
+    /// use http::{Request, StatusCode};
+    /// use lunarlight_moth::App;
+    ///
+    /// async fn nowhere(request: Request<Vec<u8>>) -> (StatusCode, String) {
+    ///     let said = format!("nothing answers a {} here", request.method());
+    ///     (StatusCode::NOT_FOUND, said)
+    /// }
+    ///
+    /// let app = App::new(()).get("/hello", || async { "hello" })?.fallback(nowhere)?;
+    ///
+    /// let request = Request::put("/no/such/page").body(Vec::<u8>::new())?;
+    /// let Poll::Ready(response) = lunarlight_port::poll_once(app.answer(request)) else {
+    ///     return Err("the handler answers at once".into());
+    /// };
+    /// assert_eq!(response.status(), 404);
+    /// assert_eq!(response.body(), b"nothing answers a PUT here");
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`RouteError::FallbackRepeated`] where the application has a
+    /// fallback already, and [`RouteError::FallbackGrouped`] inside
+    /// [`App::group`], whose prefix and guards it would not be held to.
+    pub fn fallback<H, Args>(mut self, handler: H) -> Result<Self, RouteError>
+    where
+        H: Handler<C, Args>,
+    {
+        if self.scope.is_in_a_group() {
+            return Err(RouteError::FallbackGrouped);
+        }
+        if self.has_fallback() {
+            return Err(RouteError::FallbackRepeated);
+        }
+        self.fallback = Some(Box::new(move |incoming, context| {
+            handler.call(incoming, context)
+        }));
+        Ok(self)
+    }
+
+    /// Whether it has a handler of each path no route matches, which
+    /// [`App::routes`] does not list, as it has no template: what a program
+    /// that lists the routes says beside them.
+    #[must_use]
+    pub const fn has_fallback(&self) -> bool {
+        self.fallback.is_some()
+    }
+}
+
+#[cfg(test)]
+mod tests;
