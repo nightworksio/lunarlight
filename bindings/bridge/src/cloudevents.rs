@@ -36,7 +36,8 @@ use lunarlight_http::Headers;
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
 
-use crate::failure::{Failure, read, read_object, written};
+use crate::failure::{Failure, read, written};
+use crate::object::{Object, read_object};
 
 pub use lunarlight_cloudevents::{BATCH_JSON, EVENT_JSON, HEADER_PREFIX};
 
@@ -241,7 +242,9 @@ pub fn received(headers: &str, body: &[u8], limits: &str) -> Result<String, Fail
 /// A [`Failure`] of the kind of the engine's error, and of kind `request`
 /// where `event` is not JSON of the shape of the parts.
 pub fn checked(event: &str) -> Result<String, Failure> {
-    Ok(written(&parts(&read::<Parts>(event)?.event(&unbounded())?)))
+    Ok(written(&parts(
+        &read_object::<Parts>(event)?.event(&unbounded())?,
+    )))
 }
 
 /// The message that carries `events`, a JSON list of their parts, in the
@@ -261,9 +264,9 @@ pub fn message(mode: &str, events: &str) -> Result<String, Failure> {
     // An event that is there was held to a depth as it was made or read, and
     // its reader may have named a deeper one than an application's own is.
     let limits = unbounded().depth(usize::MAX);
-    let events = read::<Vec<Parts>>(events)?
+    let events = read::<Vec<Object<Parts>>>(events)?
         .into_iter()
-        .map(|parts| parts.event(&limits))
+        .map(|Object(parts)| parts.event(&limits))
         .collect::<Result<Vec<_>, _>>()?;
     let message = match (mode, events.as_slice()) {
         ("binary", [event]) => Message::binary(event)?,
@@ -370,6 +373,15 @@ mod tests {
             assert_eq!(refused(name, &value), ("request", json!({})), "{value}");
         }
         let kind = |failed: Result<String, Failure>| failed.unwrap_err().kind;
+        // The parts of an event in the order the package names them, which
+        // no host is told, and a part named twice.
+        let listed = r#"["1","/s","t",null,null,null,null,{},null]"#;
+        let twice = r#"{"id":"1","source":"/s","type":"t","id":"2"}"#;
+        for parts in [listed, twice] {
+            assert_eq!(kind(checked(parts)), "request", "{parts}");
+            let events = format!("[{parts}]");
+            assert_eq!(kind(message("batched", &events)), "request", "{parts}");
+        }
         assert_eq!(kind(received("{}", b"", "{}")), "request");
         assert_eq!(kind(received("[]", b"", "[]")), "request");
         assert_eq!(kind(received("[]", b"", r#"{"lines":1}"#)), "request");

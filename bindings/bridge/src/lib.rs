@@ -190,6 +190,8 @@ mod handed;
 pub mod locale;
 #[cfg(feature = "messageformat")]
 pub mod messageformat;
+#[cfg(any(feature = "cassette", feature = "cloudevents", feature = "egress"))]
+mod object;
 #[cfg(feature = "problem")]
 pub mod problem;
 #[cfg(feature = "redact")]

@@ -65,7 +65,8 @@ use lunarlight_http::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::failure::{Failure, at_once, read, read_object, written};
+use crate::failure::{Failure, at_once, read, written};
+use crate::object::read_object;
 use crate::redact::{Read, Rules, built};
 use crate::secret::{Secret, Written, handed, text};
 use crate::task::{Desk, Step, suspended};

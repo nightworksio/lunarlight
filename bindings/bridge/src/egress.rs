@@ -67,7 +67,8 @@ use lunarlight_socket::{Dial, Handshake};
 use serde::{Deserialize, Deserializer, de};
 use serde_json::{Value, json};
 
-use crate::failure::{Failure, read, read_object, written};
+use crate::failure::{Failure, read, written};
+use crate::object::read_object;
 use crate::secret::{Secret, Written, text};
 use crate::task::{Desk, Step, suspended};
 
