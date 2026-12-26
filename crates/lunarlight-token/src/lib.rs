@@ -132,6 +132,10 @@
 //! A header that marks an extension as critical, with `crit`, is refused, as
 //! none is understood here.
 //!
+//! Claims in which an object names a member twice, however deep, are
+//! refused: one reader keeps the first of the two and another the last, so
+//! such a token says one thing here and another to whoever reads it next.
+//!
 //! # One spelling
 //!
 //! A token has one text, and so one hash, which is what a token used once
