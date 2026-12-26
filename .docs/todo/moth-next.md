@@ -165,7 +165,7 @@ write. What is missing is refused as the application starts.
 
 ## An app in the browser
 
-- [ ] **P10.80 A built single-page app is served.** (M) Its files are handed
+- [x] **P10.80 A built single-page app is served.** (M) Its files are handed
       over as bytes. One whose name holds its content's hash is kept for a
       year, and the page is asked for again each time. Brotli and gzip are
       made beforehand and chosen by `Accept-Encoding`. A path the app does
