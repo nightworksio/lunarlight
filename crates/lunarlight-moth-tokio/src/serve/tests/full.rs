@@ -1,7 +1,5 @@
 //! A process each of whose places is taken.
 
-use std::num::NonZeroU32;
-
 use tokio::time::timeout;
 
 use super::*;
