@@ -97,10 +97,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 } else {
                     // A body that was not read stopped the request above.
                     let body = body.unwrap_or_default();
-                    match self.begin(parts, body, logger.clone(), admits).await {
-                        Ok(answer) => answer,
-                        Err(refusal) => (refusal.answer(), None),
-                    }
+                    self.begin(parts, body, logger.clone(), admits)
+                        .await
+                        .unwrap_or_else(|refusal| (refusal.answer(), None))
                 }
             };
             let said = Said {
@@ -110,11 +109,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 logger: &logger,
                 began,
             };
-            let mut response = pipeline.finish(answered, &said);
-            if let Some(crossing) = crossing {
-                crossing.carry(response.headers_mut());
-            }
-            carried.write(response.status(), response.headers_mut());
+            let response = pipeline.finish(answered, &said);
+            let response = Self::sent(response, &method, crossing, &carried);
             let ended = Ended::Answered {
                 status: response.status(),
                 route: route.as_deref(),

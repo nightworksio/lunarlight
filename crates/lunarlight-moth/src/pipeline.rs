@@ -22,6 +22,8 @@ use crate::ids::{Ids, RequestId};
 use crate::keyed::Keyed;
 use crate::log::{Level, LogField, Logger, Logs, field};
 use crate::method::method_name;
+#[cfg(feature = "compression")]
+use crate::packed::Compression;
 use crate::panics::caught_at_once;
 use crate::proxies::TrustedProxies;
 use crate::refusal::Refusal;
@@ -52,6 +54,10 @@ pub enum Stage {
     /// application, the strict ones unless either sets its own. Without
     /// it, no answer carries any, whatever a group says.
     SecurityHeaders,
+    /// An answer that gains by it and tells nothing by it is packed with
+    /// gzip for a client that takes it, as `Compression` says. Without the
+    /// crate's `compression` feature none is, whatever this stage says.
+    Compression,
 }
 
 impl Stage {
@@ -64,6 +70,7 @@ impl Stage {
             Self::Logs => "logs",
             Self::BodyLimit => "body_limit",
             Self::SecurityHeaders => "security_headers",
+            Self::Compression => "compression",
         }
     }
 }
@@ -207,6 +214,9 @@ pub(crate) struct Pipeline {
     pub(crate) proxies: Option<TrustedProxies>,
     /// The security headers of each answer, where its group has none.
     pub(crate) security: Arc<SecurityHeaders>,
+    /// Which answers are packed.
+    #[cfg(feature = "compression")]
+    pub(crate) compression: Compression,
     /// Its routes that are going, in the order they were added.
     pub(crate) going: Vec<Going>,
     /// Its routes whose requests name an `Idempotency-Key`, each by its
@@ -231,6 +241,8 @@ impl Pipeline {
             hooked: true,
             proxies: None,
             security: Arc::new(SecurityHeaders::strict()),
+            #[cfg(feature = "compression")]
+            compression: Compression::new(),
             going: Vec::new(),
             asking: Vec::new(),
             watches: Vec::new(),
@@ -296,8 +308,10 @@ impl Pipeline {
         taken::over(most, length, taken::announced(headers)).then_some(Refusal::TooLarge { most })
     }
 
-    /// The response `answered` is written as, with the request's id, its
-    /// line in the log, and no body where the request was a `HEAD`.
+    /// The response `answered` is written as, with the request's id and its
+    /// line in the log, and holding no connection where the request was a
+    /// `HEAD`. Its body is there still, as what a `HEAD` is told of the
+    /// answer of its `GET` is made of it.
     pub(crate) fn finish(&self, answered: Answered, said: &Said<'_>) -> Response {
         let (mut response, told) = self.written(answered.0);
         self.identify(response.headers_mut(), said.logger.id());
@@ -313,7 +327,6 @@ impl Pipeline {
             said.logger.write_own(level, &text, &fields);
         }
         if *said.method == Method::HEAD {
-            response.body_mut().clear();
             // A `HEAD` is answered by its `GET`, and holds no connection
             // the `GET` would have.
             held::let_go(&mut response);

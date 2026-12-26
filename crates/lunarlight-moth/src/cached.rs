@@ -17,6 +17,8 @@ use crate::feature::FeatureRefusal;
 use crate::file::asked::conditions;
 use crate::file::said;
 use crate::incoming::Incoming;
+#[cfg(feature = "compression")]
+use crate::packed::stands_for;
 use crate::refusal::Refusal;
 use crate::wiring::Wiring;
 
@@ -193,6 +195,8 @@ fn unchanged(response: &Response, tagged: bool) -> Response {
             unchanged.headers_mut().append(name, value.clone());
         }
     }
+    #[cfg(feature = "compression")]
+    stands_for(&mut unchanged, response);
     unchanged
 }
 

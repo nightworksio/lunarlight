@@ -22,6 +22,8 @@ pub use self::asked::FileAsked;
 use self::asked::Verdict;
 use crate::answer::{Answer, Answered, Response, empty};
 use crate::feature::FeatureRefusal;
+#[cfg(feature = "compression")]
+use crate::packed::stands_for_body;
 use crate::refusal::Refusal;
 
 /// A file a handler answers with: its bytes, what they are, and the name
@@ -253,6 +255,12 @@ impl Answer for File {
                 self.version(response.headers_mut(), |name| {
                     not_modified_keeps(name, self.revision.tag().is_some())
                 });
+                #[cfg(feature = "compression")]
+                stands_for_body(
+                    &mut response,
+                    self.content.len(),
+                    HeaderValue::from_str(&self.media).ok(),
+                );
                 return response.answer();
             }
             Verdict::Sent(asked) => asked,

@@ -113,6 +113,9 @@
 //!   and that answers the `Conditions` of its request with a `304` or a
 //!   `412`; and [`precondition`], which holds a change to the version it is
 //!   for.
+//! - [`Compression`]: which answers are packed with gzip, and which are left
+//!   as they are because their length would tell a secret; and [`Packed`], an
+//!   answer whose handler says it holds none, or is never to be packed.
 //! - [`Refusal`]: each way a request is answered in its handler's place,
 //!   or refused by it, its own kind with its own status, and
 //!   [`RouteError`], each way a route is not added. A feature crate's
@@ -120,8 +123,9 @@
 //!   which the pipeline answers, logs and explains as the core's.
 //! - The pipeline every request passes through, each [`Stage`] on until
 //!   the application takes it out by name: problems, request ids, logs, a
-//!   body limit and security headers, set with [`Limits`], [`RequestIds`],
-//!   a [`Log`] and [`App::security_headers`].
+//!   body limit, security headers and compression, set with [`Limits`],
+//!   [`RequestIds`], a [`Log`], [`App::security_headers`] and
+//!   [`App::compression`].
 //! - `lunarlight-http`'s `Nonce`, which a page's handler takes as an
 //!   argument to mark its own scripts with. An application that has no
 //!   source to draw it from does not start, and one whose source fails
@@ -216,6 +220,7 @@
 //! | `idempotency` | a request sent again, carried out once |
 //! | `limit` | rate limits |
 //! | `caching` | answers that are kept, and conditions |
+//! | `compression` | answers packed with gzip |
 //! | `audit` | the audit log |
 //! | `sse` | streams of events |
 //! | `socket` | sockets |
@@ -254,6 +259,10 @@
 //!   where the application or a proxy it trusts says it is served over
 //!   TLS, that it is asked for over TLS alone. A page whose handler takes
 //!   a `Nonce` writes it on its own scripts, and no cache keeps the page.
+//! - [`Stage::Compression`]: an answer that gains by it is packed with gzip
+//!   for a client whose `Accept-Encoding` takes it, but for one that may hold
+//!   a secret beside what a client sent, as [`Compression`] says. A host
+//!   whose platform packs takes the stage out, with [`Runs::packs`].
 //!
 //! # A panic
 //!
@@ -565,6 +574,8 @@ mod limit;
 mod log;
 mod method;
 mod nonce;
+#[cfg(feature = "compression")]
+mod packed;
 mod panics;
 mod param;
 mod peer;
@@ -638,6 +649,8 @@ pub use log::{
 pub use lunarlight_doctor as doctor;
 pub use method::method_name;
 pub use nonce::NonceUndrawn;
+#[cfg(feature = "compression")]
+pub use packed::{Compression, Packed};
 pub use panics::{Panicked, note_panics};
 pub use param::{Param, Parameter};
 pub use peer::Peer;

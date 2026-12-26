@@ -3,12 +3,17 @@
 
 use std::sync::Arc;
 
+use http::Method;
 use http::request::Parts;
 use lunarlight_http::{Listening, SecurityHeaders};
 
 use super::App;
+use crate::answer::Response;
 use crate::carried::Carried;
+use crate::cors::Crossing;
 use crate::held::Hold;
+#[cfg(feature = "compression")]
+use crate::packed::Compression;
 use crate::pipeline::Stage;
 use crate::proxies::TrustedProxies;
 
@@ -84,12 +89,49 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         self
     }
 
+    /// The application, packing the answers `compression` says, in place of
+    /// those of at least 1024 bytes it packs otherwise.
+    ///
+    /// It packs none on a host whose platform does so itself, nor once it is
+    /// [`App::without`] [`Stage::Compression`].
+    #[cfg(feature = "compression")]
+    #[must_use]
+    pub fn compression(mut self, compression: Compression) -> Self {
+        self.pipeline.compression = compression;
+        self
+    }
+
+    /// `response`, to a request of `method`, as it is sent: with what its
+    /// CORS says of it by `crossing`, what `carried` holds, packed where it is
+    /// to be, and with no body where the request was a `HEAD`.
+    pub(super) fn sent(
+        mut response: Response,
+        method: &Method,
+        crossing: Option<Crossing>,
+        carried: &Carried,
+    ) -> Response {
+        if let Some(crossing) = crossing {
+            crossing.carry(response.headers_mut());
+        }
+        carried.write(response.status(), response.headers_mut());
+        #[cfg(feature = "compression")]
+        carried.pack(&mut response);
+        if *method == Method::HEAD {
+            response.body_mut().clear();
+        }
+        response
+    }
+
     /// The slot of what the answer to the request of `parts` carries, put
     /// beside it for whatever it passes to add to, once the client the
     /// trusted proxies name is beside it.
     pub(super) fn carrying(&self, parts: &mut Parts) -> Carried {
         let proxies = self.pipeline.proxies.as_ref();
         let carried = self.carried(proxies.and_then(|proxies| proxies.settle(parts)));
+        #[cfg(feature = "compression")]
+        if self.is_on(Stage::Compression) {
+            carried.asked(&parts.headers, self.pipeline.compression);
+        }
         parts.extensions.insert(carried.clone());
         carried
     }

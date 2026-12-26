@@ -23,6 +23,8 @@ use crate::feature::FeatureRefusal;
 use crate::handler::Answering;
 use crate::incoming::Incoming;
 use crate::keyed::Keyed;
+#[cfg(feature = "compression")]
+use crate::packed::left_plain;
 use crate::refusal::{Refusal, whole_seconds};
 use crate::wiring::Wiring;
 
@@ -123,6 +125,10 @@ impl<K: Kv + Send, C: Clock + Send, R: Random + Send> Repeating for Once<K, C, R
 /// told otherwise. Left out are its cookies, any header marked sensitive,
 /// and what says of the connection. Security headers, limits and a request's
 /// id are each answer's own.
+///
+/// What is kept is the plain answer, whether or not the first was packed for
+/// its client, and one given again is never packed: what its handler said of
+/// the secrets it holds is not kept beside it.
 ///
 /// An answer that is not to be given twice is not kept, and whoever asks
 /// again learns that the work was done: one longer than the [`Once`] keeps,
@@ -450,6 +456,8 @@ fn read(bytes: &[u8]) -> Option<Response> {
     let mut lines = head.split(|byte| *byte == b'\n');
     let status = StatusCode::from_bytes(lines.next()?).ok()?;
     let mut response = Response::new(body.get(2..)?.to_vec());
+    #[cfg(feature = "compression")]
+    left_plain(&mut response);
     *response.status_mut() = status;
     for line in lines {
         let colon = line.iter().position(|byte| *byte == b':')?;

@@ -19,7 +19,11 @@ use lunarlight_http::quota::{self, Policy, Standing};
 use lunarlight_http::{CacheControl, Nonce, Retirement, SecurityHeaders};
 use lunarlight_rand::Random;
 
+#[cfg(feature = "compression")]
+use crate::answer::Response;
 use crate::nonce::{self, NonceUndrawn};
+#[cfg(feature = "compression")]
+use crate::packed::{Asked, Compression};
 use crate::refusal::Refusal;
 
 /// The fields by which a cache of a server's own is told to keep an answer
@@ -55,6 +59,10 @@ struct Held {
     nonce: Option<Nonce>,
     /// Whether an admission found who sent the request.
     admitted: bool,
+    /// What of the request decides whether its answer is packed, and how it
+    /// is: none where no request is at hand, or the application packs none.
+    #[cfg(feature = "compression")]
+    asked: Option<(Asked, Compression)>,
     /// That the route is going, as the innermost group that says so has it.
     retirement: Option<Arc<Retirement>>,
     /// What each limit that counted the request allows.
@@ -82,6 +90,8 @@ impl Carried {
                 security,
                 nonce: None,
                 admitted: false,
+                #[cfg(feature = "compression")]
+                asked: None,
                 retirement: None,
                 #[cfg(feature = "limit")]
                 policies: Vec::new(),
@@ -114,6 +124,25 @@ impl Carried {
     /// is theirs alone unless its handler says otherwise.
     pub(crate) fn admitted(&self) {
         self.held().admitted = true;
+    }
+
+    /// Keeps what `request` says of how its answer may be packed, and that it
+    /// is as `compression` says.
+    #[cfg(feature = "compression")]
+    pub(crate) fn asked(&self, request: &HeaderMap, compression: Compression) {
+        self.held().asked = Some((Asked::of(request), compression));
+    }
+
+    /// Packs `response` where it is to be, once its headers are written: one
+    /// to a request an admission let in is an answer to someone known.
+    #[cfg(feature = "compression")]
+    pub(crate) fn pack(&self, response: &mut Response) {
+        let mut held = self.held();
+        let admitted = held.admitted;
+        if let Some((asked, compression)) = &mut held.asked {
+            asked.known |= admitted;
+            compression.pack(response, asked);
+        }
     }
 
     /// Says in the answer that its route is going, as `retirement` says, in

@@ -674,3 +674,24 @@ fn it_shows_what_it_lets_past_alone() {
     let group = format!("{group:?}");
     assert!(group.contains(&format!("idempotent: {shown}")), "{group}");
 }
+
+#[cfg(feature = "compression")]
+#[test]
+fn what_is_kept_is_the_plain_answer_and_one_given_again_is_never_packed() {
+    let bench = Bench::default();
+    let app = bench.app(bench.idempotent(), |_| {
+        crate::Packed::holding_no_secret("paid ".repeat(300))
+    });
+    let packing = || {
+        let mut request = payment();
+        let takes = HeaderValue::from_static("gzip");
+        request.headers_mut().insert("accept-encoding", takes);
+        request
+    };
+    let first = answered(&app, packing());
+    assert_eq!(first.headers()["content-encoding"], "gzip");
+    let again = answered(&app, packing());
+    assert_eq!(bench.times(), 1);
+    assert!(!again.headers().contains_key("content-encoding"));
+    assert_eq!(again.body(), "paid ".repeat(300).as_bytes());
+}

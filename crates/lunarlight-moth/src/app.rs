@@ -214,6 +214,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         async move {
             self.wired(&runs)?;
             self.run_by(&runs)?;
+            if runs.is_packing() {
+                self.pipeline.take_out(Stage::Compression);
+            }
             start::run(steps).await?;
             Ok(self)
         }
@@ -930,12 +933,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                     logger: &logger,
                     began,
                 };
-                let mut response = pipeline.finish(answered, &said);
-                if let Some(crossing) = crossing {
-                    crossing.carry(response.headers_mut());
-                }
-                carried.write(response.status(), response.headers_mut());
-                return Err(response);
+                let response = pipeline.finish(answered, &said);
+                return Err(Self::sent(response, &method, crossing, &carried));
             }
             let mut headers = http::HeaderMap::new();
             pipeline.identify(&mut headers, id.as_ref());
@@ -968,14 +967,11 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             logger: &self.pipeline.logger(id, None),
             began: None,
         };
-        let mut response = self.pipeline.finish(refusal.answer(), &said);
-        if let Some(crossing) = self.guards.crossing(request) {
-            crossing.carry(response.headers_mut());
-        }
+        let response = self.pipeline.finish(refusal.answer(), &said);
         let own = || self.carried(None);
         let carried = Carried::of(request).cloned().unwrap_or_else(own);
-        carried.write(response.status(), response.headers_mut());
-        response
+        let crossing = self.guards.crossing(request);
+        Self::sent(response, &request.method, crossing, &carried)
     }
 }
 

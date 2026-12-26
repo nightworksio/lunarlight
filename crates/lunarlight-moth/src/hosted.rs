@@ -86,6 +86,7 @@ pub trait Feature: Send + Sync + 'static {
 #[must_use]
 pub struct Runs {
     everything: bool,
+    packs: bool,
     kinds: Vec<TypeId>,
 }
 
@@ -102,6 +103,7 @@ impl Runs {
     pub const fn nothing() -> Self {
         Self {
             everything: false,
+            packs: false,
             kinds: Vec::new(),
         }
     }
@@ -113,6 +115,7 @@ impl Runs {
     pub const fn everything() -> Self {
         Self {
             everything: true,
+            packs: false,
             kinds: Vec::new(),
         }
     }
@@ -132,6 +135,20 @@ impl Runs {
     pub fn afterwards(mut self) -> Self {
         self.kinds.push(TypeId::of::<Afterwards>());
         self
+    }
+
+    /// The same, on a platform that packs an answer on its way to the
+    /// client itself, by the client's `Accept-Encoding`, so that the
+    /// application packs none: its
+    /// [`Stage::Compression`](crate::Stage::Compression) is out.
+    pub const fn packs(mut self) -> Self {
+        self.packs = true;
+        self
+    }
+
+    /// Whether its platform packs the answers.
+    pub(crate) const fn is_packing(&self) -> bool {
+        self.packs
     }
 
     /// The same, running the part `F` of the application.

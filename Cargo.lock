@@ -2950,6 +2950,7 @@ dependencies = [
  "lunarlight-crypto-rustcrypto",
  "lunarlight-doctor",
  "lunarlight-encoding",
+ "lunarlight-gzip",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-port",

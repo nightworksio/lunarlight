@@ -1,13 +1,15 @@
-use http::HeaderName;
 use http::header::{ALLOW, WWW_AUTHENTICATE};
+use http::{HeaderName, Request};
 
 use lunarlight_testkit::FakeClock;
 use lunarlight_trace::Value;
 
 use super::*;
+use crate::App;
 use crate::answer::Answer;
 use crate::log::{Line, kept};
 use crate::taken::tests::announcing;
+use crate::testing::answered;
 
 /// What `pipeline` answers `answer` to a `method` of `/notes/{id}` with the
 /// id `id`.
@@ -36,6 +38,7 @@ fn each_stage_is_named_in_snake_case() {
         Stage::Logs,
         Stage::BodyLimit,
         Stage::SecurityHeaders,
+        Stage::Compression,
     ]
     .into_iter()
     .map(Stage::name)
@@ -47,7 +50,8 @@ fn each_stage_is_named_in_snake_case() {
             "request_ids",
             "logs",
             "body_limit",
-            "security_headers"
+            "security_headers",
+            "compression"
         ]
     );
 }
@@ -317,12 +321,13 @@ fn with_logs_out_nothing_is_written() {
 
 #[test]
 fn the_answer_to_a_head_has_no_body() {
-    let pipeline = Pipeline::new();
-    let response = finished(&pipeline, "made", &Method::HEAD, None);
-    assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(response.body(), b"");
-    let refused = finished(&pipeline, Refusal::NotFound, &Method::HEAD, None);
-    assert_eq!(refused.body(), b"");
+    let app = App::new(()).get("/", || async { "made" }).unwrap();
+    for (path, status) in [("/", StatusCode::OK), ("/nowhere", StatusCode::NOT_FOUND)] {
+        let request = Request::head(path).body(Vec::new()).unwrap();
+        let response = answered(&app, request);
+        assert_eq!(response.status(), status);
+        assert_eq!(response.body(), b"", "{path}");
+    }
 }
 
 #[test]
@@ -386,7 +391,6 @@ fn a_refusal_the_application_writes_is_sent_as_written_and_logged_as_refused() {
     );
     let head = finished(&pipeline, refusal(), &Method::HEAD, None);
     assert_eq!(head.status(), StatusCode::IM_A_TEAPOT);
-    assert_eq!(head.body(), b"");
     let unwritten = finished(&pipeline, Refusal::Text, &Method::PUT, None);
     assert_eq!(unwritten.body(), document::blank(&Refusal::Text).as_bytes());
 }

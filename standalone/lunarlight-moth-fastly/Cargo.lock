@@ -661,6 +661,10 @@ name = "lunarlight-glob"
 version = "0.0.0"
 
 [[package]]
+name = "lunarlight-gzip"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-http"
 version = "0.0.0"
 dependencies = [
@@ -725,6 +729,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-doctor",
  "lunarlight-encoding",
+ "lunarlight-gzip",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-port",

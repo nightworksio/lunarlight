@@ -10,7 +10,7 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-default = ["audit", "caching", "health", "idempotency", "limit", "problem", "schedule", "socket", "sse", "webhook"]
+default = ["audit", "caching", "compression", "health", "idempotency", "limit", "problem", "schedule", "socket", "sse", "webhook"]
 # An audit log: who did what to what, and when, each entry kept once in
 # `lunarlight-store`'s key-value store every instance shares, at the
 # instant the host's clock reads. On by default, as every part of an
@@ -21,6 +21,11 @@ audit = ["dep:lunarlight-store"]
 # On by default, as every part of an application is; an application that
 # keeps nothing leaves out the digest a tag is made with.
 caching = ["dep:lunarlight-crypto"]
+# Answers packed with gzip for a client that takes it, but for one that may
+# hold a secret beside what the client sent. On by default, as every part of
+# an application is; an application behind a proxy that packs leaves out the
+# writer of gzip.
+compression = ["dep:lunarlight-gzip"]
 # Liveness, readiness and doctor's report: routes an application mounts,
 # whose checks are `lunarlight-doctor`'s. On by default, as every part of
 # an application is; an application that mounts none leaves out the
@@ -81,6 +86,8 @@ lunarlight-doctor = { workspace = true, optional = true, default-features = fals
 # The hexadecimal a drawn id is written in, and the suffix an audit
 # entry's key ends in.
 lunarlight-encoding.workspace = true
+# What an answer is packed with on its way out.
+lunarlight-gzip = { workspace = true, optional = true }
 # The path templates routes are written as, the strict decoder of a path's
 # values and a query's, and the headers received a verifier reads.
 lunarlight-http = { workspace = true, features = ["http"] }
