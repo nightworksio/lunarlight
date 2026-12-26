@@ -210,6 +210,8 @@ mod ip;
 mod json;
 #[cfg(feature = "jsonld")]
 mod jsonld;
+#[cfg(feature = "redact")]
+mod keys;
 #[cfg(feature = "locale")]
 mod locale;
 #[cfg(feature = "messageformat")]
