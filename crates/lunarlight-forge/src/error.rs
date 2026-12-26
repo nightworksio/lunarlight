@@ -193,8 +193,9 @@ impl fmt::Display for Kind {
 pub struct Error {
     kind: Kind,
     status: Option<u16>,
-    origin: Option<String>,
-    path: Option<String>,
+    origin: Option<Box<str>>,
+    path: Option<Box<str>>,
+    detail: Option<&'static str>,
     wait: Option<Duration>,
     said: Option<Box<Quoted>>,
     long: Option<TooLong>,
@@ -210,6 +211,7 @@ impl Error {
             status: None,
             origin: None,
             path: None,
+            detail: None,
             wait: None,
             said: None,
             long: None,
@@ -237,15 +239,23 @@ impl Error {
     /// than it expected.
     pub(crate) fn of_file(self, path: &str) -> Self {
         Self {
-            path: Some(path.to_owned()),
+            path: Some(path.into()),
             ..self
         }
+    }
+
+    /// An answer that is not the JSON it should be: [`Kind::Malformed`], of
+    /// the member `detail` where it is known.
+    pub(crate) const fn malformed(detail: Option<&'static str>) -> Self {
+        let mut error = Self::new(Kind::Malformed);
+        error.detail = detail;
+        error
     }
 
     /// An error of `kind`, at `origin`: a scheme, a host and any port.
     pub(crate) fn at(kind: Kind, origin: Option<String>) -> Self {
         Self {
-            origin,
+            origin: origin.map(String::into_boxed_str),
             ..Self::new(kind)
         }
     }
@@ -300,6 +310,19 @@ impl Error {
     #[must_use]
     pub fn path(&self) -> Option<&str> {
         self.path.as_deref()
+    }
+
+    /// Which part of an answer, or of a delivery's body, is not the JSON it
+    /// should be: the innermost member that is missing, written twice or not
+    /// what it is read as, by the name this crate reads it by, `published_at`
+    /// or `full_name`. Where several are, it is one of them. It is a name of
+    /// this crate's own and never a part of what was answered, which may hold
+    /// a secret, so it may be logged. None where the answer is no JSON at all,
+    /// where no one member is at fault, and where what one says, such as a
+    /// time, is read only after it was.
+    #[must_use]
+    pub const fn detail(&self) -> Option<&'static str> {
+        self.detail
     }
 
     /// Whether asking again later may be answered otherwise: where nothing
@@ -373,7 +396,8 @@ impl From<HttpError> for Error {
     }
 }
 
-/// The reason, then the most bytes that were read, the status, the origin,
+/// The reason, then the most bytes that were read, the member that did not
+/// read, the status, the origin,
 /// the wait and what the forge said, where there are any. A file's path is
 /// not shown: it may hold anything its writer put there.
 impl fmt::Display for Error {
@@ -387,6 +411,9 @@ impl fmt::Display for Error {
         fmt::Display::fmt(&self.kind, f)?;
         if let Some(long) = self.long {
             write!(f, "{}", long.clause())?;
+        }
+        if let Some(detail) = self.detail {
+            write!(f, ": `{detail}` did not read")?;
         }
         if let Some(status) = self.status {
             write!(f, " ({status})")?;
@@ -457,6 +484,21 @@ mod tests {
         assert_eq!(error.path(), Some("notes/a.txt"));
         assert_eq!(error.to_string(), Error::new(Kind::Conflict).to_string());
         assert_eq!(Error::new(Kind::Conflict).path(), None);
+    }
+
+    #[test]
+    fn an_answer_not_as_it_should_be_says_where() {
+        let error = Error::malformed(Some("full_name"));
+        assert_eq!(
+            (error.reason(), error.detail()),
+            (Kind::Malformed, Some("full_name"))
+        );
+        assert_eq!(
+            error.to_string(),
+            "the forge's answer is not the JSON it should be: `full_name` did not read"
+        );
+        assert_eq!(Error::malformed(None), Error::new(Kind::Malformed));
+        assert_eq!(Error::new(Kind::Malformed).detail(), None);
     }
 
     #[test]
