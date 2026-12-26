@@ -6,7 +6,9 @@
 // trigger, which ticks each second. The application answers a request as Moth
 // does, refuses a body past its limit, consumes from its queue at a tick what a
 // request sent to it, and runs its job of each minute once a minute, however many
-// instances tick. It answers its liveness and its readiness as health checks, and
+// instances tick. Its webhooks are sent by a job of each minute as well: one leaves
+// for the internet, and one addressed inside the network is never asked of Spin,
+// though the manifest lets the component reach it. It answers its liveness and its readiness as health checks, and
 // doctor's report to a bearer token of the operator's alone, whose key it never
 // prints. It shows its host by its configuration, and nothing of the database's
 // address. With `postgres` after the directory, the database is the Postgres
@@ -37,16 +39,21 @@ const minted = ({ key = tokenKey, purpose = "operator", ago = 0 } = {}) => {
   return `${header}.${claims}.${signature}`;
 };
 
+// Where the manifest lets the component send its webhooks: a name that nobody has,
+// and an address inside, so that it is the application that keeps from it.
+const hooked = ["https://hooked.out-there", "https://10.0.0.5"];
+
 // What the manifest gives the component of its database: the address, and for the
 // Postgres server leave to reach it at its host and port, 5432 unless the address
 // says another.
-let server = `environment = { DATABASE_URL = "sqlite:default" }
+let server = `allowed_outbound_hosts = ${JSON.stringify(hooked)}
+environment = { DATABASE_URL = "sqlite:default" }
 `;
 if (MODE === "postgres") {
   const address = process.env.LUNARLIGHT_TEST_POSTGRES;
   if (!address) throw new Error("LUNARLIGHT_TEST_POSTGRES is not set");
   const { hostname, port } = new URL(address);
-  server = `allowed_outbound_hosts = [${JSON.stringify(`postgres://${hostname}:${port || 5432}`)}]
+  server = `allowed_outbound_hosts = ${JSON.stringify([...hooked, `postgres://${hostname}:${port || 5432}`])}
 environment = { DATABASE_URL = ${JSON.stringify(address)} }
 `;
 }
@@ -199,6 +206,10 @@ try {
   }
   checkEqual("the mark of the message, after it was consumed", consumed, "1");
 
+  // A webhook is written for two subscribers of this run's own, and waits for its
+  // job, which fires while the marks of the job below are waited for.
+  checkEqual("the status of a webhook written", (await ask(`/hooks/${name}`, { method: "POST" })).status, 202);
+
   // The job of each minute adds one to its mark once each minute, however many
   // instances tick: the mark rises one at a time, a minute apart.
   const first = Number(await mark("job"));
@@ -211,6 +222,20 @@ try {
   }
   const rose = seen.map((count) => count - first);
   if (rose.join() !== "0,1,2") failures.push(`the job's mark rose ${rose.join(", ")}, and not one a minute`);
+
+  // The one that leads inside is given up on unsent. The other is tried, finds no
+  // host of its name, and is to be tried again.
+  const told = async () => (await ask(`/hooks/${name}`)).text();
+  let hooks = await told();
+  for (let tried = 0; tried < 120 && hooks.split("\n").length < 2; tried++) {
+    await race(waited(500));
+    hooks = await told();
+  }
+  checkEqual(
+    "what came of each webhook",
+    hooks,
+    `in-${name} given_up: it was not answered: refused\nout-${name} again: it was not answered: unconnected`,
+  );
 
   console.log(failures.length === 0 ? "it conforms" : failures.join("\n"));
 } finally {

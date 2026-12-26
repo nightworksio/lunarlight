@@ -75,6 +75,9 @@ lunarlight-token.workspace = true
 lunarlight-port.workspace = true
 # The message the tests and the component of the test send.
 lunarlight-json.workspace = true
+# The component's webhooks, and who is sent them.
+lunarlight-moth-webhook.workspace = true
+lunarlight-webhook-sender.workspace = true
 # The consumer of the tests' queue, which draws nothing.
 lunarlight-rand.workspace = true
 # The schedules of the tests' jobs.

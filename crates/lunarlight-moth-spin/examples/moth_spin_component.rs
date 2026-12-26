@@ -2,7 +2,8 @@
 //! in Spin over its SQLite or over a Postgres server: a greeting, an echo
 //! held to a body limit, a queue a request sends to and a tick consumes,
 //! and a job each tick runs once a minute. Each of the last two adds to a
-//! mark in a table, which a request reads back. Its health: liveness,
+//! mark in a table, which a request reads back. Webhooks a request writes
+//! and a job sends, whose records a request reads. Its health: liveness,
 //! readiness over its database, and doctor's report to a bearer token of
 //! an operator's alone. And how its host shows itself, which is nothing
 //! of a secret.
@@ -17,12 +18,15 @@ mod component {
     use lunarlight_clock::SystemClock;
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_egress::{NoResolver, Outward, Policy};
+    use lunarlight_egress_spin::SpinHttp;
     use lunarlight_json::{New, Node};
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{App, Body, Fired, Health, Limits, Param, Parameter};
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_queue::AppQueues;
     use lunarlight_moth_spin::{Config, ConfigError, Host, HostQueue, HostSql};
+    use lunarlight_moth_webhook::{AppWebhooks, Sending};
     use lunarlight_queue::{
         Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Received, Unfit,
     };
@@ -32,6 +36,7 @@ mod component {
     use lunarlight_signin::Bearers;
     use lunarlight_store::{Answer, Migration, Sql, Statement, StoreError, Value, migrate};
     use lunarlight_token::Keys;
+    use lunarlight_webhook_sender::{Notice, Subscriber, SubscriberId, Subscribers, Webhooks};
 
     /// The table of the marks, by name.
     const MARKS: &str =
@@ -170,6 +175,82 @@ mod component {
         add(&context.sql, "job").await
     }
 
+    /// Who is sent the component's webhooks: one whose address leads inside,
+    /// for each id that begins with `in-`, and one out on the internet, at a
+    /// name nobody has, for each other.
+    struct Subscribed;
+
+    impl Subscribers for Subscribed {
+        fn find(
+            &self,
+            id: &SubscriberId,
+        ) -> impl Future<Output = Result<Option<Subscriber>, Failure>> + Send {
+            let address = if id.as_str().starts_with("in-") {
+                "https://10.0.0.5/marks"
+            } else {
+                "https://hooked.out-there/marks"
+            };
+            let key = Secret::new("whsec_QUFBQUFBQUE=");
+            std::future::ready(Ok(Some(Subscriber::new(address, key))))
+        }
+
+        fn told(&self, _: &Notice) -> impl Future<Output = Result<(), Failure>> + Send {
+            std::future::ready(Ok(()))
+        }
+    }
+
+    /// The component's webhooks, kept in its database and sent through Spin.
+    type Hooks = Webhooks<Subscribed, SpinHttp, NoResolver, HostSql, SystemClock, SystemRandom>;
+
+    fn hooks(host: &Host) -> Result<Arc<Hooks>, Unbuilt> {
+        let policy = Policy::STANDARD.outward(Outward::NamesUnchecked);
+        let client = host.egress(policy).map_err(|_| Unbuilt("the client"))?;
+        let hooks = Webhooks::new(Subscribed, client, host.sql(), SystemClock, SystemRandom);
+        Ok(Arc::new(hooks.map_err(|_| Unbuilt("the webhooks"))?))
+    }
+
+    /// The two subscribers told of the mark `name`.
+    fn subscribers(name: &str) -> Result<[SubscriberId; 2], StatusCode> {
+        let of = |side: &str| SubscriberId::new(&format!("{side}-{name}"));
+        match (of("in"), of("out")) {
+            (Ok(inside), Ok(outside)) => Ok([inside, outside]),
+            _ => Err(StatusCode::BAD_REQUEST),
+        }
+    }
+
+    /// Writes a webhook that tells two subscribers of a mark.
+    async fn tell(
+        Sending(hooks): Sending<Hooks>,
+        context: Arc<Context>,
+        Param(name): Param<MarkName>,
+    ) -> Result<StatusCode, StatusCode> {
+        let failed = StatusCode::INTERNAL_SERVER_ERROR;
+        let to = subscribers(&name)?;
+        let id = MessageId::new(&name).map_err(|_| StatusCode::BAD_REQUEST)?;
+        let event = marks().map_err(|_| failed)?.outgoing(id, &Mark(name));
+        let written = hooks.statements(&to, &event.map_err(|_| failed)?);
+        let written = context.sql.transaction(written.map_err(|_| failed)?);
+        written.await.map_err(|_| failed)?;
+        Ok(StatusCode::ACCEPTED)
+    }
+
+    /// What came of the webhook that told each of the two of a mark, a line
+    /// for each, and none before it was tried.
+    async fn told(
+        Sending(hooks): Sending<Hooks>,
+        Param(name): Param<MarkName>,
+    ) -> Result<String, StatusCode> {
+        let mut lines = Vec::new();
+        for to in subscribers(&name)? {
+            let records = hooks.records(&to, 1).await;
+            for record in records.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)? {
+                let said = record.said().unwrap_or("taken");
+                lines.push(format!("{to} {}: {said}", record.state().name()));
+            }
+        }
+        Ok(lines.join("\n"))
+    }
+
     /// Why the application could not be built: which part.
     #[derive(Debug)]
     struct Unbuilt(&'static str);
@@ -205,6 +286,7 @@ mod component {
             let (sql, name) = (marking.clone(), received.message().0.clone());
             async move { add(&sql, &name).await.map_err(Failure::again) }
         };
+        let hooks = hooks(host)?;
         let every = Cron::parse("* * * * *").map_err(|_| Unbuilt("the job's schedule"))?;
         let every = Schedule::new(every, jiff::tz::TimeZone::UTC);
         let laid = sql.clone();
@@ -234,13 +316,16 @@ mod component {
             })
             .queue(Consumer::new(marks()?, consumer, SystemRandom))
             .map_err(|_| Unbuilt("the queue's consumer"))?
-            .schedule("minutely", every, minutely)
-            .map_err(|_| Unbuilt("the job"))?
+            .schedule("minutely", every.clone(), minutely)
+            .and_then(|app| app.run_webhooks(hooks, every))
+            .map_err(|_| Unbuilt("a job"))?
             .get("/hello", hello)
             .and_then(|app| app.post("/echo", echo))
             .and_then(|app| app.get("/shown", shown))
             .and_then(|app| app.post("/queue/{name}", send))
             .and_then(|app| app.get("/marks/{name}", read))
+            .and_then(|app| app.post("/hooks/{name}", tell))
+            .and_then(|app| app.get("/hooks/{name}", told))
             .and_then(|app| app.liveness("/livez"))
             .and_then(|app| app.readiness("/readyz", &health))
             .and_then(|app| app.doctor::<Bearer>("/doctor", &health))
