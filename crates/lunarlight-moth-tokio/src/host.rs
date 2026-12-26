@@ -252,8 +252,9 @@ impl Host {
     /// Once `stop` is done, no connection is accepted, no job or poll
     /// begins, and the requests, the jobs and the poll under way are given
     /// the configuration's grace to finish before they are cut. What the
-    /// application keeps to do once it has answered is done after, for at
-    /// most five seconds more. It answers once that is done or cut.
+    /// application keeps to do once it has answered is done after, for what
+    /// is left of the grace and five seconds more. It answers once that is
+    /// done or cut.
     ///
     /// # Errors
     ///
@@ -282,7 +283,7 @@ impl Host {
             let table = Arc::clone(&queue);
             app = app.starting("the queues' table", async move { table.lay_out().await });
         }
-        let runs = Runs::nothing().jobs().feature::<Consumers>();
+        let runs = Runs::nothing().jobs().afterwards().feature::<Consumers>();
         let mut app = app.start(runs).await.map_err(HostError::Start)?;
         notes.panics(&app);
         // The consumers are read once, as the host sets up: the

@@ -42,10 +42,10 @@ pub struct Config {
     /// How long the requests in flight, a scheduled job that is running and
     /// a poll of the queues are given to finish once the process is told to
     /// stop, before they are cut: twenty seconds unless it is set. What the
-    /// application keeps to do once it has answered is done after, for at
-    /// most five seconds more, so the twenty and the five are inside the
-    /// thirty a container's orchestrator usually waits before it kills the
-    /// process.
+    /// application keeps to do once it has answered is done after, for what
+    /// is left of this and five seconds more, so the twenty and the five are
+    /// inside the thirty a container's orchestrator usually waits before it
+    /// kills the process.
     pub grace: Duration,
     /// How the queues kept in the database are polled.
     pub polling: Polling,

@@ -15,6 +15,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 use tokio::task::JoinSet;
+use tokio::time::Instant;
 
 use crate::connection::Serving;
 use crate::connections::Terms;
@@ -28,9 +29,15 @@ use crate::task::{isolated, stopped};
 /// has waited its most, waits no longer than this past it.
 const AFTERWARDS: Duration = Duration::from_secs(1);
 
+/// How many times an application's work once it has answered may be under way
+/// at once: a round that waits, as for a mail server that does not answer,
+/// holds the next one up no longer than this many.
+const ROUNDS: usize = 8;
+
 /// How long the work an application does once it has answered is given as
-/// the process stops, after the work under way is done or cut: what is held
-/// is sent then, however the grace was spent.
+/// the process stops, beside what is left of its grace, after the work under
+/// way is done or cut: what is held is sent then, however the grace was
+/// spent.
 const LAST: Duration = Duration::from_secs(5);
 
 /// What hands over the connections a process accepts.
@@ -111,8 +118,8 @@ pub(crate) async fn listening<C: Send + Sync + 'static, K: Hold>(
 ///
 /// The work `app` does once it has answered is done each second, beside
 /// the connections, and once more as the process stops, for all that is
-/// held: after the work under way is done or its grace is spent, for at
-/// most [`LAST`].
+/// held: after the work under way is done or its grace is spent, for what is
+/// left of the grace and [`LAST`].
 pub(crate) async fn serve<C, K, L>(
     app: Arc<App<C, K>>,
     mut listener: L,
@@ -180,6 +187,7 @@ pub(crate) async fn serve<C, K, L>(
     }
     drop(listener);
     background.stopping.send_replace(true);
+    let stopping = Instant::now();
     let tasks = &mut background.tasks;
     let drained = async {
         while connections.join_next().await.is_some() {}
@@ -204,13 +212,16 @@ pub(crate) async fn serve<C, K, L>(
     after.abort_all();
     // The process ends once this is done, so what is held is done now,
     // whether the work under way was done or cut.
-    let last = first(answered(&app, Then::Stops, notes), tokio::time::sleep(LAST)).await;
+    let left = grace
+        .saturating_sub(stopping.elapsed())
+        .saturating_add(LAST);
+    let last = first(answered(&app, Then::Stops, notes), tokio::time::sleep(left)).await;
     if let Raced::Other(()) = last {
         notes.write(
             Level::Warning,
             &format!(
                 "the work after the answers was cut after {} ms",
-                LAST.as_millis()
+                left.as_millis()
             ),
         );
     }
@@ -235,18 +246,29 @@ fn given_up(error: &io::Error) -> bool {
 /// The work is asked for on a timer, not after each answer, so a process
 /// that answers many requests at once sends what they kept together; and
 /// once more as the process stops, by [`serve`], for all that is held.
+///
+/// A round is not waited for by the next, up to [`ROUNDS`] of them: a mail
+/// server that hangs keeps neither the next mail nor a span waiting. Those
+/// under way as the process stops are finished within its grace, and cut
+/// with this.
 async fn afterwards<C: Send + Sync + 'static, K: Hold>(
     app: Arc<App<C, K>>,
     told: watch::Receiver<bool>,
     notes: Notes,
 ) {
     let mut stop = pin!(stopped(told));
+    let mut rounds = JoinSet::new();
     loop {
         if let Raced::One(()) = first(stop.as_mut(), tokio::time::sleep(AFTERWARDS)).await {
-            return;
+            break;
         }
-        answered(&app, Then::Runs, &notes).await;
+        while rounds.try_join_next().is_some() {}
+        if rounds.len() < ROUNDS {
+            let (app, notes) = (Arc::clone(&app), notes.clone());
+            rounds.spawn(async move { answered(&app, Then::Runs, &notes).await });
+        }
     }
+    while rounds.join_next().await.is_some() {}
 }
 
 /// Does the work `app` does once it has answered, `then` saying whether the

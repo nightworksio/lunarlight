@@ -84,7 +84,7 @@ impl Server {
     /// The same, giving the requests in flight and a scheduled job that is
     /// running `grace` to finish once it is told to stop, before they are
     /// cut. What the application keeps to do once it has answered is done
-    /// after, for at most five seconds more.
+    /// after, for what is left of `grace` and five seconds more.
     #[must_use]
     pub fn grace(mut self, grace: Duration) -> Self {
         self.terms.grace = grace;
@@ -154,7 +154,8 @@ impl Server {
     ) -> Result<(), HostError> {
         let Self { terms, notes } = self;
         let app = app.random(SystemRandom).clock(SystemClock);
-        let app = app.start(Runs::nothing().jobs()).await;
+        let runs = Runs::nothing().jobs().afterwards();
+        let app = app.start(runs).await;
         let app = Arc::new(app.map_err(HostError::Start)?);
         notes.panics(&app);
         let (stopping, told) = watch::channel(false);

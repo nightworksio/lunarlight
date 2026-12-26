@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 use std::num::NonZeroU32;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lunarlight_moth::{After, App, Held, Upgrade};
 use lunarlight_port::Boxed;
@@ -414,6 +415,79 @@ async fn work_after_the_answers_that_panics_is_noted_and_the_process_goes_on() {
     assert!(lines.contains(&"info stopped".to_owned()));
 }
 
+/// Work after the answers that is never done, and counts how often it was
+/// asked for while the process went on.
+struct Hanging(Arc<AtomicUsize>);
+
+impl After for Hanging {
+    fn after(&self, then: Then) -> Option<Boxed<'static, ()>> {
+        if then == Then::Runs {
+            self.0.fetch_add(1, Ordering::Relaxed);
+        }
+        Some(Box::pin(std::future::pending()))
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn work_after_the_answers_that_hangs_holds_the_next_up_only_past_a_bound() {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let app = hello().after(Hanging(Arc::clone(&asked)));
+    let (notes, mut said) = sent();
+    let began = tokio::time::Instant::now();
+    serve(
+        Arc::new(app),
+        Given(VecDeque::new()),
+        tokio::time::sleep(Duration::from_millis(20_500)),
+        idle(),
+        within(SECOND),
+        &notes,
+    )
+    .await;
+    assert_eq!(asked.load(Ordering::Relaxed), 8);
+    // The rounds under way have the grace, and the last what follows it.
+    let whole = Duration::from_millis(20_500) + SECOND + LAST;
+    assert_eq!(began.elapsed(), whole);
+    let lines = lines(&mut said);
+    assert_eq!(
+        lines,
+        [
+            "warning stopped after 1000 ms of grace, cutting connections: 0, and jobs and polls: 0",
+            "warning the work after the answers was cut after 5000 ms"
+        ]
+    );
+}
+
+/// Work after the answers that is done at once, and counts how often it was
+/// asked for while the process went on.
+struct Quick(Arc<AtomicUsize>);
+
+impl After for Quick {
+    fn after(&self, then: Then) -> Option<Boxed<'static, ()>> {
+        if then == Then::Runs {
+            self.0.fetch_add(1, Ordering::Relaxed);
+        }
+        Some(Box::pin(std::future::ready(())))
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn work_after_the_answers_that_is_done_leaves_its_place_to_the_next() {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let app = hello().after(Quick(Arc::clone(&asked)));
+    let (notes, _said) = sent();
+    serve(
+        Arc::new(app),
+        Given(VecDeque::new()),
+        tokio::time::sleep(Duration::from_millis(20_500)),
+        idle(),
+        within(SECOND),
+        &notes,
+    )
+    .await;
+    // Each second's, well past as many as may be under way at once.
+    assert_eq!(asked.load(Ordering::Relaxed), 20);
+}
+
 /// Work after the answers that is never done as the process stops, and
 /// is asked for nothing while it goes on.
 struct Endless;
@@ -439,13 +513,14 @@ async fn work_after_the_answers_still_under_way_as_the_process_ends_is_cut() {
         &notes,
     )
     .await;
-    assert_eq!(began.elapsed(), LAST);
+    // The grace that nothing else needed, and the time after it.
+    assert_eq!(began.elapsed(), SECOND + LAST);
     let lines = lines(&mut said);
     assert_eq!(
         lines,
         [
             "info stopped",
-            "warning the work after the answers was cut after 5000 ms"
+            "warning the work after the answers was cut after 6000 ms"
         ]
     );
 }
