@@ -2,11 +2,16 @@
 //! was asked.
 
 use std::fmt;
+use std::future::ready;
 use std::time::SystemTime;
 
 use lunarlight_secret::withheld::Quoted;
 
-use crate::{Below, FilesError, FilesErrorKind};
+use crate::{Below, FilesError, FilesErrorKind, Place};
+
+/// What the port's own listing says: an implementation that names its keys
+/// writes [`Objects::list`] and says nothing of the kind.
+const UNNAMED: &str = "the store names no keys";
 
 lunarlight_port::port! {
     /// Whole objects by key, in a store with no directories: a bucket of
@@ -91,9 +96,92 @@ lunarlight_port::port! {
         ///
         /// The store's refusal.
         fn delete(&self, key: &str) -> impl Future<Output = Result<(), ObjectsError>> + Send => delete_boxed;
+
+        /// The keys that begin with `prefix` and sort after `after`, in
+        /// the order of their bytes, as many of them as the store names
+        /// in one answer. An empty `after` is before every key.
+        ///
+        /// Where `deep` is `false`, a key that holds a `/` after the
+        /// prefix is not named itself: what it begins with, up to and with
+        /// that `/`, is named once among the answer's prefixes, as a
+        /// directory is named for all that is below it.
+        ///
+        /// Where the store holds more than it named, the answer says
+        /// after which key or prefix to ask on. A store may name a prefix
+        /// again that it was asked to go on after, for the keys below it
+        /// that sort after it, so `after` need be no key the store holds.
+        ///
+        /// # Errors
+        ///
+        /// [`FilesErrorKind::Unsupported`] where the store names no keys,
+        /// and the store's refusal otherwise.
+        fn list(
+            &self,
+            prefix: &str,
+            after: &str,
+            deep: bool,
+        ) -> impl Future<Output = Result<Keys, ObjectsError>> + Send => list_boxed {
+            let _ = (prefix, after, deep);
+            ready(Err(ObjectsError::unsupported(UNNAMED)))
+        }
+
+        /// What tells this store from every other its kind of
+        /// implementation reaches: the bucket and where it is, as a URL of
+        /// it says, or the name its host gave it. It is no secret.
+        ///
+        /// The cursor of a walk is bound to it, so one a walk of another
+        /// bucket gave is refused here. Two stores that answer the same
+        /// take each other's cursors.
+        fn identity(&self) -> String => identity_erased {
+            String::new()
+        }
     }
     /// [`Objects`] as a trait object: every `Objects` is one.
     pub trait DynObjects;
+}
+
+/// One answer of a store that names its keys: the keys, the prefixes that
+/// stand for the keys below them, and where to ask on.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Keys {
+    named: Vec<String>,
+    prefixes: Vec<String>,
+    more: Option<String>,
+}
+
+impl Keys {
+    /// The answer that names `keys` and `prefixes`, each in the order of
+    /// its bytes, and that is asked on after `more` where the store holds
+    /// more: the last key or prefix it named.
+    #[must_use]
+    pub const fn new(keys: Vec<String>, prefixes: Vec<String>, more: Option<String>) -> Self {
+        Self {
+            named: keys,
+            prefixes,
+            more,
+        }
+    }
+
+    /// The keys, in the order of their bytes.
+    #[must_use]
+    pub fn keys(&self) -> &[String] {
+        &self.named
+    }
+
+    /// What the keys that were not named begin with, each ending in the
+    /// `/` it was cut at, in the order of their bytes: none in an answer
+    /// that names every key.
+    #[must_use]
+    pub fn prefixes(&self) -> &[String] {
+        &self.prefixes
+    }
+
+    /// The key or the prefix to ask on after; nothing where the answer is
+    /// the last.
+    #[must_use]
+    pub fn more(&self) -> Option<&str> {
+        self.more.as_deref()
+    }
 }
 
 /// Why a store of objects did not do what it was asked: an object larger
@@ -161,7 +249,12 @@ impl ObjectsError {
 
     /// The same refusal, of the file at `path`.
     pub(crate) fn at(&self, path: &Below) -> FilesError {
-        FilesError::new(self.reason, path, self.detail())
+        self.over(Place::Below(path))
+    }
+
+    /// The same refusal, of `place`: the root, or a directory below it.
+    pub(crate) fn over(&self, place: Place<'_>) -> FilesError {
+        FilesError::at(self.reason, place, self.detail())
     }
 }
 
@@ -194,6 +287,10 @@ mod tests {
         let at = refused.at(&path);
         assert_eq!((at.kind(), at.path()), ("refused", "state/kept.json"));
         assert_eq!(at.detail(), "S3 answered 403, AccessDenied");
+        let over = refused.over(Place::Root);
+        assert_eq!((over.kind(), over.path()), ("refused", "."));
+        assert_eq!(over.detail(), "S3 answered 403, AccessDenied");
+        assert_eq!(refused.over(Place::Below(&path)), at);
         let large = ObjectsError::too_large(4);
         assert_eq!(large.kind(), "too_large");
         assert_eq!(large.detail(), "the read takes at most 4 bytes");
@@ -212,6 +309,21 @@ mod tests {
             bare.to_string(),
             "a link or something other than a plain file stands on the way"
         );
+    }
+
+    #[test]
+    fn an_answer_names_its_keys_its_prefixes_and_where_to_ask_on() {
+        let keys = Keys::new(
+            vec!["a/b".to_owned()],
+            vec!["a/c/".to_owned()],
+            Some("a/c/".to_owned()),
+        );
+        assert_eq!(keys.keys(), ["a/b"]);
+        assert_eq!(keys.prefixes(), ["a/c/"]);
+        assert_eq!(keys.more(), Some("a/c/"));
+        let last = Keys::default();
+        assert_eq!(last, Keys::new(Vec::new(), Vec::new(), None));
+        assert_eq!(last.more(), None);
     }
 
     #[test]

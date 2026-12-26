@@ -17,6 +17,21 @@ impl Explain for FilesError {
                 "Nothing of it was used.",
                 "Check that it is the file the program expects, or make it smaller.",
             ),
+            FilesErrorKind::TooDeep => (
+                "A directory lies deeper than the listing goes.",
+                "Nothing below it was listed.",
+                "Check that it is the directory the program expects, or list it deeper.",
+            ),
+            FilesErrorKind::BadCursor => (
+                "The cursor is not one this listing gave.",
+                "Nothing was listed by it.",
+                "Go on after a cursor as it was answered, or start the listing again.",
+            ),
+            FilesErrorKind::Expired => (
+                "What the listing was read at is gone.",
+                "Nothing was listed by the cursor.",
+                "Start the listing again.",
+            ),
             FilesErrorKind::NotOwned => (
                 "A directory on the way belongs to another user.",
                 "Nothing was written there.",
@@ -96,6 +111,9 @@ mod tests {
         for (reason, what) in [
             (FilesErrorKind::Escaped, "A link"),
             (FilesErrorKind::TooLarge, "larger than"),
+            (FilesErrorKind::TooDeep, "deeper than the listing goes"),
+            (FilesErrorKind::BadCursor, "not one this listing gave"),
+            (FilesErrorKind::Expired, "was read at is gone"),
             (FilesErrorKind::NotOwned, "another user"),
             (FilesErrorKind::Absent, "is not there"),
             (FilesErrorKind::Refused, "The system refused"),
