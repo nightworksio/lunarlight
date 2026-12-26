@@ -33,6 +33,14 @@ pub enum FailedKind {
     /// the reason quotes none of it, and a caller words this kind without
     /// reading it.
     Unaddressed,
+    /// What stands where the store keeps a value is not one it wrote, as
+    /// where another program wrote there: it is not read as a value, and
+    /// is left as it is. A store that a stranger can write beside, such as
+    /// a branch or a directory, tells it apart from [`Refused`], so a
+    /// caller passes over the one key and goes on with the rest.
+    ///
+    /// [`Refused`]: Self::Refused
+    Foreign,
 }
 
 impl FailedKind {
@@ -44,6 +52,7 @@ impl FailedKind {
             Self::Unavailable => "unavailable",
             Self::Refused => "refused",
             Self::Unaddressed => "unaddressed",
+            Self::Foreign => "foreign",
         }
     }
 }
@@ -130,6 +139,13 @@ impl StoreError {
     #[must_use]
     pub fn unaddressed(reason: impl fmt::Display) -> Self {
         Self::new(FailedKind::Unaddressed, reason)
+    }
+
+    /// What stands where the store keeps a value is not one it wrote, for
+    /// `reason`, which quotes none of it.
+    #[must_use]
+    pub fn foreign(reason: impl fmt::Display) -> Self {
+        Self::new(FailedKind::Foreign, reason)
     }
 
     /// The store failed on the side `failed` names, for `reason`: for what
@@ -283,6 +299,9 @@ impl fmt::Display for StoreError {
             FailedKind::Unaddressed => {
                 write!(f, "the store's address could not be read: {reason}")
             }
+            FailedKind::Foreign => {
+                write!(f, "what is kept there is not the store's: {reason}")
+            }
         }
     }
 }
@@ -327,6 +346,13 @@ mod tests {
             unaddressed.to_string(),
             "the store's address could not be read: DATABASE_URL is not an address"
         );
+        let foreign = StoreError::foreign("the file holds no stamp");
+        assert_eq!(foreign.failed(), FailedKind::Foreign);
+        assert_eq!(foreign.kind(), "foreign");
+        assert_eq!(
+            foreign.to_string(),
+            "what is kept there is not the store's: the file holds no stamp"
+        );
     }
 
     #[test]
@@ -335,6 +361,7 @@ mod tests {
             FailedKind::Unavailable,
             FailedKind::Refused,
             FailedKind::Unaddressed,
+            FailedKind::Foreign,
         ] {
             let error = StoreError::new(failed, format_args!("statement {}: busy", 2));
             assert_eq!(error.failed(), failed);
@@ -347,6 +374,10 @@ mod tests {
         assert_eq!(
             StoreError::new(FailedKind::Unaddressed, "no"),
             StoreError::unaddressed("no")
+        );
+        assert_eq!(
+            StoreError::new(FailedKind::Foreign, "no"),
+            StoreError::foreign("no")
         );
     }
 
@@ -466,6 +497,7 @@ mod tests {
             StoreError::unavailable(format_args!("postgres://ada:{login}@db.example is down")),
             StoreError::refused(format_args!("password={login} is wrong")),
             StoreError::unaddressed(format_args!("postgres://ada:{login}@db is not one")),
+            StoreError::foreign(format_args!("password={login} is not a value")),
         ] {
             let said = format!("{error} {error:?}");
             assert!(!said.contains(&login), "{said}");
