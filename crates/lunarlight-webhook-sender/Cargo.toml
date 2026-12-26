@@ -58,8 +58,8 @@ lunarlight-json.workspace = true
 # What a real database keeps of the statements.
 lunarlight-store-sqlite.workspace = true
 # The fakes: a client that answers what a test scripted, a resolver, a
-# clock, random bytes and a database.
-lunarlight-testkit = { workspace = true, features = ["clock", "egress", "http", "rand", "store"] }
+# clock, random bytes, a database and the subscribers.
+lunarlight-testkit = { workspace = true, features = ["clock", "egress", "http", "rand", "store", "webhook-sender"] }
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 
 [lints]

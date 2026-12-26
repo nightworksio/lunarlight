@@ -7,7 +7,35 @@ a rule.
 An application that tells other systems what happened in it sends the
 same event to addresses it does not know. One of them is down, one is
 slow, one leads into the application's own network, and one has moved.
-`Webhooks` sends each its own, from the application's database.
+`Webhooks` sends each its own, from the application's database:
+
+```rust
+use lunarlight_egress::{Egress, Policy};
+use lunarlight_queue::{Envelope, MessageId};
+use lunarlight_rand::Undrawn;
+use lunarlight_secret::Secret;
+use lunarlight_store::Dialect;
+use lunarlight_testkit::{
+    FakeClock, FakeResolver, FakeSubscribers, ScriptedHttp, ScriptedSql,
+};
+use lunarlight_webhook_sender::{Subscriber, SubscriberId, Webhooks};
+
+// Who is sent them, which an application reads from its own database.
+let billing = SubscriberId::new("billing")?;
+let subscriber = Subscriber::new("https://billing.example/hooks", Secret::new("whsec_AAAA"));
+let subscribers = FakeSubscribers::default().with(billing.clone(), subscriber);
+
+// The client and the database of its host.
+let http = ScriptedHttp::default();
+let client = Egress::new(&http, FakeResolver::default(), Policy::STANDARD);
+let sql = ScriptedSql::new(Dialect::Postgres);
+let webhooks = Webhooks::new(&subscribers, client, &sql, FakeClock::default(), Undrawn)?;
+
+// An event, written in the transaction that saves the order it tells of.
+let placed = Envelope::new("https://shop.example/orders", "example.shop.order.placed")?;
+let event = placed.outgoing(MessageId::new("order-7-placed")?, &Placed)?;
+assert_eq!(webhooks.statements([&billing], &event)?.len(), 1);
+```
 
 What is here:
 
