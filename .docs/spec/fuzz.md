@@ -114,6 +114,11 @@ this is what each of them holds:
 - `hls_read`: any playlist read, its addresses where they say, and every
   rewrite read back.
 - Every key reader of `crypto` with its keys written back and read again.
+- `crypto_names`: the names any certificate bears and the name constraints of
+  any authority read, each name held to them, and several let through only
+  where each alone is.
+- `crypto_pkcs12`: any bytes read as a PKCS#12 bundle within its bounds, and
+  as what one holds past a MAC that holds, its key's own certificate first.
 - Two of `signature`: the `Signature-Input` reader of RFC 9421, and the Cavage
   draft's `Signature` header.
 - `oauth_read`: a token endpoint's answer, a device's codes, a polling's wait,
