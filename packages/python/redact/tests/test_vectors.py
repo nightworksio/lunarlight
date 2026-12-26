@@ -87,6 +87,8 @@ def rules(given: dict[str, Any]) -> dict[str, Any]:
         made["references"] = keys(held["references"])
     if "handed" in held:
         made["handed"] = [Secret(one) for one in held["handed"]]
+    if "marker_key" in held:
+        made["marker_key"] = Secret(held["marker_key"])
     return made
 
 
@@ -224,6 +226,8 @@ def redacted(given: dict[str, Any]) -> Any:
             "text": redactor.text(given["taken"]),
             "taken": [secret.expose() for secret in redactor.taken(given["taken"])],
         }
+    if isinstance(given.get("scan"), str):
+        return [found._asdict() for found in redactor.scan(given["scan"])]
     if "pieces" in given:
         pieces = texts(given["pieces"])
         assert pieces is not None

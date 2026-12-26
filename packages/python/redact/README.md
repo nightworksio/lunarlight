@@ -40,6 +40,16 @@ digits joined by `_`.
 link, each left, matched exactly, where it stands alone. A known value is
 never left by a name, and what reaches past a value handed goes.
 
+With `marker_key`, a `Secret` of 32 random bytes or more, each marker is
+drawn from its value, `[REDACTED:~1f0c9ae2]`, so two places that held one
+secret can be told to be the same. No guess can be tried without the key, or
+without having a text of one's own redacted with it.
+`Secret(secrets.token_urlsafe(32))` is a key for one process.
+
+`redactor.scan(text)` says what leaked: a `Sighting` for each secret, with
+the `rule` that found it and the `offset` and `line` it starts at, and
+nothing of the secret.
+
 Beside the redactor:
 
 - `Gate(secrets)` checks a text once more, for the secrets you hold,
