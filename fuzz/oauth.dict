@@ -1,5 +1,5 @@
-# What a token answer and a provider's metadata are written with, for the
-# oauth target:
+# What a token answer, a provider's metadata and its keys are written with,
+# for the oauth target:
 # cargo +nightly fuzz run --fuzz-dir fuzz oauth_read -- -dict=fuzz/oauth.dict
 "{"
 "}"
@@ -37,3 +37,22 @@
 "\"code_challenge_methods_supported\""
 "\"S256\""
 "\"authorization_response_iss_parameter_supported\""
+"max-age="
+"max-age=600\x0a"
+"no-store"
+"no-cache"
+"\x0a"
+"{\"keys\":["
+"\"kid\""
+"\"one\""
+"\"two\""
+"\"use\""
+"\"sig\""
+"\"alg\""
+"\"EdDSA\""
+"\"kty\""
+"\"OKP\""
+"\"crv\""
+"\"Ed25519\""
+"\"x\""
+"\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\""
