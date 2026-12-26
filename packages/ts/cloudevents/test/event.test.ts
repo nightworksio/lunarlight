@@ -143,6 +143,9 @@ test('data is made of what it is, and handed out as a copy', () => {
     expect(refusal(() => Data.json('{"a":1,"a":1}'))).toBe('repeated data');
     expect(refusal(() => Data.json('10', limits.bytes(1)))).toBe('too_large data');
     expect(refusal(() => Data.json('[[]]', limits.depth(1)))).toBe('too_deep data');
+    expect(refusal(() => Data.json(`${'['.repeat(129)}${']'.repeat(129)}`))).toBe('too_deep data');
+    const long = `"${'a'.repeat(limits.mostBytes())}"`;
+    expect(Data.json(long).text()).toHaveLength(long.length);
     expect(refusal(() => Data.text('\ud800'))).toBe('data data');
     expect(refusal(() => Data.json('"\ud800"'))).toBe('data data');
 
