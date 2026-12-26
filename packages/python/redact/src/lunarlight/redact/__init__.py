@@ -475,7 +475,11 @@ class Redactor:
 
 @final
 class Stream:
-    """A chunked scrubber of bytes."""
+    """A chunked scrubber of bytes, which answers as :meth:`Redactor.text`.
+
+    One answer differs. What still has something in it after eight readings
+    goes with its whole line, and beside a known value that spans lines a
+    stream takes out the side it is on alone."""
 
     __slots__ = ("_native",)
 
