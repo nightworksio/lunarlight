@@ -96,7 +96,7 @@ mod runner {
     use http::{HeaderName, Method, Request, Response};
     use lunarlight_moth::{App, Audit, Cors, CorsError, Hold, TestHost, Upgrade, conformance};
     use lunarlight_store::{Kv as _, Limiter};
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{Vector, unhex};
     use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -346,10 +346,7 @@ mod runner {
 
     fn audited(input: Json) -> Json {
         let recorded: Recorded = serde_json::from_value(input).unwrap();
-        let drawn: Vec<u8> = (0..recorded.drawn.len())
-            .step_by(2)
-            .map(|at| u8::from_str_radix(&recorded.drawn[at..at + 2], 16).unwrap())
-            .collect();
+        let drawn = unhex(&recorded.drawn).unwrap();
         let kv = Arc::new(FakeKv::default());
         let clock = FakeClock::at(recorded.at.parse().unwrap());
         let audit = Audit::new("audit", Arc::clone(&kv), clock, FakeRandom::of(drawn));
