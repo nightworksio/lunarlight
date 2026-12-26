@@ -177,6 +177,14 @@ where
 
 thread_local! {
     /// The application this isolate serves, once it started.
+    ///
+    /// It is the one state of the process in Moth, and the platform forces
+    /// it: the runtime hands each event to a function the module exports,
+    /// and nothing of one event to the next, so what is to outlive an event
+    /// is kept by the module or built again for each. It is read by
+    /// [`started`] alone, which hands the application on as a value; no
+    /// other code finds it here. An isolate is one thread, so a state of the
+    /// thread is a state of the isolate, and two isolates share none.
     static STARTED: Rc<Gate<Rc<Host>>> = Rc::new(Gate::new());
 }
 

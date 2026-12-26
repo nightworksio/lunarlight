@@ -176,7 +176,9 @@ runtime and the kit's Workers adapters.
   first event an isolate takes builds the application and awaits its
   start; the events that arrive while it starts wait for that start, and
   one that fails leaves nothing started, so that the next event tries
-  again.
+  again. The runtime hands each event to an exported function and nothing
+  from one to the next, so the started application is kept by the module:
+  the one state of the process in Moth, read in one place.
 - **Requests.** A request's method, URL and headers become an `http`
   crate `Request`, each header's value a byte for each of its
   characters, as Fetch holds one, and written back so. A body is read as
