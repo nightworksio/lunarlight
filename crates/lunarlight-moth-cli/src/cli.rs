@@ -14,7 +14,7 @@ use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_moth::{App, Hold, Level, Unheld, host_line};
 #[cfg(feature = "sql")]
-use lunarlight_moth_sql::Migrating;
+use lunarlight_moth_sql::AppSql as _;
 use lunarlight_port::Boxed;
 use lunarlight_redact::Redactor;
 
@@ -300,7 +300,7 @@ impl<C: Send + Sync + 'static, K: Hold> Cli<C, K> {
                 );
         }
         #[cfg(feature = "sql")]
-        if let Some(migrate) = crate::sql::command(self.app.extension::<Migrating>()) {
+        if let Some(migrate) = crate::sql::command(self.app.migrating()) {
             command = command.subcommand(migrate);
         }
         for own in &self.own {
@@ -331,7 +331,7 @@ impl<C: Send + Sync + 'static, K: Hold> Cli<C, K> {
             "jobs" => Box::pin(ready(jobs(&app, &*clock))),
             "job" => job(app, &matches, &*clock, redactor),
             #[cfg(feature = "sql")]
-            "migrate" => crate::sql::chosen(app.extension::<Migrating>(), matches, redactor),
+            "migrate" => crate::sql::chosen(app.migrating(), matches, redactor),
             _ => match own.into_iter().find(|own| own.command.get_name() == name) {
                 Some(own) => owned(app, own.run, matches, redactor),
                 None => unoffered(&name),
