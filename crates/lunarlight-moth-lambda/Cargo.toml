@@ -55,9 +55,10 @@ tokio = { workspace = true, features = ["rt"] }
 
 [dev-dependencies]
 # The rate limits of the guards' test, held to the address Lambda names,
-# the stream of events whose application does not build for Lambda, and
-# the health routes answered as payload 2.0.
-lunarlight-moth = { workspace = true, features = ["health", "limit", "sse"] }
+# the stream of events whose application does not build for Lambda, the
+# health routes answered as payload 2.0, and the application every host is
+# held to, which carries a request out once for its `Idempotency-Key`.
+lunarlight-moth = { workspace = true, features = ["health", "idempotency", "limit", "sse"] }
 # Doctor's report behind an operator's bearer token, admitted as the
 # application admits any: the token made and checked in HMAC under a key
 # of the test's.
@@ -70,8 +71,9 @@ lunarlight-signin.workspace = true
 lunarlight-token.workspace = true
 # The schedules of the tests' jobs.
 lunarlight-schedule.workspace = true
-# The rate limits' buckets, kept in the store in memory.
-lunarlight-store = { workspace = true, features = ["limit"] }
+# The rate limits' buckets and the keys of requests, kept in the store in
+# memory.
+lunarlight-store = { workspace = true, features = ["limit", "once"] }
 # The scripted clients, the fixed clock and the store in memory the tests
 # run over.
 lunarlight-testkit = { workspace = true, features = ["clock", "http", "store"] }

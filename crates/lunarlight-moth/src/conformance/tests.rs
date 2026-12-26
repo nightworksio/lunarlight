@@ -1,5 +1,5 @@
 use http::Request;
-use lunarlight_testkit::{FakeClock, FakeKv, answered};
+use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
 
 use super::*;
 use crate::TestHost;
@@ -11,7 +11,13 @@ fn hosted() -> TestHost<()> {
         FakeClock::default(),
         vec!["limits".to_owned()],
     );
-    answered(TestHost::start(application(limiter).unwrap()))
+    let once = Once::new(
+        FakeKv::default(),
+        FakeClock::default(),
+        FakeRandom::seeded(1),
+        vec!["receipts".to_owned()],
+    );
+    answered(TestHost::start(application(limiter, once).unwrap()))
         .unwrap()
         .unwrap()
 }

@@ -504,7 +504,7 @@ mod before;
 #[cfg(feature = "caching")]
 mod cached;
 mod carried;
-#[cfg(feature = "limit")]
+#[cfg(all(feature = "idempotency", feature = "limit"))]
 pub mod conformance;
 mod cors;
 mod document;

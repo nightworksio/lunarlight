@@ -1,8 +1,8 @@
 //! The application every host is held to, `lunarlight_moth::conformance`,
 //! as a Compute service, which `tests/conformance.mjs` serves in Viceroy
 //! and asks the shared suite of `vectors/moth/hosts/` over HTTP. Its rate
-//! limit's buckets are kept in the KV store `moth-test`, which
-//! `tests/viceroy.toml` links it to.
+//! limit's buckets and the keys of its receipts are kept in the KV store
+//! `moth-test`, which `tests/viceroy.toml` links it to.
 
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 mod service {
@@ -11,14 +11,18 @@ mod service {
     use lunarlight_moth::{App, conformance};
     use lunarlight_moth_fastly::kv::{Fastly, FastlyKv};
     use lunarlight_moth_fastly::{SystemClock, SystemRandom, serve};
-    use lunarlight_store::Limiter;
+    use lunarlight_store::{Limiter, Once};
 
-    /// The application, its buckets in the KV store.
+    /// The application, its buckets and its receipts' keys in the KV store.
     fn application() -> Result<App<()>, Box<dyn Error>> {
-        let store = Fastly::open("moth-test")?;
-        let kv = FastlyKv::overwrite_protection_unproven(store, SystemRandom);
-        let limiter = Limiter::new(kv, SystemClock, vec!["limits".to_owned()]);
-        Ok(conformance::application(limiter)?)
+        let kv = || -> Result<_, Box<dyn Error>> {
+            let store = Fastly::open("moth-test")?;
+            Ok(FastlyKv::overwrite_protection_unproven(store, SystemRandom))
+        };
+        let limiter = Limiter::new(kv()?, SystemClock, vec!["limits".to_owned()]);
+        let receipts = vec!["receipts".to_owned()];
+        let once = Once::new(kv()?, SystemClock, SystemRandom, receipts);
+        Ok(conformance::application(limiter, once)?)
     }
 
     /// Answers the request this run was started for.

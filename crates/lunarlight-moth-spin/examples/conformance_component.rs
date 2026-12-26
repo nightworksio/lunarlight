@@ -1,7 +1,8 @@
 //! The application every host is held to, `lunarlight_moth::conformance`,
 //! as a Spin component, which `tests/conformance.mjs` serves in Spin and
 //! asks the shared suite of `vectors/moth/hosts/` over HTTP. Its rate
-//! limit's buckets are kept in Spin's own key-value store, `default`.
+//! limit's buckets and the keys of its receipts are kept in Spin's own
+//! key-value store, `default`.
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod component {
@@ -12,7 +13,8 @@ mod component {
     use lunarlight_clock::SystemClock;
     use lunarlight_moth::{App, conformance};
     use lunarlight_moth_spin::{Backend, Config, Host};
-    use lunarlight_store::Limiter;
+    use lunarlight_rand::SystemRandom;
+    use lunarlight_store::{Limiter, Once};
 
     /// The application keeps nothing in a database, and names Spin's own.
     fn config() -> Ready<Result<Config, Infallible>> {
@@ -21,7 +23,9 @@ mod component {
 
     fn app(host: &Host) -> Result<App<()>, Box<dyn Error>> {
         let limiter = Limiter::new(host.kv("default")?, SystemClock, vec!["limits".to_owned()]);
-        Ok(conformance::application(limiter)?.log(host.log()))
+        let receipts = vec!["receipts".to_owned()];
+        let once = Once::new(host.kv("default")?, SystemClock, SystemRandom, receipts);
+        Ok(conformance::application(limiter, once)?.log(host.log()))
     }
 
     lunarlight_moth_spin::export!(app, config);

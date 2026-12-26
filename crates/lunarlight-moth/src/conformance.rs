@@ -32,6 +32,10 @@
 //!   `"v1"`: `304` to whoever holds it, and `412` to who asks for another.
 //! - `GET /greeting`, `welcome`, which sets a cookie, and so is kept by no
 //!   cache that several clients share, though it says otherwise.
+//! - `POST /receipts`, `201` and `receipt for` with the body it was sent,
+//!   carried out once for each `Idempotency-Key` of a client's, by the
+//!   [`Peer`] too. Its answer sets a cookie, which one given again leaves
+//!   out: that is how a client tells the two apart.
 //! - `GET /panicking`, which panics, on a host whose process unwinds.
 //! - `GET /staff`, `desk`, and `GET /staff/{name}`, the `name` the path
 //!   names: the routes of a group, behind its guard, which hides them,
@@ -65,11 +69,12 @@ use http::{HeaderName, HeaderValue, Method, Request, StatusCode};
 use lunarlight_clock::Clock;
 use lunarlight_http::proxy::Forwarding;
 use lunarlight_http::{CacheControl, Listening, Nonce, Retirement, SecurityHeaders};
-use lunarlight_store::{Kv, Limit, Limiter, Rate};
+use lunarlight_rand::Random;
+use lunarlight_store::{Kv, Limit, Limiter, Once, Rate};
 
 use crate::{
-    Answer, Answered, App, Before, Body, Cors, Fails, File, FileAsked, Group, Limits, Path, Peer,
-    Query, RateLimits, Refusal, Response, RouteError, TrustedProxies, before_fn,
+    Answer, Answered, App, Before, Body, Cors, Fails, File, FileAsked, Group, Idempotent, Limits,
+    Path, Peer, Query, RateLimits, Refusal, Response, RouteError, TrustedProxies, before_fn,
 };
 
 /// The most bytes of a body it reads.
@@ -81,7 +86,8 @@ pub const BURST: u32 = 2;
 /// The port it listens at, which a `Host` with no port names.
 const PORT: u16 = 80;
 
-/// The application, its rate limit kept through `limiter`.
+/// The application, its rate limit kept through `limiter`, and the keys of
+/// its receipts through `once`.
 ///
 /// A host whose store must be laid out before it is used adds that as a
 /// start step of the application this answers.
@@ -90,10 +96,16 @@ const PORT: u16 = 80;
 ///
 /// [`RouteError`] where a route or its fallback cannot be added, which none
 /// of them is.
-pub fn application<K, C>(limiter: Limiter<K, C>) -> Result<App<()>, RouteError>
+pub fn application<K, C, S, T, R>(
+    limiter: Limiter<K, C>,
+    once: Once<S, T, R>,
+) -> Result<App<()>, RouteError>
 where
     K: Kv + Send + 'static,
     C: Clock + Send + 'static,
+    S: Kv + Send + 'static,
+    T: Clock + Send + 'static,
+    R: Random + Send + 'static,
 {
     let per_client = Limit::new(
         "per-client",
@@ -111,6 +123,8 @@ where
     let office = Group::new("/staff")
         .guard(staff)
         .before(before_fn(on_leave));
+    let of_whom = |peer: Option<Peer>| peer.map(Peer::subject);
+    let receipts = Group::new("/receipts").idempotent(Idempotent::new(once, of_whom));
     App::new(())
         .trusting(TrustedProxies::new(Forwarding::Forwarded, here))
         .listening(Listening::here(PORT))
@@ -135,6 +149,7 @@ where
         .group(Group::new("/framed").security_headers(framed), |app| {
             app.get("", || async { "framed" })
         })?
+        .group(receipts, |app| app.post("", receipt))?
         .group(retiring(), |app| app.get("", || async { "retired" }))
 }
 
@@ -241,6 +256,20 @@ async fn greeting() -> Response {
     headers.insert(SET_COOKIE, cookie);
     headers.insert(CACHE_CONTROL, HeaderValue::from_static(MINUTE));
     greeting
+}
+
+/// The receipt of what it was sent, and a cookie, which is left out of the
+/// answer to the same request sent again.
+async fn receipt(Body(body): Body) -> Response {
+    let mut said = b"receipt for ".to_vec();
+    said.extend(body);
+    let mut receipt = Response::new(said);
+    *receipt.status_mut() = StatusCode::CREATED;
+    let headers = receipt.headers_mut();
+    headers.insert(SET_COOKIE, HeaderValue::from_static("receipt=1"));
+    let text = HeaderValue::from_static("text/plain; charset=utf-8");
+    headers.insert(CONTENT_TYPE, text);
+    receipt
 }
 
 /// Panics unless `holds`, which is what the suite asks of it, saying a

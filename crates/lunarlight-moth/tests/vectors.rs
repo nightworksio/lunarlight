@@ -100,7 +100,7 @@ mod runner {
 
     use http::{HeaderName, Method, Request, Response};
     use lunarlight_moth::{App, Audit, Cors, CorsError, Hold, TestHost, Upgrade, conformance};
-    use lunarlight_store::{Kv as _, Limiter};
+    use lunarlight_store::{Kv as _, Limiter, Once};
     use lunarlight_testkit::vectors::{Vector, unhex};
     use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled};
     use serde::Deserialize;
@@ -332,7 +332,13 @@ mod runner {
         // The test host unwinds, so it is asked every case.
         let needs = exchanges.needs.as_deref();
         assert!(needs.is_none_or(|needs| needs == "unwinding"), "{needs:?}");
-        let app = conformance::application(limiter).unwrap();
+        let once = Once::new(
+            FakeKv::default(),
+            FakeClock::default(),
+            FakeRandom::seeded(2),
+            vec!["receipts".to_owned()],
+        );
+        let app = conformance::application(limiter, once).unwrap();
         let app = app.random(FakeRandom::seeded(1));
         let host = polled(TestHost::start(app)).unwrap().unwrap();
         let answers: Vec<Json> = exchanges

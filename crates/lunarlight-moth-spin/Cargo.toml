@@ -61,8 +61,9 @@ crate-type = ["cdylib"]
 jiff.workspace = true
 # The example's health: liveness, readiness over its database and doctor's
 # report; and the application every host is held to, whose guards hold a
-# rate limit.
-lunarlight-moth = { workspace = true, features = ["health", "limit"] }
+# rate limit and which carries a request out once for its
+# `Idempotency-Key`.
+lunarlight-moth = { workspace = true, features = ["health", "idempotency", "limit"] }
 # Doctor's report behind an operator's bearer token, checked in HMAC.
 lunarlight-crypto.workspace = true
 lunarlight-crypto-rustcrypto.workspace = true

@@ -69,10 +69,10 @@ lunarlight-redact = { path = "../../crates/lunarlight-redact" }
 fastly = { version = "=0.13.3", default-features = false }
 
 # The port the example's handlers read and write its KV store through, and
-# the limiter the rate limit of the application every host is held to
-# keeps its buckets with.
+# the limiter and the keys of requests that the application every host is
+# held to keeps there.
 [dev-dependencies]
-lunarlight-store = { path = "../../crates/lunarlight-store", features = ["limit"] }
+lunarlight-store = { path = "../../crates/lunarlight-store", features = ["limit", "once"] }
 # Doctor's report behind an operator's bearer token, checked in HMAC.
 lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
 lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcrypto", default-features = false }
