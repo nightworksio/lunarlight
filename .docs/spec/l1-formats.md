@@ -335,6 +335,12 @@ in [L1 values](l1.md).
   characters of ASCII, as the registry grammar writes it, public so a
   caller's own refusal names the same bound. Vectors under
   `vectors/version/`.
+- Two builds of one release are untellable, unless the caller names the
+  form of their suffix: `against_built` with the `BuildForm` `ls{build}`
+  puts `4.0.15-ls123` before `4.0.15-ls124`. A suffix not of the form and a
+  release's own tag beside a build stay so. A form is refused as `too_long`
+  past 128 bytes, `no_build`, `repeated`, or `syntax` where it holds a
+  character no tag has.
 - `Bump::read` reads what a dependency bot's pull request proposes from
   its title: the package, the version it goes from where the title says,
   and the one it goes to. It reads Dependabot's `Bump x from a to b` and
