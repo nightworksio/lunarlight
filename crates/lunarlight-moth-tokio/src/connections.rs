@@ -5,6 +5,14 @@
 use std::num::NonZeroU32;
 use std::time::Duration;
 
+/// How many connections a process serves at a time, unless it is told: half
+/// of the 1,024 files a process may usually have open, which leaves the
+/// other half to its database, its files and the connections it makes.
+const MOST: NonZeroU32 = match NonZeroU32::new(512) {
+    Some(most) => most,
+    None => NonZeroU32::MIN,
+};
+
 /// How long a listener that could not accept rests, unless it is told.
 const REST: Duration = Duration::from_millis(100);
 
@@ -23,6 +31,18 @@ const PROTOCOLS: Protocols = Protocols::One;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Connections {
+    /// How many connections are served at a time: 512 unless it is set, for
+    /// a process that may have 1,024 files open. A stream or a WebSocket is
+    /// one of them for as long as it is open.
+    ///
+    /// The next connection waits for a place and is not refused: its client
+    /// is connected by the operating system, and its answer is late. The
+    /// host says so, once a minute at most.
+    ///
+    /// Each request may hold its body in memory, so the most the process
+    /// holds for its clients is this many of `Limits::body`, times
+    /// [`Protocols::OneAndTwo`]'s `streams` where HTTP/2 is spoken.
+    pub most: NonZeroU32,
     /// How long the listener rests after it could not accept a connection,
     /// before it tries again: a tenth of a second unless it is set. A
     /// process out of file descriptors fails each accept until a connection
@@ -44,6 +64,7 @@ impl Connections {
     #[must_use]
     pub const fn new() -> Self {
         Self {
+            most: MOST,
             rest: REST,
             kept: KEPT,
             protocols: PROTOCOLS,
@@ -95,6 +116,7 @@ mod tests {
     #[test]
     fn a_server_nobody_tuned_is_bounded() {
         let connections = Connections::new();
+        assert_eq!(connections.most.get(), 512);
         assert_eq!(connections.rest, Duration::from_millis(100));
         assert!(connections.kept);
         assert_eq!(connections.protocols, Protocols::One);

@@ -62,6 +62,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   `Protocols` names it, in plain text: TLS is the proxy's in front of
   the process. A client that never finishes its request's head is let go
   of after thirty seconds.
+- **It bounds its connections**, as `Connections` says, whether or not
+  anyone tuned it: 512 at a time, a stream or a WebSocket among them. The
+  next one waits for a place, and is accepted once one is given back.
 - **It holds a connection open** for a route of `App::events` or
   `App::socket`, so it serves an `App<C, Held>` as it serves any other.
   A stream of events is written as its publishers hand it events, on
