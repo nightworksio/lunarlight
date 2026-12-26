@@ -25,8 +25,9 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::watch;
 
 use crate::body::{Carrying, respond};
-use crate::connections::{Connections, Protocols};
+use crate::connections::{Connections, Protocols, Terms};
 use crate::notes::Notes;
+use crate::open::Holding;
 use crate::places::Place;
 use crate::stalled::Stalling;
 use crate::task::stopped;
@@ -40,24 +41,24 @@ const LONGEST: Duration = Duration::from_hours(87_600);
 pub(crate) struct Serving<C, K: Hold> {
     app: Arc<App<C, K>>,
     /// What each is held to.
-    connections: Connections,
+    terms: Terms,
     /// Whether the process stops.
     told: watch::Receiver<bool>,
     notes: Notes,
 }
 
 impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
-    /// What serves `app` over each connection, held to `connections`, until
+    /// What serves `app` over each connection, held to `terms`, until
     /// `told` says the process stops.
     pub(crate) fn new(
         app: Arc<App<C, K>>,
-        connections: Connections,
+        terms: Terms,
         told: watch::Receiver<bool>,
         notes: Notes,
     ) -> Self {
         Self {
             app,
-            connections,
+            terms,
             told,
             notes,
         }
@@ -74,7 +75,11 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
     where
         S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
-        let carrying = Carrying::new(self.told.clone(), self.connections.body, self.notes.clone());
+        let carrying = Carrying::new(
+            self.told.clone(),
+            self.terms.connections.body,
+            self.notes.clone(),
+        );
         let carried = carrying.clone();
         let (app, peer) = (Arc::clone(&self.app), client.map(Peer::new));
         let service = service_fn(move |mut request: Request<Incoming>| {
@@ -85,21 +90,21 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
             hosted(&mut request);
             async move { Ok::<_, Infallible>(respond(&app, request, &carrying).await) }
         });
-        let io = TokioIo::new(Stalling::new(stream, self.connections.stalled));
-        match self.connections.protocols {
+        let io = TokioIo::new(Stalling::new(stream, self.terms.connections.stalled));
+        match self.terms.connections.protocols {
             Protocols::One => {
-                let connection = one(&self.connections)
+                let connection = one(&self.terms.connections)
                     .serve_connection(io, service)
                     .with_upgrades();
-                self.run(connection, http1::UpgradeableConnection::graceful_shutdown)
-                    .await;
+                let finish = http1::UpgradeableConnection::graceful_shutdown;
+                self.run(connection, finish, &carried.holding).await;
             }
             Protocols::OneAndTwo { streams } => {
-                let connection = one_and_two(&self.connections, streams)
+                let connection = one_and_two(&self.terms.connections, streams)
                     .serve_connection_with_upgrades(io, service)
                     .into_owned();
-                self.run(connection, auto::UpgradeableConnection::graceful_shutdown)
-                    .await;
+                let finish = auto::UpgradeableConnection::graceful_shutdown;
+                self.run(connection, finish, &carried.holding).await;
             }
         }
         if let Some(socket) = carried.socket() {
@@ -109,29 +114,53 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
     }
 
     /// Runs `connection` until it ends, `finish` asking it to begin no
-    /// other request once the process stops.
+    /// other request once the process stops or its life is over, which what
+    /// it is `holding` open puts off.
+    ///
+    /// The process cuts what outlasts its stop, so only what outlasts the
+    /// connection's own life is cut here.
     ///
     /// The connection is let go of as this is done: one that broke off
     /// before its `101` was sent still holds what would hand it back, and a
     /// WebSocket's work that waited for it would wait for ever.
-    async fn run<F, E>(&self, connection: F, finish: fn(Pin<&mut F>))
+    async fn run<F, E>(&self, connection: F, finish: fn(Pin<&mut F>), holding: &Holding)
     where
         F: Future<Output = Result<(), E>>,
         E: fmt::Display,
     {
         let mut connection = pin!(connection);
-        let ended = match first(connection.as_mut(), stopped(self.told.clone())).await {
-            Raced::One(ended) => ended,
-            Raced::Other(()) => {
+        let Terms { connections, grace } = self.terms;
+        let over = first(
+            stopped(self.told.clone()),
+            holding.outlived(connections.life),
+        );
+        let ended = match first(connection.as_mut(), over).await {
+            Raced::One(ended) => Some(ended),
+            Raced::Other(Raced::One(())) => {
                 finish(connection.as_mut());
-                connection.await
+                Some(connection.await)
+            }
+            Raced::Other(Raced::Other(())) => {
+                finish(connection.as_mut());
+                match first(connection, holding.outlived(grace)).await {
+                    Raced::One(ended) => Some(ended),
+                    Raced::Other(()) => None,
+                }
             }
         };
-        if let Err(error) = ended {
-            self.notes.write(
+        match ended {
+            Some(Ok(())) => {}
+            Some(Err(error)) => self.notes.write(
                 Level::Debug,
                 &format!("a connection ended in an error: {error}"),
-            );
+            ),
+            None => self.notes.write(
+                Level::Debug,
+                &format!(
+                    "a connection was cut {} ms after its life was over",
+                    grace.as_millis()
+                ),
+            ),
         }
     }
 }

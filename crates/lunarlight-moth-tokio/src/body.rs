@@ -19,6 +19,7 @@ use lunarlight_secret::SecretText;
 use tokio::sync::watch;
 
 use crate::notes::Notes;
+use crate::open::{Holding, Open};
 use crate::socket::served;
 use crate::task::stopped;
 use crate::timer::TokioTimer;
@@ -32,6 +33,8 @@ pub(crate) struct Carrying {
     pub(crate) told: watch::Receiver<bool>,
     /// How long a request's body may take to arrive.
     pub(crate) body: Duration,
+    /// The streams the connection holds open.
+    pub(crate) holding: Holding,
     /// The work over the socket the connection was upgraded to, where it
     /// was.
     pub(crate) socket: Arc<Mutex<Option<Boxed<'static, ()>>>>,
@@ -45,6 +48,7 @@ impl Carrying {
         Self {
             told,
             body,
+            holding: Holding::none(),
             socket: Arc::default(),
             notes,
         }
@@ -121,6 +125,7 @@ where
         Some(Connection::Events(events)) => Some(Sent::Streamed {
             writing: events.writing(TokioTimer),
             stop: Box::pin(stopped(carrying.told.clone())),
+            _open: carrying.holding.open(),
         }),
         Some(Connection::Socket(accepted)) => {
             let work = served(
@@ -168,6 +173,8 @@ pub(crate) enum Sent {
     Streamed {
         writing: Writing,
         stop: Boxed<'static, ()>,
+        /// What keeps the connection past its life, until the stream ends.
+        _open: Open,
     },
 }
 
@@ -201,7 +208,7 @@ impl Body for Sent {
         let sent = self.get_mut();
         match sent {
             Self::Whole(bytes) => Poll::Ready(bytes.take().map(|bytes| Ok(Frame::data(bytes)))),
-            Self::Streamed { writing, stop } => {
+            Self::Streamed { writing, stop, .. } => {
                 // A stream ends as the process stops, so that its
                 // connection is let go of within the grace; the stop is
                 // dropped with it, as a stop that is done is never asked

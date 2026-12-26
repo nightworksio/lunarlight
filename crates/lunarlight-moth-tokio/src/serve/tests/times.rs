@@ -1,6 +1,9 @@
 //! How long a client is given.
 
-use lunarlight_moth::Body;
+use std::sync::Mutex;
+
+use lunarlight_moth::{Body, EventStream, Publisher};
+use lunarlight_sse::Frame;
 
 use super::*;
 
@@ -125,5 +128,112 @@ async fn a_client_that_reads_nothing_of_its_answer_is_let_go_of_after_thirty_sec
         assert!(answered.ends_with("\r\n\r\nhello"), "{answered}");
         let cut = read_after(Duration::from_secs(31), protocols).await;
         assert_eq!(cut.len(), 64, "what the connection held: {cut}");
+    }
+}
+
+/// How long the connections of the tests below are kept, each given
+/// [`SECOND`] of grace after.
+const LIFE: Duration = Duration::from_secs(5);
+
+/// The terms of a process whose connections are kept for [`LIFE`].
+fn living(protocols: Protocols) -> Terms {
+    terms(protocols, |connections| connections.life = LIFE)
+}
+
+/// An application that greets after `pause`.
+fn slow(pause: Duration) -> App<()> {
+    App::new(())
+        .get("/hello", move || async move {
+            tokio::time::sleep(pause).await;
+            "hello"
+        })
+        .unwrap()
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_connection_s_life_ends_once_the_request_under_way_is_answered() {
+    for protocols in EACH {
+        for (pause, ends) in [
+            (Duration::ZERO, LIFE),
+            (Duration::from_millis(5_500), Duration::from_millis(5_500)),
+        ] {
+            let (answered, waited, said) = closed(slow(pause), KEEPING, living(protocols)).await;
+            assert!(answered.ends_with("\r\n\r\nhello"), "{answered}");
+            assert_eq!(waited, ends);
+            assert_eq!(said, ["info stopped"]);
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_request_still_under_way_once_the_grace_is_over_too_is_cut() {
+    for protocols in EACH {
+        let app = slow(Duration::from_secs(7));
+        let (answered, waited, said) = closed(app, KEEPING, living(protocols)).await;
+        assert_eq!(answered, "");
+        assert_eq!(waited, Duration::from_secs(6));
+        let cut = "debug a connection was cut 1000 ms after its life was over";
+        assert_eq!(said, [cut, "info stopped"]);
+    }
+}
+
+/// An application whose `/events` streams, once `pause` is over, what is
+/// published to the publisher it leaves in `kept`.
+fn streaming(pause: Duration, kept: &Arc<Mutex<Option<Publisher>>>) -> App<(), Held> {
+    let kept = Arc::clone(kept);
+    App::new(())
+        .events("/events", move |stream: EventStream| {
+            let (publisher, events) = stream.channel(4);
+            *kept.lock().unwrap() = Some(publisher);
+            async move {
+                tokio::time::sleep(pause).await;
+                events
+            }
+        })
+        .unwrap()
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stream_outlives_its_connection_s_life_which_ends_with_it() {
+    let asking = b"GET /events HTTP/1.1\r\nHost: notes.example\r\n\r\n";
+    let twenty = Duration::from_secs(20);
+    for protocols in EACH {
+        // A stream opened before the life is over, and one opened after it,
+        // within the grace.
+        for pause in [Duration::ZERO, Duration::from_millis(5_500)] {
+            let kept = Arc::default();
+            let app = streaming(pause, &kept);
+            let (client, server) = connected(asking).await;
+            let listener = Given(VecDeque::from([Ok(server)]));
+            let reading = async {
+                let began = tokio::time::Instant::now();
+                tokio::time::sleep(twenty).await;
+                let publisher = kept.lock().unwrap().take().unwrap();
+                publisher.send(&Frame::message("late")).await.unwrap();
+                drop(publisher);
+                (answer(client).await, began.elapsed())
+            };
+            let ((answered, waited), _) = asked(app, listener, living(protocols), reading).await;
+            assert!(answered.contains("data: late\n\n"), "{answered}");
+            assert!(answered.ends_with("0\r\n\r\n"), "{answered}");
+            assert_eq!(waited, twenty);
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_websocket_outlives_its_connection_s_life() {
+    for protocols in EACH {
+        let (mut client, server) = connected(HANDSHAKE).await;
+        let listener = Given(VecDeque::from([Ok(server)]));
+        let reading = async move {
+            let opened = head(&mut client).await;
+            let more = tokio::time::timeout(LIFE * 2, client.read_u8()).await;
+            (opened, more.is_err())
+        };
+        let terms = living(protocols);
+        let ((opened, open), _) = asked(socketed(), listener, terms, reading).await;
+        assert!(opened.starts_with("HTTP/1.1 101 "), "{opened}");
+        assert!(open, "the server sent nothing, and closed nothing");
     }
 }
