@@ -3063,6 +3063,7 @@ dependencies = [
  "lunarlight-moth",
  "lunarlight-queue",
  "lunarlight-rand",
+ "lunarlight-store",
  "lunarlight-testkit",
 ]
 

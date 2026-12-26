@@ -29,8 +29,11 @@ lunarlight-rand.workspace = true
 [dev-dependencies]
 # A message written as JSON and read back, in the example and the tests.
 lunarlight-json.workspace = true
-# A delivery's answer, of a future that answers at once.
-lunarlight-testkit.workspace = true
+# The SQL a table of messages set aside is kept in.
+lunarlight-store.workspace = true
+# A delivery's answer, of a future that answers at once; and a database and
+# a clock of fakes.
+lunarlight-testkit = { workspace = true, features = ["clock", "store"] }
 
 [lints]
 workspace = true

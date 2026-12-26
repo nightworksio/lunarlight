@@ -2,7 +2,7 @@
 //! the application for its host to hand each delivery to.
 
 use lunarlight_moth::{App, Feature, Hold};
-use lunarlight_queue::{Consumer, Doubled, Handler, Message, Queues};
+use lunarlight_queue::{Consumer, Doubled, Handler, Letters, Message, Queues};
 use lunarlight_rand::Random;
 
 /// What an application gains with this crate: a consumer for each of its
@@ -70,6 +70,36 @@ pub trait AppQueues: Sized {
     /// hands them deliveries beside the application, as AWS Lambda's does.
     /// None where it consumes no queue.
     fn take_queues(&mut self) -> Option<Queues>;
+
+    /// The application, whose messages set aside are `letters`: the tables
+    /// of its database that keep them, each with the queues it names, in
+    /// place of any it kept. What the `letters` commands of `moth-cli` read,
+    /// and no host.
+    ///
+    /// ```
+    /// use std::sync::Arc;
+    /// use std::time::Duration;
+    ///
+    /// use lunarlight_moth::App;
+    /// use lunarlight_moth_queue::AppQueues;
+    /// use lunarlight_queue::{Letters, QueueName, SqlQueue};
+    /// use lunarlight_store::Dialect;
+    /// use lunarlight_testkit::{FakeClock, ScriptedSql};
+    ///
+    /// let mail = QueueName::new("mail")?;
+    /// let sql = Arc::new(ScriptedSql::new(Dialect::Postgres));
+    /// let table = SqlQueue::new(sql, FakeClock::default(), Duration::from_mins(1))?;
+    /// let letters = Letters::new().queue(Arc::new(table), [mail]);
+    /// let app = App::new(()).keep_letters(letters);
+    /// assert!(app.letters().is_some());
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    fn keep_letters(self, letters: Letters) -> Self;
+
+    /// The messages the application keeps set aside, where it says where
+    /// they are.
+    fn letters(&self) -> Option<&Letters>;
 }
 
 /// The consumers of an application's queues, as the part of it they are:
@@ -81,6 +111,18 @@ pub struct Consumers(Queues);
 impl Feature for Consumers {
     fn work(&self) -> Option<&'static str> {
         Some("the consumers of its queues")
+    }
+}
+
+/// Where an application's messages set aside are kept, as the part of it
+/// they are: what [`AppQueues::keep_letters`] keeps. They wait for an
+/// operator, so they are no work of a host's.
+#[derive(Debug, Default)]
+pub struct SetAside(Letters);
+
+impl Feature for SetAside {
+    fn work(&self) -> Option<&'static str> {
+        None
     }
 }
 
@@ -102,6 +144,14 @@ impl<C: Send + Sync + 'static, K: Hold> AppQueues for App<C, K> {
     fn take_queues(&mut self) -> Option<Queues> {
         self.take_feature::<Consumers>()
             .map(|consumers| consumers.0)
+    }
+
+    fn keep_letters(self, letters: Letters) -> Self {
+        self.keep(SetAside(letters))
+    }
+
+    fn letters(&self) -> Option<&Letters> {
+        self.feature::<SetAside>().map(|kept| &kept.0)
     }
 }
 

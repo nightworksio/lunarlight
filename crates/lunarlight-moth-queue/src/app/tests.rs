@@ -1,9 +1,13 @@
+use std::sync::Arc;
+use std::time::Duration;
+
 use lunarlight_json::{New, Node};
 use lunarlight_queue::{
-    Delivery, Envelope, Failure, MessageId, Queue, QueueName, Received, Unfit, Verdict,
+    Delivery, Envelope, Failure, MessageId, Queue, QueueName, Received, SqlQueue, Unfit, Verdict,
 };
 use lunarlight_rand::Undrawn;
-use lunarlight_testkit::answered;
+use lunarlight_store::Dialect;
+use lunarlight_testkit::{FakeClock, ScriptedSql, answered};
 
 use super::*;
 
@@ -78,4 +82,23 @@ fn a_queue_added_twice_is_refused() {
     let doubled = app.queue(consumer("mail")).unwrap_err();
     assert_eq!(doubled.kind(), "doubled");
     assert_eq!(doubled.queue().as_str(), "mail");
+}
+
+#[test]
+fn an_application_says_where_its_messages_set_aside_are_and_no_host_runs_them() {
+    let app = App::new(());
+    assert!(app.letters().is_none());
+    let sql = Arc::new(ScriptedSql::new(Dialect::Sqlite));
+    let table = SqlQueue::new(
+        Arc::clone(&sql),
+        FakeClock::default(),
+        Duration::from_mins(1),
+    )
+    .unwrap();
+    let app = app.keep_letters(Letters::new().queue(Arc::new(table), [mail()]));
+    let shelves = app.letters().unwrap().shelves();
+    assert_eq!(shelves.len(), 1);
+    assert_eq!(shelves[0].queues(), [mail()]);
+    assert_eq!(app.feature::<SetAside>().unwrap().work(), None);
+    sql.finish().unwrap();
 }

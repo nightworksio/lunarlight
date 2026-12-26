@@ -105,9 +105,9 @@ lunarlight-moth-auth = { path = "crates/lunarlight-moth-auth" }
 lunarlight-moth-contract = { path = "crates/lunarlight-moth-contract" }
 lunarlight-moth-mcp = { path = "crates/lunarlight-moth-mcp" }
 lunarlight-moth-otel = { path = "crates/lunarlight-moth-otel" }
-lunarlight-moth-queue = { path = "crates/lunarlight-moth-queue" }
-# Moth's SQL. Without its default features, as the core is: a crate that
-# names it turns on what it takes.
+# Moth's queues and its SQL. Without their default features, as the core is:
+# a crate that names one turns on what it takes.
+lunarlight-moth-queue = { path = "crates/lunarlight-moth-queue", default-features = false }
 lunarlight-moth-sql = { path = "crates/lunarlight-moth-sql", default-features = false }
 lunarlight-moth-workflow = { path = "crates/lunarlight-moth-workflow" }
 lunarlight-named = { path = "crates/lunarlight-named" }

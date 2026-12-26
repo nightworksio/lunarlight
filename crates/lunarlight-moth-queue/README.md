@@ -18,6 +18,9 @@ What is here:
   delivery to.
 - `Consumers`, the part of an application they are, which a host that
   delivers messages names among what it runs.
+- `SetAside`, where the application keeps the messages set aside, given
+  with `app.keep_letters(letters)`, which the `letters` commands of
+  `moth-cli` read.
 
 ## Hosts
 
