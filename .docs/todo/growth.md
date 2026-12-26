@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
 Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 to P9.179 and
-P9.181 to P9.183: what a self-hosted application, its clients and its
+P9.181 to P9.185: what a self-hosted application, its clients and its
 plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
 rules and every other package. Each box lands whole, with its vectors, its
 twins and its docs, as a pull request of its own or a stack of them.
@@ -250,3 +250,14 @@ twins and its docs, as a pull request of its own or a stack of them.
       default, hands each over as the forge crate's annotation. The Rust
       crate, its vectors, the TypeScript twin, the bridge, the C surface
       and the Go module carry it.
+- [ ] **P9.184 `activitypub`: a key kept from an earlier delivery.**
+      (agent: `lunarlight-extractor`, S) `Owned::kept` makes the key an
+      inbox checks a delivery with from one the caller keeps and vouches
+      for, held to the actor's origin, and `is_kept` tells it from one a
+      document confirmed. The Rust crate, its vectors and the TypeScript
+      twin carry it.
+- [ ] **P9.185 `oci`: a listing leaves nothing out unsaid.** (agent:
+      `lunarlight-extractor`, S) A catalog passes over a name that is no
+      repository and says which. A short page whose `Link` cannot be read,
+      and a page with no entry whose `Link` leads on, end no listing. The
+      Rust crate and its vectors carry it.
