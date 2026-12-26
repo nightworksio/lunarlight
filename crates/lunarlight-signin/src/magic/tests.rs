@@ -338,6 +338,27 @@ fn a_sender_that_fails_changes_no_answer_and_was_handed_the_link() {
 }
 
 #[test]
+fn an_outbox_that_is_full_answers_a_known_address_as_an_unknown_one() {
+    let held = fresh();
+    let (who, crypto) = (listed(), crypto());
+    let kv: &FakeKv = &held.kv;
+    let ports = over(&who, kv, &crypto, &held);
+    let sender = Arc::new(Recorded::new());
+    let outbox = Outbox::bounded(std::num::NonZeroUsize::MIN, Arc::clone(&sender), |_| {});
+    outbox.put(Notice::Taken {
+        address: "bo@example.test".to_owned(),
+    });
+    assert_eq!(run(links().ask(&ports, &outbox, ADA, None)), Ok(()));
+    assert_eq!(run(links().ask(&ports, &outbox, EVE, None)), Ok(()));
+    // Nothing was sent while either waited, and the one there was no place
+    // for never is.
+    assert_eq!(sender.sent(), Vec::<Notice>::new());
+    run(outbox.finish().unwrap());
+    let kinds: Vec<&str> = sender.sent().iter().map(Notice::kind).collect();
+    assert_eq!(kinds, ["taken"]);
+}
+
+#[test]
 fn an_address_that_is_none_is_refused_before_anything_is_counted() {
     let held = fresh();
     let long = format!("{}@example.test", "a".repeat(242));

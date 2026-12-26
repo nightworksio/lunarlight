@@ -17,10 +17,10 @@
 //! the mail is written. For an address nobody signs in by, the token and
 //! the mail are then let go and nothing is sent.
 //!
-//! What is not made equal is the application's own: how long its
-//! [`Addresses`] takes to find somebody or nobody, and how long its
-//! [`Notices`] takes to send. A sender that hands the mail to a queue and
-//! answers at once keeps the two alike, as [`Notices`] says.
+//! Nothing is sent before the answer: the mail is put in an [`Outbox`],
+//! which sends it once the application has answered. What is not made equal
+//! is the application's own: how long its [`Addresses`] takes to find
+//! somebody or nobody.
 //!
 //! # What binds a link
 //!
@@ -68,7 +68,8 @@ use lunarlight_token::{Claims, Expect, Keys, Kind, Mint, Signing};
 use crate::account::{named, unkept};
 use crate::kept::{self, Place};
 use crate::limited;
-use crate::notice::{Notice, Notices};
+use crate::notice::Notice;
+use crate::outbox::Outbox;
 use crate::refused::{SignInRefusal, stored};
 use crate::session::{Sessions, Started};
 
@@ -290,10 +291,11 @@ impl MagicLinks {
     }
 
     /// A link asked for by `address`, from the client `client` names, its
-    /// address or the network it is in, where the host names one: where the application's `addresses` say somebody
-    /// signs in by it, the address is sent [`Notice::SignIn`] through
-    /// `sender`. The answer is the same where nobody does, and where the
-    /// notice could not be sent.
+    /// address or the network it is in, where the host names one: where the
+    /// application's `addresses` say somebody signs in by it,
+    /// [`Notice::SignIn`] is put in `outbox` for the address, to be sent
+    /// once this is answered. The answer is the same where nobody does, and
+    /// where the notice could not be sent.
     ///
     /// The address and the client are each counted against their limit
     /// before anything is looked up, so a limit says nothing of an
@@ -314,10 +316,10 @@ impl MagicLinks {
     /// could be drawn; and [`SignInRefusal::Setting`] where the token could
     /// not be signed, or the subject `addresses` answered is none a token
     /// carries, which is said of an address that signs somebody in alone.
-    pub async fn ask<A, K, S, R, C, M>(
+    pub async fn ask<A, K, S, R, C>(
         &self,
         ports: &LinkPorts<'_, A, K, S, R, C>,
-        sender: &M,
+        outbox: &Outbox,
         address: &str,
         client: Option<&str>,
     ) -> Result<(), SignInRefusal>
@@ -327,7 +329,6 @@ impl MagicLinks {
         S: Signer + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
-        M: Notices + ?Sized,
     {
         let name = named(address).ok_or(SignInRefusal::Address)?;
         let by_address = limited::by_address(&name);
@@ -346,14 +347,11 @@ impl MagicLinks {
             .map_err(|error| unsigned(error.reason()))?;
         let letter = self.mail.written(self.link(minted.token().expose()));
         if found.is_some() {
-            let notice = Notice::SignIn {
+            outbox.put(Notice::SignIn {
                 address: name,
                 letter: Box::new(letter),
                 lasts: self.lasts,
-            };
-            // Whether it went is the sender's to log: the answer is the
-            // one an address nobody signs in by gets.
-            let _ = sender.send(notice).await;
+            });
         }
         Ok(())
     }

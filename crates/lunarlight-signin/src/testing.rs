@@ -2,9 +2,10 @@
 //! the random bytes they are handed, and the requests a browser sends.
 
 use std::future::{Future, ready};
+use std::ops::Deref;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering::SeqCst;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use http::header::{COOKIE, HeaderName};
@@ -17,6 +18,7 @@ use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled, sendable};
 
 use crate::notice::{Notice, Notices, Unsent};
+use crate::outbox::Outbox;
 use crate::refused::SignInRefusal;
 use crate::session::{Session, Sessions};
 
@@ -111,41 +113,75 @@ impl Kv for Failing<'_> {
 
 /// What sends nothing and keeps every notice it is handed, in their
 /// order, answering [`Unsent`] where it was made to fail.
-#[derive(Default)]
-pub(crate) struct Recorded {
+struct Kept {
     held: Mutex<Vec<Notice>>,
     failing: bool,
+}
+
+impl Notices for Kept {
+    fn send(&self, notice: Notice) -> impl Future<Output = Result<(), Unsent>> + Send {
+        self.held.lock().unwrap().push(notice);
+        ready(if self.failing { Err(Unsent) } else { Ok(()) })
+    }
+}
+
+/// An outbox over a [`Kept`], sent as the test asks what was sent.
+pub(crate) struct Recorded {
+    kept: Arc<Kept>,
+    outbox: Outbox,
 }
 
 impl Recorded {
     /// One that sends.
     pub(crate) fn new() -> Self {
-        Self::default()
+        Self::over(false)
     }
 
     /// One whose every notice is not sent.
     pub(crate) fn failing() -> Self {
-        Self {
-            failing: true,
-            ..Self::default()
+        Self::over(true)
+    }
+
+    fn over(failing: bool) -> Self {
+        let kept = Arc::new(Kept {
+            held: Mutex::default(),
+            failing,
+        });
+        let outbox = Outbox::new(Arc::clone(&kept), |_| {});
+        Self { kept, outbox }
+    }
+
+    /// What was sent, once everything that waited is.
+    fn emptied(&self) -> MutexGuard<'_, Vec<Notice>> {
+        if let Some(work) = self.outbox.finish() {
+            run(work);
         }
+        self.kept.held.lock().unwrap()
     }
 
     /// Every notice it was handed and holds, the first first.
     pub(crate) fn sent(&self) -> Vec<Notice> {
-        self.held.lock().unwrap().clone()
+        self.emptied().clone()
     }
 
     /// The notice it was handed last, taken from what it holds.
     pub(crate) fn last(&self) -> Option<Notice> {
-        self.held.lock().unwrap().pop()
+        self.emptied().pop()
+    }
+}
+
+/// Handed to what asks for an outbox as the one it holds.
+impl Deref for Recorded {
+    type Target = Outbox;
+
+    fn deref(&self) -> &Outbox {
+        &self.outbox
     }
 }
 
 impl Notices for Recorded {
     fn send(&self, notice: Notice) -> impl Future<Output = Result<(), Unsent>> + Send {
-        self.held.lock().unwrap().push(notice);
-        ready(if self.failing { Err(Unsent) } else { Ok(()) })
+        self.kept.send(notice)
     }
 }
 

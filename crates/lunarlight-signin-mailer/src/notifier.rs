@@ -21,7 +21,8 @@ use lunarlight_signin::{Notice, Notices, Unsent};
 type Told = dyn Fn(&'static str, &MailError) + Send + Sync;
 
 /// A [`Mailer`] that sends the notices of `lunarlight-signin`: its
-/// `Notices`, which an application hands `Passwords` and `MagicLinks`.
+/// `Notices`, which an application makes the `Outbox` of its `Passwords` and
+/// `MagicLinks` over.
 ///
 /// A notice that is handed over written, a sign-in link's, is sent as it
 /// is: the application worded it where it set its links up. Every other
@@ -33,10 +34,9 @@ type Told = dyn Fn(&'static str, &MailError) + Send + Sync;
 /// [`notify`](Self::notify), in an error that repeats neither the address
 /// nor the link.
 ///
-/// A notice goes out only where its address has an account, so a sender
-/// that takes long to answer says by its time what the answer does not.
-/// An application that would not have it said hands the notice to a
-/// queue, and sends it here from the queue's consumer.
+/// It takes as long as a mail does, and no answer waits for it: `signin`
+/// sends a notice through its `Outbox` alone, once whoever asked was
+/// answered.
 pub struct Notifier<T, C, R> {
     mailer: Mailer<T, C, R>,
     worded: Option<Worded>,

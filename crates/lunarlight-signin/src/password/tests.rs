@@ -9,7 +9,7 @@ use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled};
 
 use super::*;
 use crate::account::{DynAccounts, Unkept};
-use crate::notice::{DynNotices, Unsent};
+use crate::notice::{DynNotices, Notices, Unsent};
 use crate::testing::{Failing, Ports, Recorded, keys, loaded, run};
 
 mod links;

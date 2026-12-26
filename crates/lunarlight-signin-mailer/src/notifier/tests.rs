@@ -6,7 +6,7 @@ use lunarlight_crypto::SharedKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_mailer::{Mailbox, Template};
 use lunarlight_secret::Secret;
-use lunarlight_signin::{Addresses, LinkMail, LinkPorts, MagicLinks, Unkept};
+use lunarlight_signin::{Addresses, LinkMail, LinkPorts, MagicLinks, Outbox, Unkept};
 use lunarlight_testkit::{
     FakeClock, FakeKv, FakeNotices, FakeRandom, FakeTransport, answered, sendable,
 };
@@ -108,9 +108,9 @@ fn links(html: bool) -> MagicLinks {
     MagicLinks::new(signing, keys, "https://notes.example/in", mail).unwrap()
 }
 
-/// What asking `links` for a link by [`ADA`] answers, the link sent
-/// through `sender`.
-fn asked<M: Notices>(links: &MagicLinks, sender: &M) -> bool {
+/// Whether a link of `links` was asked for by [`ADA`] and sent, through
+/// `sender`.
+fn asked<M: Notices + Send + 'static>(links: &MagicLinks, sender: &Arc<M>) -> bool {
     let (who, kv, crypto) = (
         Anybody,
         FakeKv::default(),
@@ -125,12 +125,15 @@ fn asked<M: Notices>(links: &MagicLinks, sender: &M) -> bool {
         random: &random,
         clock: &clock,
     };
-    run(links.ask(&ports, sender, ADA, None)).is_ok()
+    let outbox = Outbox::new(Arc::clone(sender), |_| {});
+    let answer = run(links.ask(&ports, &outbox, ADA, None));
+    run(outbox.finish().unwrap());
+    answer.is_ok()
 }
 
 /// The notice of a sign-in link, as `lunarlight-signin` hands it over.
 fn sign_in(html: bool) -> Notice {
-    let notices = FakeNotices::default();
+    let notices = Arc::new(FakeNotices::default());
     assert!(asked(&links(html), &notices));
     notices.last().unwrap()
 }
@@ -247,7 +250,7 @@ fn the_port_sends_a_notice_and_answers_nothing_else() {
 
 #[test]
 fn a_sign_in_link_asked_for_goes_out_through_the_port() {
-    let notifier = lettering();
+    let notifier = Arc::new(lettering());
     assert!(asked(&links(true), &notifier));
     let written = written(&notifier);
     assert_eq!(written.len(), 1);

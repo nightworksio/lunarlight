@@ -32,7 +32,8 @@ use crate::account::{Account, Accounts, named, unkept};
 use crate::kept::Record;
 use crate::limited::{self, by_address, by_subject};
 use crate::link::Link;
-use crate::notice::{Notice, Notices};
+use crate::notice::Notice;
+use crate::outbox::Outbox;
 use crate::refused::SignInRefusal;
 use crate::session::{Session, Sessions, Started};
 
@@ -213,8 +214,9 @@ impl Passwords {
     /// An account asked for by `address`, with `password`.
     ///
     /// Where no account signs in by the address, one is made, its address
-    /// not verified, and the address is sent [`Notice::Verify`]. Where one
-    /// does, nothing is made and the address is sent [`Notice::Taken`].
+    /// not verified, and [`Notice::Verify`] is put in `outbox` for it.
+    /// Where one does, nothing is made and what is put there is
+    /// [`Notice::Taken`]. Either is sent once this is answered.
     /// The answer is the same, and the password is hashed, either way: so
     /// whoever asks learns nothing of the address, and nobody is signed
     /// in by asking.
@@ -228,10 +230,10 @@ impl Passwords {
     /// did not answer; [`SignInRefusal::Unrandom`] where nothing could be
     /// drawn; and [`SignInRefusal::Setting`] where no hash is made as the
     /// application says.
-    pub async fn register<A, K, R, C, S>(
+    pub async fn register<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
-        sender: &S,
+        outbox: &Outbox,
         address: &str,
         password: &Secret<String>,
     ) -> Result<(), SignInRefusal>
@@ -240,7 +242,6 @@ impl Passwords {
         K: Kv + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
-        S: Notices + ?Sized,
     {
         let name = named(address).ok_or(SignInRefusal::Address)?;
         self.fits(password)?;
@@ -248,11 +249,9 @@ impl Passwords {
         let hash = self.made(ports.random, password)?;
         let added = ports.accounts.add(&name, &hash.written()).await;
         if let Some(subject) = added.map_err(unkept)? {
-            return self.verifying(ports, sender, &subject, &name).await;
+            return self.verifying(ports, outbox, &subject, &name).await;
         }
-        // Whether it went is the sender's to log: the answer is the one a
-        // new address gets.
-        let _ = sender.send(Notice::Taken { address: name }).await;
+        outbox.put(Notice::Taken { address: name });
         Ok(())
     }
 
@@ -371,9 +370,9 @@ impl Passwords {
     }
 
     /// A reset asked for by `address`: where an account signs in by it,
-    /// a token is kept and the address is sent [`Notice::Reset`]. The
-    /// answer is the same where none does, and where the notice could not
-    /// be sent.
+    /// a token is kept and [`Notice::Reset`] is put in `outbox`, to be sent
+    /// to the address once this is answered. The answer is the same where
+    /// none does, and where the notice could not be sent.
     ///
     /// The token is kept as its SHA-256, with the account's subject and a
     /// mark of the password it has, for [`RESET_LASTS`] unless the
@@ -386,10 +385,10 @@ impl Passwords {
     /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
     /// did not answer; and [`SignInRefusal::Unrandom`] where no token could
     /// be drawn.
-    pub async fn forgot<A, K, R, C, S>(
+    pub async fn forgot<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
-        sender: &S,
+        outbox: &Outbox,
         address: &str,
     ) -> Result<(), SignInRefusal>
     where
@@ -397,7 +396,6 @@ impl Passwords {
         K: Kv + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
-        S: Notices + ?Sized,
     {
         let name = named(address).ok_or(SignInRefusal::Address)?;
         self.held(ports, &self.mails, &by_address(&name)).await?;
@@ -412,15 +410,11 @@ impl Passwords {
         let issued = self
             .reset
             .issue(ports.kv, ports.random, ports.clock, members);
-        let token = issued.await?;
-        let notice = Notice::Reset {
-            token,
+        outbox.put(Notice::Reset {
+            token: issued.await?,
             lasts: self.reset.lasts(),
             address: account.address,
-        };
-        // Whether it went is the sender's to log: the answer is the one
-        // an address with no account gets.
-        let _ = sender.send(notice).await;
+        });
         Ok(())
     }
 
@@ -512,9 +506,9 @@ impl Passwords {
         Ok(account.subject)
     }
 
-    /// The link that verifies its address, sent again to the account of
-    /// `subject`, as its holder asks while signed in. Nothing is sent to
-    /// an account whose address is verified, or to none.
+    /// The link that verifies its address, put in `outbox` again for the
+    /// account of `subject`, as its holder asks while signed in. Nothing is
+    /// sent to an account whose address is verified, or to none.
     ///
     /// # Errors
     ///
@@ -522,10 +516,10 @@ impl Passwords {
     /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
     /// did not answer; and [`SignInRefusal::Unrandom`] where no token could
     /// be drawn.
-    pub async fn verification<A, K, R, C, S>(
+    pub async fn verification<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
-        sender: &S,
+        outbox: &Outbox,
         subject: &str,
     ) -> Result<(), SignInRefusal>
     where
@@ -533,7 +527,6 @@ impl Passwords {
         K: Kv + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
-        S: Notices + ?Sized,
     {
         let Some(account) = ports.accounts.of(subject).await.map_err(unkept)? else {
             return Ok(());
@@ -543,7 +536,7 @@ impl Passwords {
         }
         let address = by_address(&account.address);
         self.held(ports, &self.mails, &address).await?;
-        self.verifying(ports, sender, &account.subject, &account.address)
+        self.verifying(ports, outbox, &account.subject, &account.address)
             .await
     }
 
@@ -584,12 +577,12 @@ impl Passwords {
     }
 
     /// A token that verifies `address` for the account of `subject`,
-    /// kept, and the notice that carries it sent. Whether it went is the
-    /// sender's to log: its holder asks for it again.
-    async fn verifying<A, K, R, C, S>(
+    /// kept, and the notice that carries it put in `outbox`. Whoever never
+    /// gets it asks for it again.
+    async fn verifying<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
-        sender: &S,
+        outbox: &Outbox,
         subject: &str,
         address: &str,
     ) -> Result<(), SignInRefusal>
@@ -598,7 +591,6 @@ impl Passwords {
         K: Kv + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
-        S: Notices + ?Sized,
     {
         let members = vec![
             (SUBJECT, New::String(subject)),
@@ -607,13 +599,11 @@ impl Passwords {
         let issued = self
             .verify
             .issue(ports.kv, ports.random, ports.clock, members);
-        let notice = Notice::Verify {
+        outbox.put(Notice::Verify {
             token: issued.await?,
             lasts: self.verify.lasts(),
             address: address.to_owned(),
-        };
-        // Whether it went is the sender's to log.
-        let _ = sender.send(notice).await;
+        });
         Ok(())
     }
 

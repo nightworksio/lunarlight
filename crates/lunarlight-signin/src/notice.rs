@@ -161,12 +161,11 @@ lunarlight_port::port! {
     /// What sends a person a [`Notice`]: the port the application implements
     /// over its mail.
     ///
-    /// An answer of [`Passwords`](crate::Passwords) says nothing of whether
-    /// an address has an account, and a notice goes out only where it has
-    /// one. So a sender that takes long to answer says by its time what the
-    /// answer does not: one that hands the notice to a queue and answers at
-    /// once keeps both alike. A notice it could not send is its own to log,
-    /// as the answer is the same either way.
+    /// It is reached through an [`Outbox`](crate::Outbox) alone, which sends
+    /// a notice once whoever asked was answered. So it may take as long as a
+    /// mail does, and no answer says by its time whether an address has an
+    /// account. Why a notice was not sent is its own to log, as the answer
+    /// is the same either way.
     ///
     /// The method returns `impl Future + Send` and is no `async fn`, so that
     /// a host may move the work to another thread.

@@ -6,7 +6,8 @@ the application's own wording.
 `lunarlight-signin` hands what a person is sent to a port, and
 `lunarlight-mailer` sends mail over an SMTP server or a provider's API.
 Each works without the other, and `Notifier` is the one over the
-other: the `Notices` a program hands `Passwords` and `MagicLinks`.
+other: the `Notices` a program makes the `Outbox` of its `Passwords` and
+`MagicLinks` over.
 
 It writes each notice of a password's work from the application's
 `Wording`, and sends a sign-in link's mail as it was worded. A program
@@ -15,6 +16,28 @@ that signs people in by links alone words nothing, and takes
 
 What was not sent is answered as `Unsent`, which holds nothing. Why is
 told by the notice's kind to what `Notifier::telling` names.
+
+```rust
+use lunarlight_mailer::{Mailbox, Mailer};
+use lunarlight_signin::Outbox;
+use lunarlight_signin_mailer::Notifier;
+use lunarlight_testkit::{FakeClock, FakeRandom, FakeTransport};
+
+let mailer = Mailer::new(
+    Mailbox::parse("Notes <hello@notes.example>")?,
+    "notes.example",
+    FakeTransport::default(),
+    FakeClock::default(),
+    FakeRandom::seeded(7),
+)?;
+
+// Why a mail was not sent is the notifier's to say, and that a notice was
+// cut or had no place the outbox's.
+let notifier = Notifier::lettering(mailer)
+    .telling(|kind, error| eprintln!("the notice `{kind}` was not sent: {error}"));
+let outbox = Outbox::new(notifier, |lost| eprintln!("{lost}"));
+assert!(outbox.finish().is_none());
+```
 
 With the `problem` feature, which is off by default, a mail that was not
 sent explains itself as a `lunarlight_problem::Problem` under the

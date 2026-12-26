@@ -66,8 +66,8 @@
 //!   asked for, signed in to, and its password changed, each through the
 //!   application's own [`Accounts`]; a password is reset, and an address
 //!   verified, by a link whose token is kept as its SHA-256, lasts for a
-//!   time and is taken once; and what a person is sent goes through the
-//!   application's [`Notices`]. A guess is held to a limit for each
+//!   time and is taken once; and what a person is sent is put in an
+//!   [`Outbox`]. A guess is held to a limit for each
 //!   address, and no answer says whether an address has an account. A
 //!   reset ends every session of the account, and a change every one but
 //!   the session it was made in.
@@ -79,11 +79,15 @@
 //!   carries a token of `lunarlight-token`'s made for this purpose alone,
 //!   which lasts [`MAGIC_LASTS`] unless the application says and is spent
 //!   as it is followed. Its mail is the application's words, a
-//!   [`LinkMail`], the link escaped in its HTML part, and goes through
-//!   the application's [`Notices`]. Following it begins a session as every
+//!   [`LinkMail`], the link escaped in its HTML part, and is put in an
+//!   [`Outbox`]. Following it begins a session as every
 //!   sign-in does, in whichever browser it is followed in. A link that
 //!   can no longer be used is refused the same whatever the reason,
 //!   which its [`Unusable`] names for the log alone.
+//! - [`Outbox`]: what a person is sent, held until whoever asked was
+//!   answered, and then sent through the application's [`Notices`]. A
+//!   password's work and a link's take no other sender, so no answer waits
+//!   for a mail and says by its time whether an address has an account.
 //! - [`Provider`]: sign-in by OAuth and `OpenID` Connect, its state, its
 //!   PKCE verifier and its nonce kept in the store and answered once, its
 //!   ID token checked by `lunarlight-webhook`'s rules, with the provider's
@@ -120,10 +124,11 @@
 //! mail is written. For an address nobody signs in by, the token and the
 //! mail are then let go, and nothing is sent.
 //!
-//! What is not made equal is the application's own: how long its
-//! [`Addresses`] takes to find somebody or nobody, and how long its
-//! [`Notices`] takes to send. A sender that hands the mail to a queue and
-//! answers at once keeps the two alike.
+//! Nothing is sent before the answer: the mail is put in an [`Outbox`],
+//! which holds it until the application has answered. Where the outbox is
+//! full the mail is let go of and the answer is the same. What is left to
+//! the application is how long its [`Addresses`] takes to find somebody or
+//! nobody.
 //!
 //! Nothing binds a link to the browser that asked for it: a mail is read
 //! on another device as often as not, and the link opens there. It proves
@@ -213,6 +218,7 @@ mod limited;
 mod link;
 mod magic;
 mod notice;
+mod outbox;
 #[cfg(feature = "passkey")]
 mod passkey;
 #[cfg(feature = "password")]
@@ -237,6 +243,7 @@ pub use magic::{
     MAGIC_LASTS, MAGIC_PARAMETER, MAGIC_PURPOSE, MOST_MAGIC_LASTS, MagicLinks, Unusable,
 };
 pub use notice::{DynNotices, Notice, Notices, Unsent};
+pub use outbox::{Lost, MOST_NOTICES_WAITING, Outbox, WhyLost};
 #[cfg(feature = "passkey")]
 pub use passkey::{Asked, PASSKEY_COOKIE, PasskeyRegistered, PasskeySignedIn, Passkeys};
 #[cfg(feature = "password")]
