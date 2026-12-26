@@ -84,7 +84,8 @@ impl NotAHost {
     }
 
     /// What is wrong with the entry, in `snake_case`: a host name's fault
-    /// as `HostNameError` names it, `address`, or `unreached`.
+    /// as `HostNameError` names it, `address`, `unreached`, or `labels`
+    /// where a list of hosts of one label names one with more.
     ///
     /// # Errors
     ///

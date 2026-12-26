@@ -11,13 +11,14 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ClassRef, ZendHashTable, Zval};
-use lunarlight_egress::{Hosts, Identity, Pin, Proxy, Roots, Timeout};
+use lunarlight_egress::outward::internal_ranges;
+use lunarlight_egress::{Hosts, Identity, OneLabel, Pin, Proxy, Roots, Timeout};
 
 use super::{NotAHost, NotAPinList, NotAProxy, Outward};
 use crate::failure;
 use crate::http::refusal::Kind;
 use crate::http::{changed, held, secret_text, text_of, url_of, withheld_url};
-use crate::ip::Address;
+use crate::ip::{Address, Range};
 use crate::number::whole;
 use crate::secret::{Secret, SecretText};
 use crate::thrown::made_by_factories;
@@ -110,6 +111,30 @@ impl Policy {
         let hosts = hosts.values().map(text_of).collect::<Result<Vec<_>, _>>()?;
         let hosts = Hosts::new(hosts).map_err(NotAHost::thrown)?;
         self.changed(|policy| policy.only(hosts))
+    }
+
+    /// The same policy, letting a connection lead to the hosts of one label
+    /// `hosts` names, such as `db` or `localhost`, wherever they are, this
+    /// machine and its network included. Every other host of one label is
+    /// refused before it is looked up, but where the policy allows internal
+    /// addresses.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` where an entry is no text, and a `NotAHost` where it
+    /// is no host of one label.
+    pub fn one_label(&self, hosts: &ZendHashTable) -> Result<Self, PhpException> {
+        let hosts = hosts.values().map(text_of).collect::<Result<Vec<_>, _>>()?;
+        let hosts = OneLabel::new(hosts).map_err(NotAHost::thrown)?;
+        self.changed(|policy| policy.one_label(hosts))
+    }
+
+    /// The ranges a policy that keeps connections out of internal addresses
+    /// refuses, in the order of their addresses, for a firewall's rules or a
+    /// list an application shows. An IPv6 address that carries an IPv4 one
+    /// is judged by the IPv4 one, which no range says.
+    pub fn internal_ranges() -> Vec<Range> {
+        internal_ranges().into_iter().map(Range).collect()
     }
 
     /// The same policy, refusing a connection to any of `addresses`, this
@@ -287,6 +312,8 @@ impl Policy {
         let hosts = policy.hosts.as_ref();
         let hosts = hosts.map(|hosts| hosts.iter().map(str::to_owned).collect::<Vec<_>>());
         shown.insert("only", hosts)?;
+        let one_label = policy.one_label.iter().map(str::to_owned);
+        shown.insert("oneLabel", one_label.collect::<Vec<_>>())?;
         let own = policy.own.iter().map(ToString::to_string);
         shown.insert("own", own.collect::<Vec<_>>())?;
         let roots = policy.roots.as_ref().map(|roots| roots.origin.clone());

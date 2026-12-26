@@ -49,6 +49,7 @@ final class EgressClassesTest extends TestCase
             'idle' => 30_000,
             'proxy' => 'direct',
             'only' => null,
+            'oneLabel' => [],
             'own' => [],
             'roots' => null,
             'pins' => null,
@@ -62,6 +63,7 @@ final class EgressClassesTest extends TestCase
         $policy = $standard
             ->outward(Outward::InternalAllowed)
             ->only(['example.com', '192.0.2.1'])
+            ->oneLabel(['DB', 'cache'])
             ->own([Address::read('203.0.113.7')])
             ->specialUseLookedUp()
             ->connect(1_500)
@@ -77,6 +79,7 @@ final class EgressClassesTest extends TestCase
             'idle' => 2_500,
             'proxy' => 'https://proxy.example:8443/',
             'only' => ['192.0.2.1', 'example.com'],
+            'oneLabel' => ['cache', 'db'],
             'own' => ['203.0.113.7'],
             'roots' => 'the company',
             'pins' => [self::PIN],
@@ -154,6 +157,15 @@ final class EgressClassesTest extends TestCase
         self::assertExplained($refused, 'Host number 2 on the list is not a name or an address on its own.');
     }
 
+    public function testAHostWithMoreThanOneLabelIsNotNamedAsOneOfThem(): void
+    {
+        $refused = Printing::thrown(static fn(): mixed => new Policy()->oneLabel(['db', 'api.example']));
+
+        self::assertInstanceOf(NotAHost::class, $refused);
+        self::assertSame([2, 3, 'labels'], [$refused->place, $refused->at, $refused->fault]);
+        self::assertExplained($refused, 'Host number 2 on the list is not a name of one label.');
+    }
+
     public function testAListOfPinsIsRefusedByItsLine(): void
     {
         $refused = Printing::thrown(static fn(): mixed => new Policy()->pins(self::PIN . "\n" . self::PIN . "\n"));
@@ -174,6 +186,12 @@ final class EgressClassesTest extends TestCase
         yield 'a host of no type' => [
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             static fn(): mixed => new Policy()->only([7]),
+            TypeError::class,
+            'a text of UTF-8 was expected',
+        ];
+        yield 'a host of one label of no type' => [
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            static fn(): mixed => new Policy()->oneLabel([7]),
             TypeError::class,
             'a text of UTF-8 was expected',
         ];

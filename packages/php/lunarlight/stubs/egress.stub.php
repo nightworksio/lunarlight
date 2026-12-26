@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Lunarlight\Egress {
     use InvalidArgumentException;
     use Lunarlight\Ip\Address;
+    use Lunarlight\Ip\Range;
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
@@ -74,7 +75,10 @@ namespace Lunarlight\Egress {
         /** The byte of the entry the fault is at, the first being 0. */
         public readonly int $at;
 
-        /** What is wrong with the entry, in `snake_case`: a host name's fault, `address`, or `unreached`. */
+        /**
+         * What is wrong with the entry, in `snake_case`: a host name's fault, `address`, `unreached`, or
+         * `labels` where a list of hosts of one label names one with more.
+         */
         public readonly string $fault;
 
         private function __construct()
@@ -238,6 +242,32 @@ namespace Lunarlight\Egress {
          * @throws NotAHost where an entry is no host on its own
          */
         public function only(array $hosts): self
+        {
+        }
+
+        /**
+         * The same policy, letting a connection lead to the hosts of one label `hosts` names, such
+         * as `db` or `localhost`, wherever they are, this machine and its network included. Every
+         * other host of one label is refused before it is looked up, but where the policy allows
+         * internal addresses.
+         *
+         * @param list<string> $hosts
+         *
+         * @throws TypeError where an entry is no text
+         * @throws NotAHost where an entry is no host of one label
+         */
+        public function oneLabel(array $hosts): self
+        {
+        }
+
+        /**
+         * The ranges a policy that keeps connections out of internal addresses refuses, in the order
+         * of their addresses, for a firewall's rules or a list an application shows. An IPv6 address
+         * that carries an IPv4 one is judged by the IPv4 one, which no range says.
+         *
+         * @return list<Range>
+         */
+        public static function internalRanges(): array
         {
         }
 
