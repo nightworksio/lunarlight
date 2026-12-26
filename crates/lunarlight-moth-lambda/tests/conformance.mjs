@@ -135,7 +135,7 @@ const asked = async (port, held) => {
 // function answers.
 try {
   const { port, gone } = await started(emulated, (port) => hello(through(port)));
-  said(await Promise.race([asked(port), gone]));
+  said(await Promise.race([asked(port, { streams: false }), gone]));
 } finally {
   emulator?.kill();
 }
