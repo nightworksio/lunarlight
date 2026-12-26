@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "jwt/a-type-escaped-and-no-key-id",
+  "input": {
+    "algorithm": "EdDSA",
+    "typ": "a\"\\/b",
+    "claims": []
+  },
+  "expect": {
+    "ok": {
+      "header": "{\"alg\":\"EdDSA\",\"typ\":\"a\\\"\\\\/b\"}",
+      "claims": "{}"
+    }
+  }
+}

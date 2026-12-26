@@ -1,0 +1,21 @@
+{
+  "component": "crypto",
+  "case": "jwt/with-a-type-of-its-own",
+  "input": {
+    "algorithm": "HS256",
+    "key_id": "2026-12",
+    "typ": "invite+jwt",
+    "claims": [
+      [
+        "sub",
+        "project-7"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"invite+jwt\",\"kid\":\"2026-12\"}",
+      "claims": "{\"sub\":\"project-7\"}"
+    }
+  }
+}
