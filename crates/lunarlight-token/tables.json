@@ -77,7 +77,7 @@
     ],
     [
       "bad_purpose",
-      "the purpose is not 1 to 64 ASCII letters, digits, `-` and `_`",
+      "the purpose is not 1 to 64 ASCII letters, digits, `-` and `_`, or is a standard type of JWT",
       false
     ],
     [
@@ -160,6 +160,28 @@
   "MOST_SUBJECT_BYTES": 128,
   "MOST_TOKEN_BYTES": 4096,
   "RANDOM_BYTES": 32,
+  "STANDARD_TYPES": [
+    "at",
+    "client-authentication",
+    "dpop",
+    "eat",
+    "entity-statement",
+    "explicit-registration-response",
+    "jwk-set",
+    "kb",
+    "logout",
+    "oauth-authz-req",
+    "provided-claims",
+    "resolve-response",
+    "secevent",
+    "statuslist",
+    "token-introspection",
+    "trust-mark",
+    "trust-mark-delegation",
+    "trust-mark-status-response",
+    "vc",
+    "vp"
+  ],
   "TOTP_DIGITS": 6,
   "TOTP_FEWEST_SECRET_BYTES": 16,
   "TOTP_MOST_DIGITS": 8,

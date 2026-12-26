@@ -60,7 +60,8 @@ pub enum Kind {
     WrongKey,
     /// The purpose asked for is not 1 to
     /// [`MOST_NAME_BYTES`](crate::MOST_NAME_BYTES) of the ASCII letters,
-    /// digits, `-` and `_`.
+    /// digits, `-` and `_`, or a token asked for would be of a standard's
+    /// type, one of [`STANDARD_TYPES`](crate::STANDARD_TYPES).
     BadPurpose,
     /// How long a token lasts is less than a second, or more than
     /// [`MOST_LIFE`](crate::MOST_LIFE).
@@ -193,7 +194,7 @@ impl fmt::Display for Kind {
             Self::WrongKey => f.write_str("the key is not an Ed25519 key"),
             Self::BadPurpose => write!(
                 f,
-                "the purpose is not 1 to {MOST_NAME_BYTES} ASCII letters, digits, `-` and `_`"
+                "the purpose is not 1 to {MOST_NAME_BYTES} ASCII letters, digits, `-` and `_`, or is a standard type of JWT"
             ),
             Self::BadLasts => write!(
                 f,

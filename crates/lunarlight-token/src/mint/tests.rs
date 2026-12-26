@@ -94,7 +94,7 @@ fn a_token_lasts_its_whole_seconds_from_one_to_400_days() {
 
 #[test]
 fn what_a_token_carries_is_checked_before_anything_is_drawn_or_signed() {
-    for purpose in ["", "in vite", "invite.", &"p".repeat(65)] {
+    for purpose in ["", "in vite", "invite.", "at", &"p".repeat(65)] {
         assert_eq!(
             kind(minted(&hmac(), &Mint::new(purpose, DAY))),
             "bad_purpose"

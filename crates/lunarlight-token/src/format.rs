@@ -16,6 +16,38 @@ use crate::error::Kind;
 /// passes for none of another, nor for any other JWT the same key signs.
 pub const TYPE_SUFFIX: &str = "+jwt";
 
+/// The purposes no token is for: before [`TYPE_SUFFIX`] each names the type a
+/// standard gives a JWT of its own, as IANA registers them among the media
+/// types that end in `+jwt`.
+///
+/// A token for one of them would be a real one of that type to whoever takes
+/// the key it is signed with: an access token of RFC 9068, for `at`, or a
+/// logout token, for `logout`. A type is read in either case (RFC 7515,
+/// section 4.1.9), and so is a purpose held to these. A registered type with
+/// a `.` in it is not here, as no purpose holds one.
+pub const STANDARD_TYPES: [&str; 20] = [
+    "at",
+    "client-authentication",
+    "dpop",
+    "eat",
+    "entity-statement",
+    "explicit-registration-response",
+    "jwk-set",
+    "kb",
+    "logout",
+    "oauth-authz-req",
+    "provided-claims",
+    "resolve-response",
+    "secevent",
+    "statuslist",
+    "token-introspection",
+    "trust-mark",
+    "trust-mark-delegation",
+    "trust-mark-status-response",
+    "vc",
+    "vp",
+];
+
 /// The most bytes a token is read from, asked before anything of it is
 /// decoded. The longest a token written here can be is 3507, with every text
 /// it carries as long as it may be and escaped to six times that.
@@ -126,6 +158,15 @@ pub(crate) fn name(text: &str) -> bool {
         && text
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+}
+
+/// Whether `text` is a purpose a token is for: a [`name`], and none of
+/// [`STANDARD_TYPES`] in any case.
+pub(crate) fn purposed(text: &str) -> bool {
+    name(text)
+        && !STANDARD_TYPES
+            .iter()
+            .any(|standard| standard.eq_ignore_ascii_case(text))
 }
 
 /// Whether `text` is 1 to [`MOST_SUBJECT_BYTES`] bytes, as each text a token

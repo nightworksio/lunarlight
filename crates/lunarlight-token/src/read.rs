@@ -9,7 +9,7 @@ use lunarlight_crypto::Verifier;
 use lunarlight_crypto::jws::Compact;
 
 use crate::error::{Error, Kind};
-use crate::format::{MOST_LIFE, MOST_TOKEN_BYTES, carried, name, said, typ};
+use crate::format::{MOST_LIFE, MOST_TOKEN_BYTES, carried, purposed, said, typ};
 use crate::hash::Hash;
 use crate::keys::Keys;
 use crate::mint::at;
@@ -232,7 +232,7 @@ impl Keys {
         V: Verifier + ?Sized,
         C: Clock + ?Sized,
     {
-        if !name(expect.purpose) {
+        if !purposed(expect.purpose) {
             return Err(Error::new(Kind::BadPurpose));
         }
         if !expect.issuer.is_none_or(carried) {

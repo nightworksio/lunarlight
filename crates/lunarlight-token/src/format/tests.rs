@@ -162,6 +162,20 @@ fn a_name_is_told_by_its_bytes() {
     assert_eq!(typ("invite"), "invite+jwt");
 }
 
+/// What another reader of the key's tokens takes for a type of a standard,
+/// in either case, is no purpose; what only holds one is.
+#[test]
+fn a_purpose_is_a_name_and_no_type_of_a_standard() {
+    for text in STANDARD_TYPES {
+        assert!(name(text), "{text}");
+        assert!(!purposed(text), "{text}");
+        assert!(!purposed(&text.to_ascii_uppercase()), "{text}");
+        assert!(purposed(&format!("{text}s")), "{text}");
+    }
+    assert!(purposed("invite"));
+    assert!(!purposed("in vite"));
+}
+
 /// The bound a token is read within has room for the longest there is: every
 /// text as long as it may be, and each byte of it escaped as JSON escapes a
 /// control.

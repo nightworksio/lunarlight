@@ -102,8 +102,9 @@ space, their members in this order:
   purpose, so that a token of one never passes for one of another, nor
   for any other JWT the same key signs, which carries another type or
   none. A purpose is 1 to `MOST_NAME_BYTES` of the ASCII letters,
-  digits, `-` and `_`. One that shares its key with another standard's
-  JWTs is not named as those are typed, such as `at` or `logout`.
+  digits, `-` and `_`, and none of `STANDARD_TYPES`, in either case: a
+  token for `at` or `logout` would be a real access token or logout token
+  to whoever takes the same key.
 - `kid` is the id of the key it is signed under, written as a purpose is.
   It picks one of the keys held and is nothing else: no key is fetched
   for it, nor read from `jwk`, `jku`, `x5c` or `x5u`, which are passed

@@ -10,7 +10,7 @@ use lunarlight_crypto::{Signer, encode_base64url};
 use lunarlight_rand::Random;
 
 use crate::error::{Error, Kind};
-use crate::format::{JTI_BYTES, MOST_LIFE, MOST_SECOND, carried, name, typ};
+use crate::format::{JTI_BYTES, MOST_LIFE, MOST_SECOND, carried, purposed, typ};
 use crate::hash::Hash;
 use crate::keys::Signing;
 use crate::token::Token;
@@ -179,7 +179,7 @@ impl Signing {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        if !name(mint.purpose) {
+        if !purposed(mint.purpose) {
             return Err(Error::new(Kind::BadPurpose));
         }
         let lasts = mint.lasts.as_secs();
