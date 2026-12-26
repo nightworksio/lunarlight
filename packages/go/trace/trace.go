@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"slices"
 	"strings"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
@@ -129,7 +130,9 @@ func writtenHeaders(headers []Header) [][2]string {
 }
 
 // Attribute is what is said of a span, a metric's point or a record under
-// a key: a text, a whole number of 64 bits, a flag or a double.
+// a key: a text, a whole number of 64 bits, a flag or a double, or a list of
+// one of these. Two attributes of lists are not compared with ==, as Go
+// compares no slices.
 type Attribute struct {
 	key   string
 	value any
@@ -148,11 +151,46 @@ func Bool(key string, value bool) Attribute { return Attribute{key: key, value: 
 // or infinite.
 func Double(key string, value float64) Attribute { return Attribute{key: key, value: value} }
 
+// Texts is the attribute key of the list of texts values.
+func Texts(key string, values ...string) Attribute {
+	return Attribute{key: key, value: append([]string{}, values...)}
+}
+
+// Ints is the attribute key of the list of whole numbers values.
+func Ints(key string, values ...int64) Attribute {
+	return Attribute{key: key, value: append([]int64{}, values...)}
+}
+
+// Bools is the attribute key of the list of flags values.
+func Bools(key string, values ...bool) Attribute {
+	return Attribute{key: key, value: append([]bool{}, values...)}
+}
+
+// Doubles is the attribute key of the list of doubles values, each of which
+// may be no number or infinite.
+func Doubles(key string, values ...float64) Attribute {
+	return Attribute{key: key, value: append([]float64{}, values...)}
+}
+
 // Key is what it is said under.
 func (a Attribute) Key() string { return a.key }
 
-// Value is what it says: a string, an int64, a bool or a float64.
-func (a Attribute) Value() any { return a.value }
+// Value is what it says: a string, an int64, a bool or a float64, or a slice
+// of one of them, a copy of the attribute's own.
+func (a Attribute) Value() any {
+	switch value := a.value.(type) {
+	case []string:
+		return slices.Clone(value)
+	case []int64:
+		return slices.Clone(value)
+	case []bool:
+		return slices.Clone(value)
+	case []float64:
+		return slices.Clone(value)
+	default:
+		return value
+	}
+}
 
 // written is the attribute as the engine reads one.
 func (a Attribute) written() map[string]any {
@@ -164,19 +202,37 @@ func (a Attribute) written() map[string]any {
 	case bool:
 		return map[string]any{"key": a.key, "bool": value}
 	case float64:
-		switch {
-		case math.IsNaN(value):
-			return map[string]any{"key": a.key, "double": "NaN"}
-		case math.IsInf(value, 1):
-			return map[string]any{"key": a.key, "double": "Infinity"}
-		case math.IsInf(value, -1):
-			return map[string]any{"key": a.key, "double": "-Infinity"}
-		default:
-			return map[string]any{"key": a.key, "double": value}
+		return map[string]any{"key": a.key, "double": writtenDouble(value)}
+	case []string:
+		return map[string]any{"key": a.key, "texts": value}
+	case []int64:
+		return map[string]any{"key": a.key, "ints": value}
+	case []bool:
+		return map[string]any{"key": a.key, "bools": value}
+	case []float64:
+		doubles := make([]any, 0, len(value))
+		for _, double := range value {
+			doubles = append(doubles, writtenDouble(double))
 		}
+		return map[string]any{"key": a.key, "doubles": doubles}
 	default:
 		// The zero Attribute: an empty text, which says nothing.
 		return map[string]any{"key": a.key, "text": ""}
+	}
+}
+
+// writtenDouble is value as the engine reads one: a number, or the name of
+// one JSON has no number for.
+func writtenDouble(value float64) any {
+	switch {
+	case math.IsNaN(value):
+		return "NaN"
+	case math.IsInf(value, 1):
+		return "Infinity"
+	case math.IsInf(value, -1):
+		return "-Infinity"
+	default:
+		return value
 	}
 }
 

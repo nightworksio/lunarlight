@@ -67,39 +67,107 @@ func written(name string, sent *trace.Export) (any, error) {
 }
 
 // attributes is the attributes a vector writes, each an object of its key
-// and one of text, int, bool and double.
+// and one of text, int, bool and double, or a list of one of them.
 func attributes(given any) ([]trace.Attribute, error) {
 	list, _ := given.([]any)
 	read := make([]trace.Attribute, 0, len(list))
 	for _, item := range list {
 		attribute := vectors.Object(item)
 		key, _ := attribute["key"].(string)
-		switch {
-		case attribute["text"] != nil:
-			text, _ := attribute["text"].(string)
-			read = append(read, trace.Text(key, text))
-		case attribute["int"] != nil:
-			whole, ok := vectors.Int(attribute["int"])
-			if !ok {
-				return nil, fmt.Errorf("%v is no whole number", attribute["int"])
-			}
-			read = append(read, trace.Int(key, whole))
-		case attribute["bool"] != nil:
-			flag, _ := attribute["bool"].(bool)
-			read = append(read, trace.Bool(key, flag))
-		default:
-			number, ok := attribute["double"].(json.Number)
-			if !ok {
-				return nil, fmt.Errorf("%v says no value", attribute)
-			}
-			double, err := number.Float64()
-			if err != nil {
-				return nil, err
-			}
-			read = append(read, trace.Double(key, double))
+		said, err := attributeOf(key, attribute)
+		if err != nil {
+			return nil, err
 		}
+		read = append(read, said)
 	}
 	return read, nil
+}
+
+// attributeOf is the attribute key of what attribute says.
+func attributeOf(key string, attribute map[string]any) (trace.Attribute, error) {
+	var none trace.Attribute
+	for kind, said := range attribute {
+		switch kind {
+		case "text":
+			text, err := textOf(said)
+			return trace.Text(key, text), err
+		case "int":
+			whole, err := wholeOf(said)
+			return trace.Int(key, whole), err
+		case "bool":
+			flag, err := flagOf(said)
+			return trace.Bool(key, flag), err
+		case "double":
+			double, err := doubleOf(said)
+			return trace.Double(key, double), err
+		case "texts":
+			texts, err := eachOf(said, textOf)
+			return trace.Texts(key, texts...), err
+		case "ints":
+			wholes, err := eachOf(said, wholeOf)
+			return trace.Ints(key, wholes...), err
+		case "bools":
+			flags, err := eachOf(said, flagOf)
+			return trace.Bools(key, flags...), err
+		case "doubles":
+			doubles, err := eachOf(said, doubleOf)
+			return trace.Doubles(key, doubles...), err
+		}
+	}
+	return none, fmt.Errorf("%v says no value", attribute)
+}
+
+// eachOf is each value of the list given, read by read.
+func eachOf[T any](given any, read func(any) (T, error)) ([]T, error) {
+	list, ok := given.([]any)
+	if !ok {
+		return nil, fmt.Errorf("%v is no list", given)
+	}
+	values := make([]T, 0, len(list))
+	for _, item := range list {
+		value, err := read(item)
+		if err != nil {
+			return nil, err
+		}
+		values = append(values, value)
+	}
+	return values, nil
+}
+
+// textOf is the text given is.
+func textOf(given any) (string, error) {
+	text, ok := given.(string)
+	if !ok {
+		return "", fmt.Errorf("%v is no text", given)
+	}
+	return text, nil
+}
+
+// wholeOf is the whole number given is.
+func wholeOf(given any) (int64, error) {
+	whole, ok := vectors.Int(given)
+	if !ok {
+		return 0, fmt.Errorf("%v is no whole number", given)
+	}
+	return whole, nil
+}
+
+// flagOf is the flag given is.
+func flagOf(given any) (bool, error) {
+	flag, ok := given.(bool)
+	if !ok {
+		return false, fmt.Errorf("%v is no flag", given)
+	}
+	return flag, nil
+}
+
+// doubleOf is the double given is.
+func doubleOf(given any) (float64, error) {
+	number, ok := given.(json.Number)
+	if !ok {
+		return 0, fmt.Errorf("%v is no number", given)
+	}
+	return number.Float64()
 }
 
 // context is the context a vector says a span or a record was received in.
