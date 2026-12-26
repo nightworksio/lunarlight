@@ -1,0 +1,47 @@
+{
+  "component": "moth",
+  "case": "hosts/groups/retired",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/retired",
+        "reads": [
+          "deprecation",
+          "link",
+          "sunset"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/hello",
+        "reads": [
+          "deprecation",
+          "link",
+          "sunset"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8",
+          "deprecation": "@1782777600",
+          "link": "</hello>; rel=\"successor-version\"",
+          "sunset": "Fri, 01 Jan 2100 00:00:00 GMT"
+        },
+        "body": "retired"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "hello"
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "moth",
+  "case": "hosts/security/nonce",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/page",
+        "reads": [
+          "cache-control",
+          "content-security-policy"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "default-src 'self'; script-src 'self' 'nonce-drawn'; style-src 'self' 'nonce-drawn'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "body": "drawn"
+      }
+    ]
+  }
+}

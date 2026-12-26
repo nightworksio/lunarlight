@@ -1,0 +1,63 @@
+{
+  "component": "moth",
+  "case": "hosts/proxies/client",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/client",
+        "headers": [
+          [
+            "forwarded",
+            "for=192.0.2.7"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/client",
+        "headers": [
+          [
+            "forwarded",
+            "for=203.0.113.9, for=192.0.2.7"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/client",
+        "headers": [
+          [
+            "forwarded",
+            "for=192.0.2.7, for=\"[::1]:4711\""
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "192.0.2.7"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "192.0.2.7"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "192.0.2.7"
+      }
+    ]
+  }
+}

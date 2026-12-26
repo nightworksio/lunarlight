@@ -1,0 +1,78 @@
+{
+  "component": "moth",
+  "case": "hosts/security/strict",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/hello",
+        "reads": [
+          "content-security-policy",
+          "referrer-policy",
+          "strict-transport-security",
+          "x-content-type-options",
+          "x-frame-options"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/nowhere",
+        "reads": [
+          "content-security-policy",
+          "referrer-policy",
+          "strict-transport-security",
+          "x-content-type-options",
+          "x-frame-options"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/framed",
+        "reads": [
+          "content-security-policy",
+          "referrer-policy",
+          "strict-transport-security",
+          "x-content-type-options",
+          "x-frame-options"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+          "content-type": "text/plain; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY"
+        },
+        "body": "hello"
+      },
+      {
+        "status": 404,
+        "headers": {
+          "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+          "content-type": "application/problem+json",
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY"
+        },
+        "kind": "not_found"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
+          "content-type": "text/plain; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "SAMEORIGIN"
+        },
+        "body": "framed"
+      }
+    ]
+  }
+}

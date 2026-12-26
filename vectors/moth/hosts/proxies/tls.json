@@ -1,0 +1,67 @@
+{
+  "component": "moth",
+  "case": "hosts/proxies/tls",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/hello",
+        "headers": [
+          [
+            "forwarded",
+            "for=192.0.2.7;proto=https"
+          ]
+        ],
+        "reads": [
+          "strict-transport-security"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/hello",
+        "headers": [
+          [
+            "forwarded",
+            "for=192.0.2.7;proto=http"
+          ]
+        ],
+        "reads": [
+          "strict-transport-security"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/hello",
+        "reads": [
+          "strict-transport-security"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8",
+          "strict-transport-security": "max-age=31536000"
+        },
+        "body": "hello"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "hello"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "hello"
+      }
+    ]
+  }
+}

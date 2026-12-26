@@ -1,0 +1,101 @@
+{
+  "component": "moth",
+  "case": "hosts/proxies/limited",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/limited",
+        "headers": [
+          [
+            "forwarded",
+            "for=198.51.100.1"
+          ]
+        ],
+        "reads": [
+          "ratelimit",
+          "ratelimit-policy"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/limited",
+        "headers": [
+          [
+            "forwarded",
+            "for=198.51.100.1"
+          ]
+        ],
+        "reads": [
+          "ratelimit-policy"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/limited",
+        "headers": [
+          [
+            "forwarded",
+            "for=198.51.100.1"
+          ]
+        ],
+        "reads": [
+          "ratelimit-policy"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/limited",
+        "headers": [
+          [
+            "forwarded",
+            "for=198.51.100.2"
+          ]
+        ],
+        "reads": [
+          "ratelimit",
+          "ratelimit-policy"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8",
+          "ratelimit": "\"per-client\";a=1;w=60",
+          "ratelimit-policy": "\"per-client\";q=2;w=120"
+        },
+        "body": "counted"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8",
+          "ratelimit-policy": "\"per-client\";q=2;w=120"
+        },
+        "body": "counted"
+      },
+      {
+        "status": 429,
+        "headers": {
+          "content-type": "application/problem+json",
+          "ratelimit-policy": "\"per-client\";q=2;w=120"
+        },
+        "kind": "rate_limited",
+        "waits": true
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8",
+          "ratelimit": "\"per-client\";a=1;w=60",
+          "ratelimit-policy": "\"per-client\";q=2;w=120"
+        },
+        "body": "counted"
+      }
+    ]
+  }
+}
