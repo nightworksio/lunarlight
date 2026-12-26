@@ -65,12 +65,15 @@
 //!   [`VendorListing`], so a listing moves to no host unsaid.
 //! - A Python index: a project's page of the Simple API, asked for as PEP
 //!   691's JSON first and PEP 503's HTML after, and read as the media type
-//!   it answers with. A file is of the version its name writes after the
-//!   project's; a version is published when its first file that is not
-//!   yanked was uploaded, where the index says (PEP 700, in JSON alone), and
-//!   one whose every file is yanked is not found. A page of another major
-//!   version of the API is refused (PEP 629). A private index takes its
-//!   token as HTTP Basic, with its account's username.
+//!   it answers with. One that answers `application/json`, which says
+//!   nothing of what it is, is read where the page itself says it is of the
+//!   API's first version and of the project asked for. A file is of the
+//!   version its name writes after the project's; a version is published
+//!   when its first file that is not yanked was uploaded, where the index
+//!   says (PEP 700, in JSON alone), and one whose every file is yanked is
+//!   not found. A page of another major version of the API is refused (PEP
+//!   629). A private index takes its token as HTTP Basic, with its
+//!   account's username.
 //! - Docker Hub: a repository's tags, the most recently updated first, or by
 //!   name where [`Versions::tags_by`] says, page by page; an official image
 //!   named alone is in `library/`. An account's personal access token is

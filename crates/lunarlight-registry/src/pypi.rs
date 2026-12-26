@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
-use lunarlight_http::{MediaReading, Response, encode_segment};
+use lunarlight_http::{MediaReading, Response, encode_segment, media};
 use lunarlight_version::Scheme;
 use lunarlight_xml::{Event, Options, Reader};
 use serde::Deserialize;
@@ -77,10 +77,17 @@ struct Project {
 /// file of which is yanked, or that has none, is not found. The page is
 /// read as the media type `response` says it is.
 ///
+/// PEP 691 has an index name its page's version in its media type, and
+/// refuses `application/json` as an alias because that names none. A host
+/// of static files that sets no media type of an index's choosing answers
+/// it all the same, so a page answered as it is read where the page itself
+/// says what the media type does not, as [`from_plain_json`] tells.
+///
 /// # Errors
 ///
 /// [`Kind::UnknownFormat`] where the page is of a media type, or of a
-/// major version of the Simple API, that is not read, and
+/// major version of the Simple API, that is not read, or is
+/// `application/json` and is not the project's page, and
 /// [`Kind::Malformed`] where it is not the page it says it is.
 pub(crate) fn found(name: &str, response: &Response, body: &[u8]) -> Result<Vec<Release>, Error> {
     let media = response
@@ -88,6 +95,7 @@ pub(crate) fn found(name: &str, response: &Response, body: &[u8]) -> Result<Vec<
         .ok_or_else(|| Error::new(Kind::UnknownFormat))?;
     let project = match media.essence() {
         SIMPLE_JSON | "application/vnd.pypi.simple.latest+json" => from_json(body)?,
+        media::JSON => from_plain_json(name, body)?,
         "application/vnd.pypi.simple.v1+html"
         | "application/vnd.pypi.simple.latest+html"
         | "text/html" => from_html(body)?,
@@ -144,6 +152,7 @@ fn read_version(api_version: &str) -> Result<(), Error> {
 #[derive(Deserialize)]
 struct Page {
     meta: Meta,
+    name: Option<Value>,
     versions: Option<Vec<String>>,
     files: Vec<Listed>,
 }
@@ -166,7 +175,30 @@ struct Listed {
 /// 1.1, PEP 700), and its files: each yanked where it says `true` or gives
 /// a reason (PEP 592), and with its upload time where it gives one.
 fn from_json(body: &[u8]) -> Result<Project, Error> {
-    let page: Page = json(body)?;
+    project_of(json(body)?)
+}
+
+/// A page answered as `application/json`, which says nothing of what it
+/// holds: read as [`from_json`] reads one, where it is written as PEP 691
+/// writes a project's page, with the version of the API it is of, its files,
+/// and the name of the project asked for, `asked`, its spelling aside.
+///
+/// # Errors
+///
+/// [`Kind::UnknownFormat`] where it is not: it is some other JSON, or an
+/// error of the host's.
+fn from_plain_json(asked: &str, body: &[u8]) -> Result<Project, Error> {
+    let unknown = || Error::new(Kind::UnknownFormat);
+    let page: Page = json(body).map_err(|_| unknown())?;
+    let named = page.name.as_ref().and_then(Value::as_str);
+    if named.map(normalized_project) != Some(normalized_project(asked)) {
+        return Err(unknown());
+    }
+    project_of(page)
+}
+
+/// What `page` says, where it is of a version of the API that is read.
+fn project_of(page: Page) -> Result<Project, Error> {
     read_version(&page.meta.api_version)?;
     let files = page
         .files
