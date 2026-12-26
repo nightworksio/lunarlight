@@ -67,8 +67,8 @@ The others are in [L2 engines](l2.md),
 ## L2 `lunarlight-session` (Rust + TS, wasm)
 
 - A cookie session's core, with no store and no cookie, so every
-  language and framework that keeps a session answers alike; Moth's
-  `moth-auth` keeps its sessions and guards its forms through it.
+  language and framework that keeps a session answers alike; `signin`
+  keeps its sessions and guards its forms through it.
 - `SessionId` is 32 random bytes from `rand` in base64url, drawn at every
   sign-in and every change of a session's rights, a `Secret` that never
   prints and leaves through `expose`. `SessionKey` is the SHA-256 of an

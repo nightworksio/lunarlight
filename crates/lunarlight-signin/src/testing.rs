@@ -1,0 +1,193 @@
+//! What the tests of every module build from: the store, the clock and
+//! the random bytes they are handed, and the requests a browser sends.
+
+use std::future::{Future, ready};
+use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::Ordering::SeqCst;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use http::header::{COOKIE, HeaderName};
+use http::{HeaderMap, HeaderValue};
+use jiff::Timestamp;
+use lunarlight_crypto::SharedKey;
+use lunarlight_http::SetCookie;
+use lunarlight_secret::Secret;
+use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled, sendable};
+
+use crate::notice::{Notice, Notices, Unsent};
+use crate::refused::SignInRefusal;
+use crate::session::{Session, Sessions};
+
+/// The key the tests' bearer tokens are signed with.
+pub(crate) fn key() -> SharedKey {
+    SharedKey::new(Secret::named("API_KEY", vec![7; 32])).unwrap()
+}
+
+/// The second every test starts at.
+pub(crate) const NOW: i64 = 1_800_000_000;
+
+/// The ports a test hands what it tests: a store in memory, a clock that
+/// stands at [`NOW`] until a test moves it, and random bytes without end.
+pub(crate) struct Ports {
+    pub(crate) kv: Arc<FakeKv>,
+    pub(crate) clock: FakeClock,
+    pub(crate) random: FakeRandom,
+}
+
+impl Ports {
+    /// The ports, the random bytes drawn from `seed`.
+    pub(crate) fn seeded(seed: u64) -> Self {
+        Self {
+            kv: Arc::default(),
+            clock: FakeClock::at(Timestamp::from_second(NOW).unwrap()),
+            random: FakeRandom::seeded(seed),
+        }
+    }
+
+    /// The clock moved on by `seconds`.
+    pub(crate) fn later(&self, seconds: u64) {
+        self.clock.advance(Duration::from_secs(seconds));
+    }
+}
+
+/// A store that keeps what the store it wraps keeps, and does not answer
+/// a write of one kind of record once it has answered `pass` of them.
+pub(crate) struct Failing<'k> {
+    kv: &'k FakeKv,
+    kind: &'static str,
+    pass: AtomicUsize,
+}
+
+impl<'k> Failing<'k> {
+    /// The store, answering the first `pass` writes of `kind`.
+    pub(crate) fn after(kv: &'k FakeKv, kind: &'static str, pass: usize) -> Self {
+        Self {
+            kv,
+            kind,
+            pass: AtomicUsize::new(pass),
+        }
+    }
+}
+
+impl Kv for Failing<'_> {
+    fn get(
+        &self,
+        key: &[String],
+    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
+        self.kv.get(key)
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        let spend = |left: usize| left.checked_sub(1);
+        let of_kind = key.get(1).is_some_and(|kind| kind == self.kind);
+        if of_kind && self.pass.try_update(SeqCst, SeqCst, spend).is_err() {
+            return Err(StoreError::unavailable("down"));
+        }
+        self.kv.set_if(key, value, expected).await
+    }
+
+    fn delete_if(
+        &self,
+        key: &[String],
+        expected: Versionstamp,
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
+        self.kv.delete_if(key, expected)
+    }
+
+    fn list(
+        &self,
+        prefix: &[String],
+    ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
+        self.kv.list(prefix)
+    }
+}
+
+/// What sends nothing and keeps every notice it is handed, in their
+/// order, answering [`Unsent`] where it was made to fail.
+#[derive(Default)]
+pub(crate) struct Recorded {
+    held: Mutex<Vec<Notice>>,
+    failing: bool,
+}
+
+impl Recorded {
+    /// One that sends.
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+
+    /// One whose every notice is not sent.
+    pub(crate) fn failing() -> Self {
+        Self {
+            failing: true,
+            ..Self::default()
+        }
+    }
+
+    /// Every notice it was handed and holds, the first first.
+    pub(crate) fn sent(&self) -> Vec<Notice> {
+        self.held.lock().unwrap().clone()
+    }
+
+    /// The notice it was handed last, taken from what it holds.
+    pub(crate) fn last(&self) -> Option<Notice> {
+        self.held.lock().unwrap().pop()
+    }
+}
+
+impl Notices for Recorded {
+    fn send(&self, notice: Notice) -> impl Future<Output = Result<(), Unsent>> + Send {
+        self.held.lock().unwrap().push(notice);
+        ready(if self.failing { Err(Unsent) } else { Ok(()) })
+    }
+}
+
+/// What `future` answers, which every port here answers at once; it must
+/// be one a host may move to another thread.
+pub(crate) fn run<F: Future + Send>(future: F) -> F::Output {
+    polled(sendable(future)).unwrap()
+}
+
+/// Every key the store holds below `prefix`.
+pub(crate) fn keys(held: &Ports, prefix: &[&str]) -> Vec<Vec<String>> {
+    let prefix: Vec<String> = prefix.iter().map(|part| (*part).to_owned()).collect();
+    let pairs: Vec<Pair> = run(held.kv.list(&prefix)).unwrap();
+    pairs.into_iter().map(|pair| pair.key).collect()
+}
+
+/// The session `headers` carry, as the store holds it.
+pub(crate) fn loaded(held: &Ports, headers: &HeaderMap) -> Result<Option<Session>, SignInRefusal> {
+    run(Sessions::new().load(&*held.kv, &held.clock, headers))
+}
+
+/// Headers of each `(name, value)` of `pairs`, in their order.
+pub(crate) fn headers(pairs: &[(&str, &str)]) -> HeaderMap {
+    let mut map = HeaderMap::new();
+    for (name, value) in pairs {
+        map.append(
+            HeaderName::from_bytes(name.as_bytes()).unwrap(),
+            HeaderValue::from_str(value).unwrap(),
+        );
+    }
+    map
+}
+
+/// The headers of a browser that carries `cookie` back, as it was set.
+pub(crate) fn carrying(cookie: &SetCookie) -> HeaderMap {
+    let mut map = HeaderMap::new();
+    let pair = format!("{}={}", cookie.name(), cookie.value().expose());
+    map.insert(COOKIE, HeaderValue::from_str(&pair).unwrap());
+    map
+}
+
+/// `cookie` as its `Set-Cookie` writes it, the value shown.
+pub(crate) fn written(cookie: &SetCookie) -> String {
+    cookie.header().expose().to_string()
+}

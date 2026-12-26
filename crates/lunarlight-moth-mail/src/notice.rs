@@ -1,8 +1,8 @@
 //! The notices of an application's sign-in, written from its own wording
 //! and sent as mail.
 //!
-//! `lunarlight-moth-auth` hands each thing a person is sent to its
-//! `Sender`: a link that verifies an address or resets a password as a
+//! `lunarlight-signin` hands each thing a person is sent to its
+//! `Notices`: a link that verifies an address or resets a password as a
 //! token, word that an address is taken as nothing but the address, and
 //! a link that signs a person in as a mail written already. This is that
 //! port over a [`Mailer`]: the application says once what each notice
@@ -13,15 +13,15 @@ use std::sync::Arc;
 
 use lunarlight_clock::Clock;
 use lunarlight_mailer::{Carried, Mail, MailError, Mailer, Transport, Worded, Wording};
-use lunarlight_moth_auth::{Notice, Sender, Unsent};
 use lunarlight_rand::Random;
+use lunarlight_signin::{Notice, Notices, Unsent};
 
 /// What a notifier tells of a notice that was not sent: the notice's kind
 /// and why, and never its address or its link.
 type Told = dyn Fn(&'static str, &MailError) + Send + Sync;
 
-/// A [`Mailer`] that sends the notices of `lunarlight-moth-auth`: its
-/// `Sender`, which an application hands `Passwords` and `MagicLinks`.
+/// A [`Mailer`] that sends the notices of `lunarlight-signin`: its
+/// `Notices`, which an application hands `Passwords` and `MagicLinks`.
 ///
 /// A notice that is handed over written, a sign-in link's, is sent as it
 /// is: the application worded it where it set its links up. Every other
@@ -136,7 +136,7 @@ impl<T: Transport, C: Clock, R: Random> Notifier<T, C, R> {
     }
 }
 
-impl<T: Transport, C: Clock, R: Random> Sender for Notifier<T, C, R> {
+impl<T: Transport, C: Clock, R: Random> Notices for Notifier<T, C, R> {
     async fn send(&self, notice: Notice) -> Result<(), Unsent> {
         let kind = notice.kind();
         match self.notify(notice).await {

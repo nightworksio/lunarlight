@@ -67,6 +67,7 @@ lunarlight-moth = { workspace = true, features = ["health", "limit"] }
 lunarlight-crypto.workspace = true
 lunarlight-crypto-rustcrypto.workspace = true
 lunarlight-moth-auth.workspace = true
+lunarlight-signin.workspace = true
 lunarlight-token.workspace = true
 # The secret the example asks for as it starts, polled once, as Spin's
 # host answers it at once.

@@ -22,11 +22,12 @@ mod service {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{App, Body, Health, Limits, Param, Parameter};
-    use lunarlight_moth_auth::{AppAuth, Bearer, Bearers};
+    use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_fastly::kv::{Fastly, FastlyKv};
     use lunarlight_moth_fastly::{SystemRandom, serve};
     use lunarlight_rand::Undrawn;
     use lunarlight_secret::Secret;
+    use lunarlight_signin::Bearers;
     use lunarlight_store::Kv as _;
     use lunarlight_token::Keys;
 

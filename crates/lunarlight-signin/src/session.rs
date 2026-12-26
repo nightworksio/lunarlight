@@ -1,0 +1,729 @@
+//! Sessions in a cookie: an opaque id in the browser, and the session kept
+//! in the store.
+//!
+//! The cookie holds 256 random bits and nothing else, so there is nothing
+//! in it to read or to forge, and a session is ended by removing it from
+//! the store, which a signed cookie cannot be. The store keeps it under
+//! the id's SHA-256, so a copy of the store names no session a browser
+//! could present.
+//!
+//! A session is begun anew on every sign-in, with an id drawn then, and
+//! the session the browser carried before is ended: an id somebody planted
+//! in the browser before the person signed in, or one copied from it, is
+//! not the one they are signed in under. Nothing presented is ever taken
+//! as an id: one the store does not hold is refused, never begun.
+//!
+//! Every session of one subject is ended at once by moving the subject's
+//! epoch on: a number the store keeps for each subject, which a session
+//! is begun under and has to equal when it is found. So ending them all
+//! is one write, whichever browsers hold them, and a session begun as
+//! they were ended is ended too: it was begun under the number it read
+//! before the write. What it costs is a read of the epoch beside the
+//! read of the session, on each request that carries one.
+//!
+//! A list of each subject's sessions would cost that read nothing and a
+//! write on every sign-in, and could not end a session that was being
+//! begun while the list was read.
+
+use std::fmt;
+use std::time::Duration;
+
+use http::{HeaderMap, Response};
+use lunarlight_clock::{Clock, whole_second};
+use lunarlight_http::SetCookie;
+use lunarlight_json::New;
+use lunarlight_rand::Random;
+use lunarlight_secret::Secret;
+use lunarlight_session::{FormToken, Limits, SessionId, SessionKey, Standing};
+use lunarlight_store::{FailedKind, Kv, Versionstamp};
+
+use crate::bearer::Bearer;
+use crate::cookie::{self, Jar, Presented};
+use crate::kept::{self, Place, Record};
+use crate::refused::{SignInRefusal, stored};
+
+/// The session cookie's name unless the application names another: with
+/// the `__Host-` prefix, which a browser takes only from this host, over
+/// TLS, for the path `/`, so that no other host of the same site can set
+/// it in the browser in its place.
+pub const SESSION_COOKIE: &str = "__Host-session";
+
+pub use lunarlight_session::{ABSOLUTE, IDLE};
+
+/// What setting a refusal of a session's names.
+const WHAT: &str = "session's cookie";
+
+/// What setting the refusal of a subject's epoch that cannot be read, or
+/// moved on no further, names.
+const EPOCH: &str = "epoch of a subject's sessions";
+
+/// What setting the refusal of a subject that is none names.
+const SUBJECT: &str = "session's subject";
+
+/// How many times a subject's epoch is read again to move it on, where
+/// another request moved it between the read and the write: two people
+/// ending one account's sessions in the same moment.
+const TURNS: usize = 8;
+
+/// How sessions are kept: the cookie that names one, how long one lasts
+/// unused and at all, as `session`'s [`Limits`] judge it, and where in the
+/// store.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sessions {
+    jar: Jar,
+    limits: Limits,
+    place: Place,
+    epochs: Place,
+}
+
+impl Default for Sessions {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Sessions {
+    /// Sessions in the cookie [`SESSION_COOKIE`], `Secure`, `HttpOnly` and
+    /// `SameSite=Lax`, kept [`IDLE`] unused and [`ABSOLUTE`] at most, below
+    /// [`PREFIX`](crate::PREFIX) in the store.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            jar: Jar::fixed(SESSION_COOKIE),
+            limits: Limits::new(),
+            place: Place::new(crate::PREFIX, "session"),
+            epochs: Place::new(crate::PREFIX, "session-epoch"),
+        }
+    }
+
+    /// Sessions in the cookie `name`. A name without the `__Host-` prefix
+    /// lets another host of the site set the cookie, so it is for an
+    /// application that cannot be served from a host of its own.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Setting`] where `name` is not a token.
+    pub fn cookie(self, name: &str) -> Result<Self, SignInRefusal> {
+        Ok(Self {
+            jar: Jar::named(name, WHAT)?,
+            ..self
+        })
+    }
+
+    /// Sessions whose cookie is `SameSite=Strict`: not sent on a link
+    /// followed from another site, so a person who follows one arrives
+    /// signed out. For an application that every page of which changes
+    /// something.
+    #[must_use]
+    pub fn strict(self) -> Self {
+        Self {
+            jar: self.jar.strict(),
+            ..self
+        }
+    }
+
+    /// Sessions kept `idle` unused: a session not used for that long is
+    /// ended when it is next presented.
+    #[must_use]
+    pub const fn idle(mut self, idle: Duration) -> Self {
+        self.limits = self.limits.idle(idle);
+        self
+    }
+
+    /// Sessions kept `absolute` at most from their sign-in, however much
+    /// they are used, and the cookie kept by the browser as long.
+    #[must_use]
+    pub const fn absolute(mut self, absolute: Duration) -> Self {
+        self.limits = self.limits.absolute(absolute);
+        self
+    }
+
+    /// Sessions kept below `prefix` in the store, beside what else the
+    /// application keeps there.
+    #[must_use]
+    pub fn prefix(self, prefix: &str) -> Self {
+        Self {
+            place: self.place.below(prefix),
+            epochs: self.epochs.below(prefix),
+            ..self
+        }
+    }
+
+    /// The cookie's name.
+    #[must_use]
+    pub fn cookie_name(&self) -> &str {
+        self.jar.name()
+    }
+
+    /// A session begun for `subject`, who just signed in: its id and its
+    /// form's token drawn from `random`, kept in `kv`, and the cookie that
+    /// carries its id. The session the request's `headers` carried before,
+    /// where the store holds one, is ended, whoever it was of.
+    ///
+    /// The subject is the application's own id of whoever signed in, such
+    /// as an account's number, and no secret.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Setting`] where `subject` is empty,
+    /// [`SignInRefusal::Unrandom`] where no id could be drawn, and
+    /// [`SignInRefusal::Store`] where the store did not answer.
+    pub async fn start<K, R, C>(
+        &self,
+        kv: &K,
+        random: &R,
+        clock: &C,
+        headers: &HeaderMap,
+        subject: &str,
+    ) -> Result<Started, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+        R: Random + ?Sized,
+        C: Clock + ?Sized,
+    {
+        if subject.is_empty() {
+            return Err(SignInRefusal::Setting { what: SUBJECT });
+        }
+        if let Presented::One(before) = self.jar.presented(headers) {
+            kept::remove(kv, &self.place.of_session(&SessionKey::of(before.expose()))).await?;
+        }
+        // Read before the session is written: where the subject's sessions
+        // are ended between the two, this one was begun under the number
+        // they were ended at, and is ended with them.
+        let (epoch, _) = self.epoch(kv, subject).await?;
+        let now = whole_second(clock.now());
+        self.begun(kv, random, subject, epoch.number, (now, now))
+            .await
+    }
+
+    /// The session the request's `headers` carry, where they carry its
+    /// cookie: none where they carry none, as a request to a page anyone
+    /// may see does.
+    ///
+    /// A session whose time is up, unused for longer than its idle time
+    /// or older than its absolute lifetime, is ended as it is found, and
+    /// so is one begun before its subject's sessions were all ended. One
+    /// that is used is written as used now, at most once a minute.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::NoSession`] where the cookie is there twice, names
+    /// no session the store holds, or names one of a subject whose
+    /// sessions were ended since it was begun;
+    /// [`SignInRefusal::SessionIdle`] and [`SignInRefusal::SessionExpired`]
+    /// where its time is up; [`SignInRefusal::Store`] where the store did
+    /// not answer; and [`SignInRefusal::Setting`] where the subject's epoch
+    /// is kept as nothing that is one.
+    pub async fn load<K, C>(
+        &self,
+        kv: &K,
+        clock: &C,
+        headers: &HeaderMap,
+    ) -> Result<Option<Session>, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+        C: Clock + ?Sized,
+    {
+        let id = match self.jar.presented(headers) {
+            Presented::Absent => return Ok(None),
+            Presented::Many => return Err(SignInRefusal::NoSession),
+            Presented::One(id) => id,
+        };
+        let key = self.place.of_session(&SessionKey::of(id.expose()));
+        let stamped = kept::read(kv, &key)
+            .await?
+            .ok_or(SignInRefusal::NoSession)?;
+        let Some(found) = Kept::read(&stamped.value) else {
+            kept::remove(kv, &key).await?;
+            return Err(SignInRefusal::NoSession);
+        };
+        let (epoch, _) = self.epoch(kv, &found.subject).await?;
+        if epoch.number != found.epoch {
+            kept::remove(kv, &key).await?;
+            return Err(SignInRefusal::NoSession);
+        }
+        let now = whole_second(clock.now());
+        let standing = self.limits.standing(found.created, found.seen, now);
+        if !standing.holds() {
+            kept::remove(kv, &key).await?;
+            return Err(if standing == Standing::Expired {
+                SignInRefusal::SessionExpired
+            } else {
+                SignInRefusal::SessionIdle
+            });
+        }
+        let mut session = found.into_session(key);
+        if standing == Standing::Touch {
+            let touched = Kept::of(&session, now).written();
+            // A write lost to a request that wrote the session first loses
+            // nothing: that one wrote it as used as late.
+            let written = kv
+                .set_if(
+                    &session.key,
+                    touched.into_bytes(),
+                    Some(stamped.versionstamp),
+                )
+                .await
+                .map_err(|error| stored(&error))?;
+            if written.is_some() {
+                session.seen = now;
+            }
+        }
+        Ok(Some(session))
+    }
+
+    /// `session`, begun again under a new id, its form's token drawn anew,
+    /// and the old id ended: for a session whose holder was just asked to
+    /// prove themselves again, or whose rights changed, so that a copy of
+    /// the cookie taken before is of no use. It keeps its subject and its
+    /// sign-in's time, so its absolute lifetime is counted as it was.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Unrandom`] where no id could be drawn, and
+    /// [`SignInRefusal::Store`] where the store did not answer.
+    pub async fn rotate<K, R, C>(
+        &self,
+        kv: &K,
+        random: &R,
+        clock: &C,
+        session: &Session,
+    ) -> Result<Started, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+        R: Random + ?Sized,
+        C: Clock + ?Sized,
+    {
+        kept::remove(kv, &session.key).await?;
+        let now = whole_second(clock.now());
+        // Under the number it was found under: one whose subject's sessions
+        // were ended since is begun again as ended as it was.
+        let times = (session.created, now);
+        self.begun(kv, random, &session.subject, session.epoch, times)
+            .await
+    }
+
+    /// Every session of `subject` ended, whichever browsers hold them and
+    /// however many there are: for an account whose password was reset,
+    /// or that was closed. A session begun while this runs is ended with
+    /// them, and one begun after it has answered is not.
+    ///
+    /// The sessions' records stay in the store until their cookies are
+    /// next presented, or for good; none of them admits a request.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Setting`] where `subject` is empty, or its epoch is
+    /// kept as nothing that is one; and [`SignInRefusal::Store`] where the
+    /// store did not answer, or the epoch was moved by other requests
+    /// each of the times it was read.
+    pub async fn end_all<K, C>(&self, kv: &K, clock: &C, subject: &str) -> Result<(), SignInRefusal>
+    where
+        K: Kv + ?Sized,
+        C: Clock + ?Sized,
+    {
+        self.moved(kv, clock, subject, None).await?;
+        Ok(())
+    }
+
+    /// Every session of `session`'s subject ended but this one, which is
+    /// begun again under a new id as [`rotate`](Self::rotate) begins it:
+    /// for whoever just changed their password, who stays signed in in
+    /// the browser they changed it in and nowhere else.
+    ///
+    /// The others are ended only where `session` still stands. One whose
+    /// subject's sessions were all ended since it was found is refused,
+    /// and ends nothing: it is no session to keep.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::NoSession`] where the subject's sessions were ended
+    /// since `session` was found; as [`end_all`](Self::end_all) says; and
+    /// [`SignInRefusal::Unrandom`] where no id could be drawn. Where the
+    /// new session could not be begun, every session of the subject is
+    /// ended, this one too.
+    pub async fn end_others<K, R, C>(
+        &self,
+        kv: &K,
+        random: &R,
+        clock: &C,
+        session: &Session,
+    ) -> Result<Started, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+        R: Random + ?Sized,
+        C: Clock + ?Sized,
+    {
+        let held = Some(session.epoch);
+        let epoch = self.moved(kv, clock, &session.subject, held).await?;
+        kept::remove(kv, &session.key).await?;
+        let times = (session.created, whole_second(clock.now()));
+        self.begun(kv, random, &session.subject, epoch, times).await
+    }
+
+    /// The second every session of `subject` was last ended at, by
+    /// [`end_all`](Self::end_all) or [`end_others`](Self::end_others), in
+    /// seconds since 1970; none where they never were.
+    ///
+    /// It is for a credential of the subject's that is no session, which
+    /// the application holds to it: one issued in that second or before
+    /// it is of before the password was reset, as
+    /// [`still`](Self::still) judges a bearer token.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Store`] where the store did not answer, and
+    /// [`SignInRefusal::Setting`] where the epoch is kept as nothing that
+    /// is one.
+    pub async fn ended<K>(&self, kv: &K, subject: &str) -> Result<Option<i64>, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+    {
+        Ok(self.epoch(kv, subject).await?.0.ended)
+    }
+
+    /// Whether `bearer` is a token of after its subject's sessions were
+    /// last all ended: issued in a later second than they were. A token
+    /// that names no subject is one, as nobody's sessions end it.
+    ///
+    /// What a token says is checked without the store, so one issued
+    /// before a password was reset reads as good until it expires. This
+    /// is what ends it, asked of every request that carries one.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::BearerEnded`] where it is not, and as
+    /// [`ended`](Self::ended) says.
+    pub async fn still<K>(&self, kv: &K, bearer: &Bearer) -> Result<(), SignInRefusal>
+    where
+        K: Kv + ?Sized,
+    {
+        let Some(subject) = bearer.subject() else {
+            return Ok(());
+        };
+        let issued = whole_second(bearer.claims().issued());
+        match self.ended(kv, subject).await? {
+            Some(ended) if issued <= ended => Err(SignInRefusal::BearerEnded),
+            _ => Ok(()),
+        }
+    }
+
+    /// `session` ended: no longer kept, and the cookie that takes its id
+    /// away from the browser.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Store`] where the store did not answer.
+    pub async fn end<K: Kv + ?Sized>(
+        &self,
+        kv: &K,
+        session: &Session,
+    ) -> Result<SetCookie, SignInRefusal> {
+        kept::remove(kv, &session.key).await?;
+        self.cleared()
+    }
+
+    /// The cookie that takes a session's id away from the browser: for the
+    /// answer to a request whose session is no longer kept.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Setting`], which an empty value never is.
+    pub fn cleared(&self) -> Result<SetCookie, SignInRefusal> {
+        self.jar.cleared(WHAT)
+    }
+
+    /// The epoch of `subject`'s sessions as the store keeps it, with the
+    /// versionstamp it is moved on from: the first, with none, where the
+    /// store keeps none.
+    async fn epoch<K>(
+        &self,
+        kv: &K,
+        subject: &str,
+    ) -> Result<(Epoch, Option<Versionstamp>), SignInRefusal>
+    where
+        K: Kv + ?Sized,
+    {
+        let key = self.epochs.of_token(subject);
+        let Some(stamped) = kept::read(kv, &key).await? else {
+            return Ok((Epoch::default(), None));
+        };
+        // One that cannot be read admits nobody: read as the first, it
+        // would admit every session the subject's last ending ended.
+        let epoch = Epoch::read(&stamped.value).ok_or(SignInRefusal::Setting { what: EPOCH })?;
+        Ok((epoch, Some(stamped.versionstamp)))
+    }
+
+    /// The epoch of `subject`'s sessions moved on by one, at the time
+    /// `clock` reads, and the number it is moved to: only from `held`,
+    /// where one is given.
+    ///
+    /// It is written where no other request wrote it since it was read,
+    /// and read again where one did, so of two that end one subject's
+    /// sessions at once each moves it on by one.
+    async fn moved<K, C>(
+        &self,
+        kv: &K,
+        clock: &C,
+        subject: &str,
+        held: Option<i64>,
+    ) -> Result<i64, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+        C: Clock + ?Sized,
+    {
+        if subject.is_empty() {
+            return Err(SignInRefusal::Setting { what: SUBJECT });
+        }
+        let key = self.epochs.of_token(subject);
+        let now = whole_second(clock.now());
+        for _ in 0..TURNS {
+            let (epoch, stamp) = self.epoch(kv, subject).await?;
+            if held.is_some_and(|held| held != epoch.number) {
+                return Err(SignInRefusal::NoSession);
+            }
+            let number = epoch.number.checked_add(1);
+            let number = number.ok_or(SignInRefusal::Setting { what: EPOCH })?;
+            // Never earlier than it was ended before, whatever the clock
+            // reads: a credential that was ended stays ended.
+            let ended = epoch.ended.map_or(now, |before| before.max(now));
+            let moved = Epoch {
+                number,
+                ended: Some(ended),
+            };
+            let written = kv
+                .set_if(&key, moved.written().into_bytes(), stamp)
+                .await
+                .map_err(|error| stored(&error))?;
+            if written.is_some() {
+                return Ok(number);
+            }
+        }
+        Err(SignInRefusal::Store {
+            failed: FailedKind::Unavailable,
+        })
+    }
+
+    /// A session of `subject`, begun under its epoch `epoch`, signed in
+    /// to at `created` and used last at `now`, under an id drawn from
+    /// `random`, and the cookie that carries it for as long as it is
+    /// kept.
+    async fn begun<K, R>(
+        &self,
+        kv: &K,
+        random: &R,
+        subject: &str,
+        epoch: i64,
+        (created, now): (i64, i64),
+    ) -> Result<Started, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+        R: Random + ?Sized,
+    {
+        let id = SessionId::draw(random).map_err(|_| SignInRefusal::Unrandom)?;
+        let csrf = FormToken::draw(random).map_err(|_| SignInRefusal::Unrandom)?;
+        let session = Session {
+            key: self.place.of_session(&id.key()),
+            subject: subject.to_owned(),
+            csrf,
+            epoch,
+            created,
+            seen: now,
+        };
+        kept::put(kv, &session.key, Kept::of(&session, now).written()).await?;
+        let value = Secret::new(id.expose().to_owned());
+        let lasting = self.limits.left(created, now);
+        let cookie = self.jar.issued(value, lasting, WHAT)?;
+        Ok(Started { session, cookie })
+    }
+}
+
+/// A session a request carries, as the store keeps it: whose it is, its
+/// form's token, and when it was begun and last used.
+///
+/// Its `Debug` shows its subject and its times, which are the
+/// application's ids and no secret, and neither its key nor its token.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Session {
+    key: Vec<String>,
+    subject: String,
+    csrf: FormToken,
+    epoch: i64,
+    created: i64,
+    seen: i64,
+}
+
+impl Session {
+    /// Whose it is: the application's id of whoever signed in.
+    #[must_use]
+    pub fn subject(&self) -> &str {
+        &self.subject
+    }
+
+    /// The token its forms carry, which a request that says nothing of
+    /// where it was sent from has to carry back: written into a form's
+    /// hidden field, or a header a page's script sends.
+    #[must_use]
+    pub const fn csrf(&self) -> &FormToken {
+        &self.csrf
+    }
+
+    /// When it was begun, at sign-in, in seconds since 1970.
+    #[must_use]
+    pub const fn created(&self) -> i64 {
+        self.created
+    }
+
+    /// When it was last written as used, in seconds since 1970.
+    #[must_use]
+    pub const fn seen(&self) -> i64 {
+        self.seen
+    }
+}
+
+impl fmt::Debug for Session {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Session")
+            .field("subject", &self.subject)
+            .field("created", &self.created)
+            .field("seen", &self.seen)
+            .finish_non_exhaustive()
+    }
+}
+
+/// A session just begun: the session, and the cookie the answer sets.
+///
+/// Its `Debug` shows the session as it shows itself, and the cookie
+/// redacted.
+#[derive(Clone)]
+pub struct Started {
+    session: Session,
+    cookie: SetCookie,
+}
+
+impl Started {
+    /// The session.
+    #[must_use]
+    pub const fn session(&self) -> &Session {
+        &self.session
+    }
+
+    /// The cookie that carries its id, which the answer to the sign-in
+    /// sets.
+    #[must_use]
+    pub const fn cookie(&self) -> &SetCookie {
+        &self.cookie
+    }
+
+    /// `response`, setting the cookie.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Setting`], which no cookie this crate makes is.
+    pub fn set<B>(&self, response: &mut Response<B>) -> Result<(), SignInRefusal> {
+        cookie::set(response, &self.cookie, WHAT)
+    }
+}
+
+impl fmt::Debug for Started {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Started")
+            .field("session", &self.session)
+            .field("cookie", &self.cookie)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The epoch of one subject's sessions, as the store keeps it: the number
+/// a session of the subject's is begun under and found under, and the
+/// second they were last all ended at, where they ever were.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Epoch {
+    number: i64,
+    ended: Option<i64>,
+}
+
+impl Epoch {
+    /// The epoch `value` keeps, where it keeps one.
+    fn read(value: &[u8]) -> Option<Self> {
+        let record = Record::read(std::str::from_utf8(value).ok()?)?;
+        Some(Self {
+            number: record.number("epoch")?,
+            ended: Some(record.number("ended")?),
+        })
+    }
+
+    /// It, as the store keeps it once the sessions were ended.
+    fn written(self) -> String {
+        let number = self.number.to_string();
+        let ended = self.ended.unwrap_or_default().to_string();
+        New::Object(vec![
+            ("epoch", New::Number(&number)),
+            ("ended", New::Number(&ended)),
+        ])
+        .compact()
+    }
+}
+
+/// A session as the store keeps it.
+struct Kept {
+    subject: String,
+    csrf: FormToken,
+    epoch: i64,
+    created: i64,
+    seen: i64,
+}
+
+impl Kept {
+    /// `session`, as used last at `seen`.
+    fn of(session: &Session, seen: i64) -> Self {
+        Self {
+            subject: session.subject.clone(),
+            csrf: session.csrf.clone(),
+            epoch: session.epoch,
+            created: session.created,
+            seen,
+        }
+    }
+
+    /// The session `value` keeps, where it keeps one.
+    fn read(value: &[u8]) -> Option<Self> {
+        let record = Record::read(std::str::from_utf8(value).ok()?)?;
+        Some(Self {
+            subject: record.text("subject")?.to_owned(),
+            csrf: FormToken::kept(record.text("csrf")?.to_owned()),
+            epoch: record.number("epoch")?,
+            created: record.number("created")?,
+            seen: record.number("seen")?,
+        })
+    }
+
+    /// It, as the store keeps it.
+    fn written(&self) -> String {
+        let (created, seen) = (self.created.to_string(), self.seen.to_string());
+        let epoch = self.epoch.to_string();
+        New::Object(vec![
+            ("subject", New::String(&self.subject)),
+            ("csrf", New::String(self.csrf.expose())),
+            ("epoch", New::Number(&epoch)),
+            ("created", New::Number(&created)),
+            ("seen", New::Number(&seen)),
+        ])
+        .compact()
+    }
+
+    /// The session it keeps at `key`.
+    fn into_session(self, key: Vec<String>) -> Session {
+        Session {
+            key,
+            subject: self.subject,
+            csrf: self.csrf,
+            epoch: self.epoch,
+            created: self.created,
+            seen: self.seen,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -30,7 +30,7 @@ mod worker {
         App, EventStream, Events, Fired, Health, Held, Limits, Logger, Param, Parameter, Refusal,
         Response, RouteError, Text, Upgrade, Upgraded,
     };
-    use lunarlight_moth_auth::{AppAuth, Bearer, Bearers, Session, Sessions};
+    use lunarlight_moth_auth::{AppAuth, AuthRefusal, Bearer, Session};
     use lunarlight_moth_queue::AppQueues;
     use lunarlight_moth_workers::d1::D1;
     use lunarlight_moth_workers::durable_object::Reached;
@@ -48,6 +48,7 @@ mod worker {
     use lunarlight_redact::Redactor;
     use lunarlight_schedule::{Cron, Schedule};
     use lunarlight_secret::SecretText;
+    use lunarlight_signin::{Bearers, Sessions};
     use lunarlight_socket::{Received as Heard, WebSocket as _};
     use lunarlight_sse::Frame;
     use lunarlight_store::{Answer, Sql, SqlKv, Statement, StoreError, Value};
@@ -351,9 +352,9 @@ mod worker {
             .sessions
             .start(kv, &random, &SystemClock, &headers, &subject)
             .await
-            .map_err(Refusal::from)?;
+            .map_err(AuthRefusal::from)?;
         let mut response = Response::new(subject.into_bytes());
-        started.set(&mut response).map_err(Refusal::from)?;
+        started.set(&mut response).map_err(AuthRefusal::from)?;
         Ok(response)
     }
 

@@ -102,6 +102,7 @@ lunarlight-moth = { workspace = true, features = ["health", "limit"] }
 lunarlight-crypto.workspace = true
 lunarlight-crypto-rustcrypto.workspace = true
 lunarlight-moth-auth.workspace = true
+lunarlight-signin.workspace = true
 lunarlight-token.workspace = true
 # The contract of the starter project, `tests/starter/`, and the body it
 # holds to a type.

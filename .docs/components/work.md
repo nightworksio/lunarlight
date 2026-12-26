@@ -10,6 +10,7 @@ bytes, and starts no task of its own.
 | [`queue`](#queue) | messages of a type of yours, tried again and set aside | yes | | |
 | [`workflow`](#workflow) | work in steps, each recorded before the next | yes | | |
 | [`mailer`](#mailer) | mail over an SMTP server or a provider's API | yes | | |
+| [`signin`](#signin) | who a request is from: sessions and every sign-in | yes | | |
 
 [Moth](../moth/README.md) joins each to an application, and each works
 without it.
@@ -123,3 +124,36 @@ Moth's [mail page](../moth/mail.md) shows each transport and the wording
 of a notice. See the
 [crate README](../../crates/lunarlight-mailer/README.md) and
 [the spec](../spec/l3-work.md).
+
+## `signin`
+
+Who a request is from. It reads the `http` crate's headers and answers with
+cookies, and keeps a session, a link and a sign-in under way in your
+store:
+
+<!-- from: crates/lunarlight-signin/src/lib.rs -->
+
+```rust
+// Whoever just signed in has a session begun, and the answer sets its cookie.
+let nobody = HeaderMap::new();
+let started = answered(sessions.start(&kv, &random, &clock, &nobody, "account-7"))??;
+let mut response = Response::new(());
+started.set(&mut response)?;
+
+// The browser's next request carries it back.
+let cookie = started.cookie();
+let pair = format!("{}={}", cookie.name(), cookie.value().expose());
+let mut headers = HeaderMap::new();
+headers.insert("cookie", HeaderValue::from_str(&pair)?);
+let session = answered(sessions.load(&kv, &clock, &headers))??;
+assert_eq!(session.ok_or("a session is kept")?.subject(), "account-7");
+```
+
+`Passwords`, `MagicLinks`, `Provider` and `Passkeys` each end in a session
+begun so. What a password reset ends is every session, bearer token and
+link of its account. Turn the default features off to leave `password`,
+`oauth` or `passkey` out.
+
+Moth's [auth page](../moth/auth.md) shows each of them in an application.
+See the [crate README](../../crates/lunarlight-signin/README.md) and
+[the spec](../spec/l3-signin.md).

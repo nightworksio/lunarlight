@@ -10,10 +10,11 @@ use http::request::Parts;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{DynVerifier, Verifier};
 use lunarlight_moth::{Admission, App, Hold};
+use lunarlight_signin::{Bearers, Sessions, SignInRefusal};
 use lunarlight_store::{DynKv, Kv};
 
-use crate::bearer::Bearers;
-use crate::session::Sessions;
+use crate::bearer::Carried;
+use crate::session::Admitted;
 
 /// What an application gains with this crate: the bearer token and the
 /// session each request it routes carries, checked before its handler
@@ -35,9 +36,10 @@ use crate::session::Sessions;
 /// use lunarlight_crypto::SharedKey;
 /// use lunarlight_crypto_rustcrypto::RustCrypto;
 /// use lunarlight_moth::App;
-/// use lunarlight_moth_auth::{AppAuth, Bearer, Bearers, Sessions};
+/// use lunarlight_moth_auth::{AppAuth, Bearer};
 /// use lunarlight_rand::Undrawn;
 /// use lunarlight_secret::Secret;
+/// use lunarlight_signin::{Bearers, Sessions};
 /// use lunarlight_testkit::{FakeClock, FakeKv};
 /// use lunarlight_token::Keys;
 ///
@@ -65,9 +67,8 @@ pub trait AppAuth: Sized {
     /// reads, and holding it to its subject's sessions as `sessions`
     /// keeps them in `kv`: a token issued in the second they were last
     /// all ended, or before it, is refused
-    /// [`AuthRefusal::BearerEnded`](crate::AuthRefusal::BearerEnded). So
-    /// a password reset ends the account's bearer tokens with its
-    /// sessions.
+    /// [`SignInRefusal::BearerEnded`]. So a password reset ends the
+    /// account's bearer tokens with its sessions.
     ///
     /// `sessions` and `kv` are the ones the application's sessions are
     /// kept by. The store is read once for each request whose token is
@@ -137,12 +138,9 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
         T: Clock + Send + 'static,
         K: Kv + Send + 'static,
     {
-        self.admitting(BearerAdmission {
-            bearers,
-            verifier: Box::new(verifier),
-            clock: Box::new(clock),
-            held: Some((sessions, Box::new(kv))),
-        })
+        let mut admission = BearerAdmission::unheld(bearers, verifier, clock);
+        admission.held = Some((sessions, Box::new(kv)));
+        self.admitting(admission)
     }
 
     fn bearers_outliving_resets<V, T>(self, bearers: Bearers, verifier: V, clock: T) -> Self
@@ -150,12 +148,7 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
         V: Verifier + Send + 'static,
         T: Clock + Send + 'static,
     {
-        self.admitting(BearerAdmission {
-            bearers,
-            verifier: Box::new(verifier),
-            clock: Box::new(clock),
-            held: None,
-        })
+        self.admitting(BearerAdmission::unheld(bearers, verifier, clock))
     }
 
     fn sessions<K, T>(self, sessions: Sessions, kv: K, clock: T) -> Self
@@ -163,11 +156,7 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
         K: Kv + Send + 'static,
         T: Clock + Send + 'static,
     {
-        self.admitting(SessionAdmission {
-            sessions,
-            kv: Box::new(kv),
-            clock: Box::new(clock),
-        })
+        self.admitting(SessionAdmission::new(sessions, kv, clock))
     }
 }
 
@@ -183,17 +172,35 @@ pub(crate) struct BearerAdmission {
     held: Option<(Sessions, Box<dyn DynKv + Send>)>,
 }
 
+impl BearerAdmission {
+    /// The admission of the tokens `bearers` says, checked through
+    /// `verifier` by `clock`, held to no session.
+    pub(crate) fn unheld<V, T>(bearers: Bearers, verifier: V, clock: T) -> Self
+    where
+        V: Verifier + Send + 'static,
+        T: Clock + Send + 'static,
+    {
+        Self {
+            bearers,
+            verifier: Box::new(verifier),
+            clock: Box::new(clock),
+            held: None,
+        }
+    }
+}
+
 impl Admission for BearerAdmission {
     async fn admit(&self, request: &mut Parts) {
         let (verifier, clock) = (&*self.verifier, &*self.clock);
-        match &self.held {
-            Some((sessions, kv)) => {
-                self.bearers
-                    .admit(verifier, clock, sessions, &**kv, request)
-                    .await;
-            }
-            None => self.bearers.admit_unheld(verifier, clock, request).await,
+        let mut checked = self.bearers.check(verifier, clock, &request.headers).await;
+        // A token that is taken is held to its subject's sessions, so the
+        // store is read for no other.
+        if let (Ok(bearer), Some((sessions, kv))) = (&checked, &self.held)
+            && let Err(refused) = sessions.still(&**kv, bearer).await
+        {
+            checked = Err(refused);
         }
+        request.extensions.insert(Carried(checked));
     }
 }
 
@@ -205,9 +212,29 @@ pub(crate) struct SessionAdmission {
     clock: Box<dyn Clock + Send>,
 }
 
+impl SessionAdmission {
+    /// The admission of the sessions `sessions` keeps in `kv`, by `clock`.
+    pub(crate) fn new<K, T>(sessions: Sessions, kv: K, clock: T) -> Self
+    where
+        K: Kv + Send + 'static,
+        T: Clock + Send + 'static,
+    {
+        Self {
+            sessions,
+            kv: Box::new(kv),
+            clock: Box::new(clock),
+        }
+    }
+}
+
 impl Admission for SessionAdmission {
     async fn admit(&self, request: &mut Parts) {
-        self.sessions.admit(&*self.kv, &*self.clock, request).await;
+        let (kv, clock) = (&*self.kv, &*self.clock);
+        let found = self.sessions.load(kv, clock, &request.headers).await;
+        // A page anyone may see is answered whatever the cookie was, so a
+        // refusal is put beside the request and refuses nothing here.
+        let found = found.and_then(|session| session.ok_or(SignInRefusal::NoSession));
+        request.extensions.insert(Admitted(found));
     }
 }
 

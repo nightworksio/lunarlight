@@ -1783,6 +1783,7 @@ dependencies = [
  "lunarlight-session",
  "lunarlight-shown",
  "lunarlight-signature",
+ "lunarlight-signin",
  "lunarlight-slack",
  "lunarlight-socket",
  "lunarlight-sql",
@@ -2909,20 +2910,15 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
- "lunarlight-http",
- "lunarlight-json",
  "lunarlight-moth",
  "lunarlight-oauth",
- "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",
- "lunarlight-session",
+ "lunarlight-signin",
  "lunarlight-store",
  "lunarlight-testkit",
  "lunarlight-token",
- "lunarlight-webauthn",
- "lunarlight-webhook",
 ]
 
 [[package]]
@@ -3013,6 +3009,7 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-schedule",
  "lunarlight-secret",
+ "lunarlight-signin",
  "lunarlight-store",
  "lunarlight-store-dynamodb",
  "lunarlight-testkit",
@@ -3028,9 +3025,9 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-mailer",
- "lunarlight-moth-auth",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-signin",
  "lunarlight-testkit",
  "lunarlight-token",
 ]
@@ -3085,6 +3082,7 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-schedule",
  "lunarlight-secret",
+ "lunarlight-signin",
  "lunarlight-store",
  "lunarlight-store-spin",
  "lunarlight-store-sqlite",
@@ -3139,6 +3137,7 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-schedule",
  "lunarlight-secret",
+ "lunarlight-signin",
  "lunarlight-socket",
  "lunarlight-sql",
  "lunarlight-sse",
@@ -3179,6 +3178,7 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-schedule",
  "lunarlight-secret",
+ "lunarlight-signin",
  "lunarlight-socket",
  "lunarlight-sse",
  "lunarlight-store",
@@ -3517,6 +3517,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-signin"
+version = "0.0.0"
+dependencies = [
+ "http",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-oauth",
+ "lunarlight-port",
+ "lunarlight-problem",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-session",
+ "lunarlight-store",
+ "lunarlight-testkit",
+ "lunarlight-token",
+ "lunarlight-webauthn",
+ "lunarlight-webhook",
+]
+
+[[package]]
 name = "lunarlight-slack"
 version = "0.0.0"
 dependencies = [
@@ -3782,6 +3806,7 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-schedule",
  "lunarlight-secret",
+ "lunarlight-signin",
  "lunarlight-socket",
  "lunarlight-store",
  "lunarlight-store-spin",

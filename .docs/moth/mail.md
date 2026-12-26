@@ -14,7 +14,7 @@ sends the notices of its sign-in through one.
 | `Apis` | Postmark, Resend, Mailgun, Microsoft Graph and Gmail, in turn | `mail`'s `vendors`, `http` |
 | `Template` | what a mail says, with `{link}` where a link goes | `xml`'s HTML escape |
 | `Wording` | what each notice of a password's work says | `Template` |
-| `Notifier` | `moth-auth`'s `Sender`: its notices sent as mail, in `lunarlight-moth-mail` | `moth-auth` |
+| `Notifier` | `signin`'s `Notices`: each sent as mail, in `lunarlight-moth-mail` | `signin` |
 
 | Host | The transport it gives |
 |---|---|
@@ -133,8 +133,8 @@ elsewhere, you escape.
 
 ## The notices of sign-in
 
-A `Notifier` is the `Sender` that [`moth-auth`](auth.md) hands its
-notices to, over a mailer. You say once what each says, with `{link}`
+A `Notifier` is the `Notices` that [`signin`](auth.md) hands each
+notice to, over a mailer. You say once what each says, with `{link}`
 where its link goes:
 
 <!-- from: crates/lunarlight-mailer/src/wording.rs -->

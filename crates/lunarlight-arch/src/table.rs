@@ -51,10 +51,10 @@ pub enum Layer {
     Engines,
     /// L3: `egress`, `pace`, `store` and `files`; a rank above them
     /// `cache`, which keeps its values through `store`,
-    /// `workflow`, over `pace` and `store`, `mailer`, over `pace`, the
-    /// runtime adapters of `egress`, `store` and `files`, the two crates
-    /// of what the backends over one database share, and `native`, what
-    /// the native adapters share; above those the adapters that name
+    /// `workflow`, over `pace` and `store`, `mailer`, over `pace`,
+    /// `signin`, over `store`, the runtime adapters of `egress`, `store`
+    /// and `files`, the two crates of what the backends over one database
+    /// share, and `native`, what the native adapters share; above those the adapters that name
     /// `native` or a database's crate, `store-js`, the glue of the
     /// backends behind a JavaScript binding, and `trace-grpc`, the native
     /// client `trace` sends gRPC through; and above those the three
@@ -74,8 +74,7 @@ pub enum Layer {
     /// Moth's feature crates, each a part an application may leave out:
     /// `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`,
     /// `moth-contract`, `moth-mail`. Each names `moth` and the components,
-    /// and none names another but `moth-mail`, a rank above the others: it
-    /// implements the port `moth-auth`'s notices are sent through.
+    /// and none names another.
     MothFeatures,
     /// Moth's host crates, the only crates of Moth that name a runtime:
     /// `moth-tokio`, `moth-workers`, `moth-spin`, `moth-fastly`,
@@ -455,10 +454,12 @@ pub const ALLOWS: &[Allows<Layer>] = &[
     },
     Allows {
         layer: Layer::Edges,
-        // `serde` writes a page of `sql`'s rows as the body of an answer, and
+        // `http` is the request `signin` reads a session from and the answer
+        // it sets a cookie on, which every server in Rust speaks; `serde`
+        // writes a page of `sql`'s rows as the body of an answer, and
         // `serde_json` reads and writes the requests and answers of
         // DynamoDB's API, for `store-dynamodb`.
-        outside: &["jiff", "serde", "serde_json"],
+        outside: &["http", "jiff", "serde", "serde_json"],
     },
     Allows {
         layer: Layer::Proof,
@@ -566,6 +567,7 @@ pub const SPEC: Spec<Layer> = Spec {
                 ".docs/spec/l3.md",
                 ".docs/spec/l3-storage.md",
                 ".docs/spec/l3-work.md",
+                ".docs/spec/l3-signin.md",
             ],
         },
         Part {

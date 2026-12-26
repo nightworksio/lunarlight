@@ -1,36 +1,44 @@
 //! What the tests of every module build from: the store, the clock and
-//! the random bytes they are handed, and the requests a browser sends.
+//! the random bytes they are handed, a session begun and a bearer token
+//! made over them, and the requests an application answers.
 
 use std::future::Future;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering::SeqCst;
 use std::time::Duration;
 
-use http::header::{COOKIE, HeaderName};
-use http::{HeaderMap, HeaderValue};
+use http::header::COOKIE;
+use http::{HeaderMap, HeaderValue, Request};
 use jiff::Timestamp;
 use lunarlight_crypto::SharedKey;
-use lunarlight_http::SetCookie;
-use lunarlight_moth::{Answer, App, Response};
+use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_moth::{App, Response};
 use lunarlight_secret::Secret;
-use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled, sendable};
-
-use crate::refused::AuthRefusal;
-use crate::session::{Session, Sessions};
-
-/// The key the tests' bearer tokens are signed with.
-pub(crate) fn key() -> SharedKey {
-    SharedKey::new(Secret::named("API_KEY", vec![7; 32])).unwrap()
-}
+use lunarlight_signin::{Bearers, Sessions, Started};
+use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered, sendable};
+use lunarlight_token::{Keys, Mint, Signing};
 
 /// The second every test starts at.
 pub(crate) const NOW: i64 = 1_800_000_000;
 
-/// The ports a test hands what it tests: a store in memory, shared with
-/// the application a test admits requests through, a clock that
-/// stands at [`NOW`] until a test moves it, and random bytes without end.
+/// The key the tests' bearer tokens are signed with.
+fn key() -> SharedKey {
+    let bytes = Secret::new(vec![7; 32]);
+    SharedKey::new(bytes).unwrap()
+}
+
+/// What signs and checks a token here.
+pub(crate) fn crypto() -> RustCrypto<FakeRandom> {
+    RustCrypto::new(FakeRandom::seeded(9))
+}
+
+/// Bearer tokens made for `purpose` under the test's key.
+pub(crate) fn bearers(purpose: &str) -> Bearers {
+    Bearers::new(Keys::new().hmac("api-1", key()).unwrap(), purpose)
+}
+
+/// The ports an application is handed: a store in memory it shares with
+/// the test, a clock that stands at [`NOW`] until the test moves it, and
+/// random bytes without end.
 pub(crate) struct Ports {
     pub(crate) kv: Arc<FakeKv>,
     pub(crate) clock: FakeClock,
@@ -40,133 +48,70 @@ pub(crate) struct Ports {
 impl Ports {
     /// The ports, the random bytes drawn from `seed`.
     pub(crate) fn seeded(seed: u64) -> Self {
-        Self {
-            kv: Arc::default(),
-            clock: FakeClock::at(Timestamp::from_second(NOW).unwrap()),
-            random: FakeRandom::seeded(seed),
-        }
+        let clock = FakeClock::at(Timestamp::from_second(NOW).unwrap());
+        let (kv, random) = (Arc::default(), FakeRandom::seeded(seed));
+        Self { kv, clock, random }
     }
 
     /// The clock moved on by `seconds`.
     pub(crate) fn later(&self, seconds: u64) {
         self.clock.advance(Duration::from_secs(seconds));
     }
-}
 
-/// A store that keeps what the store it wraps keeps, and does not answer
-/// a write of one kind of record once it has answered `pass` of them.
-pub(crate) struct Failing<'k> {
-    kv: &'k FakeKv,
-    kind: &'static str,
-    pass: AtomicUsize,
-}
-
-impl<'k> Failing<'k> {
-    /// The store, answering the first `pass` writes of `kind`.
-    pub(crate) fn after(kv: &'k FakeKv, kind: &'static str, pass: usize) -> Self {
-        Self {
-            kv,
-            kind,
-            pass: AtomicUsize::new(pass),
-        }
-    }
-}
-
-impl Kv for Failing<'_> {
-    fn get(
-        &self,
-        key: &[String],
-    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
-        self.kv.get(key)
+    /// A session `sessions` begins for `subject`, in a browser that
+    /// carried none.
+    pub(crate) fn started(&self, sessions: &Sessions, subject: &str) -> Started {
+        let browser = HeaderMap::new();
+        let started = sessions.start(&*self.kv, &self.random, &self.clock, &browser, subject);
+        run(started).unwrap()
     }
 
-    async fn set_if(
-        &self,
-        key: &[String],
-        value: Vec<u8>,
-        expected: Option<Versionstamp>,
-    ) -> Result<Option<Versionstamp>, StoreError> {
-        let spend = |left: usize| left.checked_sub(1);
-        let of_kind = key.get(1).is_some_and(|kind| kind == self.kind);
-        if of_kind && self.pass.try_update(SeqCst, SeqCst, spend).is_err() {
-            return Err(StoreError::unavailable("down"));
-        }
-        self.kv.set_if(key, value, expected).await
-    }
-
-    fn delete_if(
-        &self,
-        key: &[String],
-        expected: Versionstamp,
-    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
-        self.kv.delete_if(key, expected)
-    }
-
-    fn list(
-        &self,
-        prefix: &[String],
-    ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
-        self.kv.list(prefix)
+    /// The `Authorization` of a token for `api`, of `account-7`, lasting an
+    /// hour, signed under the key `id`.
+    pub(crate) fn authorized(&self, id: &str) -> String {
+        let signing = Signing::hmac(id, key()).unwrap();
+        let mint = Mint::new("api", Duration::from_hours(1)).subject("account-7");
+        let crypto = crypto();
+        let minted = run(signing.mint(&crypto, &self.random, &self.clock, &mint));
+        format!("Bearer {}", minted.unwrap().token().expose())
     }
 }
 
 /// What `future` answers, which every port here answers at once; it must
 /// be one a host may move to another thread.
 pub(crate) fn run<F: Future + Send>(future: F) -> F::Output {
-    polled(sendable(future)).unwrap()
+    answered(sendable(future)).unwrap()
 }
 
-/// Every key the store holds below `prefix`.
-pub(crate) fn keys(held: &Ports, prefix: &[&str]) -> Vec<Vec<String>> {
-    let prefix: Vec<String> = prefix.iter().map(|part| (*part).to_owned()).collect();
-    let pairs: Vec<Pair> = run(held.kv.list(&prefix)).unwrap();
-    pairs.into_iter().map(|pair| pair.key).collect()
+/// The headers of a request that carries `authorization`.
+pub(crate) fn bearing(authorization: &str) -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    let value = HeaderValue::from_str(authorization).unwrap();
+    headers.insert(http::header::AUTHORIZATION, value);
+    headers
 }
 
-/// The session `headers` carry, as the store holds it.
-pub(crate) fn loaded(held: &Ports, headers: &HeaderMap) -> Result<Option<Session>, AuthRefusal> {
-    run(Sessions::new().load(&*held.kv, &held.clock, headers))
+/// The headers of a browser that carries the cookie of `started` back.
+pub(crate) fn browser(started: &Started) -> HeaderMap {
+    let cookie = started.cookie();
+    let pair = [cookie.name(), cookie.value().expose().as_str()].join("=");
+    HeaderMap::from_iter([(COOKIE, HeaderValue::try_from(pair).unwrap())])
 }
 
-/// The response `answer` is written as, by an application whose one
-/// route answers with it.
-pub(crate) fn answered<A>(answer: A) -> Response
-where
-    A: Answer + Clone + Send + Sync + 'static,
-{
-    let app = App::new(())
-        .get("/", move || {
-            let answer = answer.clone();
-            async move { answer }
-        })
-        .unwrap();
-    let request = http::Request::get("https://notes.example/")
-        .body(Vec::<u8>::new())
-        .unwrap();
-    run(app.answer(request))
+/// A `GET` of `path` with `headers`.
+pub(crate) fn getting(path: &str, headers: HeaderMap) -> Request<Vec<u8>> {
+    let uri = format!("https://notes.example{path}");
+    let mut request = Request::get(uri).body(Vec::new()).unwrap();
+    *request.headers_mut() = headers;
+    request
 }
 
-/// Headers of each `(name, value)` of `pairs`, in their order.
-pub(crate) fn headers(pairs: &[(&str, &str)]) -> HeaderMap {
-    let mut map = HeaderMap::new();
-    for (name, value) in pairs {
-        map.append(
-            HeaderName::from_bytes(name.as_bytes()).unwrap(),
-            HeaderValue::from_str(value).unwrap(),
-        );
-    }
-    map
+/// What `app` answers a `GET` of `path` with `headers`.
+pub(crate) fn get(app: &App<()>, path: &str, headers: HeaderMap) -> Response {
+    run(app.answer(getting(path, headers)))
 }
 
-/// The headers of a browser that carries `cookie` back, as it was set.
-pub(crate) fn carrying(cookie: &SetCookie) -> HeaderMap {
-    let mut map = HeaderMap::new();
-    let pair = format!("{}={}", cookie.name(), cookie.value().expose());
-    map.insert(COOKIE, HeaderValue::from_str(&pair).unwrap());
-    map
-}
-
-/// `cookie` as its `Set-Cookie` writes it, the value shown.
-pub(crate) fn written(cookie: &SetCookie) -> String {
-    cookie.header().expose().to_string()
+/// The body of `response`, as text.
+pub(crate) fn body(response: &Response) -> String {
+    String::from_utf8(response.body().clone()).unwrap()
 }

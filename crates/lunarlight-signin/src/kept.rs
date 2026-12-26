@@ -1,0 +1,191 @@
+//! What this crate keeps in the application's key-value store, where, and
+//! how it is read back.
+//!
+//! Everything is kept under the SHA-256 of the token that names it, never
+//! under the token: a copy of the store, or a log of its keys, names no
+//! session and opens no sign-in. Each record is a JSON object, written by
+//! `lunarlight-json` and read back with every key once.
+
+use lunarlight_json::{Document, Options, Step, Value, parse_object};
+use lunarlight_session::SessionKey;
+use lunarlight_store::{Kv, Stamped, Versionstamp};
+use lunarlight_token::Hash;
+
+use crate::refused::{SignInRefusal, stored};
+
+/// How many times a record is read again to remove it, where another
+/// request wrote it between the read and the removal: a session touched
+/// by a request beside the one that ends it.
+const TRIES: usize = 3;
+
+/// The part of the store one kind of record is kept in: the application's
+/// prefix, then the kind.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Place {
+    prefix: String,
+    kind: &'static str,
+}
+
+impl Place {
+    /// Where records of `kind` are kept below `prefix`.
+    pub(crate) fn new(prefix: &str, kind: &'static str) -> Self {
+        Self {
+            prefix: prefix.to_owned(),
+            kind,
+        }
+    }
+
+    /// The same kind, below `prefix`.
+    pub(crate) fn below(&self, prefix: &str) -> Self {
+        Self::new(prefix, self.kind)
+    }
+
+    /// The key of the session record kept by `key`: the prefix, the kind,
+    /// and the key's hex digits, so a session is kept under the hash
+    /// `lunarlight-session` says it is.
+    pub(crate) fn of_session(&self, key: &SessionKey) -> Vec<String> {
+        vec![self.prefix.clone(), self.kind.to_owned(), key.hex()]
+    }
+
+    /// The key of the record `token` names: the prefix, the kind, and the
+    /// token's SHA-256 in hex, as `token` keeps a token's hash.
+    pub(crate) fn of_token(&self, token: &str) -> Vec<String> {
+        self.of_hash(&Hash::of(token))
+    }
+
+    /// The key of the record the token whose hash is `hash` names, as
+    /// [`of_token`](Self::of_token) names it: for a token that was read,
+    /// and says its own hash.
+    pub(crate) fn of_hash(&self, hash: &Hash) -> Vec<String> {
+        vec![self.prefix.clone(), self.kind.to_owned(), hash.hex()]
+    }
+}
+
+/// `value` written at `key`, where nothing is there yet.
+///
+/// A key is the hash of 256 random bits, so one that is there already is
+/// a source of random bytes that repeats itself.
+///
+/// # Errors
+///
+/// [`SignInRefusal::Store`] where the store did not answer, and
+/// [`SignInRefusal::Unrandom`] where the key was taken.
+pub(crate) async fn put<K: Kv + ?Sized>(
+    kv: &K,
+    key: &[String],
+    value: String,
+) -> Result<Versionstamp, SignInRefusal> {
+    kv.set_if(key, value.into_bytes(), None)
+        .await
+        .map_err(|error| stored(&error))?
+        .ok_or(SignInRefusal::Unrandom)
+}
+
+/// The record at `key` and its versionstamp, where there is one.
+///
+/// # Errors
+///
+/// [`SignInRefusal::Store`] where the store did not answer.
+pub(crate) async fn read<K: Kv + ?Sized>(
+    kv: &K,
+    key: &[String],
+) -> Result<Option<Stamped>, SignInRefusal> {
+    kv.get(key).await.map_err(|error| stored(&error))
+}
+
+/// The record at `key`, taken: read and removed in one step that only one
+/// of any number of requests wins, so what it holds is used once.
+///
+/// None where there is none, or another request took it first.
+///
+/// # Errors
+///
+/// [`SignInRefusal::Store`] where the store did not answer.
+#[cfg(any(feature = "oauth", feature = "passkey", feature = "password"))]
+pub(crate) async fn take<K: Kv + ?Sized>(
+    kv: &K,
+    key: &[String],
+) -> Result<Option<Vec<u8>>, SignInRefusal> {
+    let Some(stamped) = read(kv, key).await? else {
+        return Ok(None);
+    };
+    let removed = kv
+        .delete_if(key, stamped.versionstamp)
+        .await
+        .map_err(|error| stored(&error))?;
+    Ok(removed.then_some(stamped.value))
+}
+
+/// The record at `key` removed, whatever it holds; nothing where there is
+/// none.
+///
+/// # Errors
+///
+/// [`SignInRefusal::Store`] where the store did not answer.
+pub(crate) async fn remove<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<(), SignInRefusal> {
+    for _ in 0..TRIES {
+        let Some(stamped) = read(kv, key).await? else {
+            return Ok(());
+        };
+        let removed = kv
+            .delete_if(key, stamped.versionstamp)
+            .await
+            .map_err(|error| stored(&error))?;
+        if removed {
+            return Ok(());
+        }
+    }
+    // Written again by another request each time it was read: what is
+    // there is one write newer, and the next request that reads it finds a
+    // session whose time is up or whose holder has gone, as this one would.
+    Ok(())
+}
+
+/// A record read back: one JSON object, each key once.
+pub(crate) struct Record<'t>(Document<'t>);
+
+impl<'t> Record<'t> {
+    /// The record `text` holds, where it is one JSON object with each key
+    /// once.
+    pub(crate) fn read(text: &'t str) -> Option<Self> {
+        parse_object(text.as_bytes(), &Options::new())
+            .ok()
+            .map(Self)
+    }
+
+    /// The value of `name`, as JSON writes it.
+    fn member(&self, name: &str) -> Option<Value<'_>> {
+        self.0
+            .root()
+            .get(Step::Key(name))
+            .map(|member| member.value())
+    }
+
+    /// The text `name` holds, where it holds one.
+    pub(crate) fn text(&self, name: &str) -> Option<&str> {
+        match self.member(name)? {
+            Value::String(text) => Some(text),
+            _ => None,
+        }
+    }
+
+    /// The whole number `name` holds, where it holds one an `i64` holds.
+    pub(crate) fn number(&self, name: &str) -> Option<i64> {
+        match self.member(name)? {
+            Value::Number(written) => written.parse().ok(),
+            _ => None,
+        }
+    }
+
+    /// The JSON `name` holds, as it is written.
+    #[cfg(feature = "passkey")]
+    pub(crate) fn raw(&self, name: &str) -> Option<&str> {
+        self.0
+            .root()
+            .get(Step::Key(name))
+            .map(|member| member.raw())
+    }
+}
+
+#[cfg(test)]
+mod tests;

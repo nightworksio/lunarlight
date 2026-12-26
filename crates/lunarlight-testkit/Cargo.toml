@@ -32,6 +32,7 @@ default = [
     "rand",
     "schedule",
     "secret",
+    "signin",
     "socket",
     "store",
     "store-spin",
@@ -88,6 +89,9 @@ rand = ["dep:lunarlight-rand"]
 # The schedule a test's jobs run on, on UTC's wall clock.
 schedule = ["dep:jiff", "dep:lunarlight-schedule"]
 secret = ["dep:lunarlight-secret"]
+# The accounts and the addresses an application signs in, and what a person
+# is sent.
+signin = ["dep:lunarlight-secret", "dep:lunarlight-signin"]
 # A connection's answers can be late, on the fake clock's timer, and a
 # connection fails as a request goes unanswered.
 socket = ["clock", "http", "dep:lunarlight-socket"]
@@ -130,6 +134,7 @@ lunarlight-queue = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
+lunarlight-signin = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }
 lunarlight-store = { workspace = true, optional = true }
 lunarlight-store-spin = { workspace = true, optional = true }

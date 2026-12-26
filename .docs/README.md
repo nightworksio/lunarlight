@@ -137,6 +137,8 @@ the areas.
   restart.
 - [`mailer`](components/work.md#mailer): mail sent over SMTP or a
   provider's API.
+- [`signin`](components/work.md#signin): sessions and sign-ins, kept in
+  your store.
 - [`sql`](components/storage.md#sql): SQL written by hand, and
   migrations.
 - [`native`](components/egress.md#native),
@@ -206,6 +208,7 @@ links each layer's page:
 | [l3.md](spec/l3.md) | L3, the edges |
 | [l3-storage.md](spec/l3-storage.md) | L3, the edges that keep data |
 | [l3-work.md](spec/l3-work.md) | L3, the edges that carry an application's work |
+| [l3-signin.md](spec/l3-signin.md) | L3, sign-in |
 | [l4.md](spec/l4.md) | L4, proof |
 | [fuzz.md](spec/fuzz.md) | The fuzz targets, and what each holds |
 | [moth.md](spec/moth.md) | Moth, the framework above the kit |

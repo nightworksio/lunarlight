@@ -3,9 +3,8 @@ use std::sync::Arc;
 use lunarlight_moth::{App, TestHost};
 
 use super::*;
-use crate::AppAuth;
-use crate::session::MaybeSession;
 use crate::testing::{NOW, Ports, run};
+use crate::{AppAuth, MaybeSession};
 
 /// Whose session a request carries, or that it carries none.
 async fn who(MaybeSession(session): MaybeSession) -> String {
@@ -19,7 +18,7 @@ async fn who(MaybeSession(session): MaybeSession) -> String {
 /// kept in the store of `ports`: `/me` is for whoever is signed in, and
 /// `/who` for anyone.
 fn host(ports: &Ports, sessions: Sessions) -> TestHost<()> {
-    let me = |session: Session| async move { session.subject().to_owned() };
+    let me = |session: crate::Session| async move { session.subject().to_owned() };
     let app = App::new(()).sessions(sessions, Arc::clone(&ports.kv), ports.clock.clone());
     let app = app.get("/me", me).unwrap().get("/who", who).unwrap();
     run(TestHost::start(app)).unwrap()
@@ -59,7 +58,7 @@ fn it_is_a_session_the_application_holds_until_its_time_is_up() {
     let ports = Ports::seeded(2);
     let host = host(&ports, Sessions::new());
     let account = begun(&ports, &Sessions::new(), "account-7");
-    ports.later(crate::IDLE.as_secs().saturating_add(1));
+    ports.later(lunarlight_signin::IDLE.as_secs().saturating_add(1));
     let asked = host.get("/me").acting(&account).answer().unwrap();
     asked.status(401).unwrap();
     // One begun in another store is none the application holds.
@@ -135,7 +134,7 @@ fn a_session_for_nobody_is_not_begun() {
         &ports.clock,
         "",
     ));
-    assert!(matches!(refused, Err(AuthRefusal::Setting { .. })));
+    assert!(matches!(refused, Err(SignInRefusal::Setting { .. })));
 }
 
 #[test]

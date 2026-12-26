@@ -66,6 +66,7 @@ lunarlight-crypto-rustcrypto.workspace = true
 lunarlight-moth-auth.workspace = true
 # The consumers an application keeps, taken out of it for its deliveries.
 lunarlight-moth-queue.workspace = true
+lunarlight-signin.workspace = true
 lunarlight-token.workspace = true
 # The schedules of the tests' jobs.
 lunarlight-schedule.workspace = true

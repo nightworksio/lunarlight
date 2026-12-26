@@ -20,7 +20,7 @@ fn the_layers_are_ordered_as_spec_2_2_orders_them() {
 #[test]
 fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
     let core: Vec<&str> = core_crates().collect();
-    assert_eq!(core.len(), 97);
+    assert_eq!(core.len(), 98);
     assert!(core.contains(&"lunarlight-egress"));
     assert!(
         !core
@@ -516,9 +516,10 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
             ("sql", 3),
             ("workflow", 1),
             ("mailer", 1),
+            ("signin", 1),
         ]
     );
-    assert_eq!(ranked(Layer::MothFeatures), [("moth-mail", 1)]);
+    assert_eq!(ranked(Layer::MothFeatures), [] as [(&str, u8); 0]);
     assert_eq!(
         ranked(Layer::Bindings),
         [("php", 1), ("c", 1), ("python", 1), ("wasm", 1)]
