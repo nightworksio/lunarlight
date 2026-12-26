@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/other-script-in-the-path",
+  "input": {
+    "text": "https://api.example/bücher",
+    "plain": "refused"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

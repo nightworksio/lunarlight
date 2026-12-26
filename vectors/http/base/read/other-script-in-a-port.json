@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/other-script-in-a-port",
+  "input": {
+    "text": "https://api.example:８０/",
+    "plain": "refused"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/other-script-in-a-login",
+  "input": {
+    "text": "https://bücher:pass@api.example/",
+    "plain": "refused"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

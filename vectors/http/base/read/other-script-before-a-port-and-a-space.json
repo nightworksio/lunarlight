@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/other-script-before-a-port-and-a-space",
+  "input": {
+    "text": "https://server.bücher.example:8443/a b",
+    "plain": "refused"
+  },
+  "expect": {
+    "error": "host_not_ascii"
+  }
+}
