@@ -143,9 +143,12 @@ pull request of its own or a stack of them.
 - [ ] **P9.150 `chat`: ntfy's login and tags, a history read back, and
       Apprise and a plain webhook as targets.** (agent:
       `lunarlight-extractor`, M)
-- [ ] **P9.151 `redact`: a marker drawn from the value, one of the
+- [x] **P9.151 `redact`: a marker drawn from the value, one of the
       caller's, and a scan for what leaked.** (agent:
-      `lunarlight-extractor`, M)
+      `lunarlight-extractor`, M) `Builder::marker` writes any marker the
+      caller names, `Builder::marker_key` draws each from its value under
+      a key, and `Redactor::scan` names the rule and the place of each
+      secret, in every language `redact` has.
 
 ## Small pieces
 
@@ -170,9 +173,12 @@ pull request of its own or a stack of them.
       `testkit`: holders, a wait and a sweep for tests, once the owner
       says what each is to hold.
 - [ ] **P9.156 `version`, and Python over it.** (agent:
-      `lunarlight-extractor`, M) Two builds of one release put in order,
-      and `oci`, `registry`, `version` and `forge` for a script in
-      Python.
+      `lunarlight-extractor`, M) Two builds of one release are put in
+      order by the `BuildForm` the caller names (`Tag::against_built`,
+      `Version::against_built`), and what is not of the form is said to
+      have no order. Left: `oci`, `registry`, `version` and `forge` for a
+      script in Python, once the owner says whether they get a Python
+      package, which SPEC 2.3 gives none of them.
 - [x] **P9.163 `files-forge`.** (agent: `lunarlight-extractor`, L) The
       files port over one branch of a repository on GitHub, GitLab or
       Forgejo: each call one commit the forge takes only where the branch
