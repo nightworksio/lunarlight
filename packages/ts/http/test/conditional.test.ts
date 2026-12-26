@@ -183,11 +183,13 @@ test('a part is let of the version an If-Range names', () => {
             'GET',
             named.map((value) => ['If-Range', value] as const),
         ).letsAPartOf(held);
-    expect([of(first), of(first, ' "v1"\t'), of(first, AT)]).toEqual([true, true, true]);
+    expect([of(first), of(first, ' "v1"\t')]).toEqual([true, true]);
     expect(of(first, '"v1"', '"v1"')).toBe(false);
-    for (const named of ['"v2"', 'W/"v1"', BEFORE, AFTER, 'yesterday', '*']) {
+    for (const named of ['"v2"', 'W/"v1"', AT, 'yesterday', '*']) {
         expect(of(first, named), named).toBe(false);
     }
+    const dated = revision(undefined, SECOND);
+    expect([of(dated, AT), of(dated, BEFORE), of(dated, AFTER)]).toEqual([true, false, false]);
     expect(of(revision('W/"v1"'), 'W/"v1"')).toBe(false);
     expect(of(revision(undefined, SECOND), '"v1"')).toBe(false);
     expect(of(Revision.untold(), 'yesterday')).toBe(false);

@@ -253,8 +253,12 @@ export class Conditions {
 
     /**
      * Whether a part of `held` may be answered, as the request's `If-Range` has it: where it names
-     * none, and where it names `held` by a strong tag or by the very second it was last changed at
-     * (section 13.1.5). Where it may not, the whole is answered.
+     * none, and where it names `held` by a strong tag, or by the very second it was last changed at
+     * where it has no tag (section 13.1.5). Where it may not, the whole is answered.
+     *
+     * Two versions may be of one second, and a part of the one joined to what a client has of the
+     * other is neither. A client that was told a tag has no use for the date, so only a version with
+     * no better name is named by it.
      */
     letsAPartOf(held: Revision): boolean {
         const [named, ...more] = headerValues(this.#headers, 'if-range');
@@ -266,7 +270,9 @@ export class Conditions {
         }
         const tag = EntityTag.read(trimmed(named, ' \t'));
         return tag === undefined
-            ? held.changed !== undefined && httpDate(named) === held.changed
+            ? held.tag === undefined &&
+                  held.changed !== undefined &&
+                  httpDate(named) === held.changed
             : held.tag?.strongly(tag) === true;
     }
 
