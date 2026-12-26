@@ -8,6 +8,7 @@ and in a test.
 |---|---|---|---|---|
 | [`store`](#store) | `Kv` and `Sql` ports, records, migrations, rate limits | yes | | |
 | [`store-*` backends](#the-backends) | each port over one database | yes | | |
+| [`cache`](#cache) | a value kept for a time, worked out once however many ask | yes | | |
 | [`files`](#files) | files below a directory, written whole or not at all | yes | | |
 | [`files-*` backends](#the-backends) | the files port over a disk or a bucket | yes | | |
 
@@ -94,6 +95,35 @@ it may work the next time, by SQLite's and Postgres's own codes, never
 quoting a row. Moth's [SQL page](../moth/sql.md) shows statements,
 migrations and a test database at work. See the
 [crate README](../../crates/lunarlight-store/README.md) and
+[the spec](../spec/l3-storage.md).
+
+## `cache`
+
+A value kept for a time over any `Kv`, worked out once however many ask
+for it, in one process and across several.
+
+<!-- from: crates/lunarlight-cache/src/lib.rs -->
+
+```rust
+let euro = RATES.key("eur")?;
+let first = cache.get(&euro, async || Ok::<_, ()>("1.08".to_owned())).await;
+assert_eq!(first.unwrap().value, "1.08");
+```
+
+- A `Kind` is declared once: its name, its type, its `Lifetimes`, and
+  whom it is for. One for a `Subject` has no key without saying whom.
+- `get` works a value out where there is none. `look` and `refresh` are
+  its two steps, for a host that answers first and works after.
+- `stale_while_revalidate` and `stale_if_error` have the meanings RFC
+  5861 gives them.
+- An entry that cannot be read is a miss, and a store that fails leaves
+  the work done and its answer served.
+
+A store has no expiry, so an entry carries its own times. Nothing
+removes one nobody asks for again but `Cache::sweep`, which the
+application calls on a schedule.
+
+See the [crate README](../../crates/lunarlight-cache/README.md) and
 [the spec](../spec/l3-storage.md).
 
 ## `files`

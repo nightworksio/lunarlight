@@ -132,6 +132,7 @@ engines = [
   "webpush",
 ]
 edges = [
+  "cache",
   "egress",
   "files",
   "pace",
@@ -162,6 +163,7 @@ aws-lambda = ["dep:lunarlight-aws-lambda"]
 backoff = ["dep:lunarlight-backoff"]
 browser = ["dep:lunarlight-browser"]
 bytes = ["dep:lunarlight-bytes"]
+cache = ["dep:lunarlight-cache"]
 calendar = ["dep:lunarlight-calendar"]
 cassette = ["dep:lunarlight-cassette"]
 cbor = ["dep:lunarlight-cbor"]
@@ -266,6 +268,7 @@ problem = [
   "lunarlight-activitypub?/problem",
   "lunarlight-aws?/problem",
   "lunarlight-browser?/problem",
+  "lunarlight-cache?/problem",
   "lunarlight-cassette?/problem",
   "lunarlight-chat?/problem",
   "lunarlight-ci?/problem",
@@ -384,6 +387,7 @@ lunarlight-aws-lambda = { workspace = true, optional = true }
 lunarlight-backoff = { workspace = true, optional = true }
 lunarlight-browser = { workspace = true, optional = true }
 lunarlight-bytes = { workspace = true, optional = true }
+lunarlight-cache = { workspace = true, optional = true }
 lunarlight-calendar = { workspace = true, optional = true }
 lunarlight-cassette = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }

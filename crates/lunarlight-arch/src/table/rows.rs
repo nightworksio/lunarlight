@@ -439,6 +439,9 @@ pub(super) const ROWS: &[Component] = &[
     at(1, Row::new("lunarlight-native", Layer::Edges, Role::Host)),
     core("lunarlight-pace", Layer::Edges),
     core("lunarlight-store", Layer::Edges),
+    // A value kept for a time over any store: it keeps its entries through
+    // `store`'s `Kv` and takes turns by its lease, a rank below it.
+    at(1, core("lunarlight-cache", Layer::Edges)),
     // What the backends behind a JavaScript binding share, out of the port
     // crate so that a change to it is no change to the ports. It reaches
     // nothing the workspace bans, and names `js-sys` and `wasm-bindgen` on

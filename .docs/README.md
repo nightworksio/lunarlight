@@ -126,6 +126,8 @@ the areas.
 - [`pace`](components/egress.md#pace): how fast and how many.
 - [`store`](components/storage.md#store),
   [`files`](components/storage.md#files) and their backends: state.
+- [`cache`](components/storage.md#cache): a value kept for a time, worked
+  out once.
 - [`activitypub`](components/web.md#activitypub): an inbox and its
   deliveries.
 - [`chat`](components/services.md#chat): one post to any chat.

@@ -368,6 +368,40 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   address is read from a `Secret` and never quoted: why one names no
   database is told by its name alone.
 
+## L3 `lunarlight-cache` (Rust only)
+
+A value kept for a time over any `Kv`, worked out once however many ask.
+
+- `Kind<A, V>` names one kind of value, its type and its `Lifetimes`, and
+  whom it is for: `Everyone`, or a `Subject`, which is never empty. The
+  key of a kind for one is made with the subject alone, and whether a key
+  is for everyone is a part of the store's key, so neither is the other's.
+  A kind, a subject and a name are 384 bytes at most, or `NoKey`.
+- An entry is a line, `lunarlight-cache 1`, and the milliseconds until
+  which it is fresh, stale while it is worked out again and stale where
+  that fails, and then the value as its `Record` writes it. What is not
+  one, or whose value cannot be read, is a miss and is written over.
+- `get` serves a fresh value. Where there is none, a lock for each key
+  gives one reader of the process the turn and `store`'s lease one
+  process; the others look again at pauses from 50 ms to a second, for
+  no longer than `Limits::turn`, 30 seconds, and then work it out
+  themselves. A failure is not kept.
+- `stale-while-revalidate` and `stale-if-error` are RFC 5861's, both
+  counted from the end of the freshness. In the first, one reader works
+  the value out and the rest are served at once; in the second, or where
+  the first's work fails, `How::InPlaceOf` holds the failure. `look` and
+  `refresh` are the two steps of a host that answers before it works.
+- The freshness is cut short by a drawn share of up to `spread` percent,
+  10 unless the kind says otherwise, and never lengthened.
+- `forget` leaves a mark in the entry's place for a turn, so a value that
+  was being worked out is not kept over it.
+- No reader is refused for the store's sake: `Kept` says why a value that
+  was served was not kept, among it one past `Limits::bytes`, 60 000.
+- `Kv` has no expiry, and nothing sweeps by itself. `sweep` removes a
+  page of the entries, marks and leases past their time, each on the
+  condition that it is as it was read, and leaves alone what no cache
+  wrote. The application schedules it.
+
 ## L3 `lunarlight-files` (+ `lunarlight-files-std`, `lunarlight-files-s3`, `lunarlight-files-r2`, `lunarlight-files-forge`) (Rust only)
 
 - A `Below` is held to `stays_below` both as it was written and as it is

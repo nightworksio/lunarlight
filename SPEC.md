@@ -254,7 +254,7 @@ L2 engines   .0 slack · redact · webhook · statement · messageformat · fact
              .1 gateway · activitypub · aws-lambda · llm-workers · llm-spin
              .2 chat
 L3 edges     .0 egress · pace · store · files
-             .1 native · egress-fetch · egress-spin · egress-workers
+             .1 cache · native · egress-fetch · egress-spin · egress-workers
                 egress-fastly · store-postgres-dialect · store-sqlite-dialect
                 store-dynamodb · store-forge · store-fastly-kv · files-std
                 files-s3 · files-r2 · files-forge
@@ -311,6 +311,8 @@ What stands above another in its own layer, and why:
   `chat` writes a post through `markdown`'s chat profiles, signs a Teams
   bot in through `oauth`, reads what a chat sends in once `webhook` has
   vouched for it, and reads a Discord interaction from `gateway`'s.
+- **L3, over `store`.** `cache` keeps its values through `Kv`, and takes
+  its turn to work one out by a lease of `store`'s.
 - **L3.** `native`, what the native adapters share, reads `egress`'s
   policy and resolver behind its `policy` feature. `egress-reqwest`,
   `egress-tokio`, `store-postgres` and `trace-grpc`, the native client
@@ -410,7 +412,7 @@ Each layer's components are described in a file of their own:
   `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`,
   `translate`, `mcp`, `browser`, `prose`, `activitypub` and `chat`.
 - [L3 edges](.docs/spec/l3.md), and [those that keep
-  data](.docs/spec/l3-storage.md): `egress`, `native`, `trace-grpc`, `pace`, `store`,
+  data](.docs/spec/l3-storage.md): `egress`, `native`, `trace-grpc`, `pace`, `store`, `cache`,
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `files`,
   `files-std`, `files-s3`, `files-r2`, `files-forge`.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.

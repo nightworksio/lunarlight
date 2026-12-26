@@ -20,7 +20,7 @@ fn the_layers_are_ordered_as_spec_2_2_orders_them() {
 #[test]
 fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
     let core: Vec<&str> = core_crates().collect();
-    assert_eq!(core.len(), 92);
+    assert_eq!(core.len(), 93);
     assert!(core.contains(&"lunarlight-egress"));
     assert!(
         !core
@@ -495,6 +495,7 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
             ("egress-fastly", 1),
             ("trace-grpc", 2),
             ("native", 1),
+            ("cache", 1),
             ("store-js", 2),
             ("store-postgres-dialect", 1),
             ("store-sqlite-dialect", 1),

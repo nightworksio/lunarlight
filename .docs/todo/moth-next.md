@@ -91,7 +91,8 @@ write. What is missing is refused as the application starts.
 - [ ] **P10.57 A message in a standard envelope.** (M) A queue carries
       CloudEvents 1.0, with the W3C Trace Context, so another system reads it
       and a trace follows a request into its job. The reader and the writer
-      are a component of the kit, in every language.
+      are a component of the kit, `lunarlight-cloudevents`, in every
+      language. What is left is joining it to the queue.
 - [ ] **P10.58 A message sent with its data.** (M) A message is a statement of
       the same transaction as the data it belongs to, where the queue is a
       table in that database; elsewhere a relay sends it from an outbox, once
@@ -125,7 +126,7 @@ write. What is missing is refused as the application starts.
 
 ## Data, files and people
 
-- [ ] **P10.66 A cache.** (M) A component of its own over `store`: a value
+- [x] **P10.66 A cache.** (M) A component of its own over `store`: a value
       kept for a time, worked out once however many ask, and served stale
       while it is worked out again, as RFC 5861 means it. A key names whom a
       value is for where it is not for everyone.
