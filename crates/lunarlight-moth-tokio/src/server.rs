@@ -7,7 +7,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_moth::{App, Hold, Line, Runs};
-use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_rand::SystemRandom;
 use lunarlight_redact::Redactor;
 use tokio::net::TcpListener;
@@ -140,20 +139,16 @@ impl Server {
     ///
     /// # Errors
     ///
-    /// [`HostError::Unqueued`] where the application consumes a queue: with
-    /// no database there is none to poll, and a consumer nothing is handed
-    /// to would be found out by the messages that pile up. And
-    /// [`HostError::Start`] where the application did not start. Nothing is
-    /// served after either.
+    /// [`HostError::Start`] where the application did not start, one that
+    /// consumes a queue among them: with no database there is none to poll,
+    /// and a consumer nothing is handed to would be found out by the
+    /// messages that pile up. Nothing is served then.
     pub async fn serve_on<C: Send + Sync + 'static, K: Hold>(
         self,
         app: App<C, K>,
         listener: TcpListener,
         stop: impl Future<Output = ()>,
     ) -> Result<(), HostError> {
-        if app.queues().is_some() {
-            return Err(HostError::Unqueued);
-        }
         let Self { terms, notes } = self;
         let app = app.random(SystemRandom).start(Runs::nothing().jobs()).await;
         let app = Arc::new(app.map_err(HostError::Start)?);
