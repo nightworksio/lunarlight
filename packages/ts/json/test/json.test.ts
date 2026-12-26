@@ -9,7 +9,9 @@ import {
     JsonNumber,
     JsonObject,
     Limits,
+    asString,
     parse,
+    parseFrame,
     parseObject,
     number,
     parseUnique,
@@ -143,6 +145,40 @@ describe('a text', () => {
         expect(refused(bytes('\n [1]'))).toEqual(['not_an_object', 2, 2]);
         expect(refused(bytes('null'))).toEqual(['not_an_object', 0, 1]);
         expect(parseObject(bytes('{}')).root().kind).toBe('object');
+    });
+
+    test("is read as a frame within its reader's limits, refused in its reader's words", () => {
+        const refused = (text: string, bytes = 64, depth = 8): unknown[] => {
+            try {
+                parseFrame(text, bytes, depth, (why, at) => new RangeError(`${why} ${at}`));
+            } catch (thrown) {
+                if (thrown instanceof RangeError) {
+                    return [thrown.message];
+                }
+                throw thrown;
+            }
+            throw new Error('the text was read');
+        };
+        const root = parseFrame('{"op": 1, "t": "a"}', 64, 8, () => new Error('refused'));
+        expect(root.kind).toBe('object');
+        expect(root.children.map((child) => asString(child))).toEqual([undefined, 'a']);
+        expect(asString(undefined)).toBeUndefined();
+        expect(refused('{')).toEqual(['unreadable 1']);
+        expect(refused('[]')).toEqual(['not_an_object 0']);
+        expect(refused(' 7')).toEqual(['not_an_object 0']);
+        expect(refused('{"op": 1, "op": 2}')).toEqual(['repeated 10']);
+        expect(refused('{"d": {"a": 1, "a": 1}}')).toEqual(['repeated 15']);
+        expect(refused('{"op": 10}', 9)).toEqual(['too_large 9']);
+        expect(refused('{"d":{}}', 64, 1)).toEqual(['too_deep 5']);
+        expect(parseFrame('{"op": 1}', 9, 1, () => new Error('refused')).kind).toBe('object');
+        // Past the parser's own megabyte and its own depth, where the reader allows it.
+        const long = `{"d": "${'a'.repeat(2 * 1024 * 1024)}"}`;
+        expect(parseFrame(long, 4 * 1024 * 1024, 8, () => new Error('refused')).kind).toBe(
+            'object',
+        );
+        const nested = `{"d": ${'['.repeat(200)}${']'.repeat(200)}}`;
+        expect(parseFrame(nested, 1024, 201, () => new Error('refused')).kind).toBe('object');
+        expect(refused(nested, 1024, 200)[0]).toMatch(/^too_deep /u);
     });
 
     test('is counted in bytes of UTF-8', () => {
