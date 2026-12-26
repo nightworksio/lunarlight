@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "event/github-repository-of-no-path-names-it",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "repository"
+      ]
+    ],
+    "body": "{\"action\": \"renamed\", \"changes\": {\"repository\": {\"name\": {\"from\": \"app\"}}}, \"repository\": {\"id\": 7, \"name\": \"new\", \"private\": false, \"html_url\": \"https://github.com/acme/new\", \"topics\": [\"cli\"]}}"
+  },
+  "expect": {
+    "error": "malformed",
+    "detail": "full_name"
+  }
+}
