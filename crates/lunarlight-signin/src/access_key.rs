@@ -36,7 +36,7 @@ use crate::notice::Notice;
 use crate::outbox::Outbox;
 use crate::refused::{SignInRefusal, stored};
 use crate::scope::{granted, is_scope};
-use crate::session::Sessions;
+use crate::session::{FRESH, Session, Sessions};
 
 /// The random bytes of a key: 160 bits, past the 112 at which NIST SP
 /// 800-63B (section 3.1.2.2) takes a plain hash of a kept secret for
@@ -74,9 +74,6 @@ pub const KEY_TOUCH: Duration = Duration::from_hours(1);
 /// What setting the refusal of a mark that is none names.
 const MARK: &str = "access keys' mark";
 
-/// What setting the refusal of a key made for nobody names.
-const SUBJECT: &str = "access key's subject";
-
 /// Why an access key a request carries is not taken.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -88,8 +85,8 @@ pub enum KeyFault {
     Unknown,
     /// Its time is up.
     Expired,
-    /// It was made no later than its holder's sessions were last all ended,
-    /// as by a password that was reset.
+    /// It was made in a session that was ended with all its holder's, as by
+    /// a password that was reset, or by a key that was.
     Ended,
 }
 
@@ -180,6 +177,7 @@ pub struct AccessKeys {
     held: Option<Sessions>,
     longest: Duration,
     most: usize,
+    fresh: Duration,
     keys: Place,
     owned: Place,
 }
@@ -190,10 +188,11 @@ impl AccessKeys {
     /// the first a letter, chosen so that no other application's keys begin
     /// so.
     ///
-    /// A key ends with its holder's sessions, as `sessions` keeps them: one
-    /// made in the second they were last all ended, or before it, is
-    /// refused. So whoever got into an account and made a key is out once
-    /// its holder resets the password. `sessions` are the ones the
+    /// A key ends with its holder's sessions, as `sessions` keeps them: it is
+    /// of the session it was made in, and is refused once that one is ended
+    /// with all the others. So whoever got into an account and made a key is
+    /// out once its holder resets the password, a key asked for before the
+    /// reset and made after it among them. `sessions` are the ones the
     /// application's sessions are kept by.
     ///
     /// # Errors
@@ -212,6 +211,7 @@ impl AccessKeys {
             held: Some(sessions),
             longest: MOST_KEY_LASTS,
             most: MOST_KEYS,
+            fresh: FRESH,
             keys: Place::new(crate::PREFIX, "access-key"),
             owned: Place::new(crate::PREFIX, "access-key-of"),
         })
@@ -240,6 +240,14 @@ impl AccessKeys {
     #[must_use]
     pub const fn most(mut self, most: usize) -> Self {
         self.most = most;
+        self
+    }
+
+    /// The same, a person making a key within `fresh` of their sign-in, in
+    /// place of [`FRESH`].
+    #[must_use]
+    pub const fn fresh(mut self, fresh: Duration) -> Self {
+        self.fresh = fresh;
         self
     }
 
@@ -275,8 +283,8 @@ impl AccessKeys {
     ///
     /// [`SignInRefusal::Unmade`] where it is not made as it was asked for,
     /// a scope its maker does not have among the reasons;
-    /// [`SignInRefusal::Setting`] where the maker's subject is empty;
-    /// [`SignInRefusal::Unrandom`] where nothing could be drawn; and
+    /// [`SignInRefusal::NotFresh`] where the person who makes it signed in too
+    /// long ago; [`SignInRefusal::Unrandom`] where nothing could be drawn; and
     /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
     /// did not answer.
     pub async fn make<A, K, R, C>(
@@ -292,14 +300,14 @@ impl AccessKeys {
         C: Clock + ?Sized,
     {
         let kv = ports.kv;
-        if maker.subject.is_empty() {
-            return Err(SignInRefusal::Setting { what: SUBJECT });
+        if let By::Session(session) = &maker.by {
+            session.signed_in_within(ports.clock, self.fresh)?;
         }
         let created = whole_second(ports.clock.now());
         let expires = created.saturating_add(whole_seconds(asked.lasts));
         self.fits(maker, asked).map_err(unmade)?;
         // A key that could make one lasting longer would have no end.
-        if maker.until.is_some_and(|until| expires > until) {
+        if matches!(maker.by, By::Key { expires: until } if expires > until) {
             return Err(unmade(Unmade::Lasts));
         }
         if self.list(kv, &maker.subject).await?.len() >= self.most {
@@ -312,6 +320,7 @@ impl AccessKeys {
             subject: maker.subject.clone(),
             name: asked.name.clone(),
             scopes: asked.scopes.clone(),
+            epoch: maker.epoch,
             created,
             expires,
             used: None,
@@ -372,11 +381,10 @@ impl AccessKeys {
         if now >= key.expires {
             return Err(faulty(KeyFault::Expired));
         }
-        if let Some(sessions) = &self.held {
-            let ended = sessions.ended(kv, &key.subject).await?;
-            if ended.is_some_and(|ended| key.created <= ended) {
-                return Err(faulty(KeyFault::Ended));
-            }
+        if let Some(sessions) = &self.held
+            && sessions.under(kv, &key.subject).await? != key.epoch
+        {
+            return Err(faulty(KeyFault::Ended));
         }
         let touch = whole_seconds(KEY_TOUCH);
         if key
@@ -525,34 +533,55 @@ fn identified(id: &str) -> Option<Hash> {
 pub struct Maker {
     subject: String,
     scopes: Vec<String>,
-    /// The second no key it makes lasts past, where it is a key itself.
-    until: Option<i64>,
+    /// The number of its subject's sessions it stands under.
+    epoch: i64,
+    by: By,
+}
+
+/// What a key is made by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum By {
+    /// A person, in the session they are signed in to.
+    Session(Box<Session>),
+    /// Another key, which no key it makes outlives.
+    Key {
+        /// The second its time is up at.
+        expires: i64,
+    },
 }
 
 impl Maker {
-    /// The person `subject` names, by the application's own id of them, who
-    /// has `scopes`.
+    /// The person signed in to `session`, who has `scopes`.
+    ///
+    /// They make a key within [`FRESH`] of their sign-in: a key outlives the
+    /// session it is made in, so whoever took one is not to make it.
     #[must_use]
-    pub fn new<S: Into<String>>(
-        subject: impl Into<String>,
+    pub fn signed_in<S: Into<String>>(
+        session: &Session,
         scopes: impl IntoIterator<Item = S>,
     ) -> Self {
         Self {
-            subject: subject.into(),
+            subject: session.subject().to_owned(),
             scopes: scopes.into_iter().map(Into::into).collect(),
-            until: None,
+            epoch: session.under(),
+            by: By::Session(Box::new(session.clone())),
         }
     }
 }
 
 /// The holder of a key that makes another: with the scopes of that key and
 /// no others, whatever its holder has, and until that key's time is up at
-/// most. Revoking a key leaves those it made, which its holder's list shows.
+/// most, ended with the holder's sessions as that key is. Revoking a key
+/// leaves those it made, which its holder's list shows.
 impl From<&AccessKey> for Maker {
     fn from(key: &AccessKey) -> Self {
         Self {
-            until: Some(key.expires),
-            ..Self::new(key.subject.clone(), key.scopes.iter().cloned())
+            subject: key.subject.clone(),
+            scopes: key.scopes.clone(),
+            epoch: key.epoch,
+            by: By::Key {
+                expires: key.expires,
+            },
         }
     }
 }
@@ -619,6 +648,8 @@ pub struct AccessKey {
     subject: String,
     name: String,
     scopes: Vec<String>,
+    /// The number of its holder's sessions it was made under.
+    epoch: i64,
     created: i64,
     expires: i64,
     used: Option<i64>,
@@ -688,6 +719,7 @@ impl AccessKey {
             subject: record.text("subject")?.to_owned(),
             name: record.text("name")?.to_owned(),
             scopes: scopes.map(str::to_owned).collect(),
+            epoch: record.number("epoch")?,
             created: record.number("created")?,
             expires: record.number("expires")?,
             used: record.number("used"),
@@ -697,12 +729,14 @@ impl AccessKey {
     /// It, as the store keeps it.
     fn written(&self) -> String {
         let scopes = self.scopes.join(" ");
+        let epoch = self.epoch.to_string();
         let (created, expires) = (self.created.to_string(), self.expires.to_string());
         let used = self.used.map(|used| used.to_string());
         let mut members = vec![
             ("subject", New::String(&self.subject)),
             ("name", New::String(&self.name)),
             ("scopes", New::String(&scopes)),
+            ("epoch", New::Number(&epoch)),
             ("created", New::Number(&created)),
             ("expires", New::Number(&expires)),
         ];

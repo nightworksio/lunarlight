@@ -762,13 +762,15 @@ keeps the account by a passkey of theirs.
 
 `AccessKeys` keeps keys a person makes for a script: each with a name,
 scopes, an expiry and a last use, shown once, listed and revoked. A
-`Maker` says whose the key is and which scopes they have, and no key is
-made with another:
+`Maker` is the person of a session with the scopes they have, and no key is
+made with another. They sign in again first where that was ten minutes ago or
+more, or are refused `not_fresh`:
 
 <!-- from: crates/lunarlight-moth-auth/src/access_key/tests.rs -->
 
 ```rust
-let maker = Maker::new("account-7", [scope]);
+let started = ports.started(&Sessions::new(), "account-7");
+let maker = Maker::signed_in(started.session(), [scope]);
 let asked = NewKey::new("a script", Duration::from_hours(1)).scope(scope);
 let outbox = Outbox::new(FakeNotices::default(), |_| {});
 let with = KeyPorts {

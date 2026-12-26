@@ -214,9 +214,10 @@
 //! changed; the [`Notice`] goes out through the [`Outbox`].
 //!
 //! A session somebody else took is not to make such a change. A second
-//! factor's asks for a sign-in of minutes ago by itself, and a password's for
-//! the password. A route that adds a passkey, makes an access key or changes an
-//! address asks for one with [`Session::signed_in_within`].
+//! factor's and an access key made in a session ask for a sign-in of minutes
+//! ago by themselves, and a password's for the password. A route that adds a
+//! passkey or changes an address asks for one with
+//! [`Session::signed_in_within`].
 //!
 //! # What is kept, and where
 //!
@@ -329,11 +330,11 @@ pub use refused::SignInRefusal;
 #[cfg(feature = "access-key")]
 pub use scope::is_scope;
 pub use second_factor::{
-    ENROL_LASTS, Enrolled, Enrolling, FACTOR_COOKIE, FEWEST_SEALING_BYTES, FRESH, FactorHeld,
-    FactorKept, FactorPorts, HALF_LASTS, HalfSignedIn, MOST_WRONG, RECOVERY_BYTES, RECOVERY_CODES,
+    ENROL_LASTS, Enrolled, Enrolling, FACTOR_COOKIE, FEWEST_SEALING_BYTES, FactorHeld, FactorKept,
+    FactorPorts, HALF_LASTS, HalfSignedIn, MOST_WRONG, RECOVERY_BYTES, RECOVERY_CODES,
     RecoveryCodes, SecondFactor, SignInStep,
 };
-pub use session::{ABSOLUTE, IDLE, SESSION_COOKIE, Session, Sessions, Started};
+pub use session::{ABSOLUTE, FRESH, IDLE, SESSION_COOKIE, Session, Sessions, Started};
 
 /// The first part of the key of every record this crate keeps in the
 /// store, unless the application names another.

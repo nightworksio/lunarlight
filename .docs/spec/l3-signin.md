@@ -316,7 +316,7 @@ nothing prints one.
   they do not answer nothing is, and where they know none nobody is told.
 - **A sign-in of just now.** `Session::signed_in_within` refuses a session
   signed in to longer ago, `not_fresh`. A route asks it before it adds a
-  passkey, makes an access key or changes an address.
+  passkey or changes an address.
 - **Beside a passkey.** A passkey whose authenticator verified the person
   is two factors in one and is not phished (NIST SP 800-63B, sections
   3.1.7 and 3.2.5), so `begin_with_passkey` begins a session. One that did
@@ -326,7 +326,9 @@ nothing prints one.
   unless the application says, and holds fifty at most unless it says. A
   key given a scope its maker does not have, or made otherwise outside
   these, is `access_key_unmade`, `422`; one that makes another hands on
-  its own scopes at most, and until its own time is up at most.
+  its own scopes at most, and until its own time is up at most. A person
+  makes one in a session signed in to within ten minutes, unless the
+  application says, or is refused `not_fresh`.
 - **How a key is written.** The application's mark, 2 to 16 lower-case
   letters and digits, `_`, 40 hex digits of 160 random bits, and the first
   8 hex digits of the SHA-256 of all before them. So a scanner of secrets

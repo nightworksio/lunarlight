@@ -18,7 +18,20 @@ fn access_keys() -> AccessKeys {
 
 /// Ada, who may read and write notes.
 fn ada() -> Maker {
-    Maker::new(ADA, ["notes:read", "notes:write"])
+    Maker::signed_in(&session(ADA), ["notes:read", "notes:write"])
+}
+
+/// Bo, who may read notes.
+fn bo() -> Maker {
+    Maker::signed_in(&session("account-8"), ["notes:read"])
+}
+
+/// A session of `subject`, signed in to at [`NOW`].
+fn session(subject: &str) -> Session {
+    let ports = Ports::seeded(9);
+    let (sessions, none) = (Sessions::new(), HeaderMap::new());
+    let started = sessions.start(&*ports.kv, &ports.random, &ports.clock, &none, subject);
+    run(started).unwrap().session().clone()
 }
 
 /// A key that reads notes for a day.
@@ -206,13 +219,20 @@ fn a_key_ends_as_its_time_is_up() {
 fn a_key_ends_with_its_holder_s_sessions_unless_the_application_says() {
     let held = Ports::seeded(1);
     let access = access_keys();
+    let (sessions, none) = (Sessions::new(), HeaderMap::new());
     let old = made(&access, &held, &ada(), &reading()).unwrap();
+    run(sessions.end_all(&*held.kv, &held.clock, ADA)).unwrap();
+    // One of a session begun since stands, though the second is the same.
+    let begun = sessions.start(&*held.kv, &held.random, &held.clock, &none, ADA);
+    let again = Maker::signed_in(run(begun).unwrap().session(), ["notes:read"]);
+    let new = made(&access, &held, &again, &reading()).unwrap();
+    // One made late, in a session found before they were ended or by a key
+    // that was, is ended as what made it is.
     held.later(1);
-    let same = made(&access, &held, &ada(), &reading()).unwrap();
-    run(Sessions::new().end_all(&*held.kv, &held.clock, ADA)).unwrap();
-    held.later(1);
-    let new = made(&access, &held, &ada(), &reading()).unwrap();
-    for ended in [&old, &same] {
+    let late = made(&access, &held, &ada(), &reading()).unwrap();
+    let shorter = NewKey::new("a step", Duration::from_hours(1));
+    let by_key = made(&access, &held, &Maker::from(old.entry()), &shorter).unwrap();
+    for ended in [&old, &late, &by_key] {
         let refused = checked(&access, &held, ended.secret().expose());
         assert_eq!(refused, Err(fault(KeyFault::Ended)));
     }
@@ -268,8 +288,7 @@ fn a_person_lists_their_keys_and_revokes_one() {
     let first = made(&access, &held, &ada(), &reading()).unwrap();
     held.later(1);
     let second = made(&access, &held, &ada(), &NewKey::new("no scope", DAY)).unwrap();
-    let bo = Maker::new("account-8", ["notes:read"]);
-    let bos = made(&access, &held, &bo, &reading()).unwrap();
+    let bos = made(&access, &held, &bo(), &reading()).unwrap();
     let both = [first.entry().clone(), second.entry().clone()];
     assert_eq!(listed(&access, &held, ADA), both);
     assert_eq!(listed(&access, &held, "account-9"), Vec::<AccessKey>::new());
@@ -425,8 +444,7 @@ fn a_person_holds_so_many_keys_and_no_more() {
     let reason = Unmade::TooMany;
     let refused = made(&access, &held, &ada(), &reading()).unwrap_err();
     assert_eq!(refused, SignInRefusal::Unmade { reason });
-    let bo = Maker::new("account-8", ["notes:read"]);
-    assert!(made(&access, &held, &bo, &reading()).is_ok());
+    assert!(made(&access, &held, &bo(), &reading()).is_ok());
     run(access.revoke(&*held.kv, ADA, first.entry().id())).unwrap();
     assert!(made(&access, &held, &ada(), &reading()).is_ok());
 }
@@ -444,13 +462,8 @@ fn a_mark_is_one_a_scanner_can_look_for() {
 }
 
 #[test]
-fn no_key_is_made_for_nobody_or_from_nothing() {
+fn no_key_is_made_from_nothing() {
     let access = access_keys();
-    let held = Ports::seeded(1);
-    let nobody = Maker::new("", ["notes:read"]);
-    let refused = made(&access, &held, &nobody, &reading()).unwrap_err();
-    let what = "access key's subject";
-    assert_eq!(refused, SignInRefusal::Setting { what });
     let dry = Ports {
         random: FakeRandom::of(vec![1; 19]),
         ..Ports::seeded(1)
@@ -522,4 +535,23 @@ fn a_person_is_told_of_a_key_made_for_them_by_the_name_it_has() {
     assert!(telling(&access, &held, &ada_at, &told, (&ada(), &beyond)).is_err());
     assert_eq!(keys(&held, &[]), before);
     assert_eq!(told.sent().len(), 1);
+}
+
+#[test]
+fn a_person_makes_a_key_soon_after_they_signed_in_and_a_key_whenever() {
+    let held = Ports::seeded(1);
+    let access = access_keys();
+    held.later(599);
+    let first = made(&access, &held, &ada(), &reading()).unwrap();
+    held.later(1);
+    let before = keys(&held, &[]);
+    let late = made(&access, &held, &ada(), &reading()).unwrap_err();
+    assert_eq!(late, SignInRefusal::NotFresh);
+    assert_eq!(keys(&held, &[]), before);
+    let longer = access_keys().fresh(Duration::from_secs(601));
+    assert!(made(&longer, &held, &ada(), &reading()).is_ok());
+    // A key was made by somebody who had just signed in.
+    let shorter = NewKey::new("a step", Duration::from_hours(1));
+    let by_key = Maker::from(first.entry());
+    assert!(made(&access, &held, &by_key, &shorter).is_ok());
 }

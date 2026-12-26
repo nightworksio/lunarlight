@@ -57,6 +57,10 @@ pub const SESSION_COOKIE: &str = "__Host-session";
 
 pub use lunarlight_session::{ABSOLUTE, IDLE};
 
+/// How long ago, at most, a person signed in who changes what their account
+/// is proven by, unless the application says.
+pub const FRESH: Duration = Duration::from_mins(10);
+
 /// What setting a refusal of a session's names.
 const WHAT: &str = "session's cookie";
 
@@ -673,6 +677,14 @@ impl Session {
     #[must_use]
     pub const fn csrf(&self) -> &FormToken {
         &self.csrf
+    }
+
+    /// The number of its subject's sessions it was begun under, as
+    /// [`Sessions::under`] reads it: what an access key made in it keeps, to
+    /// end with it.
+    #[cfg(feature = "access-key")]
+    pub(crate) const fn under(&self) -> i64 {
+        self.epoch
     }
 
     /// When it was begun, at sign-in, in seconds since 1970.

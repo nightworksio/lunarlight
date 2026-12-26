@@ -18,7 +18,8 @@ fn access_keys() -> AccessKeys {
 
 /// The `Authorization` of a key of `account-7`'s that has `scope`.
 fn keyed(ports: &Ports, scope: &str) -> String {
-    let maker = Maker::new("account-7", [scope]);
+    let started = ports.started(&Sessions::new(), "account-7");
+    let maker = Maker::signed_in(started.session(), [scope]);
     let asked = NewKey::new("a script", Duration::from_hours(1)).scope(scope);
     let outbox = Outbox::new(FakeNotices::default(), |_| {});
     let with = KeyPorts {

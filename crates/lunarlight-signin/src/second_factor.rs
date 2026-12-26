@@ -40,7 +40,7 @@ use crate::outbox::Outbox;
 #[cfg(feature = "passkey")]
 use crate::passkey::PasskeySignedIn;
 use crate::refused::{SignInRefusal, stored};
-use crate::session::{Session, Sessions, Started};
+use crate::session::{FRESH, Session, Sessions, Started};
 
 mod answers;
 mod factor;
@@ -62,10 +62,6 @@ pub const HALF_LASTS: Duration = Duration::from_mins(5);
 
 /// How long the secret an enrolment showed waits for its first code.
 pub const ENROL_LASTS: Duration = Duration::from_mins(10);
-
-/// How long ago, at most, a person signed in who changes their second
-/// factor, unless the application says.
-pub const FRESH: Duration = Duration::from_mins(10);
 
 /// The most wrong codes of an app in a row before its codes are taken no
 /// more, as NIST SP 800-63B (section 3.2.2) bounds them. A recovery code

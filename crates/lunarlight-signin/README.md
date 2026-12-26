@@ -215,9 +215,10 @@ an application that has `Accounts`, and is asked before anything is
 changed; the `Notice` goes out through the `Outbox`.
 
 A session somebody else took is not to make such a change. A second
-factor's asks for a sign-in of minutes ago by itself, and a password's for
-the password. A route that adds a passkey, makes an access key or changes an
-address asks for one with `Session::signed_in_within`.
+factor's and an access key made in a session ask for a sign-in of minutes
+ago by themselves, and a password's for the password. A route that adds a
+passkey or changes an address asks for one with
+`Session::signed_in_within`.
 
 ## What is kept, and where
 
