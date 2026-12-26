@@ -19,8 +19,7 @@ mod app {
 
     use lunarlight_moth::App;
     use lunarlight_moth_sql::{
-        AppSql, Database, Listed, Migrating, MigrationError, Migrations, Repair, SetError, State,
-        Step,
+        AppSql, Database, Listed, MigrationError, Migrations, Repair, SetError, State, Step,
     };
     use lunarlight_store_sqlite::Sqlite;
 
@@ -118,7 +117,7 @@ mod app {
             .unwrap();
         // Each step made its future once, for the start.
         assert_eq!(made.load(Ordering::SeqCst), 1);
-        let migrating = app.extension::<Migrating>().unwrap();
+        let migrating = app.migrating().unwrap();
         let steps: Vec<&str> = migrating.steps().iter().map(Step::name).collect();
         assert_eq!(steps, [LEASES, "counted"]);
         let histories: Vec<&str> = migrating.lists().iter().map(Listed::history).collect();
@@ -147,7 +146,7 @@ mod app {
         let app = app.start().await.unwrap();
         assert_eq!(made.load(Ordering::SeqCst), 2);
         assert_eq!(recorded(&sqlite, "app").await, [(1, "done".to_owned())]);
-        assert!(app.extension::<Migrating>().is_some());
+        assert!(app.migrating().is_some());
     }
 
     #[tokio::test]
@@ -172,7 +171,7 @@ mod app {
         let app = laid_out(&sqlite)
             .migrate(runner(&sqlite), list("app", &merged[..3]))
             .unwrap();
-        let listed = &app.extension::<Migrating>().unwrap().lists()[0];
+        let listed = &app.migrating().unwrap().lists()[0];
         let refused = listed.run(false).await.unwrap_err();
         assert_eq!(refused.kind(), "out_of_order");
         let told = listed.run(true).await.unwrap();
@@ -190,7 +189,7 @@ mod app {
         let app = laid_out(&sqlite)
             .migrate(runner(&sqlite).out_of_order(true), list("app", &merged))
             .unwrap();
-        let listed = &app.extension::<Migrating>().unwrap().lists()[0];
+        let listed = &app.migrating().unwrap().lists()[0];
         let ran = listed.run(false).await.unwrap();
         let names: Vec<&str> = ran
             .ran
@@ -218,6 +217,6 @@ mod app {
 
     #[test]
     fn an_application_given_no_list_keeps_none() {
-        assert!(App::new(()).extension::<Migrating>().is_none());
+        assert!(App::new(()).migrating().is_none());
     }
 }

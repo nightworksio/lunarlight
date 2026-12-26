@@ -42,7 +42,7 @@ type Fault = Box<dyn Error + Send + Sync + 'static>;
 ///
 /// Each list, with its runner, and each step before them is kept in the
 /// application as well, as its [`Migrating`], read with
-/// `app.extension::<Migrating>()`: what a program's `migrate` commands run,
+/// [`migrating`](Self::migrating): what a program's `migrate` commands run,
 /// read and repair, without the application's starting, so that the
 /// wiring is written once.
 pub trait AppSql: Sized {
@@ -93,6 +93,10 @@ pub trait AppSql: Sized {
         F: Fn() -> W + Send + Sync + 'static,
         W: Future<Output = Result<R, E>> + Send + 'static,
         E: Error + Send + Sync + 'static;
+
+    /// The lists it keeps and the steps before them: what a command runs,
+    /// reads and repairs. None where it was given neither.
+    fn migrating(&self) -> Option<&Migrating>;
 }
 
 impl<A: Send + Sync + 'static, Holding: Hold> AppSql for App<A, Holding> {
@@ -139,6 +143,10 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppSql for App<A, Holding> {
         migrating.steps.push(step);
         self.extend(migrating).starting(name, first)
     }
+
+    fn migrating(&self) -> Option<&Migrating> {
+        self.extension::<Migrating>()
+    }
 }
 
 /// The migrations an application runs as it starts: each step that runs
@@ -146,8 +154,8 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppSql for App<A, Holding> {
 /// order they were given.
 ///
 /// [`AppSql`] keeps it in the application, where a program's commands read
-/// it with `app.extension::<Migrating>()`; an application given no list
-/// and no step keeps none.
+/// it with [`AppSql::migrating`]; an application given no list and no step
+/// keeps none.
 #[derive(Default)]
 pub struct Migrating {
     steps: Vec<Step>,
