@@ -18,7 +18,7 @@
 
 use std::net::IpAddr;
 
-use lunarlight_ip::{Carried, Range, public};
+use lunarlight_ip::{Carried, Range, not_public, public};
 
 /// The IPv4 ranges no request goes to that no registry of IANA's holds: a
 /// public address at which one cloud answers its own machines with their
@@ -30,7 +30,29 @@ const ALSO_V4: [&str; 1] = ["168.63.129.16/32"];
 /// that is not a host anyone may reach.
 #[must_use]
 pub fn internal(address: IpAddr) -> bool {
-    !public(address) || listed(&ALSO_V4, ends_at(address))
+    !public(address) || also().any(|range| range.contains(ends_at(address)))
+}
+
+/// The ranges no request goes to where internal addresses are not allowed,
+/// in the order of their addresses, IPv4's first, and none within a wider
+/// one.
+///
+/// It is what [`internal`] judges by: `lunarlight_ip`'s `not_public`, and the
+/// address one cloud answers its own machines at. It is for a reader, such
+/// as a firewall's rules or a page that says what is refused, and an address
+/// is asked of [`internal`]: an IPv6 address that carries an IPv4 one is
+/// judged by the IPv4 address, which no IPv6 range here says.
+#[must_use]
+pub fn internal_ranges() -> Vec<Range> {
+    let mut ranges = not_public();
+    ranges.extend(also());
+    ranges.sort_unstable();
+    ranges
+}
+
+/// The ranges of [`ALSO_V4`], read.
+fn also() -> impl Iterator<Item = Range> {
+    ALSO_V4.iter().filter_map(|range| Range::read(range).ok())
 }
 
 /// The address a connection to `address` ends at: the IPv4 address an IPv6
@@ -41,14 +63,6 @@ pub(crate) fn ends_at(address: IpAddr) -> IpAddr {
         IpAddr::V6(six) => Carried::of(six).map_or(address, |carried| IpAddr::V4(carried.ipv4())),
         IpAddr::V4(_) => address,
     }
-}
-
-/// Whether one of `ranges` holds `address`.
-fn listed(ranges: &[&str], address: IpAddr) -> bool {
-    ranges
-        .iter()
-        .filter_map(|range| Range::read(range).ok())
-        .any(|range| range.contains(address))
 }
 
 #[cfg(test)]

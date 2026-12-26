@@ -101,7 +101,8 @@ What is here:
   writes no socket: the proxy connects to the addresses the tunnel is
   held to, and copies each side to the other.
 - `outward`, the check on its own, for an application that judges an
-  address before it stores it.
+  address before it stores it, and `outward::internal_ranges`, the ranges
+  it refuses as a list to read.
 - `Resolver`, the port a name is looked up through, with
   `DynResolver` for the caller that needs it as a trait object.
 
