@@ -26,6 +26,7 @@
             "private": false
           }
         ],
+        "counted": 2,
         "etag": null,
         "last_modified": null,
         "whole": true
