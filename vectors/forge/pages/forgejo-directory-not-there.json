@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-directory-not-there",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "directory": {
+        "reference": "main",
+        "path": "gone"
+      }
+    },
+    "answers": [
+      {
+        "status": 400,
+        "body": "{\"message\": \"sha not found [main:gone]\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:gone?per_page=50"
+      ]
+    }
+  }
+}
