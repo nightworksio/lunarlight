@@ -109,8 +109,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // of it; a word's turns and halves are `bytes`'. A crypto error it throws says why in words of
     // `crypto`'s, the kind of a key it gives no public half of among them, and an Ed25519 key's
     // seed is read out of its PKCS#8 by `crypto`'s reader. Raised for an HMAC under a shared key,
-    // an RSA key drawn, and a bundle written at no fewer iterations than the floor.
-    'crypto-rustcrypto': 9_100,
+    // an RSA key drawn, and a bundle written at no fewer iterations than the floor; and
+    // for a bundle read within its bounds, triple DES and RC2 with it, which WebCrypto does not
+    // carry, near 4,300 of it.
+    'crypto-rustcrypto': 14_000,
     // A file's rows cut and its delimiter found within its limits, the cells of a row among them,
     // and a row written with each cell guarded and quoted; its bytes are read as UTF-8, UTF-16 or
     // Windows-1252 by `lines`' decoders, and a text's UTF-8 is `bytes`'.

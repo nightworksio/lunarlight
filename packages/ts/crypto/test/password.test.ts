@@ -7,6 +7,7 @@ import { expect, test, vi } from 'vitest';
 import { password } from '../src/index.ts';
 import { blake2b } from '../src/password/argon2.ts';
 import { bcrypt } from '../src/password/bcrypt.ts';
+import { counting } from '../../tools/counting.ts';
 import { leftovers } from '../../tools/leftovers.ts';
 import { quick } from '../../tools/quick.ts';
 
@@ -29,11 +30,6 @@ const QT =
     '@ByteArray(AAECAwQFBgcICQoLDA0ODw==:vWY1KeYt6CESY1g4rjqVChENAk/7MRUScd382RB9VrFpm7dVlyQXjex35hAL+lqC1DvAcA4iJHRrgv0VdWmc6Q==)';
 
 const PASSWORD = Secret.of('correct horse battery staple');
-
-/** The bytes 0 to `length` − 1. */
-function counting(length: number): Uint8Array {
-    return Uint8Array.from({ length }, (_, at) => at);
-}
 
 /** The kind of the `PasswordError` `refused` throws, or what it answers where it throws none. */
 async function refusal(refused: () => unknown): Promise<unknown> {
