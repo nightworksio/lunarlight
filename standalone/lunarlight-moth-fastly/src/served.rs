@@ -110,7 +110,7 @@ where
         .map_err(|_| Unanswered::shipped(Unserved::Unbuilt))?
         .random(random)
         .clock(SystemClock);
-    let app = match poll_once(app.start(Runs::nothing())) {
+    let app = match poll_once(app.start(Runs::nothing().afterwards())) {
         Poll::Ready(Ok(app)) => app,
         Poll::Ready(Err(failed)) => return Err(Unanswered::shipped(Unserved::Unstarted(failed))),
         Poll::Pending => return Err(Unanswered::shipped(Unserved::StartWaiting)),
