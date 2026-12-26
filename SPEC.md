@@ -521,7 +521,7 @@ In PHP the extension carries `crypto` over its crate, so:
 - a VAPID token is signed and a password's hash made and checked as the
   crate does both;
 - behind `crypto-rustcrypto`, a certificate and its key are written in a
-  PKCS#12 bundle as the adapter writes it.
+  PKCS#12 bundle, and read from one, as the adapter does both.
 
 Each feature of the module has a size budget, gzipped, and
 `bindings/wasm/vectors.sh` fails a build that is over its own.

@@ -88,11 +88,12 @@ and its implementations; the other values are in [L1 values](l1.md) and
   them as `negative_serial` and `null_parameters`. `x509::Check` checks a chain,
   the key's own certificate first, at most ten, to roots the caller gives,
   at a moment the caller gives, and names the first rule it breaks, in one
-  order: `empty`, `too_long`, `critical_extension` (name, policy and
-  any-policy constraints are not held to, so one marked critical is
+  order: `empty`, `too_long`, `critical_extension` (policy and any-policy
+  constraints are not held to, so one marked critical is
   refused), `out_of_date` (the key's own certificate may be set aside),
   `unlinked`, `not_an_authority`, `path_too_long`, `unaccepted_algorithm`,
-  `unsigned`, `no_root`. RSA over SHA-1 is accepted only where the caller
+  `unsigned`, `no_root`, and last those of the names, `unreadable_constraints`,
+  `uncompared_name` and `outside_constraints`. RSA over SHA-1 is accepted only where the caller
   says so; a certificate signed under RSASSA-PSS is read and signs nothing
   a chain is checked with, as no authenticator or root checked here signs
   under it, and it is checked once one does; and a root alone, or another
@@ -101,6 +102,28 @@ and its implementations; the other values are in [L1 values](l1.md) and
   relies on for its validity, so one past its dates still anchors. A JWS
   carrying `x5c` is checked by its
   first certificate once the chain holds (`Compact::verify_chained`).
+- `Certificate::alternative_names` reads the names a certificate is made
+  out to beside its subject, each an `AlternativeName` of its kind:
+  `email`, `dns`, `uri`, `address`, `directory`, `registered`, `other`,
+  `x400` or `edi_party`. One not written as its kind is, a NUL in a host's
+  name among them, refuses them all as `unreadable_name`; at most 1024 are
+  read. The certificate itself is read whatever they are, so a party that
+  pins one needs none of them; `x509/names/` vectors.
+- A chain is held to the `NameConstraints` (RFC 5280, section 4.2.1.10) of
+  every authority in it and of its root, marked critical or not. Each asks
+  the certificates below it, the key's own first, for their subject, the
+  mail addresses in that and their alternative names; one issued under its
+  own name is passed over unless it is the key's own. A name has to be
+  within a permitted subtree of its kind, where there is one, and within no
+  excluded one. A mailbox beyond ASCII, an `otherName` of RFC 9598, is held
+  to the subtrees of mailboxes by its host.
+- What cannot be compared is refused and never let through: a kind of name
+  that is not compared here (`other`, `x400`, `edi_party`, `registered`),
+  a host's name that is none, a mailbox in quotes, a URI with no host or
+  with two readings of one. A wildcard is excluded where a host it stands
+  for is. A common name is no host's name (RFC 9525), so a constraint in
+  DNS does not hold it. Where several roots signed the last certificate,
+  one whose constraints are met is enough.
 - `x509::SelfSigned` makes a certificate signed by its own key, through
   `Signer`, for the DNS names and the addresses a server is reached by,
   for a party that pins it by the SHA-256 of its DER rather than trusting
@@ -115,6 +138,18 @@ and its implementations; the other values are in [L1 values](l1.md) and
   the SHA-256 of its bits (RFC 7093). It signs under RSASSA-PKCS1-v1_5,
   ECDSA or Ed25519, as the key fits, and refuses as `no_name`, `name`,
   `common_name`, `dates` or `algorithm`; `x509/make/` vectors.
+- `x509::Authority` is an authority the caller holds, its certificate and
+  its key, and `issue` the certificate a `SelfSigned` asks for, for the key
+  of another. The bytes are those a certificate signed by its own key has,
+  but for the issuer, the signature and one extension after the others, the
+  authority key identifier: the authority's own, as its certificate writes
+  it, or else the one derived from its key.
+- It refuses before anything is signed: `not_an_authority`,
+  `unreadable_constraints`, `unpaired` where the key is not its
+  certificate's, and `outside_constraints` for a name a check of the chain
+  would refuse by the authority's own constraints. What the authorities
+  above it constrain, and its dates, are the check's to ask; `x509/issue/`
+  vectors.
 - `Parts` takes one SHA-256 of a named domain tag and a list of parts, the
   tag framed first as a part is and each part written after its length: as
   a netstring (`<length in decimal>:<bytes>,`), or as eight bytes little-
@@ -323,6 +358,21 @@ and its implementations; the other values are in [L1 values](l1.md) and
   AWS-LC's and ring's RSA have stood against it longer, so a native
   process signs and draws RSA with `crypto-native`, and this is the RSA
   of a wasm32 target.
+- `RustCrypto::unbundled` reads the key and the certificates of a PKCS#12
+  bundle anybody wrote (RFC 7292), as an `Unbundling` says, the key's own
+  certificate first. Its MAC, HMAC over a SHA-2 hash, is compared in
+  constant time before anything in it is decrypted, and a bundle without
+  one is refused as `unauthenticated`. The password and the key are shown
+  by no message; `pkcs12-read/` vectors.
+- A bundle is read in DER, from at most 256 KiB, 64 bags nested 4 deep, and
+  1,000,000 iterations in all unless the caller names another bound. Each
+  derivation counts its own: the MAC's key, a key of PBES2, and the key and
+  the IV of an older scheme.
+- An old algorithm is read only where the caller allows it by its name, and
+  is refused as `old_algorithm` otherwise: `sha1` in a MAC or in PBKDF2,
+  `triple_des`, and `rc2` of 40 or 128 bits. RC4, triple DES under two
+  keys and PBMAC1 are `unsupported`, as is a bag that is no key and no
+  X.509 certificate: nothing in a bundle is passed over in silence.
 - `crypto-native` carries out `Signer`, `Verifier` and `Sealer` with ring
   (`Ring`) or aws-lc-rs (`AwsLc`), each behind a feature of its name, for a
   process that has one of them beneath its TLS already or is held to a
@@ -386,14 +436,17 @@ and its implementations; the other values are in [L1 values](l1.md) and
   The packages answer `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
   `jws/`, `jwk-set/`, `jwk-write/`, `base64/`, `hex/`, `vapid/key/`,
   `vapid/subject/`, `parts/`, `digest/`, `bucket/`, `rollout/` and
-  `password/`, and the
+  `password/`, with `x509/read/` and `x509/names/`, and the
   TypeScript adapter package every case of `sign/`, `verify/`, `seal/`,
   `open/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
-  `coded-seal/`, `coded-open/`, `x509/make/`, `pkcs12/`, `drawn/`,
+  `coded-seal/`, `coded-open/`, `x509/chain/`, `x509/make/`,
+  `x509/issue/`, `pkcs12/`, `pkcs12-read/`, `drawn/`,
   `hmac/` and `hmac-holds/`, the HMAC under a `SharedKey` (`hmac` and
   `hmacHolds`) asked of WebCrypto as every other signature is, so it
   answers with a promise where the crate's is computed at once, and an
-  RSA key drawn by WebCrypto (`drawnRsa`), held to its shape.
+  RSA key drawn by WebCrypto (`drawnRsa`), held to its shape. Triple DES
+  and RC2, which WebCrypto does not carry, are decrypted in the package
+  for a bundle whose caller allows them.
 - A package that signs or checks with a key reads that key with the
   `crypto` twin of its language, so a key is refused for the same reason
   in every language. A private key's bytes leave it only through a method
@@ -488,6 +541,12 @@ and its implementations; the other values are in [L1 values](l1.md) and
   certificates()` reads a token's `x5c`, and `Compact::verifyChained()`
   checks its chain and then its signature, a chain's refusal a `JwsError`
   of `JwsReason::Chain` whose `kind()` and `chain()` are the chain's.
+- `Certificate::alternativeNames()` answers an `AlternativeName` for each
+  name, by its `NameKind`, and `nameConstraints()` the `NameConstraints` of
+  an authority, whose `permits()` holds one certificate to them.
+  `Authority::of()` takes an authority's certificate and `PrivateKey`, and
+  `issue()` signs what a `SelfSigned` asks for a `PublicKey`; a dump of it
+  shows the key's redaction.
 - It answers `vapid/` too. A `VapidKey` is made of a `PrivateKey` on
   P-256 that carries its point, or of a pair in base64url as a Web Push
   library writes it, and is held as a private key is: a dump shows its
@@ -512,3 +571,8 @@ and its implementations; the other values are in [L1 values](l1.md) and
   drawing its salts and IVs from PHP's randomizer, and refuses a bundling
   below the floor unless it is made through `belowFloor()`, with a
   `BundleError` of `below_floor`.
+- There it answers `pkcs12-read/` too. `Pkcs12::unbundled()` reads a bundle
+  handed over as a `Secret`, as an `Unbundling` of its password says,
+  `within()` its iterations and `allowing()` each `OldAlgorithm`, into an
+  `Unbundled` of its key and certificates, or refuses it with an
+  `UnbundleError` of its `UnbundleReason`.
