@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use lunarlight_files::{Keys, Objects, ObjectsError};
+use lunarlight_files::{Keys, Objects, ObjectsError, PartedObjects, Unfinished};
 
 use crate::awaited::awaited;
 use crate::held::Held;
@@ -12,7 +12,8 @@ use crate::held::Held;
 /// state in one, with no S3 or R2 under it. Files kept in it through
 /// `lunarlight_files::ObjectFiles` pass
 /// [`files_conformance`](crate::conformance::files_conformance) as files
-/// kept in a real bucket do.
+/// kept in a real bucket do, and those staged in it
+/// [`staged_conformance`](crate::conformance::staged_conformance).
 ///
 /// What it keeps of the port's contract:
 ///
@@ -32,7 +33,12 @@ use crate::held::Held;
 ///   begin with, and names a prefix again that it is asked to go on
 ///   after, for the keys below it, as a store may.
 ///
-/// It tells time by its puts: the first object put was put one second
+/// - An object is taken in parts, each of
+///   [`FakeObjects::parting`]'s bytes but the last, which stand nowhere until
+///   they are joined, by the tag each was given and in the order of their
+///   numbers. An upload neither joined nor let go of is named as unfinished.
+///
+/// It tells time by its puts and by the uploads begun: the first object put was put one second
 /// after 1970, the next two, so a test knows which of two was put later
 /// with no clock.
 ///
@@ -60,12 +66,17 @@ struct Bucket {
     asked: Vec<String>,
     /// How many keys and prefixes an answer names, where a test said.
     named: Option<usize>,
+    /// How many bytes a part is, where a test said.
+    parting: Option<usize>,
     /// What the bucket is called, where a test said.
     called: String,
 }
 
 /// How many keys and prefixes an answer names, as S3 names them.
 const NAMED: usize = 1_000;
+
+/// How many bytes a part is, as S3 takes at least.
+const PART: usize = 5 << 20;
 
 /// What parts a key into the directories a store has none of.
 const MARK: char = '/';
@@ -76,8 +87,32 @@ struct Store {
     held: BTreeMap<String, Vec<u8>>,
     /// When each object was put, in puts since the first.
     put: BTreeMap<String, u64>,
-    /// How many objects it was asked to put.
+    /// How many objects it was asked to put, and uploads to begin.
     puts: u64,
+    /// The uploads under way, by the count each was begun at.
+    uploads: BTreeMap<u64, Uploaded>,
+}
+
+/// An upload under way: the key it is to, and its parts by their numbers.
+struct Uploaded {
+    key: String,
+    parts: BTreeMap<u16, Vec<u8>>,
+}
+
+/// What the store calls the upload begun at `count`.
+fn upload_id(count: u64) -> String {
+    format!("upload-{count}")
+}
+
+/// The tag of the part `number`.
+fn tag(number: u16) -> String {
+    format!("tag-{number}")
+}
+
+/// The time `count` seconds after 1970, which no clock runs out of.
+fn at(count: u64) -> SystemTime {
+    let at = UNIX_EPOCH.checked_add(Duration::from_secs(count));
+    at.unwrap_or(UNIX_EPOCH)
 }
 
 impl Store {
@@ -115,10 +150,52 @@ impl Store {
 
     /// Puts `contents` at `key`, in place of any object there.
     fn put(&mut self, key: &str, contents: Vec<u8>) {
+        let count = self.count();
+        self.put.insert(key.to_owned(), count);
+        self.held.insert(key.to_owned(), contents);
+    }
+
+    /// The count of the put being made, or the upload begun.
+    fn count(&mut self) -> u64 {
         // No test makes `u64::MAX` puts; past it, the count stays there.
         self.puts = self.puts.saturating_add(1);
-        self.put.insert(key.to_owned(), self.puts);
-        self.held.insert(key.to_owned(), contents);
+        self.puts
+    }
+
+    /// The count `upload` to `key` was begun at, where it is under way.
+    fn under_way(&self, key: &str, upload: &str) -> Result<u64, ObjectsError> {
+        let mut uploads = self.uploads.iter();
+        let found = uploads.find(|(count, one)| one.key == key && upload_id(**count) == upload);
+        found
+            .map(|(count, _)| *count)
+            .ok_or_else(|| ObjectsError::refused("no such upload is under way"))
+    }
+
+    /// Joins `upload` to `key`, its parts tagged `tags` and each but the last
+    /// `part` bytes long.
+    fn join(
+        &mut self,
+        key: &str,
+        upload: &str,
+        tags: &[String],
+        part: usize,
+    ) -> Result<(), ObjectsError> {
+        let count = self.under_way(key, upload)?;
+        let parts = self.uploads.get(&count).map(|one| &one.parts);
+        let parts = parts.into_iter().flatten();
+        let held: Vec<(String, &Vec<u8>)> = parts.map(|(at, held)| (tag(*at), held)).collect();
+        if held.is_empty() || !held.iter().map(|(tag, _)| tag).eq(tags) {
+            return Err(ObjectsError::refused("the parts named are not those put"));
+        }
+        let whole = held.split_last().map_or(&[][..], |(_, whole)| whole);
+        if whole.iter().any(|(_, held)| held.len() != part) {
+            return Err(ObjectsError::refused("a part but the last is not whole"));
+        }
+        let joined = held.iter().flat_map(|(_, held)| held.iter().copied());
+        let joined = joined.collect();
+        self.uploads.remove(&count);
+        self.put(key, joined);
+        Ok(())
     }
 }
 
@@ -145,6 +222,23 @@ impl FakeObjects {
     pub fn naming(self, most: usize) -> Self {
         self.0.lock().named = Some(most.max(1));
         self
+    }
+
+    /// The same bucket, whose parts are `bytes` long, and at least one: for
+    /// the test of a file of several that is not megabytes long.
+    #[must_use]
+    pub fn parting(self, bytes: usize) -> Self {
+        self.0.lock().parting = Some(bytes.max(1));
+        self
+    }
+
+    /// The key of every upload under way, in the order they were begun: what
+    /// a test asks to see that none was left.
+    #[must_use]
+    pub fn uploads(&self) -> Vec<String> {
+        let bucket = self.0.lock();
+        let uploads = bucket.store.uploads.values();
+        uploads.map(|one| one.key.clone()).collect()
     }
 
     /// Holds `contents` at `key`, as another program that writes to the
@@ -257,8 +351,7 @@ impl Objects for FakeObjects {
         awaited(|| {
             self.answer(key, |store| {
                 let put = store.put.get(key).copied();
-                // A count of puts is seconds no clock runs out of.
-                Ok(put.and_then(|put| UNIX_EPOCH.checked_add(Duration::from_secs(put))))
+                Ok(put.map(at))
             })
         })
         .await
@@ -266,6 +359,82 @@ impl Objects for FakeObjects {
 
     fn identity(&self) -> String {
         self.0.lock().called.clone()
+    }
+}
+
+impl PartedObjects for FakeObjects {
+    fn part_bytes(&self) -> usize {
+        self.0.lock().parting.unwrap_or(PART)
+    }
+
+    async fn begin(&self, key: &str) -> Result<String, ObjectsError> {
+        awaited(|| {
+            self.answer(key, |store| {
+                let count = store.count();
+                let upload = Uploaded {
+                    key: key.to_owned(),
+                    parts: BTreeMap::new(),
+                };
+                store.uploads.insert(count, upload);
+                Ok(upload_id(count))
+            })
+        })
+        .await
+    }
+
+    async fn put_part(
+        &self,
+        key: &str,
+        upload: &str,
+        number: u16,
+        contents: Vec<u8>,
+    ) -> Result<String, ObjectsError> {
+        awaited(|| {
+            self.answer(key, |store| {
+                let count = store.under_way(key, upload)?;
+                if let Some(one) = store.uploads.get_mut(&count) {
+                    one.parts.insert(number, contents);
+                }
+                Ok(tag(number))
+            })
+        })
+        .await
+    }
+
+    async fn join(&self, key: &str, upload: &str, tags: &[String]) -> Result<(), ObjectsError> {
+        let part = self.part_bytes();
+        awaited(|| self.answer(key, |store| store.join(key, upload, tags, part))).await
+    }
+
+    async fn let_go(&self, key: &str, upload: &str) -> Result<(), ObjectsError> {
+        awaited(|| {
+            self.answer(key, |store| {
+                let count = store.under_way(key, upload)?;
+                store.uploads.remove(&count);
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    async fn unfinished(&self, after: Option<Unfinished>) -> Result<Vec<Unfinished>, ObjectsError> {
+        let most = self.names();
+        awaited(|| {
+            self.answer("", |store| {
+                // They are named in the order they were begun.
+                let later = |begun: SystemTime| {
+                    let after = after.as_ref();
+                    after.is_none_or(|after| begun > after.begun)
+                };
+                let left = store.uploads.iter().map(|(count, one)| Unfinished {
+                    key: one.key.clone(),
+                    upload: upload_id(*count),
+                    begun: at(*count),
+                });
+                Ok(left.filter(|left| later(left.begun)).take(most).collect())
+            })
+        })
+        .await
     }
 }
 

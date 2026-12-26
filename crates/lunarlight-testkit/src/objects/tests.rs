@@ -292,3 +292,64 @@ fn a_bucket_is_called_what_a_test_says_and_nothing_until_then() {
     assert_eq!(Objects::identity(&notes), "notes");
     assert_eq!(Objects::identity(&notes.called("drafts")), "drafts");
 }
+
+#[test]
+fn an_object_in_parts_is_there_once_they_are_joined() {
+    let objects = FakeObjects::new().parting(2);
+    assert_eq!(FakeObjects::new().part_bytes(), 5_242_880);
+    assert_eq!(objects.part_bytes(), 2);
+    assert_eq!(FakeObjects::new().parting(0).part_bytes(), 1);
+    objects.hold("a", *b"old");
+    let upload = finished(objects.begin("a")).unwrap();
+    let put = |number, contents: &[u8]| {
+        finished(objects.put_part("a", &upload, number, contents.to_vec()))
+    };
+    // A part is told from another by its number, whenever it is put.
+    let tags = [put(2, b"c").unwrap(), put(1, b"ab").unwrap()];
+    let join = |tags: &[String]| finished(objects.join("a", &upload, tags));
+    let reason = |answer: Result<(), ObjectsError>| answer.unwrap_err().detail().to_owned();
+    let others = "the parts named are not those put";
+    assert_eq!(reason(join(&tags)), others);
+    assert_eq!(reason(join(&[])), others);
+    assert_eq!(finished(objects.get("a", 9)), Ok(Some(b"old".to_vec())));
+    assert_eq!(objects.uploads(), ["a"]);
+    let [last, first] = tags;
+    assert_eq!(join(&[first, last]), Ok(()));
+    assert_eq!(finished(objects.get("a", 9)), Ok(Some(b"abc".to_vec())));
+    assert_eq!(objects.uploads(), Vec::<String>::new());
+    assert_eq!(
+        put(3, b"d").unwrap_err().detail(),
+        "no such upload is under way"
+    );
+}
+
+#[test]
+fn every_part_but_the_last_is_whole() {
+    let objects = FakeObjects::new().parting(2);
+    let upload = finished(objects.begin("a")).unwrap();
+    let mut tags = Vec::new();
+    for (number, contents) in [(1, "a"), (2, "bc")] {
+        let put = objects.put_part("a", &upload, number, contents.into());
+        tags.push(finished(put).unwrap());
+    }
+    let short = finished(objects.join("a", &upload, &tags)).unwrap_err();
+    assert_eq!(short.detail(), "a part but the last is not whole");
+}
+
+#[test]
+fn an_upload_is_unfinished_until_it_is_let_go_of() {
+    let objects = FakeObjects::new().naming(2);
+    let begun: Vec<String> = ["b", "a", "b"]
+        .map(|key| finished(objects.begin(key)).unwrap())
+        .to_vec();
+    let named = finished(objects.unfinished(None)).unwrap();
+    let keys: Vec<&str> = named.iter().map(|one| one.key.as_str()).collect();
+    assert_eq!(keys, ["b", "a"]);
+    assert_eq!(named[0].begun, at(1));
+    let rest = finished(objects.unfinished(named.last().cloned())).unwrap();
+    assert_eq!(rest.len(), 1);
+    assert_eq!(rest[0].upload, begun[2]);
+    assert!(finished(objects.let_go("a", &begun[0])).is_err());
+    finished(objects.let_go("b", &begun[0])).unwrap();
+    assert_eq!(objects.uploads(), ["a", "b"]);
+}

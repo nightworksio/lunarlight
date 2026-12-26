@@ -1,11 +1,13 @@
 //! Files below a directory, in memory.
 
 use std::collections::BTreeMap;
+use std::future::ready;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use lunarlight_files::{
-    Below, Cursor, Entry, EntryKind, Files, FilesError, FilesErrorKind, Kept, Listing, Place, Walk,
-    Walked,
+    Below, Cursor, DynStaged, Entry, EntryKind, Files, FilesError, FilesErrorKind, Kept, Listing,
+    Place, Staged, StagedFiles, Walk, Walked,
 };
 
 use crate::awaited::awaited;
@@ -14,7 +16,9 @@ use crate::held::Held;
 /// A [`Files`] in memory, for the test of what keeps its state in files, with
 /// no disk under it. It passes
 /// [`files_conformance`](crate::conformance::files_conformance) as a
-/// directory of a real file system does.
+/// directory of a real file system does, and
+/// [`staged_conformance`](crate::conformance::staged_conformance) as one that
+/// takes a file in pieces does.
 ///
 /// What it keeps of the port's contract:
 ///
@@ -62,11 +66,17 @@ use crate::held::Held;
 /// written again when nothing in it changed. A move is counted at the name
 /// it moves from, and a listing at its place.
 ///
+/// A file is staged beside the tree and in no listing of it: what is let go
+/// of before it landed is gone, but for what a test leaves behind as a crash
+/// does, with [`FakeFiles::leave_staged`].
+///
+/// A clone is the same directory.
+///
 /// A call nobody waits for does nothing, as with a real directory, and is
 /// not counted. Its `Debug` shows nothing of what it holds, which may be a
 /// credential.
-#[derive(Debug, Default)]
-pub struct FakeFiles(Held<Tree>);
+#[derive(Debug, Default, Clone)]
+pub struct FakeFiles(Arc<Held<Tree>>);
 
 /// The kind of implementation a cursor of a walk here names.
 const ADAPTER: &str = "memory";
@@ -89,6 +99,8 @@ struct Tree {
     made: BTreeMap<Vec<String>, u64>,
     /// How many changes it was asked to make.
     changes: u64,
+    /// When each staged file a crash left was last added to.
+    left: Vec<SystemTime>,
 }
 
 /// How many times a path was asked each kind of call.
@@ -466,6 +478,12 @@ impl FakeFiles {
         Ok(())
     }
 
+    /// Leaves a staged file behind, last added to at `at`, as a process that
+    /// died would: what [`StagedFiles::sweep`] takes away.
+    pub fn leave_staged(&self, at: SystemTime) {
+        self.0.lock().left.push(at);
+    }
+
     /// How the file at `path` was last written, where there is one: what a
     /// test asks to see that a credential is kept as [`Kept::OWNER`].
     #[must_use]
@@ -632,6 +650,87 @@ impl Files for FakeFiles {
 
     async fn modified(&self, path: &Below) -> Result<Option<SystemTime>, FilesError> {
         awaited(|| self.answer(path.into(), Call::Look, |tree| tree.modified(path))).await
+    }
+}
+
+/// A file staged for a tree: its bytes, until it is spent.
+struct FakeStaged {
+    files: FakeFiles,
+    path: Below,
+    kept: Kept,
+    held: Option<Vec<u8>>,
+}
+
+impl FakeStaged {
+    /// What it holds, or the refusal of a file that is spent.
+    fn open(&mut self) -> Result<&mut Vec<u8>, FilesError> {
+        let path = &self.path;
+        self.held.as_mut().ok_or_else(|| {
+            FilesError::new(
+                FilesErrorKind::Refused,
+                path,
+                "the file is no longer being written",
+            )
+        })
+    }
+}
+
+impl Staged for FakeStaged {
+    /// A piece is a write of the path, and fails as the next call is told to.
+    async fn add(&mut self, piece: Vec<u8>) -> Result<(), FilesError> {
+        self.open()?;
+        let (files, path) = (self.files.clone(), self.path.clone());
+        let added = awaited(|| files.answer((&path).into(), Call::Write, |_| Ok(()))).await;
+        if added.is_err() {
+            self.held = None;
+        }
+        added?;
+        self.open()?.extend(piece);
+        Ok(())
+    }
+
+    async fn land(&mut self) -> Result<(), FilesError> {
+        let contents = std::mem::take(self.open()?);
+        self.held = None;
+        self.files.write(&self.path, contents, self.kept).await
+    }
+
+    fn abandon(&mut self) -> impl Future<Output = Result<(), FilesError>> + Send {
+        let open = self.open().map(|_| ());
+        self.held = None;
+        ready(open)
+    }
+}
+
+impl StagedFiles for FakeFiles {
+    async fn stage(&self, path: &Below, kept: Kept) -> Result<Box<dyn DynStaged>, FilesError> {
+        let way = |tree: &mut Tree| {
+            let missing = tree.to_make(path, kept)?;
+            tree.make(missing, kept);
+            Ok(())
+        };
+        awaited(|| self.answer(path.into(), Call::Write, way)).await?;
+        Ok(Box::new(FakeStaged {
+            files: self.clone(),
+            path: path.clone(),
+            kept,
+            held: Some(Vec::new()),
+        }))
+    }
+
+    async fn sweep(&self, before: SystemTime, most: usize) -> Result<usize, FilesError> {
+        awaited(|| {
+            self.answer(Place::Root, Call::Remove, |tree| {
+                let mut swept = 0_usize;
+                tree.left.retain(|at| {
+                    let goes = *at < before && swept < most;
+                    swept = swept.saturating_add(usize::from(goes));
+                    !goes
+                });
+                Ok(swept)
+            })
+        })
+        .await
     }
 }
 

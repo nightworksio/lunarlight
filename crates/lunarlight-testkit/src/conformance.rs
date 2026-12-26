@@ -66,6 +66,8 @@ mod socket;
 mod sql;
 #[cfg(all(feature = "lease", feature = "limit"))]
 mod sql_kv;
+#[cfg(feature = "files")]
+mod staged;
 
 #[doc(inline)]
 pub use crate::suite;
@@ -88,6 +90,8 @@ pub use socket::{Acts, Said, SocketPeer, StreamPeer, stream_conformance, websock
 pub use sql::{Spread, sql_conformance};
 #[cfg(all(feature = "lease", feature = "limit"))]
 pub use sql_kv::sql_kv_conformance;
+#[cfg(feature = "files")]
+pub use staged::staged_conformance;
 
 /// Why a case failed, as a sentence.
 ///

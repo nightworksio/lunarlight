@@ -477,20 +477,8 @@ const FAILS: &[(Flaw, &[(&str, &str)])] = &[
 /// Holds that `files`, which are `flawed`, fail exactly the cases of
 /// `fails`, and each for the reason it is named with.
 fn fails_exactly<F: Files>(files: &F, flawed: &str, fails: &[(&str, &str)]) {
-    let failures = finished(files_conformance().run(files)).unwrap_err();
-    let cases: Vec<&str> = fails.iter().map(|(case, _)| *case).collect();
-    assert_eq!(
-        failures.cases().collect::<Vec<_>>(),
-        cases,
-        "{flawed}: {failures}"
-    );
-    let told = failures.to_string();
-    for (case, why) in fails {
-        assert!(
-            told.contains(&format!("\n- {case}: {why}")),
-            "{flawed}: {told}"
-        );
-    }
+    let ran = finished(files_conformance().run(files));
+    crate::conformance::tests::fails_exactly(ran, flawed, fails);
 }
 
 /// Each flaw fails exactly the cases it is named with, and each for the

@@ -5,6 +5,26 @@ use super::*;
 use crate::a_turn;
 use crate::testing::finished;
 
+/// Holds that `ran`, a suite's run over what is `flawed`, failed exactly the
+/// cases of `fails`, and each for the reason it is named with.
+#[cfg(feature = "files")]
+pub(super) fn fails_exactly(ran: Result<(), Failures>, flawed: &str, fails: &[(&str, &str)]) {
+    let failures = ran.unwrap_err();
+    let cases: Vec<&str> = fails.iter().map(|(case, _)| *case).collect();
+    assert_eq!(
+        failures.cases().collect::<Vec<_>>(),
+        cases,
+        "{flawed}: {failures}"
+    );
+    let told = failures.to_string();
+    for (case, why) in fails {
+        assert!(
+            told.contains(&format!("\n- {case}: {why}")),
+            "{flawed}: {told}"
+        );
+    }
+}
+
 /// The error of the port below: a case's `?` turns any error into its
 /// failure, so it is one of the test's own, and no component's.
 #[derive(Debug)]

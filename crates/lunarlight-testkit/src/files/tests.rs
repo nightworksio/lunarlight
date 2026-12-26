@@ -1,4 +1,5 @@
 use super::*;
+use crate::conformance::staged_conformance;
 use crate::testing::finished;
 
 fn below(path: &str) -> Below {
@@ -667,4 +668,43 @@ fn a_walk_is_of_a_directory_that_is_there() {
         finished(files.walk(Place::Below(&empty), Walk::deep(), &start)),
         Err(full)
     );
+}
+
+#[test]
+fn a_directory_in_memory_takes_files_in_pieces() {
+    let files = FakeFiles::new();
+    for _ in 0..2 {
+        finished(staged_conformance().run(&files)).unwrap();
+    }
+}
+
+#[test]
+fn a_staged_file_that_refuses_a_piece_is_spent() {
+    let files = FakeFiles::new();
+    let at = below("in/file");
+    let mut staged = finished(files.stage(&at, Kept::OWNER)).unwrap();
+    assert_eq!(files.directory_mode(&below("in")), Some(0o700));
+    files.fail_next(FilesError::new(FilesErrorKind::Refused, &at, "full"));
+    let full = finished(staged.add_boxed(b"a".to_vec())).unwrap_err();
+    assert_eq!(full.detail(), "full");
+    let spent = finished(staged.land_boxed()).unwrap_err();
+    assert_eq!(spent.detail(), "the file is no longer being written");
+    assert_eq!(files.paths(), Vec::<String>::new());
+}
+
+#[test]
+fn what_a_crash_left_is_swept_by_its_age_and_a_few_at_a_time() {
+    let files = FakeFiles::new();
+    let at = |seconds| {
+        UNIX_EPOCH
+            .checked_add(Duration::from_secs(seconds))
+            .unwrap()
+    };
+    for seconds in [1, 2, 3, 4] {
+        files.leave_staged(at(seconds));
+    }
+    assert_eq!(finished(files.sweep(at(4), 2)), Ok(2));
+    assert_eq!(finished(files.sweep(at(4), 2)), Ok(1));
+    assert_eq!(finished(files.sweep(at(4), 2)), Ok(0));
+    assert_eq!(finished(files.sweep(at(5), 2)), Ok(1));
 }

@@ -95,7 +95,7 @@ async fn written<F: Files>(files: &F, at: &Below, contents: &[u8]) -> Result<(),
 }
 
 /// What `at` holds, read with a bound it fits in.
-async fn held<F: Files>(files: &F, at: &Below) -> Result<Option<Vec<u8>>, FilesError> {
+pub(super) async fn held<F: Files>(files: &F, at: &Below) -> Result<Option<Vec<u8>>, FilesError> {
     files.read(at, 1 << 16).await
 }
 
