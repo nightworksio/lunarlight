@@ -18,6 +18,10 @@ use lunarlight_port::Boxed;
 /// was handed none does not start, so no notice waits where nothing sends
 /// it.
 ///
+/// It is a list in memory for a sign-in's notices alone. The `Outbox` of
+/// `lunarlight-queue` is a table that keeps an application's own messages
+/// with the data they belong to.
+///
 /// ```
 /// use lunarlight_moth::App;
 /// use lunarlight_moth_auth::{AppAuth, Outbox};
