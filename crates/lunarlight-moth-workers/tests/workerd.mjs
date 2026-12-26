@@ -9,8 +9,9 @@
 // holds, each guarded as any request, a room whose socket and stream open to a
 // bearer token alone, a session kept in D1 until its lifetime is up; its health:
 // liveness, readiness over D1, and doctor's report to an operator's bearer
-// token alone; a counter written to an Analytics Engine dataset; and how its
-// glue shows itself, none of it with a binding.
+// token alone; a counter written to an Analytics Engine dataset; the webhooks it
+// sends, signed under two keys and never to an address inside; and how its glue
+// shows itself, none of it with a binding.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, which is where
 // `npm install miniflare` ran. The wasm-bindgen on the PATH must be the version in
@@ -73,6 +74,14 @@ const eventually = async (holds, ms = 5000) => {
     await sleep(50);
   }
   return true;
+};
+
+// Each request the Worker sent out, which this script answers in the place of
+// the host it was for.
+const hooked = [];
+const outside = async (request) => {
+  hooked.push({ url: request.url, headers: Object.fromEntries(request.headers), body: await request.text() });
+  return new Response("thanks");
 };
 
 // Each line the Worker wrote to its console, with the console's level.
@@ -202,6 +211,7 @@ try {
             counting: { maxBatchTimeout: 1, maxRetries: 5 },
           },
           compatibilityDate: "2026-07-01",
+          outboundService: outside,
         },
         { name: "metrics", modules: true, script: dataset },
       ],
@@ -385,6 +395,27 @@ try {
       queued = await (await ask("/queued")).text();
     }
     check(`each word kept is sent once, not ${JSON.stringify(queued)}`, queued === withPlaced);
+    // Webhooks: an event written in D1 for two subscribers, sent by a firing.
+    // It is signed under both keys of the one that takes it, and never sent
+    // to the one whose address leads inside.
+    answer = await ask("/hooks/told", { method: "POST" });
+    check("a webhook is written", answer.status === 202);
+    await answer.arrayBuffer();
+    check("a webhook waits for its job", hooked.length === 0);
+    answer = await ask(`/cdn-cgi/handler/scheduled?cron=${encodeURIComponent("* * * * *")}&time=${relayed + 300_000}`);
+    check("the firing that sends the webhooks runs", (await answer.text()) === "ok");
+    const kept = await (await ask("/hooks")).text();
+    check(`each webhook leaves its record, not ${JSON.stringify(kept)}`, kept === "hooked:told:taken:thanks,inside:told:given_up:");
+    check("one webhook left the Worker", hooked.length === 1);
+    const [hook] = hooked;
+    check("it is sent to its subscriber", hook?.url === "https://hooked.out-there/words");
+    const signedBy = (key) =>
+      `v1,${createHmac("sha256", key).update(`${hook.headers["webhook-id"]}.${hook.headers["webhook-timestamp"]}.${hook.body}`).digest("base64")}`;
+    check("it carries its event's id", hook?.headers["webhook-id"] === "told");
+    check(
+      "it is signed under both keys",
+      hook !== undefined && hook.headers["webhook-signature"] === `${signedBy("AAAAAAAA")} ${signedBy("BBBBBBBB")}`,
+    );
     // One event and two receivers: each has it in a queue of its own, and the
     // one that is busy at its first try is tried again alone.
     answer = await ask("/paid/tea", { method: "POST" });

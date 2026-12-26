@@ -8,8 +8,8 @@
 //! socket and stream open to a bearer token alone, a session kept in D1, and its
 //! health: liveness, readiness over D1, and doctor's report past an
 //! operator's bearer token; a counter of its own, written to an Analytics
-//! Engine dataset once each request is answered; and how its glue shows
-//! itself, none of it with a binding.
+//! Engine dataset once each request is answered; the webhooks it sends,
+//! kept in D1; and how its glue shows itself, none of it with a binding.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
@@ -23,6 +23,8 @@ mod worker {
     use lunarlight_clock::SystemClock;
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_egress::{Outward, Policy, Timed};
+    use lunarlight_egress_fetch::{FetchHttp, FetchTimer};
     use lunarlight_http::Listening;
     use lunarlight_json::{New, Node, Step};
     use lunarlight_moth::doctor::{Check, Finding};
@@ -32,6 +34,7 @@ mod worker {
     };
     use lunarlight_moth_auth::{AppAuth, AuthRefusal, Bearer, Session};
     use lunarlight_moth_queue::AppQueues;
+    use lunarlight_moth_webhook::{AppWebhooks, Sending};
     use lunarlight_moth_workers::d1::D1;
     use lunarlight_moth_workers::durable_object::Reached;
     use lunarlight_moth_workers::files_r2::R2Files;
@@ -47,7 +50,7 @@ mod worker {
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
     use lunarlight_schedule::{Cron, Schedule};
-    use lunarlight_secret::SecretText;
+    use lunarlight_secret::{Secret, SecretText};
     use lunarlight_signin::{Bearers, Sessions};
     use lunarlight_socket::{Received as Heard, WebSocket as _};
     use lunarlight_sse::Frame;
@@ -56,6 +59,7 @@ mod worker {
     use lunarlight_testkit::hosted::said;
     use lunarlight_token::Keys;
     use lunarlight_trace::{Counter, Metering, Temporality};
+    use lunarlight_webhook_sender::{Notice, Subscriber, SubscriberId, Subscribers, Webhooks};
     use lunarlight_workflow::{
         self as workflow, Attempt, Flow, InstanceId, Started, Status, Steps, Stop, Workflow,
         WorkflowName, Workflows,
@@ -722,6 +726,65 @@ mod worker {
         }
     }
 
+    /// Who is sent the Worker's webhooks: one that takes them, and whose key
+    /// is being replaced, and one whose address leads inside.
+    struct Subscribed;
+
+    impl Subscribers for Subscribed {
+        fn find(
+            &self,
+            id: &SubscriberId,
+        ) -> impl Future<Output = Result<Option<Subscriber>, Failure>> + Send {
+            let address = match id.as_str() {
+                "hooked" => "https://hooked.out-there/words",
+                _ => "https://10.0.0.5/words",
+            };
+            let subscriber = Subscriber::new(address, Secret::new("whsec_QUFBQUFBQUE="))
+                .retiring(Secret::new("whsec_QkJCQkJCQkI="));
+            std::future::ready(Ok(Some(subscriber)))
+        }
+
+        fn told(&self, _: &Notice) -> impl Future<Output = Result<(), Failure>> + Send {
+            std::future::ready(Ok(()))
+        }
+    }
+
+    /// The Worker's webhooks, kept in D1 and sent through `fetch`.
+    type Hooks = Webhooks<Subscribed, FetchHttp, Timed<FetchTimer>, Arc<D1>, SystemClock, Undrawn>;
+
+    /// `app`, sending its webhooks every five minutes.
+    fn hooked(app: App<Notes>, db: &Arc<D1>) -> Result<App<Notes>, Box<dyn Error>> {
+        let policy = Policy::STANDARD.outward(Outward::NamesUnchecked);
+        let client = lunarlight_egress_fetch::client(policy)?;
+        let hooks: Hooks = Webhooks::new(Subscribed, client, Arc::clone(db), SystemClock, Undrawn)?;
+        let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
+        let app = app.run_webhooks(Arc::new(hooks), every_five)?;
+        Ok(app.post("/hooks/{word}", tell)?.get("/hooks", hooks_kept)?)
+    }
+
+    /// Writes a webhook that tells both subscribers of a word.
+    async fn tell(
+        Sending(hooks): Sending<Hooks>,
+        notes: Arc<Notes>,
+        Param(word): Param<Written>,
+    ) -> Result<StatusCode, StatusCode> {
+        let failed = StatusCode::INTERNAL_SERVER_ERROR;
+        let id = MessageId::new(&word).map_err(|_| StatusCode::BAD_REQUEST)?;
+        let event = words().map_err(|_| failed)?.outgoing(id, &Word(word));
+        let to = ["hooked", "inside"].map(SubscriberId::new);
+        let to = to.iter().flatten();
+        let written = hooks.statements(to, &event.map_err(|_| failed)?);
+        let written = notes.db.transaction(written.map_err(|_| failed)?).await;
+        written.map_err(|_| failed)?;
+        Ok(StatusCode::ACCEPTED)
+    }
+
+    /// What each subscriber was sent and answered.
+    async fn hooks_kept(notes: Arc<Notes>) -> Result<String, StatusCode> {
+        let told = "SELECT subscriber || ':' || id || ':' || state || ':' || COALESCE(answer, '') FROM lunarlight_webhook_delivery ORDER BY subscriber";
+        listed(notes, told).await
+    }
+
     /// `app`, answering its liveness, its readiness over `db`, and doctor's
     /// report to a bearer token of its operator's.
     fn checked(app: App<Notes>, db: &Arc<D1>) -> Result<App<Notes>, RouteError> {
@@ -853,7 +916,7 @@ mod worker {
         };
         let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
         let app = signed_in(App::new(context), bearers, sessions, &kv)?;
-        let app = outboxed(checked(app, &db)?, outbox, receivers)?
+        let app = outboxed(hooked(checked(app, &db)?, &db)?, outbox, receivers)?
             .log(Console)
             .listening(Listening::here(env.var("PORT")?.parse()?))
             .limits(Limits::new().body(16))
