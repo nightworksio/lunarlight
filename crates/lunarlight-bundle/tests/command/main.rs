@@ -1,4 +1,9 @@
-//! The command itself, run as a program.
+//! The command itself, run as a program: over tools that are scripts, and
+//! over the real ones.
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
+mod real;
+#[cfg(test)]
+#[cfg(unix)]
 mod stands_in;
