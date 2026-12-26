@@ -176,11 +176,7 @@ fn the_work_after_an_answer_is_the_application_s() {
 fn a_held_connection_s_route_answers_once_the_connections_let_it_in() {
     let app: Box<dyn Application> =
         Box::new(App::new(()).get("/rooms/private/stream", hello).unwrap());
-    let refused = |_: &Parts| {
-        Err(Refusal::Unnamed {
-            name: "bearer".to_owned(),
-        })
-    };
+    let refused = |_: &Parts| Err(Refusal::Unwritten);
     let request = || {
         Request::get("/rooms/private/stream")
             .body(Vec::new())
