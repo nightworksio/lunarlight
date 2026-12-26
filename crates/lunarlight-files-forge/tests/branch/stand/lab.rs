@@ -2,8 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_http::{Method, Response};
 use serde_json::{Value, json};
 
@@ -79,7 +78,7 @@ impl State {
             &json!({
                 "file_name": path.rsplit('/').next(), "file_path": path,
                 "size": blob.content.len(), "encoding": "base64",
-                "content": STANDARD.encode(&blob.content), "ref": reference,
+                "content": encode_base64(&blob.content), "ref": reference,
                 "blob_id": blob_of(&blob.content), "last_commit_id": blob.last,
             }),
         )
@@ -119,7 +118,7 @@ impl State {
             let (word, path) = (text(action, "action")?, text(action, "file_path")?);
             let content = match (text(action, "content"), text(action, "encoding")) {
                 (Some(content), Some(encoding)) if encoding == "base64" => {
-                    Some(STANDARD.decode(content).ok()?)
+                    Some(decode_base64(&content)?)
                 }
                 (None, None) => None,
                 _ => return None,

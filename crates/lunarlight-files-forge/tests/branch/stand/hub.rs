@@ -2,8 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_forge::Forge;
 use lunarlight_http::{Method, Response};
 use lunarlight_testkit::exchange::response;
@@ -134,7 +133,7 @@ impl State {
             _ => "file",
         };
         // GitHub breaks the base64 into lines.
-        let encoded = STANDARD.encode(&blob.content);
+        let encoded = encode_base64(&blob.content);
         let lines: Vec<String> = encoded
             .as_bytes()
             .chunks(60)
@@ -202,7 +201,7 @@ impl State {
         let (branch, message) = (text(body, "branch")?, text(body, "message")?);
         let named = text(body, "sha");
         let content = match body.get("content") {
-            Some(content) => Some(STANDARD.decode(content.as_str()?).ok()?),
+            Some(content) => Some(decode_base64(content.as_str()?)?),
             None => None,
         };
         let makes = match forge {
@@ -240,7 +239,7 @@ impl State {
         for file in body.get("files")?.as_array()? {
             let (word, path) = (text(file, "operation")?, text(file, "path")?);
             let content = match text(file, "content") {
-                Some(content) => Some(STANDARD.decode(content).ok()?),
+                Some(content) => Some(decode_base64(&content)?),
                 None => None,
             };
             let named = text(file, "sha");
@@ -333,7 +332,7 @@ impl State {
                 if text(body, "encoding")? != "base64" {
                     return None;
                 }
-                let content = STANDARD.decode(text(body, "content")?).ok()?;
+                let content = decode_base64(&text(body, "content")?)?;
                 let sha = blob_of(&content);
                 self.blobs.insert(sha.clone(), content);
                 Some(made(&sha))
