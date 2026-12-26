@@ -15,26 +15,35 @@ The others are in [L2 engines](l2.md),
 ## L2 `lunarlight-token` (Rust + TS, wasm)
 
 - Short signed tokens for a purpose, with an expiry, for a magic link, an
-  invite or a consent value: `llt1.<key id>.<purpose>.<issued>.<expires>.<nonce>.<subject>.<signature>`,
-  URL-safe ASCII, each part written one way, so a token has one spelling
-  and one hash. The first part starts with `llt` so that a secret scanner
-  finds a token: `redact` withholds one as the shape `lunarlight_token`,
-  the repository's gitleaks configuration finds one, and
-  `vectors/token/README.md` writes the pattern for any other scanner. A token names no algorithm: its key id names a key, and
-  the key says whether it is HMAC-SHA-256 or Ed25519. The signature is
-  made over a label of the form and the token up to its last `.`.
+  invite or a consent value: a JWT (RFC 7519) held to RFC 8725, which
+  `crypto`'s `jws` writes and reads. Every scanner that knows a JWT finds
+  one, and `redact` withholds it as the shape `jwt`.
+- The header's `typ` is the purpose and `+jwt`, so a token of one purpose,
+  or any other JWT, never passes for one of another. `alg` is the key's,
+  HMAC-SHA-256 or Ed25519: a token that names another, `none` among them,
+  or marks an extension as critical is refused before its signature is
+  looked at. `kid` picks one of the keys held, and no key is fetched.
+- The claims are `iss`, `sub` and `aud` where the caller names them, `exp`,
+  `iat` and a random `jti`, each within its bounds; an `nbf` is held to and
+  any other is passed over. An issuer is checked where the reader names
+  one. A token that has an audience is read by whoever names it alone.
+- A token has one text and so one hash: what is signed is the text, the
+  signature is read in one spelling, and no second signature holds. ES256
+  is not offered, as anybody makes a second of each of its signatures.
 - `Signing` is the one key new tokens are signed with, HMAC-SHA-256 by
   default and Ed25519 as an option, through `crypto`'s `Signer`, with a
   nonce of 16 bytes from `rand` and the second `clock` reads. `Keys` is
   every key a token is read under, by its id, so a key is rotated by
   signing with a new one while the old one still reads. A shared key
   shorter than 32 bytes is refused.
-- `Keys::read` checks a token's form, its version, its key id, its
-  signature through `crypto`'s `Verifier`, its purpose and its times
-  against the clock with a stated leeway (a minute by default), in that
-  order, and believes nothing a token claims before its signature holds.
-  Each refusal is a `Kind`: malformed, unknown version, unknown key, bad
-  signature, wrong purpose, not yet valid, expired and already used.
+- `Keys::read` checks a token's form within 4 KiB, its key id, its
+  algorithm, its signature through `crypto`'s `Verifier`, its purpose, its
+  claims, its issuer, its audience and its times against the clock with a
+  stated leeway (a minute by default), in that order, and reads nothing a
+  token claims before its signature holds.
+- Each refusal is a `Kind`: malformed, unknown key, wrong algorithm, bad
+  signature, wrong purpose, wrong issuer, wrong audience, not yet valid,
+  expired and already used.
 - A token used once is written to the caller's store under its hash with
   one compare-and-set, never a read and then a write; `Spend` names the
   key and how long it is kept, and `Claims::once` takes whether the write
@@ -42,8 +51,7 @@ The others are in [L2 engines](l2.md),
 - A token is a `Secret` and never prints; it leaves through `expose`. Its
   owner keeps it as `Hash`, `sha256:` and the 64 lowercase hex digits of
   its SHA-256, compared in constant time. `Token::random` makes a token
-  of 32 random bytes alone. `crypto::jws` stays for interop and is not
-  this form. Errors explain themselves through `problem` behind a
+  of 32 random bytes alone. Errors explain themselves through `problem` behind a
   feature. Vectors under `vectors/token/`.
 - `Totp` is TOTP (RFC 6238), the code an authenticator app shows: a
   secret of 16 to 64 bytes, drawn as 20 and read and written in base32,
