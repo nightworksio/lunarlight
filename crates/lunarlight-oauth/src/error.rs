@@ -43,6 +43,15 @@ pub enum Reason {
     Unsigned,
     /// No random bytes could be drawn.
     Unrandom,
+    /// Nothing answered the request for a provider's keys, or the client
+    /// that sends would not send it on to where it was led.
+    Unanswered,
+    /// A token names a key its provider does not publish.
+    UnknownKey,
+    /// The key a token names is not one for the algorithm the token is
+    /// signed with, or cannot be read; or the token names none, and its
+    /// provider does not publish one alone.
+    UnfitKey,
 }
 
 impl Reason {
@@ -62,6 +71,9 @@ impl Reason {
             Self::State => "wrong_state",
             Self::Unsigned => "unsigned",
             Self::Unrandom => "unrandom",
+            Self::Unanswered => "unanswered",
+            Self::UnknownKey => "unknown_key",
+            Self::UnfitKey => "unfit_key",
         }
     }
 
@@ -79,6 +91,9 @@ impl Reason {
             Self::State => "the browser came back with another state than it was sent with",
             Self::Unsigned => "the assertion could not be signed",
             Self::Unrandom => "no random bytes could be drawn",
+            Self::Unanswered => "nothing answered the request for the provider's keys",
+            Self::UnknownKey => "the provider publishes no key the token names",
+            Self::UnfitKey => "the provider publishes no key that fits how the token is signed",
         }
     }
 }

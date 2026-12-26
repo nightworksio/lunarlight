@@ -3209,6 +3209,7 @@ dependencies = [
  "lunarlight-gitconfig",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-lock",
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",

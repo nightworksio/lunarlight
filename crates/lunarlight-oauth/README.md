@@ -10,9 +10,9 @@ which grant and proof it takes, which the caller knows.
 
 What is the same is written here once: the body, the client's proof, the
 answer read with a refusal named and nothing it said repeated, and the
-token held until shortly before it ends. The engine sends no request,
-reads no clock of its own and names no service's address: the caller
-hands over the endpoint, the clock and the client that sends.
+token held until shortly before it ends. The engine names no service's
+address, reads no clock of its own and sends nothing by itself: the
+caller hands over the endpoint, the clock and the client that sends.
 
 What is here:
 
@@ -56,6 +56,11 @@ What is here:
   is, and that read for the issuer that was asked (`OpenID` Connect
   Discovery 1.0, RFC 8414): every endpoint it names, or only those the
   caller names (`Metadata::read_endpoints`).
+- `ProviderKeys`, the keys an `OpenID` provider signs with (RFC 7517),
+  fetched from the `jwks_uri` of its metadata through the
+  `Http` it is handed, and kept: one request at
+  a time, a least time between two whoever asks, and the kept set used
+  until its last while no other can be fetched.
 - `Error`, why a request cannot be written or an answer gives nothing,
   with the `Reason` and, for a refusal, the code the service named it
   by; for a URL refused, its fault, and for metadata, the endpoint.

@@ -51,6 +51,17 @@
 //!   held until the instant `keep_until`. `expect` is `{ "ok": [...] }`,
 //!   for each step whether a token is held, and for `keep_until` whether
 //!   it is held to be sent at `at`.
+//! - `keys/…`: a provider's keys asked for, in order. `input` is
+//!   `{ "steps" }`, and `jwks_uri`, where its metadata says they are, or
+//!   `null` where it says nothing, `https://id.example/keys` where it is
+//!   left out; `least`, `most`, `last` and `between` in seconds, and
+//!   `most_bytes` and `most_keys`, where they are not the default. A step
+//!   is `{ "at", "alg" }`, the token's algorithm as JWS names it, with
+//!   `kid` where the token names a key, and `answer`, what the provider
+//!   answers where it is asked: `{ "status", "headers", "body" }` as in
+//!   `token/`, or `null` where nothing does. `expect` is `{ "ok": [...] }`,
+//!   for each step `asked`, whether the provider was asked, and `key`, the
+//!   one key found as it is published, or `failed`, the refusal's kind.
 //! - `assertion/…`: `input` is `{ "issuer", "subject", "audience",
 //!   "issued", "lasts", "algorithm" }`, and `id`, `key_id`, `claims`, a
 //!   list of `[name, value]`, `order`, the names of the claims written
@@ -150,18 +161,17 @@ mod runner {
     use std::time::Duration;
 
     use jiff::Timestamp;
-    use lunarlight_crypto::{Algorithm, Jwk};
+    use lunarlight_crypto::{Algorithm, Jwk, Limits};
     use lunarlight_crypto_rustcrypto::RustCrypto;
-    use lunarlight_http::Request;
-    use lunarlight_http::{Headers, Response};
+    use lunarlight_http::{Headers, Method, Request, Response, UnansweredKind};
     use lunarlight_oauth::{
         Assertion, Authorization, Client, Device, DeviceAuthorization, Encoding, Error, Exchange,
-        Grant, Held, Metadata, Polling, Preview, Revocation, State, Token, Verifier, WellKnown,
-        callback,
+        Grant, Held, Metadata, Polling, Preview, ProviderKeys, Revocation, State, Token, Verifier,
+        WellKnown, callback,
     };
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{Vector, without_seams};
-    use lunarlight_testkit::{FakeClock, FakeRandom};
+    use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, answered};
     use serde_json::{Value, json};
 
     fn text(value: &Value) -> &str {
@@ -603,6 +613,71 @@ mod runner {
         json!(answers)
     }
 
+    /// A setting of a provider's keys in seconds, by its name in a vector.
+    type Setting = (&'static str, fn(ProviderKeys, Duration) -> ProviderKeys);
+
+    /// The keys of the provider `input` gives, with its settings.
+    fn provider(input: &Value) -> Result<ProviderKeys, Error> {
+        let issuer = "https://id.example";
+        let mut document = json!({ "issuer": issuer });
+        document["jwks_uri"] = input
+            .get("jwks_uri")
+            .cloned()
+            .unwrap_or_else(|| json!("https://id.example/keys"));
+        let response = Response::new(200, Headers::new(), document.to_string());
+        let mut keys = ProviderKeys::new(&Metadata::read_allowing_http(&response, issuer)?)?;
+        let number = |name: &str| input.get(name).and_then(Value::as_u64);
+        let settings: [Setting; 4] = [
+            ("least", ProviderKeys::least),
+            ("most", ProviderKeys::most),
+            ("last", ProviderKeys::last),
+            ("between", ProviderKeys::between),
+        ];
+        for (name, set) in settings {
+            if let Some(seconds) = number(name) {
+                keys = set(keys, Duration::from_secs(seconds));
+            }
+        }
+        let mut limits = Limits::new();
+        if let Some(bytes) = number("most_bytes") {
+            limits = limits.bytes(usize::try_from(bytes).unwrap());
+        }
+        if let Some(most) = number("most_keys") {
+            limits = limits.keys(usize::try_from(most).unwrap());
+        }
+        Ok(keys.limits(limits))
+    }
+
+    fn keys(input: &Value) -> Result<Value, Value> {
+        let keys = provider(input).map_err(|error| refused(&error))?;
+        let steps = input["steps"].as_array().unwrap().iter().map(|step| {
+            let clock = FakeClock::at(time(&step["at"]));
+            let algorithm = Algorithm::from_jws(text(&step["alg"])).unwrap();
+            let http = ScriptedHttp::default().strays_answered();
+            let http = match step.get("answer") {
+                None => http,
+                Some(Value::Null) => {
+                    http.failing(Method::Get, keys.jwks_uri(), UnansweredKind::TimedOut)
+                }
+                Some(answer) => http.answering(Method::Get, keys.jwks_uri(), response(answer)),
+            };
+            let id = opt(step, "kid");
+            let found = answered(keys.key(&http, &clock, id.as_deref(), algorithm)).unwrap();
+            let asked = !http.sent().is_empty();
+            match found {
+                Ok(set) => json!({
+                    "asked": asked,
+                    "key": serde_json::from_str::<Value>(
+                        &set.only().unwrap().to_public_json().unwrap(),
+                    )
+                    .unwrap(),
+                }),
+                Err(error) => json!({ "asked": asked, "failed": error.kind() }),
+            }
+        });
+        Ok(steps.collect())
+    }
+
     fn assertion(input: &Value) -> Result<Value, &'static str> {
         let mut assertion = Assertion::new(
             text(&input["issuer"]),
@@ -839,6 +914,7 @@ mod runner {
             "discovery" if case.starts_with("discovery/url/") => discovery_url(input),
             "request" => request(input),
             "preview" => preview(input),
+            "keys" => keys(input),
             #[cfg(feature = "vendors")]
             "vendors" if case.starts_with("vendors/forge/endpoints/") => forge_endpoints(input),
             "authorization" => authorization(input),

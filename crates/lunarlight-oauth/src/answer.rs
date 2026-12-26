@@ -29,10 +29,20 @@ pub(crate) const MOST_CODE: usize = 64;
 /// [`MOST_ANSWER_BYTES`], naming the least of the two limits, the one that
 /// held.
 pub(crate) fn body(response: &Response) -> Result<&[u8], Error> {
+    body_within(response, MOST_ANSWER_BYTES)
+}
+
+/// The body of `response` as [`body`] answers it, of at most `most` bytes:
+/// for an answer that is longer than a token's, as a set of keys may be.
+///
+/// # Errors
+///
+/// As [`body`] says, with `most` in place of [`MOST_ANSWER_BYTES`].
+pub(crate) fn body_within(response: &Response, most: usize) -> Result<&[u8], Error> {
     if let Some(failure) = failure(response) {
         return Err(failure);
     }
-    within(response).ok_or_else(|| TooLong::new(response.most.min(MOST_ANSWER_BYTES)).into())
+    within(response, most).ok_or_else(|| TooLong::new(response.most.min(most)).into())
 }
 
 /// Why `response` is no success, where it is none: [`Reason::Busy`] for
@@ -43,17 +53,16 @@ pub(crate) fn failure(response: &Response) -> Option<Error> {
     if matches!(response.status, 429 | 503) {
         return Some(Error::busy(response.status, response.retry_after()));
     }
-    (!(200..300).contains(&response.status))
-        .then(|| refusal(response.status, within(response).unwrap_or_default()))
+    (!(200..300).contains(&response.status)).then(|| {
+        let body = within(response, MOST_ANSWER_BYTES).unwrap_or_default();
+        refusal(response.status, body)
+    })
 }
 
-/// The body of `response`, where it was kept and is no longer than
-/// [`MOST_ANSWER_BYTES`].
-fn within(response: &Response) -> Option<&[u8]> {
-    response
-        .body
-        .as_deref()
-        .filter(|body| body.len() <= MOST_ANSWER_BYTES)
+/// The body of `response`, where it was kept and is no longer than `most`
+/// bytes.
+fn within(response: &Response, most: usize) -> Option<&[u8]> {
+    response.body.as_deref().filter(|body| body.len() <= most)
 }
 
 /// What `read` makes of `response`, whose body is wiped once it is read:

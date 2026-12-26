@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-oauth"
-description = "OAuth 2.0 token requests as values and their answers read: client credentials, refresh, JWT-bearer, token exchange, the authorization code with PKCE, a device's grant, revocation, and discovery"
+description = "OAuth 2.0 token requests as values and their answers read: client credentials, refresh, JWT-bearer, token exchange, the authorization code with PKCE, a device's grant, revocation, discovery, and an OpenID provider's keys fetched and kept"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -21,19 +21,24 @@ vendors = ["dep:lunarlight-gitconfig"]
 [dependencies]
 # The instant an assertion is issued at and a held token is let go at.
 jiff.workspace = true
-# The time a held token is measured against.
+# The time a held token and a kept key set are measured against.
 lunarlight-clock.workspace = true
 # The port an assertion is signed through, the keys handed to it, the
 # writer of its header and its claims, in the order they are given, and the
-# base64url a PKCE verifier, its challenge and a state are written in.
+# base64url a PKCE verifier, its challenge and a state are written in; and
+# the reader of a provider's keys and of the header a token names one in.
 lunarlight-crypto.workspace = true
 # The forge an instance is of, named as every component names one.
 lunarlight-gitconfig = { workspace = true, optional = true }
 # The requests this crate writes and the responses it reads, and the
-# parameters a browser comes back with, read as every form is.
+# parameters a browser comes back with, read as every form is; and the port
+# a provider's keys are fetched through.
 lunarlight-http.workspace = true
 # Every answer is read as JSON that refuses a member given twice.
 lunarlight-json.workspace = true
+# One request for a provider's keys at a time, held across the request with
+# no runtime.
+lunarlight-lock.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # Where a PKCE verifier and a state are drawn from.
 lunarlight-rand.workspace = true
@@ -50,8 +55,9 @@ lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519", "rsa"]
 # A JWT's parts and the client's Basic credentials read back.
 lunarlight-encoding.workspace = true
 # Every vector answered, and every wrong answer named at once, a clock that
-# stands still, random bytes the tests chose, the header a request
-# carries, and the constants the twins read written into `tables.json`.
+# stands still, random bytes the tests chose, a provider that answers its
+# keys as scripted, the header a request carries, and the constants the
+# twins read written into `tables.json`.
 lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "tables", "vectors"] }
 serde_json.workspace = true
 

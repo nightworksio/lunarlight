@@ -18,6 +18,9 @@ fn each_reason_has_its_name() {
         Reason::State,
         Reason::Unsigned,
         Reason::Unrandom,
+        Reason::Unanswered,
+        Reason::UnknownKey,
+        Reason::UnfitKey,
     ]
     .into_iter()
     .map(Reason::name)
@@ -35,7 +38,10 @@ fn each_reason_has_its_name() {
             "wrong_issuer",
             "wrong_state",
             "unsigned",
-            "unrandom"
+            "unrandom",
+            "unanswered",
+            "unknown_key",
+            "unfit_key"
         ]
     );
     assert_eq!(Error::from(Reason::Busy).kind(), "busy");
@@ -123,6 +129,18 @@ fn every_reason_reads_as_the_end_of_a_sentence() {
             "the browser came back with another state than it was sent with",
         ),
         (Reason::Unrandom, "no random bytes could be drawn"),
+        (
+            Reason::Unanswered,
+            "nothing answered the request for the provider's keys",
+        ),
+        (
+            Reason::UnknownKey,
+            "the provider publishes no key the token names",
+        ),
+        (
+            Reason::UnfitKey,
+            "the provider publishes no key that fits how the token is signed",
+        ),
     ] {
         assert_eq!(Error::from(reason).to_string(), says);
     }
