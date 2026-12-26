@@ -1,0 +1,45 @@
+{
+  "component": "registry",
+  "case": "versions/pypi-plain-json",
+  "input": {
+    "registry": "pypi",
+    "api": "https://pypi.example/simple",
+    "name": "Acme_App",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{\"meta\":{\"api-version\":\"1.1\"},\"name\":\"acme-app\",\"versions\":[\"1.0\"],\"files\":[{\"filename\":\"acme_app-1.0.tar.gz\",\"url\":\"u\",\"hashes\":{},\"upload-time\":\"2026-01-01T00:00:00Z\",\"yanked\":false}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "releases": [
+          {
+            "version": "1.0",
+            "published": "2026-01-01T00:00:00Z",
+            "pre_release": false
+          }
+        ],
+        "whole": true,
+        "reached": false,
+        "etag": null,
+        "last_modified": null,
+        "newest": "1.0",
+        "highest": "1.0",
+        "highest_stable": "1.0"
+      },
+      "asked": [
+        "https://pypi.example/simple/acme-app/"
+      ]
+    }
+  }
+}
