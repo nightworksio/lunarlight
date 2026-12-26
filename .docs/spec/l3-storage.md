@@ -595,6 +595,21 @@ A value kept for a time over any `Kv`, worked out once however many ask.
   states `If-None-Match: *` as headers. Its `list` is the binding's, asked
   on by `startAfter`. A binding names no bucket, so `R2Objects::new`
   is told its name, which is the identity.
+- A file too large to be held whole is written a piece at a time through
+  `StagedFiles`, a port of its own: `stage` answers a `Staged` for a path,
+  `add` writes each piece, and `land` makes it durable and moves it to its
+  place whole. Nobody sees it before, and `abandon`, or letting go of it,
+  leaves the file that was there.
+- `sweep` takes away what a process that died left, by when it was last
+  written: a file still being written is told from one left by its age alone.
+- `files-std` stages under the hidden name every write has, held open beside
+  its place; let go of, it is taken away at once. `ObjectFiles` stages over
+  any store that is `PartedObjects` too, as an upload in parts of 8 MiB, one
+  of which is held: S3 and R2. A file no longer than a part is put whole.
+- A sweep of a bucket lets go of every unfinished upload in it, whatever
+  program began it. R2's binding names none, so a sweep there is
+  `Unsupported`: R2 lets go of each itself, in seven days.
+- `files-forge` implements no `StagedFiles`: a branch takes a file whole.
 - `files-forge` is `Files` over one branch of a repository on GitHub,
   GitLab or Forgejo, through `forge`'s flows and any `Http`. Every call
   reads the branch's head and then everything else at that commit.

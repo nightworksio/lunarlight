@@ -77,6 +77,11 @@ registries images and packages are published to; the others are in
   reads the answer of at most `MOST_LISTING_BYTES`: its keys, its common
   prefixes and the key to ask on after. An answer that is no such
   document, read whole, is `S3Kind::Listing`.
+- An object is put in parts, S3's multipart upload, where it is too large to
+  be held whole: `Bucket::begin`, `put_part`, `join` and `let_go`, and
+  `uploads` for those nobody finished. `joined` reads a `200` whose body says
+  the join failed as the refusal it is, and `let_gone` one S3 does not know as
+  gone.
 - `Bucket::upload` is one object a browser may put by S3's POST Object: its
   key, its media type, the most bytes it holds and, where one is given, the
   SHA-256 of them. `Upload::form` signs it as a `PostForm`: a URL and the
