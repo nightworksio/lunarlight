@@ -1,0 +1,34 @@
+{
+  "name": "@nightworksio/lunarlight-shortcuts",
+  "description": "An application's keyboard shortcuts as one list of typed values: clashes refused, silence while a text is typed or composed, sequences with a time, and the list written for a help page",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT OR Apache-2.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/shortcuts"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE.md"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. shortcuts/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-bytes": "workspace:^"
+  }
+}

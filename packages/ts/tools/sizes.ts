@@ -435,6 +435,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // origin's reading `http`'s. Raised for the module it hands its ids, standing and check to,
     // and the refusal where a package requires it and none is given.
     session: 2_900,
+    // The keys a shortcut is, read, written and held against each other, who keeps them already, the
+    // list with its scopes and the sequence under way, and the words of each key and punctuation
+    // mark for the help, near 900 of it. Raised for what the number pad's signs and the keys a
+    // keyboard of the United States has not write.
+    shortcuts: 6_100,
     // Text written so a terminal shows what it is. Raised for text held to a terminal's width: the
     // table of how many columns a character takes, near 2,400 of it, and the cut and the wrapping.
     shown: 4_300,

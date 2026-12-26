@@ -8,7 +8,7 @@ Each names no browser type and no framework. A key, a focus or a scroll
 place is a value it is handed, and what to do is a value it answers, so it
 is tested as a function and held by vectors.
 
-## L2 `lunarlight-shortcuts` (Rust only)
+## L2 `lunarlight-shortcuts` (Rust + TS)
 
 - An application lists its shortcuts in one place, each a typed value: its
   `Keys`, what it does in the application's own type, its label and its

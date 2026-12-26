@@ -73,6 +73,7 @@ and sized.
 - Time: `clock`, `backoff`, `pace`, `calendar`, `schedule`, `ical`.
 - Data and the web: `statement`, `ident`, `crawl`, `jsonld`, `hls`,
   `activitypub`, `browser`.
+- A page in a browser: `shortcuts`.
 - Services and tools: `mail`, `gateway`, `mcp`, `forge`, `ci`,
   `version`, `problem`, `trace`, `doctor`, `cassette`.
 

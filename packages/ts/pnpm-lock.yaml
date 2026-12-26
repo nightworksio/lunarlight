@@ -996,6 +996,12 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  shortcuts:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+
   shown:
     dependencies:
       '@nightworksio/lunarlight-bytes':
