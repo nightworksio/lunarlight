@@ -1,7 +1,7 @@
 // TOTP (RFC 6238): the six digits an authenticator app shows, worked out from a secret the app and
 // the application share and the time.
 
-import { type Bytes, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, lower, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { SharedKey } from '@nightworksio/lunarlight-crypto';
 import { hmac } from '@nightworksio/lunarlight-crypto-rustcrypto';
@@ -29,7 +29,7 @@ const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
  * a multiple of the alphabet's length: only ASCII letters are read in either case, as no other
  * character is among them.
  */
-const EITHER_CASE = `${ALPHABET}${ALPHABET.toLowerCase()}`;
+const EITHER_CASE = `${ALPHABET}${lower(ALPHABET)}`;
 
 /**
  * A secret shared with an authenticator app, and the digits of its codes.
