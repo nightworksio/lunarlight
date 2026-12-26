@@ -40,6 +40,8 @@ pub mod host;
 mod label;
 mod normal;
 pub mod punycode;
+#[cfg(test)]
+mod tables;
 mod uts46;
 
 pub use label::{ACE, a_label, bidi_domain, u_label};

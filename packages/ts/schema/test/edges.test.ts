@@ -6,68 +6,13 @@ import { expect, test } from 'vitest';
 import { points, punycode } from '@nightworksio/lunarlight-bytes';
 import { MOST_BYTES } from '@nightworksio/lunarlight-http';
 
-import {
-    aLabel,
-    bidiDomain,
-    idnDomain,
-    idnHostname,
-    normalized,
-    uLabel,
-} from '../src/format/idna.ts';
-import { Runs, Tables } from '../src/format/table.ts';
+import { idnDomain, idnHostname } from '../src/format/idna.ts';
 import { holds } from '../src/formats.ts';
 
 /** Whether `text` is of `format`. */
 function of(format: string, text: string): boolean | undefined {
     return holds(format, text, 2_000);
 }
-
-/** Whether the code points `codes` are a U-label. */
-function u(...codes: number[]): boolean {
-    return uLabel(codes);
-}
-
-test("a U-label's hyphens are held at its start, its end and its third and fourth places", () => {
-    expect(u(0x2d, 0x61, 0x62)).toBe(false);
-    expect(u(0x61, 0x62, 0x2d)).toBe(false);
-    expect(u(0x61, 0x62, 0x2d, 0x2d, 0x63)).toBe(false);
-    expect(u(0x61, 0x62, 0x2d, 0x63, 0x64)).toBe(true);
-    expect(u(0x61, 0x62, 0x63, 0x2d, 0x64)).toBe(true);
-});
-
-test('a label holds Arabic-Indic digits of one kind, to the last of each', () => {
-    expect(u(0x628, 0x669)).toBe(true);
-    expect(u(0x628, 0x6f9)).toBe(true);
-    expect(u(0x628, 0x6f0)).toBe(true);
-    expect(u(0x628, 0x660, 0x6fa)).toBe(true);
-    expect(u(0x628, 0x660, 0x6f0)).toBe(false);
-    expect(u(0x628, 0x669, 0x6f0)).toBe(false);
-    expect(u(0x628, 0x660, 0x6f9)).toBe(false);
-});
-
-test('a non-joiner joins the nearest character on each side that is not transparent', () => {
-    expect(u(0x627, 0x628, 0x200c, 0x628)).toBe(true);
-    expect(u(0x61, 0x628, 0x200c, 0x628)).toBe(true);
-    expect(u(0x628, 0x200c, 0x627, 0x61)).toBe(true);
-    expect(u(0x627, 0x200c, 0x628)).toBe(false);
-});
-
-test('NFC orders marks by class and composes what no mark of its class or above blocks', () => {
-    const tables = Tables.get();
-    const nfc = (...codes: number[]): boolean => normalized(tables, codes);
-    expect(nfc(0x71, 0x323, 0x301)).toBe(true);
-    expect(nfc(0x71, 0x301, 0x323)).toBe(false);
-    expect(nfc(0x61, 0x30d, 0x301)).toBe(true);
-    expect(nfc(0xe1, 0x316)).toBe(true);
-    expect(nfc(0x61, 0x316, 0x301)).toBe(false);
-    expect(nfc(0x301, 0x61)).toBe(true);
-    expect(nfc(0x61, 0x301)).toBe(false);
-});
-
-test('a name written right to left holds no label with a character written left to right', () => {
-    expect(bidiDomain([[0x5d0, 0x61, 0x5d0]])).toBe(false);
-    expect(bidiDomain([[0x5d0, 0x5d1]])).toBe(true);
-});
 
 test("an idn-hostname is held to a name's length before its labels are read", () => {
     const longest =
@@ -91,25 +36,6 @@ test("an idn-email's domain is held to the length of its A-labels and its ASCII 
     }
     expect(idnDomain(`${String(lengths.get(63))}.example`)).toBe(true);
     expect(idnDomain(`${String(lengths.get(64))}.example`)).toBe(false);
-});
-
-test('an A-label writes a character past ASCII', () => {
-    expect(aLabel('xn--abc-')).toBeUndefined();
-    expect(aLabel('xn--bcher-kva')).toEqual(points('bücher'));
-});
-
-test('a run of the tables is one code point or two, in hexadecimal and nothing else', () => {
-    expect(Runs.read(['1-2', '5', '1-2-3', 'zz1', '1zz', '-']).runs()).toEqual([
-        [1, 2],
-        [5, 5],
-    ]);
-    expect(Runs.none().runs()).toEqual([]);
-    const read = Tables.read('ccc 1x 41\nccc x1 42\ncompose 61+301=e1x x61+301=e1\nscript');
-    expect(read.classes).toEqual([]);
-    expect(read.compositions()).toBe(0);
-    expect(read.scripts.map(([name]) => name)).toEqual(['']);
-    expect(Tables.get().script(0x5d0, 'Greek')).toBe(false);
-    expect(Tables.get().script(0x5d0, 'Hebrew')).toBe(true);
 });
 
 test('a mailbox is held to its lengths, its brackets and the numbers of an IPv4 literal', () => {

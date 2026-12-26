@@ -215,6 +215,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // reference resolved and a query decoded `http`'s, the lines `lines`' and the address held
     // as a secret `secret`'s.
     hls: 5_900,
+    // What a label may hold: `unicode`'s tables for IDNA2008, near 12,200 of it, and the
+    // characters UTS #46's mapping keeps, near 4,900, with the rules of a U-label, the joiners, the
+    // Bidi rule and Normalization Form C, near 2,600. It holds no character the mapping writes as
+    // another, which is 33,000 more; Punycode is `bytes`'.
+    idna: 20_000,
     // Addresses and ranges read step for step as the Rust crate reads them, IANA's special-purpose
     // registries, whole, which are near 900 of it, and whether an address is public.
     ip: 3_800,
@@ -345,21 +350,19 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // place a value is off: each place linked to the one it is in and written as a pointer once it
     // is off, the work of each spent, and the count of places it stops past.
     schema: 13_900,
-    // The formats asserted where a caller asks: IDNA's tables, near 14,100 of it, as `idna` writes
-    // them for every character a label may hold under IDNA2008 or once UTS #46 has mapped it,
-    // Punycode, the grammars of dates, mailboxes, references and templates, and the pattern machine
-    // again for `regex`; the addresses are `ip`'s.
+    // The formats asserted where a caller asks: the grammars of dates, mailboxes, references and
+    // templates, host names in any script by their labels, and the pattern machine again for
+    // `regex`; a label and its tables are `idna`'s, Punycode `bytes`' and the addresses `ip`'s.
     'schema/formats': 22_600,
     // With the withholder, which takes credentials and JWTs out of another service's words, the
     // JWT by the one rule the crate writes, and cuts an excerpt of them once they are withheld, and
     // known secrets taken out of a text, the longest first; its count is held to be one by `bytes`.
     // Raised for the hosts a secret is bound to: a host read in the form it is matched in, a
     // binding narrowed and judged, and the refusal and its sentences; the grammar of a name is
-    // `bytes`' and an address `ip`'s. It asks the platform for the text an A-label writes, read
-    // through `bytes`' Punycode, near 150 of it, so that every release answers alike.
+    // `bytes`', what an A-label writes `idna`'s and an address `ip`'s.
     // Raised for the tables a word is read by, Unicode's Alphabetic and Lowercase and its numbers,
     // the crate's own: near 6,500 of it, and the two patterns made of them.
-    secret: 11_200,
+    secret: 11_000,
     // A session's id drawn and the key it is kept under, the limits of its standing, and the check
     // of where a request was sent from; base64url is `crypto`'s, SHA-256 and UTF-8 `bytes`', and an
     // origin's reading `http`'s. Raised for the module it hands its ids, standing and check to,

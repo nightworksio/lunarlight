@@ -1,7 +1,7 @@
-// What IDNA2008 asks of each character a U-label may hold, read once from the file the Rust crate
-// reads, as it reads it.
+// What IDNA2008 and UTS #46 ask of each character a label may hold, read once from the files the
+// Rust crate reads, as it reads them.
 
-import { IDNA } from './data.ts';
+import { IDNA, UTS46 } from './data.ts';
 
 /** A set of code points, as runs in order that do not overlap. */
 export class Runs {
@@ -59,10 +59,14 @@ function point(word: string): number | undefined {
     return /^[0-9a-f]+$/iu.test(word) ? Number.parseInt(word, 16) : undefined;
 }
 
-/** The classes of RFC 5893's Bidi rule, by their names in the file. */
-export type Bidi = 'L' | 'R' | 'AL' | 'AN' | 'EN' | 'ES' | 'CS' | 'ET' | 'ON' | 'BN' | 'NSM';
+/**
+ * The classes of RFC 5893's Bidi rule, by their names in the file, and `other` for every class the
+ * file names that the rule takes in no label.
+ */
+export type Bidi =
+    'L' | 'R' | 'AL' | 'AN' | 'EN' | 'ES' | 'CS' | 'ET' | 'ON' | 'BN' | 'NSM' | 'other';
 
-/** Every class but `L`, which is every other character's. */
+/** Every class the rule names but `L`, which is that of every character the file leaves out. */
 const BIDI: readonly Bidi[] = ['R', 'AL', 'AN', 'EN', 'ES', 'CS', 'ET', 'ON', 'BN', 'NSM'];
 
 /** The joining types the rule of ZERO WIDTH NON-JOINER reads; every other character's is `U`. */
@@ -73,10 +77,14 @@ const JOINING: readonly Joining[] = ['D', 'L', 'R', 'T'];
 /** The tables once they are read, which `Tables.get` reads the first time it is asked. */
 const READ: { tables?: Tables } = {};
 
-/** What the file says. */
+/** What the files say. */
 export class Tables {
     /** The characters RFC 5892 derives as PVALID. */
     pvalid: Runs = Runs.none();
+    /** The characters UTS #46's mapping keeps. */
+    valid: Runs = Runs.none();
+    /** The characters IDNA2003 and IDNA2008 read apart, which nontransitional processing keeps. */
+    deviations: Runs = Runs.none();
     /** The combining marks a U-label may hold, which none begins with. */
     marks: Runs = Runs.none();
     readonly bidis: [Bidi, Runs][] = [];
@@ -90,7 +98,7 @@ export class Tables {
 
     /** The tables, read the first time they are asked for. */
     static get(): Tables {
-        READ.tables ??= Tables.read(IDNA);
+        READ.tables ??= Tables.read(IDNA + UTS46);
         return READ.tables;
     }
 
@@ -114,13 +122,16 @@ export class Tables {
             case 'mark':
                 this.marks = Runs.read(words);
                 break;
-            case 'bidi': {
-                const class_ = BIDI.find((each) => each === first);
-                if (class_ !== undefined) {
-                    this.bidis.push([class_, Runs.read(rest)]);
-                }
+            case 'valid':
+                this.valid = Runs.read(words);
                 break;
-            }
+            case 'deviation':
+                // Each is written `first[-last]=target`, and the target is the mapping's.
+                this.deviations = Runs.read(words.map((word) => String(word.split('=')[0])));
+                break;
+            case 'bidi':
+                this.bidis.push([BIDI.find((each) => each === first) ?? 'other', Runs.read(rest)]);
+                break;
             case 'joining': {
                 const kind = JOINING.find((each) => each === first);
                 if (kind !== undefined) {

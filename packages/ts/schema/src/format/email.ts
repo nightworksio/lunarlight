@@ -3,8 +3,9 @@
 
 import { MOST_LABEL_BYTES } from '@nightworksio/lunarlight-http';
 import { byteLength, lower } from '@nightworksio/lunarlight-bytes';
+import { ascii } from '@nightworksio/lunarlight-idna';
 
-import { ascii, idnDomain } from './idna.ts';
+import { idnDomain } from './idna.ts';
 import { ipv6 } from './uri.ts';
 
 /** The most bytes of a local part and of a domain (RFC 5321, section 4.5.3.1). */
