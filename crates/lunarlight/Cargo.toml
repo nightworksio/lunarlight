@@ -247,6 +247,7 @@ problem = [
   "lunarlight-problem/glob",
   "lunarlight-problem/idna",
   "lunarlight-problem/ip",
+  "lunarlight-problem/lock",
   "lunarlight-problem/rand",
   "lunarlight-problem/units",
   "lunarlight-activitypub?/problem",

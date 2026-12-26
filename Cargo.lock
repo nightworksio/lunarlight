@@ -3152,6 +3152,7 @@ dependencies = [
  "lunarlight-idna",
  "lunarlight-ip",
  "lunarlight-lines",
+ "lunarlight-lock",
  "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-testkit",

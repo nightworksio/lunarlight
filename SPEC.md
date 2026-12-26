@@ -171,7 +171,7 @@ HTTP fixtures, and `doctor` reports.
    the L0 errors therefore live in `lunarlight-problem` itself:
    `SecretError` and the errors of `lines`, every reader's `Refusal` among
    them, always, and the errors of `glob`, `rand`, `ip`, `cbor`, `units`,
-   `bytes` and `clock` behind its features of those names.
+   `bytes`, `clock` and `lock` behind its features of those names.
    Errors are shaped one way, and the architecture test holds it: a port's
    is `<Port>Error` and a reader's is `Error`; every public error answers
    `kind() -> &'static str`, the word a vector expects; a kind is an enum
