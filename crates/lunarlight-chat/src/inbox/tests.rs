@@ -79,6 +79,13 @@ fn press(read: Option<Interaction>) -> Press {
     }
 }
 
+/// The one interaction Slack's delivery `body` asks, where it is read.
+fn slack_one(body: &[u8]) -> Option<Interaction> {
+    let mut read = slack::read(SLACK_HOOKS, body)?;
+    assert_eq!(read.len(), 1, "{read:?}");
+    read.pop()
+}
+
 fn form(fields: &[(&str, &str)]) -> Vec<u8> {
     let written: Vec<String> = fields
         .iter()
@@ -324,21 +331,17 @@ fn a_token_checked_under_another_cloud_s_or_bot_s_rules_vouches_for_nothing() {
 
 #[test]
 fn slack_s_forms_are_read_as_slack_posts_them() {
-    let hooks = SLACK_HOOKS;
     assert!(matches!(
-        slack::read(hooks, &form(&[("ssl_check", "1"), ("token", "x")])),
+        slack_one(&form(&[("ssl_check", "1"), ("token", "x")])),
         Some(Interaction::Ping)
     ));
-    let asked = command(slack::read(
-        hooks,
-        &form(&[
-            ("command", "/deploy"),
-            ("text", "  staging now "),
-            ("channel_id", "C1"),
-            ("user_id", "U1"),
-            ("response_url", RESPONSE),
-        ]),
-    ));
+    let asked = command(slack_one(&form(&[
+        ("command", "/deploy"),
+        ("text", "  staging now "),
+        ("channel_id", "C1"),
+        ("user_id", "U1"),
+        ("response_url", RESPONSE),
+    ])));
     assert_eq!(
         (asked.name(), asked.text()),
         (Some("/deploy"), "staging now")
@@ -391,7 +394,7 @@ fn slack_s_forms_are_read_as_slack_posts_them() {
             ("response_url", RESPONSE),
         ],
     ] {
-        assert!(slack::read(hooks, &form(&fields)).is_none(), "{fields:?}");
+        assert!(slack_one(&form(&fields)).is_none(), "{fields:?}");
     }
 }
 
@@ -405,41 +408,32 @@ fn a_slack_press_is_read_from_its_payload() {
         "response_url": "https://hooks.slack.com/actions/T1/2/abc",
         "actions": [{ "action_id": "subscribe", "value": "lunar", "type": "button" }],
     });
-    let pressed = press(slack::read(
-        SLACK_HOOKS,
-        &form(&[("payload", payload.to_string().as_str())]),
-    ));
+    let pressed = press(slack_one(&form(&[(
+        "payload",
+        payload.to_string().as_str(),
+    )])));
     assert_eq!(pressed.action(), "subscribe");
     assert_eq!(pressed.value(), Some("lunar"));
     assert_eq!(pressed.message(), Some("1700000000.000100"));
     assert_eq!((pressed.place(), pressed.user()), ("C1", "U1"));
     let mut chosen = payload.clone();
     chosen["actions"] = json!([{ "action_id": "pick", "selected_option": { "value": "two" } }]);
-    let pressed = press(slack::read(
-        SLACK_HOOKS,
-        &form(&[("payload", chosen.to_string().as_str())]),
-    ));
+    let pressed = press(slack_one(&form(&[(
+        "payload",
+        chosen.to_string().as_str(),
+    )])));
     assert_eq!((pressed.action(), pressed.value()), ("pick", Some("two")));
     let dialog = json!({ "type": "view_submission" });
     assert!(matches!(
-        slack::read(
-            SLACK_HOOKS,
-            &form(&[("payload", dialog.to_string().as_str())])
-        ),
+        slack_one(&form(&[("payload", dialog.to_string().as_str())])),
         Some(Interaction::Other)
     ));
     for unread in ["not json", r#"{"type":"block_actions","actions":[]}"#] {
-        assert!(slack::read(SLACK_HOOKS, &form(&[("payload", unread)])).is_none());
+        assert!(slack_one(&form(&[("payload", unread)])).is_none());
     }
     let mut elsewhere = payload;
     elsewhere["response_url"] = json!("https://evil.example/actions/1");
-    assert!(
-        slack::read(
-            SLACK_HOOKS,
-            &form(&[("payload", elsewhere.to_string().as_str())])
-        )
-        .is_none()
-    );
+    assert!(slack_one(&form(&[("payload", elsewhere.to_string().as_str())])).is_none());
 }
 
 #[test]
@@ -708,15 +702,12 @@ fn secret(text: &str) -> Secret<String> {
 
 #[test]
 fn an_answer_to_slack_goes_to_the_response_url_with_no_token() {
-    let asked = command(slack::read(
-        SLACK_HOOKS,
-        &form(&[
-            ("command", "/d"),
-            ("channel_id", "C1"),
-            ("user_id", "U1"),
-            ("response_url", RESPONSE),
-        ]),
-    ));
+    let asked = command(slack_one(&form(&[
+        ("command", "/d"),
+        ("channel_id", "C1"),
+        ("user_id", "U1"),
+        ("response_url", RESPONSE),
+    ])));
     let target = Target::slack(secret("xoxb-hidden"), "C1").unwrap();
     let requests = target
         .answer(asked.reply(), "Latest release is ready", Seen::Asker)

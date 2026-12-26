@@ -677,10 +677,13 @@ impl Inbox {
     /// cloud for its bot, whose `serviceurl` claim names the service the
     /// activity does.
     ///
-    /// Slack, Discord and Teams send one in each delivery; a Matrix
-    /// transaction carries the commands of many events, and none where it
-    /// carries no command. A Discord interaction the bot's own Gateway
-    /// session received is read by [`read_dispatch`](Self::read_dispatch).
+    /// Discord and Teams send one in each delivery, and Slack one command
+    /// or each action of a press; a Matrix transaction carries the commands
+    /// of many events, and none where it carries no command. A Discord
+    /// interaction the bot's own Gateway session received is read by
+    /// [`read_dispatch`](Self::read_dispatch), and what a Slack app's own
+    /// Socket Mode session received by
+    /// [`read_envelope`](Self::read_envelope).
     ///
     /// # Errors
     ///
@@ -701,9 +704,7 @@ impl Inbox {
                 if !checked_under(verified, &vendors::SLACK) {
                     return Err(unvouched());
                 }
-                slack::read(hooks, body)
-                    .map(|read| vec![read])
-                    .ok_or_else(unread)
+                slack::read(hooks, body).ok_or_else(unread)
             }
             (Taking::Discord { application }, Vouched::Delivery(verified)) => {
                 if !checked_under(verified, &vendors::DISCORD) {

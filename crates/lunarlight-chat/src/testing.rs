@@ -2,9 +2,11 @@
 
 use jiff::Timestamp;
 use lunarlight_gateway::discord::{Effect, Identify, Session, Settings};
+use lunarlight_gateway::slack::{self, Link};
 use lunarlight_http::{Method, Request};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::FakeRandom;
+use lunarlight_testkit::exchange::response;
 use serde_json::{Value as Json, json};
 
 use crate::{Statuses, Target};
@@ -28,6 +30,25 @@ pub(crate) fn dispatched(name: &str, data: &str) -> Vec<Effect> {
     drop(session.start(Timestamp::UNIX_EPOCH));
     let frame = format!(r#"{{"op":0,"s":1,"t":"{name}","d":{data}}}"#);
     session.received(Timestamp::UNIX_EPOCH, &frame).unwrap()
+}
+
+/// What a Slack session does on an envelope of `kind` whose payload Slack
+/// wrote as `payload`, read from a frame of its own connection, as an
+/// [`Envelope`](slack::Envelope) can only be made: its one envelope, which
+/// the test that reads it holds it to be.
+pub(crate) fn enveloped(kind: &str, payload: &str) -> Vec<slack::Effect> {
+    let now = Timestamp::UNIX_EPOCH;
+    let mut session = slack::Session::new(
+        secret("xapp-hidden"),
+        slack::Settings::new(),
+        FakeRandom::of([]),
+    )
+    .unwrap();
+    drop(session.start());
+    let opened = r#"{"ok":true,"url":"wss://wss.slack.com/link/?ticket=1"}"#;
+    drop(session.answered(now, &Ok(response(200, &[], opened))));
+    let frame = format!(r#"{{"envelope_id":"e-1","type":"{kind}","payload":{payload}}}"#);
+    session.received(now, Link::new(1), &frame).unwrap()
 }
 
 /// A Slack channel, by a bot's token.
