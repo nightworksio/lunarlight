@@ -1,0 +1,23 @@
+{
+  "component": "toml",
+  "case": "where/remove/an-index-at-two-to-the-53",
+  "input": {
+    "text": "a = [1]\n",
+    "path": [
+      "a",
+      "9007199254740992"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 0,
+      "column": 1,
+      "error": "no_path",
+      "line": 1,
+      "path": [
+        "a",
+        "9007199254740992"
+      ]
+    }
+  }
+}

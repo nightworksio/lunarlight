@@ -1,0 +1,23 @@
+{
+  "component": "toml",
+  "case": "where/remove/an-index-one-below-two-to-the-64",
+  "input": {
+    "text": "a = [1]\n",
+    "path": [
+      "a",
+      "18446744073709551615"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 0,
+      "column": 1,
+      "error": "no_path",
+      "line": 1,
+      "path": [
+        "a",
+        "18446744073709551615"
+      ]
+    }
+  }
+}
