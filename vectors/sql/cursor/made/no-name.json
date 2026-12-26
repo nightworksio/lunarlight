@@ -1,0 +1,16 @@
+{
+  "component": "sql",
+  "case": "cursor/made/no-name",
+  "input": {
+    "key": "0707070707070707070707070707070707070707070707070707070707070707",
+    "query": "",
+    "values": [
+      {
+        "integer": "11"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "AQAAAAAAAAALIR3dQ4zpJF7CIU8MaIefCdXEPJlmQcaJyi0NCLid1G0"
+  }
+}

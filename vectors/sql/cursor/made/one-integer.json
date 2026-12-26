@@ -1,0 +1,16 @@
+{
+  "component": "sql",
+  "case": "cursor/made/one-integer",
+  "input": {
+    "key": "0707070707070707070707070707070707070707070707070707070707070707",
+    "query": "notes by id",
+    "values": [
+      {
+        "integer": "11"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "AQAAAAAAAAALyXJlp7qV-jI-RQj8jzZlozK3R5ROMAHwa4-IrcFWTTo"
+  }
+}

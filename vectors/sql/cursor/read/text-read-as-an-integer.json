@@ -1,0 +1,13 @@
+{
+  "component": "sql",
+  "case": "cursor/read/text-read-as-an-integer",
+  "input": {
+    "key": "0707070707070707070707070707070707070707070707070707070707070707",
+    "query": "notes by id",
+    "cursor": "AgAAAANhZGE_R5ZoQ8BgkLW98Mn42VwpO1SJAV9jQlfoFNyKdPsZ4A",
+    "as": "integer"
+  },
+  "expect": {
+    "error": "unfit"
+  }
+}

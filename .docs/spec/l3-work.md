@@ -99,8 +99,9 @@ over every database a host has one for, and builds no query of its own.
   tag does not hold, as it was changed or made under another key or for
   another query, `forged`; and one that holds with other values than the
   query reads `unfit`. It is signed and not sealed. `sql` is Rust alone,
-  and a client hands a cursor back as it got it, so no other language
-  reads one.
+  and a client hands a cursor back as it got it. `vectors/sql/` holds
+  its bytes, so that a cursor is read by every build after the one that
+  made it, and by a service of another language that shares the key.
 - **Rows for a test.** A factory holds the `INSERT` the application
   wrote and, for each of its parameters in order, a name and what makes
   its value: one every row has, one a test sets by the name, or one made

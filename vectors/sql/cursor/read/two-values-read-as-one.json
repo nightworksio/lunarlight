@@ -1,0 +1,13 @@
+{
+  "component": "sql",
+  "case": "cursor/read/two-values-read-as-one",
+  "input": {
+    "key": "0707070707070707070707070707070707070707070707070707070707070707",
+    "query": "notes by id",
+    "cursor": "AQAAAAAAAAABAQAAAAAAAAACgTiqpwe-AioOyE7lo0fjgUz6NKzghwFBjn0iElV26Og",
+    "as": "integer"
+  },
+  "expect": {
+    "error": "unfit"
+  }
+}

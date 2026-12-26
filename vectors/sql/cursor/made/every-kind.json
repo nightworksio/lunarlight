@@ -1,0 +1,23 @@
+{
+  "component": "sql",
+  "case": "cursor/made/every-kind",
+  "input": {
+    "key": "0707070707070707070707070707070707070707070707070707070707070707",
+    "query": "notes by id",
+    "values": [
+      null,
+      {
+        "integer": "-2"
+      },
+      {
+        "text": "ada"
+      },
+      {
+        "hex": "00ff"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "AAH__________gIAAAADYWRhAwAAAAIA_we-MzPPZEuFdprkh4tf4t8PxiWa8qQWzgzANQnujUdH"
+  }
+}

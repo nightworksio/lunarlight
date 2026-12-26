@@ -1,0 +1,12 @@
+{
+  "component": "sql",
+  "case": "cursor/read/a-name-that-takes-a-value",
+  "input": {
+    "key": "0707070707070707070707070707070707070707070707070707070707070707",
+    "query": "notes\u0000",
+    "cursor": "AQAAAAAAAAAHs9WrKN2qRTNr9gH546cDip6ggG_eRttsVHnA2yuNDL0"
+  },
+  "expect": {
+    "error": "forged"
+  }
+}
