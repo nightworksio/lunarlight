@@ -103,9 +103,19 @@ impl Explain for WorkflowError {
 
 /// What the service said of a refusal is in the detail, withheld; no
 /// token and no signed address is in any part of it. A runtime token is
-/// refused as every component refuses a credential.
+/// refused as every component refuses a credential. An answer that does not
+/// say what was done is not told as nothing done.
 impl Explain for ResultsError {
     fn explain(&self, code: Code) -> Problem {
+        let means = match self.reason() {
+            ResultsKind::Unsaid
+            | ResultsKind::Unanswered
+            | ResultsKind::TooLong
+            | ResultsKind::Unreachable => {
+                "Whether the service did what it was asked, or holds what it was asked for, is not known."
+            }
+            _ => "Nothing was saved to or restored from the cache, and no artifact was kept.",
+        };
         let todo = match self.reason() {
             ResultsKind::BadToken => return refused(code, self),
             ResultsKind::NotSet | ResultsKind::NoRun => {
@@ -114,17 +124,15 @@ impl Explain for ResultsError {
             ResultsKind::Address => {
                 "Reach the results service and its storage at an https address with no login in it."
             }
+            ResultsKind::Unsaid => {
+                "Look up what the service holds before doing it again; check its toolkit if it answers the same."
+            }
             _ => {
                 "Ask again; GitHub changes the service as its toolkit changes, so check the toolkit if it answers the same."
             }
         };
-        Problem::new(
-            code,
-            "The results service could not be asked.",
-            "Nothing was saved to or restored from the cache, and no artifact was kept.",
-            todo,
-        )
-        .with_detail(&self.to_string())
+        Problem::new(code, "The results service could not be asked.", means, todo)
+            .with_detail(&self.to_string())
     }
 }
 
@@ -259,6 +267,31 @@ mod tests {
         let problem = refused.explain(NO_OUTPUT);
         assert!(problem.todo().starts_with("Ask again"));
         assert_eq!(problem.what(), "The results service could not be asked.");
+    }
+
+    #[test]
+    fn an_answer_that_does_not_say_what_was_done_is_not_told_as_nothing_done() {
+        let explained = |body: &str| {
+            let headers = lunarlight_http::Headers::new();
+            let answer = lunarlight_http::Response::new(200, headers, body);
+            crate::results::read_finalized(&answer)
+                .unwrap_err()
+                .explain(NO_OUTPUT)
+        };
+        let unsaid = explained("{}");
+        assert!(unsaid.means().ends_with("is not known."));
+        assert!(unsaid.todo().starts_with("Look up"));
+        assert!(explained("down").means().ends_with("is not known."));
+        let cut = ResultsError::from(lunarlight_http::HttpError::new(
+            lunarlight_http::UnansweredKind::Broken,
+            &lunarlight_secret::SecretText::plain("https://results.example"),
+            "no answer in time",
+        ));
+        let unreachable = cut.explain(NO_OUTPUT);
+        assert!(unreachable.means().ends_with("is not known."));
+        let refused = explained(r#"{"ok":false}"#);
+        assert!(refused.means().starts_with("Nothing was saved"));
+        assert!(refused.todo().starts_with("Ask again"));
     }
 
     #[test]

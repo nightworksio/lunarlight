@@ -12,6 +12,12 @@
 //! is passed over: a newer answer is read as far as it says what this
 //! knows.
 //!
+//! A Twirp server writes every field of its answer, one at its default
+//! too, so a miss is written `"ok": false`. An answer that says neither
+//! `true` nor `false`, `{}` among them, is no method's, and is refused as
+//! [`ResultsKind::Unsaid`]: read as `false` it would tell a caller that
+//! the cache is empty, which then does again what it already did.
+//!
 //! A cache entry or an artifact is written in three steps: a method
 //! reserves it and answers a signed address in Azure's blob storage, the
 //! bytes are put there ([`Signed::upload`]), and a method finalizes it
@@ -428,13 +434,14 @@ impl Artifact {
 ///
 /// As every answer of the service is refused: [`ResultsKind::Refused`]
 /// where its status is no success, [`ResultsKind::TooLong`] where it is
-/// longer than is read, and [`ResultsKind::Unanswered`] where it is not
-/// the JSON the method answers, at the field [`ResultsError::field`] names
+/// longer than is read, [`ResultsKind::Unsaid`] where it does not say
+/// whether it is `ok`, and [`ResultsKind::Unanswered`] where it is not the
+/// JSON the method answers, at the field [`ResultsError::field`] names
 /// where it is one; and [`ResultsKind::Address`] where the address it names
 /// is refused, for what [`ResultsError::fault`] says.
 pub fn read_lookup(response: &Response) -> Result<Option<Hit>, ResultsError> {
     let answer = answered(response)?;
-    if !flag(&answer, "ok")? {
+    if !said_ok(&answer)? {
         return Ok(None);
     }
     let key = text(&answer, "matched_key")?;
@@ -444,7 +451,7 @@ pub fn read_lookup(response: &Response) -> Result<Option<Hit>, ResultsError> {
 
 /// What the answer to [`Results::reserve`] says: the address to put the
 /// bytes at, or why none is given. A conflict's status is an entry taken,
-/// as is an answer that is not `ok`; one whose message the service starts
+/// as is an answer that says it is not `ok`; one whose message the service starts
 /// with `cache write denied:` is a job that may not save.
 ///
 /// # Errors
@@ -455,7 +462,7 @@ pub fn read_reserved(response: &Response) -> Result<Reservation, ResultsError> {
         return Ok(Reservation::Taken);
     }
     let answer = answered(response)?;
-    if flag(&answer, "ok")? {
+    if said_ok(&answer)? {
         return Signed::read(&answer, "signed_upload_url").map(Reservation::Upload);
     }
     let message = field(&answer, "message").and_then(Value::as_str);
@@ -485,7 +492,7 @@ pub fn read_finalized(response: &Response) -> Result<u64, ResultsError> {
 /// refuses an answer.
 pub fn read_created(response: &Response) -> Result<Signed, ResultsError> {
     let answer = answered(response)?;
-    if !flag(&answer, "ok")? {
+    if !said_ok(&answer)? {
         return Err(ResultsError::new(ResultsKind::NotKept));
     }
     Signed::read(&answer, "signed_upload_url")
@@ -518,15 +525,13 @@ pub fn read_deleted(response: &Response) -> Result<u64, ResultsError> {
 ///
 /// # Errors
 ///
-/// As [`read_lookup`] refuses an answer.
+/// As [`read_lookup`] refuses an answer: one that holds no `artifacts` is
+/// no listing, as the listing of a run with none holds an empty one.
 pub fn read_listed(response: &Response) -> Result<Vec<Artifact>, ResultsError> {
     let answer = answered(response)?;
-    let Some(listed) = field(&answer, "artifacts") else {
-        return Ok(Vec::new());
-    };
     let unanswered = || ResultsError::at(ResultsKind::Unanswered, "artifacts");
-    listed
-        .as_array()
+    field(&answer, "artifacts")
+        .and_then(Value::as_array)
         .ok_or_else(unanswered)?
         .iter()
         .map(|artifact| {
@@ -567,7 +572,7 @@ fn answered(response: &Response) -> Result<Map<String, Value>, ResultsError> {
 /// The id a method answers under `name` where it says it is `ok`.
 fn kept(response: &Response, name: &'static str) -> Result<u64, ResultsError> {
     let answer = answered(response)?;
-    if !flag(&answer, "ok")? {
+    if !said_ok(&answer)? {
         return Err(ResultsError::new(ResultsKind::NotKept));
     }
     number(&answer, name)
@@ -595,14 +600,13 @@ fn camel(name: &str) -> String {
     camel
 }
 
-/// A boolean field, `false` where it is left out, as protobuf's JSON
-/// leaves out a field at its default.
-fn flag(answer: &Map<String, Value>, name: &'static str) -> Result<bool, ResultsError> {
-    match field(answer, name) {
-        None => Ok(false),
-        Some(Value::Bool(flag)) => Ok(*flag),
-        Some(_) => Err(ResultsError::at(ResultsKind::Unanswered, name)),
-    }
+/// Whether an answer says the method did what it was asked, or found it:
+/// its `ok`, which is refused where it is left out or is no boolean, as
+/// neither says `false`.
+fn said_ok(answer: &Map<String, Value>) -> Result<bool, ResultsError> {
+    field(answer, "ok")
+        .and_then(Value::as_bool)
+        .ok_or_else(|| ResultsError::at(ResultsKind::Unsaid, "ok"))
 }
 
 /// A text field that is there and not empty.
@@ -655,6 +659,10 @@ pub enum ResultsKind {
     TooLong,
     /// The service's answer is not the JSON the method answers.
     Unanswered,
+    /// The service's answer does not say whether it did what it was asked,
+    /// or found it: it holds no `ok`, or one that is no boolean. Nothing is
+    /// known from it, so it is neither a miss nor a [`Self::NotKept`].
+    Unsaid,
     /// The service did not keep what it was asked to.
     NotKept,
     /// Nothing answered the request, as [`ResultsError::unanswered_by`] says.
@@ -674,6 +682,7 @@ impl ResultsKind {
             Self::Refused => "refused",
             Self::TooLong => "too_long",
             Self::Unanswered => "unanswered",
+            Self::Unsaid => "unsaid",
             Self::NotKept => "not_kept",
             Self::Unreachable => "unreachable",
         }
@@ -818,6 +827,9 @@ impl fmt::Display for ResultsError {
                     None => Ok(()),
                 }
             }
+            ResultsKind::Unsaid => f.write_str(
+                "the results service's answer does not say whether it did what it was asked: it holds no readable ok",
+            ),
             ResultsKind::NotKept => {
                 f.write_str("the results service did not keep what it was asked to")
             }

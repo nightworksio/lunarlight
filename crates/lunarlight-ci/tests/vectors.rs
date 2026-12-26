@@ -103,9 +103,9 @@
 //!   `taken` or `denied`), `finalized`, `artifact_finalized` or `deleted`
 //!   (an id), `created` or `address` (a signed address), or `listed`
 //!   (each `{ "id", "name", "size", "digest" }`). An error is `address`,
-//!   `refused`, `too_long`, `unanswered` or `not_kept`, `too_long` with
-//!   `most_bytes` as in `id-token/…`, and one about a field of the answer
-//!   with its name as `field`.
+//!   `refused`, `too_long`, `unanswered`, `unsaid` or `not_kept`, `too_long`
+//!   with `most_bytes` as in `id-token/…`, and one about a field of the
+//!   answer with its name as `field`.
 //!
 //! An `address` error of either kind has the `fault` `http` names in the
 //! address.

@@ -314,11 +314,13 @@ fn a_lookup_answers_the_entry_or_none() {
     .unwrap()
     .unwrap();
     assert_eq!(camel.key(), "deps-2");
-    for missed in ["{}", r#"{"ok":false}"#, r#"{"ok":null,"matched_key":"x"}"#] {
+    for missed in [
+        r#"{"ok":false}"#,
+        r#"{"ok":false,"signed_download_url":"","matched_key":""}"#,
+    ] {
         assert_eq!(read_lookup(&answer(200, missed)).unwrap(), None, "{missed}");
     }
     for unanswered in [
-        r#"{"ok":"yes"}"#,
         r#"{"ok":true}"#,
         r#"{"ok":true,"matched_key":"k","signed_download_url":""}"#,
         "[]",
@@ -335,6 +337,31 @@ fn a_lookup_answers_the_entry_or_none() {
         r#"{"ok":true,"signed_download_url":"http://blob.example/x","matched_key":"k"}"#,
     ));
     assert_eq!(plain.unwrap_err().reason(), ResultsKind::Address);
+}
+
+#[test]
+fn an_answer_that_does_not_say_ok_is_neither_a_miss_nor_a_no() {
+    let readers: [Refusal; 6] = [
+        |read| read_lookup(read).unwrap_err(),
+        |read| read_reserved(read).unwrap_err(),
+        |read| read_finalized(read).unwrap_err(),
+        |read| read_created(read).unwrap_err(),
+        |read| read_artifact_finalized(read).unwrap_err(),
+        |read| read_deleted(read).unwrap_err(),
+    ];
+    for read in readers {
+        for unsaid in [
+            "{}",
+            r#"{"ok":null,"matched_key":"x"}"#,
+            r#"{"ok":"true"}"#,
+            r#"{"ok":0}"#,
+            r#"{"message":"cache write denied: read-only token"}"#,
+        ] {
+            let error = read(&answer(200, unsaid));
+            assert_eq!(error.reason(), ResultsKind::Unsaid, "{unsaid}");
+            assert_eq!((error.field(), error.fault()), (Some("ok"), None));
+        }
+    }
 }
 
 #[test]
@@ -386,6 +413,7 @@ fn an_answer_that_is_not_its_method_s_says_which_field_is_not() {
         "the results service answered with what its method does not"
     );
     for (listed, field) in [
+        ("{}", "artifacts"),
         (r#"{"artifacts":{}}"#, "artifacts"),
         (r#"{"artifacts":[1]}"#, "artifacts"),
         (r#"{"artifacts":[{"database_id":"1"}]}"#, "name"),
@@ -414,7 +442,7 @@ fn a_reservation_answers_where_to_put_or_why_nothing_is_put() {
         Reservation::Taken
     );
     assert_eq!(
-        read_reserved(&answer(200, "{}")).unwrap(),
+        read_reserved(&answer(200, r#"{"ok":false}"#)).unwrap(),
         Reservation::Taken
     );
     assert_eq!(
@@ -529,8 +557,13 @@ fn a_listing_answers_each_artifact() {
         ),
         (12, "logs", 0, None)
     );
-    assert_eq!(read_listed(&answer(200, "{}")).unwrap(), []);
+    assert_eq!(
+        read_listed(&answer(200, r#"{"artifacts":[]}"#)).unwrap(),
+        []
+    );
     for unanswered in [
+        "{}",
+        r#"{"artifacts":null}"#,
         r#"{"artifacts":{}}"#,
         r#"{"artifacts":[1]}"#,
         r#"{"artifacts":[{}]}"#,
@@ -619,6 +652,7 @@ fn every_kind_has_its_name_and_its_sentence() {
         (ResultsKind::Refused, "refused"),
         (ResultsKind::TooLong, "too_long"),
         (ResultsKind::Unanswered, "unanswered"),
+        (ResultsKind::Unsaid, "unsaid"),
         (ResultsKind::NotKept, "not_kept"),
         (ResultsKind::Unreachable, "unreachable"),
     ] {
