@@ -43,7 +43,7 @@ fn created_new(
     meanwhile();
     // The file is whole under its hidden name before it has the name asked
     // for, so a reader never sees part of it.
-    let (staged, file) = created(&here, path, calls)?;
+    let (staged, file) = created(directory, &here, path, calls)?;
     let standing = synced(file, contents)
         .map_err(|error| failed(FilesErrorKind::Refused, path, error))
         .and_then(|()| taken(path, (calls.link)(&staged, &here.join(path.name()))));

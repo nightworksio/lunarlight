@@ -19,10 +19,16 @@
 //!   target and flushes the directory, so a reader sees the old file or the
 //!   new one whole, a crash keeps one of them, and a link standing at the
 //!   name is replaced and not written through. A write that fails takes its
-//!   own file away. The hidden name is `.<name>.<process>.<count>.writing`;
-//!   one left by a process that died mid-write holds a copy of what it was
-//!   writing, made as the write asked, and [`Directory::sweep_blocking`]
-//!   takes it away once it is old.
+//!   own file away.
+//! - The hidden name is `.<name>.<writer>.<process>.<count>.writing`, the
+//!   file's own name cut where that would be too long. The writer is who
+//!   [`Directory::writing_as`] says the program is, and `_` where nothing
+//!   does. No file is written, made or moved to a name of that form, so
+//!   nobody's file is taken for one.
+//! - One left by a process that died mid-write holds a copy of what it was
+//!   writing, made as the write asked. [`Directory::sweep_blocking`] takes
+//!   away, once it is old, one of the program's own writer: another's stays,
+//!   unless [`Directory::sweeping_every_writer`] asks for them all.
 //! - A file staged is written a piece at a time under such a name, held open
 //!   beside its place, and lands as a write does: flushed, renamed over the
 //!   target, and its directory flushed. One let go of before is taken away at
@@ -154,7 +160,6 @@ use std::fs::File;
 use std::future::ready;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 
 use lunarlight_files::{
@@ -173,10 +178,12 @@ mod looked;
 #[cfg(not(unix))]
 use looked as platform;
 
+mod hidden;
 mod staged;
 mod unpack;
 mod walked;
 
+use hidden::unhidden;
 pub use staged::StagedFile;
 pub use unpack::{PassedOver, Unpack, UnpackError, Unpacked};
 
@@ -185,6 +192,10 @@ pub use unpack::{PassedOver, Unpack, UnpackError, Unpacked};
 pub struct Directory {
     root: PathBuf,
     single: bool,
+    /// Who its hidden files say wrote them, where the caller said.
+    writer: Option<String>,
+    /// Whether a sweep takes away every writer's.
+    every: bool,
 }
 
 impl Directory {
@@ -196,6 +207,8 @@ impl Directory {
         Self {
             root: root.into(),
             single: true,
+            writer: None,
+            every: false,
         }
     }
 
@@ -240,6 +253,7 @@ impl Directory {
         contents: &[u8],
         kept: Kept,
     ) -> Result<(), FilesError> {
+        unhidden(path)?;
         platform::write(self, path, contents, kept, &|| ())
     }
 
@@ -263,6 +277,7 @@ impl Directory {
         contents: &[u8],
         kept: Kept,
     ) -> Result<bool, FilesError> {
+        unhidden(path)?;
         platform::create(self, path, contents, kept, &|| ())
     }
 
@@ -282,6 +297,7 @@ impl Directory {
     ///
     /// As [`Files::write`] is refused on the way to the file.
     pub fn create_open(&self, path: &Below, kept: Kept) -> Result<Option<File>, FilesError> {
+        unhidden(path)?;
         platform::create_open(self, path, kept, &|| ())
     }
 
@@ -296,6 +312,7 @@ impl Directory {
         to: &Below,
         kept: Kept,
     ) -> Result<bool, FilesError> {
+        unhidden(to)?;
         platform::rename(self, from, to, kept, &|| ())
     }
 
@@ -434,22 +451,9 @@ impl Files for Directory {
     }
 }
 
-/// Tells the files one process writes apart, so two writes of one file at
-/// once never share a hidden name.
-static WRITES: AtomicU64 = AtomicU64::new(0);
-
 /// How many hidden names a write tries before it gives up: another is taken
 /// only where something already stands at one.
 const ATTEMPTS: u32 = 16;
-
-/// A hidden name for a file written beside `name`, unused by any other write
-/// of this process: it starts with `.`, so a listing that passes over hidden
-/// names passes over it, and it lies in the same directory, so the rename
-/// stays on one file system.
-fn staging(name: &str) -> String {
-    let write = WRITES.fetch_add(1, Ordering::Relaxed);
-    format!(".{name}.{}.{write}.writing", std::process::id())
-}
 
 /// `path` was refused for `reason`, the platform saying `detail`.
 fn failed(reason: FilesErrorKind, path: &Below, detail: impl std::fmt::Display) -> FilesError {

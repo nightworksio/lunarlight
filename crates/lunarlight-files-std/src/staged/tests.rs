@@ -1,29 +1,10 @@
 use std::fs;
 use std::time::Duration;
 
+use lunarlight_testkit::answered;
+
 use super::*;
 use crate::tests::{below, names, scratch};
-
-#[test]
-fn a_hidden_name_is_told_from_one_a_person_gives() {
-    for hidden in [".a.1.2.writing", ".a.txt.10.0.writing", "..x.1.2.writing"] {
-        assert!(is_hidden(hidden), "{hidden}");
-    }
-    assert!(is_hidden(&crate::staging("photo.png")));
-    for named in [
-        "a.1.2.writing",
-        ".a.1.2.written",
-        ".a.1.writing",
-        "..1.2.writing",
-        ".a.b.2.writing",
-        ".a.1.b.writing",
-        ".a..2.writing",
-        ".a.1..writing",
-        ".writing",
-    ] {
-        assert!(!is_hidden(named), "{named}");
-    }
-}
 
 #[test]
 fn a_file_being_written_stands_under_a_hidden_name_beside_its_place() {
@@ -33,7 +14,7 @@ fn a_file_being_written_stands_under_a_hidden_name_beside_its_place() {
     staged.add_blocking(b"half").unwrap();
     let hidden = names(made.path());
     assert_eq!(hidden.len(), 1);
-    assert!(is_hidden(&hidden[0]), "{hidden:?}");
+    assert_eq!(writer_of(&hidden[0]), Some("_"), "{hidden:?}");
     assert_eq!(fs::read(made.path().join(&hidden[0])).unwrap(), b"half");
     assert_eq!(staged.path(), &below("a"));
     let shown = format!("{staged:?}");
@@ -62,14 +43,56 @@ fn a_file_given_up_on_leaves_nothing_however_it_was() {
 }
 
 #[test]
+fn a_piece_that_cannot_be_written_gives_the_file_up() {
+    let made = scratch("unwritten");
+    let files = Directory::new(made.path());
+    let mut staged = files.stage_blocking(&below("a"), Kept::PRIVATE).unwrap();
+    let hidden = made.path().join(&names(made.path())[0]);
+    // Opened to be read alone, so that the platform refuses to write to it.
+    staged.stage.as_mut().unwrap().file = fs::File::open(hidden).unwrap();
+    let refused = staged.add_blocking(b"half").unwrap_err();
+    assert_eq!(
+        (refused.path(), refused.reason()),
+        ("a", FilesErrorKind::Refused)
+    );
+    assert_eq!(names(made.path()), Vec::<String>::new());
+    let spent = staged.add_blocking(b"half").unwrap_err();
+    assert_eq!(spent.detail(), "the file is no longer being written");
+    assert_ne!(refused.detail(), spent.detail());
+}
+
+#[test]
+fn the_port_sweeps_as_the_blocking_call_does() {
+    let made = scratch("swept-by-the-port");
+    let files = Directory::new(made.path()).sweeping_every_writer();
+    for left in [".a._.1.2.writing", ".b._.1.3.writing"] {
+        fs::write(made.path().join(left), b"half").unwrap();
+    }
+    let now = SystemTime::now();
+    let earlier = now.checked_sub(Duration::from_hours(1)).unwrap();
+    let later = now.checked_add(Duration::from_hours(1)).unwrap();
+    let sweep = |before, most| answered(StagedFiles::sweep(&files, before, most)).unwrap();
+    assert_eq!(sweep(earlier, 9), Ok(0));
+    assert_eq!(sweep(later, 1), Ok(1));
+    assert_eq!(names(made.path()).len(), 1);
+}
+
+#[test]
+fn a_root_that_is_not_there_has_nothing_to_sweep() {
+    let made = scratch("swept-nowhere");
+    let files = Directory::new(made.path().join("never-made")).sweeping_every_writer();
+    assert_eq!(files.sweep_blocking(SystemTime::now(), 9), Ok(0));
+}
+
+#[test]
 fn what_a_crash_left_is_swept_by_its_age_and_nothing_else_is() {
     let made = scratch("swept");
-    let files = Directory::new(made.path());
+    let files = Directory::new(made.path()).writing_as("notes").unwrap();
     fs::create_dir(made.path().join("deep")).unwrap();
     for left in [
-        ".a.1.2.writing",
-        ".b.1.3.writing",
-        "deep/.c.1.4.writing",
+        ".a.notes.1.2.writing",
+        ".b.notes.1.3.writing",
+        "deep/.c.notes.1.4.writing",
         "kept",
     ] {
         fs::write(made.path().join(left), b"half").unwrap();
@@ -85,11 +108,41 @@ fn what_a_crash_left_is_swept_by_its_age_and_nothing_else_is() {
 }
 
 #[test]
+fn a_sweep_leaves_what_another_writer_left_unless_it_is_asked_for_every_one() {
+    let made = scratch("swept-writers");
+    let left = [
+        // One another program hides by a rule of its own.
+        ".a.1.2.writing",
+        ".a._.1.2.writing",
+        ".a.notes.1.2.writing",
+        ".a.other.1.2.writing",
+    ];
+    for left in left {
+        fs::write(made.path().join(left), b"half").unwrap();
+    }
+    let later = SystemTime::now()
+        .checked_add(Duration::from_hours(1))
+        .unwrap();
+    let files = Directory::new(made.path());
+    let refused = files.sweep_blocking(later, 9).unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Unsupported);
+    assert_eq!(names(made.path()), left);
+    let ours = files.clone().writing_as("notes").unwrap();
+    assert_eq!(ours.sweep_blocking(later, 9), Ok(1));
+    assert_eq!(names(made.path()), [left[0], left[1], left[3]]);
+    assert_eq!(
+        files.sweeping_every_writer().sweep_blocking(later, 9),
+        Ok(2)
+    );
+    assert_eq!(names(made.path()), [left[0]]);
+}
+
+#[test]
 fn a_file_written_at_the_very_moment_a_sweep_begins_from_is_kept() {
     let made = scratch("swept-at");
-    let files = Directory::new(made.path());
-    fs::write(made.path().join(".a.1.2.writing"), b"half").unwrap();
-    let at = files.modified_blocking(&below(".a.1.2.writing"));
+    let files = Directory::new(made.path()).sweeping_every_writer();
+    fs::write(made.path().join(".a._.1.2.writing"), b"half").unwrap();
+    let at = files.modified_blocking(&below(".a._.1.2.writing"));
     assert_eq!(files.sweep_blocking(at.unwrap().unwrap(), 9), Ok(0));
 }
 

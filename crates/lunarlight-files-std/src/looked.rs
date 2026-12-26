@@ -13,7 +13,7 @@ use std::path::{Component, Path, PathBuf};
 
 use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place, Separators};
 
-use crate::{ATTEMPTS, Directory, added, failed, found, larger, staging};
+use crate::{ATTEMPTS, Directory, added, failed, found, larger};
 
 mod more;
 
@@ -181,7 +181,8 @@ fn synced(mut file: File, contents: &[u8]) -> std::io::Result<()> {
 pub(crate) struct Stage {
     staged: PathBuf,
     target: PathBuf,
-    file: File,
+    /// What its pieces are written to.
+    pub(crate) file: File,
 }
 
 /// A file made for `path` below `directory` under a hidden name beside it, as
@@ -206,7 +207,7 @@ fn staged(
 ) -> Result<Stage, FilesError> {
     let here = walked(directory, path, Some(kept), calls)?;
     meanwhile();
-    let (staged, file) = created(&here, path, calls)?;
+    let (staged, file) = created(directory, &here, path, calls)?;
     Ok(Stage {
         staged,
         target: here.join(path.name()),
@@ -254,10 +255,15 @@ impl Stage {
 /// The file `path` is written to first, made new under a hidden name in
 /// `here`, and where it is. A name something stands at is passed over for
 /// the next, [`ATTEMPTS`] times at most.
-fn created(here: &Path, path: &Below, calls: &Calls<'_>) -> Result<(PathBuf, File), FilesError> {
+fn created(
+    directory: &Directory,
+    here: &Path,
+    path: &Below,
+    calls: &Calls<'_>,
+) -> Result<(PathBuf, File), FilesError> {
     let mut taken = std::io::Error::from(ErrorKind::AlreadyExists);
     for _ in 0..=ATTEMPTS {
-        let staged = here.join(staging(path.name()));
+        let staged = here.join(directory.staging(path.name()));
         match (calls.create)(&staged) {
             Ok(file) => return Ok((staged, file)),
             Err(error) if error.kind() == ErrorKind::AlreadyExists => taken = error,

@@ -21,10 +21,16 @@ even between one step and the next, is refused rather than followed.
   target and flushes the directory, so a reader sees the old file or the
   new one whole, a crash keeps one of them, and a link standing at the
   name is replaced and not written through. A write that fails takes its
-  own file away. The hidden name is `.<name>.<process>.<count>.writing`;
-  one left by a process that died mid-write holds a copy of what it was
-  writing, made as the write asked, and `Directory::sweep_blocking`
-  takes it away once it is old.
+  own file away.
+- The hidden name is `.<name>.<writer>.<process>.<count>.writing`, the
+  file's own name cut where that would be too long. The writer is who
+  `Directory::writing_as` says the program is, and `_` where nothing
+  does. No file is written, made or moved to a name of that form, so
+  nobody's file is taken for one.
+- One left by a process that died mid-write holds a copy of what it was
+  writing, made as the write asked. `Directory::sweep_blocking` takes
+  away, once it is old, one of the program's own writer: another's stays,
+  unless `Directory::sweeping_every_writer` asks for them all.
 - A file staged is written a piece at a time under such a name, held open
   beside its place, and lands as a write does: flushed, renamed over the
   target, and its directory flushed. One let go of before is taken away at

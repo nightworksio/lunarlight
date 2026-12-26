@@ -4,9 +4,11 @@ use std::path::Path;
 
 use lunarlight_files::{FilesErrorKind, Kept};
 
+use rustix::fd::OwnedFd;
+use rustix::fs::{Mode, openat};
 use rustix::io::Errno;
 
-use super::{Calls, SYSTEM, opened_where, read, remove, write, written};
+use super::{Calls, READING, SYSTEM, opened_where, read, remove, write, written};
 use crate::tests::{below, names, project, scratch, untouched};
 use crate::{ATTEMPTS, Directory};
 
@@ -432,6 +434,32 @@ fn a_file_that_cannot_be_given_its_mode_is_taken_away_unwritten() {
         &root,
         &Calls {
             fchmod: &fchmod,
+            ..SYSTEM
+        },
+    )
+    .unwrap_err();
+
+    assert_eq!(refused.reason(), FilesErrorKind::Refused, "{refused}");
+    assert_eq!(
+        std::fs::read(root.join("config/kept.json")).unwrap(),
+        b"state"
+    );
+    assert_eq!(names(&root.join("config")), ["kept.json"]);
+}
+
+#[test]
+fn a_file_that_cannot_be_written_is_taken_away_and_leaves_the_old_one() {
+    let (_dir, root, _elsewhere) = project("unwritten");
+    // Opened to be read alone, so that the platform refuses to write to it.
+    let create = |here: &OwnedFd, name: &str, mode| {
+        (SYSTEM.create)(here, name, mode)?;
+        openat(here, name, READING, Mode::empty())
+    };
+
+    let refused = written_through(
+        &root,
+        &Calls {
+            create: &create,
             ..SYSTEM
         },
     )

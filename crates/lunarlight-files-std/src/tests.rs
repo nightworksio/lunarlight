@@ -324,20 +324,11 @@ fn a_directory_names_its_root_and_whether_it_refuses_hard_links() {
     assert_eq!(
         files.clone().refusing_hard_links(false),
         Directory {
-            root: PathBuf::from("/srv/state"),
-            single: false
+            single: false,
+            ..files.clone()
         }
     );
     assert_eq!(files.clone().refusing_hard_links(true), files);
-}
-
-#[test]
-fn each_write_has_a_hidden_name_of_its_own_beside_the_file() {
-    let one = staging("kept.json");
-    let other = staging("kept.json");
-    assert!(one.starts_with(".kept.json."), "{one}");
-    assert!(one.ends_with(".writing"), "{one}");
-    assert_ne!(one, other);
 }
 
 #[test]

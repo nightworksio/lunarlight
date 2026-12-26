@@ -12,7 +12,7 @@ use rustix::fs::{
 };
 use rustix::io::Errno;
 
-use crate::{ATTEMPTS, Directory, added, failed, found, larger, staging};
+use crate::{ATTEMPTS, Directory, added, failed, found, larger};
 
 mod made;
 mod seen;
@@ -185,7 +185,8 @@ pub(crate) struct Stage {
     /// is put on the way to it since.
     here: OwnedFd,
     name: String,
-    file: File,
+    /// What its pieces are written to.
+    pub(crate) file: File,
 }
 
 /// A file made for `path` below `directory` under a hidden name beside it, as
@@ -210,7 +211,7 @@ fn staged(
 ) -> Result<Stage, FilesError> {
     let here = walked(directory, path, Some(kept))?;
     meanwhile();
-    let (name, file) = created(&here, path, kept, calls)?;
+    let (name, file) = created(directory, &here, path, kept, calls)?;
     Ok(Stage { here, name, file })
 }
 
@@ -263,6 +264,7 @@ impl Stage {
 /// The file `path` is written to first, made new under a hidden name in
 /// `here` and given the mode `kept` asks for, and that name.
 fn created(
+    directory: &Directory,
     here: &OwnedFd,
     path: &Below,
     kept: Kept,
@@ -270,7 +272,7 @@ fn created(
 ) -> Result<(String, File), FilesError> {
     let mut attempt = 0;
     loop {
-        let staged = staging(path.name());
+        let staged = directory.staging(path.name());
         match (calls.create)(here, staged.as_str(), mode(kept.file_mode())) {
             Ok(file) => {
                 // The umask narrows a mode as a file is made; the file is

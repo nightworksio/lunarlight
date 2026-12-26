@@ -60,7 +60,7 @@ pub(super) fn created_new(
     meanwhile();
     // The file is whole under its hidden name before it has the name asked
     // for, so a reader never sees part of it.
-    let (staged, file) = created(&here, path, kept, calls)?;
+    let (staged, file) = created(directory, &here, path, kept, calls)?;
     let standing = (&file)
         .write_all(contents)
         .and_then(|()| file.sync_all())

@@ -9,10 +9,8 @@ use lunarlight_files::{
     Below, Cursor, DynStaged, FilesError, FilesErrorKind, Kept, Place, Staged, StagedFiles, Walk,
 };
 
+use crate::hidden::{unhidden, writer_of};
 use crate::{Directory, failed, platform};
-
-/// What ends the hidden name of a file being written.
-const WRITING: &str = ".writing";
 
 /// How many levels below the root a sweep looks: past any tree a program
 /// keeps, and a bound all the same.
@@ -20,21 +18,6 @@ const DEPTH: usize = 256;
 
 /// How many files one look of a sweep names.
 const PAGE: usize = 10_000;
-
-/// Whether `name` is one a write or a staged file is given until it lands,
-/// `.<name>.<process>.<count>.writing`: a file called so by hand is taken for
-/// one.
-fn is_hidden(name: &str) -> bool {
-    let number = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
-    let inner = name
-        .strip_prefix('.')
-        .and_then(|rest| rest.strip_suffix(WRITING));
-    let Some((rest, count)) = inner.and_then(|inner| inner.rsplit_once('.')) else {
-        return false;
-    };
-    let named = rest.rsplit_once('.');
-    number(count) && named.is_some_and(|(name, process)| !name.is_empty() && number(process))
-}
 
 /// A file being written below a [`Directory`], which
 /// [`Directory::stage_blocking`] made: under a hidden name beside its place,
@@ -138,12 +121,18 @@ impl Staged for StagedFile {
 }
 
 impl Directory {
+    /// Whether a sweep takes away a file called `name`, once it is old.
+    fn sweeps(&self, name: &str) -> bool {
+        writer_of(name).is_some_and(|by| self.every || self.writer.as_deref() == Some(by))
+    }
+
     /// What [`StagedFiles::stage`] does, on this thread.
     ///
     /// # Errors
     ///
     /// As [`StagedFiles::stage`] says.
     pub fn stage_blocking(&self, path: &Below, kept: Kept) -> Result<StagedFile, FilesError> {
+        unhidden(path)?;
         Ok(StagedFile {
             path: path.clone(),
             stage: Some(platform::stage(self, path, kept, &|| ())?),
@@ -151,14 +140,25 @@ impl Directory {
     }
 
     /// What [`StagedFiles::sweep`] does, on this thread: every file below the
-    /// root is looked at by its name, and one of a hidden name a write gives
-    /// is taken away where it was last written before `before`.
+    /// root is looked at by its name, and one of a hidden name this
+    /// directory's writer gives is taken away where it was last written before
+    /// `before`: the writer [`writing_as`](Self::writing_as) names, or any,
+    /// with [`sweeping_every_writer`](Self::sweeping_every_writer).
     ///
     /// # Errors
     ///
-    /// As [`Files::walk`](lunarlight_files::Files::walk) is refused, one of a
-    /// directory that lies more than 256 levels down among them.
+    /// [`FilesErrorKind::Unsupported`] where neither was said, with nothing
+    /// looked at; and as [`Files::walk`](lunarlight_files::Files::walk) is
+    /// refused, one of a directory that lies more than 256 levels down among
+    /// them.
     pub fn sweep_blocking(&self, before: SystemTime, most: usize) -> Result<usize, FilesError> {
+        if self.writer.is_none() && !self.every {
+            return Err(FilesError::at(
+                FilesErrorKind::Unsupported,
+                Place::Root,
+                "nothing says which of the hidden files are this program's",
+            ));
+        }
         let walk = Walk::deep()
             .within_depth(DEPTH)
             .at_most(usize::MAX)
@@ -171,7 +171,7 @@ impl Directory {
                 break;
             };
             let found = found.into_iter().map(lunarlight_files::Found::into_path);
-            left.extend(found.filter(|path| is_hidden(path.name())));
+            left.extend(found.filter(|path| self.sweeps(path.name())));
             after = next;
         }
         let mut swept = 0_usize;

@@ -291,6 +291,26 @@ fn a_hidden_name_already_taken_is_passed_over_until_every_try_is_spent() {
 }
 
 #[test]
+fn a_file_that_cannot_be_written_is_taken_away_and_leaves_the_old_one() {
+    let dir = scratch("looked-unwritten");
+    let files = Directory::new(dir.path());
+    let at = below("x.txt");
+    write(&files, &at, b"x", Kept::SHARED, &|| ()).unwrap();
+    // Opened to be read alone, so that the platform refuses to write to it.
+    let unwritable = Calls {
+        create: &|staged| {
+            (SYSTEM.create)(staged)?;
+            std::fs::File::open(staged)
+        },
+        ..SYSTEM
+    };
+    let wrote = written(&files, &at, b"y", Kept::SHARED, &|| (), &unwritable);
+    assert_eq!(reason(wrote), FilesErrorKind::Refused);
+    assert_eq!(read(&files, &at, 8, &|| ()), Ok(Some(b"x".to_vec())));
+    assert_eq!(names(dir.path()), ["x.txt"]);
+}
+
+#[test]
 fn a_name_the_platform_reads_as_more_than_one_step_is_never_joined_to_the_root() {
     let dir = scratch("looked-not-plain");
     let files = Directory::new(dir.path());
