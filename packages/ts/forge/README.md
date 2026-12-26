@@ -181,6 +181,9 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   `Package`s, GitHub's one type at a time with each package's versions
   apart; and its `Activity`, as each forge lists them; what a forge lists
   not of an owner is refused as `unsupported`.
+- `Api.asking` makes the request of an endpoint no flow here is for, with the
+  forge's headers and the token, at a path held below the API, so that no path
+  a caller is handed leads the token elsewhere.
 - A GitHub App reaches what it is installed on with an installation token.
   `App.of(clientId).sign(sign, key, moment)` signs the app's JWT under
   RS256 with `sign` of `@nightworksio/lunarlight-crypto-rustcrypto`, or any

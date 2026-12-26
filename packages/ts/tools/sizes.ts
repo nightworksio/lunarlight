@@ -152,8 +152,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // path, and for a change committed from the head a caller names. Raised for the host of the
     // container registry beside an API. Raised for an enterprise an app is installed on, and
     // for the repository a package is linked to as the forge describes it. Raised for packages said
-    // to be the newest first.
-    forge: 33_300,
+    // to be the newest first,
+    // and for a request of a path held below the API.
+    forge: 33_550,
     // The building blocks of the families' packages, each an entry a family imports alone for what
     // it needs. Built alone, each holds what it re-exports of the core, which the families share
     // with `forge` in a bundle, and the error the core refuses with, near 2,100 of it, is in each.
