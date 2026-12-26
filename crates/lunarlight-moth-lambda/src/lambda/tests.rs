@@ -170,6 +170,36 @@ fn a_request_is_answered_by_the_applications_routes() {
     );
 }
 
+/// What `answer` gives as the id of its request.
+fn id(answer: &str) -> String {
+    let (_, rest) = answer.split_once(r#""x-request-id":""#).unwrap();
+    rest.split('"').next().unwrap().to_owned()
+}
+
+#[test]
+fn each_request_has_an_id_drawn_at_random_so_that_no_two_instances_share_one() {
+    let function = || Lambda::new(app(&Fires::default())).unwrap().function();
+    let asked = request("GET", "/hello", "");
+    let drawn = [function(), function()].map(|function| id(&invoked(&function, &asked).unwrap()));
+    assert_eq!(drawn[0].len(), 32, "{drawn:?}");
+    assert_ne!(drawn[0], drawn[1]);
+}
+
+#[test]
+fn a_handler_that_panics_is_answered_and_the_function_goes_on() {
+    async fn panicking() -> &'static str {
+        panic!("no row for password=hunter2")
+    }
+    let app = app(&Fires::default()).get("/panicking", panicking);
+    let function = Lambda::new(app.unwrap()).unwrap().function();
+    let broken = invoked(&function, &request("GET", "/panicking", "")).unwrap();
+    assert!(broken.starts_with(r#"{"statusCode":500,"#), "{broken}");
+    assert!(broken.contains("panicked"), "{broken}");
+    assert!(!broken.contains("row"), "{broken}");
+    let next = invoked(&function, &request("GET", "/hello", "")).unwrap();
+    assert!(next.starts_with(r#"{"statusCode":200,"#), "{next}");
+}
+
 /// Whether the table answers: here, never.
 struct Table;
 

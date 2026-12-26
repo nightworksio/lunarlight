@@ -113,6 +113,13 @@ through, and one for the application, held to the policy it gives.
 Everything else is the kit's and runs without one, so each part is
 tested by stepping the runtime through answers a test scripted.
 
+A handler that panics is answered `500` by the application, and the
+process goes on to its next invocation. What the panic said is written
+to the function's log through the application's redactor, unless it is
+`App::keeping_panic_hook`. A panic of a job or of a message's consumer
+ends the process, as does any in a build with `panic = "abort"`: Lambda
+fails that invocation and starts the function again for the next.
+
 ## What is not here
 
 A response streamed as it is written, and a connection held: Lambda

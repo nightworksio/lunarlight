@@ -12,6 +12,7 @@ use lunarlight_aws_lambda::{Context, Failure, Function, Invocation, Serve, Serve
 use lunarlight_clock::Clock;
 use lunarlight_http::{Http, Response};
 use lunarlight_moth::{App, JobError, Peer, Runs, StartError, Unserved};
+use lunarlight_rand::SystemRandom;
 use lunarlight_secret::SecretText;
 
 use crate::deliveries::{Deliveries, Delivering};
@@ -109,14 +110,15 @@ fn is_rule(rule: &str) -> bool {
 impl<C: Send + Sync + 'static> Lambda<C> {
     /// The function of `app`, each of its jobs started by the rule of its
     /// name, and which takes no SQS message until it is given its
-    /// deliveries.
+    /// deliveries. Each request's id, and each page's nonce, is drawn from
+    /// the system's random bytes.
     ///
     /// # Errors
     ///
     /// [`RuleError::Job`] where a job's name is no name a rule may have.
     pub fn new(app: App<C>) -> Result<Self, RuleError> {
         Self {
-            app,
+            app: app.random(SystemRandom),
             deliveries: None,
             prefix: String::new(),
         }

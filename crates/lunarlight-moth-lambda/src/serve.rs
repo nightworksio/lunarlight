@@ -149,13 +149,15 @@ where
 /// `lambda`, until the runtime API is gone or broken; and after each, before
 /// the next is asked for, does the work its application does once it has
 /// answered, as Lambda lets the function run until it asks again, and may
-/// freeze it then.
+/// freeze it then. The process's panics are written through its redactor.
 async fn invoked<A, C>(runtime: &Runtime, api: &A, lambda: Lambda<C>) -> Stopped
 where
     A: Http,
     C: Send + Sync + 'static,
 {
     let (function, app) = lambda.shared();
+    // Lambda keeps the standard error in the function's log.
+    app.note_panics(|line| line.write_to(io::stderr()));
     loop {
         if let Err(stopped) = step(runtime, api, &function).await {
             return stopped;
