@@ -125,6 +125,10 @@ in [L1 values](l1.md).
   byte that is no part of a UTF-8 character, and `not_an_object` at a
   value that is no object, since an answer, a delivery or a record is
   read for its members by name.
+  `parse_frame` (TS `parseFrame`) reads a text so within its reader's own
+  limits and refuses it as one of the reader's own reasons, which is how a
+  message of a connection is read. `Node::as_u64` is a number written in
+  digits alone, to 2⁶⁴ − 1, and `Node::as_str` (TS `asString`) a string.
 - An error is a kind, a byte offset and a line, never a part of the
   document.
 - `quoted` writes one string as JSON, as `JSON.stringify` and the
