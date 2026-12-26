@@ -178,6 +178,19 @@
 //! lower case and its value as written, and the type as a `Content-Type`
 //! writes it.
 //!
+//! A case of `coding/` is an answer's content coding.
+//!
+//! - `coding/choose/…`: `input` has `offered`, the codings a server has the
+//!   answer in, the one it likes best first, and `field`, the request's
+//!   `Accept-Encoding`, left out where it has none. `expect` is `{ "ok":
+//!   <the one chosen> }`, as `offered` writes it, or `{ "ok": null }`.
+//! - `coding/vary/…`: `input` has `name`, the header a choice was made by,
+//!   and `field`, the answer's `Vary` where it has one. `expect` is `{
+//!   "ok": <the Vary> }`.
+//! - `coding/weakened/…`: `input` has `text`, the `ETag` of other bytes.
+//!   `expect` is `{ "ok": <the ETag> }`, or `{ "ok": null }` where the text
+//!   is none.
+//!
 //! A case of `cookie/` is a cookie read or written.
 //!
 //! - `cookie/set/…`: `input` has `text`, one `Set-Cookie` value. `expect`
@@ -422,6 +435,10 @@ mod poll;
 mod cookie;
 
 #[cfg(test)]
+#[path = "vectors/coding.rs"]
+mod coding;
+
+#[cfg(test)]
 #[path = "vectors/local.rs"]
 mod local;
 
@@ -653,6 +670,7 @@ mod runner {
             "multipart" => crate::multipart::answer(case, input),
             "poll" => crate::poll::answer(input),
             "local" => crate::local::answer(case, input),
+            "coding" => crate::coding::answer(case, input),
             "proxy" => crate::proxy::answer(case, input),
             "range" => crate::range::answer(case, input),
             "session" => crate::session::answer(input),

@@ -28,6 +28,12 @@
     ],
     "MOST_SAID": 300
   },
+  "CODING": {
+    "ACCEPT_ENCODING": "Accept-Encoding",
+    "GZIP": "gzip",
+    "IDENTITY": "identity",
+    "MOST_CODINGS": 32
+  },
   "COOKIE": {
     "KINDS": [
       "name",
