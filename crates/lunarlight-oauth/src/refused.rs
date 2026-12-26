@@ -25,7 +25,9 @@ pub enum Refused {
     /// another type; or a text that is no bearer token.
     Malformed,
     /// It does not say it is an access token: its `typ` is not `at+jwt`, as
-    /// an ID token's is not, or its issuer says it is of another type.
+    /// an ID token's is not, or nothing the issuer's
+    /// [`TokenForm`](crate::TokenForm) names tells it from an ID token; or
+    /// its issuer says it is of another type.
     Type,
     /// It is signed with an algorithm the API does not take.
     Algorithm,

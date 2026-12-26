@@ -90,29 +90,6 @@ fn a_token_of_a_named_issuer_for_this_api_is_taken() {
 }
 
 #[test]
-fn a_type_is_read_as_a_media_type_and_no_other_is_an_access_token() {
-    for typ in [
-        "at+jwt",
-        "application/at+jwt",
-        "AT+JWT",
-        "Application/At+Jwt",
-    ] {
-        assert!(is_access_token(typ), "{typ}");
-    }
-    for typ in [
-        "",
-        "JWT",
-        "jwt",
-        "at",
-        "text/at+jwt",
-        "application/",
-        "at+jwt ",
-    ] {
-        assert!(!is_access_token(typ), "{typ}");
-    }
-}
-
-#[test]
 fn an_id_token_never_passes_for_an_access_token() {
     let api = api();
     for header in [
@@ -202,6 +179,65 @@ fn what_a_token_says_of_its_issuer_only_picks_among_those_named() {
     let says = check(&both, &http, 1_500, &token(HEADER, &claims)).unwrap();
     assert_eq!(says.issuer(), Some(OTHER));
     http.finish().unwrap();
+}
+
+#[test]
+fn a_form_is_of_the_issuer_it_was_named_for_and_of_no_other() {
+    let form = || TokenForm::plain("azp").told_by_audience();
+    let header = r#"{"typ":"JWT","alg":"EdDSA","kid":"one"}"#;
+    let claims = CLAIMS.replace("client_id", "azp");
+    let foreign = claims.replace("id.example", "other.example");
+    let api = api().with_form(keys(OTHER), form()).unwrap();
+    assert_eq!(api.issuers().collect::<Vec<_>>(), [ISSUER, OTHER]);
+    let http =
+        ScriptedHttp::default().answering(Method::Get, "https://other.example/keys", published());
+    let says = check(&api, &http, 1_500, &token(header, &foreign)).unwrap();
+    assert_eq!(says.client_id(), Some("app"));
+    http.finish().unwrap();
+    // The first issuer writes as RFC 9068 has it, whatever the other does.
+    assert_eq!(unasked(&api, &token(header, &claims)), Refused::Type);
+    assert_eq!(unasked(&api, &token(HEADER, &claims)), Refused::Malformed);
+
+    let first = AccessTokens::of_form(keys(ISSUER), form(), API, &[Algorithm::Ed25519]).unwrap();
+    let http =
+        ScriptedHttp::default().answering(Method::Get, "https://id.example/keys", published());
+    assert!(check(&first, &http, 1_500, &token(header, &claims)).is_ok());
+    http.finish().unwrap();
+    // What a form changes is where a claim is, and nothing of the rest.
+    let apart = AccessTokens::of_form(
+        keys(ISSUER),
+        form().never_for(API),
+        API,
+        &[Algorithm::Ed25519],
+    );
+    let good = token(header, &claims);
+    assert_eq!(unasked(&apart.unwrap(), &good), Refused::Audience);
+    for (was, is, refused) in [
+        ("api.example", "x.example", Refused::Audience),
+        ("2000", "1440", Refused::Expired),
+        (
+            r#""aud":"https://api.example""#,
+            r#""aud":["app","https://api.example"]"#,
+            Refused::Type,
+        ),
+        (r#""azp":"app","#, "", Refused::Type),
+        (r#""sub":"u1","#, "", Refused::Malformed),
+        (r#""scope":"read""#, r#""cnf":{}"#, Refused::Bound),
+        (r#""scope":"read""#, r#""nonce":"n""#, Refused::Type),
+    ] {
+        assert!(claims.contains(was), "{was}");
+        let made = token(header, &claims.replace(was, is));
+        assert_eq!(unasked(&first, &made), refused, "{is}");
+    }
+}
+
+#[test]
+fn a_form_that_cannot_tell_an_id_token_apart_is_refused_with_its_issuer() {
+    let plain = || TokenForm::plain("azp");
+    let made = AccessTokens::of_form(keys(ISSUER), plain(), API, &[Algorithm::Ed25519]);
+    assert_eq!(made.unwrap_err().reason(), Reason::Setting);
+    let added = api().with_form(keys(OTHER), plain());
+    assert_eq!(added.unwrap_err().reason(), Reason::Setting);
 }
 
 #[test]

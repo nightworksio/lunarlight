@@ -13,9 +13,9 @@ publish.workspace = true
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
-# Microsoft's, Google's and the forges' addresses, in `vendors`. Off by
-# default, so that the engine names no service's address unless its caller
-# asks for these.
+# Microsoft's, Google's and the forges' addresses, and how four sign-in
+# servers write their access tokens, in `vendors`. Off by default, so that the
+# engine names no service unless its caller asks for these.
 vendors = ["dep:lunarlight-gitconfig"]
 
 [dependencies]

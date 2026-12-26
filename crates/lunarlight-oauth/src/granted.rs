@@ -12,6 +12,7 @@ use lunarlight_secret::REDACTED;
 use crate::answer::{member, strings, text};
 use crate::error::{Error, Reason};
 use crate::refused::Refused;
+use crate::token_form::TokenForm;
 
 /// An access token that was checked, and what it says.
 ///
@@ -19,7 +20,9 @@ use crate::refused::Refused;
 /// and [`Introspector`](crate::Introspector) one for a token its issuer was
 /// asked about (RFC 7662), so an API reads either the same way. A JWT always
 /// says who issued it, whom it is about, the client it was given to, its id
-/// and its times; an introspected one says what its issuer answered.
+/// and its times; an introspected one says what its issuer answered. Where
+/// the issuer's [`TokenForm`] has a claim in another place than RFC 9068
+/// does, it is read there.
 ///
 /// It does not hold the token. What it says is often personal, so its
 /// `Debug` shows who issued it, for whom, the client and the scopes, and
@@ -42,13 +45,14 @@ pub struct AccessToken {
 }
 
 impl AccessToken {
-    /// What `root`, a token's claims or an introspection's answer, says. The
-    /// two name what they share alike (RFC 7662, section 2.2).
+    /// What `root`, a token's claims or an introspection's answer, says,
+    /// each thing where `form` has it. The two name what they share alike
+    /// (RFC 7662, section 2.2).
     ///
     /// # Errors
     ///
     /// [`Reason::Malformed`] where a member read here is not of its type.
-    pub(crate) fn read(root: &Node<'_>) -> Result<Self, Error> {
+    pub(crate) fn read(root: &Node<'_>, form: &TokenForm) -> Result<Self, Error> {
         let owned = |name: &str| -> Result<Option<String>, Error> {
             Ok(text(root, name)?.map(str::to_owned))
         };
@@ -60,18 +64,13 @@ impl AccessToken {
             issuer: owned("iss")?,
             audiences: audiences(root)?,
             subject: owned("sub")?,
-            client: owned("client_id")?,
-            id: owned("jti")?,
+            client: owned(form.client())?,
+            id: form.id().map(owned).transpose()?.flatten(),
             issued: instant(root, "iat")?,
             begins: instant(root, "nbf")?,
             expires: instant(root, "exp")?,
-            scopes: text(root, "scope")?
-                .unwrap_or_default()
-                .split(' ')
-                .filter(|scope| !scope.is_empty())
-                .map(str::to_owned)
-                .collect(),
-            roles: rights(root, "roles")?,
+            scopes: scopes(root, form)?,
+            roles: roles(root, form.roles())?,
             groups: rights(root, "groups")?,
             entitlements: rights(root, "entitlements")?,
             texts,
@@ -80,11 +79,14 @@ impl AccessToken {
 
     /// Whether it says all a JWT access token has to: its issuer, its
     /// subject, its client and its id, none of them empty, and when it was
-    /// issued and expires (RFC 9068, section 2.2).
-    pub(crate) fn is_whole(&self) -> bool {
-        [&self.issuer, &self.subject, &self.client, &self.id]
+    /// issued and expires (RFC 9068, section 2.2); and its id only where
+    /// `form` has one.
+    pub(crate) fn is_whole(&self, form: &TokenForm) -> bool {
+        let said = |one: &Option<String>| one.as_deref().is_some_and(|said| !said.is_empty());
+        [&self.issuer, &self.subject, &self.client]
             .into_iter()
-            .all(|said| said.as_deref().is_some_and(|said| !said.is_empty()))
+            .all(said)
+            && (form.id().is_none() || said(&self.id))
             && self.issued.is_some()
             && self.expires.is_some()
     }
@@ -143,13 +145,16 @@ impl AccessToken {
         self.subject.as_deref()
     }
 
-    /// The client it was given to, its `client_id`.
+    /// The client it was given to, its `client_id`, or what stands for it in
+    /// the issuer's [`TokenForm`].
     #[must_use]
     pub fn client_id(&self) -> Option<&str> {
         self.client.as_deref()
     }
 
-    /// Its own id, its `jti`, for a record of what was done with it.
+    /// Its own id, its `jti`, for a record of what was done with it, or what
+    /// stands for it in the issuer's [`TokenForm`], and none where a token
+    /// of that form has none.
     #[must_use]
     pub fn id(&self) -> Option<&str> {
         self.id.as_deref()
@@ -167,7 +172,8 @@ impl AccessToken {
         self.expires
     }
 
-    /// The scopes it was granted, its `scope` cut at each space.
+    /// The scopes it was granted, its `scope` cut at each space, or what
+    /// stands for it in the issuer's [`TokenForm`].
     #[must_use]
     pub fn scopes(&self) -> &[String] {
         &self.scopes
@@ -287,6 +293,41 @@ fn instant(root: &Node<'_>, name: &str) -> Result<Option<Timestamp>, Error> {
         .and_then(|second| Timestamp::from_second(second).ok())
         .map(Some)
         .ok_or_else(|| Error::new(Reason::Malformed))
+}
+
+/// The scopes `root` grants, where `form` has them: one text cut at each
+/// space (RFC 6749, section 3.3), or a list with a text for each.
+///
+/// # Errors
+///
+/// [`Reason::Malformed`] where they are not written as `form` says.
+fn scopes(root: &Node<'_>, form: &TokenForm) -> Result<Vec<String>, Error> {
+    let (claim, listed) = form.scopes();
+    if listed {
+        return member(root, claim).map_or_else(|| Ok(Vec::new()), |list| strings(&list));
+    }
+    Ok(text(root, claim)?
+        .unwrap_or_default()
+        .split(' ')
+        .filter(|scope| !scope.is_empty())
+        .map(str::to_owned)
+        .collect())
+}
+
+/// The roles in the list `path` leads to from `root`, read as [`rights`]
+/// reads one, and none where it leads to nothing.
+///
+/// # Errors
+///
+/// As [`rights`] says of the list.
+fn roles(root: &Node<'_>, path: &[String]) -> Result<Vec<String>, Error> {
+    let Some((last, above)) = path.split_last() else {
+        return Ok(Vec::new());
+    };
+    above
+        .iter()
+        .try_fold(*root, |at, name| member(&at, name))
+        .map_or_else(|| Ok(Vec::new()), |at| rights(&at, last))
 }
 
 /// The names the list `name` of `root` holds, and none where it has none.

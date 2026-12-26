@@ -10,16 +10,11 @@ use lunarlight_crypto::{Algorithm, KeyKind, Verifier};
 use lunarlight_http::Http;
 
 use crate::answer;
+use crate::error::Error;
 use crate::granted::{AccessToken, unbound};
 use crate::keys::ProviderKeys;
 use crate::refused::Refused;
-
-/// What a JWT access token's header says it is (RFC 9068, section 2.1).
-const TYPE: &str = "at+jwt";
-
-/// What a media type may be written with before it, which a `typ` may leave
-/// out (RFC 7515, section 4.1.9).
-const APPLICATION: &str = "application/";
+use crate::token_form::TokenForm;
 
 /// The JWT access tokens an API accepts (RFC 9068): of which issuers, for
 /// which audience, and signed how.
@@ -32,6 +27,9 @@ const APPLICATION: &str = "application/";
 /// A token says it is an access token by its `typ`, `at+jwt`. An ID token
 /// does not, so none passes for one, though the same issuer signed it with
 /// the same key and it is for the same audience (RFC 8725, section 3.11).
+/// An issuer that writes its access tokens another way has the API say which,
+/// as a [`TokenForm`], for that issuer alone; the form then says what tells
+/// the two apart.
 ///
 /// ```
 /// use lunarlight_crypto::Algorithm;
@@ -54,10 +52,39 @@ const APPLICATION: &str = "application/";
 /// ```
 #[derive(Debug)]
 pub struct AccessTokens {
-    issuers: Vec<ProviderKeys>,
+    issuers: Vec<Issuer>,
     audiences: Vec<String>,
     algorithms: Vec<Algorithm>,
     leeway: Duration,
+}
+
+/// An issuer whose tokens are taken.
+#[derive(Debug)]
+struct Issuer {
+    keys: ProviderKeys,
+    form: TokenForm,
+}
+
+impl Issuer {
+    /// The issuer whose keys are `keys`, which writes its tokens as RFC 9068
+    /// has it.
+    fn rfc9068(keys: ProviderKeys) -> Self {
+        Self {
+            keys,
+            form: TokenForm::rfc9068(),
+        }
+    }
+
+    /// The issuer whose keys are `keys`, which writes its tokens as `form`
+    /// says.
+    ///
+    /// # Errors
+    ///
+    /// As [`TokenForm::suits`] says.
+    fn writing(keys: ProviderKeys, form: TokenForm) -> Result<Self, Error> {
+        form.suits(keys.issuer())?;
+        Ok(Self { keys, form })
+    }
 }
 
 /// A token that could pass: all it says is as it has to be, and its
@@ -83,8 +110,31 @@ impl AccessTokens {
     /// the secret; and with none named, no token is.
     #[must_use]
     pub fn new(keys: ProviderKeys, audience: &str, algorithms: &[Algorithm]) -> Self {
+        Self::of(Issuer::rfc9068(keys), audience, algorithms)
+    }
+
+    /// The same, of an issuer that writes its tokens as `form` says, and not
+    /// as RFC 9068 does.
+    ///
+    /// # Errors
+    ///
+    /// [`Reason::Setting`](crate::Reason::Setting) where the form cannot
+    /// tell an access token from an ID token, is of another issuer, or names
+    /// a claim by nothing; and where the issuer is a template, as
+    /// `https://id.example/{tenant}` is, which is the issuer of no token.
+    pub fn of_form(
+        keys: ProviderKeys,
+        form: TokenForm,
+        audience: &str,
+        algorithms: &[Algorithm],
+    ) -> Result<Self, Error> {
+        Ok(Self::of(Issuer::writing(keys, form)?, audience, algorithms))
+    }
+
+    /// The access tokens of `issuer` alone.
+    fn of(issuer: Issuer, audience: &str, algorithms: &[Algorithm]) -> Self {
         Self {
-            issuers: vec![keys],
+            issuers: vec![issuer],
             audiences: vec![audience.to_owned()],
             algorithms: algorithms.to_vec(),
             leeway: Self::LEEWAY,
@@ -95,8 +145,19 @@ impl AccessTokens {
     /// issuer, the first is asked.
     #[must_use]
     pub fn with_issuer(mut self, keys: ProviderKeys) -> Self {
-        self.issuers.push(keys);
+        self.issuers.push(Issuer::rfc9068(keys));
         self
+    }
+
+    /// They, and those of another issuer, which writes them as `form` says.
+    /// No other issuer's are read so.
+    ///
+    /// # Errors
+    ///
+    /// As [`of_form`](Self::of_form) says.
+    pub fn with_form(mut self, keys: ProviderKeys, form: TokenForm) -> Result<Self, Error> {
+        self.issuers.push(Issuer::writing(keys, form)?);
+        Ok(self)
     }
 
     /// They, and those for another name the API is known by.
@@ -117,7 +178,7 @@ impl AccessTokens {
     /// The issuers named, in their order: those the API's
     /// [`ProtectedResource`](crate::ProtectedResource) lists.
     pub fn issuers(&self) -> impl Iterator<Item = &str> {
-        self.issuers.iter().map(ProviderKeys::issuer)
+        self.issuers.iter().map(|issuer| issuer.keys.issuer())
     }
 
     /// The access token `presented`, where it is one the API accepts at the
@@ -132,11 +193,13 @@ impl AccessTokens {
     /// # Errors
     ///
     /// Why it is refused, in the order it is asked: [`Refused::Malformed`],
-    /// [`Refused::Type`], [`Refused::Algorithm`], [`Refused::Bound`],
-    /// [`Refused::Issuer`], [`Refused::Audience`], [`Refused::Expired`],
+    /// [`Refused::Algorithm`], [`Refused::Issuer`], [`Refused::Type`],
+    /// [`Refused::Bound`], [`Refused::Audience`], [`Refused::Expired`],
     /// [`Refused::NotYet`], [`Refused::UnknownKey`], [`Refused::UnfitKey`]
     /// and [`Refused::Signature`]; and [`Refused::Unchecked`] where its
-    /// issuer's keys could not be had, as [`ProviderKeys::key`] says.
+    /// issuer's keys could not be had, as [`ProviderKeys::key`] says. It is
+    /// [`Refused::Malformed`] too where a claim is not there, or is not
+    /// written, as its issuer's form has it.
     pub async fn check<H, C, V>(
         &self,
         http: &H,
@@ -172,22 +235,11 @@ impl AccessTokens {
         if read.signature().is_empty() {
             return Err(Refused::Malformed);
         }
-        if !read.member("typ").is_some_and(is_access_token) {
-            return Err(Refused::Type);
-        }
         let algorithm = read.algorithm(&self.algorithms)?;
         if algorithm.key() == KeyKind::Shared {
             return Err(Refused::Algorithm);
         }
-        let says = claims(read.payload())?;
-        let keys = self
-            .issuers
-            .iter()
-            .find(|keys| says.issuer() == Some(keys.issuer()))
-            .ok_or(Refused::Issuer)?;
-        if !says.is_for(&self.audiences) {
-            return Err(Refused::Audience);
-        }
+        let (keys, says) = self.claimed(&read)?;
         says.timely(now, self.leeway)?;
         Ok(Screened {
             read,
@@ -196,27 +248,39 @@ impl AccessTokens {
             says,
         })
     }
-}
 
-/// What the claims `payload` say, with nothing of it believed yet: a claim
-/// that is not written as it has to be is the token's own fault, and not an
-/// answer of its issuer's.
-fn claims(payload: &[u8]) -> Result<AccessToken, Refused> {
-    let document = answer::object(payload).map_err(|_| Refused::Malformed)?;
-    let root = document.root();
-    let says = AccessToken::read(&root).map_err(|_| Refused::Malformed)?;
-    if !says.is_whole() {
-        return Err(Refused::Malformed);
+    /// What `read` claims, and the keys of the issuer it names, with nothing
+    /// of it believed yet: a claim that is not written as it has to be is
+    /// the token's own fault, and not an answer of its issuer's.
+    fn claimed(&self, read: &Compact<'_>) -> Result<(&ProviderKeys, AccessToken), Refused> {
+        let malformed = |_| Refused::Malformed;
+        let document = answer::object(read.payload()).map_err(malformed)?;
+        let root = document.root();
+        // The issuer is found first, since how the rest is written is its own.
+        let named = answer::text(&root, "iss")
+            .map_err(malformed)?
+            .ok_or(Refused::Malformed)?;
+        let Issuer { keys, form } = self
+            .issuers
+            .iter()
+            .find(|issuer| issuer.keys.issuer() == named)
+            .ok_or(Refused::Issuer)?;
+        if !form.takes(read.member("typ")) {
+            return Err(Refused::Type);
+        }
+        let says = AccessToken::read(&root, form).map_err(malformed)?;
+        if !form.tells(&root, &says) {
+            return Err(Refused::Type);
+        }
+        if !says.is_whole(form) {
+            return Err(Refused::Malformed);
+        }
+        unbound(&root)?;
+        if !says.is_for(&self.audiences) || form.is_apart(says.audiences()) {
+            return Err(Refused::Audience);
+        }
+        Ok((keys, says))
     }
-    unbound(&root)?;
-    Ok(says)
-}
-
-/// Whether `typ` says a JWT is an access token: `at+jwt`, in any case, as a
-/// media type's name is read, with `application/` before it or not.
-fn is_access_token(typ: &str) -> bool {
-    let typ = typ.to_ascii_lowercase();
-    typ.strip_prefix(APPLICATION).unwrap_or(&typ) == TYPE
 }
 
 #[cfg(test)]

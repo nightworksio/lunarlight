@@ -1,9 +1,14 @@
 use super::*;
 
-/// What `claims` are read as.
+/// What `claims` are read as, each where RFC 9068 has it.
 fn read(claims: &str) -> Result<AccessToken, Reason> {
+    read_as(&TokenForm::rfc9068(), claims)
+}
+
+/// What `claims` are read as, each where `form` has it.
+fn read_as(form: &TokenForm, claims: &str) -> Result<AccessToken, Reason> {
     let document = crate::answer::object(claims.as_bytes()).unwrap();
-    AccessToken::read(&document.root()).map_err(|error| error.reason())
+    AccessToken::read(&document.root(), form).map_err(|error| error.reason())
 }
 
 fn second(at: i64) -> Timestamp {
@@ -34,7 +39,7 @@ fn a_token_says_all_it_claims() {
     assert_eq!(token.claim("acr"), Some("2"));
     assert_eq!(token.claim("auth_time"), None);
     assert_eq!(token.claim("amr"), None);
-    assert!(token.is_whole());
+    assert!(token.is_whole(&TokenForm::rfc9068()));
 }
 
 #[test]
@@ -51,13 +56,13 @@ fn a_token_that_says_nothing_has_nothing_and_is_not_whole() {
     assert_eq!(token.audiences(), [] as [String; 0]);
     assert_eq!(token.scopes(), [] as [String; 0]);
     assert_eq!(token.roles(), [] as [String; 0]);
-    assert!(!token.is_whole());
+    assert!(!token.is_whole(&TokenForm::rfc9068()));
 }
 
 #[test]
 fn a_token_lacking_any_claim_it_has_to_make_is_not_whole() {
     let whole = r#"{"iss":"i","sub":"s","client_id":"c","jti":"j","iat":1,"exp":2}"#;
-    assert!(read(whole).unwrap().is_whole());
+    assert!(read(whole).unwrap().is_whole(&TokenForm::rfc9068()));
     for (claim, without) in [
         (r#""iss":"i","#, ""),
         (r#""iss":"i""#, r#""iss":"""#),
@@ -68,8 +73,59 @@ fn a_token_lacking_any_claim_it_has_to_make_is_not_whole() {
         (r#","exp":2"#, ""),
     ] {
         let lacking = whole.replace(claim, without);
-        assert!(!read(&lacking).unwrap().is_whole(), "{lacking}");
+        assert!(
+            !read(&lacking).unwrap().is_whole(&TokenForm::rfc9068()),
+            "{lacking}"
+        );
     }
+}
+
+#[test]
+fn a_claim_is_read_where_the_form_has_it() {
+    let form = TokenForm::plain("azp")
+        .id_in("uti")
+        .scopes_in("scp")
+        .roles_in(&["realm_access", "roles"]);
+    let claims = r#"{"iss":"i","sub":"s","iat":1,"exp":2,"azp":"a","uti":"u",
+        "scp":"b  c","realm_access":{"roles":["d"]},
+        "client_id":"no","jti":"no","scope":"no","roles":["no"]}"#;
+    let token = read_as(&form, claims).unwrap();
+    assert_eq!(token.client_id(), Some("a"));
+    assert_eq!(token.id(), Some("u"));
+    assert_eq!(token.scopes(), ["b", "c"]);
+    assert_eq!(token.roles(), ["d"]);
+    assert!(token.is_whole(&form));
+
+    let listed = form.clone().scopes_listed_in("scp");
+    let token = read_as(&listed, r#"{"scp":["b c","d"]}"#).unwrap();
+    assert_eq!(token.scopes(), ["b c", "d"]);
+    assert_eq!(token.roles(), [] as [String; 0]);
+    let none = read_as(&listed, "{}").unwrap();
+    assert_eq!(none.scopes(), [] as [String; 0]);
+    let unread = read_as(&form.clone().roles_in(&[]), claims).unwrap();
+    assert_eq!(unread.roles(), [] as [String; 0]);
+
+    // Scopes written the other way, and roles that are no list.
+    for (form, claims) in [
+        (&listed, r#"{"scp":"b"}"#),
+        (&form, r#"{"scp":["b"]}"#),
+        (&form, r#"{"realm_access":{"roles":"d"}}"#),
+    ] {
+        assert_eq!(read_as(form, claims), Err(Reason::Malformed), "{claims}");
+    }
+    let flat = read_as(&form, r#"{"realm_access":"d"}"#).unwrap();
+    assert_eq!(flat.roles(), [] as [String; 0]);
+}
+
+#[test]
+fn a_token_needs_an_id_only_where_its_form_has_one() {
+    let claims = r#"{"iss":"i","sub":"s","iat":1,"exp":2,"azp":"a"}"#;
+    let form = TokenForm::plain("azp");
+    assert!(!read_as(&form, claims).unwrap().is_whole(&form));
+    let without = form.without_id();
+    let token = read_as(&without, claims).unwrap();
+    assert!(token.is_whole(&without));
+    assert_eq!(token.id(), None);
 }
 
 #[test]

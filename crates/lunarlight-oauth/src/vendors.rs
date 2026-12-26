@@ -17,8 +17,13 @@
 //! - [`forge`]: where GitHub, GitLab and Forgejo are asked for a sign-in, on
 //!   their public hosts and on an [`Instance`](forge::Instance) of one's
 //!   own, and what each expects of it.
+//! - [`microsoft::token_form`], [`keycloak`], [`auth0`] and [`okta`]: how
+//!   each writes the access tokens an API is handed, and what tells one from
+//!   an ID token there, as a [`TokenForm`](crate::TokenForm).
 //!
-//! Nothing here sends a request or changes how an answer is read: the
+//! Nothing here sends a request or changes how an answer is read by itself:
+//! a form is handed to
+//! [`AccessTokens::with_form`](crate::AccessTokens::with_form), and the
 //! addresses are handed to [`Grant::request`](crate::Grant::request),
 //! [`Authorization::url`](crate::Authorization::url) and
 //! [`WellKnown`](crate::WellKnown) like any other. The answers of other
@@ -26,6 +31,9 @@
 //! a lifetime written as a string or a refusal answered with `200`, so they
 //! have no row here.
 
+pub mod auth0;
 pub mod forge;
 pub mod google;
+pub mod keycloak;
 pub mod microsoft;
+pub mod okta;

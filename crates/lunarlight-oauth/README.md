@@ -65,7 +65,9 @@ What is here:
   the issuers it names, for its own audience, signed with an algorithm
   it allows by a key of `ProviderKeys`, which are asked for a token
   that could pass alone. An ID token never passes for one.
-  `Introspector`, its opaque ones, each asked after at its issuer (RFC
+  `TokenForm` is how one issuer writes its tokens where it does not
+  write them as RFC 9068 does, named for that issuer alone, and refused
+  where it cannot tell an ID token apart. `Introspector`, its opaque ones, each asked after at its issuer (RFC
   7662), and the answer kept for a short time under the token's hash.
   Either answers an `AccessToken`, whom it is about and what it may
   do, or a `Refused`, why it is not taken; one bound to a key is no
@@ -100,8 +102,11 @@ With the `vendors` feature, which is off by default, `vendors` names the
 addresses of the services most callers ask: the Microsoft identity
 platform in each of Microsoft's clouds, for a tenant checked before it
 is written into a path, Google, and GitHub, GitLab and Forgejo, on their
-public hosts and on an instance of one's own. They are kept apart from
-the engine, which takes them like any other address.
+public hosts and on an instance of one's own.
+
+It also has how Microsoft, Keycloak, Auth0 and Okta write the access
+tokens of an API. All of it is kept apart from the engine, which takes it
+like any other.
 
 The answers are shared with any other implementation in `vectors/oauth/`.
 

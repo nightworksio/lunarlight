@@ -23,6 +23,7 @@ use crate::keys::within;
 use crate::refused::Refused;
 use crate::sending::Sending;
 use crate::token::sendable;
+use crate::token_form::TokenForm;
 
 /// The opaque access tokens an API accepts, each asked after at the issuer
 /// that gave it (RFC 7662): a token that says nothing by itself, which the
@@ -260,7 +261,7 @@ impl Introspector {
             Some(kind) if kind == "dpop" => return Err(Refused::Bound),
             Some(_) => return Err(Refused::Type),
         }
-        let says = AccessToken::read(&root)?;
+        let says = AccessToken::read(&root, &TokenForm::rfc9068())?;
         if self.issuer.is_some() && says.issuer() != self.issuer.as_deref() {
             return Err(Refused::Issuer);
         }

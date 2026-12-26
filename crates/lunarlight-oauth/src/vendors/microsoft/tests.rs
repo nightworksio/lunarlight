@@ -224,3 +224,28 @@ fn a_metadata_document_is_read_for_the_issuer_it_names_and_not_for_its_address()
     let asked_at = asked_at.trim_end_matches("/.well-known/openid-configuration");
     assert!(Metadata::read(&response, asked_at).is_err());
 }
+
+#[test]
+fn a_form_is_of_one_tenant_and_never_of_microsoft_graph() {
+    const ID: &str = "aaaabbbb-0000-cccc-1111-dddd2222eeee";
+    for cloud in Cloud::ALL {
+        let form = token_form(cloud, &tenant(ID)).unwrap();
+        let issuer = cloud.issuer(&tenant(ID)).unwrap();
+        assert_eq!(form.suits(&issuer), Ok(()), "{issuer}");
+        let other = issuer.replace("aaaabbbb", "bbbbcccc");
+        assert!(form.suits(&other).is_err(), "{other}");
+        let graph = cloud.graph();
+        for audience in [
+            graph.to_owned(),
+            format!("{graph}/"),
+            "00000003-0000-0000-c000-000000000000".to_owned(),
+        ] {
+            assert!(form.is_apart(std::slice::from_ref(&audience)), "{audience}");
+        }
+        assert!(!form.is_apart(&[ID.to_owned()]));
+    }
+    for unnamed in ["common", "organizations", "consumers", "contoso.example"] {
+        let refused = token_form(Cloud::Public, &tenant(unnamed)).unwrap_err();
+        assert_eq!(refused.reason(), Reason::Setting, "{unnamed}");
+    }
+}

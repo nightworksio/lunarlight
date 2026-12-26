@@ -6,8 +6,9 @@
 //! token is held, how long a device waits between two requests for its
 //! token, and how long a provider's keys are kept, with the bounds they
 //! are read within; and how far a clock may be off as an access token is
-//! read, and how long and how many answers about one are kept. Every length of time is in whole seconds, as the twins
-//! count it.
+//! read, how long and how many answers about one are kept, and the claims
+//! that tell one from an ID token. Every length of time is in whole seconds,
+//! as the twins count it.
 
 use lunarlight_crypto::Limits;
 use lunarlight_testkit::tables::Tables;
@@ -15,6 +16,7 @@ use serde_json::json;
 
 use crate::answer::{MOST_CODE, MOST_DEPTH};
 use crate::token::MOST_ANSWER_BYTES;
+use crate::token_form::{IN_AN_ID_TOKEN, OF_AN_ID_TOKEN};
 use crate::{
     AccessTokens, DRAWN_BYTES, Device, Held, Introspector, MOST_CALLBACK_BYTES,
     MOST_CALLBACK_FIELDS, MOST_STATE_CHARS, MOST_VERIFIER_CHARS, Polling, ProviderKeys,
@@ -33,6 +35,7 @@ fn the_tables_are_the_constants() {
             "INTROSPECTED_LEEWAY": Introspector::LEEWAY.as_secs(),
             "INTROSPECTED_LONGEST": Introspector::LONGEST.as_secs(),
             "INTROSPECTED_MOST_KEPT": Introspector::MOST_KEPT,
+            "IN_AN_ID_TOKEN": IN_AN_ID_TOKEN.as_slice(),
             "KEYS_BETWEEN": ProviderKeys::BETWEEN.as_secs(),
             "KEYS_LAST": ProviderKeys::LAST.as_secs(),
             "KEYS_LEAST": ProviderKeys::LEAST.as_secs(),
@@ -46,6 +49,7 @@ fn the_tables_are_the_constants() {
             "MOST_CODE": MOST_CODE,
             "MOST_STATE_CHARS": MOST_STATE_CHARS,
             "MOST_VERIFIER_CHARS": MOST_VERIFIER_CHARS,
+            "OF_AN_ID_TOKEN": OF_AN_ID_TOKEN,
             "SHORTEST": Polling::SHORTEST.as_secs(),
             "SLOWER": Polling::SLOWER.as_secs(),
         }))

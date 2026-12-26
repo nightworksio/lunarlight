@@ -38,6 +38,9 @@
 //! [`Cloud::issuer`] is the issuer a tenant's documents and tokens name,
 //! which [`Metadata::read`](crate::Metadata::read) is handed, and it is
 //! known beforehand only for a tenant named by its id.
+//!
+//! An API that is handed access tokens names the tenant it takes them of by
+//! that id too: [`token_form`] is how the platform writes them.
 
 use std::fmt;
 use std::str::FromStr;
@@ -46,6 +49,12 @@ use lunarlight_http::HostName;
 use lunarlight_http::idempotency::is_uuid;
 
 use crate::error::{Error, Reason};
+use crate::token_form::TokenForm;
+
+/// The id Microsoft Graph has as an application, in every tenant
+/// (<https://learn.microsoft.com/en-us/graph/permissions-grant-via-msgraph>,
+/// step 1), by which a token may name it as its audience.
+const GRAPH: &str = "00000003-0000-0000-c000-000000000000";
 
 /// A Microsoft cloud, each with its own sign-in host, its own Microsoft
 /// Graph and its own audience for a federated credential
@@ -286,6 +295,68 @@ impl fmt::Display for Tenant {
 #[must_use]
 pub fn default_scope(resource: &str) -> String {
     format!("{}/.default", resource.trim_end_matches('/'))
+}
+
+/// How `cloud` writes the v2.0 access tokens of `tenant` for an API that is
+/// registered there, for
+/// [`AccessTokens::with_form`](crate::AccessTokens::with_form)
+/// (<https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference>).
+///
+/// The `typ` of every token is `JWT`, an ID token's too. The client is in
+/// `azp`, the token's id in `uti`, and the scopes in `scp`, one text cut at
+/// each space; a token of an application itself has no `scp`, and its
+/// permissions in `roles`.
+///
+/// **What tells one from an ID token** is `azpacr`, how the client proved
+/// itself, or `scp`. Neither is a claim of an ID token
+/// (<https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference>),
+/// and no policy of a tenant writes either into one, as both are restricted
+/// (<https://learn.microsoft.com/en-us/entra/identity-platform/reference-claims-customization>).
+/// The audience does not tell them apart: an API's v2.0 tokens name its
+/// client id in `aud`, as an ID token does where one registration is both.
+/// So the audience an API names here is its client id, and not its
+/// `api://` address.
+///
+/// It is of one tenant, named by its id, and an API that takes the tokens
+/// of several names each with its own keys. The document of `common` and of
+/// `organizations` names a template, `{tenantid}`, in place of an issuer,
+/// and is refused. A token for Microsoft Graph is refused whatever audience
+/// the API names: Graph's have a form of their own, which others cannot
+/// check
+/// (<https://learn.microsoft.com/en-us/entra/identity-platform/access-tokens>,
+/// "Validate tokens").
+///
+/// An API is given v1.0 tokens, of another issuer and with other claims,
+/// unless its registration sets `requestedAccessTokenVersion` to `2` (the
+/// same page, "Token formats"). Those are refused here, by their issuer.
+///
+/// ```
+/// use lunarlight_oauth::vendors::microsoft::{Cloud, Tenant, token_form};
+///
+/// let contoso = Tenant::new("aaaabbbb-0000-cccc-1111-dddd2222eeee")?;
+/// assert!(token_form(Cloud::Public, &contoso).is_ok());
+/// assert!(token_form(Cloud::Public, &Tenant::new("common")?).is_err());
+/// # Ok::<(), lunarlight_oauth::Error>(())
+/// ```
+///
+/// # Errors
+///
+/// [`Reason::Setting`] where `tenant` is not named by its id: one named by
+/// a domain has the id its discovery document names.
+pub fn token_form(cloud: Cloud, tenant: &Tenant) -> Result<TokenForm, Error> {
+    let issuer = cloud
+        .issuer(tenant)
+        .ok_or_else(|| Error::new(Reason::Setting))?;
+    let graph = cloud.graph();
+    Ok(TokenForm::plain("azp")
+        .id_in("uti")
+        .scopes_in("scp")
+        .told_by_claim("azpacr")
+        .told_by_claim("scp")
+        .of_issuer(&issuer)
+        .never_for(GRAPH)
+        .never_for(graph)
+        .never_for(&format!("{graph}/")))
 }
 
 /// Whether `text` is a domain a tenant may have verified: a host name of
