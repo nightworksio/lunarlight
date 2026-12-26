@@ -247,3 +247,29 @@ fn a_template_full_of_comments_is_read_in_one_pass() {
         assert!(read(&source).calls.len() <= 1, "{part}");
     }
 }
+
+#[test]
+fn a_comment_that_nothing_closes_holds_only_what_the_template_has() {
+    for (source, held) in [
+        ("@php(/* a", " a"),
+        ("@php($a // b", " b"),
+        ("@php($a # b", " b"),
+        ("@if(/** c", " c"),
+        ("@for(/* d", " d"),
+        ("@foreach($a /* e", " e"),
+        ("@php /* f", " f"),
+        ("@php(/*", ""),
+        ("@php(/* g */", " g "),
+    ] {
+        let facts = read(source);
+        let comments: Vec<&str> = facts
+            .comments
+            .iter()
+            .map(|comment| comment.text.as_str())
+            .collect();
+        assert_eq!(comments, [held], "{source}");
+        let at = facts.comments.first().unwrap().at;
+        let written = source.get(at.range()).unwrap();
+        assert!(written.contains(held), "{source}");
+    }
+}
