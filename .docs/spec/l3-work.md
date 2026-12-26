@@ -141,3 +141,98 @@ over every database a host has one for, and builds no query of its own.
   as begun, since its statements are not known to have run. A run that
   stops, at a migration that fails or at a fault of its database or its
   lease, names in its error those it ran before, which are kept.
+
+## L3 `lunarlight-workflow` (Rust only)
+
+`workflow` runs work in steps that survives a restart. A workflow is a
+name, the type of its input, and a body, an async function of its steps
+and its input. An instance of one is started through the port `Instances`
+under an id, once: an instance started again under its id is the one
+started first.
+
+- **Steps.** A body does its work through its steps. A step's work runs
+  once the step is asked for and has no record, and its value, written
+  through `store`'s `Record`, is recorded before the step answers it. A
+  run after a restart calls the body from its start: each step recorded
+  answers its value, and the first that was not does its work. So a body
+  asks for its steps in the same order on every run, and does nothing
+  outside them that must not be done twice. Steps of one name are
+  counted, so a step in a loop is one for each turn.
+- **Tries.** A step's work that failed in a way that may pass is tried
+  again after `backoff`'s doubling wait, spread at random, or after the
+  wait it named, five times unless the step says otherwise, by the rule
+  `pace`'s `Failure::decide` holds for a queue's message as well. Each
+  try is a step of its own, and so is each wait, so a restart between
+  two tries waits the rest of the wait. A step that fails for good, at
+  its last try, or naming a wait past twelve hours, the longest a
+  queue's message waits, fails its instance, which keeps the reason,
+  every credential in it withheld. A workflow's own sleep is a step as
+  well.
+- **At least once.** A step's work is done at least once: a runner that
+  stops after the work and before its record leaves the work to be done
+  again. Each try has a key, of its workflow, its instance, the
+  instance's start, its step and the number of its try, and work that
+  must not be done twice is keyed by it. The start is the same on every
+  run of one start of an instance and another for each start, a draw
+  the engine keeps in the instance's record, and on Workers the instant
+  the platform made the instance at, so an instance forgotten and
+  started again under its id never reuses a key.
+
+A host with workflows of its own gives its own `Instances` and `Journal`.
+Any other runs `Engine`, over the store's `Kv`.
+
+The engine keeps each open instance in the store's `Kv` with the
+instant it is due at, and each step's record at a key of its own,
+written once. A pass lists each workflow's open instances and runs each
+that is due under its lease (P9.97), so that of the runners that pass
+together one runs an instance.
+
+Each run takes the lease under a name of its own, the runner's and a
+random draw, so that two runs of one runner never both hold an instance.
+A runner that stopped and started again waits for its last run's lease
+to lapse, and has the lapse counted.
+
+The runner reads the instance again once it holds the lease, and renews
+the lease by compare and swap, one renewal at a time for steps that run
+at once:
+
+- before each step's work;
+- before each record;
+- before it writes what the run came to.
+
+A step that outlasted the lease is recorded where nobody took it over.
+A runner whose lease was taken over records nothing more and leaves the
+instance to the runner that took it, which does the step that was under
+way again.
+
+A run that finds a step recorded first goes on with that record. One
+that stopped with the lease leaves it to lapse, and an instance whose
+runners stopped three times in a row fails.
+
+An instance that came to its end leaves a mark under its id, so that it
+is not started again, and lets go of its steps. One that failed is kept
+apart from the open ones, with its steps, and its id taken, until it is
+forgotten.
+
+A runner whose record of its own start moved on as it wrote that end
+takes the mark or the failure back. One whose record is gone, let go of
+by a runner that took the instance over and found that end, or is a
+later start's, keeps it, as it is all that is left of the instance, and
+that start finds it and lets its record go.
+
+A runner that stopped between the two writes leaves both for the next run,
+which lets the record and that start's steps go. Each start draws a name
+its record and its mark keep, and its steps are kept under it, so that
+letting go of one start's steps never touches another's, as an instance
+forgotten and started again under its id has steps of its own.
+
+A start writes its record before it reads whether the instance came to
+its end, so that a start racing an instance's end does not run it
+again. Forgetting deletes the mark first, at the stamp it read, and the
+steps of its start after, so that a start made meanwhile is its own.
+
+A record names the version of its layout, and one of another version is
+refused, by its run, by every pass and by its status, rather than read
+as this one's.
+
+`testkit`'s `FakeInstances` and `FakeJournal` stand in for a host's.

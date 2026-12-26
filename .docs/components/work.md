@@ -8,6 +8,7 @@ bytes, and starts no task of its own.
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`queue`](#queue) | messages of a type of yours, tried again and set aside | yes | | |
+| [`workflow`](#workflow) | work in steps, each recorded before the next | yes | | |
 
 [Moth](../moth/README.md) joins each to an application, and each works
 without it.
@@ -45,4 +46,48 @@ a message delivered twice is done once.
 A message is never printed: a delivery's `Debug` shows its length. See
 Moth's [queues page](../moth/queues.md), the
 [crate README](../../crates/lunarlight-queue/README.md) and
+[the spec](../spec/l3-work.md).
+
+## `workflow`
+
+A body does its work through its `Steps`. What a step answered is recorded
+before the next is asked for, so a run after a restart goes on at the
+first step that was not:
+
+<!-- from: crates/lunarlight-workflow/src/lib.rs -->
+
+```rust
+let orders: Flow<String> = Flow::new(WorkflowName::new("orders")?);
+let body = |steps: Steps, order: String| async move {
+    let charge = move |_: Attempt| {
+        let order = order.clone();
+        async move { Ok::<String, Failure>(format!("charged {order}")) }
+    };
+    steps.run("charge", Tries::STANDARD, charge).await?;
+    Ok::<(), Stop>(())
+};
+let workflows = Workflows::new().with(Workflow::new(orders.clone(), body))?;
+```
+
+An `Engine` runs them over any `Kv`, each instance under a lease, so the
+copies of a program share the work. `run_due` is one pass, called from
+whatever wakes the program:
+
+<!-- from: crates/lunarlight-workflow/src/lib.rs -->
+
+```rust
+let engine = Engine::new(kv, clock, random, "one", LIFETIME)?;
+
+let id = InstanceId::new("o-1")?;
+let started = answered(orders.start(&engine, &id, &"milk".to_owned()))??;
+assert_eq!(started, Started::Created);
+answered(engine.run_due(&workflows))??;
+assert_eq!(answered(orders.status(&engine, &id))??, Some(Status::Done));
+```
+
+A step's work is done at least once: key what must not happen twice by
+`Attempt::key`. A platform with workflows of its own is reached by an
+`Instances` and a `Journal` of its own. See Moth's
+[workflows page](../moth/workflows.md), the
+[crate README](../../crates/lunarlight-workflow/README.md) and
 [the spec](../spec/l3-work.md).

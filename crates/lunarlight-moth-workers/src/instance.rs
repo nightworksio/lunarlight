@@ -7,8 +7,8 @@
 //! `isomorphic_bytes`, as Fetch holds a header's value, since the platform
 //! keeps text whole and bytes as it chooses.
 
-use lunarlight_moth_workflow::{InstanceId, Status, WorkflowName};
 use lunarlight_secret::withheld::Quoted;
+use lunarlight_workflow::{InstanceId, Status, WorkflowName};
 
 /// The id of the instance `id` of `workflow` in Cloudflare's Workflows,
 /// where one Workflow holds every workflow of the application: the two
@@ -45,8 +45,8 @@ mod tests {
         let workflow = WorkflowName::new("orders").unwrap();
         let id = InstanceId::new("o_1-a").unwrap();
         assert_eq!(platform_id(&workflow, &id), "orders_o_1-a");
-        let longest = "a".repeat(lunarlight_moth_workflow::MOST_NAME_BYTES);
-        let longest_id = "b".repeat(lunarlight_moth_workflow::MOST_ID_BYTES);
+        let longest = "a".repeat(lunarlight_workflow::MOST_NAME_BYTES);
+        let longest_id = "b".repeat(lunarlight_workflow::MOST_ID_BYTES);
         let joined = platform_id(
             &WorkflowName::new(&longest).unwrap(),
             &InstanceId::new(&longest_id).unwrap(),

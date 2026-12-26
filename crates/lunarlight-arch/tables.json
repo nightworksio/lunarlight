@@ -114,6 +114,7 @@
     "webauthn": "Engines",
     "webhook": "Engines",
     "webpush": "Engines",
+    "workflow": "Edges",
     "xml": "Values",
     "yaml": "Values"
   },
@@ -242,6 +243,7 @@
     "webauthn": 0,
     "webhook": 0,
     "webpush": 0,
+    "workflow": 1,
     "xml": 1,
     "yaml": 1
   }

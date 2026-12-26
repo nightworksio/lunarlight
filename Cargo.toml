@@ -162,6 +162,7 @@ lunarlight-version = { path = "crates/lunarlight-version" }
 lunarlight-webhook = { path = "crates/lunarlight-webhook" }
 lunarlight-webauthn = { path = "crates/lunarlight-webauthn" }
 lunarlight-webpush = { path = "crates/lunarlight-webpush" }
+lunarlight-workflow = { path = "crates/lunarlight-workflow" }
 lunarlight-xml = { path = "crates/lunarlight-xml" }
 lunarlight-yaml = { path = "crates/lunarlight-yaml" }
 

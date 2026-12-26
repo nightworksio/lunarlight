@@ -6,9 +6,7 @@ use lunarlight_moth::{App, Feature, Hold, JobError};
 use lunarlight_rand::Random;
 use lunarlight_schedule::Schedule;
 use lunarlight_store::Kv;
-
-use crate::engine::Engine;
-use crate::workflow::Workflows;
+use lunarlight_workflow::{Engine, Workflows};
 
 /// The name of the job [`AppWorkflows::run_workflows`] adds.
 pub const JOB: &str = "workflows";
@@ -28,12 +26,13 @@ pub const JOB: &str = "workflows";
 /// use std::time::Duration;
 ///
 /// use lunarlight_moth::App;
-/// use lunarlight_moth_workflow::{
-///     AppWorkflows, Attempt, Engine, Failure, Flow, LIFETIME, Steps, Stop, Tries, Workflow,
-///     WorkflowName, Workflows,
-/// };
+/// use lunarlight_moth_workflow::AppWorkflows;
 /// use lunarlight_testkit::schedule::utc;
 /// use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom};
+/// use lunarlight_workflow::{
+///     Attempt, Engine, Failure, Flow, LIFETIME, Steps, Stop, Tries, Workflow, WorkflowName,
+///     Workflows,
+/// };
 ///
 /// /// An order: charged, and its receipt sent a minute later.
 /// let orders: Flow<String> = Flow::new(WorkflowName::new("orders")?);

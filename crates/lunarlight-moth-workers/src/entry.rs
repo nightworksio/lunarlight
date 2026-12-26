@@ -13,11 +13,11 @@ use lunarlight_http::{isomorphic, isomorphic_bytes};
 use lunarlight_moth::{
     Accepted, Connection, Events, Hold, Refusal, Response as Answer, Taken, Then,
 };
-use lunarlight_moth_workflow::{InstanceId, WorkflowName};
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::SecretText;
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store_js::{member, message as thrown_message};
+use lunarlight_workflow::{InstanceId, WorkflowName};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise, spawn_local};

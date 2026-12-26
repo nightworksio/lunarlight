@@ -38,6 +38,7 @@ default = [
     "trace",
     "vectors",
     "webhook",
+    "workflow",
 ]
 # A Lambda function and a server of its HTTP requests, which answer as a
 # test says.
@@ -95,6 +96,8 @@ tables = ["dep:serde_json"]
 trace = ["dep:lunarlight-secret", "dep:lunarlight-trace", "dep:serde_json"]
 # What was seen is remembered for a while, so it needs a clock.
 webhook = ["clock", "dep:lunarlight-webhook"]
+# The instances of a workflow and the records of its steps, in memory.
+workflow = ["dep:lunarlight-workflow"]
 
 # A vector read as `vectors/README.md` defines one, each runner's `input`
 # and `expect` as its own types, and every vector of a directory answered.
@@ -126,6 +129,7 @@ lunarlight-store = { workspace = true, optional = true }
 lunarlight-store-spin = { workspace = true, optional = true }
 lunarlight-trace = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
+lunarlight-workflow = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive", "std"], optional = true }
 serde_json = { workspace = true, optional = true }
 

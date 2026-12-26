@@ -1811,6 +1811,7 @@ dependencies = [
  "lunarlight-webauthn",
  "lunarlight-webhook",
  "lunarlight-webpush",
+ "lunarlight-workflow",
  "lunarlight-xml",
  "lunarlight-yaml",
 ]
@@ -3175,6 +3176,7 @@ dependencies = [
  "lunarlight-testkit",
  "lunarlight-token",
  "lunarlight-trace",
+ "lunarlight-workflow",
  "send_wrapper",
  "serde",
  "serde_json",
@@ -3187,17 +3189,13 @@ dependencies = [
 name = "lunarlight-moth-workflow"
 version = "0.0.0"
 dependencies = [
- "lunarlight-backoff",
  "lunarlight-clock",
  "lunarlight-moth",
- "lunarlight-pace",
- "lunarlight-port",
- "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-schedule",
- "lunarlight-secret",
  "lunarlight-store",
  "lunarlight-testkit",
+ "lunarlight-workflow",
 ]
 
 [[package]]
@@ -3777,6 +3775,7 @@ dependencies = [
  "lunarlight-store-sqlite",
  "lunarlight-trace",
  "lunarlight-webhook",
+ "lunarlight-workflow",
  "serde",
  "serde_json",
  "tokio",
@@ -3975,6 +3974,21 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-workflow"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-backoff",
+ "lunarlight-clock",
+ "lunarlight-pace",
+ "lunarlight-port",
+ "lunarlight-problem",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-store",
+ "lunarlight-testkit",
 ]
 
 [[package]]

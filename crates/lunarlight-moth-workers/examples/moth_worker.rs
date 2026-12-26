@@ -39,10 +39,7 @@ mod worker {
         Analytics, Connections, Console, Env, Handled, Object, Opened, Said, Socket, Worker,
         WorkersQueues, WorkersWorkflows, serve,
     };
-    use lunarlight_moth_workflow::{
-        self as workflow, AppWorkflows, Attempt, Flow, InstanceId, Started, Status, Steps, Stop,
-        Workflow, WorkflowName, Workflows,
-    };
+    use lunarlight_moth_workflow::AppWorkflows;
     use lunarlight_queue::{
         Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Sender as _, Tries,
         Unfit,
@@ -58,6 +55,10 @@ mod worker {
     use lunarlight_testkit::hosted::said;
     use lunarlight_token::Keys;
     use lunarlight_trace::{Counter, Metering, Temporality};
+    use lunarlight_workflow::{
+        self as workflow, Attempt, Flow, InstanceId, Started, Status, Steps, Stop, Workflow,
+        WorkflowName, Workflows,
+    };
     use send_wrapper::SendWrapper;
 
     /// What the handlers use: the D1 database, the queue it sends to, the
