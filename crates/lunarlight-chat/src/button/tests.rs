@@ -11,11 +11,12 @@ fn a_label_is_one_line_within_its_bound() {
     assert_eq!(button.carries(), None);
     let longest = "é".repeat(MOST_BUTTON_LABEL_CHARS);
     assert!(Button::link(&longest, "https://example.org").is_ok());
-    for label in [" \n ", &format!("{longest}é")] {
+    let past = Some((MOST_BUTTON_LABEL_CHARS + 1, MOST_BUTTON_LABEL_CHARS));
+    for (label, sizes) in [(" \n ", None), (&format!("{longest}é"), past)] {
         let error = Button::link(label, "https://example.org").unwrap_err();
-        assert_eq!(error.reason(), Kind::BadButton);
+        assert_eq!((error.reason(), error.sizes()), (Kind::BadButton, sizes));
         let error = Button::action(label, "go", Style::Primary).unwrap_err();
-        assert_eq!(error.reason(), Kind::BadButton);
+        assert_eq!((error.reason(), error.sizes()), (Kind::BadButton, sizes));
     }
 }
 
@@ -174,6 +175,43 @@ fn an_action_carries_a_json_object_and_a_link_none() {
     }
     let link = Button::link("Go", "https://example.org").unwrap();
     assert_eq!(link.value("{}").unwrap_err().reason(), Kind::BadButton);
+}
+
+#[test]
+fn an_action_carries_any_text_to_slack_alone() {
+    let action = Button::action("Go", "go", Style::Primary).unwrap();
+    for value in [
+        "widget",
+        "{}",
+        " ",
+        &"\u{e9}".repeat(MOST_BUTTON_VALUE_CHARS),
+    ] {
+        let button = action.clone().plain_value(value).unwrap();
+        assert_eq!(button.carries(), Some(value));
+        assert_eq!(button.style(), Some(Style::Primary));
+        let valued = [button];
+        let block: serde_json::Value = serde_json::from_str(&slack_written(&valued)).unwrap();
+        assert_eq!(block["elements"][0]["value"], value);
+        assert_eq!(slack().held_buttons(&valued).unwrap(), valued);
+        let teams = Target::teams_bot("https://smba.example", secret("t"), "19:abc").unwrap();
+        for target in [discord(), teams] {
+            let error = target.held_buttons(&valued).unwrap_err();
+            assert_eq!(error.reason(), Kind::Unsupported, "{value}");
+        }
+    }
+    // The object a value is written as is one Teams carries.
+    let teams = Target::teams_bot("https://smba.example", secret("t"), "19:abc").unwrap();
+    let object = action.clone().value("{}").unwrap();
+    assert!(teams.held_buttons(&[object, linked(20)]).is_ok());
+    for value in ["", &"a".repeat(MOST_BUTTON_VALUE_CHARS + 1)] {
+        let error = action.clone().plain_value(value).unwrap_err();
+        assert_eq!(error.reason(), Kind::BadButton);
+    }
+    let link = Button::link("Go", "https://example.org").unwrap();
+    assert_eq!(
+        link.plain_value("widget").unwrap_err().reason(),
+        Kind::BadButton
+    );
 }
 
 #[test]

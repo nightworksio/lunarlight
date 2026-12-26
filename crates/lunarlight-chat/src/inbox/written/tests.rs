@@ -177,6 +177,9 @@ fn an_answer_written_carries_its_one_action_on_each_part() {
         with(&[action.clone(), second]),
         (Kind::TooManyButtons, Some((2, 1)))
     );
+    let sure = crate::Confirm::new("Deploy?", "It goes live.", "Deploy", "Cancel").unwrap();
+    let asking = action.clone().confirm(sure).unwrap();
+    assert_eq!(with(&[asking]), (Kind::Unsupported, None));
     let valued = action.value(r#"{"env":"staging"}"#).unwrap();
     assert_eq!(with(&[valued]), (Kind::Unsupported, None));
 }
