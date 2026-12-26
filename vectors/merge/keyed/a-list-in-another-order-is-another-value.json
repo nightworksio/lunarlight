@@ -1,0 +1,49 @@
+{
+  "component": "merge",
+  "case": "keyed/a-list-in-another-order-is-another-value",
+  "input": {
+    "base": {
+      "a": [
+        1,
+        2
+      ]
+    },
+    "ours": {
+      "a": [
+        2,
+        1
+      ]
+    },
+    "theirs": {
+      "a": [
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "merged": {},
+      "conflicts": [
+        {
+          "key": "a",
+          "kind": "both_edited",
+          "base": [
+            1,
+            2
+          ],
+          "ours": [
+            2,
+            1
+          ],
+          "theirs": [
+            1,
+            2,
+            3
+          ]
+        }
+      ]
+    }
+  }
+}

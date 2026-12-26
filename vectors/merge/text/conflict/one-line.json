@@ -1,0 +1,28 @@
+{
+  "component": "merge",
+  "case": "text/conflict/one-line",
+  "input": {
+    "base": "one\ntwo\nthree\nfour\nfive\n",
+    "ours": "one\nours\nthree\nfour\nfive\n",
+    "theirs": "one\ntheirs\nthree\nfour\nfive\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "one\n"
+        },
+        {
+          "base": "two\n",
+          "ours": "ours\n",
+          "theirs": "theirs\n"
+        },
+        {
+          "clean": "three\nfour\nfive\n"
+        }
+      ],
+      "written": "one\n<<<<<<< ours\nours\n=======\ntheirs\n>>>>>>> theirs\nthree\nfour\nfive\n"
+    }
+  }
+}

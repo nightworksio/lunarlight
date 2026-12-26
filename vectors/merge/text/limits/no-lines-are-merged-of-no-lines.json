@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/limits/no-lines-are-merged-of-no-lines",
+  "input": {
+    "base": "",
+    "ours": "",
+    "theirs": "",
+    "limits": {
+      "lines": 0,
+      "edits": 0
+    }
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [],
+      "written": ""
+    }
+  }
+}

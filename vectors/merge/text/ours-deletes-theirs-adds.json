@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/ours-deletes-theirs-adds",
+  "input": {
+    "base": "one\ntwo\nthree\nfour\nfive\n",
+    "ours": "one\nthree\nfour\nfive\n",
+    "theirs": "one\ntwo\nthree\nfour\n4.5\nfive\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "one\nthree\nfour\n4.5\nfive\n"
+        }
+      ],
+      "written": "one\nthree\nfour\n4.5\nfive\n"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/no-final-newline/theirs-takes-it-away",
+  "input": {
+    "base": "a\nb\n",
+    "ours": "a\nb\n",
+    "theirs": "a\nb"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "a\nb"
+        }
+      ],
+      "written": "a\nb"
+    }
+  }
+}

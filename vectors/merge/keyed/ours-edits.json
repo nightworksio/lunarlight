@@ -1,0 +1,27 @@
+{
+  "component": "merge",
+  "case": "keyed/ours-edits",
+  "input": {
+    "base": {
+      "a": "1",
+      "b": "2"
+    },
+    "ours": {
+      "a": "one",
+      "b": "2"
+    },
+    "theirs": {
+      "a": "1",
+      "b": "2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "merged": {
+        "a": "one",
+        "b": "2"
+      },
+      "conflicts": []
+    }
+  }
+}

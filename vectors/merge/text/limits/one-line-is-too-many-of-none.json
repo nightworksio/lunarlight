@@ -1,0 +1,16 @@
+{
+  "component": "merge",
+  "case": "text/limits/one-line-is-too-many-of-none",
+  "input": {
+    "base": "",
+    "ours": "",
+    "theirs": "a",
+    "limits": {
+      "lines": 0
+    }
+  },
+  "expect": {
+    "error": "too_many_lines",
+    "version": "theirs"
+  }
+}

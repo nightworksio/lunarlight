@@ -1,0 +1,23 @@
+{
+  "component": "merge",
+  "case": "text/limits/a-final-line-end-adds-no-line",
+  "input": {
+    "base": "1\n2\n3\n",
+    "ours": "1\n2\n3\n",
+    "theirs": "1\n2\n3\n",
+    "limits": {
+      "lines": 3
+    }
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "1\n2\n3\n"
+        }
+      ],
+      "written": "1\n2\n3\n"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "merge",
+  "case": "text/limits/the-shortest-list-is-a-line-too-long",
+  "input": {
+    "base": "A\nB\nC\nA\nB\nB\nA\n",
+    "ours": "C\nB\nA\nB\nA\nC\n",
+    "theirs": "A\nB\nC\nA\nB\nB\nA\n",
+    "limits": {
+      "edits": 4
+    }
+  },
+  "expect": {
+    "error": "too_many_edits",
+    "version": "ours"
+  }
+}

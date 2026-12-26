@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/lines-that-repeat/both-leave-one-out",
+  "input": {
+    "base": "a\na\na\nb\na\n",
+    "ours": "a\na\nb\na\n",
+    "theirs": "a\nX\na\nb\na\nZ\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "a\nX\na\nb\na\nZ\n"
+        }
+      ],
+      "written": "a\nX\na\nb\na\nZ\n"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "merge",
+  "case": "text/conflict/a-conflict-then-a-change-of-one-side",
+  "input": {
+    "base": "a\nb\nc\nd\ne\n",
+    "ours": "X\nb\nc\nd\ne\n",
+    "theirs": "Y\nb\nc\nd\nE\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "base": "a\n",
+          "ours": "X\n",
+          "theirs": "Y\n"
+        },
+        {
+          "clean": "b\nc\nd\nE\n"
+        }
+      ],
+      "written": "<<<<<<< ours\nX\n=======\nY\n>>>>>>> theirs\nb\nc\nd\nE\n"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "merge",
+  "case": "text/no-final-newline/ours-adds-it-theirs-adds-a-line",
+  "input": {
+    "base": "a\nb",
+    "ours": "a\nb\n",
+    "theirs": "a\nb\nc"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "a\n"
+        },
+        {
+          "base": "b",
+          "ours": "b\n",
+          "theirs": "b\nc"
+        }
+      ],
+      "written": "a\n<<<<<<< ours\nb\n=======\nb\nc\n>>>>>>> theirs\n"
+    }
+  }
+}
