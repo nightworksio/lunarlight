@@ -1,0 +1,20 @@
+{
+  "component": "aws",
+  "case": "s3/answer/list-with-more-and-a-prefix-alone",
+  "input": {
+    "s3_answer": {
+      "operation": "list",
+      "status": 200,
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><Name>notes</Name><Prefix>state/</Prefix><KeyCount>2</KeyCount><MaxKeys>1000</MaxKeys><Delimiter>%2F</Delimiter><EncodingType>url</EncodingType><IsTruncated>true</IsTruncated><CommonPrefixes><Prefix>state/deep/</Prefix></CommonPrefixes></ListBucketResult>"
+    }
+  },
+  "expect": {
+    "ok": {
+      "keys": [],
+      "prefixes": [
+        "state/deep/"
+      ],
+      "more": "state/deep/"
+    }
+  }
+}
