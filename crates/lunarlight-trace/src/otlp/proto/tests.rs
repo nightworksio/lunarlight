@@ -1,4 +1,4 @@
-use std::fmt::Write as _;
+use lunarlight_testkit::vectors::{self, hex};
 
 use super::*;
 use crate::context::SpanContext;
@@ -9,21 +9,9 @@ use crate::metric::{Counted, Temporality};
 use crate::span::{Kind, SpanParts};
 use crate::testing::Rules;
 
-/// `bytes` as lowercase hexadecimal digits.
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(String::new(), |mut out, byte| {
-        let _ = write!(out, "{byte:02x}");
-        out
-    })
-}
-
 /// The bytes the hexadecimal digits `hex` write, spaces aside.
 fn unhex(hex: &str) -> Vec<u8> {
-    let digits: Vec<u8> = hex.bytes().filter(|digit| *digit != b' ').collect();
-    digits
-        .chunks(2)
-        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
-        .collect()
+    vectors::unhex(&hex.replace(' ', "")).unwrap()
 }
 
 /// The service `s`, written down by the scope `t` of the version `1`.
