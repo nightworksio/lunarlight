@@ -23,6 +23,7 @@ import {
     malformed,
     maybe,
     maybeFlag,
+    maybeNumber,
     maybeText,
     members,
     needed,
@@ -282,34 +283,83 @@ export function userId(api: Api, login: string): Get<number> {
     return new Get(api.forge(), api.request('GET', url), userIdIn);
 }
 
+/** One granular scope of a GitLab token: some permissions, and what they reach. */
+export interface GranularScope {
+    /**
+     * What its permissions reach, as GitLab names it: `personal_projects`, `all_memberships`,
+     * `selected_memberships`, `user` or `instance`.
+     */
+    readonly access: string;
+    /** Its permissions, as GitLab names them, such as `read_job`. */
+    readonly permissions: readonly string[];
+    /** The project it is for, where it is for one. */
+    readonly project: number | undefined;
+    /** The group it is for, where it is for one. */
+    readonly group: number | undefined;
+}
+
+/** What a GitLab token says of itself. */
+interface TokenFields {
+    readonly name: string;
+    readonly user: number | undefined;
+    readonly active: boolean | undefined;
+    readonly scopes: readonly string[];
+    readonly granular: readonly GranularScope[];
+    readonly expires: string | undefined;
+}
+
 /**
- * A GitLab token, as it reads itself: its name, the scopes it was given, and the day it expires,
- * where it does.
+ * A GitLab token, as it reads itself: its name, whose it is, whether it is active, the scopes it
+ * was given, and the day it expires, where it does.
  */
 export class TokenInfo {
-    readonly #name: string;
-    readonly #scopes: readonly string[];
-    readonly #expires: string | undefined;
+    readonly #of: TokenFields;
 
-    private constructor(name: string, scopes: readonly string[], expires: string | undefined) {
-        this.#name = name;
-        this.#scopes = scopes;
-        this.#expires = expires;
+    private constructor(of: TokenFields) {
+        this.#of = of;
     }
 
     /** @internal */
-    static of(name: string, scopes: readonly string[], expires: string | undefined): TokenInfo {
-        return new TokenInfo(name, scopes, expires);
+    static of(of: TokenFields): TokenInfo {
+        return new TokenInfo(of);
     }
 
     /** The name it was given when it was made. */
     name(): string {
-        return this.#name;
+        return this.#of.name;
     }
 
-    /** The scopes it was given, as GitLab names them: `api`, `read_api` and the others. */
+    /**
+     * The id of the account it acts as, where GitLab says: a person's, or the bot's of a project or
+     * a group access token, whose access {@link memberAccess} reads.
+     */
+    userId(): number | undefined {
+        return this.#of.user;
+    }
+
+    /**
+     * Whether it is active, neither revoked nor expired, where GitLab says. A token GitLab does not
+     * say it of is not known to be.
+     */
+    active(): boolean | undefined {
+        return this.#of.active;
+    }
+
+    /**
+     * The scopes it was given, as GitLab names them: `api`, `read_api` and the others. A token given
+     * granular scopes may do what those say, which {@link TokenInfo.granularScopes} reads.
+     */
     scopes(): readonly string[] {
-        return this.#scopes;
+        return this.#of.scopes;
+    }
+
+    /**
+     * The granular scopes it was given, where it was given some in place of
+     * {@link TokenInfo.scopes}. A GitLab before 19.5 does not name them to the token itself, so there
+     * an empty list says nothing.
+     */
+    granularScopes(): readonly GranularScope[] {
+        return this.#of.granular;
     }
 
     /**
@@ -317,8 +367,18 @@ export class TokenInfo {
      * day, in UTC.
      */
     expires(): string | undefined {
-        return this.#expires;
+        return this.#of.expires;
     }
+}
+
+/** The granular scope `found` is, as GitLab writes one of a token's. */
+function granular(found: Members): GranularScope {
+    return {
+        access: text(found, 'access'),
+        permissions: items(needed(found, 'permissions')).map(textIn),
+        project: maybeNumber(found, 'project_id'),
+        group: maybeNumber(found, 'group_id'),
+    };
 }
 
 /**
@@ -329,17 +389,22 @@ export class TokenInfo {
 function token(_: Forge, body: string): TokenInfo {
     const found = members(root(body));
     const expires = maybeText(found, 'expires_at');
-    return TokenInfo.of(
-        text(found, 'name'),
-        items(needed(found, 'scopes')).map(textIn),
-        expires === undefined ? undefined : day(expires),
-    );
+    const scoped = maybe(found, 'granular_scopes');
+    return TokenInfo.of({
+        name: text(found, 'name'),
+        user: maybeNumber(found, 'user_id'),
+        active: maybeFlag(found, 'active'),
+        scopes: items(needed(found, 'scopes')).map(textIn),
+        granular:
+            scoped === undefined ? [] : items(scoped).map((scope) => granular(members(scope))),
+        expires: expires === undefined ? undefined : day(expires),
+    });
 }
 
 /**
- * The flow that reads the GitLab token `api` asks with: its name, its scopes and the day it
- * expires. Nothing where the token is not a personal, group or project access token, which GitLab
- * answers with `404`.
+ * The flow that reads the GitLab token `api` asks with: its name, whose it is, whether it is active,
+ * its scopes and the day it expires. Nothing where the token is not a personal, group or project
+ * access token, which GitLab answers with `404`.
  *
  * @throws {ForgeError} `unsupported` on GitHub and Forgejo, which read no token this way
  */

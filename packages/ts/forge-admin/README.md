@@ -5,7 +5,8 @@ past what `@nightworksio/lunarlight-forge` reads:
 
 - an app's installations and an app by its slug;
 - a GitLab namespace's kind, the access an account has to a repository, an
-  account's id and a GitLab token's scopes;
+  account's id, and a GitLab token's account, state and scopes, its granular
+  ones too;
 - whose account a user's token is, after a sign-in that named no subject:
   its number, login, name, and its primary address where the forge marks it
   verified;
