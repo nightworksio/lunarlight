@@ -17,7 +17,7 @@ use crate::event::{held, opened};
 use crate::message::{Message, Unreadable};
 use crate::name::MessageId;
 use crate::sender::Queue;
-use crate::tries::{Aside, AsideKind, Tries, Verdict};
+use crate::tries::{Aside, AsideKind, Verdict};
 
 /// A message as a host delivers it: its id, the body its queue carried,
 /// and the number of this try, the first being 1.
@@ -253,7 +253,7 @@ impl<M: Message, H: Handler<M>, R: Random> Consumer<M, H, R> {
 
     /// What comes of `delivery`: its message read and handed to the
     /// handler, and what the handler answered decided by the queue's
-    /// [`Tries`].
+    /// [`Tries`](crate::Tries).
     ///
     /// A delivery whose try is past the last is set aside unread, as
     /// [`AsideKind::Lapsed`] says: the try before it was the last, and
@@ -265,8 +265,8 @@ impl<M: Message, H: Handler<M>, R: Random> Consumer<M, H, R> {
     pub async fn deliver(&self, delivery: Delivery) -> Verdict {
         let tries = self.queue.held_to();
         let Delivery { id, body, attempt } = delivery;
-        if let Some(lapsed) = lapsed(&tries, attempt) {
-            return lapsed;
+        if let Some(lapsed) = tries.lapsed(attempt) {
+            return Verdict::Aside(lapsed);
         }
         let event = match opened(&body) {
             Ok(event) => event,
@@ -301,16 +301,6 @@ const MOST_SHOWN: usize = 128;
 /// The verdict on a delivery that is `unreadable`, which no try would read.
 fn unread(unreadable: Unreadable) -> Verdict {
     Verdict::Aside(Aside::new(AsideKind::Unreadable, unreadable))
-}
-
-/// The verdict on a try numbered `attempt` that is past the last of
-/// `tries`, where it is.
-pub(crate) fn lapsed(tries: &Tries, attempt: u32) -> Option<Verdict> {
-    let most = tries.most();
-    (attempt > most).then(|| {
-        let said = format!("its last try, {most} of {most}, stopped without an answer");
-        Verdict::Aside(Aside::new(AsideKind::Lapsed, said))
-    })
 }
 
 #[cfg(test)]

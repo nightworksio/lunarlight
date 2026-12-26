@@ -61,6 +61,18 @@ impl Tries {
         if self.attempts == 0 { 1 } else { self.attempts }
     }
 
+    /// Why a message is set aside before its try numbered `attempt`, where
+    /// that is past the last: the try before it was the last, and stopped
+    /// without an answer, as [`AsideKind::Lapsed`] says.
+    #[must_use]
+    pub fn lapsed(&self, attempt: u32) -> Option<Aside> {
+        let most = self.most();
+        (attempt > most).then(|| {
+            let said = format!("its last try, {most} of {most}, stopped without an answer");
+            Aside::new(AsideKind::Lapsed, said)
+        })
+    }
+
     /// What comes of a message whose try numbered `attempt`, the first
     /// being 1, failed as `failure` says: tried again after a wait, the
     /// backoff's moved by `draw` where it is jittered, or set aside.

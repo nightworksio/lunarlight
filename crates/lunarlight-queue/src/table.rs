@@ -402,6 +402,65 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
         Ok(changed(&self.sql, written, params).await? > 0)
     }
 
+    /// The queues whose name begins with `start` that have a message due, at
+    /// most `most` of them, the one whose message has been due longest
+    /// first: for whoever keeps a queue for each of many things, as a
+    /// webhook's sender does for each subscriber, and knows them by a word
+    /// their names share.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails, as [`StoreError`] says, or holds a row this
+    /// queue did not write.
+    pub async fn due(&self, start: &str, most: u32) -> Result<Vec<QueueName>, StoreError> {
+        // Every byte a queue's name may hold is below `~`.
+        let listed = format!(
+            "SELECT queue FROM lunarlight_queue WHERE queue >= {} AND queue < {} AND state = 'waiting' AND visible_at <= {} GROUP BY queue ORDER BY MIN(visible_at), queue LIMIT {}",
+            self.at(1),
+            self.at(2),
+            self.at(3),
+            self.at(4)
+        );
+        let params = vec![
+            start.into(),
+            format!("{start}~").into(),
+            Value::Integer(self.now()),
+            Value::Integer(i64::from(most)),
+        ];
+        let statement = Statement::query(listed, params);
+        let answers = self.sql.transaction(vec![statement]).await?;
+        Answer::first(answers)
+            .rows
+            .iter()
+            .map(|row| match row.as_slice() {
+                [Value::Text(name)] => QueueName::new(name).ok(),
+                _ => None,
+            })
+            .map(|name| name.ok_or_else(|| unlike(QUEUE, "a queue's name")))
+            .collect()
+    }
+
+    /// Holds back every message of `queue` that waits until `wait` from now
+    /// at least, no try of it counted, and answers how many: for a queue
+    /// whose messages all go to one place that is known to be down, so that
+    /// each does not find it out by a try of its own.
+    ///
+    /// One a consumer has claimed is held back too where its claim runs out
+    /// sooner, and what its consumer makes of it is written all the same.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails, as [`StoreError`] says.
+    pub async fn rest(&self, queue: &QueueName, wait: Duration) -> Result<u64, StoreError> {
+        let (name, until) = (self.at(1), self.at(2));
+        let rested = format!(
+            "UPDATE lunarlight_queue SET visible_at = {until} WHERE queue = {name} AND state = 'waiting' AND visible_at < {until}"
+        );
+        let until = Self::later(self.now(), millis(wait));
+        let params = vec![queue.as_str().into(), Value::Integer(until)];
+        changed(&self.sql, rested, params).await
+    }
+
     /// Claims a batch of each queue of `queues`, in the order of their
     /// names, hands each message to its consumer, and writes what each
     /// came to: what a host runs from its timer or its cron trigger.

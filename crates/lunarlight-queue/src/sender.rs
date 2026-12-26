@@ -95,7 +95,7 @@ impl<M: Message> Queue<M> {
     /// [`MOST_MESSAGE_BYTES`](crate::MOST_MESSAGE_BYTES), nested deeper than
     /// 128 arrays and objects, or with a member named twice.
     pub fn outgoing(&self, id: MessageId, message: &M) -> Result<Outgoing, SenderError> {
-        outgoing(&self.envelope, id, message)
+        self.envelope.outgoing(id, message)
     }
 
     /// Sends `message` under `id` through `sender`, to be delivered at
@@ -119,15 +119,22 @@ impl<M: Message> Queue<M> {
     }
 }
 
-/// `message` under `id` as the event `envelope` says, to be delivered at
-/// once, as [`Queue::outgoing`] says.
-pub(crate) fn outgoing<M: Message>(
-    envelope: &Envelope,
-    id: MessageId,
-    message: &M,
-) -> Result<Outgoing, SenderError> {
-    let event = envelope.event(&id, &written(message));
-    Ok(Outgoing::of(id, event.map_err(SenderError::refused)?))
+impl Envelope {
+    /// `message` under `id` as the event this says, to be delivered at once:
+    /// what [`Queue::outgoing`] answers, for an event that is sent to more
+    /// places than one queue.
+    ///
+    /// # Errors
+    ///
+    /// As [`Queue::outgoing`] says.
+    pub fn outgoing<M: Message>(
+        &self,
+        id: MessageId,
+        message: &M,
+    ) -> Result<Outgoing, SenderError> {
+        let event = self.event(&id, &written(message));
+        Ok(Outgoing::of(id, event.map_err(SenderError::refused)?))
+    }
 }
 
 /// The most bytes of a `tracestate` a message carries: the length W3C

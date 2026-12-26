@@ -514,4 +514,41 @@ mod table {
         assert_eq!(queue.poll(&queues).await.unwrap(), Polled::default());
         assert_eq!(queue.claim(&other).await.unwrap().len(), 1);
     }
+
+    #[tokio::test]
+    async fn a_queue_that_rests_has_nothing_due_until_its_wait_is_over() {
+        let sqlite = Sqlite::in_memory().unwrap();
+        let clock = FakeClock::default();
+        let queue = table(&sqlite, &clock);
+        queue.lay_out().await.unwrap();
+        let named = |name: &str| QueueName::new(name).unwrap();
+        for name in ["to-b", "to-a", "too", "jobs"] {
+            let message = job().outgoing(id("one"), &Job { n: 1 }).unwrap();
+            queue.send(&named(name), vec![message]).await.unwrap();
+            clock.advance(Duration::from_secs(1));
+        }
+        assert_eq!(
+            queue.due("to-", 9).await.unwrap(),
+            [named("to-b"), named("to-a")],
+            "the one due longest is first, and no other name begins so"
+        );
+        assert_eq!(queue.due("to-", 1).await.unwrap(), [named("to-b")]);
+        assert_eq!(
+            queue.rest(&named("to-b"), Duration::from_secs(5)).await,
+            Ok(1)
+        );
+        assert_eq!(queue.due("to-", 9).await.unwrap(), [named("to-a")]);
+        assert_eq!(
+            queue.rest(&named("to-b"), Duration::from_secs(2)).await,
+            Ok(0),
+            "a shorter rest cuts none short"
+        );
+        clock.advance(Duration::from_secs(5));
+        assert_eq!(
+            queue.due("to-", 9).await.unwrap(),
+            [named("to-a"), named("to-b")]
+        );
+        let claimed = queue.claim(&named("to-b")).await.unwrap();
+        assert_eq!(claimed[0].attempt(), 1, "a rest counts no try");
+    }
 }

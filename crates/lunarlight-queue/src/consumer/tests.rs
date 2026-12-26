@@ -7,6 +7,7 @@ use lunarlight_testkit::FakeRandom;
 use super::*;
 use crate::sender::Queue;
 use crate::testing::{Note, event, id, mail, mail_queue, note, now};
+use crate::tries::Tries;
 
 fn delivery(attempt: u32) -> Delivery {
     let body = event("n-1", r#"{"text":"hi","count":2}"#);

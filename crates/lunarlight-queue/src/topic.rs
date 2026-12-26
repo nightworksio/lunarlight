@@ -13,7 +13,7 @@ use crate::event::Envelope;
 use crate::message::Message;
 use crate::name::{MessageId, QueueName};
 use crate::queues::{Doubled, Queues};
-use crate::sender::{Outgoing, Queue, Sender, SenderError, outgoing};
+use crate::sender::{Outgoing, Queue, Sender, SenderError};
 use crate::table::{Outbox, SqlQueue};
 use crate::tries::Tries;
 
@@ -138,7 +138,7 @@ impl<M: Message> Topic<M> {
     ///
     /// As [`Queue::outgoing`] says.
     pub fn outgoing(&self, id: MessageId, message: &M) -> Result<Outgoing, SenderError> {
-        outgoing(&self.envelope, id, message)
+        self.envelope.outgoing(id, message)
     }
 
     /// Sends `event` to each receiver through `sender`, to each of them

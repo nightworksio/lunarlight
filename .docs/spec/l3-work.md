@@ -77,6 +77,11 @@ an application, and a program takes each with no crate of Moth, as
 - Messages are claimed in the order they are due and handed over in the
   order they were sent, but two consumers handle their batches at once, so
   the table is not first in, first out.
+- **A queue for each of many.** Whoever keeps a queue for each of many
+  things, known by how their names begin, asks `SqlQueue::due` which of them
+  has a message due, the one due longest first. `SqlQueue::rest` holds back
+  all that waits in one queue, no try of it counted, where the place its
+  messages go to is known to be down.
 - **Sent with its data.** `SqlQueue::statement` is the statement that sends
   a message, which an application runs in the transaction that saves the
   data it belongs to, so that both are kept or neither.

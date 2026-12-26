@@ -372,3 +372,47 @@ fn a_message_is_claimed_for_a_while_that_is_more_than_none() {
     );
     sql.finish().unwrap();
 }
+
+const DUE: &str = "SELECT queue FROM lunarlight_queue WHERE queue >= ?1 AND queue < ?2 AND state = 'waiting' AND visible_at <= ?3 GROUP BY queue ORDER BY MIN(visible_at), queue LIMIT ?4";
+const RESTED: &str = "UPDATE lunarlight_queue SET visible_at = ?2 WHERE queue = ?1 AND state = 'waiting' AND visible_at < ?2";
+
+#[test]
+fn the_queues_with_a_message_due_are_asked_for_by_how_their_names_begin() {
+    let rows = Answer::rows(vec![vec!["to-b".into()], vec!["to-a".into()]]);
+    let sql = ScriptedSql::new(Dialect::Sqlite).answering([(DUE, rows)]);
+    let due = now(queue(&sql).due("to-", 7)).unwrap();
+    let due: Vec<&str> = due.iter().map(QueueName::as_str).collect();
+    assert_eq!(due, ["to-b", "to-a"]);
+    let params = vec![
+        "to-".into(),
+        "to-~".into(),
+        Value::Integer(1_000_000),
+        Value::Integer(7),
+    ];
+    assert_eq!(sql.sent(), [vec![Statement::query(DUE, params)]]);
+    sql.finish().unwrap();
+}
+
+#[test]
+fn a_name_no_queue_has_is_a_row_the_queue_did_not_write() {
+    for name in [Value::from("No Name"), Value::Null] {
+        let rows = Answer::rows(vec![vec![name]]);
+        let sql = ScriptedSql::new(Dialect::Sqlite).answering([(DUE, rows)]);
+        let refused = now(queue(&sql).due("to-", 1)).unwrap_err();
+        assert_eq!(
+            refused.reason(),
+            "a row of lunarlight_queue is not a queue's name"
+        );
+        sql.finish().unwrap();
+    }
+}
+
+#[test]
+fn a_queue_rests_until_its_wait_is_over() {
+    let sql = ScriptedSql::new(Dialect::Sqlite).answering([(RESTED, Answer::changed(3))]);
+    let rested = now(queue(&sql).rest(&mail(), Duration::from_secs(5)));
+    assert_eq!(rested, Ok(3));
+    let params = vec!["mail".into(), Value::Integer(1_005_000)];
+    assert_eq!(sql.sent(), [vec![Statement::change(RESTED, params)]]);
+    sql.finish().unwrap();
+}
