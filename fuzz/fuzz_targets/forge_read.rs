@@ -10,10 +10,13 @@
 //! statuses, variables, one read or one made, a job started again, a pull
 //! request queued or taken out of its queue, security alerts, and an
 //! organization's packages, a package's versions or its activity, or many
-//! files read in one GraphQL query or written in one GraphQL commit. The
-//! second picks the status from a few a forge answers with. With a `Link`,
-//! the text up to the first newline is its value and the rest is the body;
-//! without, all of it is the body.
+//! files read in one GraphQL query or written in one GraphQL commit, or
+//! whose account the token is, a status set or a check run made, a tree
+//! whose absence is confirmed, files or a whole tree written from a known
+//! head, several repositories' releases and tags in one query, or a GitLab
+//! token read by itself. The second picks the status from a few a forge
+//! answers with. With a `Link`, the text up to the first newline is its
+//! value and the rest is the body; without, all of it is the body.
 //!
 //! A listing's next page is below the API it was asked of, and what it
 //! found is within the most items it reads. An item read is one that was
@@ -25,7 +28,9 @@
 mod service_response;
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_forge::{Api, Error, Flow, Limits, Repository, Step, VariableOptions, Which};
+use lunarlight_forge::{
+    Api, Error, Flow, Forge, Limits, Member, Repository, Step, VariableOptions, Which,
+};
 use lunarlight_http::Response;
 
 /// The statuses the second byte picks from.
@@ -116,7 +121,12 @@ single!(
     lunarlight_forge::InstallationToken,
     lunarlight_forge::Tag,
     lunarlight_forge::Milestone,
-    lunarlight_forge::Variable
+    lunarlight_forge::Variable,
+    lunarlight_forge::Identity,
+    lunarlight_forge::CommitStatus,
+    lunarlight_forge::CheckRun,
+    lunarlight_forge::TokenInfo,
+    Vec<lunarlight_forge::Found>
 );
 
 /// A token revoked finds nothing.
@@ -163,7 +173,7 @@ fuzz_target!(|data: &[u8]| {
     // one, and a GitHub merge queue's of GitHub's, below its base.
     let graphql = base.strip_suffix("/v4").unwrap_or(&base).to_owned();
     let owner = repository.api().organization("acme").unwrap();
-    match (first >> 2) % 42 {
+    match (first >> 2) % 50 {
         0 => answered(repository.issue(7).unwrap(), response, &base, None),
         1 => answered(repository.pull(7).unwrap(), response, &base, None),
         2 => answered(repository.commit("abc").unwrap(), response, &base, None),
@@ -339,6 +349,61 @@ fuzz_target!(|data: &[u8]| {
             ];
             if let Ok(flow) = repository.texts(&files) {
                 answered(flow, response, &graphql, None);
+            }
+        }
+        41 => answered(repository.api().identity(), response, &base, None),
+        42 => {
+            let passed = lunarlight_forge::NewStatus::new(lunarlight_forge::StatusState::Passed);
+            if let Ok(flow) = repository.set_status(SHA, &passed.context("lint")) {
+                answered(flow, response, &base, None);
+            }
+        }
+        43 => {
+            let run = lunarlight_forge::NewCheckRun::new("lint", SHA);
+            if let Ok(flow) = repository.create_check_run(&run) {
+                answered(flow, response, &base, None);
+            }
+        }
+        44 => answered(
+            repository.confirmed_tree("main", Some("a/b")).unwrap(),
+            response,
+            &base,
+            Some(MOST),
+        ),
+        45 => {
+            let files = lunarlight_forge::Files::new("m")
+                .hold("a", b"x")
+                .remove("b");
+            if let Ok(flow) = repository.commit_at("main", &files, SHA) {
+                answered(flow, response, &graphql, None);
+            }
+        }
+        46 => {
+            let files = lunarlight_forge::Files::new("m").hold("a", b"x");
+            if let Ok(flow) = repository.replace_tree("main", &files, SHA) {
+                answered(flow, response, &graphql, None);
+            }
+        }
+        47 => {
+            let members = match repository.api().forge() {
+                Forge::GitLab => [Member::Project(7), Member::Project(8)],
+                _ => [Member::Path("acme/app"), Member::Path("acme/web")],
+            };
+            let batch = repository.api().batch(&members);
+            if let Ok(flow) = batch.and_then(|batch| batch.releases(MOST)) {
+                // Each repository has its own newest releases, and GitHub's
+                // its tags besides.
+                answered(
+                    flow.clone().tags(MOST).unwrap_or(flow),
+                    response,
+                    &graphql,
+                    None,
+                );
+            }
+        }
+        48 => {
+            if let Ok(flow) = repository.api().token_self() {
+                answered(flow, response, &base, None);
             }
         }
         38 => {
