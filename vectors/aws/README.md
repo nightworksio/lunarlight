@@ -210,15 +210,17 @@ each `Set-Cookie` value where there are any, then `body` and
 
 The kind is `bad_status`, for a status below 100 or past 599.
 
-## `s3_request`: an object of S3's asked for
+## `s3_request`: an object of S3's asked for, or the keys of a bucket
 
 | Key | What it holds |
 |-----|---------------|
-| `operation` | `get`, `head`, `put`, `put_absent` or `delete`. |
-| `bucket`, `key` | The bucket's name, and the object's key. |
+| `operation` | `get`, `head`, `put`, `put_absent`, `delete` or `list`. |
+| `bucket`, `key` | The bucket's name, and the object's key, which `list` has none of. |
 | `region`, `given` | The region, and the base URL S3 is reached at where one is given, read as `endpoint` reads them, its prefix `s3`. |
 | `most` | For `get`, the most bytes of the object that are read. |
 | `body` | For `put` and `put_absent`, what the object is to hold, as text. |
+| `prefix`, `after` | For `list`, what the keys begin with, and what they sort after, left out where that is nothing. |
+| `deep` | For `list`, whether a key with a `/` after the prefix is named itself, and not by what it begins with. |
 
 The request is not signed: it is signed as any other, under S3's rules.
 
@@ -242,6 +244,13 @@ ASCII letters, digits, `.` and `-` beginning and ending with a letter or a
 digit; then `bad_key`, for a key that is empty, longer than 1024 bytes, or
 has a segment that is `.` or `..`.
 
+For `list`, `url` is the endpoint, `/`, the bucket and a query: its names
+in the order of their bytes, as they are signed, `delimiter=%2F` where
+`deep` is `false`, `encoding-type=url`, `list-type=2`, `max-keys=1000`,
+`prefix`, and `start-after` where `after` is not empty, each value
+escaped as a key is. `most` is 4194304, and `bad_key` is for a `prefix`
+longer than 1024 bytes or an `after` longer than 1028.
+
 ## `s3_answer`: S3's answer read
 
 The input holds:
@@ -262,7 +271,15 @@ The input holds:
 - `put_absent`: `put`, which is `false` where the status is `412`, an
   object being there;
 - `modified`: `modified`, the instant in RFC 3339, or `null` where the key
-  holds no object.
+  holds no object;
+- `list`: `keys`, each `Key` of the `Contents` of a `ListBucketResult`;
+  `prefixes`, each `Prefix` of its `CommonPrefixes`; and `more`, the last
+  of them all in the order of their bytes where `IsTruncated` is `true`,
+  and `null` where it is `false`.
+
+A name of a listing is read as a URL escapes it, a `+` as a space and a
+`%` with two hexadecimal digits as a byte, where the answer holds
+`<EncodingType>url</EncodingType>`, and as it stands otherwise.
 
 An answer to `modified` that is an object with no `Last-Modified`, or one
 that is no HTTP date, is the error `undated`.
@@ -284,6 +301,18 @@ The kinds are `refused`, for any other status, with `status` beside it,
 was read, with `most_bytes` beside it: the least of `most` and what was
 read, the limit that held. A body that is `null` was read within no
 limit of its own, so its case's `most` is the one that held.
+
+An answer to `list` with a status of success is the error `bad_listing`
+where it is no listing read whole:
+
+- it has no body, or no `<ListBucketResult` with a `</ListBucketResult>`
+  after it;
+- its `IsTruncated` is not `true` or `false`;
+- a `Contents` or a `CommonPrefixes` does not end, or has no `Key` or
+  `Prefix` that does;
+- a name holds a `&` or a `<`, an escape that is no `%` and two
+  hexadecimal digits, or bytes that are no UTF-8;
+- it holds more, and names nothing.
 
 ## Where the cases come from
 
@@ -323,7 +352,8 @@ Reference*; `secrets/values/rds-postgres`, `documentdb` and
 Manager secrets*, in its user guide, gives a secret.
 
 The error documents of `s3/answer/` are written as the *Error responses*
-page of the *Amazon S3 API Reference* writes one.
+page of the *Amazon S3 API Reference* writes one, and its listings as the
+page of *ListObjectsV2* does.
 
 `lambda/request/function-url-documented` is the request payload of *Invoking
 Lambda function URLs*, in the *AWS Lambda Developer Guide*, as it is written
