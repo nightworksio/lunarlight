@@ -33,7 +33,7 @@ fn deep(text: &str) -> Value {
 }
 
 /// The rules of `input`, as the bridge reads them, none being what ships,
-/// and the values they know and hand, each lent as a handle at the place
+/// and the values they know, hand and draw with, each lent as a handle at the place
 /// the rules name.
 fn rules(input: &Value) -> (String, Vec<Secret>) {
     let mut rules = match &input["rules"] {
@@ -54,6 +54,11 @@ fn rules(input: &Value) -> (String, Vec<Secret>) {
             secrets.push(Secret::new(given.as_str().unwrap().as_bytes(), None));
             *given = json!(place);
         }
+    }
+    if let Some(key) = rules.get_mut("marker_key") {
+        let place = secrets.len();
+        secrets.push(Secret::new(key.as_str().unwrap().as_bytes(), None));
+        *key = json!(place);
     }
     (rules.to_string(), secrets)
 }
@@ -293,6 +298,8 @@ fn answer(input: &Value) -> Result<Value, Failure> {
             "text": deep(&redactor.text(given))["text"],
             "taken": deep(&redactor.taken(given)),
         })
+    } else if let Some(given) = input["scan"].as_str() {
+        deep(&redactor.scan(given))
     } else if input.get("pieces").is_some() {
         let longest = input["longest_line"]
             .as_u64()

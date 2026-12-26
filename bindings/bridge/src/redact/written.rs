@@ -1,6 +1,6 @@
 //! Rules a host writes value by value, as it reads them from its own
 //! arguments: the marker, the keys and the shapes, and each known value and
-//! value handed, held as a secret the rules name by its place. A host's
+//! value handed and the key markers are drawn with, held as a secret the rules name by its place. A host's
 //! `Rules` is this, so its glue reads its values and decides nothing.
 
 use serde_json::{Map, Value, json};
@@ -82,6 +82,14 @@ impl Writing {
         Ok(())
     }
 
+    /// The key each marker is drawn from its value with: any bytes, the one
+    /// value the rules name that is no text. One too short is refused where
+    /// a redactor is made, an empty one among them.
+    pub fn marker_key(&mut self, key: &[u8]) {
+        let place = self.held(Secret::new(key, None));
+        self.rules.insert("marker_key".to_owned(), json!(place));
+    }
+
     /// The rules written, with every value they name.
     #[must_use]
     pub fn written(mut self) -> Written {
@@ -103,9 +111,14 @@ impl Writing {
             return Ok(None);
         }
         std::str::from_utf8(value).map_err(|_| NotText)?;
+        Ok(Some(self.held(Secret::new(value, name))))
+    }
+
+    /// The place of `secret` among the secrets.
+    fn held(&mut self, secret: Secret) -> usize {
         let place = self.secrets.len();
-        self.secrets.push(Secret::new(value, name));
-        Ok(Some(place))
+        self.secrets.push(secret);
+        place
     }
 }
 

@@ -52,6 +52,33 @@ fn rules_name_each_value_by_its_place_and_write_none_of_them() {
 }
 
 #[test]
+fn a_key_to_draw_markers_with_is_any_bytes_named_by_its_place() {
+    let mut writing = Writing::new(MARKER, false);
+    writing.known(b"swordfish", None).unwrap();
+    writing.marker_key(&[0xff; 32]);
+    let written = writing.written();
+    let rules: Value = serde_json::from_str(written.rules()).unwrap();
+    assert_eq!(rules["marker_key"], json!(1));
+    assert_eq!([written.known(), written.secrets().len()], [1, 2]);
+    let drawn = text(&written, "swordfish");
+    assert!(
+        drawn.as_str().unwrap().starts_with("[REDACTED:~"),
+        "{drawn}"
+    );
+    assert_eq!(
+        text(&written, "password=swordfish"),
+        json!(format!("password={}", drawn.as_str().unwrap()))
+    );
+
+    // An empty one is no key, and never the same as none.
+    let mut writing = Writing::new(MARKER, false);
+    writing.marker_key(b"");
+    let written = writing.written();
+    let refused = Redactor::new(written.rules(), &written.secrets()).unwrap_err();
+    assert_eq!(refused.kind, "marker_key");
+}
+
+#[test]
 fn a_value_that_is_not_utf8_is_refused_and_not_held() {
     let mut writing = Writing::new(MARKER, false);
     assert_eq!(writing.known(b"\xFFkey", Some("K")), Err(NotText));
