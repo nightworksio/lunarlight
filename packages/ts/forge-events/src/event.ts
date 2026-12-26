@@ -11,6 +11,7 @@ import {
     Person,
     PullRequest,
     Release,
+    type RepositoryInfo,
 } from '@nightworksio/lunarlight-forge';
 import {
     atAny,
@@ -296,7 +297,7 @@ const TAGS = 'refs/tags/';
 
 /** What a push holds. */
 interface PushFields {
-    readonly repository: string;
+    readonly source: RepositoryInfo;
     readonly reference: string;
     readonly before: string;
     readonly after: string;
@@ -338,13 +339,13 @@ export class Push {
         const listedNode = maybe(found, 'commits');
         const listed = listedNode === undefined ? [] : items(listedNode);
         const total = maybeNumber(found, gitlab ? 'total_commits_count' : 'total_commits');
-        const repository = gitlab ? labProject(found) : hubRepository(found);
+        const source = gitlab ? labProject(found) : hubRepository(forge, found);
         const read = listed.map((commit) => PushedCommit.read(forge, commit));
         const commits = read.slice(0, limits.mostCommits());
         const fewer = total !== undefined && total > listed.length;
         const full = forge === 'github' && listed.length >= limits.mostGithubPushed();
         return new Push({
-            repository,
+            source,
             reference,
             before,
             after: afterAt,
@@ -357,7 +358,15 @@ export class Push {
 
     /** The full path of the repository it was pushed to: `owner/name`, or a GitLab project's path through its groups. */
     repository(): string {
-        return this.#of.repository;
+        return this.#of.source.path;
+    }
+
+    /**
+     * The repository it was pushed to, as the delivery describes it: its id, its page, who may see it and
+     * the rest a caller routes or filters by, each where the forge says.
+     */
+    source(): RepositoryInfo {
+        return this.#of.source;
     }
 
     /** The reference it moved, in full: `refs/heads/main`, `refs/tags/v1.2.0`. */
@@ -563,13 +572,18 @@ function releaseAction(forge: Forge, said: string): ReleaseAction {
 
 /** A release event, as any of the forges describes it. */
 export class ReleaseEvent {
-    readonly #repository: string;
+    readonly #source: RepositoryInfo;
     readonly #action: ReleaseAction;
     readonly #said: string;
     readonly #release: Release;
 
-    private constructor(repository: string, said: string, action: ReleaseAction, release: Release) {
-        this.#repository = repository;
+    private constructor(
+        source: RepositoryInfo,
+        said: string,
+        action: ReleaseAction,
+        release: Release,
+    ) {
+        this.#source = source;
         this.#said = said;
         this.#action = action;
         this.#release = release;
@@ -592,7 +606,7 @@ export class ReleaseEvent {
                 created: maybeText(found, 'created_at'),
                 released: maybeText(found, 'released_at'),
             };
-            const repository = labProject(found);
+            const source = labProject(found);
             const release = Release.of({
                 tag: read.tag,
                 name: read.name,
@@ -604,17 +618,30 @@ export class ReleaseEvent {
                 created: hookAtAny(read.created),
                 published: hookAtAny(read.released),
             });
-            return new ReleaseEvent(repository, said, releaseAction(forge, said), release);
+            return new ReleaseEvent(source, said, releaseAction(forge, said), release);
         }
         const found = members(node);
         const said = text(found, 'action');
         const release = Release.read(forge, needed(found, 'release'));
-        return new ReleaseEvent(hubRepository(found), said, releaseAction(forge, said), release);
+        return new ReleaseEvent(
+            hubRepository(forge, found),
+            said,
+            releaseAction(forge, said),
+            release,
+        );
     }
 
     /** The full path of the repository the release is of. */
     repository(): string {
-        return this.#repository;
+        return this.#source.path;
+    }
+
+    /**
+     * The repository the release is of, as the delivery describes it: its id, its page, who may see it and
+     * the rest a caller routes or filters by, each where the forge says.
+     */
+    source(): RepositoryInfo {
+        return this.#source;
     }
 
     /** What it did to the release. */
@@ -703,19 +730,19 @@ function labState(said: string): 'open' | 'closed' | 'merged' {
 
 /** A pull request event, as any of the forges describes it. */
 export class PullEvent {
-    readonly #repository: string;
+    readonly #source: RepositoryInfo;
     readonly #action: PullAction;
     readonly #said: string;
     readonly #before: string | undefined;
     readonly #pull: PullRequest;
 
     private constructor(
-        repository: string,
+        source: RepositoryInfo,
         [action, said]: readonly [PullAction, string],
         before: string | undefined,
         pull: PullRequest,
     ) {
-        this.#repository = repository;
+        this.#source = source;
         this.#action = action;
         this.#said = said;
         this.#before = before;
@@ -736,7 +763,7 @@ export class PullEvent {
         const pull = PullRequest.read(forge, needed(found, 'pull_request'));
         const before = maybeText(found, 'before');
         return new PullEvent(
-            hubRepository(found),
+            hubRepository(forge, found),
             [hubAction(forge, said, pull), said],
             before,
             pull,
@@ -747,7 +774,7 @@ export class PullEvent {
     static #lab(node: Node): PullEvent {
         const found = members(node);
         const user = maybe(found, 'user');
-        const repository = labProject(found);
+        const source = labProject(found);
         const attributes = members(needed(found, 'object_attributes'));
         const last = maybe(attributes, 'last_commit');
         const read = {
@@ -791,12 +818,20 @@ export class PullEvent {
             merged: undefined,
             closed: undefined,
         });
-        return new PullEvent(repository, [action, read.said], read.oldrev, pull);
+        return new PullEvent(source, [action, read.said], read.oldrev, pull);
     }
 
     /** The full path of the repository it is to be merged into. */
     repository(): string {
-        return this.#repository;
+        return this.#source.path;
+    }
+
+    /**
+     * The repository it is to be merged into, as the delivery describes it: its id, its page, who may see it and
+     * the rest a caller routes or filters by, each where the forge says.
+     */
+    source(): RepositoryInfo {
+        return this.#source;
     }
 
     /** What it did to the pull request. */

@@ -2,7 +2,12 @@
 // GitHub Actions workflow run, a GitLab pipeline or a Forgejo Actions run, as the Rust crate's
 // `event::run` module reads them.
 
-import { Check, type CheckState, type Forge } from '@nightworksio/lunarlight-forge';
+import {
+    Check,
+    type CheckState,
+    type Forge,
+    type RepositoryInfo,
+} from '@nightworksio/lunarlight-forge';
 import {
     maybe,
     maybeNumber,
@@ -21,7 +26,7 @@ export const WORKFLOW_RUN = 'workflow_run';
 
 /** What a run holds. */
 interface RunFields {
-    readonly repository: string;
+    readonly source: RepositoryInfo;
     readonly id: number;
     readonly number: number | undefined;
     readonly attempt: number | undefined;
@@ -64,7 +69,7 @@ export class WorkflowRun {
             };
             return new WorkflowRun({
                 ...fields,
-                repository: labProject(found),
+                source: labProject(found),
                 attempt: undefined,
                 state: Check.stateOfStatus('gitlab', status),
                 said: status,
@@ -88,7 +93,7 @@ export class WorkflowRun {
             };
             return new WorkflowRun({
                 ...fields,
-                repository: hubRepository(run),
+                source: hubRepository('forgejo', run),
                 attempt: undefined,
                 state: Check.stateOfRan('forgejo', fields.said),
             });
@@ -110,9 +115,9 @@ export class WorkflowRun {
         };
         const workflow = maybe(found, 'workflow');
         const named = workflow === undefined ? undefined : maybeText(members(workflow), 'name');
-        const repository = hubRepository(found);
+        const source = hubRepository(forge, found);
         return new WorkflowRun({
-            repository,
+            source,
             id: fields.id,
             number: fields.number,
             attempt: fields.attempt,
@@ -129,7 +134,15 @@ export class WorkflowRun {
 
     /** The full path of the repository it ran in. */
     repository(): string {
-        return this.#of.repository;
+        return this.#of.source.path;
+    }
+
+    /**
+     * The repository it ran in, as the delivery describes it: its id, its page, who may see it and
+     * the rest a caller routes or filters by, each where the forge says.
+     */
+    source(): RepositoryInfo {
+        return this.#of.source;
     }
 
     /** Its id on the forge. */

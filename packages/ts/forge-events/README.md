@@ -11,7 +11,9 @@ Its body is read within `EventLimits` into one model: a `Push` with its
 commits, the paths they changed and whether the forge cut them short, a
 `ReleaseEvent`, a `PullEvent`, a `WorkflowRun` or an `IssueEvent`. Each action
 is read into one with the forge's own word kept beside it, and each item is
-the core's `Commit`, `Release`, `PullRequest` or `Issue`.
+the core's `Commit`, `Release`, `PullRequest` or `Issue`. Its `source` is
+the repository as the delivery describes it: its id, its page, who may see it,
+its topics and the rest, and what the forge did not say left unsaid.
 
 Whether a delivery came from its forge is `@nightworksio/lunarlight-webhook`'s
 to verify, by the scheme of the forge the headers name, before its body is

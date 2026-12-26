@@ -1,14 +1,14 @@
 // What every webhook delivery's body is read with, past the core's readers: a time as GitLab writes
 // most of the times in its webhooks, and the repository a delivery names, each forge's way.
 
+import type { Forge, Moment, RepositoryInfo } from '@nightworksio/lunarlight-forge';
 import {
     type Members,
     at,
-    members,
+    hubInfo,
+    labInfo,
     needed,
-    text,
 } from '@nightworksio/lunarlight-forge/family/read';
-import type { Moment } from '@nightworksio/lunarlight-forge';
 
 /**
  * The time of day of a time as GitLab writes most of the times in its webhooks, in UTC: a date and
@@ -32,12 +32,12 @@ export function hookAtAny(written: string | undefined): Moment | undefined {
     return written === undefined ? undefined : hookAt(written);
 }
 
-/** The full path of the repository GitHub, Forgejo and Gitea name as `repository`. */
-export function hubRepository(found: Members): string {
-    return text(members(needed(found, 'repository')), 'full_name');
+/** The repository GitHub, Forgejo and Gitea describe as `repository`, as `forge` writes it. */
+export function hubRepository(forge: Forge, found: Members): RepositoryInfo {
+    return hubInfo(forge, needed(found, 'repository'));
 }
 
-/** The full path of the project GitLab names as `project`. */
-export function labProject(found: Members): string {
-    return text(members(needed(found, 'project')), 'path_with_namespace');
+/** The project GitLab describes as `project`. */
+export function labProject(found: Members): RepositoryInfo {
+    return labInfo(needed(found, 'project'));
 }
