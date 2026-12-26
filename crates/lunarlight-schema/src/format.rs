@@ -72,6 +72,31 @@ pub(crate) fn holds(format: &str, text: &str, pattern: usize) -> Option<bool> {
     })
 }
 
+/// Whether `text` is a `date-time`: a moment as RFC 3339 writes one, a full
+/// date, `T` in either case, and a full time with its offset, a leap second
+/// taken where UTC adds one. It is the format of that name, for a reader of
+/// a value that has no schema.
+#[must_use]
+pub fn is_date_time(text: &str) -> bool {
+    date_time(text)
+}
+
+/// Whether `text` is a `uri`: a reference with a scheme, each part of it in
+/// the grammar of RFC 3986. It is the format of that name, for a reader of
+/// a value that has no schema.
+#[must_use]
+pub fn is_uri(text: &str) -> bool {
+    uri::reference(text, uri::Form::Uri)
+}
+
+/// Whether `text` is a `uri-reference`: a URI, or a reference relative to
+/// one, the empty text among them, by the grammar of RFC 3986. It is the
+/// format of that name, for a reader of a value that has no schema.
+#[must_use]
+pub fn is_uri_reference(text: &str) -> bool {
+    uri::reference(text, uri::Form::UriReference)
+}
+
 /// A text read a byte at a time, by the grammar of RFC 3339's dates and
 /// times, whose every part is ASCII.
 struct Cursor<'t> {
