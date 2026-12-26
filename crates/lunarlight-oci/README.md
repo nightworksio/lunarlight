@@ -61,7 +61,9 @@ What is here:
   caller.
 - `Catalog`, which `Registry::catalog` starts: every repository the
   registry's catalog names, page by page as `Tags` reads them, or its
-  first page alone, with a token of the scope `registry:catalog:*`.
+  first page alone, with a token of the scope `registry:catalog:*`. A
+  name that is not written as a repository's is passed over, and
+  `PassedOver` says which.
 - `Manifest`, an `Index` or an `Image` of OCI or of Docker's
   second schema, told apart by `Form`, and `Artifact`, the manifest
   of an artifact to push. `media` names the media types.
