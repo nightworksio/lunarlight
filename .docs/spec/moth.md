@@ -42,7 +42,7 @@ What Moth is not:
 | Crate | What it holds | May name |
 |-------|---------------|----------|
 | `moth` | the core: the router, the context and its extractors, the pipeline, the entry points | kit components, and the outside crates its row lists |
-| `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`, `moth-contract`, `moth-mcp` | `moth`, kit components, `moth-contract` where it is `moth-mcp`, and the outside crates its row lists |
+| `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-webhook`, `moth-auth`, `moth-otel`, `moth-contract`, `moth-mcp` | `moth`, kit components, `moth-contract` where it is `moth-mcp`, and the outside crates its row lists |
 | `moth-<host>` | a host: `moth-tokio`, `moth-workers`, `moth-spin`, `moth-fastly`, `moth-lambda` | `moth`, the feature crates whose ports it gives, the kit's adapters for its host, and the outside crates its row lists |
 | `moth-cli` | the commands: a tool that drives an application, on the hosts' line | `moth`, the feature crates whose commands it runs, kit components, and the outside crates its row lists |
 | `moth-derive` | optional derives of `Named` and `Typed`, each an `impl` written by hand otherwise; no crate names it | kit components, and `proc-macro2`, `quote` and `syn` |
@@ -635,6 +635,28 @@ its value carried as text, a character for each byte, and each wait a
 every host. One Workflow holds every workflow of an application: an
 instance is known there by its workflow's name and its id joined by
 `_`, and its input names its workflow.
+
+## Webhooks that go out
+
+`moth-webhook` runs an application's webhooks with `app.run_webhooks`: their
+tables are made as it starts, what is due is sent from the scheduled job
+`webhooks`, and a handler that writes one takes them as `Sending`.
+
+How each is signed, where it may be sent, how often it is tried and when a
+subscriber is switched off is [`webhook-sender`](l3-work.md)'s, a component
+of the kit. A webhook that comes in is the core's, `app.webhook`.
+
+`Sending` says its need: an application that takes it in a handler and runs
+no webhooks is refused `unwired` as it starts, since what the handler wrote
+would never be sent.
+
+| Host | Where they are kept | A name that leads inside |
+|------|---------------------|--------------------------|
+| A native process | its SQL database | refused, and the request held to the addresses that were judged |
+| Cloudflare Workers | D1 | for the platform's network, as a Worker looks no name up |
+| Spin | its SQL database | for the runtime's `allowed_outbound_hosts` |
+| AWS Lambda | a SQL database the application brings | as a native process |
+| Fastly Compute | none: it has neither SQL nor scheduled jobs | |
 
 ## Auth
 

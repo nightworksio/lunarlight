@@ -20,7 +20,7 @@ fn the_layers_are_ordered_as_spec_2_2_orders_them() {
 #[test]
 fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
     let core: Vec<&str> = core_crates().collect();
-    assert_eq!(core.len(), 101);
+    assert_eq!(core.len(), 102);
     assert!(core.contains(&"lunarlight-egress"));
     assert!(
         !core
@@ -615,6 +615,7 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
             ("lunarlight-moth-sql", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-queue", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-workflow", Layer::MothFeatures, Role::Core),
+            ("lunarlight-moth-webhook", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-auth", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-otel", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-contract", Layer::MothFeatures, Role::Core),
@@ -677,6 +678,7 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
         lists,
         [
             ("lunarlight-moth", &["http", "serde", "serde_json"][..]),
+            ("lunarlight-moth-webhook", &["http"][..]),
             ("lunarlight-moth-auth", &["http"][..]),
             ("lunarlight-moth-otel", &["http"][..]),
             ("lunarlight-moth-contract", &["http"][..]),

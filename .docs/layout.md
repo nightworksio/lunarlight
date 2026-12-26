@@ -30,7 +30,7 @@ lunarlight/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-shots/     `shots`, a local browser shooting pages' marked elements
     lunarlight-moth/      Moth's core (2.4), its feature crates, hosts and derives:
-    lunarlight-moth-sql/ -moth-queue/ -moth-workflow/ -moth-auth/
+    lunarlight-moth-sql/ -moth-queue/ -moth-workflow/ -moth-webhook/ -moth-auth/
     lunarlight-moth-otel/ -moth-contract/ -moth-mcp/ -moth-cli/
     lunarlight-moth-tokio/ -moth-workers/ -moth-spin/ -moth-lambda/
     lunarlight-moth-derive/

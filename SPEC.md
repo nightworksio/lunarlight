@@ -268,8 +268,8 @@ L3 edges     .0 egress · pace · store · files · open
              .4 webhook-sender
 L4 proof     testkit · cassette · doctor
 moth core    moth
-moth features .0 moth-sql · moth-queue · moth-workflow · moth-auth
-                 moth-otel · moth-contract
+moth features .0 moth-sql · moth-queue · moth-workflow · moth-webhook
+                 moth-auth · moth-otel · moth-contract
               .1 moth-mcp
 moth hosts   moth-tokio · moth-workers · moth-spin · moth-fastly · moth-lambda
              moth-cli

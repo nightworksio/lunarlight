@@ -3166,6 +3166,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-moth-webhook"
+version = "0.0.0"
+dependencies = [
+ "http",
+ "lunarlight-clock",
+ "lunarlight-egress",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-moth",
+ "lunarlight-queue",
+ "lunarlight-rand",
+ "lunarlight-schedule",
+ "lunarlight-secret",
+ "lunarlight-store",
+ "lunarlight-store-sqlite",
+ "lunarlight-testkit",
+ "lunarlight-webhook-sender",
+ "tokio",
+]
+
+[[package]]
 name = "lunarlight-moth-workers"
 version = "0.0.0"
 dependencies = [

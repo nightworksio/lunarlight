@@ -50,6 +50,10 @@ each extractor says what it needs.
   `Wiring::keeping` puts beside each request of its route. It is the
   route's, and no state of the process.
 
+What a feature crate's middleware gives is a need too. `Sending`, the
+webhooks a handler writes, needs `app.run_webhooks` of `moth-webhook`: the
+route builds without it, and what it wrote would wait for ever.
+
 A parameter is taken by a type that names it, a `Param<P>` whose `P` says
 its name and what its value is read as. `Path` hands over whatever the
 template names, and answers none for a name it does not.

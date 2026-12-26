@@ -683,6 +683,10 @@ pub(super) const ROWS: &[Component] = &[
     },
     Component {
         outside: Some(&["http"]),
+        ..core("lunarlight-moth-webhook", Layer::MothFeatures)
+    },
+    Component {
+        outside: Some(&["http"]),
         ..core("lunarlight-moth-auth", Layer::MothFeatures)
     },
     Component {

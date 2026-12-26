@@ -1,0 +1,55 @@
+[package]
+name = "lunarlight-moth-webhook"
+description = "The webhooks a Moth application sends: handed to its handlers, and sent from a scheduled job"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+default = ["problem"]
+# Every error of the engine explains itself as a
+# `lunarlight_problem::Problem` under the application's code. On by
+# default, as Moth's core is, since an application answers each error as a
+# problem; an application that answers otherwise turns it off.
+problem = ["lunarlight-moth/problem", "lunarlight-webhook-sender/problem"]
+
+[dependencies]
+# The request the webhooks are put beside, for a handler to take.
+http.workspace = true
+# The time a delivery is due and is signed at.
+lunarlight-clock.workspace = true
+# The resolver a webhook's address is judged by.
+lunarlight-egress.workspace = true
+# The client a webhook leaves through.
+lunarlight-http.workspace = true
+# The application, its start, its jobs and what a handler takes.
+lunarlight-moth = { workspace = true, features = ["schedule"] }
+# The draws that spread a wait.
+lunarlight-rand.workspace = true
+# When the job that sends the webhooks fires.
+lunarlight-schedule.workspace = true
+# The database the webhooks are kept in.
+lunarlight-store.workspace = true
+# The engine: the webhooks, their subscribers, and the runs that send them.
+lunarlight-webhook-sender.workspace = true
+
+[dev-dependencies]
+# The event a test's handler sends.
+lunarlight-json.workspace = true
+lunarlight-queue.workspace = true
+# The key a test's subscriber is signed for.
+lunarlight-secret.workspace = true
+# SQLite in memory, which runs each transaction on one of tokio's blocking
+# threads.
+lunarlight-store-sqlite.workspace = true
+# The fakes: a client, a resolver, a clock, a schedule on UTC's wall clock
+# and the subscribers.
+lunarlight-testkit = { workspace = true, features = ["clock", "egress", "http", "schedule", "webhook-sender"] }
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

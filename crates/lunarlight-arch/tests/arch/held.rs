@@ -139,8 +139,8 @@ fn of_moth_s_feature_crates_the_tools_alone_name_another_which_is_the_contract()
     assert_eq!(edges, [("lunarlight-moth-mcp", "lunarlight-moth-contract")]);
 }
 
-/// ADR-0012, decision 8: sign-in, a queue, a migration's run and a workflow
-/// are components of the kit, and the feature crate that joins each to an
+/// ADR-0012, decision 8: sign-in, a queue, a migration's run, a workflow and
+/// the webhooks an application sends are components of the kit, and the feature crate that joins each to an
 /// application re-exports none of it, so that a type has one name.
 #[test]
 fn a_feature_crate_that_joins_an_engine_re_exports_nothing_of_the_kit() {
@@ -148,6 +148,7 @@ fn a_feature_crate_that_joins_an_engine_re_exports_nothing_of_the_kit() {
         ("lunarlight-moth-auth", "lunarlight-signin"),
         ("lunarlight-moth-queue", "lunarlight-queue"),
         ("lunarlight-moth-sql", "lunarlight-sql"),
+        ("lunarlight-moth-webhook", "lunarlight-webhook-sender"),
         ("lunarlight-moth-workflow", "lunarlight-workflow"),
     ];
     let workspace = workspace();

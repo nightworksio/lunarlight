@@ -97,6 +97,7 @@ assert_eq!(response.body(), b"Buy milk");
 | [`lunarlight-moth-sql`](../../crates/lunarlight-moth-sql/README.md) | migrations run as an application starts, over [`lunarlight-sql`](../../crates/lunarlight-sql/README.md) |
 | [`lunarlight-moth-queue`](../../crates/lunarlight-moth-queue/README.md) | the consumers of an application's queues, over [`lunarlight-queue`](../../crates/lunarlight-queue/README.md) |
 | [`lunarlight-moth-workflow`](../../crates/lunarlight-moth-workflow/README.md) | an application's workflows, kept for its host, over [`lunarlight-workflow`](../../crates/lunarlight-workflow/README.md) |
+| [`lunarlight-moth-webhook`](../../crates/lunarlight-moth-webhook/README.md) | the webhooks an application sends, over [`lunarlight-webhook-sender`](../../crates/lunarlight-webhook-sender/README.md) |
 | [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md) | a request's session, bearer token and policies as a handler's arguments, over [`lunarlight-signin`](../../crates/lunarlight-signin/README.md) |
 | [`lunarlight-moth-otel`](../../crates/lunarlight-moth-otel/README.md) | a span per request and job, metrics, Prometheus |
 | [`lunarlight-moth-contract`](../../crates/lunarlight-moth-contract/README.md) | OpenAPI, typed clients, and a check against the released contract |
@@ -124,6 +125,8 @@ assert_eq!(response.body(), b"Buy milk");
 - [Tools for assistants](tools.md): functions an assistant calls over the
   Model Context Protocol, and who may call them.
 - [Queues](queues.md), [workflows](workflows.md) and [SQL](sql.md).
+- [Webhooks that go out](webhooks.md): events sent to your subscribers,
+  signed and tried again.
 - [From an ORM to SQL](from-an-orm.md): finding, filtering, relations,
   N+1, transactions, pages and factories, each as a statement.
 - [Events and sockets](streams.md): server-sent events and the
