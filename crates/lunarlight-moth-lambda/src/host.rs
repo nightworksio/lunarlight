@@ -216,7 +216,10 @@ where
     ///
     /// The role needs `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject`
     /// on the bucket's objects, and `s3:ListBucket` on the bucket, without
-    /// which S3 answers a file that is not there as a refusal.
+    /// which S3 answers a file that is not there as a refusal. A file written
+    /// a piece at a time, as a `StagedFiles`, needs
+    /// `s3:AbortMultipartUpload` too, and a sweep
+    /// `s3:ListBucketMultipartUploads` on the bucket.
     ///
     /// # Errors
     ///
