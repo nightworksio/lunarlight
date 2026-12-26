@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Builds every core crate for both wasm32 targets (SPEC 2.1, principle 2),
 # and each one that has a `js` feature once more with it, the `lunarlight`
-# crate with its layers, by default and with `js`, lunarlight-crypto-native's
-# `Ring` for wasm32-wasip1 and wasm32-wasip2, and the page a person tries the
-# parts of a page on.
+# crate with its layers, by default and with `js`, and
+# lunarlight-crypto-native's `Ring` for wasm32-wasip1 and wasm32-wasip2.
 # The list of core crates is asked of lunarlight-arch, whose table is the one
 # place that says which crates are core and which are runtime adapters.
 set -euo pipefail
@@ -106,9 +105,3 @@ else
 fi
 echo "wasm: wasm32-unknown-unknown, the lunarlight crate with js"
 build --target wasm32-unknown-unknown -p lunarlight --features js
-
-# lunarlight-dom's example is a page for a browser. No test runs it and the
-# host's build leaves it empty, so it is built here. affected.py reaches this
-# job by a change to the crate, which is no core crate.
-echo "wasm: wasm32-unknown-unknown, the example page of lunarlight-dom"
-build --target wasm32-unknown-unknown -p lunarlight-dom --example page

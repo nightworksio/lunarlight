@@ -138,6 +138,14 @@ wasm *FEATURES:
     built="$(bindings/wasm/build.sh "{{replace(FEATURES, ' ', ',')}}")"
     echo "wasm: the module with {{FEATURES}} is in ${built}"
 
+# page.sh names what it needs; `just page --install` installs the wasm-bindgen
+# of the version in Cargo.lock. A test says that it was skipped where no
+# Chrome is on the PATH, and LUNARLIGHT_CHROME names one that is elsewhere.
+
+# The example page of the DOM adapter, tried by keyboard in a real Chrome.
+page *ARGS:
+    .github/scripts/page.sh {{ARGS}}
+
 # Not part of `ci`: Fastly Compute's target, wasm32-wasip1, is not one the
 # toolchain file installs, and moth-hosts.sh adds it with rustup.
 

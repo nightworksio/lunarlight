@@ -61,8 +61,9 @@ CRATES = {
     "c": {"lunarlight-c"},
     "go": {"lunarlight-c"},
     "windows": {"lunarlight-files-std", "lunarlight-open"},
-    # Beside the core crates (`suites`): the one whose example the job builds.
-    "wasm": {"lunarlight-dom"},
+    # Beside the core crates (`suites`): the page page.sh builds, and what it
+    # is tried by.
+    "wasm": {"lunarlight-dom", "lunarlight-shots"},
 }
 # The suites that follow from what else is reached (`suites`).
 FOLLOWING = {"clippy", "rust", "coverage", "vectors", "ts", "wasmtime", "moth-hosts", "miri", "php",

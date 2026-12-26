@@ -79,8 +79,9 @@ class Workflows(unittest.TestCase):
         self.assertIn("      - run: python3 .github/scripts/codegen_layout.py --check\n", jobs("ci")["codegen-layout"])
         listed = re.search(r"(?ms)^crates=\((.*?)^\)", (HERE / "workerd.sh").read_text()).group(1)
         self.assertEqual(set(listed.split()), affected.CRATES["workerd"])
-        built = re.findall(r"(?m)^build .*-p (lunarlight-[\w-]+) --example \w+$", (HERE / "wasm.sh").read_text())
-        self.assertEqual(set(built), affected.CRATES["wasm"])
+        self.assertIn("      - run: .github/scripts/page.sh --install\n", jobs("ci")["wasm"])
+        page = (HERE / "page.sh").read_text()
+        self.assertEqual(set(re.findall(r"-p (lunarlight-[\w-]+)", page)), affected.CRATES["wasm"])
         windows = jobs("ci")["windows"]
         self.assertIn("    runs-on: windows-latest\n", windows)
         self.assertEqual(re.findall(r"windows\.sh (\w+)\n", windows), ["test", "clippy"])
@@ -168,10 +169,11 @@ class Suites(unittest.TestCase):
         self.assertIn("windows", suites(["crates/lunarlight-open/src/opener.rs"], "crate lunarlight-open\n"))
         self.assertIn("windows", suites([".cargo/config.toml"], "everything\n"))
 
-    def test_the_page_s_adapter_reaches_the_job_that_builds_its_example(self):
-        for path in ("examples/page.rs", "src/page.rs"):
-            found = suites([f"crates/lunarlight-dom/{path}"], "crate lunarlight-dom\n")
-            self.assertEqual(found, {"clippy", "rust", "coverage", "wasm"})
+    def test_the_page_and_what_tries_it_reach_the_job_that_builds_it(self):
+        for path in ("lunarlight-dom/examples/page.html", "lunarlight-dom/src/page.rs", "lunarlight-shots/src/tab.rs"):
+            with self.subTest(path=path):
+                found = suites([f"crates/{path}"], f"crate {path.split('/')[0]}\n")
+                self.assertEqual(found, {"clippy", "rust", "coverage", "wasm"})
 
     def test_a_crate_run_under_wasmtime_reaches_that_suite(self):
         script = next(iter(sorted(ROOT.glob("crates/*/tests/wasmtime.mjs"))))
