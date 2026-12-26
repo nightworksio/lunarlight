@@ -293,11 +293,12 @@ reader it matches does (P9.52).
       counts a refusal's line only in the start of the bytes that is text;
       TS's `RefusedOnLine` counts over all the bytes. Change: one way, held
       by a vector each reader's twins run.
-- [ ] **Q23.13 The rest of TS's case folding.** (S) About 40
-      `toLowerCase`/`toUpperCase` calls remain in TS sources beside bytes'
-      `lower` and `upper`. Change: each that folds a protocol's ASCII
-      text folds it with bytes', as Rust does; each that folds a
-      language's text says why it is Unicode's.
+- [ ] **Q23.13 The rest of TS's case folding.** (S) A protocol's ASCII
+      text is folded with bytes' `lower` and `upper`, as Rust folds it,
+      and a fold of a language's text says why it is Unicode's. Left:
+      `config`'s `php-read.ts`, which folds the digits of a number and a
+      name of PHP's by itself, and `yaml`'s `yaml11.ts`, which folds the
+      words of YAML 1.1 as Unicode does.
 - [x] **Q23.14 A secret found in a URL is known for the recording.** (M)
       A cassette takes a secret out of a request's URL, path or query,
       and records it again where the answer echoes it, as a reset token
@@ -345,10 +346,9 @@ reader it matches does (P9.52).
       and answer "it conforms" or the failures, written three times.
       Change (the owner, 2026-12-14): one helper in testkit, and every
       example and host test takes it.
-- [ ] **Q23.22 One home for the byte codecs.** (M) Base64 and
-      hexadecimal are read and written through outside crates in more
-      than twenty crates, hexadecimal by hand in five places, and
-      percent-encoding by `http`, `url` and `crawl` each. Change (the
-      owner): `lunarlight-encoding`, in the base layer, holds each
-      spelling as a function of its own name; `crypto` and `http` export
-      from it, and every other caller takes it.
+- [ ] **Q23.22 One home for the byte codecs.** (M) `lunarlight-encoding`,
+      in the base layer, holds each spelling of base64, hexadecimal and
+      percent-encoding as a function of its own name; `crypto` and `http`
+      export from it, and every other caller takes it. Left: `crypto`,
+      whose `password.rs` writes bcrypt's own alphabet and whose tests
+      read base64 with the `base64` crate.
