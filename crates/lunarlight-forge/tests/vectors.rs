@@ -233,9 +233,10 @@
 //!   an object of each level by its name, each repository `{ "id", "name",
 //!   "full_name" }`, or `null` where the answer names none, and `within`
 //!   whether it reaches no more than the call asked for. An installation is
-//!   found as `{ "id", "app", "account", "target", "selection",
-//!   "permissions", "suspended" }`, or `null` where it is not there.
-//!   Revoking a token finds `null`.
+//!   found as `{ "id", "app", "slug", "client_id", "account",
+//!   "enterprise", "target", "selection", "permissions", "suspended" }`,
+//!   `enterprise` `{ "id", "slug", "name" }` or `null`, or `null` where it
+//!   is not there. Revoking a token finds `null`.
 //!
 //! The calls of an app are `installation`, an object of one key: `id`, a
 //! number, `repository`, a path, `organization`, `user` or `owner`, a login;
