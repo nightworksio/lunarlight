@@ -67,6 +67,32 @@
 //! [`S3Objects::without_conditional_put`] refuses the call as unsupported
 //! for such a service, before anything is sent.
 //!
+//! # Links
+//!
+//! [`S3Links`] signs the right to one object for a time, so that a client
+//! reads or writes it without the program passing its bytes on. It asks S3
+//! nothing, and a link does what the role may do and no more.
+//!
+//! - A read is a presigned `GET`.
+//! - An upload is S3's POST form, whose policy holds it to a key, a media
+//!   type, a size and a SHA-256: the one way S3 bounds how much is sent.
+//! - An upload of any size is a presigned `PUT`, held to its key and to the
+//!   `Content-Type` it signs.
+//!
+//! [`R2Links`] is the same for R2, which presigns a `GET` and a `PUT` and
+//! takes no form: it implements no `SignedUploads`, so an upload held to a
+//! size is not asked of R2 by mistake. R2 takes a presigned URL at its S3
+//! API's domain alone and not at a custom one. `S3Links` refuses R2's.
+//!
+//! What a browser sends to either is a request of another origin, which the
+//! bucket's own CORS rules let in.
+//!
+//! These are as *Authenticating Requests: Using Query Parameters* and *POST
+//! Policy*, in the *Amazon S3 Developer Guide*, and *Presigned URLs*, in
+//! Cloudflare's R2 documentation, say.
+//!
+//! # What the role may do
+//!
 //! The role needs `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on
 //! the bucket's objects, and `s3:ListBucket` on the bucket: without it, S3
 //! answers a key that is not there `403`, which is a refusal and not an
@@ -83,6 +109,9 @@ use lunarlight_clock::Clock;
 use lunarlight_files::{Keys, ObjectFiles, Objects, ObjectsError};
 use lunarlight_http::{Http, Request, Response};
 
+mod links;
+
+pub use links::{R2Links, S3Links};
 pub use lunarlight_aws::Credentials;
 
 /// The files port kept in a bucket, through `H`, signed at `C`'s time.
@@ -138,6 +167,19 @@ impl Bucket {
             endpoint: configured(s3::SERVICE_ID, &var),
         })
     }
+
+    /// Where S3 is reached for it.
+    fn reached(&self) -> Result<Endpoint, ObjectsError> {
+        let given = self.endpoint.as_deref();
+        Endpoint::resolved(s3::SERVICE, &self.region, given).map_err(ObjectsError::refused)
+    }
+
+    /// What signs its requests with `credentials`, under S3's rules.
+    fn signer(&self, credentials: Credentials) -> Result<Signer, ObjectsError> {
+        Signer::new(credentials, &self.region, s3::SERVICE)
+            .map(|signer| signer.with_rules(Rules::S3))
+            .map_err(ObjectsError::refused)
+    }
 }
 
 /// A bucket's objects, reached through `H` with each request signed at
@@ -168,16 +210,11 @@ impl<H, C> S3Objects<H, C> {
         http: H,
         clock: C,
     ) -> Result<Self, ObjectsError> {
-        let given = bucket.endpoint.as_deref();
-        let endpoint = Endpoint::resolved(s3::SERVICE, &bucket.region, given);
-        let endpoint = endpoint.map_err(ObjectsError::refused)?;
-        let signer = Signer::new(credentials, &bucket.region, s3::SERVICE)
-            .map_err(ObjectsError::refused)?
-            .with_rules(Rules::S3);
+        let endpoint = bucket.reached()?;
         Ok(Self {
             place: endpoint.at(&format!("/{}", bucket.name)),
+            signer: bucket.signer(credentials)?,
             bucket: s3::Bucket::new(&bucket.name, &endpoint).map_err(ObjectsError::refused)?,
-            signer,
             http,
             clock,
             conditional: true,
