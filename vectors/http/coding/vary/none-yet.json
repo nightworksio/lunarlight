@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "coding/vary/none-yet",
+  "input": {
+    "name": "Accept-Encoding"
+  },
+  "expect": {
+    "ok": "Accept-Encoding"
+  }
+}

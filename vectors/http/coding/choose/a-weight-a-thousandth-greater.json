@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/a-weight-a-thousandth-greater",
+  "input": {
+    "field": "gzip;q=0.5, identity;q=0.501",
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "identity"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/passed-over/a-parameter-that-is-no-weight",
+  "input": {
+    "field": "gzip;level=9",
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "identity"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/refused-and-named",
+  "input": {
+    "field": "gzip, gzip;q=0",
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "identity"
+  }
+}

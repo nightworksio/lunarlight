@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/space-around-a-weight",
+  "input": {
+    "field": "gzip \t; q=0.5",
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "gzip"
+  }
+}

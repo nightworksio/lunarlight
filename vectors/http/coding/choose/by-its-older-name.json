@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/by-its-older-name",
+  "input": {
+    "field": "x-gzip",
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "gzip"
+  }
+}

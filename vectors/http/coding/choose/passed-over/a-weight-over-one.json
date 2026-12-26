@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/passed-over/a-weight-over-one",
+  "input": {
+    "field": "gzip;q=1.1",
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "identity"
+  }
+}

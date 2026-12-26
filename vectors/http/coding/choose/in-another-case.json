@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/in-another-case",
+  "input": {
+    "field": "GZIP;Q=1",
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "gzip"
+  }
+}

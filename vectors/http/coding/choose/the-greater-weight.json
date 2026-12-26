@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "coding/choose/the-greater-weight",
+  "input": {
+    "field": "gzip;q=0.5, br;q=0.8",
+    "offered": [
+      "gzip",
+      "br",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "br"
+  }
+}

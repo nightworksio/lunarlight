@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/compress-by-its-older-name",
+  "input": {
+    "field": "x-compress",
+    "offered": [
+      "compress",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "compress"
+  }
+}

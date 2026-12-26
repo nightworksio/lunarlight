@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "coding/choose/the-server-s-first-of-two-as-heavy",
+  "input": {
+    "field": "gzip, br",
+    "offered": [
+      "br",
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "br"
+  }
+}

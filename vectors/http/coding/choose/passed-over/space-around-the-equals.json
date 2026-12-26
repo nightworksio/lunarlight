@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/passed-over/space-around-the-equals",
+  "input": {
+    "field": "gzip;q = 1",
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": "identity"
+  }
+}

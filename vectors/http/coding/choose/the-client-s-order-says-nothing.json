@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/the-client-s-order-says-nothing",
+  "input": {
+    "field": "br, gzip",
+    "offered": [
+      "gzip",
+      "br"
+    ]
+  },
+  "expect": {
+    "ok": "gzip"
+  }
+}

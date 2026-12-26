@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "coding/weakened/weak-already",
+  "input": {
+    "text": "W/\"v1\""
+  },
+  "expect": {
+    "ok": "W/\"v1\""
+  }
+}

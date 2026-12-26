@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "coding/choose/identity-refused",
+  "input": {
+    "field": "identity;q=0",
+    "offered": [
+      "gzip",
+      "identity"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}
