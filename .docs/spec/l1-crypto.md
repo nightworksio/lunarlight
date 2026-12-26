@@ -201,7 +201,10 @@ and its implementations; the other values are in [L1 values](l1.md) and
   key where it has one (Rust's alone, for an implementation whose host
   keeps the private key).
   `Jwk` and `JwkSet` are the keys of RFC 7517. A `JwkSet` skips a member
-  it cannot use (RFC 7517 §5), and a `kid` naming one is `unusable_key`.
+  it cannot use (RFC 7517 §5), and a `kid` naming one is `unusable_key`. A
+  key or a set in which an object names a member twice, however deep, is no
+  JSON of one: of the two values one reader keeps the first and another the
+  last.
   A set is written as an issuer publishes it: `Jwk::public_of`,
   `with_id`, `with_algorithm` and `with_usage` make a key to publish,
   `Jwk::to_public_json` writes its public members with its `kid`, `alg`
@@ -218,8 +221,8 @@ and its implementations; the other values are in [L1 values](l1.md) and
   `Verifier`; it writes the signing input and the token and signs
   through `Signer`. `Compact::unverified_claims` reads what a signed
   token says of itself, its payload as a JSON object, without checking
-  its signature, for a party that only hands the token on. A payload in
-  which an object names a member twice, however deep, is `malformed`.
+  its signature, for a party that only hands the token on. A header or a
+  payload in which an object names a member twice, however deep, is `malformed`.
 - A JWT a caller signs has its header written by `jwt_header`, or by
   `typed_jwt_header` under a type of its own (RFC 8725, section 3.11), and
   its `Claims` in the order they are added, with no space, so the bytes

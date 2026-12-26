@@ -27,9 +27,9 @@ The others are in [L2 engines](l2.md),
   looked at. `kid` picks one of the keys held, and no key is fetched.
 - The claims are `iss`, `sub` and `aud` where the caller names them, `exp`,
   `iat` and a random `jti`, each within its bounds; an `nbf` is held to and
-  any other is passed over. Claims in which an object names a member twice
-  are refused. An issuer is checked where the reader names one. A token
-  that has an audience is read by whoever names it alone.
+  any other is passed over. A header or claims in which an object names a
+  member twice are refused. An issuer is checked where the reader names
+  one. A token that has an audience is read by whoever names it alone.
 - A token has one text and so one hash: what is signed is the text, the
   signature is read in one spelling, and no second signature holds. ES256
   is not offered, as anybody makes a second of each of its signatures.
