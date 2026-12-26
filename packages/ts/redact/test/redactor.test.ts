@@ -351,7 +351,8 @@ test('half a character is not left behind', () => {
 
 test('rules that cannot be kept are refused by name', () => {
     // Each is quoted as the Rust crate's `{:?}` quotes it, half a character as U+FFFD.
-    const advice = 'use one line of text that does not end the way it begins, such as [REDACTED]';
+    const advice =
+        'use one line of text that does not end the way it or another marker begins, such as [REDACTED]';
     for (const [marker, quoted] of [
         ['', '""'],
         [' \u0085', String.raw`" \u{85}"`],
@@ -373,6 +374,22 @@ test('rules that cannot be kept are refused by name', () => {
                 message: `${quoted} cannot stand in place of a credential; ${advice}`,
             }),
         );
+    }
+    // Beside a marker that names a value, or one that is drawn from it, none that another begins
+    // within; one that is a part of another is no other.
+    const known = [{ value: 'hunter2', name: 'DB' }];
+    const markerKey = 'k'.repeat(32);
+    for (const marker of ['x[', 'x[RED', 'x[REDACTED:DB]', 'x[REDACTED:DB]y']) {
+        expect(() => new Redactor({ marker, known, namedKnown: true }), marker).toThrow(RuleError);
+        expect(new Redactor({ marker, known }).text('hunter2')).toBe(marker);
+    }
+    for (const marker of ['x[RED', 'x[REDACTED:~', 'x[REDACTED:~1']) {
+        expect(() => new Redactor({ marker, known, markerKey }), marker).toThrow(RuleError);
+        expect(new Redactor({ marker, known }).text('hunter2')).toBe(marker);
+    }
+    for (const marker of ['[REDACTED]', '[REDACTED:DB]', 'DB]', '[', 'x[REDACTED:A]']) {
+        const redactor = new Redactor({ marker, known, namedKnown: true });
+        expect(redactor.text('hunter2')).toBe('[REDACTED:DB]');
     }
     for (const marker of ['(set, not shown)', '*', 'aab', '﻿', '\u{1F512}']) {
         expect(new Redactor({ marker, shapes: [] }).text('password=x')).toBe(`password=${marker}`);

@@ -15,6 +15,10 @@ export interface Options {
      * because a reader searches a log for it to check that the log was scrubbed. A known value
      * written by its name, with {@link namedKnown}, is `[REDACTED:NAME]` whatever this is: the form a
      * secret is shown in and a reference is read in.
+     *
+     * It is refused, as `marker`, where it is not one line, is blank, or ends the way it or another
+     * marker the redactor writes begins, as `x[` does before `[REDACTED:NAME]`: what is before such a
+     * one would be read as a marker of its own.
      */
     readonly marker?: string | undefined;
     /**

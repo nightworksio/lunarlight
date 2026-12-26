@@ -1,6 +1,6 @@
 // Where in a text the rules match, and writing it without what they matched.
 
-import { debugQuoted, joined, utf8 } from '@nightworksio/lunarlight-bytes';
+import { debugQuoted, joined, same, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import {
     type Open,
@@ -185,19 +185,21 @@ export class Rules {
         spared: Spared,
         key?: MarkerKey,
     ) {
-        if (!standsAlone(marker)) {
-            throw new RuleError(
-                'marker',
-                `${debugQuoted(marker)} cannot stand in place of a credential; use one line of text that does not end the way it begins, such as [REDACTED]`,
-            );
-        }
         // A blank value is left out, as a credential that was never set: looked for, it would be
         // found between every two letters.
         const set = known.filter(({ value }) => !isBlank(value));
-        const values = set.map(({ value }) => utf8(value));
         const { walls, shown } = named ? shownBy(set) : { walls: [], shown: [] };
-        this.marker = marker;
+        const drawn = key === undefined ? [] : [utf8(DRAWN)];
         this.#marker = utf8(marker);
+        const others = [...walls, ...drawn];
+        if (!standsAlone(marker) || others.some((other) => beginsWithin(this.#marker, other))) {
+            throw new RuleError(
+                'marker',
+                `${debugQuoted(marker)} cannot stand in place of a credential; use one line of text that does not end the way it or another marker begins, such as [REDACTED]`,
+            );
+        }
+        const values = set.map(({ value }) => utf8(value));
+        this.marker = marker;
         this.#shown = shown;
         this.#known = set.length;
         this.#keys = keys;
@@ -206,7 +208,6 @@ export class Rules {
         const block = shapes.some((shape) => shape.isBlock) ? [bodyStart] : [];
         this.#filter = new Filter([...shapes.map(({ pattern }) => pattern), ...block]);
         this.#key = key;
-        const drawn = key === undefined ? [] : [utf8(DRAWN)];
         this.#exact = new Exact([this.#marker, ...values, ...walls, ...drawn]);
         this.#drawn = key && 1 + values.length + walls.length;
         this.#names = [
@@ -1011,13 +1012,23 @@ function meets(ranges: readonly Range[], start: number, end: number): boolean {
  * reader searches a log for.
  */
 function standsAlone(marker: string): boolean {
-    const ends = Array.from({ length: marker.length }, (_, at) => marker.slice(at + 1)).filter(
-        (end) => end !== '',
-    );
+    const bytes = utf8(marker);
     return (
         !/\p{Surrogate}/u.test(marker) &&
         !isBlank(marker) &&
         !/[\n\r]/.test(marker) &&
-        !ends.some((end) => marker.startsWith(end))
+        !beginsWithin(bytes, bytes)
     );
+}
+
+/**
+ * Whether `other` begins within `marker`, past its start, so that the end of `marker` may be the
+ * beginning of `other`. Of a marker `x[`, an `x` before `[REDACTED:DB]` would be found as one, and be
+ * kept from the rules that take it out where another marker follows.
+ */
+function beginsWithin(marker: Uint8Array, other: Uint8Array): boolean {
+    return marker.some((_, at) => {
+        const end = marker.subarray(at, at + other.length);
+        return at > 0 && same(end, other.subarray(0, end.length));
+    });
 }
