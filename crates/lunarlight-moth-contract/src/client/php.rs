@@ -5,7 +5,7 @@ use lunarlight_codegen::{Casing, Language, Place, Writer, objects};
 
 use lunarlight_schema::Model;
 
-use super::{Answered, Call, HEADER, Piece, Source, literal, named};
+use super::{Answered, Call, HEADER, Piece, Source, going, literal, named};
 use crate::carrier::Carrier;
 use crate::operation::{Held, Refusal};
 
@@ -354,6 +354,10 @@ fn heading(writer: &mut Writer, call: &Call<'_>, class: &impl Fn(&str) -> String
         .as_deref()
         .map_or_else(|| tags.clone(), |doc| format!("{doc}\n\n{tags}"));
     writer.doc(&doc);
+    if let Some(said) = going(operation) {
+        let said = literal(Language::Php, &said);
+        writer.line(&format!("#[\\Deprecated({said})]"));
+    }
     let typed = |name: &str, required: bool| {
         let variable = variable(name);
         match (call.repeated(name), required) {

@@ -5,7 +5,7 @@ use lunarlight_codegen::{Casing, Language, Opened, Place, Writer};
 use lunarlight_json::{Indent, LineEnd, New};
 use lunarlight_schema::{Constant, Model, Rest, Shape, Struct, Type};
 
-use super::{Answered, Call, HEADER, Piece, Source, literal, named};
+use super::{Answered, Call, HEADER, Piece, Source, doc, literal, named};
 use crate::carrier::Carrier;
 use crate::operation::{Held, Refusal};
 
@@ -689,8 +689,8 @@ fn variable(name: &str) -> String {
 /// Writes the method of `call`.
 fn operation(writer: &mut Writer, call: &Call<'_>) {
     let operation = call.operation;
-    if let Some(doc) = &operation.doc {
-        writer.doc(doc);
+    if let Some(doc) = doc(operation, |said| format!("@deprecated {said}")) {
+        writer.doc(&doc);
     }
     let typed = |name: &str, mark: &str| {
         let ty = if call.repeated(name) {

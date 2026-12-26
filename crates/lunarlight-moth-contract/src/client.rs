@@ -102,6 +102,13 @@ pub struct Source {
 /// names holds it: `Error::Refused` in Rust and the error's `refusal`
 /// in the rest. Any other error holds the status and the body alone.
 ///
+/// An operation that is [`retired`](Operation::retired) is marked as each
+/// language marks one, with since when, the day it goes and what follows
+/// it: `#[deprecated]` in Rust, `@deprecated` in TypeScript,
+/// `#[\Deprecated]` in PHP and the function's docstring in Python, whose
+/// `warnings.deprecated` a Python before 3.13 has not. So a caller's own
+/// tools say so before the route is gone.
+///
 /// A value of a path's parameter or of a query is written as RFC 3986
 /// writes a text it holds as itself: every byte but a letter, a digit and
 /// `-._~` escaped.
@@ -440,6 +447,35 @@ impl<'c> Call<'c> {
     fn queries(&self) -> impl Iterator<Item = &'c str> {
         self.operation.query.iter().map(|query| query.name.as_str())
     }
+}
+
+/// What a client says of `operation` where it is going: since when it is
+/// deprecated and, where each is said, when it goes, what follows it and
+/// where that is explained. Each language says that it is deprecated in a
+/// way of its own.
+fn going(operation: &Operation) -> Option<String> {
+    let retirement = operation.retirement()?;
+    let since = format!("since {}", retirement.since());
+    let sunset = retirement.sunset().map(|at| format!("gone at {at}"));
+    let successor = retirement
+        .successor()
+        .map(|target| format!("{target} follows it"));
+    let documentation = retirement
+        .documentation()
+        .map(|target| format!("explained at {target}"));
+    let said = [Some(since), sunset, successor, documentation];
+    Some(said.into_iter().flatten().collect::<Vec<_>>().join("; "))
+}
+
+/// The doc of the function of `operation`, with what `mark` makes of what
+/// is said of one that is going below it: nothing where neither is said.
+fn doc(operation: &Operation, mark: impl Fn(String) -> String) -> Option<String> {
+    let going = going(operation).map(mark);
+    let docs: Vec<&str> = [&operation.doc, &going]
+        .into_iter()
+        .filter_map(Option::as_deref)
+        .collect();
+    (!docs.is_empty()).then(|| docs.join("\n\n"))
 }
 
 /// `name` as `language` names it in `casing` at `place`. A name of the

@@ -4,7 +4,7 @@
 
 use lunarlight_codegen::{Casing, Language, Place, Writer};
 
-use super::{Answered, Call, HEADER, Piece, Source, literal, named};
+use super::{Answered, Call, HEADER, Piece, Source, doc, literal, named};
 use crate::carrier::Carrier;
 use crate::operation::{Held, Refusal};
 
@@ -773,8 +773,8 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
         "def {name}({}) -> {answer}:",
         parameters.join(", ")
     ));
-    if let Some(doc) = &operation.doc {
-        writer.doc(doc);
+    if let Some(doc) = doc(operation, |said| format!("Deprecated {said}.")) {
+        writer.doc(&doc);
     }
     let mut target: Vec<String> = call
         .pieces

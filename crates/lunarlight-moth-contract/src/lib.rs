@@ -104,7 +104,8 @@
 //!   or Python: the types through `lunarlight-codegen`'s generator, and
 //!   the operations beside them, over a transport of the caller's. Two
 //!   names of a type that the language writes alike are refused, unless
-//!   [`Client::numbered`] asks for a number after the second.
+//!   [`Client::numbered`] asks for a number after the second. An operation
+//!   that is going is marked deprecated as each language marks one.
 //!
 //! - [`Valid`] reads a request's body as [`Typed`] says it is: a body that
 //!   is off its type's schema is answered `422` with one problem that

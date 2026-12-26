@@ -10,6 +10,7 @@ use crate::testing::{Note, Shape, notes};
 
 mod listed;
 mod refused;
+mod retired;
 mod streamed;
 
 /// The files of the client of the contract of notes in `language`.
