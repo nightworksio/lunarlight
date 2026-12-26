@@ -10,18 +10,20 @@ in [quality.md](quality.md).
       read an allow-list entry one way; an origin is written to text in one
       place (it is written in `redirect.rs`, `destination.rs` and
       `origins.rs`); the duration-to-host-unit conversion of fetch and spin is shared.
-- [ ] **Readers share their error shape.** (agent: `lunarlight-extractor`, M)
-      `json`, `markdown`, `xml` and `yaml` each repeat the `Kind`
-      paragraph and the `kind()`/`at()`/`Debug` pattern, and `twice.txt`
-      lists the `Debug` and `Error::new` copies of feed, hls, json, xml and
-      yaml: one shape in `lunarlight-lines`. Their names and kinds follow
-      Q2.1.
-- [ ] **Test helpers live in testkit.** (agent: `lunarlight-extractor`, S) The
-      test-only `sendable` helper (doctor `check.rs`, `report.rs`; http
-      `port/tests.rs`; clock `timer.rs`; store `kv/tests.rs`, `sql/tests.rs`;
-      pace `testing.rs`) and pace's `all` join move to testkit. The withholder's
-      5,271 answer lines are written once by the TS `expect.ts` and read by
-      both the PHP and TS tests.
+- [x] **Readers share their error shape.** (agent: `lunarlight-extractor`, M)
+      `Refusal` in `lunarlight-lines` is the kind, the byte and the line, and
+      `Reason` what a kind says of itself: `crawl`, `feed`, `hls`, `json`,
+      `jsonld`, `xml` and `yaml` name it their `Error` (`Stop` in `jsonld`),
+      and `markdown`'s holds one beside the parser's rule. In TypeScript it
+      is `bytes`' `RefusedOnLine`. The errors of `csv` and `ical` stay their
+      own, as they may name no line and say the limit that was passed, and
+      `twice.txt` says why those of `config` and `toml` do.
+- [x] **Test helpers live in testkit.** (agent: `lunarlight-extractor`, S)
+      `sendable`, `conformance::together`, which joins futures, and `a_turn`,
+      which gives the others a turn, are testkit's, and the crates' tests
+      call them; `port`, which testkit is built on, keeps a `sendable` of
+      its own. The withholder's answers are the vectors of
+      `vectors/secret/withheld/`, which every language reads.
 - [x] **The TS hand-off and the token check are shared.** (agent:
       `lunarlight-bindings`, S) The `useWasm`, matching and error-translation
       code of the redact, webhook and statement packages moves into
@@ -40,10 +42,11 @@ in [quality.md](quality.md).
       bytes, and token years outside ±9999 each get a vector; pure TS and PHP
       change to Rust's answer, and Rust changes first only where it is plainly
       wrong.
-- [ ] **cassette writes through `lunarlight-json`.** (agent:
-      `lunarlight-extractor`, M) json gets an option to quote strings plainly,
-      as serde_json writes them; cassette moves onto it with format v1
-      unchanged byte for byte.
+- [x] **cassette writes through `lunarlight-json`.** (agent:
+      `lunarlight-extractor`, M) `write.rs` builds the file as json's `New`,
+      whose strings are quoted as `JSON.stringify` and serde_json quote
+      them. Format v1 is held byte for byte by `vectors/cassette/files/`,
+      `escaped-text` with every kind of escape among them.
 - [x] **Measure `wasm-opt -Oz`.** (agent: `lunarlight-bindings`, S) On the
       redact, webhook and statement builds. Measured: `-Oz` makes a module
       smaller raw and larger gzipped, so the build runs binaryen 134's
@@ -102,23 +105,24 @@ in [quality.md](quality.md).
       `openid::verify`, `openid::Rules::check` and `screen`) takes
       `&impl Clock`, and each language's package takes a clock of its own.
       The crate doc says when it is read.
-- [ ] **More shared helpers.** (agent: `lunarlight-extractor`, S) One lenient
-      RFC 2822 date reader in http for `http::date` and `feed`; a URL joined
-      against a base by `lunarlight-url`'s `Url::join`, which egress
-      `destination.rs` and feed `link.rs` both call, and a credential
-      stripped from text by `secret::withheld`;
-      the `[REDACTED]` marker pinned by `vectors/secret/`; the
-      xorshift `Draw`, the poll-once `ready` and the hex helpers of the tests
-      in testkit.
+- [x] **More shared helpers.** (agent: `lunarlight-extractor`, S) `http`'s
+      `mail_date` is the one lenient RFC 2822 date reader, of `http_date` and
+      `feed`; egress `destination.rs` and feed `link.rs` join a URL by
+      `lunarlight-url`'s `Url::join`; a credential is stripped from text by
+      `secret::withheld`; `vectors/secret/redaction/` pins the `[REDACTED]`
+      marker. The tests draw from testkit's `Seeded`, poll once by its
+      `answered` and `poll_once`, and read and write hex by its `unhex` and
+      `hex`.
 - [x] **Credential words may name a secret.** (agent: `lunarlight-architect`,
       S) The arch rule on credential words in names lets a field or variant
       carry one when its type is `Secret` or `SecretText`, or when it holds no
       data; a plain string is still refused.
-- [ ] **aws runs the whole published suite.** (agent: `lunarlight-extractor`,
-      S) The suite's two cases that sign a session token,
-      `get-vanilla-with-session-token` and `post-sts-header-before`, join
-      `vectors/aws/sign/suite/`, which gitleaks leaves out with every
-      vector, and `vectors/aws/README.md` says so.
+- [x] **aws runs the whole published suite.** (agent: `lunarlight-extractor`,
+      S) All 38 cases are in `vectors/aws/sign/suite/` and
+      `vectors/aws/presign/suite/`, the two that sign a session token,
+      `get-vanilla-with-session-token` and `post-sts-header-before`, among
+      them. gitleaks leaves them out with every vector, as
+      `vectors/aws/README.md` says, and the runner counts them.
 - [x] **aws presigns.** (agent: `lunarlight-extractor`, M) Query-string
       signing with an expiry, held by AWS's published presign cases.
 - [x] **redact's patterns mean one thing everywhere.** (agent:
@@ -283,10 +287,10 @@ in [quality.md](quality.md).
       `Secret`. Published content (forge's bodies, ActivityPub objects,
       markdown documents) prints, and what routinely carries a credential
       does not, as the owner chose.
-- [ ] **A future is polled once in one place.** (agent:
-      `lunarlight-extractor`, S) `bindings/bridge` polls a future once with
-      a waker of its own in `webhook.rs` (`at_once`) and in
-      `task/suspended.rs`, beside `port::poll_once`, which it may name.
+- [x] **A future is polled once in one place.** (agent:
+      `lunarlight-extractor`, S) `port::poll_once` is that place, and
+      `bindings/bridge` polls by it in `failure.rs` and in
+      `task/suspended.rs`, with no waker of its own.
 - [x] **The last quotes and decoders written apart.** (agent:
       `lunarlight-bindings`, S) PHP problem's `Unexplained.php` quotes by
       `json_encode` and writes `explains nothing:` where Rust's
