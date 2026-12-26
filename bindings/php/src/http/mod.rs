@@ -23,6 +23,7 @@
 
 mod authorization;
 mod base;
+mod coding;
 mod cookie;
 mod date;
 mod errors;
@@ -61,6 +62,7 @@ use ext_php_rs::types::{ZendHashTable, Zval};
 
 pub(crate) use authorization::{Authorization, HeaderCredential};
 pub(crate) use base::{Base, Plain};
+pub(crate) use coding::ContentCoding;
 pub(crate) use cookie::{Cookies, SameSite, SetCookie};
 pub(crate) use date::HttpDate;
 pub(crate) use errors::{
@@ -134,6 +136,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<HeaderCredential>()
         .class::<Percent>()
         .class::<MediaType>()
+        .class::<ContentCoding>()
         .class::<Structured>()
         .class::<Bare>()
         .class::<Item>()

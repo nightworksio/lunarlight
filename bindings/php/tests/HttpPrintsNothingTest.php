@@ -84,6 +84,7 @@ final class HttpPrintsNothingTest extends TestCase
                 ),
                 self::SHOWN,
             ],
+            Http\ContentCoding::class => [null, self::SHOWN],
             Http\MediaType::class => [
                 static fn(): object => Http\MediaType::parse('text/plain') ?? self::none(),
                 self::SHOWN,

@@ -126,6 +126,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/glob/pattern.rs", 250),
     ("bindings/php/src/http/authorization.rs", 300),
     ("bindings/php/src/http/base.rs", 300),
+    ("bindings/php/src/http/coding.rs", 150),
     ("bindings/php/src/http/cookie.rs", 400),
     ("bindings/php/src/http/date.rs", 100),
     ("bindings/php/src/http/errors.rs", 500),
