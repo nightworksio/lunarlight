@@ -48,7 +48,13 @@ enum Asked {
     },
     /// The body of a request, or the answer to it, whole: met by every route
     /// that takes neither piece by piece.
-    Whole { way: Way, what: &'static str },
+    Whole {
+        way: Way,
+        what: &'static str,
+        /// What is taken in its place beside a body read piece by piece,
+        /// where something is.
+        instead: Option<&'static str>,
+    },
     /// Nothing: what is taken cannot be made, whatever the application is
     /// handed.
     Fault(String),
@@ -276,6 +282,18 @@ impl Wiring {
         Self::of(Need(Asked::Whole {
             way: Way::Body,
             what,
+            instead: None,
+        }))
+    }
+
+    /// The same, where `instead` is the extractor that does as much and reads
+    /// none of the body: the refusal of an application that takes this one
+    /// beside a [`BodyStream`](crate::BodyStream) names it.
+    pub fn whole_body_or(what: &'static str, instead: &'static str) -> Self {
+        Self::of(Need(Asked::Whole {
+            way: Way::Body,
+            what,
+            instead: Some(instead),
         }))
     }
 
@@ -286,6 +304,7 @@ impl Wiring {
         Self::of(Need(Asked::Whole {
             way: Way::Answer,
             what,
+            instead: None,
         }))
     }
 
@@ -310,13 +329,17 @@ impl Wiring {
             .needs
             .into_iter()
             .filter_map(|need| {
-                let Asked::Whole { way, what } = need.0 else {
+                let Asked::Whole { way, what, instead } = need.0 else {
                     return Some(need);
                 };
                 let (kind, streamed) = way.streamed();
-                given
-                    .contains(&kind)
-                    .then(|| Need::fault(format!("{streamed} beside {what}, which needs it whole")))
+                given.contains(&kind).then(|| {
+                    let both = format!("{streamed} beside {what}, which needs it whole");
+                    Need::fault(match instead {
+                        Some(instead) => format!("{both}: take {instead}, which reads none of it"),
+                        None => both,
+                    })
+                })
             })
             .collect();
         self

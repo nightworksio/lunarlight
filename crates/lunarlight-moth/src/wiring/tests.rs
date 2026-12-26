@@ -442,6 +442,22 @@ fn whatever_reads_a_body_whole_says_what_for() {
     // Alone, it needs nothing.
     let alone = <crate::Body as Extract<()>>::wiring().settled();
     assert_eq!(alone.needs.len(), 0);
-    let need = format!("{:?}", Wiring::whole_body("a form").needs);
-    assert_eq!(need, r#"[Need("a form, which is read whole")]"#);
+    for whole in [
+        Wiring::whole_body("a form"),
+        Wiring::whole_body_or("a form", "`Fields`"),
+    ] {
+        let need = format!("{:?}", whole.needs);
+        assert_eq!(need, r#"[Need("a form, which is read whole")]"#);
+    }
+}
+
+#[test]
+fn what_reads_a_body_whole_names_what_is_taken_in_its_place() {
+    let beside = <crate::BodyStream as Extract<()>>::wiring();
+    let both = beside.and(Wiring::whole_body_or("a form", "`Fields`"));
+    let needs = both.settled().needs;
+    let said: Vec<String> = needs.iter().map(ToString::to_string).collect();
+    let refused = "its body piece by piece beside a form, which needs it whole: \
+                   take `Fields`, which reads none of it";
+    assert!(said.iter().any(|said| said == refused), "{said:?}");
 }
