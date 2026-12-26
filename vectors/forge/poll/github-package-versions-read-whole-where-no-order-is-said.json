@@ -1,0 +1,95 @@
+{
+  "component": "forge",
+  "case": "poll/github-package-versions-read-whole-where-no-order-is-said",
+  "input": {
+    "forge": "github",
+    "call": {
+      "package_versions": {
+        "organization": "acme",
+        "kind": "container",
+        "name": "app"
+      }
+    },
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": null,
+      "mark": "2026-01-03T00:00:00Z",
+      "seen": [
+        "3"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ]
+        ],
+        "link": "<https://api.github.com/orgs/acme/packages/container/app/versions?per_page=100&page=2>; rel=\"next\"",
+        "body": "[{\"id\": 4, \"name\": \"sha256:4\", \"html_url\": \"https://github.com/orgs/acme/packages/container/app/4\", \"created_at\": \"2026-01-04T00:00:00Z\", \"updated_at\": \"2026-01-04T00:00:00Z\", \"metadata\": {\"package_type\": \"container\", \"container\": {\"tags\": [\"v4\"]}}}, {\"id\": 3, \"name\": \"sha256:3\", \"html_url\": \"https://github.com/orgs/acme/packages/container/app/3\", \"created_at\": \"2026-01-03T00:00:00Z\", \"updated_at\": \"2026-01-03T00:00:00Z\", \"metadata\": {\"package_type\": \"container\", \"container\": {\"tags\": [\"v3\"]}}}]"
+      },
+      {
+        "status": 200,
+        "body": "[{\"id\": 5, \"name\": \"sha256:5\", \"html_url\": \"https://github.com/orgs/acme/packages/container/app/5\", \"created_at\": \"2026-01-05T00:00:00Z\", \"updated_at\": \"2026-01-05T00:00:00Z\", \"metadata\": {\"package_type\": \"container\", \"container\": {\"tags\": [\"v5\"]}}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 4,
+          "name": "app",
+          "kind": "container",
+          "version": "sha256:4",
+          "tags": [
+            "v4"
+          ],
+          "repository": null,
+          "repository_id": null,
+          "linked": null,
+          "visibility": null,
+          "url": "https://github.com/orgs/acme/packages/container/app/4",
+          "created": "2026-01-04T00:00:00Z",
+          "updated": "2026-01-04T00:00:00Z"
+        },
+        {
+          "id": 5,
+          "name": "app",
+          "kind": "container",
+          "version": "sha256:5",
+          "tags": [
+            "v5"
+          ],
+          "repository": null,
+          "repository_id": null,
+          "linked": null,
+          "visibility": null,
+          "url": "https://github.com/orgs/acme/packages/container/app/5",
+          "created": "2026-01-05T00:00:00Z",
+          "updated": "2026-01-05T00:00:00Z"
+        }
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": "\"2\"",
+        "last_modified": null,
+        "mark": "1767571200000000000",
+        "seen": [
+          "5",
+          "4",
+          "3"
+        ]
+      },
+      "asked": [
+        "https://api.github.com/orgs/acme/packages/container/app/versions?per_page=100",
+        "https://api.github.com/orgs/acme/packages/container/app/versions?per_page=100&page=2"
+      ],
+      "conditional": []
+    }
+  }
+}
