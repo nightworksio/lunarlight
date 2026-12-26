@@ -120,6 +120,12 @@ A request without a good token is answered `401`, and one that lacks a scope
 `403`. Each names the scopes and the URL of your API's metadata, which the
 application answers itself, so a client learns where to ask for a token.
 
+An issuer is asked only for a route that takes an `AccessToken`, and after a
+token it knows nothing of once in ten seconds. Where it writes its tokens
+alike, name how with `Introspector::prefix`, and any other is refused with
+nobody asked. A stranger who makes up another each time still has it asked,
+so hold such routes to a rate limit.
+
 ## On a real host
 
 The Worker example reads the key from a secret binding, keeps sessions in

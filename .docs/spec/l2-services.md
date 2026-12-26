@@ -135,7 +135,13 @@ one that speaks to GitHub, GitLab and Forgejo in
   than `Bearer` is refused, as a refresh token is active too.
 - An answer that lets a token through is kept under the token's SHA-256 for
   thirty seconds by default and five minutes at most, never past its `exp`, and
-  1024 of them at most, the oldest let go of first. A refusal is not kept.
+  1024 of them at most, the oldest let go of first.
+- An answer that refuses one is kept too, as RFC 7662 lets any answer be
+  (sections 2.2 and 4), for ten seconds and no longer than the others, in a
+  table of 1024 of its own. A token that is not valid yet, or that was not
+  checked, is asked after again.
+- `Introspector::prefix` names what the issuer's tokens start with. One that
+  starts otherwise is `malformed`, and nobody is asked after it.
 - Either answers an `AccessToken`: the issuer, the audiences, the subject, the
   client, the times, the scopes, and the roles, groups and entitlements, each a
   text or RFC 7643's object with a `value`. `granted` asks it for scopes. Its
