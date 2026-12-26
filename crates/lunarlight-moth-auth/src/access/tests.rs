@@ -106,6 +106,21 @@ fn a_handler_takes_the_access_token_a_request_was_admitted_with() {
     http.finish().unwrap();
 }
 
+#[test]
+fn an_issuer_is_asked_only_for_a_route_that_takes_an_access_token() {
+    let http = ScriptedHttp::default().answering(Method::Post, ENDPOINT, active("notes:read"));
+    let http = Arc::new(http);
+    let app = routed().access_tokens(asking(&http)).unwrap();
+    let app = app.get("/open", || async { "open" }).unwrap();
+    for path in ["/open", METADATA, "/nowhere"] {
+        get(&app, path, bearing("Bearer reading"));
+        assert_eq!(http.sent().len(), 0, "{path}");
+    }
+    let me = get(&app, "/me", bearing("Bearer reading"));
+    assert_eq!(body(&me), "ada");
+    http.finish().unwrap();
+}
+
 /// Ada alone archives, with a token that may write.
 struct Archive;
 
