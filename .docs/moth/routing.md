@@ -109,7 +109,8 @@ answer.
 |---|---|
 | `Part<T>` | a part of the context, which the context `Holds<T>` |
 | `Arc<C>` | the context whole |
-| `Path` | the template's parameters, each decoded strictly: `path.parse("id")?` |
+| `Param<P>` | the template's parameter that `P` names, decoded strictly and read as its type |
+| `Path` | every parameter of the template, each by its name, decoded strictly |
 | `Query` | the query, read as a form |
 | `Body`, `Text`, `Json<T>` | the body as bytes, as text, or as JSON of your type |
 | `http::Method`, `http::Uri`, `http::Version`, `http::HeaderMap` | the request's head, as the `http` crate holds it |
@@ -150,6 +151,57 @@ assert_eq!(response.status(), 200);
 assert_eq!(response.body(), br#"{"text":"HI"}"#);
 ```
 
+## What a handler is given
+
+What a handler takes of the context the compiler checks. The rest, a
+parameter of the path, a session, a webhook's delivery or a stream to
+answer with, something else has to give it, and each extractor says what
+in its `wiring`. `App::start` asks every route, so nothing is left for a
+request to find:
+
+<!-- from: crates/lunarlight-moth/src/param.rs -->
+
+```rust
+let misnamed = App::new(()).get("/notes/{note}", show)?;
+let Poll::Ready(Err(refused)) = lunarlight_port::poll_once(misnamed.start()) else {
+    return Err("the template does not name what the handler takes".into());
+};
+assert_eq!(
+    refused.to_string(),
+    "the application lacks what its routes take: \
+     GET /notes/{note} takes the path's `id`, which its template does not name"
+);
+```
+
+Every route that lacks something is named at once, and no start step is
+run. An extractor of your own says its wiring too, as `Extract` asks for
+it: `Wiring::nothing()`, or the admission or the middleware it reads by
+its type.
+
+<!-- from: crates/lunarlight-moth/src/wiring.rs -->
+
+```rust
+impl Tenant {
+    /// What gives a request its tenant.
+    fn need() -> Need {
+        Need::middleware::<Tenants>("a tenant", "the middleware `Tenants`")
+    }
+}
+
+impl<C> Extract<C> for Tenant {
+    type Refused = Refusal;
+
+    fn wiring() -> Wiring {
+        Wiring::of(Self::need())
+    }
+
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
+        let found = incoming.extensions().get::<Self>().cloned();
+        found.ok_or_else(|| Refusal::Unwired { need: Self::need() })
+    }
+}
+```
+
 ## Answers
 
 | A handler returns | The answer |
@@ -174,8 +226,8 @@ parameter but never a value the request wrote:
 - `late` (408) and `broken` (400), a body that did not arrive in time or
   broke off;
 - `unverified`, a webhook that failed its check;
-- `unnamed`, `unwritten`, `unhooked` and `unheld` (500), a handler that
-  asks for what its route does not give.
+- `unwritten` (500), an answer that cannot be written as JSON, and
+  `unwired` (500), an extractor that took what it does not say it needs.
 
 A feature crate's refusal, such as `lunarlight-moth-auth`'s, is a
 `FeatureRefusal` of its own kind and status, answered the same way:

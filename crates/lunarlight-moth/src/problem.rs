@@ -93,11 +93,6 @@ impl Explain for Refusal {
                 "Send the document the route reads: the detail says where the one sent first differs from it.",
             ),
             Self::TooLarge { .. } | Self::Late | Self::Broken => self.unread(),
-            Self::Unnamed { .. } => (
-                "The application asked for a value its route does not have.",
-                FAULTED,
-                "Report it to whoever runs the application: a handler asks for a parameter its route's template does not name.",
-            ),
             Self::Unwritten => (
                 "The application's answer could not be written.",
                 FAULTED,
@@ -703,11 +698,6 @@ mod tests {
                 Refusal::TooLarge { most: 1 },
                 "The request's body is longer",
                 UNDONE,
-            ),
-            (
-                Refusal::Unnamed { name: name() },
-                "The application asked",
-                FAULTED,
             ),
             (Refusal::Unwritten, "The application's answer", FAULTED),
             (

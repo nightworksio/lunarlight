@@ -200,6 +200,7 @@ links each layer's page:
 | [moth.md](spec/moth.md) | Moth, the framework above the kit |
 | [moth-hosts.md](spec/moth-hosts.md) | Moth's hosts |
 | [moth-auth.md](spec/moth-auth.md) | Moth's auth |
+| [moth-wiring.md](spec/moth-wiring.md) | how what a Moth application is made of is joined, and when a wire left out is found |
 | [moth-requests.md](spec/moth-requests.md) | Moth's groups, middleware, forms, redirects, files and a test's requests |
 
 [vectors/README.md](../vectors/README.md) is the contract every

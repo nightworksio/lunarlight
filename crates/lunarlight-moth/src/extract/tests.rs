@@ -110,26 +110,8 @@ fn a_path_s_values_are_decoded_by_their_names() {
     assert_eq!(path.get("name"), Some("café"));
     assert_eq!(path.get("id"), Some("7"));
     assert_eq!(path.get("other"), None);
-    assert_eq!(path.parse::<u8>("id"), Ok(7));
     let values: Vec<(&str, &str)> = path.values().collect();
     assert_eq!(values, [("name", "café"), ("id", "7")]);
-}
-
-#[test]
-fn a_path_value_that_is_not_what_is_asked_or_not_named_is_refused() {
-    let path = taken::<Path>(&get("/notes/seven", "/notes/{id}")).unwrap();
-    assert_eq!(
-        path.parse::<u8>("id"),
-        Err(Refusal::Unreadable {
-            name: "id".to_owned()
-        })
-    );
-    assert_eq!(
-        path.parse::<u8>("key"),
-        Err(Refusal::Unnamed {
-            name: "key".to_owned()
-        })
-    );
 }
 
 #[test]

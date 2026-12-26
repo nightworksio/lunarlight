@@ -56,7 +56,7 @@ stands:
 <!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
 
 ```rust
-let id = instance(&path)?;
+let id = instance(&id)?;
 let started = notes.orders.start(&notes.flows, &id, &word).await;
 match started.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)? {
     Started::Created => Ok(StatusCode::CREATED),
