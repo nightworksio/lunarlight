@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/plan-with-a-marker-of-more-bytes-than-a-run-takes",
+  "input": {
+    "plan": {
+      "marker": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "urls": [
+        "https://app.example/pricing"
+      ]
+    },
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_marker"
+  }
+}

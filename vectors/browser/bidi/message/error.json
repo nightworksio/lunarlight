@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "bidi/message/error",
+  "input": {
+    "frame": "{\"type\":\"error\",\"id\":5,\"error\":\"no such frame\",\"message\":\"gone\",\"stacktrace\":\"\"}"
+  },
+  "expect": {
+    "ok": {
+      "failure": {
+        "code": "no such frame",
+        "id": 5,
+        "session": null
+      }
+    }
+  }
+}

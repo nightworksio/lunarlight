@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/message/not-json",
+  "input": {
+    "frame": "{"
+  },
+  "expect": {
+    "at": 1,
+    "error": "unreadable"
+  }
+}

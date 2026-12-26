@@ -1,0 +1,17 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/plan-with-an-address-that-is-a-user",
+  "input": {
+    "plan": {
+      "urls": [
+        "https://a.example/",
+        "https://user@a.example/"
+      ]
+    },
+    "steps": []
+  },
+  "expect": {
+    "at": 1,
+    "error": "bad_url"
+  }
+}

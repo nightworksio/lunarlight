@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/message/id-with-a-fraction",
+  "input": {
+    "frame": "{\"id\":1.0,\"result\":{}}"
+  },
+  "expect": {
+    "at": 6,
+    "error": "malformed"
+  }
+}

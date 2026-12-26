@@ -1,0 +1,612 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/page-the-browser-cannot-go-to",
+  "input": {
+    "plan": {
+      "urls": [
+        "https://nowhere.example/",
+        "https://app.example/"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": {
+          "id": 1,
+          "result": {
+            "targetId": "T1"
+          }
+        }
+      },
+      {
+        "at_ms": 20,
+        "frame": {
+          "id": 2,
+          "result": {
+            "sessionId": "S1"
+          }
+        }
+      },
+      {
+        "at_ms": 30,
+        "frame": {
+          "id": 3,
+          "result": {},
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 40,
+        "frame": {
+          "id": 4,
+          "result": {},
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 50,
+        "frame": {
+          "id": 5,
+          "result": {},
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 60,
+        "frame": {
+          "id": 6,
+          "result": {
+            "errorText": "net::ERR_NAME_NOT_RESOLVED",
+            "frameId": "F1"
+          },
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 70,
+        "frame": {
+          "id": 7,
+          "result": {
+            "success": true
+          }
+        }
+      },
+      {
+        "at_ms": 80,
+        "frame": {
+          "id": 8,
+          "result": {
+            "targetId": "T2"
+          }
+        }
+      },
+      {
+        "at_ms": 90,
+        "frame": {
+          "id": 9,
+          "result": {
+            "sessionId": "S2"
+          }
+        }
+      },
+      {
+        "at_ms": 100,
+        "frame": {
+          "id": 10,
+          "result": {},
+          "sessionId": "S2"
+        }
+      },
+      {
+        "at_ms": 110,
+        "frame": {
+          "id": 11,
+          "result": {},
+          "sessionId": "S2"
+        }
+      },
+      {
+        "at_ms": 120,
+        "frame": {
+          "id": 12,
+          "result": {},
+          "sessionId": "S2"
+        }
+      },
+      {
+        "at_ms": 130,
+        "frame": {
+          "id": 13,
+          "result": {
+            "frameId": "F2",
+            "loaderId": "L2"
+          },
+          "sessionId": "S2"
+        }
+      },
+      {
+        "at_ms": 140,
+        "frame": {
+          "method": "Page.lifecycleEvent",
+          "params": {
+            "frameId": "F2",
+            "loaderId": "L2",
+            "name": "init",
+            "timestamp": 1.5
+          },
+          "sessionId": "S2"
+        }
+      },
+      {
+        "at_ms": 150,
+        "frame": {
+          "method": "Page.lifecycleEvent",
+          "params": {
+            "frameId": "F2",
+            "loaderId": "L2",
+            "name": "DOMContentLoaded",
+            "timestamp": 1.5
+          },
+          "sessionId": "S2"
+        }
+      },
+      {
+        "at_ms": 160,
+        "frame": {
+          "method": "Page.lifecycleEvent",
+          "params": {
+            "frameId": "F2",
+            "loaderId": "L2",
+            "name": "load",
+            "timestamp": 1.5
+          },
+          "sessionId": "S2"
+        }
+      },
+      {
+        "at_ms": 170,
+        "frame": {
+          "id": 14,
+          "result": {
+            "executionContextId": 3
+          },
+          "sessionId": "S2"
+        }
+      },
+      {
+        "at_ms": 180,
+        "frame": {
+          "id": 15,
+          "result": {
+            "result": {
+              "type": "string",
+              "value": "{\"width\":1280,\"height\":2000,\"elements\":[[\"hero\",0,0,1280,400]]}"
+            }
+          },
+          "sessionId": "S2"
+        }
+      },
+      {
+        "at_ms": 190,
+        "frame": {
+          "id": 16,
+          "result": {
+            "data": "iVBORw0KGgpzaG90IDE="
+          },
+          "sessionId": "S2"
+        }
+      },
+      {
+        "at_ms": 200,
+        "frame": {
+          "id": 17,
+          "result": {
+            "data": "iVBORw0KGgpzaG90IDI="
+          },
+          "sessionId": "S2"
+        }
+      },
+      {
+        "at_ms": 210,
+        "frame": {
+          "id": 18,
+          "result": {
+            "success": true
+          }
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "out": [
+          {
+            "send": {
+              "id": 1,
+              "method": "Target.createTarget",
+              "params": {
+                "url": "about:blank"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 2,
+              "method": "Target.attachToTarget",
+              "params": {
+                "flatten": true,
+                "targetId": "T1"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 3,
+              "method": "Page.enable",
+              "params": {},
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 4,
+              "method": "Page.setLifecycleEventsEnabled",
+              "params": {
+                "enabled": true
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 5,
+              "method": "Emulation.setDeviceMetricsOverride",
+              "params": {
+                "deviceScaleFactor": 1,
+                "height": 800,
+                "mobile": false,
+                "width": 1280
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 6,
+              "method": "Page.navigate",
+              "params": {
+                "url": "https://nowhere.example/"
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "failed": {
+              "index": 0,
+              "reason": "navigation",
+              "url": "https://nowhere.example/"
+            }
+          },
+          {
+            "send": {
+              "id": 7,
+              "method": "Target.closeTarget",
+              "params": {
+                "targetId": "T1"
+              }
+            }
+          },
+          {
+            "send": {
+              "id": 8,
+              "method": "Target.createTarget",
+              "params": {
+                "url": "about:blank"
+              }
+            }
+          },
+          {
+            "wait": 30060
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "wait": 30060
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 9,
+              "method": "Target.attachToTarget",
+              "params": {
+                "flatten": true,
+                "targetId": "T2"
+              }
+            }
+          },
+          {
+            "wait": 30060
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 10,
+              "method": "Page.enable",
+              "params": {},
+              "sessionId": "S2"
+            }
+          },
+          {
+            "wait": 30060
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 11,
+              "method": "Page.setLifecycleEventsEnabled",
+              "params": {
+                "enabled": true
+              },
+              "sessionId": "S2"
+            }
+          },
+          {
+            "wait": 30060
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 12,
+              "method": "Emulation.setDeviceMetricsOverride",
+              "params": {
+                "deviceScaleFactor": 1,
+                "height": 800,
+                "mobile": false,
+                "width": 1280
+              },
+              "sessionId": "S2"
+            }
+          },
+          {
+            "wait": 30060
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 13,
+              "method": "Page.navigate",
+              "params": {
+                "url": "https://app.example/"
+              },
+              "sessionId": "S2"
+            }
+          },
+          {
+            "wait": 30060
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "wait": 30060
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "wait": 30060
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "wait": 30060
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 14,
+              "method": "Page.createIsolatedWorld",
+              "params": {
+                "frameId": "F2",
+                "worldName": "lunarlight"
+              },
+              "sessionId": "S2"
+            }
+          },
+          {
+            "wait": 30060
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 15,
+              "method": "Runtime.callFunctionOn",
+              "params": {
+                "arguments": [
+                  {
+                    "value": "data-shot"
+                  },
+                  {
+                    "value": 64
+                  }
+                ],
+                "executionContextId": 3,
+                "functionDeclaration": "function(marker,most){var root=document.documentElement,body=document.body,width=Math.max(root.scrollWidth,root.clientWidth,body?body.scrollWidth:0),height=Math.max(root.scrollHeight,root.clientHeight,body?body.scrollHeight:0),found=document.querySelectorAll('['+marker+']'),elements=[];for(var at=0;at<found.length&&at<=most;at++){var box=found[at].getBoundingClientRect(),left=Math.floor(box.left+window.scrollX),top=Math.floor(box.top+window.scrollY);elements.push([String(found[at].getAttribute(marker)),left,top,Math.ceil(box.right+window.scrollX)-left,Math.ceil(box.bottom+window.scrollY)-top]);}return JSON.stringify({width:width,height:height,elements:elements});}",
+                "returnByValue": true
+              },
+              "sessionId": "S2"
+            }
+          },
+          {
+            "wait": 30060
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 16,
+              "method": "Page.captureScreenshot",
+              "params": {
+                "captureBeyondViewport": true,
+                "clip": {
+                  "height": 2000,
+                  "scale": 1,
+                  "width": 1280,
+                  "x": 0,
+                  "y": 0
+                },
+                "format": "png"
+              },
+              "sessionId": "S2"
+            }
+          },
+          {
+            "wait": 30060
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 17,
+              "method": "Page.captureScreenshot",
+              "params": {
+                "captureBeyondViewport": true,
+                "clip": {
+                  "height": 400,
+                  "scale": 1,
+                  "width": 1280,
+                  "x": 0,
+                  "y": 0
+                },
+                "format": "png"
+              },
+              "sessionId": "S2"
+            }
+          },
+          {
+            "wait": 30060
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "page": {
+              "elements": [
+                {
+                  "name": "hero",
+                  "png": "iVBORw0KGgpzaG90IDI=",
+                  "rect": {
+                    "height": 400,
+                    "width": 1280,
+                    "x": 0,
+                    "y": 0
+                  }
+                }
+              ],
+              "height": 2000,
+              "index": 1,
+              "png": "iVBORw0KGgpzaG90IDE=",
+              "truncated": false,
+              "url": "https://app.example/",
+              "width": 1280
+            }
+          },
+          {
+            "send": {
+              "id": 18,
+              "method": "Target.closeTarget",
+              "params": {
+                "targetId": "T2"
+              }
+            }
+          },
+          {
+            "done": true
+          }
+        ]
+      },
+      {
+        "out": []
+      }
+    ]
+  }
+}

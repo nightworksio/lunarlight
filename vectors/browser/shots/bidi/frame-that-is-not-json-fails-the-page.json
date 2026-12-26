@@ -1,0 +1,296 @@
+{
+  "component": "browser",
+  "case": "shots/bidi/frame-that-is-not-json-fails-the-page",
+  "input": {
+    "plan": {
+      "urls": [
+        "https://a.example/",
+        "https://b.example/"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": {
+          "id": 1,
+          "result": {
+            "capabilities": {},
+            "sessionId": "session-1"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 20,
+        "frame": {
+          "id": 2,
+          "result": {
+            "subscription": "sub-1"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 30,
+        "frame": {
+          "id": 3,
+          "result": {
+            "context": "C1"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 40,
+        "frame": {
+          "id": 4,
+          "result": {},
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 50,
+        "frame": "{"
+      },
+      {
+        "at_ms": 60,
+        "frame": {
+          "id": 6,
+          "result": {},
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 70,
+        "frame": {
+          "id": 7,
+          "result": {
+            "context": "C2"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 80,
+        "frame": {
+          "id": 8,
+          "result": {},
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 90,
+        "frame": "{"
+      },
+      {
+        "at_ms": 100,
+        "frame": {
+          "id": 10,
+          "result": {},
+          "type": "success"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "out": [
+          {
+            "send": {
+              "id": 1,
+              "method": "session.new",
+              "params": {
+                "capabilities": {}
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 2,
+              "method": "session.subscribe",
+              "params": {
+                "events": [
+                  "browsingContext.contextDestroyed"
+                ]
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 3,
+              "method": "browsingContext.create",
+              "params": {
+                "type": "tab"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 4,
+              "method": "browsingContext.setViewport",
+              "params": {
+                "context": "C1",
+                "devicePixelRatio": 1,
+                "viewport": {
+                  "height": 800,
+                  "width": 1280
+                }
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 5,
+              "method": "browsingContext.navigate",
+              "params": {
+                "context": "C1",
+                "url": "https://a.example/",
+                "wait": "complete"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "failed": {
+              "index": 0,
+              "reason": "unreadable",
+              "url": "https://a.example/"
+            }
+          },
+          {
+            "send": {
+              "id": 6,
+              "method": "browsingContext.close",
+              "params": {
+                "context": "C1"
+              }
+            }
+          },
+          {
+            "send": {
+              "id": 7,
+              "method": "browsingContext.create",
+              "params": {
+                "type": "tab"
+              }
+            }
+          },
+          {
+            "wait": 30050
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "wait": 30050
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 8,
+              "method": "browsingContext.setViewport",
+              "params": {
+                "context": "C2",
+                "devicePixelRatio": 1,
+                "viewport": {
+                  "height": 800,
+                  "width": 1280
+                }
+              }
+            }
+          },
+          {
+            "wait": 30050
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 9,
+              "method": "browsingContext.navigate",
+              "params": {
+                "context": "C2",
+                "url": "https://b.example/",
+                "wait": "complete"
+              }
+            }
+          },
+          {
+            "wait": 30050
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "failed": {
+              "index": 1,
+              "reason": "unreadable",
+              "url": "https://b.example/"
+            }
+          },
+          {
+            "send": {
+              "id": 10,
+              "method": "browsingContext.close",
+              "params": {
+                "context": "C2"
+              }
+            }
+          },
+          {
+            "done": true
+          }
+        ]
+      },
+      {
+        "out": []
+      }
+    ]
+  }
+}

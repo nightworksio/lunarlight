@@ -1,0 +1,19 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/plan-with-a-viewport-of-no-width",
+  "input": {
+    "plan": {
+      "urls": [
+        "https://app.example/pricing"
+      ],
+      "viewport": [
+        0,
+        800
+      ]
+    },
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_viewport"
+  }
+}

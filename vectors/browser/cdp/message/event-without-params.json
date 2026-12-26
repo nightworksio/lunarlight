@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "cdp/message/event-without-params",
+  "input": {
+    "frame": "{\"method\":\"Inspector.targetCrashed\"}"
+  },
+  "expect": {
+    "ok": {
+      "event": {
+        "method": "Inspector.targetCrashed",
+        "params": null,
+        "session": null
+      }
+    }
+  }
+}
