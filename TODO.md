@@ -17,13 +17,12 @@ After them, the feature boxes are taken by who can adopt them:
 
 - what a project that adopts from git today asks for first, smaller before
   larger;
-- the release's own work (P4.0, P6.3 and P4.6) beside them;
+- the release's own work (P4.0 and P4.6) beside them;
 - what a project waiting for the release asks for beside that, so it is
   built by then.
 
 A box no project asks for is ranked among them by its size and worth.
-Later, after all of these: the languages of P6.4 to P6.11, P9.8, P9.9 and
-P9.73.
+Later, after all of these: the languages of P6.5 to P6.11.
 
 Moth (P10) is ranked with the feature boxes by who can adopt it, and the
 boxes of the kit it builds on, P9.74, P9.93, P9.94, P9.96 and P9.97, are
@@ -163,7 +162,7 @@ Not now, with what would change that:
 - [x] **P3.9 `store`: Fastly KV** (agent: `lunarlight-extractor`). In a workspace of its own, passing `kv_conformance()`.
 - [x] **P3.8 Freeze `cassette` v1.** Frozen by the owner.
 - [x] **P3.10 `pace`** (agent: `lunarlight-extractor`). A token bucket and a run's budget over any `Http`.
-- [ ] **P3.11 `store`: a glue crate per dialect** (agent: `lunarlight-extractor`). `store-sqlite-dialect` and `store-postgres-dialect` hold what the backends over one database share, placed as `store-js` is, and `store` keeps nothing of one database.
+- [x] **P3.11 `store`: a glue crate per dialect** (agent: `lunarlight-extractor`). `store-sqlite-dialect` and `store-postgres-dialect` hold what the backends over one database share, placed as `store-js` is, and `store` keeps nothing of one database.
 
 ---
 
@@ -311,14 +310,15 @@ language at once.
       (PyO3, abi3) and `packages/python/<component>`, with a `secret`
       package of the language's own. Wheels for manylinux and musllinux on
       x86_64 and aarch64, macOS arm64 and x86_64, and Windows x64, built by
-      maturin and published with PyPI trusted publishing. Size: M.
-- [ ] **P6.3 C ABI** (agent: `lunarlight-bindings`). `bindings/c`,
+      maturin and published with PyPI trusted publishing. Size: M. Left: the
+      first upload, which `release.yml`'s `pypi` job makes from 0.1.0.
+- [x] **P6.3 C ABI** (agent: `lunarlight-bindings`). `bindings/c`,
       `lunarlight-c`: handles, owned buffers, error kinds and tasks over the
       bridge, with a committed `lunarlight.h` that CI regenerates and
       compares. Built as a native library and for `wasm32-unknown-unknown`
       with no imports. `// SAFETY:` on every block, and Miri over its tests.
       Size: M.
-- [ ] **P6.4 Go** (agent: `lunarlight-languages`). `packages/go/<component>`
+- [x] **P6.4 Go** (agent: `lunarlight-languages`). `packages/go/<component>`
       over the core-wasm build run by wazero, so a `CGO_ENABLED=0` build and
       every `GOOS`/`GOARCH` work. Size: M.
 - [ ] **P6.5 .NET** (agent: `lunarlight-languages`).
@@ -461,7 +461,7 @@ files are disjoint.
       escapes are options that are off by default, which P8.13 reads;
       a template's values are taken raw, and a helper that decodes them
       comes with P8.6.
-- [ ] **P8.5 `redact`: a public leak gate.** (agent: `lunarlight-bindings`,
+- [x] **P8.5 `redact`: a public leak gate.** (agent: `lunarlight-bindings`,
       S) `ext-lunarlight` carries `Learned`, as the module does. The gate
       with its proof type, the spellings, `Learned` and `Alike` are in
       Rust, PHP and TS, and the extension carries the gate, `Alike` and the
@@ -504,14 +504,13 @@ files are disjoint.
 - [x] **P8.9 `version`.** (agent: `lunarlight-extractor`, M) SemVer,
       Composer and PEP 440 versions read and ordered, image tags, an answer
       for "cannot tell", and the size of a step, with vectors.
-- [ ] **P8.10 Retrying in TS.** (agent: `lunarlight-bindings`, M)
+- [x] **P8.10 Retrying in TS.** (agent: `lunarlight-bindings`, M)
       `Retry-After`, backoff and one deadline as `pace` and `http` answer
       them, held by `vectors/pace/` (`again/`, `send/`, `outcome/`). The
       `http`, `backoff` and `problem` packages read the waits and say how
-      often to try; `pace`'s `Retrying` has no twin. Its twin takes the
-      clock as Rust's does: one made without a clock, as
-      `Retrying::without_clock` is, offers no deadline. PHP's answer comes
-      through the extension (P4.0).
+      often to try, and `pace`'s `Retrying` takes the clock as Rust's does:
+      one made without a clock, by `Retrying.withoutClock`, offers no
+      deadline. PHP carries no `pace` (SPEC 2.3).
 - [x] **P8.11 `doctor` renderers.** (agent: `lunarlight-extractor`, S)
       Markdown for a CI step summary, SARIF and GitLab Code Quality, in
       Rust, TS and Go and over the C ABI, with vectors. The owner's
@@ -614,7 +613,7 @@ files are disjoint.
       TypeScript twin of `hls`, held to `vectors/hls/`, with its row in
       SPEC 2.3, beside the Rust reader and its vectors. PHP has none
       (SPEC 2.3).
-- [ ] **P8.23 `egress`: a pin list.** (agent: `lunarlight-extractor`, S)
+- [x] **P8.23 `egress`: a pin list.** (agent: `lunarlight-extractor`, S)
       Pins read from a list, one per line, into a `Policy`'s pins, so that
       the old certificate and the new one both pass while a certificate is
       rotated. A `Policy` holds several pins, any of which passes.
@@ -675,15 +674,10 @@ files are disjoint.
       twins, that a workflow runs every wrapper over. The owner's choices:
       it is named `lunarlight-check` and versioned `check-vX` with the
       releases, and it is built from what Q14 proves on Lunarlight first.
-      Phases 1 to 4 are in the tree: the kit's workflows, the fixture
-      projects and their failing twins, the tools' pins in
-      `.github/tools.json`, `lunarlight-check smoke`, and the mutants
-      ledger. Still open: `lunarlight-check`'s other tiers (test,
-      coverage, mutants, supply chain, secrets, vectors) as subcommands;
-      publishing the check binary, with `.github/tools.json` packed inside
-      it, under `check-vX` tags; the GitLab mirror and the Forgejo
-      wrappers; and typos pinned in `tools.json` rather than in the smoke
-      action.
+      Every tier is a subcommand, and the GitHub, Forgejo and GitLab
+      wrappers and the presets are in the tree. Left: the first
+      `check-vX` tag, which publishes the command with its pins packed
+      inside it, and that release's version and SHA-256 in both wrappers.
 
 ---
 
