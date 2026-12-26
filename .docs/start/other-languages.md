@@ -9,7 +9,7 @@ the Rust crate's answers.
 | JavaScript hosts | `@nightworksio/lunarlight-wasm` | `redact`, `webhook` and `statement`, as one module |
 | C, Swift, Kotlin | `lunarlight-c` and `lunarlight.h` | the engines as a C ABI |
 | Python | `lunarlight-native`, and a typed package per component | `redact`, `webhook`, `statement`, `locale`, `messageformat`, `trace`, `cloudevents`, and `secret` of Python's own |
-| Go | `github.com/nightworksio/lunarlight-go` | `redact`, `webhook`, `statement`, `locale`, `messageformat`, `problem`, `doctor`, `cassette`, `egress`, `trace`, and `secret` of Go's own |
+| Go | `github.com/nightworksio/lunarlight-go` | `redact`, `webhook`, `statement`, `locale`, `messageformat`, `problem`, `doctor`, `cassette`, `egress`, `trace`, `cloudevents`, and `secret` of Go's own |
 
 ## WebAssembly
 
