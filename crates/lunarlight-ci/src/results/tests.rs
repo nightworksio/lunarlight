@@ -284,6 +284,37 @@ fn neither_the_service_nor_an_address_shows_what_it_grants() {
 }
 
 #[test]
+fn a_signed_address_is_shown_by_the_name_its_caller_gives_it() {
+    let shown = |signed: &Signed| signed.download(1).url.to_string();
+    assert_eq!(shown(&signed()), "[REDACTED:a signed address]");
+    let named = signed().named("CACHE_ADDRESS");
+    assert_eq!(shown(&named), "[REDACTED:CACHE_ADDRESS]");
+    assert_eq!(named.expose().name(), Some("CACHE_ADDRESS"));
+    assert_eq!(
+        named.expose().expose().as_str(),
+        signed().expose().expose().as_str()
+    );
+}
+
+#[test]
+fn a_caller_that_takes_https_alone_refuses_plain_http_to_this_machine() {
+    let local = |url: &str| {
+        let body = json!({ "ok": true, "signed_upload_url": url }).to_string();
+        read_created(&answer(200, &body)).unwrap()
+    };
+    for url in ["http://127.0.0.1:9000/x", "http://localhost/x?sig=s"] {
+        let refused = local(url).named("CACHE_ADDRESS").https_only().unwrap_err();
+        assert_eq!(refused.reason(), ResultsKind::Address, "{url}");
+        assert_eq!(
+            (refused.field(), refused.fault()),
+            (Some("signed_upload_url"), Some(Fault::Plain))
+        );
+    }
+    let kept = signed().named("CACHE_ADDRESS");
+    assert_eq!(kept.clone().https_only(), Ok(kept));
+}
+
+#[test]
 fn bytes_are_put_as_one_block_blob_and_read_back_within_a_bound() {
     let signed = signed();
     let upload = signed.upload(b"bytes".to_vec(), "application/octet-stream");

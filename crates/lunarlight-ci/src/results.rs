@@ -301,6 +301,8 @@ fn run_of(token: &str) -> Option<(String, String)> {
 #[derive(Clone, PartialEq, Eq)]
 pub struct Signed {
     url: Secret<String>,
+    /// The field of the answer it was read from, for a refusal to name.
+    field: &'static str,
 }
 
 impl Signed {
@@ -312,7 +314,34 @@ impl Signed {
             .map_err(|refused| ResultsError::address(refused.reason(), Some(field)))?;
         Ok(Self {
             url: Secret::named("a signed address", url),
+            field,
         })
+    }
+
+    /// The same address, held as the secret `name`: what is shown wherever
+    /// the address would be, in place of `a signed address`, so that a
+    /// caller that holds several says which one a request goes to.
+    #[must_use]
+    pub fn named(self, name: &str) -> Self {
+        Self {
+            url: Secret::named(name, self.url.expose().clone()),
+            field: self.field,
+        }
+    }
+
+    /// The same address where it is `https`, for a caller that takes no
+    /// other. One read from an answer may be plain `http` to this machine,
+    /// as a service run on it for a test answers.
+    ///
+    /// # Errors
+    ///
+    /// [`ResultsKind::Address`] where it is plain `http`, with the
+    /// [`Fault::Plain`] and the field of the answer it was read from.
+    pub fn https_only(self) -> Result<Self, ResultsError> {
+        match Base::endpoint(self.url.expose(), Plain::Refused) {
+            Ok(_) => Ok(self),
+            Err(refused) => Err(ResultsError::address(refused.reason(), Some(self.field))),
+        }
     }
 
     /// The address, which grants whoever holds it the blob.

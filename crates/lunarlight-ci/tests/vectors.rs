@@ -103,7 +103,8 @@
 //!   `taken` or `denied`), `finalized`, `artifact_finalized` or `deleted`
 //!   (an id, or `unnamed` where it is done and names none that can be
 //!   read), `created` or `address` (a signed address), or `listed`
-//!   (each `{ "id", "name", "size", "digest" }`). An error is `address`,
+//!   (each `{ "id", "name", "size", "digest" }`). With `https_only` true
+//!   the caller takes a signed address that is `https` alone. An error is `address`,
 //!   `refused`, `too_long`, `unanswered`, `unsaid` or `not_kept`, `too_long`
 //!   with `most_bytes` as in `id-token/…`, and one about a field of the
 //!   answer with its name as `field`.
@@ -564,15 +565,30 @@ mod runner {
                 other => panic!("{other} is no method"),
             };
         }
+        results_answer(input)
+    }
+
+    /// An answer of the results service, read as `read` says.
+    fn results_answer(input: &Value) -> Result<Value, Value> {
+        let refused = |error: ResultsError| results_failed(&error);
         let response = response(input);
-        let signed = |signed: &Signed| signed.expose().expose().clone();
+        let https_only = input["https_only"].as_bool().unwrap_or_default();
+        let signed = |signed: &Signed| {
+            let signed = signed.clone();
+            let taken = if https_only {
+                signed.https_only().map_err(refused)?
+            } else {
+                signed
+            };
+            Ok::<Value, Value>(json!(taken.expose().expose()))
+        };
         match text(input, "read") {
-            "lookup" => Ok(results::read_lookup(&response).map_err(refused)?.map_or(
-                Value::Null,
-                |hit| json!({ "key": hit.key(), "address": signed(hit.address()) }),
-            )),
+            "lookup" => match results::read_lookup(&response).map_err(refused)? {
+                Some(hit) => Ok(json!({ "key": hit.key(), "address": signed(hit.address())? })),
+                None => Ok(Value::Null),
+            },
             "reserved" => Ok(match results::read_reserved(&response).map_err(refused)? {
-                Reservation::Upload(address) => json!({ "upload": signed(&address) }),
+                Reservation::Upload(address) => json!({ "upload": signed(&address)? }),
                 Reservation::Taken => json!("taken"),
                 Reservation::Denied => json!("denied"),
                 _ => panic!("no other reservation"),
@@ -580,16 +596,12 @@ mod runner {
             "finalized" => results::read_finalized(&response)
                 .map(done)
                 .map_err(refused),
-            "created" => Ok(json!(signed(
-                &results::read_created(&response).map_err(refused)?
-            ))),
+            "created" => signed(&results::read_created(&response).map_err(refused)?),
             "artifact_finalized" => results::read_artifact_finalized(&response)
                 .map(done)
                 .map_err(refused),
             "deleted" => results::read_deleted(&response).map(done).map_err(refused),
-            "address" => Ok(json!(signed(
-                &results::read_address(&response).map_err(refused)?
-            ))),
+            "address" => signed(&results::read_address(&response).map_err(refused)?),
             "listed" => Ok(json!(
                 results::read_listed(&response)
                     .map_err(refused)?
