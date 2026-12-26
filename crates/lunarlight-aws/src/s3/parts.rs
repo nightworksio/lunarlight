@@ -114,18 +114,19 @@ impl Bucket {
         Ok(request.repeatable())
     }
 
-    /// The request for the uploads begun and neither joined nor let go of, by
-    /// key and then by when they were begun, at most [`MOST_UPLOADS`] of them,
-    /// those after `after` where it names one by its key and its id:
-    /// [`uploads`] reads its answer.
+    /// The request for the uploads to a key that begins with `prefix`, begun
+    /// and neither joined nor let go of, by key and then by when they were
+    /// begun, at most [`MOST_UPLOADS`] of them, those after `after` where it
+    /// names one by its key and its id: [`uploads`] reads its answer. An empty
+    /// `prefix` is every upload of the bucket, whoever began it.
     ///
     /// # Errors
     ///
-    /// [`S3Kind::Key`] where the key it goes on after is longer than
-    /// [`MOST_KEY_BYTES`].
-    pub fn uploads(&self, after: Option<(&str, &str)>) -> Result<Request, S3Error> {
+    /// [`S3Kind::Key`] where `prefix`, or the key it goes on after, is longer
+    /// than [`MOST_KEY_BYTES`].
+    pub fn uploads(&self, prefix: &str, after: Option<(&str, &str)>) -> Result<Request, S3Error> {
         let (key, upload) = after.unwrap_or_default();
-        if key.len() > MOST_KEY_BYTES {
+        if key.len() > MOST_KEY_BYTES || prefix.len() > MOST_KEY_BYTES {
             return Err(S3Error::new(S3Kind::Key));
         }
         // The names in the order S3 signs them in, each value escaped.
@@ -134,7 +135,8 @@ impl Bucket {
         if after.is_some() {
             let _ = write!(url, "&key-marker={}", encoded(key.as_bytes()));
         }
-        let _ = write!(url, "&max-uploads={MOST_UPLOADS}");
+        let prefix = encoded(prefix.as_bytes());
+        let _ = write!(url, "&max-uploads={MOST_UPLOADS}&prefix={prefix}");
         if after.is_some() {
             let _ = write!(url, "&upload-id-marker={}", encoded(upload.as_bytes()));
         }

@@ -380,7 +380,7 @@ impl<H: Http, C: Clock> PartedObjects for S3Objects<H, C> {
     async fn unfinished(&self, after: Option<Unfinished>) -> Result<Vec<Unfinished>, ObjectsError> {
         let after = after.as_ref();
         let after = after.map(|after| (after.key.as_str(), after.upload.as_str()));
-        let answer = self.sent(self.bucket.uploads(after)).await?;
+        let answer = self.sent(self.bucket.uploads("", after)).await?;
         let uploads = s3::uploads(&answer).map_err(ObjectsError::refused)?;
         let uploads = uploads.into_iter().map(|one| {
             // A time the platform's clock does not hold is no time to answer.

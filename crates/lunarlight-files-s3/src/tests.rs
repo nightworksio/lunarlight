@@ -529,8 +529,8 @@ fn uploads_a_crash_left_are_let_go_of_by_when_they_were_begun() {
         upload("a", "2026-12-14T10:00:00.000Z"),
         upload("b", "2026-12-14T11:00:00.000Z"),
     ];
-    let first = "encoding-type=url&max-uploads=1000&uploads=";
-    let next = "encoding-type=url&key-marker=b&max-uploads=1000&upload-id-marker=u&uploads=";
+    let first = "encoding-type=url&max-uploads=1000&prefix=&uploads=";
+    let next = "encoding-type=url&key-marker=b&max-uploads=1000&prefix=&upload-id-marker=u&uploads=";
     let http = ScriptedHttp::default()
         .answering(
             Method::Get,

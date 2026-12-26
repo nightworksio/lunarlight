@@ -594,7 +594,10 @@ mod runner {
             "let_go" => bucket.let_go(key, asked.upload.as_deref().unwrap()),
             "uploads" => {
                 let upload = asked.upload.as_deref();
-                bucket.uploads(upload.map(|upload| (key, upload)))
+                bucket.uploads(
+                    asked.prefix.as_deref().unwrap(),
+                    upload.map(|upload| (key, upload)),
+                )
             }
             "list" => bucket.list(
                 asked.prefix.as_deref().unwrap(),

@@ -63,26 +63,29 @@ fn an_upload_has_one_to_ten_thousand_parts() {
 #[test]
 fn the_uploads_left_are_asked_for_in_the_order_the_names_are_signed_in() {
     let bucket = bucket();
-    let first = bucket.uploads(None).unwrap();
+    let first = bucket.uploads("", None).unwrap();
     assert_eq!(
         url(&first),
-        format!("{AT}?encoding-type=url&max-uploads=1000&uploads=")
+        format!("{AT}?encoding-type=url&max-uploads=1000&prefix=&uploads=")
     );
     assert_eq!(
         (first.method, first.most),
         (Method::Get, Some(MOST_LISTING_BYTES))
     );
-    let next = bucket.uploads(Some(("a/b", "u+1"))).unwrap();
+    let next = bucket.uploads("a/", Some(("a/b", "u+1"))).unwrap();
     assert_eq!(
         url(&next),
         format!(
-            "{AT}?encoding-type=url&key-marker=a%2Fb&max-uploads=1000&upload-id-marker=u%2B1&uploads="
+            "{AT}?encoding-type=url&key-marker=a%2Fb&max-uploads=1000&prefix=a%2F&upload-id-marker=u%2B1&uploads="
         )
     );
     let long = "a".repeat(1025);
-    let refused = bucket.uploads(Some((&long, "u"))).unwrap_err();
+    let refused = bucket.uploads("", Some((&long, "u"))).unwrap_err();
     assert_eq!(refused.reason(), S3Kind::Key);
-    assert!(bucket.uploads(Some((&long[1..], "u"))).is_ok());
+    assert!(bucket.uploads("", Some((&long[1..], "u"))).is_ok());
+    let refused = bucket.uploads(&long, None).unwrap_err();
+    assert_eq!(refused.reason(), S3Kind::Key);
+    assert!(bucket.uploads(&long[1..], None).is_ok());
 }
 
 #[test]
@@ -104,4 +107,23 @@ fn an_upload_s3_does_not_know_is_let_go_of_already() {
     assert_eq!(let_gone(&answer(404, &error("NoSuchUpload"))), Ok(()));
     assert!(let_gone(&answer(404, &error("NoSuchBucket"))).is_err());
     assert!(let_gone(&answer(403, &error("NoSuchUpload"))).is_err());
+}
+
+#[test]
+fn a_part_and_a_listing_s3_refused_are_refusals_whatever_they_hold() {
+    let denied = "<Error><Code>AccessDenied</Code></Error>";
+    let tagged = |status| {
+        let headers = Headers::received([("ETag", "\"1\"")]);
+        part_tag(&Response::new(status, headers, denied))
+    };
+    assert_eq!(tagged(200), Ok("\"1\"".to_owned()));
+    let refused = tagged(403).unwrap_err();
+    assert_eq!(refused.reason(), S3Kind::Refused);
+    assert_eq!(refused.code(), Some("AccessDenied"));
+    let none = "<ListMultipartUploadsResult></ListMultipartUploadsResult>";
+    assert_eq!(uploads(&answer(200, none)), Ok(Vec::new()));
+    let refused = uploads(&answer(403, none)).unwrap_err();
+    assert_eq!(refused.reason(), S3Kind::Refused);
+    let refused = uploads(&answer(403, denied)).unwrap_err();
+    assert_eq!(refused.code(), Some("AccessDenied"));
 }
