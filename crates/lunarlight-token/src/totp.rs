@@ -18,11 +18,13 @@ use std::fmt;
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Hash as Digested, SharedKey, hmac};
+use lunarlight_encoding::percent::{Kept, encode};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 
 use crate::code::Code;
 use crate::error::{Error, Kind};
+use crate::format::MOST_SUBJECT_BYTES;
 
 /// The seconds of a step: a code changes every half minute, which is what
 /// every authenticator app counts in.
@@ -63,7 +65,8 @@ const ALPHABET: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 /// A secret shared with an authenticator app, and the digits of its codes.
 ///
 /// The secret never prints, and leaves only through
-/// [`base32`](Totp::base32), where the application shows it once.
+/// [`base32`](Totp::base32) and [`uri`](Totp::uri), where the application
+/// shows it once.
 #[derive(Clone)]
 pub struct Totp {
     secret: SharedKey,
@@ -135,11 +138,44 @@ impl Totp {
     }
 
     /// The secret in base32, upper case and without padding: what the
-    /// application shows once, and writes into the `otpauth://` address
-    /// of a QR code.
+    /// application shows once, for a person to type where their app reads
+    /// no [`uri`](Self::uri).
     #[must_use]
     pub fn base32(&self) -> Secret<String> {
         Secret::new(base32(self.secret.secret().expose()))
+    }
+
+    /// The address an authenticator app reads the secret from, most often as
+    /// a QR code of it: `otpauth://totp/`, the `issuer` and the `account`
+    /// with a `:` between them, and the secret, the issuer again, the
+    /// algorithm, the digits and the seconds of a step as its query.
+    ///
+    /// The issuer is the application's name and the account what its holder
+    /// knows it by, such as an address: an app lists the code under both,
+    /// so a person with two accounts tells them apart. Each is written with
+    /// every byte but the unreserved ones of RFC 3986 escaped, a space as
+    /// `%20`, since many an app reads a `+` as itself.
+    ///
+    /// No standard defines the address: it is the form the first apps read,
+    /// which every other reads. The issuer stands in it twice, since older
+    /// apps read it before the account alone, and the parameters that have a
+    /// default are written, so no app has to know one. It holds the secret,
+    /// so it is a [`Secret`], shown once and never sent to another service
+    /// to be drawn.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadLabel`] where the issuer or the account is empty, is
+    /// longer than [`MOST_SUBJECT_BYTES`], or holds a `:`, which would end
+    /// the issuer for the app that reads it.
+    pub fn uri(&self, issuer: &str, account: &str) -> Result<Secret<String>, Error> {
+        let [issuer, account] = [labelled(issuer)?, labelled(account)?];
+        let (secret, digits) = (self.base32(), self.digits);
+        let secret = secret.expose();
+        Ok(Secret::new(format!(
+            "otpauth://totp/{issuer}:{account}?secret={secret}&issuer={issuer}\
+             &algorithm=SHA1&digits={digits}&period={TOTP_STEP}"
+        )))
     }
 
     /// The step `at` falls in: its whole seconds since 1970 divided by
@@ -242,6 +278,14 @@ fn stepped(step: u64) -> Result<u64, Error> {
         return Err(Error::new(Kind::BadStep));
     }
     Ok(step)
+}
+
+/// `name`, an issuer or an account, as an `otpauth://` address holds it.
+fn labelled(name: &str) -> Result<String, Error> {
+    if name.is_empty() || name.len() > MOST_SUBJECT_BYTES || name.contains(':') {
+        return Err(Error::new(Kind::BadLabel));
+    }
+    Ok(encode(name.as_bytes(), Kept::UNRESERVED))
 }
 
 /// How many digits, never the secret.

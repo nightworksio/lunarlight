@@ -14,7 +14,7 @@ use crate::{Claims, Error, Expect, Keys, Kind, Mint, Minted, Signing};
 
 /// Every kind, in the order it is declared: the refusals of a presented
 /// token first, in the order they are asked.
-pub(crate) const KINDS: [Kind; 27] = [
+pub(crate) const KINDS: [Kind; 28] = [
     Kind::Malformed,
     Kind::UnknownKey,
     Kind::WrongAlgorithm,
@@ -40,6 +40,7 @@ pub(crate) const KINDS: [Kind; 27] = [
     Kind::BadKept,
     Kind::BadSecret,
     Kind::BadStep,
+    Kind::BadLabel,
     Kind::Crypto,
     Kind::Unrandom,
 ];

@@ -82,6 +82,11 @@ impl Explain for Error {
                 UNMADE,
                 "Give a step as a whole number from 0 to 2^53 - 1: the step a check answered, kept as it was answered.",
             ),
+            Kind::BadLabel => (
+                "An authenticator app cannot list a code under the name it was given.",
+                UNMADE,
+                "Name the application and the account by 1 to 128 bytes each, with no `:` in either.",
+            ),
             Kind::Crypto => (
                 "The key could not sign or check a token here.",
                 UNMADE,
@@ -134,6 +139,7 @@ mod tests {
             (Kind::BadKept, "A one-time code"),
             (Kind::BadSecret, "A TOTP secret"),
             (Kind::BadStep, "A TOTP step"),
+            (Kind::BadLabel, "An authenticator app cannot"),
             (Kind::Crypto, "The key could not"),
             (Kind::Unrandom, "No random bytes"),
         ] {

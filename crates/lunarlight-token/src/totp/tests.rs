@@ -167,8 +167,40 @@ fn the_digits_are_six_to_eight() {
 }
 
 #[test]
+fn an_app_reads_the_secret_from_an_address_that_names_whose_it_is() {
+    let six = Totp::new(Secret::new(RFC.to_vec())).unwrap();
+    assert_eq!(
+        six.uri("Notes", "ada@example.test").unwrap().expose(),
+        "otpauth://totp/Notes:ada%40example.test\
+         ?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Notes\
+         &algorithm=SHA1&digits=6&period=30"
+    );
+    // The digits are its own, and what would end a part of it is escaped.
+    assert_eq!(
+        rfc().uri("Big Co & é", "a/b?c#d+e%").unwrap().expose(),
+        "otpauth://totp/Big%20Co%20%26%20%C3%A9:a%2Fb%3Fc%23d%2Be%25\
+         ?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Big%20Co%20%26%20%C3%A9\
+         &algorithm=SHA1&digits=8&period=30"
+    );
+}
+
+#[test]
+fn an_address_names_an_issuer_and_an_account_within_their_bounds() {
+    let totp = rfc();
+    let most = "a".repeat(MOST_SUBJECT_BYTES);
+    assert!(totp.uri(&most, &most).is_ok());
+    for bad in ["", "a:b", &"a".repeat(MOST_SUBJECT_BYTES + 1)] {
+        for (issuer, account) in [(bad, "ada"), ("Notes", bad)] {
+            let refused = totp.uri(issuer, account).unwrap_err();
+            assert_eq!(refused.kind(), "bad_label", "{issuer} {account}");
+        }
+    }
+}
+
+#[test]
 fn nothing_prints_the_secret() {
     let totp = rfc();
+    assert!(!format!("{:?}", totp.uri("Notes", "ada")).contains("GEZD"));
     assert_eq!(format!("{totp:?}"), "Totp { digits: 8, .. }");
     assert!(!format!("{:?}", totp.base32()).contains("GEZD"));
     assert!(!format!("{}", totp.code(1).unwrap()).contains("9428"));

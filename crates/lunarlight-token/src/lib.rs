@@ -251,6 +251,13 @@
 //! the end, and with no bits set past its last byte, so a secret has one
 //! spelling.
 //!
+//! [`Totp::uri`] writes the `otpauth://` address an app reads the secret
+//! from, as a QR code or a link: under the application's name and the
+//! account's, with the secret, the algorithm, the digits and the step's
+//! seconds. No standard defines that address, which every app reads as the
+//! first ones did. It holds the secret, so it is shown once, and drawn by
+//! the application or in the person's browser and by no other service.
+//!
 //! [`Totp::check`] holds a code of the step now or of [`TOTP_WINDOW`] step
 //! either side, and answers the latest step it holds at. The caller keeps
 //! that step and hands it back as `after`: a code at or before it holds

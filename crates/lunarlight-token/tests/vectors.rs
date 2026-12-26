@@ -213,6 +213,10 @@ mod runner {
             assert_eq!(again.base32().expose(), written.expose());
             return Ok(json!({ "ok": written.expose() }));
         }
+        if path.starts_with("totp/uri/") {
+            let uri = totp.uri(text(&input["issuer"]), text(&input["account"]))?;
+            return Ok(json!({ "ok": uri.expose() }));
+        }
         let clock = FakeClock::at(time(&input["now"]));
         let after = match input.get("after") {
             None => None,

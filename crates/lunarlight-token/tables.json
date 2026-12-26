@@ -136,6 +136,11 @@
       false
     ],
     [
+      "bad_label",
+      "an authenticator app's issuer or account is empty, longer than 128 bytes, or holds a `:`",
+      false
+    ],
+    [
       "crypto",
       "the key could not sign or check the token",
       false

@@ -34,7 +34,12 @@ fn each_kind_says_what_went_wrong_with_its_bounds() {
     assert!(Kind::BadPurpose.to_string().contains("1 to 64"));
     assert!(Kind::WeakKey.to_string().contains("32 bytes"));
     assert!(Kind::BadLasts.to_string().contains("34560000 seconds"));
-    for kind in [Kind::BadSubject, Kind::BadIssuer, Kind::BadAudience] {
+    for kind in [
+        Kind::BadSubject,
+        Kind::BadIssuer,
+        Kind::BadAudience,
+        Kind::BadLabel,
+    ] {
         assert!(kind.to_string().contains("128 bytes"), "{kind}");
     }
 }

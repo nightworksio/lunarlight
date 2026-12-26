@@ -97,6 +97,10 @@ pub enum Kind {
     /// A TOTP step, one to work a code out at or one taken before, is not a
     /// whole number from 0 to [`TOTP_MOST_STEP`](crate::TOTP_MOST_STEP).
     BadStep,
+    /// The issuer or the account an authenticator app lists a code under is
+    /// empty, longer than [`MOST_SUBJECT_BYTES`](crate::MOST_SUBJECT_BYTES),
+    /// or holds a `:`.
+    BadLabel,
     /// The signer or the verifier could not sign or check with the key, as
     /// its [`CryptoError`] says, or a code's HMAC came back of another
     /// length than a SHA-256 digest.
@@ -136,6 +140,7 @@ impl Kind {
             Self::BadKept => "bad_kept",
             Self::BadSecret => "bad_secret",
             Self::BadStep => "bad_step",
+            Self::BadLabel => "bad_label",
             Self::Crypto => "crypto",
             Self::Unrandom => "unrandom",
         }
@@ -226,6 +231,10 @@ impl fmt::Display for Kind {
             Self::BadStep => write!(
                 f,
                 "a TOTP step is not a whole number from 0 to {TOTP_MOST_STEP}"
+            ),
+            Self::BadLabel => write!(
+                f,
+                "an authenticator app's issuer or account is empty, longer than {MOST_SUBJECT_BYTES} bytes, or holds a `:`"
             ),
             Self::Crypto => f.write_str("the key could not sign or check the token"),
             Self::Unrandom => f.write_str("no random bytes could be drawn"),
