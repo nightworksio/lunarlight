@@ -121,7 +121,9 @@ nothing prints one.
 - **What an answer says.** An account asked for by an address that has
   one makes nothing, tells the address so, and answers as a new address
   is answered; a reset asked for answers alike whether the address has
-  an account or not. What a person is sent, a link's token or that the
+  an account or not. The store is asked for the same in each: a token is
+  kept for an address that is sent none too, with an empty address or
+  mark, which no account has, so it opens nothing. What a person is sent, a link's token or that the
   address is taken, is put in an outbox, and whether it went changes no
   answer. An address is held to three such
   mails at once and one more every ten minutes unless the application

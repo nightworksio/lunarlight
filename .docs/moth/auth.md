@@ -239,8 +239,9 @@ assert!(book.account("u0").is_verified());
 ```
 
 An address that has an account answers the same, and its holder is sent
-`Notice::Taken`. So nobody learns from the answer who has an account,
-and nobody is signed in by asking for one.
+`Notice::Taken`. So nobody learns from the answer, or from the time it
+takes your store, who has an account, and nobody is signed in by asking
+for one.
 
 <!-- from: crates/lunarlight-signin/src/password/tests.rs -->
 

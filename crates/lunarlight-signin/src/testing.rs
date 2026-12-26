@@ -111,6 +111,71 @@ impl Kv for Failing<'_> {
     }
 }
 
+/// A store that keeps what the store it wraps keeps, and what it was asked
+/// for: each call, by its name and the kind of record it was of.
+pub(crate) struct Counting<'k> {
+    kv: &'k FakeKv,
+    calls: Mutex<Vec<(&'static str, String)>>,
+}
+
+impl<'k> Counting<'k> {
+    /// The store over `kv`, asked for nothing.
+    pub(crate) fn over(kv: &'k FakeKv) -> Self {
+        Self {
+            kv,
+            calls: Mutex::default(),
+        }
+    }
+
+    /// Every call it was asked, the first first.
+    pub(crate) fn calls(&self) -> Vec<(&'static str, String)> {
+        self.calls.lock().unwrap().clone()
+    }
+
+    /// Keeps that `call` was asked of the record at `key`.
+    fn asked(&self, call: &'static str, key: &[String]) {
+        let kind = key.get(1).cloned().unwrap_or_default();
+        self.calls.lock().unwrap().push((call, kind));
+    }
+}
+
+impl Kv for Counting<'_> {
+    fn get(
+        &self,
+        key: &[String],
+    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
+        self.asked("get", key);
+        self.kv.get(key)
+    }
+
+    fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
+        self.asked("set_if", key);
+        self.kv.set_if(key, value, expected)
+    }
+
+    fn delete_if(
+        &self,
+        key: &[String],
+        expected: Versionstamp,
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
+        self.asked("delete_if", key);
+        self.kv.delete_if(key, expected)
+    }
+
+    fn list(
+        &self,
+        prefix: &[String],
+    ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
+        self.asked("list", prefix);
+        self.kv.list(prefix)
+    }
+}
+
 /// What sends nothing and keeps every notice it is handed, in their
 /// order, answering [`Unsent`] where it was made to fail.
 struct Kept {

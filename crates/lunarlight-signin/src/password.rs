@@ -11,8 +11,10 @@
 //! refused says the same whether no account is kept by the address, the
 //! account has no password, or the password is another, and costs the
 //! same hashing. An account asked for, and a reset asked for, each answer
-//! the same whether the address has an account or not: what differs is
-//! sent to the address, which only its holder reads.
+//! the same whether the address has an account or not, and ask the store
+//! for the same: a token is drawn and kept for either, and the one kept
+//! for nobody opens nothing. What differs is sent to the address, which
+//! only its holder reads.
 
 use std::fmt;
 use std::time::Duration;
@@ -56,6 +58,11 @@ const MARK: &str = "mark";
 /// The member of a verification's record that holds the address it
 /// verifies.
 const ADDRESS: &str = "address";
+
+/// What the record of a token kept for nobody holds in place of a
+/// subject, an address and a mark. No account's address is empty, nor is
+/// the mark of its password, so the token opens nothing.
+const NOBODY: &str = "";
 
 /// What setting the refusal of a hash that cannot be made names.
 const HASHING: &str = "password's hashing";
@@ -217,9 +224,9 @@ impl Passwords {
     /// not verified, and [`Notice::Verify`] is put in `outbox` for it.
     /// Where one does, nothing is made and what is put there is
     /// [`Notice::Taken`]. Either is sent once this is answered.
-    /// The answer is the same, and the password is hashed, either way: so
-    /// whoever asks learns nothing of the address, and nobody is signed
-    /// in by asking.
+    /// The answer is the same, the password is hashed, and a token is
+    /// kept, either way: so whoever asks learns nothing of the address, and
+    /// nobody is signed in by asking.
     ///
     /// # Errors
     ///
@@ -248,10 +255,15 @@ impl Passwords {
         self.held(ports, &self.mails, &by_address(&name)).await?;
         let hash = self.made(ports.random, password)?;
         let added = ports.accounts.add(&name, &hash.written()).await;
-        if let Some(subject) = added.map_err(unkept)? {
-            return self.verifying(ports, outbox, &subject, &name).await;
-        }
-        outbox.put(Notice::Taken { address: name });
+        let notice = if let Some(subject) = added.map_err(unkept)? {
+            self.verifying(ports, &subject, &name).await?
+        } else {
+            // Kept for nobody, and let go of, so that the store is asked
+            // for as much as for a new address.
+            self.verifying(ports, NOBODY, NOBODY).await?;
+            Notice::Taken { address: name }
+        };
+        outbox.put(notice);
         Ok(())
     }
 
@@ -376,7 +388,9 @@ impl Passwords {
     ///
     /// The token is kept as its SHA-256, with the account's subject and a
     /// mark of the password it has, for [`RESET_LASTS`] unless the
-    /// application says.
+    /// application says. One is drawn and kept for an address with no
+    /// account too, naming nobody, and let go of: so neither the time an
+    /// answer takes nor a store that does not answer tells the two apart.
     ///
     /// # Errors
     ///
@@ -399,22 +413,23 @@ impl Passwords {
     {
         let name = named(address).ok_or(SignInRefusal::Address)?;
         self.held(ports, &self.mails, &by_address(&name)).await?;
-        let Some(account) = ports.accounts.find(&name).await.map_err(unkept)? else {
-            return Ok(());
-        };
-        let mark = marked(account.hash.as_ref());
-        let members = vec![
-            (SUBJECT, New::String(&account.subject)),
-            (MARK, New::String(&mark)),
-        ];
+        let found = ports.accounts.find(&name).await.map_err(unkept)?;
+        let (subject, mark) = found.as_ref().map_or_else(
+            || (NOBODY, NOBODY.to_owned()),
+            |account| (account.subject.as_str(), marked(account.hash.as_ref())),
+        );
+        let members = vec![(SUBJECT, New::String(subject)), (MARK, New::String(&mark))];
         let issued = self
             .reset
             .issue(ports.kv, ports.random, ports.clock, members);
-        outbox.put(Notice::Reset {
-            token: issued.await?,
-            lasts: self.reset.lasts(),
-            address: account.address,
-        });
+        let token = issued.await?;
+        if let Some(account) = found {
+            outbox.put(Notice::Reset {
+                token,
+                lasts: self.reset.lasts(),
+                address: account.address,
+            });
+        }
         Ok(())
     }
 
@@ -508,7 +523,10 @@ impl Passwords {
 
     /// The link that verifies its address, put in `outbox` again for the
     /// account of `subject`, as its holder asks while signed in. Nothing is
-    /// sent to an account whose address is verified, or to none.
+    /// sent to an account whose address is verified, or to none, and the
+    /// store is asked for nothing. That tells an asker about their own
+    /// account and no other: `subject` is a session's, and never what a
+    /// request names.
     ///
     /// # Errors
     ///
@@ -536,8 +554,11 @@ impl Passwords {
         }
         let address = by_address(&account.address);
         self.held(ports, &self.mails, &address).await?;
-        self.verifying(ports, outbox, &account.subject, &account.address)
-            .await
+        let notice = self
+            .verifying(ports, &account.subject, &account.address)
+            .await?;
+        outbox.put(notice);
+        Ok(())
     }
 
     /// The address a verification's `token` was made for, kept as
@@ -577,15 +598,14 @@ impl Passwords {
     }
 
     /// A token that verifies `address` for the account of `subject`,
-    /// kept, and the notice that carries it put in `outbox`. Whoever never
-    /// gets it asks for it again.
+    /// kept, and the notice that carries it. Whoever never gets it asks for
+    /// it again.
     async fn verifying<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
-        outbox: &Outbox,
         subject: &str,
         address: &str,
-    ) -> Result<(), SignInRefusal>
+    ) -> Result<Notice, SignInRefusal>
     where
         A: ?Sized,
         K: Kv + ?Sized,
@@ -599,12 +619,11 @@ impl Passwords {
         let issued = self
             .verify
             .issue(ports.kv, ports.random, ports.clock, members);
-        outbox.put(Notice::Verify {
+        Ok(Notice::Verify {
             token: issued.await?,
             lasts: self.verify.lasts(),
             address: address.to_owned(),
-        });
-        Ok(())
+        })
     }
 
     /// `subject` counted once against `limit`, in the store and by the

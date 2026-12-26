@@ -10,7 +10,7 @@ use lunarlight_token::{Hash, LEEWAY};
 
 use super::*;
 use crate::account::Unkept;
-use crate::testing::{NOW, Ports, Recorded, carrying, key, keys, loaded, run};
+use crate::testing::{Counting, NOW, Ports, Recorded, carrying, key, keys, loaded, run};
 
 mod opening;
 
@@ -324,6 +324,51 @@ fn an_address_nobody_signs_in_by_is_answered_the_same_after_the_same_work() {
     assert_eq!(keys(&known, &["auth"]).len(), 2);
     assert_eq!(keys(&unknown, &["auth"]).len(), 2);
     assert_eq!(keys(&unknown, &["auth", "limit"]).len(), 2);
+}
+
+#[test]
+fn a_store_that_counts_does_what_the_store_it_counts_for_does() {
+    let kv = FakeKv::default();
+    let counted = Counting::over(&kv);
+    let key = ["auth".to_owned(), "sign-in".to_owned()];
+    let kept = run(counted.set_if(&key, b"held".to_vec(), None)).unwrap();
+    assert_eq!(run(counted.list(&key[..1])).unwrap().len(), 1);
+    assert!(run(counted.get(&key)).unwrap().is_some());
+    assert!(run(counted.delete_if(&key, kept.unwrap())).unwrap());
+    assert!(run(kv.get(&key)).unwrap().is_none());
+    let calls = counted.calls();
+    let calls: Vec<(&str, &str)> = calls
+        .iter()
+        .map(|(call, of)| (*call, of.as_str()))
+        .collect();
+    assert_eq!(
+        calls,
+        [
+            ("set_if", "sign-in"),
+            ("list", ""),
+            ("get", "sign-in"),
+            ("delete_if", "sign-in")
+        ]
+    );
+}
+
+#[test]
+fn a_link_asks_the_store_the_same_whether_its_address_signs_somebody_in_or_not() {
+    let (who, crypto) = (listed(), crypto());
+    let asked = |address: &str| {
+        let (held, sender) = (fresh(), Recorded::new());
+        let counted = Counting::over(&held.kv);
+        let ports = over(&who, &counted, &crypto, &held);
+        let answer = run(links().ask(&ports, &sender, address, Some(CLIENTS[1])));
+        assert_eq!(answer, Ok(()), "{address}");
+        (counted.calls(), sender.sent().len())
+    };
+    let (known, unknown) = (asked(ADA), asked(EVE));
+    assert_eq!(known.0, unknown.0);
+    // Its two limits are all it is asked for.
+    assert_eq!(known.0.last(), Some(&("set_if", "limit".to_owned())));
+    assert!(known.0.iter().all(|(_, kind)| kind == "limit"), "{known:?}");
+    assert_eq!((known.1, unknown.1), (1, 0));
 }
 
 #[test]

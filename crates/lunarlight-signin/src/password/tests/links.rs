@@ -1,7 +1,7 @@
 //! A password reset, and an address verified, by a link.
 
 use super::*;
-use crate::testing::{NOW, carrying};
+use crate::testing::{Counting, NOW, carrying};
 
 /// A reset asked for by `address`, and the token of the link it was sent,
 /// where it was sent one.
@@ -79,31 +79,135 @@ fn a_reset_s_link_sets_one_password_and_signs_nobody_in() {
     assert_eq!(keys(&held, &["auth", "session"]).len(), 1);
 }
 
+/// What the store was asked for as `work` was done over `book`, by the
+/// ports it is handed, over a store that held nothing.
+fn store_calls(
+    book: &Book,
+    work: impl FnOnce(&PasswordPorts<'_, Book, Counting<'_>, FakeRandom, FakeClock>),
+) -> Vec<(&'static str, String)> {
+    let held = Ports::seeded(1);
+    let counted = Counting::over(&held.kv);
+    work(&PasswordPorts {
+        accounts: book,
+        kv: &counted,
+        random: &held.random,
+        clock: &held.clock,
+    });
+    counted.calls()
+}
+
 #[test]
-fn an_address_with_no_account_answers_the_same_and_keeps_and_sends_nothing() {
+fn a_reset_asks_the_store_the_same_whether_its_address_has_an_account_or_not() {
     let (book, held) = fresh();
-    assert_eq!(forgotten(&passwords(), &book, &held, ADA), None);
-    assert_eq!(
-        keys(&held, &["auth", "password-reset"]),
-        Vec::<Vec<String>>::new()
-    );
-    // With no token to draw, an address that has an account says so, and
-    // one that has none is answered as ever.
+    registered(&book, &held, ADA, GOOD);
+    let asked = |address: &str| {
+        let sender = Recorded::new();
+        let calls = store_calls(&book, |ports| {
+            let answer = run(passwords().forgot(ports, &sender, address));
+            assert_eq!(answer, Ok(()), "{address}");
+        });
+        (calls, sender.sent().len())
+    };
+    let (known, unknown) = (asked(ADA), asked("bo@example.test"));
+    assert_eq!(known.0, unknown.0);
+    // The token's record is the last of it, for either.
+    let last = ("set_if", "password-reset".to_owned());
+    assert_eq!(unknown.0.last(), Some(&last));
+    assert_eq!((known.1, unknown.1), (1, 0));
+}
+
+#[test]
+fn an_account_asked_for_asks_the_store_the_same_whether_its_address_has_one_or_not() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let asked = |address: &str| {
+        let sender = Recorded::new();
+        let calls = store_calls(&book, |ports| {
+            let answer = run(passwords().register(ports, &sender, address, &secret(GOOD)));
+            assert_eq!(answer, Ok(()), "{address}");
+        });
+        (calls, sender.last().unwrap().kind())
+    };
+    let (known, unknown) = (asked(ADA), asked("bo@example.test"));
+    assert_eq!(known.0, unknown.0);
+    let last = ("set_if", "address-verify".to_owned());
+    assert_eq!(known.0.last(), Some(&last));
+    assert_eq!((known.1, unknown.1), ("taken", "verify"));
+}
+
+#[test]
+fn a_verification_asks_the_store_nothing_for_an_account_verified_or_none() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    book.change("u0", |account| account.verified = true);
+    let sender = Recorded::new();
+    for subject in ["u0", "nobody"] {
+        let calls = store_calls(&book, |ports| {
+            let answer = run(passwords().verification(ports, &sender, subject));
+            assert_eq!(answer, Ok(()), "{subject}");
+        });
+        assert_eq!(calls, Vec::<(&str, String)>::new(), "{subject}");
+    }
+    assert_eq!(sender.sent(), Vec::<Notice>::new());
+}
+
+#[test]
+fn an_address_with_no_account_answers_the_same_where_no_token_is_drawn_or_kept() {
+    let (book, held) = fresh();
     registered(&book, &held, ADA, GOOD);
     let dry = Ports {
         random: FakeRandom::of(Vec::new()),
         ..Ports::seeded(1)
     };
+    let failing = Failing::after(&held.kv, "password-reset", 0);
+    let down = PasswordPorts {
+        accounts: &book,
+        kv: &failing,
+        random: &held.random,
+        clock: &held.clock,
+    };
+    let unavailable = SignInRefusal::Store {
+        failed: FailedKind::Unavailable,
+    };
     let sender = Recorded::new();
-    assert_eq!(
-        run(passwords().forgot(&ports(&book, &dry), &sender, ADA)),
-        Err(SignInRefusal::Unrandom)
-    );
-    assert_eq!(
-        run(passwords().forgot(&ports(&book, &dry), &sender, "bo@example.test")),
-        Ok(())
-    );
+    for address in [ADA, "bo@example.test"] {
+        let undrawn = run(passwords().forgot(&ports(&book, &dry), &sender, address));
+        assert_eq!(undrawn, Err(SignInRefusal::Unrandom), "{address}");
+        let unkept = run(passwords().forgot(&down, &sender, address));
+        assert_eq!(unkept, Err(unavailable.clone()), "{address}");
+    }
     assert_eq!(sender.sent(), Vec::<Notice>::new());
+}
+
+#[test]
+fn what_is_kept_for_nobody_opens_nothing() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    // One for the address with no account, and one for the address that has
+    // one already, beside the one its account was sent.
+    assert_eq!(
+        forgotten(&passwords(), &book, &held, "bo@example.test"),
+        None
+    );
+    let sender = Recorded::new();
+    run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD))).unwrap();
+    let kept = |kind: &str| -> Vec<String> {
+        let pairs = run(held.kv.list(&["auth".to_owned(), kind.to_owned()])).unwrap();
+        let written = pairs.into_iter().map(|pair| String::from_utf8(pair.value));
+        written.map(Result::unwrap).collect()
+    };
+    let resets = r#"{"subject":"","mark":"","expires":1800003600}"#;
+    assert_eq!(kept("password-reset"), [resets]);
+    let verifies = r#"{"subject":"","address":"","expires":1800086400}"#;
+    assert!(kept("address-verify").contains(&verifies.to_owned()));
+    // Not even an account with no name and no password.
+    let nameless = Book::holding(Account::new("", "eve@example.test"));
+    planted(&held, "password-reset", "guessed", resets.as_bytes());
+    planted(&held, "address-verify", "guessed", verifies.as_bytes());
+    let opened = reset(&nameless, &held, "guessed", "a new password");
+    assert_eq!(opened, Err(SignInRefusal::NoToken));
+    let proven = run(passwords().verify(&ports(&nameless, &held), "guessed"));
+    assert_eq!(proven, Err(SignInRefusal::NoToken));
 }
 
 #[test]
