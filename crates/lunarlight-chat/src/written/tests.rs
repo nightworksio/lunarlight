@@ -153,11 +153,7 @@ fn what_no_discord_bot_says_so_is_refused() {
         (error.reason(), error.vendor()),
         (Kind::Unsupported, discord_s)
     );
-    let ts = Posted::kept(Vendor::Slack, "1503435956.000247").unwrap();
-    assert_eq!(
-        refused(&slack(), &ts, Noting::InThread),
-        (Kind::Unsupported, Some(Vendor::Slack))
-    );
+    let ts = Posted::kept(Vendor::Slack, TS).unwrap();
     assert_eq!(
         refused(&discord(), &ts, Noting::Quoting),
         (Kind::BadId, discord_s)
@@ -390,8 +386,116 @@ fn a_matrix_room_is_told_a_line_about_its_own_message_in_a_way_it_has() {
     );
     // A target that says no line says so before it looks at whose the
     // message is.
-    let error = slack()
+    let error = mastodon()
         .note_written(&event(), "Done", Noting::InThread, None)
         .unwrap_err();
     assert_eq!(error.reason(), Kind::Unsupported);
+}
+
+const TS: &str = "1503435956.000247";
+
+fn ts() -> Posted {
+    Posted::kept(Vendor::Slack, TS).unwrap()
+}
+
+#[test]
+fn a_slack_line_is_a_reply_as_it_is_written_and_goes_to_the_channel_where_it_is_asked_to() {
+    let line = "*ann* reran <https://example.org/r|the build> &amp; it passed";
+    let key = IdempotencyKey::new("line-1").unwrap();
+    let mut said = json!({
+        "channel": "C0123",
+        "thread_ts": TS,
+        "text": line,
+        "unfurl_links": false,
+        "unfurl_media": false,
+    });
+    let url = "https://slack.com/api/chat.postMessage".to_owned();
+    // Slack takes no key, so a line under one is not sent again.
+    for key in [None, Some(&key)] {
+        let request = slack()
+            .note_written(&ts(), line, Noting::InThread, key)
+            .unwrap();
+        assert!(!request.repeatable);
+        assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
+        assert_eq!(sent(&request), (Method::Post, url.clone(), said.clone()));
+    }
+    let both = slack()
+        .in_team("T0123")
+        .unwrap()
+        .note_written(&ts(), line, Noting::InThreadAndChannel, None)
+        .unwrap();
+    said["reply_broadcast"] = json!(true);
+    said["team_id"] = json!("T0123");
+    assert_eq!(sent(&both), (Method::Post, url, said));
+    assert_eq!(
+        lunarlight_testkit::exchange::header(&both, "authorization").as_deref(),
+        Some("Bearer xoxb-hidden")
+    );
+    // A line about a reply is said in the reply's own thread.
+    let reply = Posted::kept_in_thread(Vendor::Slack, "1503435957.000100", TS).unwrap();
+    let request = slack()
+        .note_written(&reply, line, Noting::InThread, None)
+        .unwrap();
+    assert_eq!(sent(&request).2["thread_ts"], TS);
+}
+
+#[test]
+fn a_slack_line_is_held_to_one_message_and_to_the_ways_slack_has() {
+    let refused = |target: &Target, message: &Posted, line: Written<'_>, noting: Noting| {
+        let error = target
+            .note_written(message, line, noting, None)
+            .unwrap_err();
+        assert_eq!(error.vendor(), Some(Vendor::Slack));
+        (error.reason(), error.sizes())
+    };
+    let done = Written::new("Done");
+    let hook = Target::slack_webhook(secret("https://hooks.slack.com/x")).unwrap();
+    let marked = done.with_html("<b>Done</b>");
+    for (target, line, noting) in [
+        (&slack(), done, Noting::Quoting),
+        (&slack(), marked, Noting::InThread),
+        (&hook, done, Noting::InThread),
+    ] {
+        assert_eq!(
+            refused(target, &ts(), line, noting),
+            (Kind::Unsupported, None)
+        );
+    }
+    assert_eq!(
+        refused(&slack(), &event(), done, Noting::InThread),
+        (Kind::BadId, None)
+    );
+    let most = MOST_SLACK_TEXT_CHARS;
+    let whole = "\u{e9}".repeat(most);
+    let request = slack()
+        .note_written(&ts(), &whole, Noting::InThread, None)
+        .unwrap();
+    assert_eq!(sent(&request).2["text"], whole.as_str());
+    let over = format!("{whole}\u{e9}");
+    assert_eq!(
+        refused(&slack(), &ts(), Written::new(&over), Noting::InThread),
+        (Kind::TooNarrow, Some((most + 1, most)))
+    );
+    // The target's own bounds, of the text and of the whole message.
+    let narrow = slack().limits(Limits::new().rest(3));
+    assert_eq!(
+        refused(&narrow, &ts(), done, Noting::InThread),
+        (Kind::TooNarrow, Some((4, 3)))
+    );
+    let bytes = slack()
+        .note_written(&ts(), done, Noting::InThread, None)
+        .unwrap()
+        .body
+        .len();
+    let fitting = slack().limits(Limits::new().message(bytes));
+    assert!(
+        fitting
+            .note_written(&ts(), done, Noting::InThread, None)
+            .is_ok()
+    );
+    let tight = slack().limits(Limits::new().message(bytes - 1));
+    assert_eq!(
+        refused(&tight, &ts(), done, Noting::InThread),
+        (Kind::TooNarrow, Some((bytes, bytes - 1)))
+    );
 }

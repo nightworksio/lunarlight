@@ -21,10 +21,10 @@ use crate::{
     MOST_NEEDED_BYTES, MOST_NOTICE_TITLE_BYTES, MOST_NTFY_MESSAGE_BYTES, MOST_NTFY_TOPIC_BYTES,
     MOST_OPTIONS, MOST_PAGE_BYTES, MOST_PARTS, MOST_PLACE_BYTES, MOST_PREFIX_BYTES,
     MOST_ROLE_NAME_CHARS, MOST_ROLES_BYTES, MOST_SCOPES_BYTES, MOST_SLACK_BLOCKS,
-    MOST_SLACK_BUTTON_URL_CHARS, MOST_SLACK_SECTION_CHARS, MOST_SLACK_TITLE_CHARS, MOST_SYNC_BYTES,
-    MOST_SYNC_WAIT_MS, MOST_TEAMS_BOT_BYTES, MOST_TEAMS_BYTES, MOST_TEAMS_TITLE_BYTES, Noting,
-    PAGE_EVENTS, PAGE_MESSAGES, PAGE_PINS, PAGE_STATUSES, Permission, SLACK_API, SLACK_HOOKS,
-    SYNC_MESSAGES, Style, TEAMS_CHANNEL, Takes,
+    MOST_SLACK_BUTTON_URL_CHARS, MOST_SLACK_SECTION_CHARS, MOST_SLACK_TEXT_CHARS,
+    MOST_SLACK_TITLE_CHARS, MOST_SYNC_BYTES, MOST_SYNC_WAIT_MS, MOST_TEAMS_BOT_BYTES,
+    MOST_TEAMS_BYTES, MOST_TEAMS_TITLE_BYTES, Noting, PAGE_EVENTS, PAGE_MESSAGES, PAGE_PINS,
+    PAGE_STATUSES, Permission, SLACK_API, SLACK_HOOKS, SYNC_MESSAGES, Style, TEAMS_CHANNEL, Takes,
 };
 
 #[test]
@@ -112,23 +112,23 @@ fn the_tables_are_the_constants() {
         "SYNC_MESSAGES": SYNC_MESSAGES,
         "TEAMS_CHANNEL": TEAMS_CHANNEL,
     });
-    if let (Some(tables), Json::Object(rest)) = (tables.as_object_mut(), rest) {
-        tables.extend(rest);
-        // The halves are each as long as one `json!` reads.
-        tables.insert("PAGE_EVENTS".to_owned(), json!(PAGE_EVENTS));
-        tables.insert("MOST_JOINED_BYTES".to_owned(), json!(MOST_JOINED_BYTES));
-        for (name, most) in [
-            ("MOST_CONFIRM_LABEL_CHARS", MOST_CONFIRM_LABEL_CHARS),
-            ("MOST_CONFIRM_TEXT_CHARS", MOST_CONFIRM_TEXT_CHARS),
-            ("MOST_CONFIRM_TITLE_CHARS", MOST_CONFIRM_TITLE_CHARS),
-        ] {
-            tables.insert(name.to_owned(), json!(most));
-        }
-        tables.insert(
-            "MOST_SLACK_BUTTON_URL_CHARS".to_owned(),
-            json!(MOST_SLACK_BUTTON_URL_CHARS),
-        );
+    let held = tables.as_object_mut().unwrap();
+    held.extend(rest.as_object().cloned().unwrap());
+    // The halves are each as long as one `json!` reads.
+    held.insert("PAGE_EVENTS".to_owned(), json!(PAGE_EVENTS));
+    held.insert("MOST_JOINED_BYTES".to_owned(), json!(MOST_JOINED_BYTES));
+    for (name, most) in [
+        ("MOST_CONFIRM_LABEL_CHARS", MOST_CONFIRM_LABEL_CHARS),
+        ("MOST_CONFIRM_TEXT_CHARS", MOST_CONFIRM_TEXT_CHARS),
+        ("MOST_CONFIRM_TITLE_CHARS", MOST_CONFIRM_TITLE_CHARS),
+        ("MOST_SLACK_TEXT_CHARS", MOST_SLACK_TEXT_CHARS),
+    ] {
+        held.insert(name.to_owned(), json!(most));
     }
+    held.insert(
+        "MOST_SLACK_BUTTON_URL_CHARS".to_owned(),
+        json!(MOST_SLACK_BUTTON_URL_CHARS),
+    );
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&tables)
         .unwrap();

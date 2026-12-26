@@ -6,12 +6,14 @@
 //! of its own that it holds to its own rules, has its line already: read
 //! as Markdown it would be escaped once more and show its marks as text.
 //! So such a line is posted as it is written, and the caller answers for
-//! what it says and where it leads. It pings no one all the same, as the
-//! vendor is told to ping none.
+//! what it says and where it leads. On Discord and Matrix it pings no one
+//! all the same, as the vendor is told to ping none; Slack is told no such
+//! thing, so whom a line to Slack mentions is the caller's to answer for
+//! too.
 //!
-//! What a line is written in is its vendor's: Discord's markup is the
-//! text itself, and a Matrix room shows a plain body with its HTML beside
-//! it. A [`Written`] holds both, so one call says either.
+//! What a line is written in is its vendor's: Discord's markup or Slack's
+//! `mrkdwn` is the text itself, and a Matrix room shows a plain body with
+//! its HTML beside it. A [`Written`] holds both, so one call says either.
 
 use lunarlight_crypto::{Framing, Parts};
 use lunarlight_http::{IdempotencyKey, Method, Request};
@@ -25,7 +27,7 @@ use crate::note::Noting;
 use crate::request::{MATRIX_MESSAGE, room_url};
 use crate::target::{Target, Way};
 use crate::thread::Text;
-use crate::vendor::{MOST_DISCORD_CONTENT_CHARS, Vendor};
+use crate::vendor::{MOST_DISCORD_CONTENT_CHARS, MOST_SLACK_TEXT_CHARS, Vendor};
 use crate::write::{matrix_notice, matrix_reply};
 
 /// The tag a written line's Matrix transaction id is drawn under where the
@@ -34,8 +36,8 @@ use crate::write::{matrix_notice, matrix_reply};
 const WRITTEN_TXN: &str = "lunarlight-chat/written/1";
 
 /// A line already written as its vendor shows one: its text, in Discord's
-/// markup or as a Matrix message's plain body, and beside it the HTML a
-/// Matrix room shows where the line has markup.
+/// or Slack's markup or as a Matrix message's plain body, and beside it
+/// the HTML a Matrix room shows where the line has markup.
 ///
 /// A text alone is a line too, so a call that takes one takes a `&str`,
 /// or a `&String`.
@@ -105,9 +107,19 @@ impl Target {
     /// The line is one message, posted as it is written: it is not read
     /// as Markdown, nothing in it is escaped, and it is never cut. A link
     /// in it leads where its markup says, which is the caller's to hold.
-    /// It pings no one: the vendor is told to ping none, whatever the
-    /// line names. A line of nothing is the vendor's to refuse.
+    /// It pings no one on Discord and Matrix: the vendor is told to ping
+    /// none, whatever the line names. A line of nothing is the vendor's to
+    /// refuse.
     ///
+    /// - Slack's Web API posts the text as `mrkdwn` with `thread_ts`, the
+    ///   message's own or, for a reply, its thread's root, and for
+    ///   [`Noting::InThreadAndChannel`] `reply_broadcast`
+    ///   (<https://docs.slack.dev/reference/methods/chat.postMessage/>).
+    ///   Slack reads no plain name as a mention, and takes no word to ping
+    ///   none, so a mention written in Slack's own form, `<@U…>` or
+    ///   `<!channel>`, pings: a line that quotes what others wrote is
+    ///   escaped by who writes it. Slack takes no key, and shows no HTML,
+    ///   so a line with any is refused.
     /// - A Discord bot posts the text into the thread the message is in
     ///   or opened for [`Noting::InThread`], and for [`Noting::Quoting`]
     ///   in the message's own channel as a reply to it
@@ -124,17 +136,20 @@ impl Target {
     ///
     /// # Errors
     ///
-    /// [`Kind::Unsupported`] for a target that is neither a Discord bot
-    /// nor a Matrix room, for [`Noting::InThreadAndChannel`], which
-    /// neither has, and for a Discord line with HTML;
+    /// [`Kind::Unsupported`] for a target that is not Slack's Web API, a
+    /// Discord bot or a Matrix room, for a way its vendor has not,
+    /// [`Noting::InThreadAndChannel`] but on Slack and
+    /// [`Noting::Quoting`] on it, and for a Slack or a Discord line with
+    /// HTML;
     /// [`Kind::BadId`] where `message` is another vendor's or has no id;
     /// [`Kind::Unthreaded`] for a Discord line in a thread where `message`
     /// names none; [`Kind::TooNarrow`], with the [`sizes`](Error::sizes),
-    /// where a Discord line is longer than a message's content may be,
-    /// [`MOST_DISCORD_CONTENT_CHARS`] characters or the target's own
-    /// bound of a later message's text, or the request, or a Matrix
-    /// event's content, longer than a whole message may be: the target's
-    /// own bound, or else for Matrix
+    /// where a line is longer than a message's text may be, on Discord
+    /// [`MOST_DISCORD_CONTENT_CHARS`] characters and on Slack
+    /// [`MOST_SLACK_TEXT_CHARS`], or the target's own bound of a later
+    /// message's text, or the request, or a Matrix event's content, longer
+    /// than a whole message may be: the target's own bound, or else for
+    /// Matrix
     /// [`MOST_MATRIX_CONTENT_BYTES`](crate::MOST_MATRIX_CONTENT_BYTES).
     pub fn note_written<'w>(
         &self,
@@ -146,6 +161,9 @@ impl Target {
         let vendor = self.vendor;
         let written = written.into();
         match (&self.way, vendor) {
+            (Way::Api { base, .. }, Vendor::Slack) => {
+                self.slack_written(base, message, written, noting)
+            }
             (Way::Api { base, place, .. }, Vendor::Discord) => self.discord_written(
                 (base.as_str(), place.as_str()),
                 message,
@@ -157,6 +175,48 @@ impl Target {
                 self.matrix_written(&room_url(base, place), message, written, noting, key)
             }
             _ => Err(Error::of(Kind::Unsupported, vendor)),
+        }
+    }
+
+    /// The request Slack's Web API at `base` says `written` with.
+    fn slack_written(
+        &self,
+        base: &str,
+        message: &Posted,
+        written: Written<'_>,
+        noting: Noting,
+    ) -> Result<Request, Error> {
+        if written.html.is_some() || noting == Noting::Quoting {
+            return Err(Error::of(Kind::Unsupported, self.vendor));
+        }
+        let id = self.aimed(message)?;
+        // A reply is answered in its thread, under the root: Slack threads
+        // no reply under a reply.
+        let root = message.thread().unwrap_or(id);
+        let line = self.held_line(written.text, MOST_SLACK_TEXT_CHARS)?;
+        let body = self.held_body(self.note_body(&line, (id, root), noting, None))?;
+        Ok(self.sent(under(Method::Post, base, "chat.postMessage"), Some(body)))
+    }
+
+    /// `line` as the text of one message, held to the target's own bound of
+    /// a later message's text, or else to `most` characters.
+    fn held_line(&self, line: &str, most: usize) -> Result<Text, Error> {
+        let most = self.limits.most_rest().unwrap_or(most);
+        let count = line.chars().count();
+        if count > most {
+            return Err(Error::of(Kind::TooNarrow, self.vendor).sized(count, most));
+        }
+        Ok(Text::of(&Message::from_parts(line.to_owned(), None)))
+    }
+
+    /// `body`, held to the target's own bound of a whole message where it
+    /// sets one.
+    fn held_body(&self, body: String) -> Result<String, Error> {
+        match self.limits.most_message() {
+            Some(most) if body.len() > most => {
+                Err(Error::of(Kind::TooNarrow, self.vendor).sized(body.len(), most))
+            }
+            _ => Ok(body),
         }
     }
 
@@ -174,7 +234,6 @@ impl Target {
         if written.html.is_some() {
             return Err(Error::of(Kind::Unsupported, vendor));
         }
-        let written = written.text;
         let id = self.aimed(message)?;
         let channel = match noting {
             Noting::InThread => message
@@ -184,21 +243,8 @@ impl Target {
             Noting::Quoting => self.thread_of(message).unwrap_or(place),
             Noting::InThreadAndChannel => return Err(Error::of(Kind::Unsupported, vendor)),
         };
-        let narrow =
-            |count: usize, most: usize| Error::of(Kind::TooNarrow, vendor).sized(count, most);
-        let most = self
-            .limits
-            .most_rest()
-            .unwrap_or(MOST_DISCORD_CONTENT_CHARS);
-        let count = written.chars().count();
-        if count > most {
-            return Err(narrow(count, most));
-        }
-        let line = Text::of(&Message::from_parts(written.to_owned(), None));
-        let body = self.note_body(&line, (id, id), noting, key);
-        if let Some(most) = self.limits.most_message().filter(|most| body.len() > *most) {
-            return Err(narrow(body.len(), most));
-        }
+        let line = self.held_line(written.text, MOST_DISCORD_CONTENT_CHARS)?;
+        let body = self.held_body(self.note_body(&line, (id, id), noting, key))?;
         let path = format!("channels/{}/messages", segment(channel));
         let request = under(Method::Post, base, &path);
         let request = if key.is_some() {
