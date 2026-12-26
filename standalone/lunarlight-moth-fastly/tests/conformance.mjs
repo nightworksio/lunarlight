@@ -23,7 +23,7 @@ try {
   const serve = (port) =>
     (host = spawn("viceroy", ["serve", "-C", config, "--addr", `127.0.0.1:${port}`, wasm], { stdio: ["ignore", "ignore", "inherit"] }));
   const { port, gone } = await started(serve, (port) => hello(overHttp(port)));
-  said(await Promise.race([conform(overHttp(port)), gone]));
+  said(await Promise.race([conform(overHttp(port), { unwinds: false }), gone]));
 } finally {
   host?.kill();
 }
