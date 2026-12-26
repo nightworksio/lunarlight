@@ -6,9 +6,9 @@
 //! the fuzzer's. The keys are not: an HMAC key and an Ed25519 key it never
 //! holds the means to sign with, so a text of its own that reads is a
 //! forgery, and a finding. What a token is minted with is the fuzzer's too,
-//! its purpose, how long it lasts, its subject, its nonce and the time, and
-//! a token minted that does not read back, or reads as something else, is a
-//! finding.
+//! its purpose, how long it lasts, its subject, its issuer, whom it is for,
+//! its nonce and the time, and a token minted that does not read back, or
+//! reads as something else, is a finding.
 //!
 //! Each signature is made and checked through the pure implementation of
 //! the ports, which answers at once, so each answer is ready the first time
@@ -61,6 +61,8 @@ struct Minted {
     purpose: String,
     lasts: u64,
     subject: Option<String>,
+    issuer: Option<String>,
+    audience: Option<String>,
     nonce: Vec<u8>,
 }
 
@@ -103,6 +105,12 @@ fuzz_target!(|case: Case| {
     if let Some(subject) = &case.minted.subject {
         asked = asked.subject(subject);
     }
+    if let Some(issuer) = &case.minted.issuer {
+        asked = asked.issuer(issuer);
+    }
+    if let Some(audience) = &case.minted.audience {
+        asked = asked.audience(audience);
+    }
     let random = FakeRandom::of(case.minted.nonce.clone());
     let minted = match at_once(signing.mint(&crypto, &random, &clock, &asked)) {
         Ok(minted) => minted,
@@ -112,11 +120,15 @@ fuzz_target!(|case: Case| {
     assert_eq!(&Hash::of(token), minted.hash());
     assert_eq!(Hash::read(&minted.hash().to_string()), Ok(*minted.hash()));
 
-    let mine = Expect::new(&case.minted.purpose);
+    let mut mine = Expect::new(&case.minted.purpose);
+    if let Some(audience) = &case.minted.audience {
+        mine = mine.audience(audience);
+    }
     let claims = at_once(keys.read(&crypto, &clock, token, &mine))
         .unwrap_or_else(|refused| panic!("{token} was minted and not read: {refused}"));
     assert_eq!(claims.purpose(), case.minted.purpose);
     assert_eq!(claims.subject(), case.minted.subject.as_deref());
+    assert_eq!(claims.issuer(), case.minted.issuer.as_deref());
     assert_eq!(claims.issued(), minted.issued());
     assert_eq!(claims.expires(), minted.expires());
     assert_eq!(claims.hash(), minted.hash());
