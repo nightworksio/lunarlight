@@ -32,7 +32,6 @@ import {
     write,
 } from '../der.ts';
 import { signatureToDer } from '../ecdsa.ts';
-import { digestBy } from '../hash.ts';
 import type { Sign } from '../jws.ts';
 import type { PrivateKey } from '../private.ts';
 import type { PublicKey } from '../public.ts';
@@ -297,7 +296,7 @@ export class SelfSigned {
         }
         const [content, isNull] = named;
         const identifier = write(SEQUENCE, oid(content), ...(isNull ? [write(NULL)] : []));
-        const tbs = await this.#toBeSigned(identifier, await publicOf(key));
+        const tbs = this.#toBeSigned(identifier, await publicOf(key));
         if (tbs.length > MOST_CERTIFICATE_BYTES) {
             throw new X509Error('too_large');
         }
@@ -314,7 +313,7 @@ export class SelfSigned {
     }
 
     /** The signed part of the certificate of `key`, under the algorithm `identifier` names. */
-    async #toBeSigned(identifier: Bytes, key: PublicKey): Promise<Bytes> {
+    #toBeSigned(identifier: Bytes, key: PublicKey): Bytes {
         const asked = this.#asked;
         const spki = key.toSpki();
         // A name in DNS is of ASCII alone, so its length is its count of characters.
@@ -334,7 +333,7 @@ export class SelfSigned {
                       ),
                   );
         const validity = write(SEQUENCE, moment(asked.notBefore), moment(asked.notAfter));
-        const extensions = await this.#extensions(key, spki, named === undefined);
+        const extensions = this.#extensions(key, spki, named === undefined);
         const serial = sha256(joined([spki, subject, validity, extensions])).slice(0, 20);
         const first = new DataView(serial.buffer);
         first.setUint8(0, (first.getUint8(0) & 0x7f) | 0x40);
@@ -355,7 +354,7 @@ export class SelfSigned {
      * The `SEQUENCE` of the extensions of a certificate of `key`, whose `SubjectPublicKeyInfo` is
      * `spki`, its names marked critical where its subject is empty.
      */
-    async #extensions(key: PublicKey, spki: Bytes, unnamed: boolean): Promise<Bytes> {
+    #extensions(key: PublicKey, spki: Bytes, unnamed: boolean): Bytes {
         const asked = this.#asked;
         const usage = key.kind() === 'rsa' ? SIGNS_AND_ENCIPHERS : SIGNS;
         const written = [
@@ -375,10 +374,7 @@ export class SelfSigned {
         }
         const names = asked.names.map((name) => writtenOf(name)[0]);
         written.push(extension(SUBJECT_ALT_NAME, unnamed, write(SEQUENCE, ...names)));
-        const identifier = (await digestBy('SHA-256', subjectKey(spki))).subarray(
-            0,
-            IDENTIFIER_BYTES,
-        );
+        const identifier = sha256(subjectKey(spki)).subarray(0, IDENTIFIER_BYTES);
         written.push(extension(SUBJECT_KEY_IDENTIFIER, false, write(OCTET_STRING, identifier)));
         return write(SEQUENCE, ...written);
     }
