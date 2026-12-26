@@ -1,6 +1,10 @@
 //! Files staged in a bucket, as uploads in parts.
 
 #[cfg(test)]
+#[path = "support/bucket.rs"]
+mod support;
+
+#[cfg(test)]
 mod staged {
     use std::future::pending;
     use std::sync::Arc;
@@ -13,12 +17,7 @@ mod staged {
     use lunarlight_testkit::conformance::staged_conformance;
     use lunarlight_testkit::{FakeObjects, answered};
 
-    /// Files in a bucket whose parts are four bytes long.
-    type Files = ObjectFiles<Arc<FakeObjects>>;
-
-    fn bucket() -> Files {
-        ObjectFiles::new(Arc::new(FakeObjects::new().parting(4)))
-    }
+    use super::support::{Files, bucket};
 
     fn path(text: &str) -> Below {
         Below::new(text).unwrap()
