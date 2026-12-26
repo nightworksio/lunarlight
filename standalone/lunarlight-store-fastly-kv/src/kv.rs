@@ -4,6 +4,7 @@ use std::fmt;
 use std::future::ready;
 use std::time::Duration;
 
+use lunarlight_encoding::encode_hex;
 use lunarlight_rand::{Random, Undrawn};
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
@@ -176,7 +177,7 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
             }
         };
         let metadata = match self.layout.stamps {
-            Stamps::Drawn => key::hex(&self.random.bytes(16).map_err(StoreError::unavailable)?),
+            Stamps::Drawn => encode_hex(&self.random.bytes(16).map_err(StoreError::unavailable)?),
             Stamps::Generation => String::new(),
         };
         // What is read back is compared with what was written.

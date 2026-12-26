@@ -4,8 +4,7 @@
 //! writes one, by `lunarlight_store::names`. In another program's, the parts are
 //! joined by a character.
 
-use std::fmt::Write as _;
-
+use lunarlight_encoding::percent::write_escape;
 use lunarlight_store::StoreError;
 
 use crate::layout::Names;
@@ -70,8 +69,7 @@ fn escaped(character: char) -> String {
     let mut bytes = [0; 4];
     let mut written = String::new();
     for byte in character.encode_utf8(&mut bytes).bytes() {
-        // Writing to a `String` does not fail.
-        let _ = write!(written, "%{byte:02X}");
+        write_escape(&mut written, byte);
     }
     written
 }
@@ -97,16 +95,6 @@ fn unjoined(written: &str, separator: char) -> Option<String> {
     }
     part.push_str(rest);
     Some(part)
-}
-
-/// Each of `bytes` as two digits.
-pub(crate) fn hex(bytes: &[u8]) -> String {
-    let mut digits = String::new();
-    for byte in bytes {
-        // Writing to a `String` does not fail.
-        let _ = write!(digits, "{byte:02x}");
-    }
-    digits
 }
 
 #[cfg(test)]
