@@ -7,6 +7,8 @@
 //! the vendor's own form, and where the vendor is told whom a message may
 //! ping, as Discord and Matrix are, it is told exactly these.
 
+use std::collections::HashSet;
+
 use lunarlight_http::idempotency::is_uuid;
 
 use crate::error::{Error, Kind};
@@ -159,15 +161,13 @@ pub(crate) fn held(
     vendor: Vendor,
     most: usize,
 ) -> Result<Vec<Mention>, Error> {
+    let mut known: HashSet<(Whom, &str)> = HashSet::new();
     let mut named: Vec<Mention> = Vec::new();
     for mention in mentions {
         if !mention.written_on(vendor) {
             return Err(Error::of(Kind::BadMention, vendor));
         }
-        let again = named
-            .iter()
-            .any(|known| known.whom == mention.whom && known.id == mention.id);
-        if !again {
+        if known.insert((mention.whom, mention.id.as_str())) {
             named.push(mention.clone());
         }
     }
