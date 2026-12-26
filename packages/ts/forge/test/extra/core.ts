@@ -191,9 +191,28 @@ function relist(asked: Repository, value: unknown): Flow<unknown> {
     }
 }
 
+/** The methods a request below the API is asked with. */
+const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
+
+/** The one request `value` names, made of the repository's API, which finds its answer's status. */
+function ask(asked: Repository, value: unknown): Flow<unknown> {
+    const read = fields(value, ['method', 'path', 'body']);
+    const method = METHODS.find((one) => one === read['method']);
+    if (method === undefined) {
+        throw new TypeError('no request is asked with that method');
+    }
+    const body = read['body'] === undefined ? undefined : JSON.stringify(read['body']);
+    const request = asked.api().asking(method, text(read['path']), body);
+    const flow: Flow<number> = {
+        start: () => request,
+        answer: ({ status }) => ({ act: 'done', found: status }),
+    };
+    return writing(flow, (status) => status);
+}
+
 /** The calls of the core past those `answer.ts` names, the flow each makes, and what it finds. */
 export const core: Calls = {
-    calls: ['relisted', 'dated', 'counted'],
+    calls: ['relisted', 'dated', 'counted', 'asking'],
     flow: (asked, name, value) => {
         switch (name) {
             case 'relisted':
@@ -202,6 +221,8 @@ export const core: Calls = {
                 return date(asked, value);
             case 'counted':
                 return count(asked, value);
+            case 'asking':
+                return ask(asked, value);
             default:
                 throw new TypeError('the core names no such call');
         }

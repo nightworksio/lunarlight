@@ -45,7 +45,7 @@ const SAID: readonly (readonly [Kind, string, readonly [string, string, string]]
         'the tag, branch, commit, marker or number names nothing a forge is asked for',
         WRITTEN,
     ],
-    ['bad_path', "the file's path is not names joined by `/`, none of them empty", WRITTEN],
+    ['bad_path', 'the path is not names joined by `/`, none of them empty', WRITTEN],
     [
         'empty',
         "the title, the comment, the message, the branch, the change, the app's issuer or the batch is empty",

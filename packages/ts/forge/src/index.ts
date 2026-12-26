@@ -65,6 +65,9 @@
  *   `declined`, or `rate_limited` where it is the rate limit's, which GitHub's GraphQL API answers
  *   with `200`, told by the error's type {@link GRAPHQL_RATE_LIMITED} where
  *   {@link GRAPHQL_RATE_LIMITED_AT} says.
+ * - {@link Api.asking} makes the request of an endpoint no flow here is for, with the forge's
+ *   headers and the token, at a path held below the API, so that no path a caller is handed leads
+ *   the token elsewhere.
  * - {@link App} signs a GitHub App's JWT under RS256 through the crypto package's `Sign`; with it
  *   as the token, {@link Api.installation} looks the app's {@link Installation} up and
  *   {@link Api.installationToken} asks for an {@link InstallationToken}, narrowed by a
