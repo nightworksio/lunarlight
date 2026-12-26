@@ -28,6 +28,7 @@ use crate::body::{Carrying, respond};
 use crate::connections::{Connections, Protocols};
 use crate::notes::Notes;
 use crate::places::Place;
+use crate::stalled::Stalling;
 use crate::task::stopped;
 
 /// The longest a client is given for a request's head, ten years: `hyper`
@@ -84,7 +85,7 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
             hosted(&mut request);
             async move { Ok::<_, Infallible>(respond(&app, request, &carrying).await) }
         });
-        let io = TokioIo::new(stream);
+        let io = TokioIo::new(Stalling::new(stream, self.connections.stalled));
         match self.connections.protocols {
             Protocols::One => {
                 let connection = one(&self.connections)
