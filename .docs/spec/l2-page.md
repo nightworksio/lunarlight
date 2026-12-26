@@ -2,7 +2,8 @@
 
 Part of [SPEC.md](../../SPEC.md), which says how the layers fit together
 (2.2) and how to cite a section. These are the engines an application that
-runs in a browser is made with: its keyboard shortcuts.
+runs in a browser is made with: its keyboard shortcuts, and what the parts
+of its page do for a person who has no mouse or does not see them.
 
 Each names no browser type and no framework. A key, a focus or a scroll
 place is a value it is handed, and what to do is a value it answers, so it
@@ -119,3 +120,129 @@ is tested as a function and held by vectors.
 
 The lists of keys and words are in `tables.json`, which the twins' tests
 read. Vectors under `vectors/shortcuts/`.
+
+## L2 `lunarlight-parts` (Rust only)
+
+- The behaviour of a page's parts, without a look. Each is a value that is
+  handed a key, a height, a scroll place or a moment, and answers what is
+  active, what has the focus and the `Attribute`s of its elements. One with
+  no value is an attribute the element is to lose, so an adapter sets what
+  it is told and remembers nothing.
+- The rules are those of the ARIA Authoring Practices Guide (APG) and of
+  WCAG 2.2, cited below by their names and numbers. The browser's own
+  element comes first: `<dialog>`, `inert`, `<label>`, `<button>`,
+  `required`. What HTML has none for is here.
+- A page is styled by what the attributes say, `[aria-selected="true"]` or
+  `[hidden]`, and by `:focus-visible` and `::backdrop`. No class is added.
+
+### A list
+
+- A `List` has rows known by keys of their own, never by their numbers. Which
+  is active, which is chosen and how high each is hold by the key, however
+  the rows are filtered, ordered, added to or taken away.
+- Tab reaches one row, and the arrows go on from it (APG, Developing a
+  Keyboard Interface). `Focus::Roving` has the focus on the row, by a
+  `tabindex` that moves: the browser then scrolls to it, and every screen
+  reader follows. `Focus::Pointed` leaves the focus in another element,
+  which names the row by `aria-activedescendant`: for a list beside a field
+  that is typed in all the while.
+- The keys are those of APG's listbox: the arrows of its line, Home, End,
+  and Page Up and Down by what is seen. It stops at its ends. Finding a row
+  by typing its first letters, which APG recommends, is not in it: over
+  thousands of rows that is a filter's work.
+- `draw` answers the rows near the view, at most 500, and the room to leave
+  before and after them. Those in view come first, however far beyond it
+  more are asked for. The row Tab reaches is drawn wherever it is, since a
+  row that has the focus and leaves the page drops it to the top, and so is
+  the row that is pointed at, which `aria-activedescendant` has to find.
+- `aria-posinset` and `aria-setsize` are on every row, as WAI-ARIA 1.2 asks
+  where only a part of a set is in the page.
+- Heights differ and are measured as rows are drawn; a row not measured is
+  taken to be as high as was guessed. They are kept with the sums of every
+  two, and of every two of those, twenty levels in every list, so drawing,
+  walking and measuring pass twenty numbers whatever the length. A list has
+  at most 1,048,576 rows. `new` and `change` pass over them all.
+- `change` gives a list other rows. What was seen stays where it was, and an
+  active row that is gone hands it to the next after it that stays, or else
+  to the nearest before it, or else to the first there is. `emptied` says
+  that there is none.
+
+### The focus after an action
+
+- The caller says where the focus goes. In a list it takes `Step::Next` once
+  a row is saved; elsewhere a `Plan` names elements in order of preference,
+  and one that is always there.
+- `settle` answers the first that is in the page. So a place that is gone by
+  then is passed over for the next, and the focus does not fall to the top
+  of the page (WCAG 2.2, 2.4.3). Where not even the last is there it answers
+  nothing, and the caller is to say so, as that is a fault of the page.
+
+### A dialog
+
+- It is a `<dialog>` opened by `showModal`, which makes the rest of the page
+  inert, closes by Escape, and gives the focus back as it closes. Tab goes on
+  to the browser's own controls from its end and not round, which HTML
+  leaves to the browser and WCAG allows.
+- `Dialog` adds what the browser cannot know (APG, Dialog): its name, from a
+  title or a text; the element that explains it; `alertdialog` for one that
+  cannot wait; where the focus starts, for one whose first button deletes;
+  and by a `Plan` where it goes when what opened the dialog is gone.
+
+### Tabs, a notice and a field
+
+- `Tabs` go round by the arrows of their line, and Home and End (APG, Tabs).
+  `Activation::Automatic` shows a panel as the focus comes to its tab, and
+  `Manual` once Enter or Space is pressed, for one that takes time to come.
+  A panel whose first content cannot have the focus is a stop of Tab itself.
+- `Notices` writes into a region that is in the page and empty from the
+  start (WCAG 2.2, 4.1.3): `status`, or `alert` for what cannot wait. The
+  same notice twice has a space more the second time, or nothing would
+  change and nothing be read.
+- `Field` ties a label, a help and an error to a field: `for`, and
+  `aria-describedby` with the error first, and `aria-invalid` (WCAG 2.2,
+  1.3.1, 3.3.1, 3.3.2). `aria-errormessage` is not used, as not every
+  screen reader says it.
+
+### The language and direction of a text
+
+- `Writing` answers the `lang` and `dir` of one element, for a page that
+  holds a translation beside its source (WCAG 2.2, 3.1.2). Where nobody said
+  what a text is, `lang` is empty, which says so, and `dir` is `auto`.
+- In a line of rows or tabs the arrows follow the direction the part is
+  shown in: from right to left, the arrow to the left goes to the next. A
+  row's own direction does not change that.
+
+### An answer asked for while a person types
+
+- `Asking` is states and times, with the clock and the question handed in:
+  it sends nothing and names no client. `typed` waits until the person
+  pauses, `tick` answers the question to ask, by a number, once it is due,
+  and `answered` and `failed` tell it what came.
+- A text that changes drops the question that is out. Its answer is passed
+  over whenever it comes, so an older one never shows over a newer.
+- `State` keeps `checking`, `checked` and `failed`, which is that nobody
+  knows, apart. The last good answer and the text it is about are there
+  throughout.
+- `says` is the state to read aloud: once as it is being checked, however
+  often the question is asked anew, and once for what came of it.
+
+### Leaving a text that is not saved
+
+One `Leaving` holds what is not saved, by part, and is asked before each way
+out. What a browser lets a page do differs:
+
+| Way | What the page may do | The answer |
+|---|---|---|
+| a link in the application | ask in its own words before it goes | `Stay { back: false, ask }` |
+| back and forward | go to where it was, since `popstate` tells it afterwards, and then ask | `Stay { back: true, ask }` |
+| closing the tab, or another site | have the browser ask (`beforeunload`) | `Browser` |
+
+- As a tab closes, the browser shows words of its own, and only where the
+  person did something on the page first. On a phone the event is not sure to
+  come. A text that must not be lost is kept as a draft when the page is
+  hidden (`visibilitychange`), and the question is a courtesy over that.
+- A page listens for `beforeunload` only while something is unsaved, since a
+  browser may keep a page that listens out of its back-forward cache.
+
+The bounds and names are in `tables.json`, which the twins' tests read.
+Vectors under `vectors/parts/`.

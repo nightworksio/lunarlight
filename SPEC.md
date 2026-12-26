@@ -252,7 +252,7 @@ L2 engines   .0 slack · redact · webhook · statement · messageformat · fact
                 markdown · aws · feed · signature · oauth · codeowners · hls · ci
                 oci · mail · forge · config · llm · token · webpush · ical
                 webauthn · session · registry · crawl · jsonld · translate
-                mcp · browser · prose · spa · client · shortcuts
+                mcp · browser · prose · spa · client · shortcuts · parts
              .1 gateway · activitypub · aws-lambda · llm-workers · llm-spin
                 dom
              .2 chat
@@ -439,8 +439,8 @@ Each layer's components are described in a file of their own:
   `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`,
   `gateway`, `forge`, `config`, `llm`, `llm-workers`, `llm-spin`, `token`,
   `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`,
-  `translate`, `mcp`, `browser`, `prose`, `spa`, `client`, `shortcuts`, `dom`,
-  `activitypub` and `chat`.
+  `translate`, `mcp`, `browser`, `prose`, `spa`, `client`, `shortcuts`,
+  `parts`, `dom`, `activitypub` and `chat`.
 - [L3 edges](.docs/spec/l3.md), [those that keep
   data](.docs/spec/l3-storage.md), [those that carry an application's
   work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `open`, `pace`, `store`, `cache`,

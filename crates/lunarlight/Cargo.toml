@@ -121,6 +121,7 @@ engines = [
   "messageformat",
   "oauth",
   "oci",
+  "parts",
   "prose",
   "redact",
   "registry",
@@ -334,6 +335,7 @@ problem = [
   "lunarlight-oauth?/problem",
   "lunarlight-oci?/problem",
   "lunarlight-pace?/problem",
+  "lunarlight-parts?/problem",
   "lunarlight-signin-mailer?/problem",
   "lunarlight-signin?/problem",
   "lunarlight-mailer?/problem",
@@ -368,6 +370,7 @@ problem = [
   "lunarlight-yaml?/problem",
 ]
 rand = ["dep:lunarlight-rand"]
+parts = ["dep:lunarlight-parts"]
 prose = ["dep:lunarlight-prose"]
 redact = ["dep:lunarlight-redact"]
 registry = ["dep:lunarlight-registry"]
@@ -491,6 +494,7 @@ lunarlight-oci = { workspace = true, optional = true }
 lunarlight-pace = { workspace = true, optional = true }
 lunarlight-port = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
+lunarlight-parts = { workspace = true, optional = true }
 lunarlight-prose = { workspace = true, optional = true }
 lunarlight-signin-mailer = { workspace = true, optional = true }
 lunarlight-signin = { workspace = true, optional = true }

@@ -1,0 +1,31 @@
+[package]
+name = "lunarlight-parts"
+description = "The accessible behaviour of the parts of a page, without a look: a long list walked by keys, a dialog, tabs, a notice, a field, an answer asked for while a person types, and text that is not saved"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+lunarlight-locale.workspace = true
+# A key, a role or a state found again by its name.
+lunarlight-named.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+
+[dev-dependencies]
+# Every vector answered, and every wrong answer named at once, and the tables
+# the twins read, written.
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

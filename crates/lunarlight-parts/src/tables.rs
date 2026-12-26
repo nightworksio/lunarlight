@@ -1,0 +1,69 @@
+//! The constants the twins in other languages hold themselves to, written
+//! into `tables.json` for their tests to read: the bounds and every name.
+
+use lunarlight_testkit::every;
+use lunarlight_testkit::tables::Tables;
+use serde_json::json;
+
+use crate::heights::LEVELS;
+use crate::notice::AGAIN;
+use crate::{
+    Activation, Axis, Direction, Focus, Key, Kind, MOST_DRAWN, MOST_HEIGHT, MOST_ROWS, Role, State,
+    Step, Urgency, Way,
+};
+
+#[test]
+fn the_tables_are_the_constants() {
+    let kinds = every!(Kind: Empty, Twice, Many);
+    let keys = every!(
+        Key: Up,
+        Down,
+        Left,
+        Right,
+        Home,
+        End,
+        PageUp,
+        PageDown,
+        Enter,
+        Space
+    );
+    let steps = every!(Step: Previous, Next, First, Last, PageBack, PageOn);
+    let states = every!(State: Idle, Waiting, Checking, Checked, Failed);
+    let roles = every!(Role: Listbox, Menu, List);
+    let ways = every!(Way: Link, Back, Close);
+    let axes = every!(Axis: Vertical, Horizontal);
+    let focuses = every!(Focus: Roving, Pointed);
+    let directions = every!(Direction: Ltr, Rtl);
+    let urgencies = every!(Urgency: Polite, Assertive);
+    let activations = every!(Activation: Automatic, Manual);
+    assert_eq!(keys, Key::ALL);
+    assert_eq!(steps, Step::ALL);
+    assert_eq!(states, State::ALL);
+    assert_eq!(roles, Role::ALL);
+    assert_eq!(ways, Way::ALL);
+    assert_eq!(axes, Axis::ALL);
+    assert_eq!(focuses, Focus::ALL);
+    assert_eq!(directions, Direction::ALL);
+    assert_eq!(urgencies, Urgency::ALL);
+    assert_eq!(activations, Activation::ALL);
+    Tables::new(env!("CARGO_MANIFEST_DIR"))
+        .check(&json!({
+            "ACTIVATIONS": activations.map(Activation::name),
+            "AGAIN": AGAIN.to_string(),
+            "AXES": axes.map(Axis::name),
+            "DIRECTIONS": directions.map(Direction::name),
+            "FOCUSES": focuses.map(Focus::name),
+            "KEYS": keys.map(Key::name),
+            "KINDS": kinds.map(|kind| (kind.name(), kind.to_string())),
+            "LEVELS": LEVELS,
+            "MOST_DRAWN": MOST_DRAWN,
+            "MOST_HEIGHT": MOST_HEIGHT,
+            "MOST_ROWS": MOST_ROWS,
+            "ROLES": roles.map(|role| (role.name(), role.row())),
+            "STATES": states.map(State::name),
+            "STEPS": steps.map(Step::name),
+            "URGENCIES": urgencies.map(Urgency::name),
+            "WAYS": ways.map(Way::name),
+        }))
+        .unwrap();
+}

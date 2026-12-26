@@ -1,0 +1,87 @@
+{
+  "ACTIVATIONS": [
+    "automatic",
+    "manual"
+  ],
+  "AGAIN": " ",
+  "AXES": [
+    "vertical",
+    "horizontal"
+  ],
+  "DIRECTIONS": [
+    "ltr",
+    "rtl"
+  ],
+  "FOCUSES": [
+    "roving",
+    "pointed"
+  ],
+  "KEYS": [
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "Home",
+    "End",
+    "PageUp",
+    "PageDown",
+    "Enter",
+    " "
+  ],
+  "KINDS": [
+    [
+      "empty",
+      "the list has nothing in it"
+    ],
+    [
+      "twice",
+      "a key is in the list twice"
+    ],
+    [
+      "many",
+      "the list has more rows than are held"
+    ]
+  ],
+  "LEVELS": 20,
+  "MOST_DRAWN": 500,
+  "MOST_HEIGHT": 16777216,
+  "MOST_ROWS": 1048576,
+  "ROLES": [
+    [
+      "listbox",
+      "option"
+    ],
+    [
+      "menu",
+      "menuitem"
+    ],
+    [
+      "list",
+      "listitem"
+    ]
+  ],
+  "STATES": [
+    "idle",
+    "waiting",
+    "checking",
+    "checked",
+    "failed"
+  ],
+  "STEPS": [
+    "previous",
+    "next",
+    "first",
+    "last",
+    "page_back",
+    "page_on"
+  ],
+  "URGENCIES": [
+    "polite",
+    "assertive"
+  ],
+  "WAYS": [
+    "link",
+    "back",
+    "close"
+  ]
+}

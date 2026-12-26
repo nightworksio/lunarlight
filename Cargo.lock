@@ -1808,6 +1808,7 @@ dependencies = [
  "lunarlight-oauth",
  "lunarlight-oci",
  "lunarlight-pace",
+ "lunarlight-parts",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-prose",
@@ -3470,6 +3471,18 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-parts"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-locale",
+ "lunarlight-named",
+ "lunarlight-problem",
  "lunarlight-testkit",
  "serde",
  "serde_json",
