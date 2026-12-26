@@ -29,11 +29,12 @@ where
         .map_err(|fault| fault.to_string())
 }
 
-/// What a tick of Spin's cron trigger runs of an application: its scheduled
-/// jobs and the consumers of its queues. Spin has no workflows, so an
+/// What Spin runs of an application beside its requests: its scheduled jobs
+/// and the consumers of its queues at a tick of the cron trigger, and the
+/// work it does once it has answered. Spin has no workflows, so an
 /// application that keeps its own for its host is not started.
 pub(crate) fn runs() -> Runs {
-    Runs::nothing().jobs().feature::<Consumers>()
+    Runs::nothing().jobs().afterwards().feature::<Consumers>()
 }
 
 /// `app`, whose start makes the queues' table in `sql` where it consumes a
@@ -59,7 +60,8 @@ where
 mod tests {
     use std::sync::Arc;
 
-    use lunarlight_moth::Feature;
+    use lunarlight_moth::{After, Feature, Then};
+    use lunarlight_port::Boxed;
     use lunarlight_queue::{Consumer, Failure, Received};
     use lunarlight_rand::Undrawn;
     use lunarlight_secret::EnvSecrets;
@@ -124,6 +126,21 @@ mod tests {
         fn work(&self) -> Option<&'static str> {
             Some("its workflows")
         }
+    }
+
+    /// Work an application does once it has answered, here none.
+    struct Quiet;
+
+    impl After for Quiet {
+        fn after(&self, _: Then) -> Option<Boxed<'static, ()>> {
+            None
+        }
+    }
+
+    #[tokio::test]
+    async fn an_application_of_work_after_its_answers_is_started() {
+        assert!(App::new(()).after(Quiet).start(runs()).await.is_ok());
+        assert!(Quiet.after(Then::Stops).is_none());
     }
 
     #[tokio::test]
