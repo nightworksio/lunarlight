@@ -1784,6 +1784,7 @@ dependencies = [
  "lunarlight-signature",
  "lunarlight-slack",
  "lunarlight-socket",
+ "lunarlight-sql",
  "lunarlight-sse",
  "lunarlight-statement",
  "lunarlight-store",
@@ -2920,6 +2921,7 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-schedule",
  "lunarlight-secret",
+ "lunarlight-sql",
  "lunarlight-store",
  "lunarlight-store-sqlite",
  "lunarlight-testkit",
@@ -2957,9 +2959,9 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-moth",
  "lunarlight-moth-contract",
- "lunarlight-moth-sql",
  "lunarlight-port",
  "lunarlight-schema",
+ "lunarlight-sql",
  "proc-macro2",
  "quote",
  "serde",
@@ -3085,17 +3087,12 @@ name = "lunarlight-moth-sql"
 version = "0.0.0"
 dependencies = [
  "lunarlight-clock",
- "lunarlight-crypto",
  "lunarlight-moth",
  "lunarlight-port",
- "lunarlight-problem",
- "lunarlight-rand",
- "lunarlight-secret",
+ "lunarlight-sql",
  "lunarlight-store",
  "lunarlight-store-sqlite",
  "lunarlight-testkit",
- "serde",
- "serde_json",
  "tokio",
 ]
 
@@ -3130,6 +3127,7 @@ dependencies = [
  "lunarlight-schedule",
  "lunarlight-secret",
  "lunarlight-socket",
+ "lunarlight-sql",
  "lunarlight-sse",
  "lunarlight-store",
  "lunarlight-store-postgres",
@@ -3530,6 +3528,23 @@ dependencies = [
  "serde",
  "serde_json",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-sql"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-problem",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-store",
+ "lunarlight-store-sqlite",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

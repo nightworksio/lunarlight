@@ -208,7 +208,7 @@ impl Migrations {
 /// is in, and each file by its name, which says its version and its name:
 ///
 /// ```text
-/// let migrations = lunarlight_moth_sql::migrations!("app", "migrations", [
+/// let migrations = lunarlight_sql::migrations!("app", "migrations", [
 ///     "0001_notes.sql",
 ///     "0002_tags.sql",
 /// ])?;

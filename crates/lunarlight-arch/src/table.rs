@@ -57,8 +57,8 @@ pub enum Layer {
     /// `native` or a database's crate, `store-js`, the glue of the
     /// backends behind a JavaScript binding, and `trace-grpc`, the native
     /// client `trace` sends gRPC through; and above those the three
-    /// backends written with `store-js`, and `queue`, which is tested over
-    /// SQLite.
+    /// backends written with `store-js`, and `queue` and `sql`, which are
+    /// tested over SQLite.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,
@@ -454,9 +454,10 @@ pub const ALLOWS: &[Allows<Layer>] = &[
     },
     Allows {
         layer: Layer::Edges,
+        // `serde` writes a page of `sql`'s rows as the body of an answer, and
         // `serde_json` reads and writes the requests and answers of
         // DynamoDB's API, for `store-dynamodb`.
-        outside: &["jiff", "serde_json"],
+        outside: &["jiff", "serde", "serde_json"],
     },
     Allows {
         layer: Layer::Proof,

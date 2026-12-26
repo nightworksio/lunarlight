@@ -264,7 +264,7 @@ pub enum MigrationError {
         /// it is recorded as begun.
         rolled_back: bool,
         /// Why it failed.
-        error: StoreError,
+        error: Box<StoreError>,
         /// The migrations the run ran before it, in order, which are kept.
         ran: Box<[Applied]>,
     },
@@ -422,7 +422,8 @@ impl std::error::Error for MigrationError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Layout(layout) => Some(layout as &(dyn std::error::Error + 'static)),
-            Self::Unreached { error, .. } | Self::Failed { error, .. } => Some(error),
+            Self::Unreached { error, .. } => Some(error),
+            Self::Failed { error, .. } => Some(&**error),
             _ => None,
         }
     }
@@ -555,14 +556,12 @@ fn refusal(entry: &Entry, out_of_order: bool) -> Option<MigrationError> {
 /// not the store its leases are kept in, which is another's to lay out:
 /// where that is a table of the database, as an `SqlKv` keeps, its
 /// `lay_out` runs before the first run, or the lease cannot be taken and
-/// the run fails as [`MigrationError::Unreached`]. An application gives
-/// it as a step before its migrations, with
-/// [`AppSql::before_migrations`](crate::AppSql::before_migrations).
+/// the run fails as [`MigrationError::Unreached`].
 ///
 /// It clones where its database, its store, its clock and its timer do,
 /// so that an application keeps one runner for its start and for a
-/// command alike, as [`AppSql::migrate`](crate::AppSql::migrate) does: a
-/// clone is the one runner, told the same, over the one database.
+/// command alike: a clone is the one runner, told the same, over the one
+/// database.
 #[derive(Clone)]
 pub struct Migrator<S, K, C, T> {
     database: Database<S>,
@@ -881,11 +880,11 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
                 ],
             )
         };
-        let failed = |error, rolled_back| MigrationError::Failed {
+        let failed = |error: StoreError, rolled_back| MigrationError::Failed {
             version: migration.version(),
             name: migration.name().to_owned(),
             rolled_back,
-            error,
+            error: Box::new(error),
             ran: Box::default(),
         };
         match self.ddl {

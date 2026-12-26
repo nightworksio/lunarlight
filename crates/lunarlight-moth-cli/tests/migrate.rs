@@ -19,7 +19,8 @@ mod migrate {
 
     use lunarlight_moth::App;
     use lunarlight_moth_cli::{Cli, Outcome};
-    use lunarlight_moth_sql::{AppSql, Ddl, Migrations, Migrator};
+    use lunarlight_moth_sql::AppSql;
+    use lunarlight_sql::{Ddl, Migrations, Migrator};
     use lunarlight_store::{Leases, Sql as _, SqlKv, Statement, Taken};
     use lunarlight_store_sqlite::Sqlite;
     use lunarlight_testkit::{FakeClock, FakeTimer, answered};

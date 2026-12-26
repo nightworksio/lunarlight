@@ -47,3 +47,97 @@ an application, and a program takes each with no crate of Moth, as
   order they were sent, but two consumers handle their batches at once, so
   the table is not first in, first out.
 - Nothing prints a message. `testkit`'s `FakeSender` keeps what it is sent.
+
+## L3 `lunarlight-sql` (Rust only)
+
+`sql` runs the SQL an application writes over the store's `Sql` port, so
+over every database a host has one for, and builds no query of its own.
+
+- **One text.** A statement names its parameters `$1`, `$2` and on in
+  every dialect, and SQLite, D1 and Spin's SQLite are handed them as
+  `?1`, `?2`. A `$` in a string, a quoted name, a comment or a body
+  between dollar quotes is text, as `store`'s `scan` reads it. A
+  statement given a value it names no parameter for, or naming one it is
+  given no value for, is refused before it is sent, so it is refused
+  alike on every host.
+- **Typed values.** A value is bound by its Rust type: an integer, a
+  `bool` as `1` or `0`, text, bytes, and `NULL` for `None`. A row is read
+  as a tuple of such types, and a column that holds another kind is
+  refused by its number, never by what it holds. One value of one row is
+  a `scalar`.
+- **Rows by name.** A struct of the application's is read from a row by
+  the names of its columns, through a trait it implements by hand, a
+  line for each field, which `moth-derive` can write. The names are those
+  the port's answer carries, as the database reports them: the name a
+  column is written as, the one `AS` gives it, and each column of a `*`
+  by its own, so no order of a statement's columns is depended on. A
+  name is compared whatever the case of its ASCII letters. Rows whose
+  answer names no column are refused `unnamed`. Of a row, a field that
+  names no column is `missing`, one that names two `twice`, one read
+  twice `taken`, a `NULL` read as a type that is no `Option` `null`, and
+  a value of another kind `mistyped`, each by the column's name and
+  never by what it holds.
+- **Pages.** A page by its number holds the number to at least 1 and
+  its size to at least 1 and at most what the application allows, and
+  gives what a `LIMIT` and an `OFFSET` are bound with. A page by a
+  cursor begins after the values the row before it is ordered by. Each
+  binds the `LIMIT` to one row more than a page and reads that row as
+  more to follow. Neither writes SQL, so both are the same in every
+  dialect. A page is answered as `items`, `page`, `per_page`, `more`
+  and a `total` where one was counted, and a page by a cursor as
+  `items` and the `next` cursor where more follow, each written through
+  `serde` and described for a contract by a JSON Schema the crate gives.
+- **A cursor.** Its values are written one after the other, each by its
+  kind: `0` for `NULL`; `1` and an integer's eight bytes, the highest
+  first; `2` or `3`, a length in four bytes, the highest first, and the
+  bytes of a text or of bytes. Its tag is the HMAC-SHA256, under the
+  application's key, of `lunarlight-moth-sql.cursor.v1`, a zero byte,
+  the length of the query's name in eight bytes, the name, and the
+  values. The cursor is the values and the tag in base64url without
+  padding. One longer than 1024 characters is `long`, read or made; one
+  that is no base64url or shorter than its tag `unreadable`; one whose
+  tag does not hold, as it was changed or made under another key or for
+  another query, `forged`; and one that holds with other values than the
+  query reads `unfit`. It is signed and not sealed. `sql` is Rust alone,
+  and a client hands a cursor back as it got it, so no other language
+  reads one.
+- **Rows for a test.** A factory holds the `INSERT` the application
+  wrote and, for each of its parameters in order, a name and what makes
+  its value: one every row has, one a test sets by the name, or one made
+  for each row from its number and bytes drawn through `rand`'s port.
+  A name given twice is `twice` and a value set for no column
+  `unknown`, each said when rows are asked for; a source with no bytes
+  fails them as `random`. The rows are made before anything is sent and
+  inserted in one transaction, so a seeded source makes the same rows
+  in every run, over a scripted database as over SQLite in memory.
+- **Migrations.** A migration is a version, a name and a file of
+  statements, as `0001_notes.sql`, embedded in the program as it is
+  built, with the SHA-256 of its text, each `\r\n` read as `\n`, kept as
+  64 lower-case hexadecimal digits. A list of them has a name, its
+  history, so that each part of an application with tables of its own
+  keeps a list in one database.
+- **Running them.** A run takes the list's lease (P9.97): of the copies
+  of an application that start together one runs the migrations, and
+  the others wait for it and then find them run. The lease is kept in a
+  store's `Kv`, which is laid out before the run: where it is a table of
+  the database, by a step the application gives before its migrations,
+  which a start and a command each run first. Each
+  migration runs in a
+  transaction of its own with its row in `moth_migrations`, written
+  first, so none runs twice. No migration runs where one that ran was
+  changed, which is refused by its name; where one ran that the program
+  does not list; where one that has not run is below one that has,
+  unless the runner is told to run such a one, which then runs with the
+  others that have not, in the order of their versions, and is named out
+  of order until it has; or where one begins or ends a transaction of its
+  own.
+- **A migration that fails.** It is rolled back with its row where the
+  database rolls back a change of its layout, as Postgres and SQLite do.
+  A runner told that its database keeps such a change records a
+  migration as begun before it runs it, reports one that fails as begun,
+  and runs none until an operator has repaired it as undone or as done.
+  A write whose answer is lost is read back from the record: a migration
+  done as it is written is done, and one recorded as begun stops the run
+  as begun, since its statements are not known to have run. A run that
+  stops, at a migration that fails or at a fault of its database or its
+  lease, names in its error those it ran before, which are kept.

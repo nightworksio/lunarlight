@@ -58,6 +58,7 @@ const TAKEN: &[&str] = &[
     "lunarlight_moth_contract",
     "lunarlight_moth_sql",
     "lunarlight_moth_tokio",
+    "lunarlight_sql",
     "lunarlight_store",
     "macro",
     "match",

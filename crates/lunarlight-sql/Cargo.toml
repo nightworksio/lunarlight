@@ -1,0 +1,54 @@
+[package]
+name = "lunarlight-sql"
+description = "Hand-written SQL with typed parameters, rows read into structs, pages, rows for a test and versioned migrations, over any database the store's SQL port reaches"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# Every error explains itself as a `lunarlight_problem::Problem`, and a
+# fault of the database as the store explains it. Off by default, so that
+# taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem", "lunarlight-store/problem"]
+
+[dependencies]
+# The timer a runner waits through while another holds the lease, and the
+# clock the lease is read by.
+lunarlight-clock.workspace = true
+# The SHA-256 each migration's text is known by, and the HMAC a cursor is
+# signed with, which the crate computes itself: each has one answer, so no
+# backend is chosen for it. And the key a cursor is signed under.
+lunarlight-crypto.workspace = true
+# Each error explained, with the `problem` feature.
+lunarlight-problem = { workspace = true, optional = true }
+# The source of random bytes a factory's rows are made from, which a test
+# seeds.
+lunarlight-rand.workspace = true
+# How a page of rows is written as the body of an answer. With `std`, for
+# a page's list of rows.
+serde = { workspace = true, features = ["std"] }
+# The SQL port every statement runs over, the record's own layout through
+# its migrations, and the lease the migrations run under.
+lunarlight-store = { workspace = true, features = ["lease"] }
+
+[dev-dependencies]
+# The key a cursor is signed under, in the tests and the examples.
+lunarlight-secret.workspace = true
+# SQLite in memory, the database the store's own suite is proved on, which
+# runs each transaction on one of tokio's blocking threads.
+lunarlight-store-sqlite.workspace = true
+# The clock the leases are read by, which a test moves, the key-value store
+# in memory whose next answer can fail, random bytes that are the same in
+# every run, a database that answers as scripted, and the check that a
+# future may move to another thread.
+lunarlight-testkit = { workspace = true, features = ["clock", "rand"] }
+# A page written as JSON, and its schema read as JSON.
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

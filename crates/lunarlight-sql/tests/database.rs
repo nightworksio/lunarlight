@@ -5,7 +5,7 @@
 
 #[cfg(test)]
 mod database {
-    use lunarlight_moth_sql::{Bound, Columns, Database, Named, SqlError, Value};
+    use lunarlight_sql::{Bound, Columns, Database, Named, SqlError, Value};
     use lunarlight_store_sqlite::Sqlite;
     use lunarlight_testkit::sendable;
 

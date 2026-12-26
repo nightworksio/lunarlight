@@ -9,11 +9,11 @@ and a derive writes that same `impl` and nothing else.
 
 ## A row by the names of its columns
 
-`lunarlight-moth-sql` reads a row into a struct by the names of its
+`lunarlight-sql` reads a row into a struct by the names of its
 columns, a line for each field:
 
 ```rust
-use lunarlight_moth_sql::{Columns, Named, SqlError};
+use lunarlight_sql::{Columns, Named, SqlError};
 
 struct Note {
     id: i64,
@@ -37,7 +37,7 @@ the field's `#[column(…)]` names another:
 
 ```rust
 use lunarlight_moth_derive::Named;
-use lunarlight_moth_sql::{Columns, Named, SqlError, Value};
+use lunarlight_sql::{Columns, Named, SqlError, Value};
 
 #[derive(Debug, PartialEq, Named)]
 struct Note {
@@ -128,7 +128,7 @@ application and runs in the compiler, so this is no core crate: no
 wasm32 build compiles it, and it is in no application that runs.
 
 The `impl` a derive writes names its trait by the crate's own name,
-`::lunarlight_moth_sql::Named` and `::lunarlight_moth_contract::Typed`,
+`::lunarlight_sql::Named` and `::lunarlight_moth_contract::Typed`,
 so the application names that crate in its manifest under the name it
 is published by.
 

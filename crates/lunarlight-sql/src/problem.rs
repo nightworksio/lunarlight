@@ -355,7 +355,7 @@ mod tests {
                 version,
                 name,
                 rolled_back: true,
-                error: StoreError::refused("no such table: nowhere"),
+                error: Box::new(StoreError::refused("no such table: nowhere")),
                 ran: Box::default(),
             },
             MigrationError::Missing { version: 9 },

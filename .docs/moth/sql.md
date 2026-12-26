@@ -1,11 +1,14 @@
 # SQL and migrations
 
-[`lunarlight-moth-sql`](../../crates/lunarlight-moth-sql/README.md) runs
-SQL you write by hand, with typed parameters, and versioned migrations.
-It runs over `lunarlight-store`'s `Sql` port, so over every database a
-host has: Postgres, SQLite, D1 and Spin's.
+[`lunarlight-sql`](../../crates/lunarlight-sql/README.md) runs SQL you
+write by hand, with typed parameters, and versioned migrations. It runs
+over `lunarlight-store`'s `Sql` port, so over every database a host has:
+Postgres, SQLite, D1 and Spin's.
 
-No query is built for you: what runs is the SQL you wrote.
+No query is built for you: what runs is the SQL you wrote. It works
+without Moth;
+[`lunarlight-moth-sql`](../../crates/lunarlight-moth-sql/README.md) runs
+its migrations as an application starts.
 
 ## Statements
 
@@ -22,7 +25,7 @@ rows are read back as a type you name:
 | `change(sql, params)` | how many rows it changed |
 | `together(statements)` | several statements in one transaction |
 
-<!-- from: crates/lunarlight-moth-sql/tests/database.rs -->
+<!-- from: crates/lunarlight-sql/tests/database.rs -->
 
 ```rust
 let database = Database::new(Sqlite::in_memory().unwrap());
@@ -39,7 +42,7 @@ for (id, owner, pinned) in [(1_i64, "ada", true), (2, "ada", false), (3, "bo", f
 }
 ```
 
-<!-- from: crates/lunarlight-moth-sql/tests/database.rs -->
+<!-- from: crates/lunarlight-sql/tests/database.rs -->
 
 ```rust
 let one: (String,) = database
@@ -55,7 +58,7 @@ assert_eq!(none, Err(SqlError::NoRow));
 
 A row that is not the type asked for is refused, and says which column:
 
-<!-- from: crates/lunarlight-moth-sql/tests/database.rs -->
+<!-- from: crates/lunarlight-sql/tests/database.rs -->
 
 ```rust
 let unfit = database
@@ -75,7 +78,7 @@ assert_eq!(
 A tuple reads a row by the order of its columns. A struct reads one by
 their names, through `Named`, with a line for each field:
 
-<!-- from: crates/lunarlight-moth-sql/tests/database.rs -->
+<!-- from: crates/lunarlight-sql/tests/database.rs -->
 
 ```rust
 impl Named for NoteRow {
@@ -98,7 +101,7 @@ Two columns of one name, as the `id` of each table of a join, are
 refused where a field asks for that name. A field that names no column
 is refused by the name:
 
-<!-- from: crates/lunarlight-moth-sql/tests/database.rs -->
+<!-- from: crates/lunarlight-sql/tests/database.rs -->
 
 ```rust
 let missing = database
@@ -164,7 +167,7 @@ where the last page ended. Neither writes SQL: each gives what your
 `LIMIT` is bound with, one row more than a page, and reads that row as
 more to follow.
 
-<!-- from: crates/lunarlight-moth-sql/src/page.rs -->
+<!-- from: crates/lunarlight-sql/src/page.rs -->
 
 ```rust
 // What a statement ending `LIMIT $1 OFFSET $2` is bound with.
@@ -179,7 +182,7 @@ assert_eq!((page.items.len(), page.more, page.total), (20, true, Some(75)));
 A cursor is the values the last row is ordered by, signed with your
 key for the one query it names:
 
-<!-- from: crates/lunarlight-moth-sql/src/page.rs -->
+<!-- from: crates/lunarlight-sql/src/page.rs -->
 
 ```rust
 // Three rows were read: two are answered, with a cursor to the rest.
@@ -210,7 +213,7 @@ real table both ways.
 A `Factory` holds the `INSERT` you wrote, and what makes each of its
 parameters. A test sets the values it cares about by name:
 
-<!-- from: crates/lunarlight-moth-sql/src/seed.rs -->
+<!-- from: crates/lunarlight-sql/src/seed.rs -->
 
 ```rust
 let notes = Factory::new("INSERT INTO notes (id, owner, pinned) VALUES ($1, $2, $3)")
@@ -295,4 +298,5 @@ starting the application: `migrate run`, `migrate status` and
 `migrate repair VERSION --done` or `--undone`. [Commands](commands.md)
 shows the program.
 
-The specification is [moth.md](../spec/moth.md#sql-and-migrations).
+The specification is [l3-work.md](../spec/l3-work.md), and what an
+application adds is in [moth.md](../spec/moth.md#sql-and-migrations).

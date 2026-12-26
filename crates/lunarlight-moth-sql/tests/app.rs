@@ -18,9 +18,8 @@ mod app {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use lunarlight_moth::{App, Feature as _, Runs};
-    use lunarlight_moth_sql::{
-        AppSql, Database, Listed, MigrationError, Migrations, Repair, SetError, State, Step,
-    };
+    use lunarlight_moth_sql::{AppSql, Listed, Step};
+    use lunarlight_sql::{Database, MigrationError, Migrations, Repair, SetError, State};
     use lunarlight_store_sqlite::Sqlite;
 
     use super::support::{LEASES, laid_out, list, runner, sqlite};

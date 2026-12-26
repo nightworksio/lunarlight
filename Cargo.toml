@@ -129,6 +129,7 @@ lunarlight-shown = { path = "crates/lunarlight-shown" }
 lunarlight-signature = { path = "crates/lunarlight-signature" }
 lunarlight-slack = { path = "crates/lunarlight-slack" }
 lunarlight-socket = { path = "crates/lunarlight-socket" }
+lunarlight-sql = { path = "crates/lunarlight-sql" }
 lunarlight-sse = { path = "crates/lunarlight-sse" }
 lunarlight-statement = { path = "crates/lunarlight-statement" }
 lunarlight-store = { path = "crates/lunarlight-store" }

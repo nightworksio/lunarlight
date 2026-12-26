@@ -133,6 +133,8 @@ the areas.
 - [`chat`](components/services.md#chat): one post to any chat.
 - [`queue`](components/work.md#queue): messages tried again and set
   aside.
+- [`sql`](components/storage.md#sql): SQL written by hand, and
+  migrations.
 - [`native`](components/egress.md#native),
   [`trace-grpc`](components/observing.md#trace): what native hosts share.
 

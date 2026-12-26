@@ -28,21 +28,21 @@ fn the_derive_writes_the_impl_a_hand_writes() {
     "#;
     let by_hand = r#"
         #[automatically_derived]
-        impl ::lunarlight_moth_sql::Named for Note {
+        impl ::lunarlight_sql::Named for Note {
             fn named(
-                columns: &mut ::lunarlight_moth_sql::Columns<'_>,
-            ) -> ::core::result::Result<Self, ::lunarlight_moth_sql::SqlError> {
+                columns: &mut ::lunarlight_sql::Columns<'_>,
+            ) -> ::core::result::Result<Self, ::lunarlight_sql::SqlError> {
                 ::core::result::Result::Ok(Self {
                     id: columns.get::<i64>("id")?,
                     owner: columns.get::<String>("Owner Name")?,
                     rank: match columns.get::<Option<i32>>("rank") {
-                        ::core::result::Result::Err(::lunarlight_moth_sql::SqlError::Missing { .. }) => {
+                        ::core::result::Result::Err(::lunarlight_sql::SqlError::Missing { .. }) => {
                             ::core::option::Option::None
                         }
                         read => read?,
                     },
                     nick: match columns.get::<std::option::Option<String>>("nick_name") {
-                        ::core::result::Result::Err(::lunarlight_moth_sql::SqlError::Missing { .. }) => {
+                        ::core::result::Result::Err(::lunarlight_sql::SqlError::Missing { .. }) => {
                             ::core::option::Option::None
                         }
                         read => read?,
@@ -62,10 +62,10 @@ fn a_struct_of_one_field_reads_one_column() {
     let written = derive(tokens("struct Count { r#count: u64 }")).expect("the struct is derived");
     let by_hand = r#"
         #[automatically_derived]
-        impl ::lunarlight_moth_sql::Named for Count {
+        impl ::lunarlight_sql::Named for Count {
             fn named(
-                columns: &mut ::lunarlight_moth_sql::Columns<'_>,
-            ) -> ::core::result::Result<Self, ::lunarlight_moth_sql::SqlError> {
+                columns: &mut ::lunarlight_sql::Columns<'_>,
+            ) -> ::core::result::Result<Self, ::lunarlight_sql::SqlError> {
                 ::core::result::Result::Ok(Self { r#count: columns.get::<u64>("count")?, })
             }
         }
@@ -78,7 +78,7 @@ fn a_fault_is_handed_to_the_compiler_as_an_error_and_no_impl() {
     let written = flat(&handed(derive(tokens("struct Note(i64);"))));
     assert!(written.contains("compile_error!"), "{written}");
     assert!(written.contains("`Named`isderivedforastruct"), "{written}");
-    assert!(!written.contains("lunarlight_moth_sql"), "{written}");
+    assert!(!written.contains("lunarlight_sql"), "{written}");
 }
 
 #[test]

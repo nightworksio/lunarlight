@@ -8,7 +8,7 @@ use syn::{Error, Field, Type};
 use crate::input::{Faults, Shape, inner};
 use crate::words::{Derive, Words};
 
-/// The derive of `lunarlight-moth-sql`'s `Named`.
+/// The derive of `lunarlight-sql`'s `Named`.
 pub(crate) const NAMED: Derive = Derive {
     name: "Named",
     attribute: "column",
@@ -59,7 +59,7 @@ impl<'f> Column<'f> {
         if self.optional {
             quote! {
                 #field: match columns.get::<#ty>(#name) {
-                    ::core::result::Result::Err(::lunarlight_moth_sql::SqlError::Missing { .. }) => {
+                    ::core::result::Result::Err(::lunarlight_sql::SqlError::Missing { .. }) => {
                         ::core::option::Option::None
                     }
                     read => read?,
@@ -109,10 +109,10 @@ pub(crate) fn derive(input: TokenStream) -> syn::Result<TokenStream> {
     let lines = columns.iter().map(Column::line);
     Ok(quote! {
         #[automatically_derived]
-        impl ::lunarlight_moth_sql::Named for #ident {
+        impl ::lunarlight_sql::Named for #ident {
             fn named(
-                columns: &mut ::lunarlight_moth_sql::Columns<'_>,
-            ) -> ::core::result::Result<Self, ::lunarlight_moth_sql::SqlError> {
+                columns: &mut ::lunarlight_sql::Columns<'_>,
+            ) -> ::core::result::Result<Self, ::lunarlight_sql::SqlError> {
                 ::core::result::Result::Ok(Self { #(#lines,)* })
             }
         }

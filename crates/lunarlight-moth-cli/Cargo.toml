@@ -20,7 +20,7 @@ problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-moth
 # `lunarlight-moth-sql` run, read and repaired. On by default, as every
 # part of an application is; an application that keeps no SQL database
 # leaves out the crate of migrations.
-sql = ["dep:lunarlight-moth-sql"]
+sql = ["dep:lunarlight-moth-sql", "dep:lunarlight-sql"]
 
 [dependencies]
 # The command line read: the program's commands, their arguments, their
@@ -43,6 +43,8 @@ lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What every line of a failure passes through before it is said.
 lunarlight-redact.workspace = true
+# How a migration left begun is repaired.
+lunarlight-sql = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The directory the example program writes a project into.
@@ -52,6 +54,8 @@ lunarlight-schedule.workspace = true
 # A secret an application's own redactor knows, in the tests of what a
 # failure says.
 lunarlight-secret.workspace = true
+# The migrations of the tests' applications.
+lunarlight-sql.workspace = true
 # The leases of the tests' migrations, kept in a table of their database,
 # and a statement that lays a record out as no migrator would.
 lunarlight-store.workspace = true

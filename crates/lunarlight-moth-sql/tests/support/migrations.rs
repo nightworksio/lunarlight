@@ -6,7 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_moth::App;
-use lunarlight_moth_sql::{AppSql, Migration, Migrations, Migrator};
+use lunarlight_moth_sql::AppSql;
+use lunarlight_sql::{Migration, Migrations, Migrator};
 use lunarlight_store::{Leases, SqlKv};
 use lunarlight_store_sqlite::Sqlite;
 use lunarlight_testkit::{FakeClock, FakeTimer};

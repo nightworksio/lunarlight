@@ -3,11 +3,11 @@
 
 #[cfg(test)]
 mod named {
-    use lunarlight_moth_sql::{Columns, Named, SqlError, Value};
+    use lunarlight_sql::{Columns, Named, SqlError, Value};
 
     /// The struct as an application writes its `impl` by hand.
     mod by_hand {
-        use lunarlight_moth_sql::{Columns, Named, SqlError};
+        use lunarlight_sql::{Columns, Named, SqlError};
 
         pub struct Note {
             pub id: i64,

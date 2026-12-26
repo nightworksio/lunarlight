@@ -113,7 +113,7 @@ impl Host {
         &self.config
     }
 
-    /// Its database, behind the store's `Sql` port: what `lunarlight-moth-sql`
+    /// Its database, behind the store's `Sql` port: what `lunarlight-sql`
     /// runs an application's statements and migrations over.
     #[must_use]
     pub fn store(&self) -> Store {
