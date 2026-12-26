@@ -4,7 +4,7 @@
 use jiff::Timestamp;
 use lunarlight_crypto::{Framing, Parts};
 use lunarlight_http::IdempotencyKey;
-use lunarlight_markdown::chat::{Measure, Message, Part, Profile};
+use lunarlight_markdown::chat::{Measure, Message, Part, Profile, longest};
 
 use crate::button::Button;
 use crate::error::{Error, Kind};
@@ -533,17 +533,9 @@ impl Target {
     /// many as its room holds beside a text, which is cut to fit beside
     /// them, and no more than the limits let it.
     fn first_pinged(&self, head: &Head, mentions: &[Mention]) -> usize {
-        let most = self
-            .limits
-            .most_first_mentions()
-            .map_or(mentions.len(), |most| most.min(mentions.len()));
-        (0..=most)
-            .rev()
-            .find(|&count| {
-                let pinged: Vec<Mention> = mentions.iter().take(count).cloned().collect();
-                self.fits(head, &Text::pinging(&pinged), true)
-            })
-            .unwrap_or(0)
+        together(mentions, self.limits.most_first_mentions(), &|text| {
+            self.fits(head, text, true)
+        })
     }
 
     /// The messages of mentions alone that ping `rest` after the text, each
@@ -559,29 +551,8 @@ impl Target {
         if most == Some(0) && !rest.is_empty() {
             return Err(Error::of(Kind::TooManyMentions, self.vendor).sized(rest.len(), 0));
         }
-        let mut messages: Vec<Text> = Vec::new();
-        let mut group: Vec<Mention> = Vec::new();
-        for mention in rest {
-            let mut grown = group.clone();
-            grown.push(mention.clone());
-            if past(grown.len(), most).is_none() && self.fits(head, &Text::pinging(&grown), false) {
-                group = grown;
-                continue;
-            }
-            // A mention that fits no message of its own fits none. One
-            // that does leaves the group before it whole, which is then
-            // not empty: alone, the mention would have joined it.
-            let alone = Text::pinging(std::slice::from_ref(mention));
-            if let Some((size, most)) = self.over(head, &alone, false) {
-                return Err(narrow(self.vendor, size, most));
-            }
-            messages.push(Text::pinging(&group));
-            group = vec![mention.clone()];
-        }
-        if !group.is_empty() {
-            messages.push(Text::pinging(&group));
-        }
-        Ok(messages)
+        let over = |text: &Text| self.over(head, text, false);
+        grouped(rest, most, &over).map_err(|(size, most)| narrow(self.vendor, size, most))
     }
 
     /// Whether a post that leads to `link` carries its marker to this
@@ -694,6 +665,47 @@ impl Target {
             .or_else(fields)
             .or_else(|| message.and_then(whole))
     }
+}
+
+/// How many of `mentions`, from the first, one message pings: as many as
+/// `fits` holds for a message of them alone, and no more than `most`. A
+/// mention more never makes a message shorter, so the count is searched
+/// for, and the messages written to find it name about as many people for
+/// each step of the search as the message found.
+fn together(mentions: &[Mention], most: Option<usize>, fits: &dyn Fn(&Text) -> bool) -> usize {
+    let available = most.map_or(mentions.len(), |most| most.min(mentions.len()));
+    longest(available, &|count| {
+        fits(&Text::pinging(mentions.get(..count).unwrap_or_default()))
+    })
+}
+
+/// `mentions` in messages of mentions alone, in order, each pinging as many
+/// as pass no bound `over` holds a message to and no more than `most`,
+/// which is one at least.
+///
+/// # Errors
+///
+/// How long the message of a mention alone is and how long it may be, as
+/// `over` says, for the first mention that fits no message of its own.
+fn grouped(
+    mentions: &[Mention],
+    most: Option<usize>,
+    over: &dyn Fn(&Text) -> Option<(usize, usize)>,
+) -> Result<Vec<Text>, (usize, usize)> {
+    let mut messages = Vec::new();
+    let mut left = mentions;
+    while let Some(mention) = left.first() {
+        if let Some(passed) = over(&Text::pinging(std::slice::from_ref(mention))) {
+            return Err(passed);
+        }
+        // The mention fits alone, so the group is never empty; the least is
+        // said again so that each step takes one from what is left.
+        let count = together(left, most, &|text| over(text).is_none()).max(1);
+        let (group, after) = left.split_at_checked(count).unwrap_or((left, &[]));
+        messages.push(Text::pinging(group));
+        left = after;
+    }
+    Ok(messages)
 }
 
 /// The refusal of what is `size` long and may be `most`, each as `vendor`

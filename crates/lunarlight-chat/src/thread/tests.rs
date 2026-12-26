@@ -1,3 +1,5 @@
+use std::cell::Cell;
+
 use lunarlight_secret::Secret;
 
 use super::*;
@@ -574,6 +576,99 @@ fn a_discord_message_pings_at_most_a_hundred_users_and_a_hundred_roles() {
     }
     let error = crate::testing::discord().cut(&post).unwrap_err();
     assert_eq!(error.reason(), Kind::TooManyMentions);
+}
+
+/// `count` people, each named in twelve characters on Slack.
+fn people(count: usize) -> Vec<Mention> {
+    (0..count)
+        .map(|at| Mention::user(&format!("U{at:08}")))
+        .collect()
+}
+
+/// How many messages are written, and how many mentions they name in all,
+/// to find how many of `count` people one message pings that has room for
+/// `room`.
+fn searched(count: usize, room: usize) -> (usize, usize) {
+    let (written, named) = (Cell::new(0_usize), Cell::new(0_usize));
+    let found = together(&people(count), None, &|text| {
+        let pings = text.mentions().len();
+        written.set(written.get().saturating_add(1));
+        named.set(named.get().saturating_add(pings));
+        pings <= room
+    });
+    assert_eq!(found, room.min(count));
+    (written.get(), named.get())
+}
+
+#[test]
+fn few_messages_are_written_to_find_how_many_people_one_pings() {
+    // All of them fit, all but one, and a hundred however many there are.
+    let rooms: [fn(usize) -> usize; 3] = [|count| count, |count| count - 1, |_| 100];
+    for room in rooms {
+        let (few, many) = (searched(1_000, room(1_000)), searched(4_000, room(4_000)));
+        assert!(many.0 <= few.0 + 4, "{few:?}, then {many:?}");
+        assert!(many.1 <= few.1 * 6, "{few:?}, then {many:?}");
+    }
+}
+
+/// How many mentions are named in all by the messages written to part
+/// `count` people into messages that each have room for `room`.
+fn parted_by(count: usize, room: usize) -> usize {
+    let named = Cell::new(0_usize);
+    let messages = grouped(&people(count), None, &|text| {
+        let pings = text.mentions().len();
+        named.set(named.get().saturating_add(pings));
+        past(pings, Some(room))
+    })
+    .unwrap();
+    assert_eq!(messages.len(), count.div_ceil(room));
+    named.get()
+}
+
+#[test]
+fn what_is_written_to_part_mentions_grows_as_their_number_does() {
+    for (few, many) in [
+        (parted_by(1_000, 100), parted_by(4_000, 100)),
+        (parted_by(1_000, 1_000), parted_by(4_000, 4_000)),
+    ] {
+        assert!(many <= few * 5, "{few} mentions, then {many}");
+    }
+}
+
+#[test]
+fn mentions_are_parted_in_order_by_their_room_and_the_most_of_a_message() {
+    let five = people(5);
+    let fitting = |room: usize| move |text: &Text| past(text.mentions().len(), Some(room));
+    let parted = |most, room| -> Vec<Vec<Mention>> {
+        let messages = grouped(&five, most, &fitting(room)).unwrap();
+        messages
+            .iter()
+            .map(|text| text.mentions().to_vec())
+            .collect()
+    };
+    let whole = vec![five.clone()];
+    let pairs: Vec<Vec<Mention>> = five.chunks(2).map(<[Mention]>::to_vec).collect();
+    assert_eq!(parted(None, 5), whole);
+    assert_eq!(parted(Some(9), 5), whole);
+    assert_eq!(parted(Some(2), 5), pairs);
+    assert_eq!(parted(None, 2), pairs);
+    assert_eq!(grouped(&[], None, &fitting(0)), Ok(Vec::new()));
+    assert_eq!(grouped(&five, None, &fitting(0)), Err((1, 0)));
+    assert_eq!(together(&five, Some(2), &|_| true), 2);
+    assert_eq!(together(&five, Some(9), &|_| true), 5);
+    assert_eq!(together(&five, None, &|_| false), 0);
+}
+
+#[test]
+fn each_message_of_a_thousand_mentions_names_as_many_as_a_section_holds() {
+    let target = slack().limits(Limits::new().mentions(1_000));
+    let post = people(1_000).into_iter().fold(post("t", ""), Post::mention);
+    let thread = target.cut(&post).unwrap();
+    let named: Vec<usize> = (0..thread.len())
+        .map(|index| thread.mentioned(index).len())
+        .collect();
+    // Twelve characters each and a space between two, in 3,000.
+    assert_eq!(named, [230, 230, 230, 230, 80]);
 }
 
 #[test]
