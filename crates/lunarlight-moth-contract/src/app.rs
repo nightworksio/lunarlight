@@ -5,6 +5,7 @@ use lunarlight_moth::{App, Feature, Hold};
 
 use crate::carrier::Carrier;
 use crate::contract::Contract;
+use crate::delivery::Delivery;
 use crate::error::{Error, Kind};
 use crate::operation::Operation;
 
@@ -65,8 +66,34 @@ pub trait AppContract: Sized {
     /// [`Error`] as [`Contract::guarded_by`] refuses the carrier.
     fn guarded_by(self, carrier: Carrier) -> Result<Self, Error>;
 
+    /// The application, whose contract names the webhook `delivery` among
+    /// those it sends. The application lists each here: sending one is code
+    /// of its own, which the contract does not see.
+    ///
+    /// ```
+    /// use lunarlight_moth::App;
+    /// use lunarlight_moth_contract::{AppContract, Delivery, Typed};
+    ///
+    /// struct Shipped;
+    ///
+    /// impl Typed for Shipped {
+    ///     const NAME: &str = "Shipped";
+    ///     const SCHEMA: &str = r#"{"type": "object", "properties": {"order": {"type": "string"}}, "required": ["order"]}"#;
+    /// }
+    ///
+    /// let app = App::new(()).sends(Delivery::of::<Shipped>("order.shipped"))?;
+    /// let contract = app.contract().ok_or("the application sends a webhook")?;
+    /// assert_eq!(contract.deliveries().len(), 1);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error`] as [`Contract::sending`] refuses the webhook.
+    fn sends(self, delivery: Delivery) -> Result<Self, Error>;
+
     /// Its contract: each route described, in the order they were. None
-    /// where none is.
+    /// where nothing is described.
     fn contract(&self) -> Option<&Contract>;
 }
 
@@ -93,6 +120,11 @@ impl<C: Send + Sync + 'static, K: Hold> AppContract for App<C, K> {
     fn guarded_by(mut self, carrier: Carrier) -> Result<Self, Error> {
         let contract = self.take_feature::<Contract>().unwrap_or_default();
         Ok(self.keep(contract.guarded_by(carrier)?))
+    }
+
+    fn sends(mut self, delivery: Delivery) -> Result<Self, Error> {
+        let contract = self.take_feature::<Contract>().unwrap_or_default();
+        Ok(self.keep(contract.sending(delivery)?))
     }
 
     fn contract(&self) -> Option<&Contract> {

@@ -67,6 +67,11 @@
 //! file of one content type, a picture of `image/png`, is told with
 //! [`Operation::answers_file_of`], and each client asks for that type.
 //!
+//! An application lists each webhook it sends, with [`AppContract::sends`]:
+//! a [`Delivery`] of its name and the type of its body, which a subscriber
+//! reads. The document names each, and a change that breaks a subscriber is
+//! one that breaks a client.
+//!
 //! # What is here
 //!
 //! - [`Contract`]: the operations, and every type they name read as one
@@ -186,6 +191,7 @@ mod app;
 mod carrier;
 mod client;
 mod contract;
+mod delivery;
 mod diff;
 mod error;
 mod format;
@@ -208,6 +214,7 @@ pub use app::AppContract;
 pub use carrier::Carrier;
 pub use client::{Client, Source};
 pub use contract::Contract;
+pub use delivery::Delivery;
 pub use diff::{Breaking, Change, Diff, Difference, diff};
 pub use error::{Error, Kind};
 pub use format::Unknown;

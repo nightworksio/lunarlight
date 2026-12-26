@@ -69,6 +69,11 @@ type, and hands a streamed one over unread, as a stream of events. A
 file of one content type, a picture of `image/png`, is told with
 `Operation::answers_file_of`, and each client asks for that type.
 
+An application lists each webhook it sends, with `AppContract::sends`:
+a `Delivery` of its name and the type of its body, which a subscriber
+reads. The document names each, and a change that breaks a subscriber is
+one that breaks a client.
+
 ## What is here
 
 - `Contract`: the operations, and every type they name read as one

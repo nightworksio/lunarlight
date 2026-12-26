@@ -318,7 +318,7 @@ impl<'d> Reader<'d> {
     /// which is JSON too. A contract holds no media type of its own, so
     /// one of the suffix is listed as what a client sends and asks for as
     /// `application/json`.
-    fn json(&mut self, content: Node<'d>) -> Option<Node<'d>> {
+    pub(super) fn json(&mut self, content: Node<'d>) -> Option<Node<'d>> {
         let suffixed = || {
             let mut written = content.children();
             written.find(|written| is_json(&essence(written.name())))
@@ -348,7 +348,11 @@ impl<'d> Reader<'d> {
         let named = self.named(schema);
         let each = match &named {
             // A component that is a list is the list its user carries.
-            Some(name) => self.schemas.get(name.as_str()).copied().and_then(items),
+            Some(name) => {
+                let list = self.schemas.get(name.as_str()).copied().and_then(items);
+                // An item written in place is a type of each that names it.
+                list.filter(|each| self.skips.reaches(*each))
+            }
             None => items(schema),
         };
         let Some(each) = each else {
@@ -366,7 +370,7 @@ impl<'d> Reader<'d> {
     /// The component the schema `schema` names, where it is a reference
     /// to one and no more. What stands beside the reference is listed, as
     /// it says nothing in 3.0.
-    fn named(&mut self, schema: Node<'d>) -> Option<String> {
+    pub(super) fn named(&mut self, schema: Node<'d>) -> Option<String> {
         let reference = schema.get("$ref".into());
         let alone = self.old || schema.children().count() == 1;
         let component = reference

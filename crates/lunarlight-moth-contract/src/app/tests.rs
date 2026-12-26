@@ -109,3 +109,19 @@ fn a_route_of_a_group_is_described_by_its_whole_template() {
         assert_eq!(error.reason(), Kind::Unrouted, "{inside}");
     }
 }
+
+#[test]
+fn an_application_lists_each_webhook_it_sends_beside_its_routes() {
+    let app = App::new(())
+        .get("/notes/{id}", answered)
+        .unwrap()
+        .describe(Operation::get("show note", "/notes/{id}").answers::<Note>(200))
+        .unwrap()
+        .sends(Delivery::of::<Note>("note.kept"))
+        .unwrap();
+    let contract = app.contract().unwrap();
+    assert_eq!(contract.operations().len(), 1);
+    assert_eq!(contract.deliveries()[0].name(), "note.kept");
+    let refused = App::new(()).sends(Delivery::of::<Note>(""));
+    assert_eq!(refused.err().map(|error| error.kind()), Some("name"));
+}

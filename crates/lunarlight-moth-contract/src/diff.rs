@@ -42,6 +42,10 @@
 //!   another header or as a bearer token where it was not; one no longer
 //!   required does not. An operation coming to be sent with it breaks it
 //!   where the contract has one; one coming to be public does not;
+//! - a webhook the application sends that is no longer sent breaks a
+//!   subscriber, who waits for it, as does one whose body is of another
+//!   type; one added does not. A subscriber reads its body, so a change of
+//!   its type breaks it as one of an answer's type does;
 //! - within the types, each change `lunarlight-schema` finds breaks it
 //!   where it breaks a writer of a type the client sends, or a reader of
 //!   one it reads, as the contract last released uses them. A type is
@@ -60,13 +64,17 @@ use crate::operation::{Form, Operation, Success, folded};
 /// Where a change of the contract's credential is.
 const CREDENTIAL: &str = "credential";
 
+/// What a change of a webhook the application sends is at, before its
+/// name.
+const WEBHOOK: &str = "webhook";
+
 /// What changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Change {
-    /// An operation is new.
+    /// An operation, or a webhook the application sends, is new.
     Added,
-    /// An operation is gone.
+    /// An operation, or a webhook the application sends, is gone.
     Removed,
     /// An operation has another name.
     Renamed,
@@ -74,7 +82,7 @@ pub enum Change {
     BodyAdded,
     /// An operation reads no body where it read one.
     BodyRemoved,
-    /// An operation reads a body of another type.
+    /// An operation reads a body of another type, or a webhook is sent one.
     BodyRetyped,
     /// An operation reads a list of its body's type where it read one
     /// value of it, or one value where it read a list.
@@ -201,7 +209,9 @@ impl Change {
 /// One change, where it is, and whether it breaks a client.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Difference {
-    /// Where it is: `credential`, the contract's; an operation as its
+    /// Where it is: `credential`, the contract's; a webhook the
+    /// application sends as `webhook` and its name, with ` body` after it
+    /// for its type; an operation as its
     /// method and template, `GET /notes/{id}`, with ` body`, ` answer`,
     /// ` answer 202` (an answer on a status where the operation has
     /// several successes, before or after), ` ?name`, ` !CODE` (a problem
@@ -223,8 +233,8 @@ pub struct Diff {
 
 impl Diff {
     /// Every change: of the credential, then each operation of the
-    /// contract before, in its order, then each that is new, then each
-    /// change within the types.
+    /// contract before, in its order, then each that is new, then the
+    /// webhooks likewise, then each change within the types.
     #[must_use]
     pub fn differences(&self) -> &[Difference] {
         &self.differences
@@ -344,8 +354,15 @@ pub fn diff(before: &Contract, after: &Contract) -> Diff {
         (None, Some(now)) => whole(now, What::Added),
         (None, None) => Vec::new(),
     };
-    let written = reached(before, |operation| operation.body.iter().collect());
-    let read = reached(before, |operation| operation.answers_named().collect());
+    sent_out(before, after, &mut push);
+    let operations = &before.operations;
+    let bodies = operations.iter().filter_map(|was| was.body.as_ref());
+    let written = reached(before, bodies);
+    let answers = operations.iter().flat_map(Operation::answers_named);
+    let read = reached(
+        before,
+        answers.chain(before.deliveries.iter().map(|was| &was.body)),
+    );
     for (at, (what, breaks_reader, breaks_writer)) in changes {
         let ty = at
             .split(['.', '[', '{', '|', '(', ' '])
@@ -356,6 +373,26 @@ pub fn diff(before: &Contract, after: &Contract) -> Diff {
         push(at, Change::Type(what), breaks);
     }
     Diff { differences }
+}
+
+/// Each change of the webhooks `before` sends to those `after` does. A
+/// subscriber reads the body of each, and waits for one that is not sent.
+fn sent_out(before: &Contract, after: &Contract, push: &mut impl FnMut(String, Change, bool)) {
+    for was in &before.deliveries {
+        let at = format!("{WEBHOOK} {}", was.name);
+        match after.deliveries.iter().find(|now| now.name == was.name) {
+            None => push(at, Change::Removed, true),
+            Some(now) if now.body != was.body => {
+                push(format!("{at} body"), Change::BodyRetyped, true);
+            }
+            Some(_) => {}
+        }
+    }
+    for now in &after.deliveries {
+        if !before.deliveries.iter().any(|was| was.name == now.name) {
+            push(format!("{WEBHOOK} {}", now.name), Change::Added, false);
+        }
+    }
 }
 
 /// Whether `was` and `now` are one operation: one method and one template,
@@ -543,20 +580,17 @@ fn whole(model: &Model, what: What) -> Vec<(String, (What, bool, bool))> {
         .collect()
 }
 
-/// The name of every type `contract` reaches from the type each of its
-/// operations names as `named` picks it, through the types each names in
-/// turn.
-fn reached(contract: &Contract, named: impl Fn(&Operation) -> Vec<&String>) -> BTreeSet<String> {
+/// The name of every type `contract` reaches from each `named`, through
+/// the types each names in turn.
+fn reached<'c>(
+    contract: &'c Contract,
+    named: impl Iterator<Item = &'c String>,
+) -> BTreeSet<String> {
     let mut seen = BTreeSet::new();
     let Some(model) = contract.model() else {
         return seen;
     };
-    let mut open: Vec<&str> = contract
-        .operations
-        .iter()
-        .flat_map(named)
-        .map(String::as_str)
-        .collect();
+    let mut open: Vec<&str> = named.map(String::as_str).collect();
     while let Some(name) = open.pop() {
         if !seen.insert(name.to_owned()) {
             continue;

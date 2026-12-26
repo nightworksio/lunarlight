@@ -10,7 +10,8 @@ use crate::error::Error;
 pub enum Reason {
     /// A part a contract holds nothing of, which no client is written
     /// from: servers, tags, a summary, examples, callbacks, links, the
-    /// headers of a response, webhooks, an extension.
+    /// headers of a response, an extension, a webhook that is not JSON of a
+    /// component.
     Unheld,
     /// An operation the contract cannot hold, left out whole: its
     /// [`error`](Skipped::error) says what of it is not taken.

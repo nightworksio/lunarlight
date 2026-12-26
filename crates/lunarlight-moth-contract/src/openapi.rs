@@ -23,6 +23,8 @@
 //!   of `application/problem+json`, which Moth answers every error with. A
 //!   body or an answer of `application/json` names its type by a `$ref`,
 //!   and one that is a list is an `array` whose `items` name it;
+//! - `webhooks`, where the application sends any: each under its name, a
+//!   `post` whose `requestBody` names the type a subscriber is sent;
 //! - `components.schemas`: each type under its name, its schema as it was
 //!   written, but each `$ref` to `#/$defs/Name` made one to
 //!   `#/components/schemas/Name`; and `components.securitySchemes`, the
@@ -54,8 +56,10 @@ use crate::typed::Types;
 use crate::valid::{ERRORS, ERRORS_CUT, POINTER, REASON};
 
 mod rules;
+mod webhooks;
 
 pub(crate) use rules::ruled_by;
+pub(crate) use webhooks::{POST, WEBHOOKS};
 
 /// The version of `OpenAPI` the document is written in.
 const OPENAPI: &str = "3.1.1";
@@ -150,6 +154,11 @@ impl Contract {
                 (*template, New::Object(methods))
             })
             .collect();
+        let bodies: Vec<String> = self
+            .deliveries
+            .iter()
+            .map(|delivery| place(&delivery.body))
+            .collect();
         let mut members = vec![
             ("openapi", New::String(OPENAPI)),
             (
@@ -170,6 +179,13 @@ impl Contract {
             ));
         }
         members.push(("paths", New::Object(paths)));
+        let sent = self.deliveries.iter().zip(&bodies);
+        let sent: Vec<(&str, New<'_>)> = sent
+            .map(|(delivery, place)| (delivery.name(), webhooks::written(delivery, place)))
+            .collect();
+        if !sent.is_empty() {
+            members.push((WEBHOOKS, New::Object(sent)));
+        }
         members.push(("components", New::Object(components)));
         New::Object(members).indented(Indent::Spaces(2), LineEnd::Lf)
     }
@@ -196,12 +212,14 @@ impl Contract {
     /// of another media type, a parameter of a header or a cookie, a
     /// response of a status that is not a success, or none that is, or of
     /// an error's status but neither of a problem that names its codes nor
-    /// the `422` of a body that is checked; or a
+    /// the `422` of a body that is checked; a webhook that is not a `post`
+    /// whose body is JSON of a component; or a
     /// requirement of security of another scheme than the one the document
     /// requires, of scopes, or of several schemes, or a scheme that is not a
     /// key in a header or a bearer token. The credential, the operations and
     /// the types read are then taken as [`Contract::guarded_by`] and
-    /// [`Contract::with`] take them, with their errors, but for
+    /// [`Contract::with`] take them, and each webhook as
+    /// [`Contract::sending`] takes one, with their errors, but for
     /// [`Kind::Format`]: a document another wrote names the formats it
     /// will, and each is kept as it is written.
     pub fn read(openapi: &str) -> Result<Self, Error> {
@@ -246,6 +264,9 @@ impl Contract {
                     contract = contract.adding(operation, Formats::Any)?;
                 }
             }
+        }
+        for delivery in webhooks::read(root)? {
+            contract.send(delivery)?;
         }
         Ok(contract)
     }

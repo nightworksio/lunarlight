@@ -1,5 +1,6 @@
 use super::*;
 use crate::carrier::Carrier;
+use crate::delivery::Delivery;
 use crate::format::Formats;
 use crate::operation::Held;
 use crate::rule::Rules;
@@ -870,4 +871,39 @@ fn json_of_a_media_type_of_its_own_is_the_json_a_client_reads() {
         "{filed:?}"
     );
     assert!(!has(&filed, "content_type_changed"), "{filed:?}");
+}
+
+#[test]
+fn a_webhook_no_longer_sent_breaks_a_subscriber_and_one_added_does_not() {
+    let sending = |names: &[&str]| {
+        let each = names.iter().map(|name| Delivery::of::<Other>(name));
+        each.fold(Contract::new(), |contract, delivery| {
+            contract.sending(delivery).unwrap()
+        })
+    };
+    assert_eq!(
+        changes(&sending(&["kept", "gone"]), &sending(&["new", "kept"])),
+        [
+            change("webhook gone", "removed", true),
+            change("webhook new", "added", false),
+        ]
+    );
+}
+
+#[test]
+fn a_change_of_what_a_webhook_carries_breaks_whoever_reads_it() {
+    let sending = |delivery| Contract::new().sending(delivery).unwrap();
+    let page = sending(Delivery::of::<Page>("page.kept"));
+    // A member a reader was always given may be left out, which a writer
+    // does not mind.
+    assert_eq!(
+        changes(&page, &sending(Delivery::of::<PageLess>("page.kept"))),
+        [change("Page.size", "now_optional", true)]
+    );
+    let other = sending(Delivery::of::<Other>("page.kept"));
+    assert_eq!(
+        changes(&page, &other)[0],
+        change("webhook page.kept body", "body_retyped", true)
+    );
+    assert_eq!(changes(&page, &page), []);
 }

@@ -9,6 +9,7 @@ use lunarlight_json::{New, Options, parse};
 use lunarlight_schema::{Model, Schema};
 
 use crate::carrier::{Carrier, token};
+use crate::delivery::Delivery;
 use crate::error::{Error, Kind};
 use crate::format::Formats;
 use crate::keyword::identifiers;
@@ -58,6 +59,8 @@ const CONSTRUCTOR: &str = "constructor";
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Contract {
     pub(crate) operations: Vec<Operation>,
+    /// Each webhook the application sends, in the order they were added.
+    pub(crate) deliveries: Vec<Delivery>,
     /// Each type, by its name and its schema, in the order of the names.
     pub(crate) types: Vec<(String, String)>,
     /// The model of every type, where there is one.
@@ -153,10 +156,7 @@ impl Contract {
     pub(crate) fn hold(&mut self, operation: Operation) -> Result<(), Error> {
         let path = self.check(&operation)?;
         for name in operation.body.iter().chain(operation.answers_named()) {
-            let model = self.model.as_ref();
-            if model.is_none_or(|model| objects(model, Language::Rust, name).is_none()) {
-                return Err(Error::new(Kind::Shape, name));
-            }
+            self.shaped(name)?;
         }
         self.operations.push(Operation {
             types: Types::default(),
@@ -173,6 +173,55 @@ impl Contract {
             ..operation
         });
         Ok(())
+    }
+
+    /// Refuses the type `name` where it is not an object or one of a few.
+    fn shaped(&self, name: &str) -> Result<(), Error> {
+        let model = self.model.as_ref();
+        let objects = model.and_then(|model| objects(model, Language::Rust, name));
+        objects
+            .map(|_| ())
+            .ok_or_else(|| Error::new(Kind::Shape, name))
+    }
+
+    /// The contract, whose application sends the webhook `delivery`, with
+    /// the types it carries.
+    ///
+    /// # Errors
+    ///
+    /// [`Error`] of the kind [`Kind::Name`] where its name holds no word,
+    /// [`Kind::Repeated`] where the contract has one of its name already,
+    /// and as [`with`](Self::with) refuses the type of a body.
+    pub fn sending(self, mut delivery: Delivery) -> Result<Self, Error> {
+        let types = std::mem::take(&mut delivery.types);
+        let mut contract = self.taking(&types, Formats::Known)?;
+        contract.send(delivery)?;
+        Ok(contract)
+    }
+
+    /// Takes `delivery`, whose types the contract holds already, as
+    /// [`sending`](Self::sending) takes one, and is as it was where it
+    /// refuses it.
+    pub(crate) fn send(&mut self, delivery: Delivery) -> Result<(), Error> {
+        if folded(&delivery.name).is_empty() {
+            return Err(Error::new(Kind::Name, &delivery.name));
+        }
+        if self
+            .deliveries
+            .iter()
+            .any(|other| other.name == delivery.name)
+        {
+            return Err(Error::new(Kind::Repeated, &delivery.name));
+        }
+        self.shaped(&delivery.body)?;
+        self.deliveries.push(delivery);
+        Ok(())
+    }
+
+    /// Each webhook the application sends, in the order they were added.
+    #[must_use]
+    pub fn deliveries(&self) -> &[Delivery] {
+        &self.deliveries
     }
 
     /// Each operation, in the order they were added.
@@ -223,7 +272,7 @@ impl Contract {
     }
 
     /// The contract without each type `gone` names: one that none of its
-    /// operations and none of its other types names. Its model is read
+    /// operations, none of its webhooks and none of its other types names. Its model is read
     /// again where a type is gone, and is none where no type is left.
     pub(crate) fn without(mut self, gone: &BTreeSet<String>) -> Self {
         let held = self.types.len();

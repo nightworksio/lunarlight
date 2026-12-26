@@ -8,6 +8,7 @@ mod guarded;
 mod lists;
 mod operations;
 mod types;
+mod webhooks;
 
 /// A service of notes as a writer of `OpenAPI` 3.0 describes one.
 const NOTES: &str = include_str!("../../tests/documents/notes-3.0.json");
@@ -228,7 +229,7 @@ fn a_document_of_3_1_is_read_with_what_it_says_beside_listed() {
     assert_eq!(
         places(&skipped),
         [
-            ("/webhooks", "unheld"),
+            ("/webhooks/scanned/post", "unheld"),
             ("/paths/~1Items/get/parameters/0/schema", "parameter_schema"),
             ("/paths/~1Items/post/security/1", "security"),
             ("/paths/~1Items~1{itemId}~1Images/get", "operation"),
@@ -400,6 +401,43 @@ fn a_document_of_as_many_parts_skipped_as_are_kept_is_read_and_of_one_more_is_to
     let (_, skipped) = Contract::read_any(&extended(SKIPPED)).unwrap();
     assert_eq!(skipped.len(), SKIPPED);
     let error = Contract::read_any(&extended(SKIPPED.saturating_add(1))).unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::TooLarge, ""));
+}
+
+#[test]
+fn the_pointers_of_the_parts_skipped_are_kept_as_far_as_their_bound() {
+    // Each pointer is 64 KiB: `/paths/~1`, the path's name and `/x-000`.
+    let long = 64 * 1024;
+    let name = "a".repeat(long - "/paths/~1/x-000".len());
+    let extended = |count: usize| {
+        let each: Vec<String> = (0..count).map(|at| format!(r#""x-{at:03}": 0"#)).collect();
+        document(
+            "3.1.0",
+            &format!(r#"{{"/{name}": {{{}}}}}"#, each.join(",")),
+            "{}",
+        )
+    };
+    let room = POINTED / long;
+    // 16 megabytes in all.
+    assert_eq!(room, 256);
+    let (_, skipped) = Contract::read_any(&extended(room)).unwrap();
+    assert_eq!(skipped.len(), room);
+    let error = Contract::read_any(&extended(room + 1)).unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::TooLarge, ""));
+}
+
+#[test]
+fn an_item_that_many_operations_name_is_a_type_of_each_as_far_as_its_bound() {
+    let long = "a".repeat(900_000);
+    let components = format!(
+        r#"{{"schemas": {{"Rows": {{"type": "array", "items": {{"type": "object", "description": "{long}"}}}}}}}}"#
+    );
+    let answer = r##""responses": {"200": {"description": "Rows.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Rows"}}}}}"##;
+    let each: Vec<String> = (0..=REACHED / long.len())
+        .map(|at| format!(r#""/p{at}": {{"get": {{{answer}}}}}"#))
+        .collect();
+    let paths = format!("{{{}}}", each.join(","));
+    let error = Contract::read_any(&document("3.1.0", &paths, &components)).unwrap_err();
     assert_eq!((error.reason(), error.at()), (Kind::TooLarge, ""));
 }
 

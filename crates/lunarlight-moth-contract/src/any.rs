@@ -33,6 +33,10 @@
 //!   its `items` the type of each item: a route that lists is kept. A
 //!   `422` that names each place a body is off, as this crate writes one,
 //!   says the body is checked.
+//! - `webhooks`, of 3.1: each `post` whose body is JSON of a component, by
+//!   its name. One whose body is written in place, of another method, or of
+//!   a type that is no object is listed: a contract names the type a
+//!   subscriber reads, and no client is written to send one.
 //! - `security`: one scheme the document requires, a key in a header or
 //!   a bearer token, which `oauth2` and `openIdConnect` are sent as. Where
 //!   the document requires none, the first one an operation requires is
@@ -42,19 +46,23 @@
 //!   `requestBodies` in an operation, through sixteen references at most.
 //!
 //! `info.title`, `info.version`, `jsonSchemaDialect` where it is 2020-12,
-//! the `description` of a response, and a `default` response that is a
-//! problem alone are read past unlisted: a document must say them, and a
+//! the `description` of a response, what a subscriber answers a webhook,
+//! and a `default` response that is a problem alone are read past
+//! unlisted: a document must say them, and a
 //! contract writes its own.
 //!
 //! # What it costs
 //!
 //! The document is JSON of a megabyte and 128 levels at most, each key
-//! once. It holds 1024 operations at most, and is refused as a
-//! [`Kind::TooLarge`] past that or where more than 32768 parts are
-//! skipped. Each reference is looked up by its name, and each schema is
-//! written once, so a document costs in proportion to its length.
+//! once. It holds 1024 operations and as many webhooks at most, and is
+//! refused as a [`Kind::TooLarge`] past either, where more than 32768
+//! parts are skipped or their pointers are more than 16 megabytes, and
+//! where the components its references name are more than 32, each counted
+//! as often as it is named. Each reference is looked up by its name, and
+//! each schema is written once, so a document costs in proportion to its
+//! length and to what its references lead to.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use lunarlight_http::PathTemplate;
 use lunarlight_json::{Node, Options, parse_unique};
@@ -63,6 +71,7 @@ use lunarlight_schema::DIALECT;
 use crate::carrier::Carrier;
 use crate::contract::Contract;
 use crate::error::{Error, Kind};
+use crate::openapi::WEBHOOKS;
 use crate::operation::Method;
 
 mod naming;
@@ -70,6 +79,7 @@ mod operation;
 mod schema;
 mod skipped;
 mod types;
+mod webhooks;
 
 pub use skipped::{Reason, Skipped};
 
@@ -88,8 +98,22 @@ const OLD: &str = "3.0.";
 /// name to every other as it takes one.
 const OPERATIONS: usize = 1_024;
 
+/// How many webhooks a document holds at most: a contract holds each name
+/// to every other as it takes one, and its body to every type.
+const DELIVERIES: usize = 1_024;
+
 /// How many parts skipped a document is read with at most.
 const SKIPPED: usize = 32_768;
+
+/// How many bytes the pointers of the parts skipped are at most, all of
+/// them: many parts under one long key each hold that key.
+const POINTED: usize = 16 * 1024 * 1024;
+
+/// How many bytes the components that references name are at most, each
+/// counted every time it is named: what names a component reads it, and
+/// may keep what it says, so a document of a megabyte whose every operation
+/// names one long component would cost a gigabyte.
+const REACHED: usize = 32 * 1024 * 1024;
 
 /// How many references are followed from a parameter, a body or a
 /// response to the component it is: a chain longer, or one that comes
@@ -164,6 +188,8 @@ impl Contract {
                 Err(error) => reader.skips.refused(Reason::Operation, found.item, error),
             }
         }
+        // What is over already is refused before its types are read.
+        reader.skips.bounded()?;
         let (mut contract, types) = types::kept(&reader.candidates, &mut reader.skips)?;
         // The credential is one a contract is guarded by already: its header
         // was held to that as its scheme was read.
@@ -186,6 +212,16 @@ impl Contract {
                 orphaned.extend(placed);
             }
         }
+        for (item, delivery) in reader.deliveries(root)? {
+            let held = if types.contains(&delivery.body) {
+                contract.send(delivery)
+            } else {
+                Err(Error::new(Kind::Reference, &delivery.body))
+            };
+            if let Err(error) = held {
+                reader.skips.refused(Reason::Unheld, item, error);
+            }
+        }
         // A type written in place of an operation left out is no type of
         // the contract, but where a type that stays names it.
         let referred: BTreeSet<&String> = reader
@@ -200,41 +236,97 @@ impl Contract {
     }
 }
 
-/// The parts skipped as a document is read, each with the byte it is at.
+/// The parts skipped as a document is read, each with the byte it is at,
+/// and how much of the document its references led to.
 pub(crate) struct Skips {
     found: Vec<(usize, Skipped)>,
-    /// Whether more were found than are kept.
+    /// Each part kept, by the byte it is at and why it is skipped: a
+    /// parameter of a path item, or a component many operations name, is
+    /// read for each of them and kept once.
+    kept: HashSet<(usize, Reason)>,
+    /// How many bytes their pointers are.
+    pointed: usize,
+    /// How many bytes the components named so far are.
+    reached: usize,
+    /// Whether the document is past one of these bounds.
     over: bool,
 }
 
 impl Skips {
     /// No part skipped.
-    const fn new() -> Self {
+    fn new() -> Self {
         Self {
             found: Vec::new(),
+            kept: HashSet::new(),
+            pointed: 0,
+            reached: 0,
             over: false,
         }
     }
 
     /// The part `node`, skipped for `reason`.
     fn push(&mut self, reason: Reason, node: Node<'_>) {
-        let at = node.pointer().to_string();
-        self.add(node.span().start, Skipped::new(reason, at));
+        let position = node.span().start;
+        if self.takes(position, reason) {
+            self.keep(position, Skipped::new(reason, node.pointer().to_string()));
+        }
     }
 
     /// The part `node`, skipped for `reason`, which `error` says more of.
     fn refused(&mut self, reason: Reason, node: Node<'_>, error: Error) {
-        let at = node.pointer().to_string();
-        self.add(node.span().start, Skipped::with(reason, at, error));
+        let position = node.span().start;
+        if self.takes(position, reason) {
+            let at = node.pointer().to_string();
+            self.keep(position, Skipped::with(reason, at, error));
+        }
     }
 
     /// `skipped`, which is at the byte `position` of the document.
     fn add(&mut self, position: usize, skipped: Skipped) {
-        if self.found.len() < SKIPPED {
-            self.found.push((position, skipped));
-        } else {
+        if self.takes(position, skipped.reason()) {
+            self.keep(position, skipped);
+        }
+    }
+
+    /// Whether a part at the byte `position`, skipped for `reason`, is one
+    /// to keep: asked before its pointer is written, which is as long as
+    /// every key above it.
+    fn takes(&mut self, position: usize, reason: Reason) -> bool {
+        if self.over || !self.kept.insert((position, reason)) {
+            return false;
+        }
+        if self.found.len() == SKIPPED {
             self.over = true;
         }
+        !self.over
+    }
+
+    /// Keeps `skipped`, unless its pointer is past what all may be.
+    fn keep(&mut self, position: usize, skipped: Skipped) {
+        self.pointed = self.pointed.saturating_add(skipped.at().len());
+        if self.pointed > POINTED {
+            self.over = true;
+        } else {
+            self.found.push((position, skipped));
+        }
+    }
+
+    /// Whether the component `node`, which a reference names, is read: not
+    /// once the components named are past [`REACHED`].
+    fn reaches(&mut self, node: Node<'_>) -> bool {
+        self.reached = self.reached.saturating_add(node.span().len());
+        if self.reached > REACHED {
+            self.over = true;
+        }
+        !self.over
+    }
+
+    /// Refuses a document that is past a bound.
+    fn bounded(&self) -> Result<(), Error> {
+        if self.over {
+            return Err(Error::new(Kind::TooLarge, ""));
+        }
+        Ok(())
     }
 
     /// Each member of the object `node` that is none of `known`, as a
@@ -247,16 +339,10 @@ impl Skips {
         }
     }
 
-    /// The parts skipped, in the order the document writes them, each
-    /// once: a parameter of a path item, or a component many operations
-    /// name, is read once for each of them.
+    /// The parts skipped, in the order the document writes them.
     fn listed(mut self) -> Result<Vec<Skipped>, Error> {
-        if self.over {
-            return Err(Error::new(Kind::TooLarge, ""));
-        }
+        self.bounded()?;
         self.found.sort_by_key(|(position, _)| *position);
-        self.found
-            .dedup_by(|one, other| one.0 == other.0 && one.1.reason() == other.1.reason());
         Ok(self.found.into_iter().map(|(_, skipped)| skipped).collect())
     }
 }
@@ -391,7 +477,7 @@ impl<'d> Reader<'d> {
     /// Lists what the document says around its paths and its components
     /// that a contract holds nothing of.
     fn around(&mut self, root: Node<'d>) {
-        let known = [
+        let mut known = vec![
             "openapi",
             "info",
             "jsonSchemaDialect",
@@ -399,6 +485,9 @@ impl<'d> Reader<'d> {
             "paths",
             "components",
         ];
+        if !self.old {
+            known.push(WEBHOOKS);
+        }
         self.skips.rest(root, &known);
         if let Some(info) = root.get("info".into()) {
             self.skips.rest(info, &["title", "version"]);
@@ -480,7 +569,7 @@ impl<'d> Reader<'d> {
                 .and_then(|rest| rest.strip_prefix(kind))
                 .and_then(|rest| rest.strip_prefix('/'))
                 .and_then(|name| components.get(token(name).as_str()).copied());
-            let Some(next) = next else {
+            let Some(next) = next.filter(|next| skips.reaches(*next)) else {
                 break;
             };
             at = next;
