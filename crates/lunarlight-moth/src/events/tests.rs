@@ -180,7 +180,7 @@ fn a_held_back_publisher_is_woken_once_when_its_stream_has_room() {
     assert_eq!(poll_with(sending.as_mut(), &waker), Poll::Pending);
     assert_eq!(counted.woken(), 0);
     let (_, reader) = Counted::waker();
-    let read = events.poll_published(&Context::from_waker(&reader));
+    let read = events.pipe.poll_next(&Context::from_waker(&reader));
     assert_eq!(read, Poll::Ready(Some("data: 1\n\n".to_owned())));
     assert_eq!(counted.woken(), 1);
     assert_eq!(poll_with(sending.as_mut(), &waker), Poll::Ready(Ok(())));
@@ -194,12 +194,12 @@ fn a_waiting_reader_is_woken_once_its_last_publisher_goes_and_not_before() {
     let other = publisher.clone();
     let (counted, reader) = Counted::waker();
     let context = Context::from_waker(&reader);
-    assert_eq!(events.poll_published(&context), Poll::Pending);
+    assert_eq!(events.pipe.poll_next(&context), Poll::Pending);
     drop(other);
     assert_eq!(counted.woken(), 0, "a publisher still holds it open");
     drop(publisher);
     assert_eq!(counted.woken(), 1);
-    assert_eq!(events.poll_published(&context), Poll::Ready(None));
+    assert_eq!(events.pipe.poll_next(&context), Poll::Ready(None));
 }
 
 #[test]

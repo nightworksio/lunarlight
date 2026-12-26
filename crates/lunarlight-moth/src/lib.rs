@@ -579,6 +579,8 @@ mod packed;
 mod panics;
 mod param;
 mod peer;
+#[cfg(feature = "sse")]
+mod pipe;
 mod pipeline;
 #[cfg(feature = "problem")]
 mod problem;

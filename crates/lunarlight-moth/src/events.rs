@@ -10,10 +10,9 @@
 //! it may: a stream keeps at most [`MOST_WAITING`] events its client has not
 //! read, and an event is at most [`MOST_EVENT`] bytes.
 
-use std::collections::VecDeque;
 use std::fmt;
 use std::future::{Future, poll_fn};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
@@ -27,6 +26,7 @@ use crate::answer::{Answer, Answered, empty};
 use crate::extract::Extract;
 use crate::held::{self, Connection, Holds};
 use crate::incoming::Incoming;
+use crate::pipe::{Reader, Stuck, Writer, pipe};
 use crate::refusal::Refusal;
 use crate::wiring::{Need, Wiring};
 
@@ -123,21 +123,10 @@ impl EventStream {
     /// once every publisher of it is dropped and its events are written.
     #[must_use]
     pub fn channel(self, capacity: usize) -> (Publisher, Events) {
-        let shared = Arc::new(Shared {
-            state: Mutex::new(State {
-                waiting: VecDeque::new(),
-                capacity: capacity.clamp(1, MOST_WAITING),
-                publishers: 1,
-                left: false,
-                reader: None,
-                writers: Vec::new(),
-            }),
-        });
-        let publisher = Publisher {
-            shared: Arc::clone(&shared),
-        };
+        let (writer, reader) = pipe(capacity.min(MOST_WAITING));
+        let publisher = Publisher { pipe: writer };
         let events = Events {
-            shared,
+            pipe: reader,
             producer: None,
             retry: None,
             heartbeat: HEARTBEAT,
@@ -163,39 +152,11 @@ impl EventStream {
     }
 }
 
-/// What a stream and its publishers share: the events its client has not
-/// read, and who waits for whom.
-struct Shared {
-    state: Mutex<State>,
-}
-
-impl Shared {
-    /// Its state, which a panic elsewhere leaves as it was.
-    fn state(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
-
-/// The events waiting, and the tasks waiting on them.
-struct State {
-    /// Each event written, in the order it was published.
-    waiting: VecDeque<String>,
-    /// The most events it keeps.
-    capacity: usize,
-    /// How many publishers it has; none, and it ends.
-    publishers: usize,
-    /// Whether its client went, so that nothing more is published.
-    left: bool,
-    /// The host's task, waiting for an event.
-    reader: Option<Waker>,
-    /// The publishers' tasks, waiting for room.
-    writers: Vec<Waker>,
-}
-
 /// What hands a stream its events: a clone of it is another publisher of
 /// the same stream, which ends once each is dropped.
+#[derive(Clone)]
 pub struct Publisher {
-    shared: Arc<Shared>,
+    pipe: Writer<String>,
 }
 
 /// Whether its stream's client went, and nothing of what it publishes.
@@ -207,40 +168,7 @@ impl fmt::Debug for Publisher {
     }
 }
 
-impl Clone for Publisher {
-    fn clone(&self) -> Self {
-        Self::of(&self.shared)
-    }
-}
-
-impl Drop for Publisher {
-    fn drop(&mut self) {
-        let mut state = self.shared.state();
-        state.publishers = state.publishers.saturating_sub(1);
-        let reader = if state.publishers == 0 {
-            state.reader.take()
-        } else {
-            None
-        };
-        drop(state);
-        if let Some(reader) = reader {
-            reader.wake();
-        }
-    }
-}
-
 impl Publisher {
-    /// Another publisher of the stream `shared` is of, which it counts, so
-    /// that the stream ends only once this one is dropped too.
-    fn of(shared: &Arc<Shared>) -> Self {
-        let mut state = shared.state();
-        state.publishers = state.publishers.saturating_add(1);
-        drop(state);
-        Self {
-            shared: Arc::clone(shared),
-        }
-    }
-
     /// Publishes `event`, once its stream has room for it: a client that
     /// reads slowly holds back the publisher that waits for it, and nothing
     /// more is kept for it.
@@ -283,7 +211,7 @@ impl Publisher {
     /// read.
     #[must_use]
     pub fn is_gone(&self) -> bool {
-        self.shared.state().left
+        self.pipe.is_gone()
     }
 
     /// Publishes the event `written`, or hands it back with why it was not:
@@ -292,25 +220,13 @@ impl Publisher {
         if written.len() > MOST_EVENT {
             return Err((written, Unsent::TooLong { most: MOST_EVENT }));
         }
-        let mut state = self.shared.state();
-        if state.left {
-            return Err((written, Unsent::Gone));
-        }
-        if state.waiting.len() >= state.capacity {
-            if let Some(waker) = waker
-                && !state.writers.iter().any(|one| one.will_wake(waker))
-            {
-                state.writers.push(waker.clone());
-            }
-            return Err((written, Unsent::Full));
-        }
-        state.waiting.push_back(written);
-        let reader = state.reader.take();
-        drop(state);
-        if let Some(reader) = reader {
-            reader.wake();
-        }
-        Ok(())
+        self.pipe.put(written, waker).map_err(|(written, stuck)| {
+            let unsent = match stuck {
+                Stuck::Full => Unsent::Full,
+                Stuck::Gone => Unsent::Gone,
+            };
+            (written, unsent)
+        })
     }
 }
 
@@ -363,7 +279,8 @@ impl std::error::Error for Unsent {}
 /// `text/event-stream`, kept by no cache, and held open while its host
 /// writes each event its publishers hand it.
 pub struct Events {
-    shared: Arc<Shared>,
+    /// The events its client has not read, each written.
+    pipe: Reader<String>,
     /// What works out its events, run beside it.
     producer: Option<Boxed<'static, ()>>,
     /// The `retry` it opens with, written.
@@ -375,23 +292,10 @@ pub struct Events {
 impl fmt::Debug for Events {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Events")
-            .field("waiting", &self.shared.state().waiting.len())
+            .field("waiting", &self.pipe.waiting())
             .field("heartbeat", &self.heartbeat)
             .field("produced", &self.producer.is_some())
             .finish_non_exhaustive()
-    }
-}
-
-impl Drop for Events {
-    fn drop(&mut self) {
-        let mut state = self.shared.state();
-        state.left = true;
-        state.waiting.clear();
-        let writers = std::mem::take(&mut state.writers);
-        drop(state);
-        for writer in writers {
-            writer.wake();
-        }
     }
 }
 
@@ -428,7 +332,9 @@ impl Events {
     /// publisher is dropped.
     #[must_use]
     pub fn publisher(&self) -> Publisher {
-        Publisher::of(&self.shared)
+        Publisher {
+            pipe: self.pipe.writer(),
+        }
     }
 
     /// The bytes its host writes, each piece once its client may be sent
@@ -448,25 +354,6 @@ impl Events {
             }),
             beat: None,
         }
-    }
-
-    /// The next event published, nothing where every publisher went and
-    /// none waits, or none yet.
-    fn poll_published(&self, context: &Context<'_>) -> Poll<Option<String>> {
-        let mut state = self.shared.state();
-        if let Some(event) = state.waiting.pop_front() {
-            let writers = std::mem::take(&mut state.writers);
-            drop(state);
-            for writer in writers {
-                writer.wake();
-            }
-            return Poll::Ready(Some(event));
-        }
-        if state.publishers == 0 {
-            return Poll::Ready(None);
-        }
-        state.reader = Some(context.waker().clone());
-        Poll::Pending
     }
 }
 
@@ -522,7 +409,7 @@ impl Writing {
             // what it published is written.
             self.events.producer = None;
         }
-        match self.events.poll_published(context) {
+        match self.events.pipe.poll_next(context) {
             Poll::Ready(Some(event)) => {
                 self.beat = None;
                 return Poll::Ready(Some(event.into_bytes()));
