@@ -98,10 +98,10 @@ impl Inbox {
         let Taking::Matrix { prefix, own } = self.taking else {
             return Err(Error::of(Kind::Unsupported, vendor));
         };
-        let id = account.id();
-        if account.vendor() != Vendor::Matrix || !user_id(id) || !own.sent(id) {
-            return Err(Error::of(Kind::BadId, Vendor::Matrix));
-        }
+        let id = account
+            .id()
+            .filter(|id| account.vendor() == Vendor::Matrix && user_id(id) && own.sent(id))
+            .ok_or_else(|| Error::of(Kind::BadId, Vendor::Matrix))?;
         let own = Own::Id(id.to_owned());
         Ok(Self {
             taking: Taking::Matrix { prefix, own },

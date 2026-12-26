@@ -110,11 +110,12 @@ pub(crate) fn marking_name(name: &str) -> bool {
 
 /// The account a target posts as, whose messages its history is searched
 /// for: a Slack bot's `bot_id`, a Discord bot's user id, a Matrix user id,
-/// a Mastodon account's id.
+/// a Mastodon account's id. A Slack token that is no bot's has none, and
+/// its scopes are named all the same.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Account {
     vendor: Vendor,
-    id: String,
+    id: Option<String>,
     pub(crate) scopes: Option<Vec<String>>,
     pub(crate) enterprise_install: Option<bool>,
 }
@@ -136,11 +137,19 @@ impl Account {
             return Err(Error::of(Kind::BadId, vendor));
         }
         Ok(Self {
+            id: Some(id.to_owned()),
+            ..Self::unnamed(vendor)
+        })
+    }
+
+    /// An account of `vendor` that names no id.
+    const fn unnamed(vendor: Vendor) -> Self {
+        Self {
             vendor,
-            id: id.to_owned(),
+            id: None,
             scopes: None,
             enterprise_install: None,
-        })
+        }
     }
 
     /// The vendor it is an account of.
@@ -149,10 +158,17 @@ impl Account {
         self.vendor
     }
 
-    /// Its id.
+    /// Its id; nothing for a Slack token that is no bot's, whose messages
+    /// are not told from another's.
     #[must_use]
-    pub fn id(&self) -> &str {
-        &self.id
+    pub fn id(&self) -> Option<&str> {
+        self.id.as_deref()
+    }
+
+    /// Whether it is the account `named` names: an account of no id is
+    /// none, and so is one a message names none of.
+    pub(crate) fn is(&self, named: Option<&str>) -> bool {
+        named.is_some_and(|named| self.id() == Some(named))
     }
 }
 
@@ -394,15 +410,17 @@ impl Target {
     /// What `response`, the answer to the request
     /// [`whoami`](Self::whoami) wrote, says the target posts as.
     ///
-    /// A Slack token that is no bot's names no `bot_id`, and its messages
-    /// are not found. A Slack account names the scopes its token was
-    /// granted and whether its app is installed across an Enterprise Grid
-    /// organization.
+    /// A Slack account names the scopes its token was granted and whether
+    /// its app is installed across an Enterprise Grid organization. A
+    /// Slack token that is no bot's names no `bot_id`: its account has no
+    /// id, and names its scopes all the same, so that what a token lacks
+    /// is told of any token.
     ///
     /// # Errors
     ///
-    /// As [`read`](Self::read), and [`Kind::BadId`] where the answer names
-    /// no account.
+    /// As [`read`](Self::read), and [`Kind::BadId`] where the answer is
+    /// not read, names an id not written as one is, or names no account
+    /// on any vendor but Slack.
     pub fn read_whoami(&self, response: &Response) -> Result<Account, Error> {
         let vendor = self.vendor;
         self.read(response)?;
@@ -411,32 +429,24 @@ impl Target {
             Vendor::Matrix => "user_id",
             _ => "id",
         };
+        let nameless =
+            || Error::of(Kind::BadId, vendor).answered(response.status, None, None, None);
         let read = response
             .body
             .as_deref()
-            .filter(|body| body.len() <= MOST_ANSWER_BYTES)
-            .and_then(object);
-        let id = read
-            .as_ref()
-            .and_then(|read| member(read, name))
-            .and_then(|id| id.as_str())
-            .ok_or_else(|| {
-                Error::of(Kind::BadId, vendor).answered(response.status, None, None, None)
-            })?;
-        let account = Account::kept(vendor, id)?;
+            .and_then(object)
+            .ok_or_else(nameless)?;
+        let id = member(&read, name).and_then(|id| id.as_str());
         if vendor != Vendor::Slack {
-            return Ok(account);
+            return Account::kept(vendor, id.ok_or_else(nameless)?);
         }
-        let enterprise_install = read
-            .as_ref()
-            .and_then(|read| member(read, "is_enterprise_install"))
-            .and_then(|install| match install.value() {
-                Value::Bool(install) => Some(install),
-                _ => None,
-            });
+        let account = match id {
+            Some(id) => Account::kept(vendor, id)?,
+            None => Account::unnamed(vendor),
+        };
         Ok(Account {
             scopes: crate::conversation::granted(response),
-            enterprise_install,
+            enterprise_install: flag(&read.root(), "is_enterprise_install"),
             ..account
         })
     }
@@ -453,12 +463,11 @@ impl Target {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] as [`whoami`](Self::whoami); [`Kind::BadId`]
-    /// where `account` is another vendor's.
+    /// where `account` is another vendor's or has no id, as none of its
+    /// messages could be found.
     pub fn history(&self, account: &Account, cursor: Option<&Cursor>) -> Result<Request, Error> {
         let vendor = self.vendor;
-        if account.vendor != vendor {
-            return Err(Error::of(Kind::BadId, vendor));
-        }
+        let id = self.owner(account)?;
         let after = |name: &str| {
             cursor
                 .map(|cursor| format!("&{name}={}", segment(cursor.as_str())))
@@ -482,7 +491,7 @@ impl Target {
             ),
             (Way::Server { base, .. }, Vendor::Mastodon) => format!(
                 "{base}/api/v1/accounts/{}/statuses?limit={PAGE_STATUSES}&exclude_reblogs=true{}",
-                segment(&account.id),
+                segment(id),
                 after("max_id")
             ),
             _ => return Err(Error::of(Kind::Unsupported, vendor)),
@@ -506,7 +515,7 @@ impl Target {
     /// As [`read`](Self::read) for a refusal; [`Kind::Refused`] with the
     /// status for a page that is not read: longer than
     /// [`MOST_PAGE_BYTES`], not JSON, or with a member named twice;
-    /// [`Kind::BadId`] where `account` is another vendor's;
+    /// [`Kind::BadId`] where `account` is another vendor's or has no id;
     /// [`Kind::Unsupported`] as [`whoami`](Self::whoami).
     pub fn read_history(&self, account: &Account, response: &Response) -> Result<Page, Error> {
         let back = self.reading_back(account)?;
@@ -544,15 +553,20 @@ impl Target {
     ///
     /// # Errors
     ///
-    /// [`Kind::BadId`] where `account` is another vendor's;
+    /// [`Kind::BadId`] where `account` is another vendor's or has no id;
     /// [`Kind::Unsupported`] where the target reads nothing back.
     pub(crate) fn reading_back(&self, account: &Account) -> Result<Back<'_>, Error> {
-        let vendor = self.vendor;
-        if account.vendor != vendor {
-            return Err(Error::of(Kind::BadId, vendor));
-        }
+        self.owner(account)?;
         self.back()
-            .ok_or_else(|| Error::of(Kind::Unsupported, vendor))
+            .ok_or_else(|| Error::of(Kind::Unsupported, self.vendor))
+    }
+
+    /// The id of `account`, where it is this target's vendor's and has one.
+    pub(crate) fn owner<'a>(&self, account: &'a Account) -> Result<&'a str, Error> {
+        account
+            .id()
+            .filter(|_| account.vendor == self.vendor)
+            .ok_or_else(|| Error::of(Kind::BadId, self.vendor))
     }
 
     /// Where the target reads its messages back from, where it does:
@@ -681,7 +695,7 @@ impl Target {
     /// (<https://docs.slack.dev/reference/objects/message-object/>), so it
     /// is pinned here only where that names the target's channel.
     fn slack_found(&self, account: &Account, message: &Node<'_>, place: &str) -> Option<Found> {
-        if text_at(message, "bot_id") != Some(account.id()) {
+        if !account.is(text_at(message, "bot_id")) {
             return None;
         }
         let ts = text_at(message, "ts").filter(|ts| shaped(Vendor::Slack, ts))?;
@@ -722,7 +736,7 @@ impl Target {
     /// A Discord message the bot `account` posted, with the marker its
     /// embed's link carries and whether it is pinned.
     fn discord_found(&self, account: &Account, message: &Node<'_>) -> Option<Found> {
-        if at(message, "author").and_then(|author| text_at(&author, "id")) != Some(account.id()) {
+        if !account.is(at(message, "author").and_then(|author| text_at(&author, "id"))) {
             return None;
         }
         let id = text_at(message, "id").filter(|id| shaped(Vendor::Discord, id))?;
@@ -750,9 +764,7 @@ impl Target {
     /// which replaces another, and a redacted event, whose content is
     /// gone, are no message of their own.
     fn matrix_found(&self, account: &Account, event: &Node<'_>, place: &str) -> Option<Found> {
-        if text_at(event, "type") != Some(MATRIX_MESSAGE)
-            || text_at(event, "sender") != Some(account.id())
-        {
+        if text_at(event, "type") != Some(MATRIX_MESSAGE) || !account.is(text_at(event, "sender")) {
             return None;
         }
         let id = text_at(event, "event_id").filter(|id| shaped(Vendor::Matrix, id))?;
@@ -792,7 +804,7 @@ impl Target {
     /// in its content carries, whether it is pinned to the profile, the
     /// status it replies to and its page.
     fn mastodon_found(&self, account: &Account, status: &Node<'_>) -> Option<Found> {
-        if at(status, "account").and_then(|owner| text_at(&owner, "id")) != Some(account.id()) {
+        if !account.is(at(status, "account").and_then(|owner| text_at(&owner, "id"))) {
             return None;
         }
         let id = text_at(status, "id").filter(|id| shaped(Vendor::Mastodon, id))?;

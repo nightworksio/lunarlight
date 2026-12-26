@@ -544,9 +544,9 @@ impl Target {
     /// as Discord writes a user's id, or `guild` not as it writes a
     /// server's.
     pub fn permissions(&self, account: &Account, guild: &str) -> Result<[Request; 3], Error> {
-        let (base, place) = self.permitting(account, guild)?;
+        let (base, place, bot) = self.permitting(account, guild)?;
         let guild = segment(guild);
-        let bot = segment(account.id());
+        let bot = segment(bot);
         Ok([
             self.reading(format!("{base}/channels/{place}"), MOST_PAGE_BYTES),
             self.reading(format!("{base}/guilds/{guild}"), MOST_PAGE_BYTES),
@@ -581,7 +581,7 @@ impl Target {
         answers: [&Response; 3],
         now: Timestamp,
     ) -> Result<Permissions, Error> {
-        self.permitting(account, guild)?;
+        let (_, _, bot) = self.permitting(account, guild)?;
         let [channel, server, member] = answers;
         let vendor = self.vendor;
         let read = self.listing(channel, read_channel)?;
@@ -593,7 +593,7 @@ impl Target {
         }
         let listed = self.listing(server, read_server)?;
         let held = self.listing(member, read_member)?;
-        resolved(account.id(), &held, guild, &listed, &read, now)
+        resolved(bot, &held, guild, &listed, &read, now)
             .map(|bits| Permissions { bits })
             .ok_or_else(|| {
                 Error::of(Kind::Refused, vendor).answered(server.status, None, None, None)
@@ -645,15 +645,19 @@ impl Target {
         })
     }
 
-    /// The base of a Discord bot's API and its channel, where the target
-    /// is one, `account` its bot and `guild` a server's id.
-    fn permitting(&self, account: &Account, guild: &str) -> Result<(&str, &str), Error> {
-        let vendor = self.vendor;
-        let reached = self.discord_bot()?;
-        if account.vendor() != vendor || !snowflake(account.id()) || !snowflake(guild) {
-            return Err(Error::of(Kind::BadId, vendor));
+    /// The base of a Discord bot's API, its channel and the bot's id, where
+    /// the target is one, `account` its bot and `guild` a server's id.
+    fn permitting<'a>(
+        &'a self,
+        account: &'a Account,
+        guild: &str,
+    ) -> Result<(&'a str, &'a str, &'a str), Error> {
+        let (base, place) = self.discord_bot()?;
+        let bot = self.owner(account)?;
+        if !snowflake(bot) || !snowflake(guild) {
+            return Err(Error::of(Kind::BadId, self.vendor));
         }
-        Ok(reached)
+        Ok((base, place, bot))
     }
 }
 

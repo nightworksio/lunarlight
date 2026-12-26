@@ -208,12 +208,19 @@ fn whoami_s_answer_names_the_account() {
         (mastodon(), r#"{"id":"14715","username":"bot"}"#, "14715"),
     ] {
         let account = target.read_whoami(&answer(200, &[], body)).unwrap();
-        assert_eq!((account.vendor(), account.id()), (target.vendor(), id));
+        assert_eq!(
+            (account.vendor(), account.id()),
+            (target.vendor(), Some(id))
+        );
     }
-    let error = slack()
-        .read_whoami(&answer(200, &[], r#"{"ok":true,"user_id":"U1"}"#))
-        .unwrap_err();
-    assert_eq!((error.reason(), error.status()), (Kind::BadId, Some(200)));
+    for (target, unnamed) in [
+        (matrix(), "{}"),
+        (discord(), r#"{"id":7}"#),
+        (mastodon(), "<html>"),
+    ] {
+        let error = target.read_whoami(&answer(200, &[], unnamed)).unwrap_err();
+        assert_eq!((error.reason(), error.status()), (Kind::BadId, Some(200)));
+    }
     assert_eq!(
         slack()
             .read_whoami(&answer(200, &[], r#"{"ok":false,"error":"invalid_auth"}"#))
@@ -232,6 +239,53 @@ fn whoami_s_answer_names_the_account() {
         let account = slack().read_whoami(&answer(200, &[], body)).unwrap();
         assert_eq!(account.enterprise_install(), install, "{said}");
     }
+}
+
+#[test]
+fn a_slack_token_of_no_bot_names_its_scopes_and_finds_nothing() {
+    let target = slack();
+    for body in [
+        r#"{"ok":true,"user_id":"U1","is_enterprise_install":true}"#,
+        r#"{"ok":true,"user_id":"U1","bot_id":null,"is_enterprise_install":true}"#,
+    ] {
+        let account = target
+            .read_whoami(&answer(200, &[("X-OAuth-Scopes", "chat:write")], body))
+            .unwrap();
+        assert_eq!((account.vendor(), account.id()), (Vendor::Slack, None));
+        assert_eq!(account.scopes(), Some(["chat:write".to_owned()].as_slice()));
+        assert_eq!(account.enterprise_install(), Some(true));
+        // Its messages are none it could tell, so none is asked for.
+        let page = answer(
+            200,
+            &[],
+            r#"{"ok":true,"messages":[{"ts":"1.2","text":"a member's own"}]}"#,
+        );
+        for refused in [
+            target.history(&account, None).unwrap_err(),
+            target.read_history(&account, &page).unwrap_err(),
+        ] {
+            assert_eq!(
+                (refused.reason(), refused.vendor()),
+                (Kind::BadId, Some(Vendor::Slack))
+            );
+        }
+        assert!(!account.is(None), "no id is no account's");
+    }
+    // An id not written as one, and an answer too long to read, name none.
+    let mut unread = answer(200, &[], "");
+    unread.body = None;
+    for unnamed in [answer(200, &[], r#"{"ok":true,"bot_id":"B 1"}"#), unread] {
+        let error = target.read_whoami(&unnamed).unwrap_err();
+        assert_eq!(error.reason(), Kind::BadId);
+    }
+}
+
+#[test]
+fn an_account_is_the_one_its_id_names() {
+    let account = Account::kept(Vendor::Slack, "B1").unwrap();
+    assert!(account.is(Some("B1")));
+    assert!(!account.is(Some("B2")));
+    assert!(!account.is(None));
 }
 
 #[test]
