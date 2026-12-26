@@ -1,0 +1,37 @@
+{
+  "component": "shown",
+  "case": "within/cut",
+  "input": {
+    "within": {
+      "columns": 8,
+      "texts": [
+        "",
+        "feature/",
+        "feature/x",
+        "release 1.0",
+        "\u540d\u524d\u540d\u524d",
+        "\u540d\u524d\u540d\u524da",
+        "x\u540d\u524d\u540d\u524d",
+        "abcdefge\u0301",
+        "abcdefge\u0301x",
+        "        x",
+        "a\u00a0\u3000bcdefgh"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "": "",
+      "feature/": "feature/",
+      "feature/x": "feature\u2026",
+      "release 1.0": "release\u2026",
+      "\u540d\u524d\u540d\u524d": "\u540d\u524d\u540d\u524d",
+      "\u540d\u524d\u540d\u524da": "\u540d\u524d\u540d\u2026",
+      "x\u540d\u524d\u540d\u524d": "x\u540d\u524d\u540d\u2026",
+      "abcdefge\u0301": "abcdefge\u0301",
+      "abcdefge\u0301x": "abcdefg\u2026",
+      "        x": "\u2026",
+      "a\u00a0\u3000bcdefgh": "a\u00a0\u3000bcd\u2026"
+    }
+  }
+}

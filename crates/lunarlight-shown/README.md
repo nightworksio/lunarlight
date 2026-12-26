@@ -20,14 +20,20 @@ written here once, where any layer can use it:
 - `ShownLines`: text of several lines, such as the output of a
   command, that keeps its own line breaks and nothing else, each line
   written as `Shown` writes a value.
+- `ShownBytes`: bytes that should be text and need not be, as a file's
+  name is, each byte that is no text written as `\xff` is.
+- `shown_within` and `wrapped`: a value cut to a number of columns
+  with an ellipsis, and text of several lines wrapped to one, each in
+  bytes and escaped as the others are. `columns` is how many a text
+  takes, as `lunarlight-unicode` counts them, for a table lined up.
 - `is_format` and `is_invisible`: the one list of the characters
   that show as nothing, without and with the two that end a line, for a
   component that drops them or escapes them otherwise, as a CI's log
   drops them.
 
-Nothing here prints: each is a `Display`, and the caller writes it where
-it is read. Where a line ends is the rule of `lunarlight-lines`, so every
-component counts the same lines.
+Nothing here prints: each is a `Display` or a text, and the caller writes
+it where it is read. Where a line ends is the rule of `lunarlight-lines`,
+so every component counts the same lines.
 
 The answers are in `vectors/shown/`, for every implementation that reads
 them.

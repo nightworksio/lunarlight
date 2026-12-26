@@ -1,0 +1,52 @@
+{
+  "component": "shown",
+  "case": "wrapped/long-words",
+  "input": {
+    "wrapped": {
+      "columns": 6,
+      "texts": [
+        "abcdefghijklmn",
+        "ab cdefghijkl",
+        "\u540d\u524d\u540d\u524d\u540d",
+        "a\u540d\u524d\u540d\u524d",
+        "cafe\u0301s\u0301e\u0301e\u0301",
+        "\ud83c\uddf3\ud83c\uddf1\ud83c\uddf3\ud83c\uddf1\ud83c\uddf3\ud83c\uddf1\ud83c\uddf3\ud83c\uddf1",
+        "\u0915\u093e\u093e\u093e\u093e\u093e\u093e\u093e"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "abcdefghijklmn": [
+        "abcdef",
+        "ghijkl",
+        "mn"
+      ],
+      "ab cdefghijkl": [
+        "ab",
+        "cdefgh",
+        "ijkl"
+      ],
+      "\u540d\u524d\u540d\u524d\u540d": [
+        "\u540d\u524d\u540d",
+        "\u524d\u540d"
+      ],
+      "a\u540d\u524d\u540d\u524d": [
+        "a\u540d\u524d",
+        "\u540d\u524d"
+      ],
+      "cafe\u0301s\u0301e\u0301e\u0301": [
+        "cafe\u0301s\u0301e\u0301",
+        "e\u0301"
+      ],
+      "\ud83c\uddf3\ud83c\uddf1\ud83c\uddf3\ud83c\uddf1\ud83c\uddf3\ud83c\uddf1\ud83c\uddf3\ud83c\uddf1": [
+        "\ud83c\uddf3\ud83c\uddf1\ud83c\uddf3\ud83c\uddf1\ud83c\uddf3\ud83c\uddf1",
+        "\ud83c\uddf3\ud83c\uddf1"
+      ],
+      "\u0915\u093e\u093e\u093e\u093e\u093e\u093e\u093e": [
+        "\u0915\u093e\u093e\u093e\u093e\u093e",
+        "\u093e\u093e"
+      ]
+    }
+  }
+}

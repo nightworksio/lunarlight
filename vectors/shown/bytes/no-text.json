@@ -1,0 +1,32 @@
+{
+  "component": "shown",
+  "case": "bytes/no-text",
+  "input": {
+    "shown_bytes": [
+      "",
+      "636166e9",
+      "00ff80200a",
+      "f09f982061e282",
+      "c0afeda080",
+      "f4908080f5",
+      "61e280ae62e280",
+      "efbbbf61",
+      "c3a9e5908d",
+      "5c786666"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": "",
+      "636166e9": "caf\\xe9",
+      "00ff80200a": "\\u{0}\\xff\\x80 \\n",
+      "f09f982061e282": "\\xf0\\x9f\\x98 a\\xe2\\x82",
+      "c0afeda080": "\\xc0\\xaf\\xed\\xa0\\x80",
+      "f4908080f5": "\\xf4\\x90\\x80\\x80\\xf5",
+      "61e280ae62e280": "a\\u{202e}b\\xe2\\x80",
+      "efbbbf61": "\\u{feff}a",
+      "c3a9e5908d": "\u00e9\u540d",
+      "5c786666": "\\xff"
+    }
+  }
+}

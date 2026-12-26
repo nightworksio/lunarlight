@@ -230,6 +230,10 @@ A name, a path or a command's output, written so that a line break, an
 escape sequence or a right-to-left override in it shows as its escape and
 does nothing to the terminal.
 
+Bytes that are no text are shown as `\xff` is, by `ShownBytes`;
+`shown_within` cuts a value to a number of columns, and `wrapped` breaks
+text into lines of a width, both as a terminal counts columns.
+
 <!-- from: crates/lunarlight-shown/src/lib.rs -->
 
 ```rust

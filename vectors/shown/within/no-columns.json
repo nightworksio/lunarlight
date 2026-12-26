@@ -1,0 +1,21 @@
+{
+  "component": "shown",
+  "case": "within/no-columns",
+  "input": {
+    "within": {
+      "columns": 0,
+      "texts": [
+        "",
+        "a",
+        "\u0301"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "": "",
+      "a": "",
+      "\u0301": "\u0301"
+    }
+  }
+}

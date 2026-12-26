@@ -1,0 +1,46 @@
+{
+  "component": "shown",
+  "case": "wrapped/lines",
+  "input": {
+    "wrapped": {
+      "columns": 7,
+      "texts": [
+        "\n",
+        "one\ntwo three\r\n",
+        "a\rb\r",
+        "\n\nx",
+        "a b c d e\n\n  f g h i\n"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "\n": [
+        "",
+        ""
+      ],
+      "one\ntwo three\r\n": [
+        "one",
+        "two",
+        "three",
+        ""
+      ],
+      "a\rb\r": [
+        "a\\rb"
+      ],
+      "\n\nx": [
+        "",
+        "",
+        "x"
+      ],
+      "a b c d e\n\n  f g h i\n": [
+        "a b c d",
+        "e",
+        "",
+        "  f g h",
+        "i",
+        ""
+      ]
+    }
+  }
+}

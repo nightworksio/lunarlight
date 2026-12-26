@@ -13,6 +13,9 @@ publish.workspace = true
 # A line ends where every component counts one, for the text shown line by
 # line.
 lunarlight-lines.workspace = true
+# How many columns a character takes and where a grapheme ends, for a text
+# held to the width of a terminal.
+lunarlight-unicode.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once, and the tables

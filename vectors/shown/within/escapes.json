@@ -1,0 +1,29 @@
+{
+  "component": "shown",
+  "case": "within/escapes",
+  "input": {
+    "within": {
+      "columns": 9,
+      "texts": [
+        "ab\u001b[2J",
+        "abc\u001b",
+        "abcd\u001bx",
+        "\u202egnp.exe",
+        "\u001b\u001b",
+        "a\nb\nc\nd\ne",
+        "\ufeff\ufeffa"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "ab\u001b[2J": "ab\\u{1b}\u2026",
+      "abc\u001b": "abc\\u{1b}",
+      "abcd\u001bx": "abcd\u2026",
+      "\u202egnp.exe": "\\u{202e}\u2026",
+      "\u001b\u001b": "\\u{1b}\u2026",
+      "a\nb\nc\nd\ne": "a\\nb\\nc\u2026",
+      "\ufeff\ufeffa": "\\u{feff}\u2026"
+    }
+  }
+}
