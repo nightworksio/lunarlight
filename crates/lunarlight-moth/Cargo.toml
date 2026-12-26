@@ -10,7 +10,7 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-default = ["audit", "caching", "health", "limit", "problem", "schedule", "socket", "sse", "webhook"]
+default = ["audit", "caching", "health", "idempotency", "limit", "problem", "schedule", "socket", "sse", "webhook"]
 # An audit log: who did what to what, and when, each entry kept once in
 # `lunarlight-store`'s key-value store every instance shares, at the
 # instant the host's clock reads. On by default, as every part of an
@@ -27,6 +27,11 @@ caching = ["dep:lunarlight-crypto"]
 # doctor. The doctor comes without its renderers for a CI, as the routes
 # answer JSON alone.
 health = ["dep:lunarlight-doctor"]
+# A request sent again with its `Idempotency-Key` answered as the first was,
+# and carried out once, each key kept through `lunarlight-store`'s `Once`.
+# On by default, as every part of an application is; an application that
+# asks for no key leaves out the store and its digests.
+idempotency = ["dep:lunarlight-clock", "dep:lunarlight-store", "lunarlight-store/once"]
 # A refusal, a route that cannot be added, a start that failed and a job
 # that failed convert into a `lunarlight_problem::Problem`, and a handler
 # answers with one. On by default, as an application answers each error as
@@ -60,7 +65,8 @@ socket = ["dep:lunarlight-crypto", "dep:lunarlight-socket"]
 # The method, the target, the headers and the response a host hands over.
 http.workspace = true
 # The clock a webhook's signed time is judged by, a delivery remembered
-# until, a rate limit's buckets judged by and an audit entry written at;
+# until, a rate limit's buckets judged by, an idempotency key ended by and
+# an audit entry written at;
 # and the timer a stream of events is kept open by.
 lunarlight-clock = { workspace = true, optional = true }
 # The port a webhook's signature is checked through, the digest and base64
@@ -104,8 +110,8 @@ lunarlight-socket = { workspace = true, optional = true }
 # The events of a stream written so that none starts a field of its own,
 # and the last event a reconnecting client read.
 lunarlight-sse = { workspace = true, optional = true }
-# The token buckets of the rate limits and the audit log, kept in a store
-# every instance of the application shares.
+# The token buckets of the rate limits, the idempotency keys and the audit
+# log, kept in a store every instance of the application shares.
 lunarlight-store = { workspace = true, optional = true, features = ["limit"] }
 # When a job fires, on a wall clock of a zone.
 lunarlight-schedule = { workspace = true, optional = true }

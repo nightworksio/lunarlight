@@ -210,6 +210,7 @@
 //! | `webhook` | inbound webhooks |
 //! | `health` | the health routes |
 //! | `schedule` | jobs |
+//! | `idempotency` | a request sent again, carried out once |
 //! | `limit` | rate limits |
 //! | `caching` | answers that are kept, and conditions |
 //! | `audit` | the audit log |
@@ -308,6 +309,11 @@
 //! - [`App::cors`]: which pages of other origins a browser lets read the
 //!   answers, as a [`Cors`] says, and the preflight a browser asks first,
 //!   answered before any route.
+//! - [`Group::idempotent`]: [`Idempotent`], a change that is sent again with
+//!   its `Idempotency-Key` answered as the first was and carried out once,
+//!   each key its caller's own and kept through `lunarlight-store`'s `Once`:
+//!   a missing key is `400`, one used for another request `422`, and one still
+//!   under way `409`.
 //! - [`App::rate_limits`]: [`RateLimits`], token buckets per subject kept
 //!   in a store every instance shares, through `lunarlight-store`'s
 //!   `Limiter`; a request past one is refused `429` with a
@@ -516,6 +522,8 @@ mod handler;
 mod health;
 mod held;
 mod hosted;
+#[cfg(feature = "idempotency")]
+mod idempotency;
 mod ids;
 mod incoming;
 #[cfg(feature = "schedule")]
@@ -577,6 +585,8 @@ pub use held::Accepted;
 pub use held::Events;
 pub use held::{Connection, Held, Hold, Unheld};
 pub use hosted::{Feature, Runs};
+#[cfg(feature = "idempotency")]
+pub use idempotency::{IdempotencyRefused, Idempotent};
 pub use ids::{MOST_ID_BYTES, RequestId, RequestIds};
 pub use incoming::Incoming;
 #[cfg(feature = "schedule")]

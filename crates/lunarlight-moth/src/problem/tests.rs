@@ -16,6 +16,11 @@ fn what_a_handler_answers_with_explains_itself_as_the_refusal_it_is() {
     };
     told(&NonceUndrawn, NonceUndrawn.into());
     told(&Panicked, Panicked.into());
+    #[cfg(feature = "idempotency")]
+    told(
+        &IdempotencyRefused::Reused,
+        IdempotencyRefused::Reused.into(),
+    );
 }
 
 #[cfg(feature = "audit")]
@@ -420,6 +425,9 @@ fn a_route_that_cannot_be_added_says_how_to_write_it() {
     assert!(twice.todo().starts_with("Answer every path"));
     let grouped = RouteError::FallbackGrouped.explain(REFUSED);
     assert!(grouped.todo().starts_with("Add the fallback to"));
+    let written = "/news".to_owned();
+    let streamed = RouteError::Streamed { written }.explain(REFUSED);
+    assert!(streamed.todo().starts_with("Add the route beside"));
 }
 
 #[test]

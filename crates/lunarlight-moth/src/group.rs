@@ -20,6 +20,8 @@ use crate::before::{Before, DynBefore};
 use crate::carried::Carried;
 use crate::handler::Answering;
 use crate::held::Hold;
+#[cfg(feature = "idempotency")]
+use crate::idempotency::Idempotent;
 use crate::incoming::Incoming;
 #[cfg(feature = "limit")]
 use crate::limit::RateLimits;
@@ -36,9 +38,9 @@ const SLASH: char = '/';
 type Guard = Arc<dyn Fn(&Parts) -> Result<(), Refusal> + Send + Sync>;
 
 /// What one group holds each request to a route of its by, in the order
-/// a request passes them: its guards, its rate limits, its middleware; and
-/// what its answers carry, security headers of its own and that its routes
-/// are going.
+/// a request passes them: its guards, its rate limits, its middleware, and
+/// how it is told from one sent before; and what its answers carry,
+/// security headers of its own and that its routes are going.
 #[derive(Clone, Default)]
 struct Layer {
     security: Option<Arc<SecurityHeaders>>,
@@ -48,6 +50,8 @@ struct Layer {
     limits: Option<Arc<RateLimits>>,
     /// Each by its type, which an extractor asks for it by.
     middleware: Vec<(TypeId, Arc<dyn DynBefore + Send>)>,
+    #[cfg(feature = "idempotency")]
+    idempotent: Option<Arc<Idempotent>>,
 }
 
 impl Layer {
@@ -216,6 +220,22 @@ impl Group {
         self
     }
 
+    /// The same group, each request to a route of it that changes something
+    /// carried out once for each `Idempotency-Key`, as `idempotent` says, in
+    /// place of what the group was given before and of what a group around
+    /// it says.
+    ///
+    /// It is asked last, once every group the route is in let the request
+    /// past, so an answer is given again only to who may still have it. One
+    /// route is held to it by a group of no prefix that holds it alone, and
+    /// a route that holds a connection open cannot be added inside.
+    #[cfg(feature = "idempotency")]
+    #[must_use]
+    pub fn idempotent(mut self, idempotent: Idempotent) -> Self {
+        self.layer.idempotent = Some(Arc::new(idempotent));
+        self
+    }
+
     /// The same group, each answer of a route of it carrying `headers`, in
     /// place of the application's and of those of a group around it.
     ///
@@ -290,6 +310,10 @@ impl fmt::Debug for Group {
             .field("middleware", &self.layer.middleware.len());
         #[cfg(feature = "limit")]
         shown.field("limited", &self.layer.limits.is_some());
+        #[cfg(feature = "idempotency")]
+        if let Some(idempotent) = &self.layer.idempotent {
+            shown.field("idempotent", idempotent);
+        }
         shown.finish()
     }
 }
@@ -321,6 +345,20 @@ impl Scope {
     fn retirement(&self) -> Option<Arc<Retirement>> {
         let mut layers = self.layers.iter().rev();
         layers.find_map(|layer| layer.retirement.clone())
+    }
+
+    /// What the innermost group here that carries a request out once for
+    /// each key does so by.
+    #[cfg(feature = "idempotency")]
+    fn idempotent(&self) -> Option<&Arc<Idempotent>> {
+        let mut layers = self.layers.iter().rev();
+        layers.find_map(|layer| layer.idempotent.as_ref())
+    }
+
+    /// Whether the answer of a route added now may be given again.
+    #[cfg(all(feature = "idempotency", any(feature = "socket", feature = "sse")))]
+    pub(crate) fn is_idempotent(&self) -> bool {
+        self.idempotent().is_some()
     }
 
     /// This scope with `group` inside it: its prefix after this one's, and
@@ -370,6 +408,23 @@ impl Scope {
         Ok(format!("{}{template}", self.prefix))
     }
 
+    /// `wiring` and `handler` of a route of `method`, carried out once for
+    /// each key where the innermost group that says so has it, and the
+    /// route is one that sending again does twice.
+    #[cfg(feature = "idempotency")]
+    fn repeated<C: Send + Sync + 'static>(
+        &self,
+        method: &Method,
+        wiring: Wiring,
+        handler: Erased<C>,
+    ) -> (Wiring, Erased<C>) {
+        let idempotent = self.idempotent().filter(|_| !method.is_idempotent());
+        match idempotent {
+            Some(idempotent) => (wiring.and(idempotent.wiring()), idempotent.around(handler)),
+            None => (wiring, handler),
+        }
+    }
+
     /// `wiring`, but for what the middleware of each group here gives.
     fn given(&self, wiring: Wiring) -> Wiring {
         self.layers
@@ -417,7 +472,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// past, a route of the group is found for it, each admission put
     /// beside it what it found and each [`App::before`] let it past, and
     /// before any extractor of the route's handler reads it: by its
-    /// guards, then its rate limits, then its middleware. A path under
+    /// guards, then its rate limits, then its middleware, and last by
+    /// whether it was sent before, as `Group::idempotent` has it. A path under
     /// the prefix that no route matches is no route's of the group: the
     /// application's fallback answers it, or `404`, whatever the group
     /// would say of it.
@@ -428,7 +484,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// path template or ends with a `/`, or where a route inside is written
     /// with a template that neither is empty nor starts with a `/`;
     /// [`RouteError::FallbackGrouped`] where `routes` adds a fallback, which
-    /// is the whole application's; and whatever `routes` fails with.
+    /// is the whole application's; [`RouteError::Streamed`] where it adds a
+    /// route that holds a connection to a group whose answers are given
+    /// again; and whatever `routes` fails with.
     pub fn group<G: Hold>(
         mut self,
         group: impl Into<Group>,
@@ -461,6 +519,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         handler: Erased<C>,
     ) -> Result<(), RouteError> {
         let written = self.scope.written(template)?;
+        #[cfg(feature = "idempotency")]
+        let (wiring, handler) = self.scope.repeated(&method, wiring, handler);
         let Wiring { needs, kept } = self.scope.given(wiring);
         let route = format!("{method} {written}");
         let handler = self.scope.guarded(keeping(kept, handler));

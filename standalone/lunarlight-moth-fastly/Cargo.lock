@@ -929,7 +929,9 @@ dependencies = [
  "jiff",
  "lunarlight-backoff",
  "lunarlight-clock",
+ "lunarlight-crypto",
  "lunarlight-port",
+ "lunarlight-rand",
  "lunarlight-secret",
  "serde_json",
 ]

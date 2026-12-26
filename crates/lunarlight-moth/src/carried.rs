@@ -161,6 +161,12 @@ impl Carried {
         Ok(nonce)
     }
 
+    /// Whether the answer's nonce was asked for.
+    #[cfg(feature = "idempotency")]
+    pub(crate) fn has_nonce(&self) -> bool {
+        self.held().nonce.is_some()
+    }
+
     /// Writes what it holds into the headers of the answer of `status`.
     ///
     /// A header the answer has already is its handler's to say, and is left

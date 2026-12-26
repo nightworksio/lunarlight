@@ -14,6 +14,8 @@ use crate::cors::CorsError;
 use crate::events::Unsent;
 use crate::feature::FeatureRefusal;
 use crate::file::FileError;
+#[cfg(feature = "idempotency")]
+use crate::idempotency::IdempotencyRefused;
 #[cfg(feature = "schedule")]
 use crate::jobs::JobError;
 use crate::nonce::NonceUndrawn;
@@ -283,6 +285,14 @@ impl Explain for Panicked {
     }
 }
 
+/// A request its key was refused for explains itself as the refusal it is.
+#[cfg(feature = "idempotency")]
+impl Explain for IdempotencyRefused {
+    fn explain(&self, code: Code) -> Problem {
+        Refusal::from(*self).explain(code)
+    }
+}
+
 /// A test's request that was not answered is the test's to write again,
 /// or the application's to answer at once.
 impl Explain for Unasked {
@@ -332,6 +342,9 @@ impl Explain for RouteError {
             Self::FallbackRepeated => "Answer every path no route matches with one handler.",
             Self::FallbackGrouped => {
                 "Add the fallback to the application, beside its groups and not inside one."
+            }
+            Self::Streamed { .. } => {
+                "Add the route beside the group whose answers are given again, and not inside it."
             }
         };
         Problem::new(

@@ -1,7 +1,7 @@
 //! Why a request reached no handler, or a handler would not act on it.
 
 use std::fmt;
-#[cfg(feature = "limit")]
+#[cfg(any(feature = "limit", feature = "idempotency"))]
 use std::time::Duration;
 
 use http::{Method, StatusCode};
@@ -167,6 +167,14 @@ pub enum Refusal {
     },
 }
 
+/// The whole seconds a `Retry-After` names for `wait`, rounded up, so that a
+/// client that waits as long has waited long enough.
+#[cfg(any(feature = "limit", feature = "idempotency"))]
+pub(crate) fn whole_seconds(wait: Duration) -> u64 {
+    let part = u64::from(wait.subsec_nanos() > 0);
+    wait.as_secs().saturating_add(part)
+}
+
 impl Refusal {
     /// The refusal's kind, in `snake_case`: what a caller matches on,
     /// whatever the message is worded as.
@@ -277,8 +285,7 @@ impl Refusal {
             wait: Some(wait), ..
         } = self
         {
-            let part = u64::from(wait.subsec_nanos() > 0);
-            return Some(wait.as_secs().saturating_add(part));
+            return Some(whole_seconds(*wait));
         }
         None
     }

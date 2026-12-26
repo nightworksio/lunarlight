@@ -233,6 +233,11 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         T: 'static,
         F: Handler<C, Args>,
     {
+        #[cfg(feature = "idempotency")]
+        if self.scope.is_idempotent() {
+            let written = template.to_owned();
+            return Err(RouteError::Streamed { written });
+        }
         let wiring = F::wiring().given(TypeId::of::<T>());
         let erased: Erased<C> = Box::new(move |mut incoming, context| {
             incoming.extensions_mut().insert(holds);

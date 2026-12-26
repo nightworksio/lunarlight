@@ -362,7 +362,7 @@ fn a_search_of_a_forked_table_visits_each_node_once() {
 }
 
 #[test]
-fn a_fallback_that_cannot_be_added_says_why_and_has_no_error_beneath() {
+fn a_fallback_or_a_stream_that_cannot_be_added_says_why_and_has_no_error_beneath() {
     for (refused, kind, said) in [
         (
             RouteError::FallbackRepeated,
@@ -373,6 +373,13 @@ fn a_fallback_that_cannot_be_added_says_why_and_has_no_error_beneath() {
             RouteError::FallbackGrouped,
             "fallback_grouped",
             "a fallback is the whole application's, and was added inside a group",
+        ),
+        (
+            RouteError::Streamed {
+                written: "/news".to_owned(),
+            },
+            "streamed",
+            "`/news` holds a connection, inside a group whose answers are given again",
         ),
     ] {
         assert_eq!(refused.kind(), kind);

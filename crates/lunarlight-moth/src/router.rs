@@ -66,6 +66,14 @@ pub enum RouteError {
     /// of the application matches, and would be held to neither the group's
     /// prefix nor its guards.
     FallbackGrouped,
+    /// The route holds a connection open, for a stream of events or a
+    /// WebSocket, and was added inside a group that keeps the answers of
+    /// its routes to give them again: what is sent on a connection is no
+    /// one answer.
+    Streamed {
+        /// The template, as it was written.
+        written: String,
+    },
 }
 
 impl RouteError {
@@ -78,6 +86,7 @@ impl RouteError {
             Self::Repeated { .. } => "repeated",
             Self::FallbackRepeated => "fallback_repeated",
             Self::FallbackGrouped => "fallback_grouped",
+            Self::Streamed { .. } => "streamed",
         }
     }
 }
@@ -96,6 +105,10 @@ impl fmt::Display for RouteError {
             Self::FallbackGrouped => {
                 f.write_str("a fallback is the whole application's, and was added inside a group")
             }
+            Self::Streamed { written } => write!(
+                f,
+                "`{written}` holds a connection, inside a group whose answers are given again"
+            ),
         }
     }
 }
@@ -104,7 +117,10 @@ impl std::error::Error for RouteError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Template { fault, .. } => Some(fault),
-            Self::Repeated { .. } | Self::FallbackRepeated | Self::FallbackGrouped => None,
+            Self::Repeated { .. }
+            | Self::FallbackRepeated
+            | Self::FallbackGrouped
+            | Self::Streamed { .. } => None,
         }
     }
 }
