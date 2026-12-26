@@ -4,8 +4,8 @@ use std::fmt;
 
 use lunarlight_files::{Below, Entry, EntryKind, FilesError, FilesErrorKind, Names, Place};
 use lunarlight_forge::{
-    Change, Entry as Listed, EntryKind as Git, Error as ForgeError, Forge, Kind, Repository,
-    Revision, run,
+    Change, Entry as Listed, EntryKind as Git, Error as ForgeError, Flow, Forge, Kind,
+    Listed as Found, Repository, Revision, run,
 };
 use lunarlight_http::Http;
 
@@ -303,20 +303,41 @@ impl<H: Http> BranchFiles<H> {
     /// GitLab answers a path that is no directory with none, so a listing
     /// of none is no directory.
     ///
+    /// The listing confirms that nothing is there: Forgejo answers a
+    /// directory it could not read as it answers one that is not there, and
+    /// one taken for empty would be written over or left out of a walk.
+    ///
     /// # Errors
     ///
     /// [`Refused`](FilesErrorKind::Refused) where it holds more than the
-    /// API's limits read, and as the forge refuses.
+    /// API's limits read, or is there and was not read, and as the forge
+    /// refuses.
     pub(crate) async fn entries(
         &self,
         at: &str,
         directory: Option<&str>,
         place: Place<'_>,
     ) -> Result<Option<Vec<Listed>>, FilesError> {
-        let flow = self
-            .repository
-            .directory(at, directory)
-            .map_err(|error| failed(place, &error))?;
+        let flow = self.repository.confirmed_directory(at, directory);
+        self.whole(flow, place).await
+    }
+
+    /// What `flow`, the listing of one directory, finds, as
+    /// [`entries`](Self::entries) answers it.
+    ///
+    /// # Errors
+    ///
+    /// [`Refused`](FilesErrorKind::Refused) where the directory holds more
+    /// than the API's limits read, and as the forge refuses.
+    async fn whole<F>(
+        &self,
+        flow: Result<F, ForgeError>,
+        place: Place<'_>,
+    ) -> Result<Option<Vec<Listed>>, FilesError>
+    where
+        F: Flow<Output = Option<Found<Listed>>, Error = ForgeError> + Send,
+    {
+        let flow = flow.map_err(|error| failed(place, &error))?;
         let listed = run(flow, &self.http)
             .await
             .map_err(|error| failed(place, &error))?;
@@ -341,12 +362,16 @@ impl<H: Http> BranchFiles<H> {
     /// trees, so a listing that answers vouches for every directory above
     /// it. Where none answers, the directory above is listed in turn, up
     /// to the root, until one does: what it holds at the next name is a
-    /// file on the way, or nothing, a directory that is not there.
+    /// file on the way, or nothing, a directory that is not there. So the
+    /// way up confirms what was not listed, and the root of these files,
+    /// which has nothing above it here, is confirmed by its listing.
     ///
     /// # Errors
     ///
     /// [`Escaped`](FilesErrorKind::Escaped) where something that is no
-    /// directory stands on the way, and as a listing is refused.
+    /// directory stands on the way, [`Refused`](FilesErrorKind::Refused)
+    /// where a directory stands there that the forge did not list, and as a
+    /// listing is refused.
     pub(crate) async fn seen(&self, at: &str, path: &Below) -> Result<Seen, FilesError> {
         let segments = path.segments();
         let place = Place::Below(path);
@@ -356,7 +381,13 @@ impl<H: Http> BranchFiles<H> {
             let directory = segments.get(..depth).unwrap_or_default();
             let listed = Some(self.full(directory)).filter(|full| !full.is_empty());
             let way = depth == deepest;
-            let Some(entries) = self.entries(at, listed.as_deref(), place).await? else {
+            let entries = if depth == 0 {
+                self.entries(at, listed.as_deref(), place).await?
+            } else {
+                let flow = self.repository.directory(at, listed.as_deref());
+                self.whole(flow, place).await?
+            };
+            let Some(entries) = entries else {
                 if depth == 0 {
                     return Ok(Seen {
                         standing: Standing::Nothing,
@@ -377,6 +408,11 @@ impl<H: Http> BranchFiles<H> {
                     standing: self.standing(entry, &entries, directory),
                     way,
                 }),
+                (Some(entry), false) if entry.kind() == Git::Directory => Err(FilesError::new(
+                    FilesErrorKind::Refused,
+                    path,
+                    format_args!("`{child}` is there, and the forge did not list it"),
+                )),
                 (Some(_), false) => Err(FilesError::new(
                     FilesErrorKind::Escaped,
                     path,

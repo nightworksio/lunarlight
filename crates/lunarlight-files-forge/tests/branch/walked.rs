@@ -585,3 +585,59 @@ fn what_is_no_directory_is_not_walked_and_one_that_is_not_there_is_none() {
         }
     }
 }
+
+#[test]
+fn a_tree_forgejo_does_not_read_is_never_taken_for_one_with_nothing_in_it() {
+    const UNREAD: &str = r#"{"message": "sha not found"}"#;
+    let stand = grown(Forge::Forgejo);
+    let tree = below("tree");
+    let whole = files(&stand);
+    let rooted = files(&stand).below(&tree);
+    // The directory above names it, so it was not read.
+    let walks = [Walk::deep(), Walk::shallow()];
+    for walk in walks {
+        for (files, place) in [(&whole, Place::Below(&tree)), (&rooted, Place::Root)] {
+            stand.answering(":tree?", 400, UNREAD);
+            let refused = driven(files.walk(place, walk, &Cursor::start())).unwrap_err();
+            assert_eq!(refused.reason(), FilesErrorKind::Refused, "{walk:?}");
+            assert!(refused.to_string().contains("sha not found"), "{refused}");
+        }
+    }
+    for (files, place) in [(&whole, Place::Below(&tree)), (&rooted, Place::Root)] {
+        stand.answering(":tree?", 400, UNREAD);
+        let refused = driven(files.list(place, 64)).unwrap_err();
+        assert_eq!(refused.reason(), FilesErrorKind::Refused);
+    }
+    // Nothing is above the root of the branch, whose commit is there.
+    for walk in walks {
+        stand.answering("/git/trees/", 400, UNREAD);
+        let refused = driven(whole.walk(Place::Root, walk, &Cursor::start())).unwrap_err();
+        assert_eq!(refused.reason(), FilesErrorKind::Refused, "{walk:?}");
+    }
+    // A file in a directory that was not read may be there.
+    let held = below("tree/c/d/e");
+    stand.answering(":tree/c/d?", 400, UNREAD);
+    let refused = driven(whole.exists(&held)).unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Refused);
+    assert!(
+        refused.to_string().contains("`tree/c/d` is there"),
+        "{refused}"
+    );
+    stand.answering(":tree/c/d?", 400, UNREAD);
+    stand.answering(":tree/c?", 400, UNREAD);
+    stand.answering(":tree?", 400, UNREAD);
+    stand.answering("/git/trees/", 400, UNREAD);
+    let refused = driven(whole.exists(&held)).unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Refused);
+    assert!(driven(whole.exists(&held)).unwrap());
+    // What is not there is still nothing.
+    assert!(!driven(whole.exists(&below("none/of/it"))).unwrap());
+    let none = below("none");
+    let absent = files(&stand).below(&none);
+    assert_eq!(driven(whole.list(Place::Below(&none), 8)).unwrap(), None);
+    assert_eq!(
+        driven(absent.list(Place::Root, 8)).unwrap(),
+        Some(Vec::new())
+    );
+    assert_eq!(stand.strays(), Vec::<String>::new());
+}
