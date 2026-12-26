@@ -163,8 +163,8 @@ A width said of a string, or `email` of a number, is refused alike. A
 schema that names no type takes the formats of every type.
 
 A `Valid<T>` on a route you do not describe has no contract to refuse
-it. It answers `500` of the kind `untyped_body` at each body, and says
-the same of the format. So describe each route that checks its body.
+it, so the application's start does: it is refused `unwired`, and says
+the route and the same of the format.
 
 A document `Contract::read` or `Contract::read_any` reads keeps each
 format it names, since another wrote it. Only what you declare is held.
