@@ -198,6 +198,7 @@ links each layer's page:
 | [l4.md](spec/l4.md) | L4, proof |
 | [fuzz.md](spec/fuzz.md) | The fuzz targets, and what each holds |
 | [moth.md](spec/moth.md) | Moth, the framework above the kit |
+| [moth-engines.md](spec/moth-engines.md) | Moth's engines, which are components of the kit |
 | [moth-hosts.md](spec/moth-hosts.md) | Moth's hosts |
 | [moth-auth.md](spec/moth-auth.md) | Moth's auth |
 | [moth-wiring.md](spec/moth-wiring.md) | how what a Moth application is made of is joined, and when a wire left out is found |
