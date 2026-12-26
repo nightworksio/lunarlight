@@ -341,11 +341,12 @@ bounds, the SMTP dialogue and each provider's request and answer are
 - **What it leaves out.** Microsoft Graph and Gmail take a token of an hour,
   which a program renews in code; Amazon SES is reached by its SMTP
   interface.
-- **Notices.** A `Wording` says what each notice of a password's work
-  says. A link that verifies or resets is the application's callback with
+- **Notices.** A `Wording` says what each notice of a sign-in says: a
+  password's work, and each change to an account. A link that verifies or resets is the application's callback with
   the token as its `token` parameter, written into the wording where
   `{link}` stands, escaped in the HTML part.
-- **No wording, no notice.** A notice with no wording, a link's wording
+- **No wording, no notice.** A notice with no wording, of a kind the
+  program does not say it has none of, a link's wording
   with a part that has no place for it, and a callback that is not
   `https`, or `http` at this machine, are each refused as the
   program starts.

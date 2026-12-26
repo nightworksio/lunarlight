@@ -260,12 +260,20 @@ nothing prints one.
   `SecondFactor::begin` then begins one for an account with no second
   factor, and a half sign-in for one that has it.
 - **A half sign-in.** It is no session: a record of its own, whose it is
-  and when it was begun, under a random token the cookie
+  and the epoch it was begun under, under a random token the cookie
   `__Host-second-factor` names, for five minutes unless the application
-  says. It answers whose it is, and a code. One begun in the second its
-  subject's sessions were last all ended, or before it, is `no_flow`. A
-  code that holds takes it, and a session is begun as every sign-in begins
-  one, ending the one the browser carried until then.
+  says. It answers whose it is, and a code. One begun under an epoch that
+  its subject's sessions were ended at is `no_flow`.
+- **A half sign-in answered.** A code that holds takes it, and a session is
+  begun as every sign-in begins one, ending the one the browser carried
+  until then. It is begun under the half sign-in's epoch, so sessions ended
+  while a code is judged end it too.
+- **No way past it.** `Sessions::start`, in which every other sign-in
+  ends, reads whether its subject has a second factor and refuses one that
+  has, `setting`, `500`, as the route asked for no code. A session of such
+  an account is begun by `SecondFactor` alone: once a code held, by a
+  passkey that verified the person, or by `waive`, which an application
+  names for a sign-in that was of two factors elsewhere.
 - **A code.** It holds as `Totp::check` says, past the last step taken for
   the account, so a code is taken once and none of an earlier step after it
   (RFC 6238, section 5.2; NIST SP 800-63B, section 3.1.4.2). The step, the
@@ -299,19 +307,26 @@ nothing prints one.
 - **A change to it.** Enrolling, turning it off and new recovery codes ask
   for a session signed in to within ten minutes unless the application
   says, or are `not_fresh`, `401` (OWASP ASVS 5.0, 7.5.1). The person's
-  other sessions stand; the application offers to end them (7.4.3), and
-  tells the person of the change where it knows them (NIST SP 800-63B,
-  section 4.6).
+  other sessions stand, and the application offers to end them (7.4.3).
+- **A change is told.** A password changed or reset, a passkey registered,
+  a second factor turned on or off, new recovery codes, one that was used
+  and an access key made are each a `Notice` put in the `Outbox` (NIST SP
+  800-63B, section 4.6; OWASP ASVS 5.0, 6.3.7). It goes to the address the
+  application's `Contacts` name, asked for before anything is changed: where
+  they do not answer nothing is, and where they know none nobody is told.
+- **A sign-in of just now.** `Session::signed_in_within` refuses a session
+  signed in to longer ago, `not_fresh`. A route asks it before it adds a
+  passkey, makes an access key or changes an address.
 - **Beside a passkey.** A passkey whose authenticator verified the person
   is two factors in one and is not phished (NIST SP 800-63B, sections
-  3.1.7 and 3.2.5), so its sign-in begins a session. One that did not
-  verify them is a first factor, and goes on to `SecondFactor::begin`.
+  3.1.7 and 3.2.5), so `begin_with_passkey` begins a session. One that did
+  not verify them is a first factor, and is asked for a code.
 - **Access keys.** A person makes a key with a name of 1 to 100 bytes,
   scopes (RFC 6749, section 3.3) and an expiry, a second to 366 days
   unless the application says, and holds fifty at most unless it says. A
   key given a scope its maker does not have, or made otherwise outside
   these, is `access_key_unmade`, `422`; one that makes another hands on
-  its own scopes at most.
+  its own scopes at most, and until its own time is up at most.
 - **How a key is written.** The application's mark, 2 to 16 lower-case
   letters and digits, `_`, 40 hex digits of 160 random bits, and the first
   8 hex digits of the SHA-256 of all before them. So a scanner of secrets
@@ -337,8 +352,8 @@ nothing prints one.
   holder's list below the holder's. The store's `Kv` keeps a record until it is removed, so a
   session or a flow whose time is up is removed when it is next
   presented.
-- `testkit`'s `FakeAccounts`, `FakeAddresses` and `FakeNotices` stand in
-  for an application's.
+- `testkit`'s `FakeAccounts`, `FakeAddresses`, `FakeContacts` and
+  `FakeNotices` stand in for an application's.
 
 ## L3 `lunarlight-signin-mailer` (Rust only)
 
@@ -350,4 +365,5 @@ that sends what a sign-in says as mail.
 - The port answers `Unsent` for any failure. Why is told to what the
   program names, by the notice's kind and an error that holds neither an
   address nor a link.
-- A wording that leaves a notice out is refused as the notifier is made.
+- A wording that leaves a notice out is refused as the notifier is made,
+  unless the program says that it has none of its kind.

@@ -15,7 +15,7 @@ Moth, and a feature crate joins it to an application
 | `workflow` | L3, rank 1 | steps, their journal, the port of instances and the engine over a store | `moth-workflow`: `AppWorkflows`, an application's workflows and their job |
 | `mailer` | L3, rank 1 | the mailer, its transports, its errors and the wording of a notice | none: an application holds a `Mailer` in its context |
 | `signin` | L3, rank 1 | sessions, bearer tokens, access keys and their scopes, sign-in by a password, a link, a provider or a passkey, a second factor, the check of a request's origin, policies and every refusal | `moth-auth`: `AppAuth`, which admits a request's session, token and access key, and sends its outbox once it was answered, and the arguments of a handler |
-| `signin-mailer` | L3, rank 2 | `Notifier`, which sends the notices of `signin` through a mailer | none: an application makes the `Outbox` of `Passwords` and `MagicLinks` over it |
+| `signin-mailer` | L3, rank 2 | `Notifier`, which sends the notices of `signin` through a mailer | none: an application makes its `Outbox` over it |
 | `webhook-sender` | L3, rank 4 | the webhooks an application sends: their signing, their tries, the rule that switches a subscriber off, and their records | `moth-webhook`: `AppWebhooks`, the job that sends them, and `Sending`, which a handler takes |
 
 Each is an edge: it reads a clock, draws random bytes and reaches a store,

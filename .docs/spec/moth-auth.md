@@ -23,6 +23,12 @@ of a handler.
   whether a token's subject was signed out since it was issued.
   `AppAuth::bearers_outliving_resets` admits tokens without the store,
   each until it expires, for tokens of no account with a password.
+- **Whom a bearer token is for.** `Bearers::issuer` and
+  `Bearers::audience` hold a token's `iss` and `aud` to what the
+  application names (RFC 8725, sections 3.8 and 3.9). With no audience
+  named a token that has one is refused. A `Bearer` is of the application or
+  of a service that shares its key; an `AccessToken` is of an authorization
+  server, whose keys are published.
 - **Access tokens.** `AppAuth::access_tokens` admits the tokens of an
   authorization server, by [`oauth`](l2.md)'s `AccessTokens` or
   `Introspector`, and answers the API's metadata (RFC 9728) at its
@@ -46,8 +52,10 @@ of a handler.
   a `Session` refuses it with `no_session`. Its step is a handler's, which
   awaits `SecondFactor` with the ports of the context.
 - **Policies.** A handler takes an `Allowed` as an argument, which reads
-  who asks from the session, the bearer token or the access key admitted
-  beside the request, and is refused as that is where there is none.
+  who asks from the session, the bearer token, the access key or the access
+  token admitted beside the request, and is refused as that is where there
+  is none, an access token by its own challenge. Each is an `Asker`, which
+  names its refusal.
 - **In an application.** An extractor does not wait, so the session and
   the bearer token a request carries are found by the admissions of
   `AppAuth::bearers` and `AppAuth::sessions` before its handler runs and
