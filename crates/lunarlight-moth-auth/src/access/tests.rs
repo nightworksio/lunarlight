@@ -5,11 +5,12 @@ use lunarlight_http::{Headers, Method, Response as Received};
 use lunarlight_moth::Runs;
 use lunarlight_oauth::{Client, Metadata, ProviderKeys, Reason};
 use lunarlight_secret::Secret;
+use lunarlight_signin::{Policy, Ruling};
 use lunarlight_testkit::{FakeClock, ScriptedHttp};
 
 use super::*;
-use crate::AppAuth;
 use crate::testing::{bearing, body, crypto, get, getting, run};
+use crate::{Allowed, AppAuth, AuthRefusal};
 
 const API: &str = "https://api.example/notes";
 const ISSUER: &str = "https://id.example";
@@ -102,6 +103,60 @@ fn a_handler_takes_the_access_token_a_request_was_admitted_with() {
     assert_eq!(challenge(&lacking), Some(expected.as_str()));
     let wrote = get(&app, "/write", bearing("Bearer writing"));
     assert_eq!(body(&wrote), "notes:write notes:read");
+    http.finish().unwrap();
+}
+
+/// Ada alone archives, with a token that may write.
+struct Archive;
+
+impl Policy for Archive {
+    type Subject = AccessToken<Writes>;
+    type Resource = ();
+
+    const ABILITY: &str = "note.archive";
+
+    fn rules(token: &AccessToken<Writes>, (): &()) -> Ruling {
+        Ruling::allowed_if(token.subject() == Some("ada"))
+    }
+}
+
+#[test]
+fn a_policy_is_asked_for_a_token_with_its_scopes_as_for_a_session() {
+    let bo = r#"{"active":true,"sub":"bo","scope":"notes:read notes:write"}"#;
+    let http = Arc::new(
+        ScriptedHttp::default()
+            .answering(Method::Post, ENDPOINT, active("notes:read notes:write"))
+            .answering(
+                Method::Post,
+                ENDPOINT,
+                Received::new(200, Headers::new(), bo),
+            )
+            .answering(Method::Post, ENDPOINT, active("notes:read")),
+    );
+    let archive = |gate: Allowed<Archive>| async move {
+        gate.on(&())?;
+        let who = gate.subject().subject().unwrap_or_default();
+        Ok::<_, AuthRefusal>(format!("archived by {who}"))
+    };
+    let app = App::new(()).get("/archive", archive).unwrap();
+    assert_eq!(
+        run(app.start(Runs::nothing())).unwrap_err().to_string(),
+        "the application lacks what its routes take: \
+         GET /archive takes an access token, which `AppAuth::access_tokens` gives"
+    );
+    let app = App::new(()).get("/archive", archive).unwrap();
+    let app = app.access_tokens(asking(&http)).unwrap();
+    let ada = get(&app, "/archive", bearing("Bearer adas"));
+    assert_eq!(body(&ada), "archived by ada");
+    let bo = get(&app, "/archive", bearing("Bearer bos"));
+    assert_eq!(bo.status(), StatusCode::FORBIDDEN);
+    assert_eq!(challenge(&bo), None, "no other scope would let Bo past");
+    // A token that lacks a scope is told so by its own challenge.
+    let lacking = get(&app, "/archive", bearing("Bearer reading"));
+    assert_eq!(lacking.status(), StatusCode::FORBIDDEN);
+    let scoped = r#"scope="notes:read notes:write""#;
+    let expected = format!(r#"Bearer error="insufficient_scope", {scoped}, {NAMED}"#);
+    assert_eq!(challenge(&lacking), Some(expected.as_str()));
     http.finish().unwrap();
 }
 

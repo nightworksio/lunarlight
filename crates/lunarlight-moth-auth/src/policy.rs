@@ -6,7 +6,7 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use http::Extensions;
-use lunarlight_moth::{Extract, Incoming, Wiring};
+use lunarlight_moth::{Extract, Incoming, Refusal, Wiring};
 use lunarlight_signin::Policy;
 
 use crate::bearer::Bearer;
@@ -16,6 +16,11 @@ use crate::session::{MaybeSession, Session};
 /// Who a request is from, as its admission left it beside the request: what
 /// an [`Allowed`] argument reads its policy's subject by.
 pub trait Asker: Sized {
+    /// Why a request is from nobody of this kind: an [`AuthRefusal`], or
+    /// that of a credential whose refusal says more, such as where an access
+    /// token is issued.
+    type Refused: Into<Refusal>;
+
     /// What has to admit them, as the extractor of the same says it.
     fn wiring() -> Wiring;
 
@@ -25,10 +30,12 @@ pub trait Asker: Sized {
     ///
     /// The refusal of what the request carried, or of its carrying
     /// nothing.
-    fn asking(extensions: &Extensions) -> Result<Self, AuthRefusal>;
+    fn asking(extensions: &Extensions) -> Result<Self, Self::Refused>;
 }
 
 impl Asker for Session {
+    type Refused = AuthRefusal;
+
     fn wiring() -> Wiring {
         <Self as Extract<()>>::wiring()
     }
@@ -39,6 +46,8 @@ impl Asker for Session {
 }
 
 impl Asker for Bearer {
+    type Refused = AuthRefusal;
+
     fn wiring() -> Wiring {
         <Self as Extract<()>>::wiring()
     }
@@ -51,6 +60,8 @@ impl Asker for Bearer {
 /// Anyone asks, signed in or not: for a policy that lets a guest read
 /// what is public.
 impl Asker for MaybeSession {
+    type Refused = AuthRefusal;
+
     fn wiring() -> Wiring {
         <Self as Extract<()>>::wiring()
     }
@@ -64,10 +75,12 @@ impl Asker for MaybeSession {
 /// an argument, and asks it of the thing with [`on`] or [`found`] once the
 /// thing is found, as the `Allowed` of `lunarlight-signin` it stands for.
 ///
-/// The policy's subject is a [`Session`], a [`Bearer`] or a
-/// [`MaybeSession`] of this crate. A request from nobody is refused as its
-/// session or its token is. One that [`Policy::first`] rules out is refused
-/// in the handler's place, before anything is looked up.
+/// The policy's subject is a [`Session`], a [`MaybeSession`], a [`Bearer`],
+/// an `AccessKey<S>` or an `AccessToken<S>` of this crate, the last two with
+/// the scopes the policy asks of whoever it is asked for. A request from
+/// nobody is refused as the subject's own argument refuses it. One that
+/// [`Policy::first`] rules out is refused in the handler's place, before
+/// anything is looked up.
 ///
 /// [`on`]: lunarlight_signin::Allowed::on
 /// [`found`]: lunarlight_signin::Allowed::found
@@ -108,15 +121,17 @@ where
     P: Policy,
     P::Subject: Asker,
 {
-    type Refused = AuthRefusal;
+    type Refused = Refusal;
 
     fn wiring() -> Wiring {
         <P::Subject as Asker>::wiring()
     }
 
-    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, AuthRefusal> {
-        let subject = <P::Subject as Asker>::asking(incoming.extensions())?;
-        Ok(Self(lunarlight_signin::Allowed::of(subject)?))
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
+        let subject =
+            <P::Subject as Asker>::asking(incoming.extensions()).map_err(Into::<Refusal>::into)?;
+        let allowed = lunarlight_signin::Allowed::of(subject).map_err(AuthRefusal)?;
+        Ok(Self(allowed))
     }
 }
 

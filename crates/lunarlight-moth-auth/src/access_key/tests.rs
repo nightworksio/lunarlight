@@ -97,12 +97,12 @@ fn access_keys_and_bearer_tokens_are_admitted_side_by_side() {
 struct Export;
 
 impl Policy for Export {
-    type Subject = AccessKey;
+    type Subject = AccessKey<Writes>;
     type Resource = ();
 
     const ABILITY: &str = "note.export";
 
-    fn rules(key: &AccessKey, (): &()) -> Ruling {
+    fn rules(key: &AccessKey<Writes>, (): &()) -> Ruling {
         Ruling::allowed_if(key.name() == "a script")
     }
 }
@@ -116,8 +116,10 @@ fn a_policy_is_asked_for_a_key_as_for_a_session() {
             Ok::<_, AuthRefusal>(gate.subject().subject().to_owned())
         })
         .unwrap();
-    let key = keyed(&ports, "notes:read");
+    let key = keyed(&ports, "notes:write");
     assert_eq!(body(&get(&app, "/export", bearing(&key))), "account-7");
+    let lacks = get(&app, "/export", bearing(&keyed(&ports, "notes:read")));
+    assert_eq!(lacks.status(), StatusCode::FORBIDDEN);
     let none = get(&app, "/export", HeaderMap::new());
     assert_eq!(none.status(), StatusCode::UNAUTHORIZED);
 }

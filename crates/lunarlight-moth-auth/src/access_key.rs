@@ -145,6 +145,8 @@ impl<C, S: Scopes> Extract<C> for AccessKey<S> {
 }
 
 impl<S: Scopes> Asker for AccessKey<S> {
+    type Refused = AuthRefusal;
+
     fn wiring() -> Wiring {
         <Self as Extract<()>>::wiring()
     }

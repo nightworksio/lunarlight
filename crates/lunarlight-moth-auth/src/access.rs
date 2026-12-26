@@ -23,6 +23,7 @@ use lunarlight_oauth::{
 };
 use lunarlight_signin::{Bearers, SignInRefusal};
 
+use crate::policy::Asker;
 use crate::scopes::Scopes;
 
 /// The path every metadata document of an API is under (RFC 9728, section
@@ -115,6 +116,20 @@ impl<C, S: Scopes> Extract<C> for AccessToken<S> {
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
         Self::admitted(incoming.extensions())
+    }
+}
+
+/// Whoever the token is of asks, by its scopes and what else its issuer says
+/// of them.
+impl<S: Scopes> Asker for AccessToken<S> {
+    type Refused = Refusal;
+
+    fn wiring() -> Wiring {
+        <Self as Extract<()>>::wiring()
+    }
+
+    fn asking(extensions: &Extensions) -> Result<Self, Refusal> {
+        Self::admitted(extensions)
     }
 }
 
