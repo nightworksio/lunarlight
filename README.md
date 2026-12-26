@@ -43,7 +43,7 @@ WebAssembly, C, Python and Go, held to one answer by shared test vectors.
 | Area | Components | Page |
 |---|---|---|
 | Secrets | `secret` · `redact` · `shown` | [secrets](.docs/components/secrets.md) |
-| Webhooks | `webhook` · `signature` | [webhooks](.docs/components/webhooks.md) |
+| Webhooks and events | `webhook` · `cloudevents` · `signature` | [webhooks](.docs/components/webhooks.md) |
 | Crypto | `crypto` · `token` · `webauthn` · `session` · `webpush` | [crypto](.docs/components/crypto.md) |
 | HTTP | `http` · `url` · `ip` · `idna` · `sse` · `socket` | [http](.docs/components/http.md) |
 | Outbound | `egress` · `pace` | [egress](.docs/components/egress.md) |

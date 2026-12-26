@@ -1714,6 +1714,7 @@ dependencies = [
  "lunarlight-chat",
  "lunarlight-ci",
  "lunarlight-clock",
+ "lunarlight-cloudevents",
  "lunarlight-codegen",
  "lunarlight-codeowners",
  "lunarlight-config",
@@ -2059,6 +2060,23 @@ dependencies = [
  "js-sys",
  "lunarlight-port",
  "lunarlight-testkit",
+]
+
+[[package]]
+name = "lunarlight-cloudevents"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-problem",
+ "lunarlight-schema",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "lunarlight-trace",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

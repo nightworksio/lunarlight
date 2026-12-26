@@ -246,7 +246,7 @@ L1 values    .0 problem · directive
              .1 http · locale · xml · json · yaml · toml · version · schedule
                 csv · ident · gitconfig · tar · gzip · url · merge · crypto
              .2 socket · sse · schema · trace · crypto-rustcrypto
-             .3 codegen · crypto-native · crypto-webcrypto
+             .3 codegen · cloudevents · crypto-native · crypto-webcrypto
 L2 engines   .0 slack · redact · webhook · statement · messageformat · facts
                 markdown · aws · feed · signature · oauth · codeowners · hls · ci
                 oci · mail · forge · config · llm · token · webpush · ical
@@ -305,6 +305,8 @@ What stands above another in its own layer, and why:
   resolves a `$ref` as `http` resolves a reference. `trace` sends an
   export as a request of `http`'s and writes OTLP's JSON as `json` does.
   `codegen` writes a client's types from the model `schema` reads.
+  `cloudevents` holds a URI and a moment to `schema`'s formats, and
+  carries a span's context as `trace` writes one.
 - **L2.** `gateway` reads Slack's error codes from `slack`, the one list
   `chat` reads too. `activitypub` checks a signature through `signature`.
   `chat` writes a post through `markdown`'s chat profiles, signs a Teams
@@ -393,7 +395,7 @@ Each layer's components are described in a file of their own:
   archive](.docs/spec/l1-archives.md), and [keys, signatures and sealed
   values](.docs/spec/l1-crypto.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `toml`, `sse`, `version`, `codegen`, `schedule`,
-  `csv`, `ident`, `gitconfig`, `schema`, `url`, `trace`, `tar`, `gzip`, `merge`, `directive`,
+  `csv`, `ident`, `gitconfig`, `schema`, `url`, `trace`, `cloudevents`, `tar`, `gzip`, `merge`, `directive`,
   `crypto`, `crypto-rustcrypto`, `crypto-native` and `crypto-webcrypto`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to
   services](.docs/spec/l2-services.md), [to clouds and

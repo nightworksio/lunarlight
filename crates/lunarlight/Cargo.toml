@@ -70,6 +70,7 @@ base = [
   "units",
 ]
 values = [
+  "cloudevents",
   "codegen",
   "crypto",
   "csv",
@@ -167,6 +168,7 @@ cbor = ["dep:lunarlight-cbor"]
 chat = ["dep:lunarlight-chat"]
 ci = ["dep:lunarlight-ci"]
 clock = ["dep:lunarlight-clock"]
+cloudevents = ["dep:lunarlight-cloudevents"]
 codegen = ["dep:lunarlight-codegen"]
 codeowners = ["dep:lunarlight-codeowners"]
 config = ["dep:lunarlight-config"]
@@ -267,6 +269,7 @@ problem = [
   "lunarlight-cassette?/problem",
   "lunarlight-chat?/problem",
   "lunarlight-ci?/problem",
+  "lunarlight-cloudevents?/problem",
   "lunarlight-codegen?/problem",
   "lunarlight-codeowners?/problem",
   "lunarlight-config?/problem",
@@ -387,6 +390,7 @@ lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-chat = { workspace = true, optional = true }
 lunarlight-ci = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
+lunarlight-cloudevents = { workspace = true, optional = true }
 lunarlight-codegen = { workspace = true, optional = true }
 lunarlight-codeowners = { workspace = true, optional = true }
 lunarlight-config = { workspace = true, optional = true }

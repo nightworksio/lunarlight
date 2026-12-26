@@ -1,0 +1,47 @@
+[package]
+name = "lunarlight-cloudevents"
+description = "CloudEvents 1.0 read and written: one event and a batch in JSON, and an event over HTTP in every mode, with the W3C Trace Context it carries"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# When an event happened, as a moment.
+jiff.workspace = true
+# The base64 binary data is written in as JSON, and the escapes of a
+# header's value.
+lunarlight-encoding.workspace = true
+# The headers and the media type of a message that carries an event, and the
+# request it is sent as.
+lunarlight-http.workspace = true
+# A stranger's document read within bounds, each name once, with the bytes
+# its data stands at, and the one way a string is quoted.
+lunarlight-json.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# Whether a text is a moment of RFC 3339, or a URI or a reference of RFC
+# 3986.
+lunarlight-schema.workspace = true
+# The context of the span an event was made in, which it carries as the
+# extension CloudEvents documents for it.
+lunarlight-trace.workspace = true
+
+[dev-dependencies]
+# The address and the headers of a request that carries an event.
+lunarlight-secret.workspace = true
+# Every vector answered, and every wrong answer named at once, and the tables
+# the twins read, written.
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true
