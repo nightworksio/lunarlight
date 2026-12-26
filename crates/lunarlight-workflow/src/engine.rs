@@ -1,7 +1,7 @@
 //! Workflows over a store: each instance, its steps and the lease that
 //! has one runner run it at a time, kept in a `Kv`.
 //!
-//! What is kept, under `moth-workflow` and the workflow's name:
+//! What is kept, under `lunarlight-workflow` and the workflow's name:
 //!
 //! - `instances` and the id: the instance that has not come to its end,
 //!   the instant it is due at, and its input. A runner lists these, and no
@@ -24,7 +24,7 @@
 //! read after a start writes its record, so that a start racing an
 //! instance's end does not start it again.
 //!
-//! And under `moth-workflow` and `_leases`, which no workflow's name can
+//! And under `lunarlight-workflow` and `_leases`, which no workflow's name can
 //! be, the lease of each instance, as `lunarlight-store`'s `Leases` keeps
 //! one, by the workflow's name and the id.
 
@@ -58,7 +58,7 @@ pub const LIFETIME: Duration = Duration::from_mins(5);
 pub const MOST_LAPSES: u32 = 3;
 
 /// The first part of every key the engine keeps.
-const ROOT: &str = "moth-workflow";
+const ROOT: &str = "lunarlight-workflow";
 
 /// The second part of the key of every lease, which no workflow's name can
 /// be, so that a workflow's keys and the leases never meet.

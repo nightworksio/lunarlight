@@ -237,7 +237,7 @@ fn a_runner_whose_instance_another_settled_as_it_finished_keeps_its_mark() {
     let workflows = workflows(&log, Duration::ZERO, None);
     let came = answered(finishing.run(&workflows, &name(), &id("o-1"))).unwrap();
     assert_eq!(came, Ok(Came::Elsewhere));
-    assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
+    assert_eq!(shared.keys(), ["lunarlight-workflow|orders|done|o-1"]);
     assert_eq!(status(&shared.engine("c"), "o-1"), Some(Status::Done));
     assert_eq!(started(&shared.engine("c"), "o-1"), Started::Already);
     let ran = answered(shared.engine("c").run_due(&workflows)).unwrap();
@@ -262,7 +262,7 @@ fn a_runner_whose_instance_another_settled_as_it_failed_keeps_its_failure() {
     assert_eq!(came, Ok(Came::Elsewhere));
     let keys = shared.keys();
     assert!(
-        keys.contains(&String::from("moth-workflow|orders|failed|o-1")),
+        keys.contains(&String::from("lunarlight-workflow|orders|failed|o-1")),
         "{keys:?}"
     );
     assert!(
@@ -307,15 +307,15 @@ fn a_runner_that_finds_another_start_where_its_settled_record_was_keeps_its_mark
     assert_eq!(
         shared.keys(),
         [
-            "moth-workflow|orders|done|o-1",
-            "moth-workflow|orders|instances|o-1"
+            "lunarlight-workflow|orders|done|o-1",
+            "lunarlight-workflow|orders|instances|o-1"
         ]
     );
     // The start's record beside the mark is let go of by the run that
     // finds it, and nothing is done again.
     let came = answered(shared.engine("c").run(&workflows, &name(), &id("o-1"))).unwrap();
     assert_eq!(came, Ok(Came::Idle));
-    assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
+    assert_eq!(shared.keys(), ["lunarlight-workflow|orders|done|o-1"]);
     assert_eq!(status(&shared.engine("c"), "o-1"), Some(Status::Done));
     assert_eq!(started(&shared.engine("c"), "o-1"), Started::Already);
     assert_eq!(*log.lock().unwrap(), ["charge 1", "ship 1"]);
@@ -339,7 +339,7 @@ fn a_runner_that_stopped_once_it_marked_its_instance_done_leaves_the_next_to_let
     shared.clock.advance(Duration::from_hours(1));
     let came = answered(engine.run(&napping, &name(), &id("o-1"))).unwrap();
     assert_eq!(came, Ok(Came::Idle));
-    assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
+    assert_eq!(shared.keys(), ["lunarlight-workflow|orders|done|o-1"]);
     assert_eq!(*log.lock().unwrap(), ["charge 1"]);
 }
 
@@ -411,7 +411,7 @@ fn a_pass_that_lets_go_of_a_record_beside_its_end_counts_nothing() {
     let pass = answered(shared.engine("a").run_due(&workflows)).unwrap();
     assert_eq!(pass, Ok(Ran::default()));
     assert!(log.lock().unwrap().is_empty());
-    assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
+    assert_eq!(shared.keys(), ["lunarlight-workflow|orders|done|o-1"]);
 }
 
 #[test]
@@ -423,8 +423,8 @@ fn an_instance_with_a_record_open_beside_its_end_is_not_forgotten() {
     assert_eq!(
         shared.keys(),
         [
-            "moth-workflow|orders|done|o-1",
-            "moth-workflow|orders|instances|o-1"
+            "lunarlight-workflow|orders|done|o-1",
+            "lunarlight-workflow|orders|instances|o-1"
         ]
     );
 }
@@ -436,7 +436,7 @@ fn a_step_another_let_go_of_as_the_instance_is_forgotten_is_passed_over() {
     // Another forgetting lets go of the steps between the list and the
     // reads of them.
     let gone = |kv: &FakeKv| {
-        let prefix = ["moth-workflow", "orders", "steps"].map(str::to_owned);
+        let prefix = ["lunarlight-workflow", "orders", "steps"].map(str::to_owned);
         for pair in answered(kv.list(&prefix)).unwrap().unwrap() {
             let found = kept_at(kv, &pair.key).unwrap();
             assert!(
