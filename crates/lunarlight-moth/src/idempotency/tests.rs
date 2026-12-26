@@ -347,6 +347,26 @@ fn a_refusal_of_the_application_s_own_is_read_by_its_status() {
     }
 }
 
+#[cfg(feature = "problem")]
+#[test]
+fn a_problem_of_the_application_s_is_read_by_its_code_s_status() {
+    lunarlight_problem::codes! {
+        index: "https://acme.example/errors",
+        SHIPPED = "ACME-1" { status: 409, title: "Shipped", docs: "It has shipped." },
+        CLOSED = "ACME-2" { status: 503, title: "Closed", docs: "It opens at eight." },
+    }
+
+    for (code, times) in [(SHIPPED, 2), (CLOSED, 1)] {
+        let bench = Bench::default();
+        let app = bench.app(bench.idempotent(), move |_| {
+            lunarlight_problem::Problem::new(code, "It is not.", "Nothing was.", "Ask again.")
+        });
+        answered(&app, payment());
+        answered(&app, payment());
+        assert_eq!(bench.times(), times);
+    }
+}
+
 #[test]
 fn a_redirect_is_given_again() {
     let bench = Bench::default();
