@@ -100,6 +100,15 @@ mod listing {
             self.0.modified(key).await
         }
 
+        fn list(
+            &self,
+            _: &str,
+            _: &str,
+            _: bool,
+        ) -> impl Future<Output = Result<Keys, ObjectsError>> + Send {
+            ready(Err(ObjectsError::unsupported("the store names no keys")))
+        }
+
         fn identity(&self) -> String {
             self.0.identity()
         }

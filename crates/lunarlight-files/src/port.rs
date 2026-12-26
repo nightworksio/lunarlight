@@ -1,13 +1,8 @@
 //! The port a program reaches its files through.
 
-use std::future::ready;
 use std::time::SystemTime;
 
-use crate::{Below, Cursor, Entry, FilesError, FilesErrorKind, Kept, Place, Walk, Walked};
-
-/// What the port's own walk says: an implementation that lists the files
-/// below a directory writes [`Files::walk`] and says nothing of the kind.
-const UNWALKED: &str = "the implementation lists no files below a directory";
+use crate::{Below, Cursor, Entry, FilesError, Kept, Place, Walk, Walked};
 
 lunarlight_port::port! {
     /// Files below one directory, the implementation's root.
@@ -243,14 +238,7 @@ lunarlight_port::port! {
             directory: Place<'_>,
             walk: Walk,
             after: &Cursor,
-        ) -> impl Future<Output = Result<Option<Walked>, FilesError>> + Send => walk_boxed {
-            let _ = (walk, after);
-            ready(Err(FilesError::at(
-                FilesErrorKind::Unsupported,
-                directory,
-                UNWALKED,
-            )))
-        }
+        ) -> impl Future<Output = Result<Option<Walked>, FilesError>> + Send => walk_boxed;
 
         /// When the plain file or the directory at `path` was last
         /// changed, as the platform tells it; nothing where nothing stands
