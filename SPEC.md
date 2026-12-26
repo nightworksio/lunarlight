@@ -252,7 +252,7 @@ moth derive  moth-derive
 umbrella     lunarlight
 bindings     php (ext-lunarlight) · bridge · c (lunarlight.h) · python (lunarlight-native) · wasm (@nightworksio/lunarlight-wasm)
 harnesses    fuzz · redact-probe
-tools        check
+tools        check · shots
 ```
 
 A component may use anything in a lower layer, and nothing in its own layer
@@ -363,7 +363,7 @@ through `bridge`, the surface of JSON and bytes that a binding to any
 language is a layer over.
 
 Above the harnesses, the tools: programs a project that builds on
-Lunarlight runs, made of components (`check`). They may name any
+Lunarlight runs, made of components (`check`, `shots`). They may name any
 component, and nothing names them.
 
 Nothing else uses the `lunarlight` crate. `lunarlight-arch` is tooling
