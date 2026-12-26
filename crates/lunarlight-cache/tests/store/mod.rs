@@ -12,8 +12,13 @@ use lunarlight_testkit::FakeKv;
 pub enum Trouble {
     /// The store cannot be reached.
     Fails,
-    /// A write loses to another writer.
+    /// A write or a removal loses to another writer.
     Loses,
+    /// Another process has just kept "new" at the key, fresh and then stale
+    /// until these milliseconds.
+    Kept(i64, i64),
+    /// Another process has just removed the key.
+    Gone,
 }
 
 /// The store, and what goes wrong at how many calls from now.
@@ -47,7 +52,16 @@ impl Troubled {
 
 impl Kv for Troubled {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        self.next()?;
+        let trouble = self.next()?;
+        if matches!(trouble, Some(Trouble::Kept(..) | Trouble::Gone)) {
+            let held = self.kv.get(key).await?.map(|held| held.versionstamp);
+            if let Some(Trouble::Kept(fresh, again)) = trouble {
+                let entry = format!("lunarlight-cache 1 {fresh} {again} {fresh}\nnew");
+                self.kv.set_if(key, entry.into_bytes(), held).await?;
+            } else if let Some(held) = held {
+                self.kv.delete_if(key, held).await?;
+            }
+        }
         self.kv.get(key).await
     }
 
@@ -64,7 +78,9 @@ impl Kv for Troubled {
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
-        self.next()?;
+        if self.next()?.is_some() {
+            return Ok(false);
+        }
         self.kv.delete_if(key, expected).await
     }
 
