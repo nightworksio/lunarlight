@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "pages/github-tree-400-is-a-refusal",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tree": {
+        "reference": "main"
+      }
+    },
+    "answers": [
+      {
+        "status": 400,
+        "body": "{\"message\": \"ref is invalid\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered",
+    "said": "ref is invalid"
+  }
+}

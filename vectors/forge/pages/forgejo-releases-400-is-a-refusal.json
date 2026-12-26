@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-releases-400-is-a-refusal",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "releases": {}
+    },
+    "answers": [
+      {
+        "status": 400,
+        "body": "{\"message\": \"page is invalid\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered",
+    "said": "page is invalid"
+  }
+}

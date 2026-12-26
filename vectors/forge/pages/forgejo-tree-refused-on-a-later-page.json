@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-tree-refused-on-a-later-page",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "tree": {
+        "reference": "main"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": true, \"tree\": [{\"path\": \"x\", \"mode\": \"100644\", \"type\": \"blob\", \"sha\": \"1\"}]}"
+      },
+      {
+        "status": 400,
+        "body": "{\"message\": \"sha not found [main]\"}"
+      }
+    ],
+    "page": 1
+  },
+  "expect": {
+    "error": "answered",
+    "said": "sha not found [main]"
+  }
+}
