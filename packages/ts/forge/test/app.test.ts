@@ -12,6 +12,7 @@ import {
     ForgeError,
     type HttpRequest,
     type HttpResponse,
+    type Installation,
     MOST_APP_JWT,
     MOST_TOKEN_REPOSITORIES,
     Moment,
@@ -138,6 +139,33 @@ describe('an installation', () => {
             undefined,
             [],
         ]);
+    });
+
+    test('is on an account by its login, or on an enterprise by its slug', async () => {
+        const on = (account: object): Promise<Installation | undefined> =>
+            asserted
+                .installation({ id: 1 })
+                .run(answering([200, JSON.stringify({ id: 4, app_id: 2, account })]));
+        const enterprise = await on({ id: 42, slug: 'octo-business', name: 'Octo Business' });
+        expect(enterprise?.account()).toBeUndefined();
+        expect(enterprise?.enterprise()).toEqual({
+            id: 42,
+            slug: 'octo-business',
+            name: 'Octo Business',
+        });
+        const bare = await on({ slug: 'octo-business' });
+        expect(bare?.enterprise()).toEqual({
+            id: undefined,
+            slug: 'octo-business',
+            name: undefined,
+        });
+        const account = await on({ login: 'acme', slug: 'acme' });
+        expect(account?.account()?.login()).toBe('acme');
+        expect(account?.enterprise()).toBeUndefined();
+        const neither = await on({ id: 42, name: 'Octo Business' }).catch(
+            (error: unknown) => (error as ForgeError).kind,
+        );
+        expect(neither).toBe('malformed');
     });
 
     test('names its permissions by name, as Rust orders a map', async () => {

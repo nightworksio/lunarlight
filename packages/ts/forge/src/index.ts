@@ -186,7 +186,7 @@ export {
     run,
     unsent,
 } from '@nightworksio/lunarlight-http';
-export { Account, Person } from './account.ts';
+export { Account, type Enterprise, Person } from './account.ts';
 export { Comment, Commit, Issue, Release } from './items.ts';
 export { PullRequest } from './pull.ts';
 export { Listed, Listing } from './listing.ts';

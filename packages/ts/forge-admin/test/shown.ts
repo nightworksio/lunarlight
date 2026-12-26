@@ -10,7 +10,7 @@ import {
     type Owner,
     type Repository,
 } from '../../forge/src/index.ts';
-import { account, time } from '../../forge/test/item.ts';
+import { account, enterprise, time } from '../../forge/test/item.ts';
 import { fields, optional } from '../../tools/vectors.ts';
 
 /** What a flow of this family found, with how a vector writes it. */
@@ -90,6 +90,7 @@ export function installation(found: Installation): unknown {
         slug: found.slug() ?? null,
         client_id: found.clientId() ?? null,
         account: account(found.account()),
+        enterprise: enterprise(found.enterprise()),
         target: found.target() ?? null,
         selection: found.selection() ?? null,
         permissions: levels(found.permissions()),
