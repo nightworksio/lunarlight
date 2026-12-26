@@ -4,8 +4,8 @@ use std::fmt;
 use std::future::Future;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use js_sys::{Date, Error, Object, Promise, Reflect, Uint8Array};
-use lunarlight_files::{ObjectFiles, Objects, ObjectsError};
+use js_sys::{Array, Date, Error, Object, Promise, Reflect, Uint8Array};
+use lunarlight_files::{Keys, ObjectFiles, Objects, ObjectsError};
 use lunarlight_secret::withheld::Quoted;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
@@ -36,6 +36,22 @@ extern "C" {
 
     #[wasm_bindgen(method, catch)]
     async fn delete(this: &Bucket, key: &str) -> Result<JsValue, JsValue>;
+
+    /// The keys `options` asks for, in the order of their bytes.
+    #[wasm_bindgen(method, catch)]
+    async fn list(this: &Bucket, options: &Object) -> Result<JsValue, JsValue>;
+
+    /// What R2 answers a listing with.
+    type Listed;
+
+    #[wasm_bindgen(method, getter)]
+    fn objects(this: &Listed) -> Array;
+
+    #[wasm_bindgen(method, getter)]
+    fn truncated(this: &Listed) -> bool;
+
+    #[wasm_bindgen(method, getter, js_name = delimitedPrefixes)]
+    fn delimited_prefixes(this: &Listed) -> Array;
 
     /// The headers of a request, which a Worker has as a global, and which
     /// R2 reads a put's conditions from as an HTTP request states them.
@@ -77,17 +93,25 @@ pub type R2Files = ObjectFiles<R2Objects>;
 /// to it.
 pub struct R2Objects {
     bucket: SendWrapper<Bucket>,
+    /// What the caller says the bucket is called.
+    name: String,
 }
 
 impl R2Objects {
-    /// The bucket that `binding` reaches, as the Worker's `env` holds it.
+    /// The bucket that `binding` reaches, as the Worker's `env` holds it,
+    /// called `name`: the name of its binding, or of the bucket.
+    ///
+    /// A binding says neither, so the cursor of a walk is bound to `name`,
+    /// and one a walk of a bucket called otherwise gave is refused. Two
+    /// buckets called the same take each other's cursors.
     ///
     /// It is used on the thread it was made on, which in a Worker is the
     /// only one.
     #[must_use]
-    pub fn new(binding: JsValue) -> Self {
+    pub fn new(binding: JsValue, name: &str) -> Self {
         Self {
             bucket: SendWrapper::new(binding.unchecked_into()),
+            name: name.to_owned(),
         }
     }
 }
@@ -126,6 +150,59 @@ fn only_where_absent() -> Result<Object, JsValue> {
     let options = Object::new();
     Reflect::set(&options, &JsValue::from_str("onlyIf"), &headers)?;
     Ok(options)
+}
+
+/// How many keys and prefixes one answer of a listing names: as many as
+/// R2 names at most.
+const MOST_NAMED: u32 = 1000;
+
+/// What a listing asks R2: the keys that begin with `prefix` and sort
+/// after `after`, and, where it is not `deep`, those with a `/` after the
+/// prefix by what they begin with.
+fn asking(prefix: &str, after: &str, deep: bool) -> Result<Object, JsValue> {
+    let options = Object::new();
+    let set = |name: &str, value: JsValue| Reflect::set(&options, &JsValue::from_str(name), &value);
+    set("prefix", JsValue::from_str(prefix))?;
+    set("limit", JsValue::from(MOST_NAMED))?;
+    if !after.is_empty() {
+        set("startAfter", JsValue::from_str(after))?;
+    }
+    if !deep {
+        set("delimiter", JsValue::from_str("/"))?;
+    }
+    Ok(options)
+}
+
+/// The key or the prefix `named` is, which R2 names as text.
+fn text(named: &JsValue) -> Result<String, ObjectsError> {
+    named
+        .as_string()
+        .ok_or_else(|| ObjectsError::refused("R2 named a key that is no text"))
+}
+
+/// What `listed` names: its keys, its prefixes, and, where R2 holds more,
+/// the last of them all to ask on after. R2 names both in one order, so
+/// the last it named is the one of the two that sorts last.
+fn named(listed: &Listed) -> Result<Keys, ObjectsError> {
+    let key = JsValue::from_str("key");
+    let (objects, rolled) = (listed.objects(), listed.delimited_prefixes());
+    let keys = objects.iter().map(|object| {
+        let key = Reflect::get(&object, &key).map_err(|threw| thrown(&threw))?;
+        text(&key)
+    });
+    let keys: Vec<String> = keys.collect::<Result<_, _>>()?;
+    let prefixes = rolled.iter().map(|prefix| text(&prefix));
+    let prefixes: Vec<String> = prefixes.collect::<Result<_, _>>()?;
+    let more = if listed.truncated() {
+        let last = keys.last().max(prefixes.last()).cloned();
+        let last = last.ok_or_else(|| {
+            ObjectsError::refused("R2 said it holds more keys, and named none to ask on after")
+        })?;
+        Some(last)
+    } else {
+        None
+    };
+    Ok(Keys::new(keys, prefixes, more))
 }
 
 /// The time `millis` after 1970, as a JavaScript date counts it, where it
@@ -223,6 +300,26 @@ impl Objects for R2Objects {
             // R2 answers the object it put, and `null` where one was there.
             Ok(answered(&put))
         })
+    }
+
+    fn list(
+        &self,
+        prefix: &str,
+        after: &str,
+        deep: bool,
+    ) -> impl Future<Output = Result<Keys, ObjectsError>> + Send {
+        let bucket = self.bucket.clone();
+        let (prefix, after) = (prefix.to_owned(), after.to_owned());
+        SendWrapper::new(async move {
+            let options = asking(&prefix, &after, deep).map_err(|threw| thrown(&threw))?;
+            let listed = bucket.list(&options).await;
+            let listed: Listed = listed.map_err(|threw| thrown(&threw))?.unchecked_into();
+            named(&listed)
+        })
+    }
+
+    fn identity(&self) -> String {
+        self.name.clone()
     }
 
     fn modified(

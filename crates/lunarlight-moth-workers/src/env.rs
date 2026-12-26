@@ -80,7 +80,7 @@ impl Env {
     /// [`Unbound`] where the Worker has no binding of the name.
     pub fn r2(&self, name: &str) -> Result<R2Files, Unbound> {
         let bucket = self.binding(name)?;
-        Ok(R2Files::new(R2Objects::new(bucket)))
+        Ok(R2Files::new(R2Objects::new(bucket, name)))
     }
 
     /// The SQLite database of the Durable Object `object` of the namespace
