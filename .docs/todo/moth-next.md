@@ -69,9 +69,11 @@ write. What is missing is refused as the application starts.
 - [x] **P10.51 Limits a client can see.** (S) A limited route names what is
       left and when it is whole again, in the `RateLimit` fields of the IETF
       draft, whose version is named in one place.
-- [ ] **P10.52 Large bodies as a stream.** (L) A handler reads a body, and
+- [x] **P10.52 Large bodies as a stream.** (L) A handler reads a body, and
       answers with one, piece by piece, within bounds of size and time. A host
       that cannot says so as the application starts.
+      `moth`'s `BodyStream` and `AnswerStream`, `Runs::streams` on every host
+      but Lambda, and what reads a body whole says `Wiring::whole_body`.
 - [x] **P10.53 A crash answered as a `500`.** (S) A panic in a handler is a
       problem document (RFC 9457) and a line in the log with the request's id
       on the native host, and shows nothing of itself. A wasm host, whose
