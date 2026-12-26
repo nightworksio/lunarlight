@@ -322,7 +322,7 @@ fn an_index_is_decimal_digits_without_a_leading_zero() {
         ("-1", None),
         ("+1", None),
         ("1a", None),
-        ("99999999999999999999999", None),
+        ("99999999999999999999999", Some(usize::MAX)),
     ] {
         assert_eq!(index(step), expected, "{step:?}");
     }

@@ -322,9 +322,11 @@ pub(super) fn merged(mut ranges: Vec<Range<usize>>) -> Vec<Range<usize>> {
     out
 }
 
-/// The index a step names: decimal digits, without a leading zero.
+/// The index a step names: decimal digits, without a leading zero. A number
+/// too large to be held is the largest there is, as no array has an item at
+/// either.
 pub(super) fn index(step: &str) -> Option<usize> {
     let digits = !step.is_empty() && step.bytes().all(|byte| byte.is_ascii_digit());
     let leading = step.len() > 1 && step.starts_with('0');
-    (digits && !leading).then(|| step.parse().ok()).flatten()
+    (digits && !leading).then(|| step.parse().unwrap_or(usize::MAX))
 }
