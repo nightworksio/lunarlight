@@ -99,6 +99,22 @@ A group may have rate limits and middleware of its own:
 Everything a group holds a request by is named before its routes are
 added, so no route of a group is added ahead of it.
 
+A route you are taking away says so before it goes, in `Deprecation`,
+`Sunset` and a `Link`:
+
+<!-- from: crates/lunarlight-moth/src/group.rs -->
+
+```rust
+let going = Retirement::read("2026-06-30T00:00:00Z", Some("2027-06-30T00:00:00Z"))?
+    .followed_by("/v2/notes")?;
+let app = App::new(()).group(Group::new("").retired(going), |app| {
+    app.get("/v1/notes", || async { "notes" })
+})?;
+```
+
+Its [contract](contracts.md#hold-a-release-to-its-contract) says the same,
+and holds you to the day.
+
 ## Extractors
 
 A handler is an `async fn` or a closure with up to eight arguments, each
@@ -254,6 +270,7 @@ it out:
 | `Stage::RequestIds` | each request has an id, answered in `x-request-id` and written in each line it logs |
 | `Stage::Logs` | each request, answer and refusal is a line, through a redactor first |
 | `Stage::BodyLimit` | a body over `Limits::most_body` is refused `413` before it is routed |
+| `Stage::SecurityHeaders` | each answer carries the [security headers](#security-headers) of its group or its application |
 
 A line a handler writes passes the redactor too, as the logging example
 in the crate doc shows. A sink takes each line, and a stage may be left
@@ -304,6 +321,37 @@ let app = App::new(()).refusals(page);
 The pipeline still adds what a client needs: the `Allow` of a `405`, a
 `Retry-After`, a challenge, the request's id and the CORS headers. The
 refusal's kind is logged whatever your page says.
+
+A handler that panics is answered `500`, as a problem of the kind
+`panicked` that says nothing of the panic. What it said is a line of the
+log under the request's id, through the redactor. [The hosts](hosts.md)
+say what happens where a panic ends the instance.
+
+## Security headers
+
+Every answer is held to a strict set until you say otherwise:
+
+<!-- from: crates/lunarlight-moth/src/app/carrying.rs -->
+
+```rust
+let headers = SecurityHeaders::strict()
+    .referrer(Referrer::SameOrigin)
+    .without(SecurityPart::Csp);
+let app = App::new(())
+    .security_headers(headers)
+    .get("/", || async { "notes" })?;
+```
+
+`Group::security_headers` says it for the routes of a group, in place of
+the application's. A page that a partner frames, or that loads a script
+from elsewhere, is a group with headers of its own.
+
+A page's own inline scripts and styles need the answer's nonce. Take a
+`lunarlight_http::Nonce` as an argument and write it on each: the policy
+names it, and no cache keeps the page.
+
+`Strict-Transport-Security` goes out where `App::listening` is
+`encrypted`, or a proxy you trust says the client came over TLS.
 
 ## Middleware of your own
 
@@ -366,6 +414,10 @@ assert!(Cors::origins(["https://app.example/settings"]).is_err());
 assert!(Cors::any().credentials().is_err());
 ```
 
+An answer says what is left of the limits that counted it, in the IETF
+draft's `RateLimit` and `RateLimit-Policy`. `RateLimits::untold` keeps them
+to yourself, as one against guessing may be.
+
 Each limit says whether it `Fails` open or closed where its store does
 not answer, and what it holds a client by:
 
@@ -384,6 +436,19 @@ let limits = RateLimits::new(limiter)
     .limit(per_client, Fails::Open, Peer::subject_of)
     .limit(sign_in, Fails::Closed, signing_in);
 ```
+
+Behind a proxy, the address a request arrives from is the proxy's. Name
+the proxies you trust, and `Peer` is the client they say:
+
+<!-- from: crates/lunarlight-moth/src/proxies.rs -->
+
+```rust
+let balancers = TrustedProxies::new(Forwarding::Forwarded, ["10.0.0.0/8".parse::<Range>()?]);
+let app = App::new(()).trusting(balancers);
+```
+
+None is trusted unless you name it, since a client may write the same
+header.
 
 ## Inbound webhooks
 

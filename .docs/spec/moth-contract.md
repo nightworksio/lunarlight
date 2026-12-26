@@ -68,6 +68,10 @@ its model. It holds to these rules:
   operation names from any other error by the problem's `code`, and
   takes any other as before. One code keeps one status across the
   contract, and `diff` holds none of these changes to break a client.
+- An operation of a route that is going, as `Group::retired` has it, is
+  `deprecated` in the document, with `x-retirement` beside it: `since`,
+  `sunset`, `successor` and `documentation`. One said to go otherwise than
+  its route does is refused as `retirement`.
 - An operation may answer with a stream of server-sent events, each
   one's data JSON of a type, as its one success. OpenAPI writes it as
   `text/event-stream` whose schema is the event's type. Each client hands
@@ -209,6 +213,11 @@ Pointer and a reason named in snake case. Nothing is left out unsaid.
 newly read or of another type, an answer gone or of another type, a query
 newly required, or a change of a type that breaks a client writing it
 in a body or reading it in an answer.
+
+`diff_on` is told an instant, and holds an operation taken out on the day
+the contract before gave its clients, or after it, to break none. `diff`
+is told none, and refuses it. An earlier day than the one given breaks a
+client; a later one, and a route coming to be going, do not.
 
 A client in Rust, TypeScript, PHP and Python takes its types from
 `codegen` and sends each operation through a transport its caller hands

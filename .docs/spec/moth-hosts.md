@@ -127,6 +127,8 @@ over `hyper` on `tokio`.
   where it stopped, each through a redactor, on the standard error unless
   it is given a sink. A run or a poll that panics ends itself alone. The
   application's own lines go where the application names.
+- **A panic.** The application answers it `500`, and its connection goes
+  on. A build with `panic = "abort"` ends the process instead.
 
 Its tests serve it on a listener of the machine and ask it with clients
 of HTTP/1.1 and HTTP/2. CI runs its queues against a Postgres server of
@@ -260,6 +262,10 @@ runtime and the kit's Workers adapters.
   missing, or where the application answered with a connection the host
   was not handed to hold. A body that broke off is the application's to
   refuse, and a line on the console says so.
+- **A panic.** It traps, and the platform answers the request with an
+  error page of its own, a `500`. What the panic said is a redacted line on
+  the console first. An isolate that goes on holds what the panic left in
+  its memory.
 
 Its mappings are tested off the target. CI builds an example Worker,
 serves it in workerd under Miniflare over D1, two queues and a Durable
@@ -327,6 +333,8 @@ WebSocket:
   start; `400` where the request is no `http` request; and `500` where
   the start or the answer waited. A body that broke off is the
   application's to refuse, with such a line as well.
+- **A panic.** It traps, the instance ends, and Spin answers `500`. What
+  the panic said is a redacted line on the standard error first.
 
 Its mapping and its tick are tested off the target, the tick over SQLite
 in memory. CI builds an example component, serves it with two instances
@@ -367,6 +375,8 @@ under `standalone/` (ADR-0006), beside the two adapters it names by path.
   named and its error withheld; `400` where the request's URL is no URI;
   and `500` where the start or the answer waited. A body that broke off
   is the application's to refuse, with such a line as well.
+- **A panic.** It traps, the run ends, and Fastly answers `500`. What the
+  panic said is a redacted line on the standard error first.
 
 Its mapping is tested off the target. CI builds an example service,
 serves it in Viceroy over an empty KV store, and asks it over HTTP.
@@ -415,7 +425,11 @@ Lambda's runtime API as values over any client.
 - **What it gives.** `store-dynamodb`'s store in a table, SQS as
   `queue`'s sender, the files port in an S3 bucket through
   `files-s3`, each directory a marker, `egress-reqwest`'s client, the
-  system's clock and its random bytes.
+  system's clock and its random bytes, which each request's id is drawn
+  from as well.
+- **A panic.** One of a handler is answered `500` by the application, and
+  the process goes on. One of a job or a consumer ends the process, and
+  Lambda starts it again.
 
 Its mapping is tested off the target, by stepping `aws-lambda`'s runtime
 through answers a test scripted. CI builds it for the machine's own

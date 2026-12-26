@@ -246,6 +246,21 @@ fn main() -> ExitCode {
 }
 ```
 
+## When a handler panics
+
+A native process and Lambda unwind, so the application answers `500` and
+the next request finds everything as it was. A build with
+`panic = "abort"` ends the process.
+
+On Workers, Spin and Fastly a panic ends the instance, and the platform
+answers a `500` of its own. On Spin and Fastly each request has an instance
+to itself. A Workers isolate may go on with what the panic left in its
+memory.
+
+On each host, what the panic said is written through your redactor. To
+keep a panic hook of your own, build the application with
+`App::keeping_panic_hook`.
+
 ## One suite for every host
 
 Each host passes the same suite, `vectors/moth/hosts/`, run against one

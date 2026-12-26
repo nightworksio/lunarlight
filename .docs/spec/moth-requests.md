@@ -238,13 +238,89 @@ application's store, behind its `testing` feature, which no build that
 ships takes. So a test passes the application's own admission and
 guards, and nothing stands in for them.
 
+## What every answer carries
+
+Every answer carries `http`'s `SecurityHeaders`, a refusal among them: a
+Content-Security-Policy, `nosniff`, a referrer policy and who may frame a
+page, as strict as a page that is all its own can be held. The part
+`security_headers` of the pipeline, on as each is, writes them.
+
+- `App::security_headers` and `Group::security_headers` change them, by
+  `http`'s typed builder, each part left out by its name. A group's
+  replace the application's whole, from the group's guards on.
+- A header the handler wrote itself is left as it is.
+- `Strict-Transport-Security` is written where `App::listening` says the
+  application is served over TLS, or a trusted proxy says the client's
+  connection is, and nowhere else.
+- A handler that takes `http`'s `Nonce` is handed one drawn for its answer
+  from the host's random bytes, which the policy then names. The answer is
+  `Cache-Control: no-store`, whatever the handler says. An application
+  with no source of random bytes, which each host gives it, does not
+  start, and a source that fails is refused as `nonce` (500).
+
+## The client behind a proxy
+
+`App::trusting` takes `TrustedProxies`: the ranges the proxies are in, and
+which header they write, `Forwarded` or `X-Forwarded-For`. None is
+trusted unless it is named.
+
+The `Peer` of a request that arrives from one is the client `http`'s
+proxy reader finds, before a watch, a limit, a guard or a handler reads
+it. The header is read from the end the last proxy wrote, so a client that
+forges it chooses no address of its own.
+
+## What is left of a limit
+
+An answer that a rate limit counted names each limit that holds it in
+`RateLimit-Policy`, and in `RateLimit` what is left of the one nearest its
+end. Its `w` is the seconds until the limit is whole again, or, on a
+`429`, until the next request goes, as `Retry-After` says.
+
+The fields are those of the IETF draft `http`'s `quota` names, in that one
+place. A redirect says nothing of the limits, and nor does one of
+`RateLimits::untold`, as the fields tell whoever asks how a limit is
+built.
+
+## A route that is going
+
+`Group::retired` takes `http`'s `Retirement` for the routes of a group: the
+day they are deprecated from, the day they go, what follows them and where
+that is explained. Each answer of one carries `Deprecation`, `Sunset` and a
+`Link`, beside the links its handler wrote. The route answers as it did.
+
+`App::retirement` says it of a route, which its contract reads.
+
+## A panic
+
+A handler that panics, or an admission, a `Before`, a group's guard or a
+limit's subject before it, breaks its own request alone. It is refused as
+`panicked` (500), with the request's id and every header a refusal has, and
+nothing of what the panic said.
+
+What it said is a line of the log under that id, one line of a bounded
+length, every credential withheld, through the application's redactor. A
+function of `App::refusals` or `App::codes` that panics leaves the refusal
+answered as if it were not there.
+
+A watch or a log's sink that panics is answered a bare `500`, as whatever
+would say more is what broke.
+
+The standard library writes each panic to the standard error as it is. A
+host sets a hook that writes it through the application's redactor in its
+place, unless the application is `App::keeping_panic_hook`. What a host
+whose instance ends with a panic does is in [its part of the
+hosts](moth-hosts.md).
+
 ## On every host
 
 The application every host is held to has a group behind a guard with
 middleware of its own, a `Before`, a fallback and a refusal it writes
 itself. The shared suite of `vectors/moth/hosts/` asks each host for
-each: `groups/`, `middleware/`, `fallback/` and `refusals/`. A host does
-nothing for any of them, as each is the application's own.
+each: `groups/`, `middleware/`, `fallback/`, `refusals/`, `security/`,
+`proxies/` and `panics/`. A host does nothing for any of them, as each is
+the application's own.
+
+A case that needs a host whose process outlives a panic says so, and is asked of the test host, a native process and Lambda.
 
 A body that was not read is no exchange a file can write, so each host
 that reads one in parts holds it by a test of its own.

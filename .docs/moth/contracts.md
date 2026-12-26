@@ -508,6 +508,21 @@ field can be added without breaking anyone.
 One value that comes to be a list, or a list one value, breaks a client.
 So does a file of one content type that comes to be of another.
 
+A route that is going, as `Group::retired` has it, is `deprecated` in the
+document with its day. `diff_on` takes the time as well, and lets the route
+be taken out on that day and no sooner:
+
+<!-- from: crates/lunarlight-moth-contract/src/diff.rs -->
+
+```rust
+let going = Retirement::read("2026-06-30T00:00:00Z", Some("2027-06-30T00:00:00Z"))?;
+let released = Contract::new().with(Operation::delete("forget note", "/v1/notes/{id}").retired(going))?;
+let day = SystemTime::UNIX_EPOCH + Duration::from_secs(1_814_313_600);
+let before = day - Duration::from_secs(1);
+assert!(diff_on(&released, &Contract::new(), before).holds().is_err());
+assert!(diff_on(&released, &Contract::new(), day).holds().is_ok());
+```
+
 ## A document of another writer
 
 `Contract::read` takes only the documents this crate writes.

@@ -43,12 +43,12 @@ write. What is missing is refused as the application starts.
 
 ## HTTP, safer and nearer to its standards
 
-- [ ] **P10.47 Security headers.** (S) Every answer carries a strict set by
+- [x] **P10.47 Security headers.** (S) Every answer carries a strict set by
       default: a Content-Security-Policy (CSP 3) with a nonce for each answer,
       `Strict-Transport-Security` (RFC 6797) over TLS, `nosniff`, a referrer
       policy and no framing. Each is changed by a typed builder, for a group
       too, and a part left out is left out by name.
-- [ ] **P10.48 The client behind a proxy.** (S) `Peer` is the client that
+- [x] **P10.48 The client behind a proxy.** (S) `Peer` is the client that
       `http`'s proxy reader finds in `Forwarded` (RFC 7239) or the header the
       application names, where the connection comes from a proxy it trusts.
       None is trusted by default. Limits, logs and the audit read it.
@@ -64,20 +64,20 @@ write. What is missing is refused as the application starts.
       `coding` chooses by `Accept-Encoding` and writes `Vary` and the weak
       `ETag`. Left is Moth's: when an answer is packed, above which size, of
       which media types, and never one that holds a secret.
-- [ ] **P10.51 Limits a client can see.** (S) A limited route names what is
+- [x] **P10.51 Limits a client can see.** (S) A limited route names what is
       left and when it is whole again, in the `RateLimit` fields of the IETF
       draft, whose version is named in one place.
 - [ ] **P10.52 Large bodies as a stream.** (L) A handler reads a body, and
       answers with one, piece by piece, within bounds of size and time. A host
       that cannot says so as the application starts.
-- [ ] **P10.53 A crash answered as a `500`.** (S) A panic in a handler is a
+- [x] **P10.53 A crash answered as a `500`.** (S) A panic in a handler is a
       problem document (RFC 9457) and a line in the log with the request's id
       on the native host, and shows nothing of itself. A wasm host, whose
       instance ends, says what it does.
 
 ## The contract
 
-- [ ] **P10.54 A route that is retired.** (S) A route is marked deprecated,
+- [x] **P10.54 A route that is retired.** (S) A route is marked deprecated,
       with the day it goes and what follows it: `Deprecation` (RFC 9745),
       `Sunset` (RFC 8594), a `Link`, and `deprecated` in the document. The
       diff refuses a route taken out before its day.
