@@ -9,16 +9,29 @@
 # branch pushed to and the default branch, so where the gate runs on a
 # branch pushed to before the default branch takes its commits, the first
 # push to it plans from the default branch's last ledger, and what a
-# nightly run on the default branch proved counts too. It goes to <directory>/backlog, with its commit in
-# `commit`. Each artifact <name>-proven made after it, of a commit HEAD's
-# history holds, such as whole.yml's nightly share writes, goes to
-# <directory>/proven-<id> the same way. It writes base=<the backlog's
-# commit> to GITHUB_OUTPUT, the commit the push's own mutants are listed
-# from, or base= where there is no backlog, and the caller falls back on
-# its green base.
+# nightly run on the default branch proved counts too. It goes to
+# <directory>/backlog, with its commit in `commit`. It writes base=<the
+# backlog's commit> to GITHUB_OUTPUT, the commit the push's own mutants are
+# listed from, or base= where there is no backlog, and the caller falls
+# back on its green base, which FALLBACK names.
+#
+# What was proven since goes to <directory>/proven-<id> the same way, from
+# two artifacts:
+#
+#   <name>-proven    of a run on one of BRANCHES, such as whole.yml's nightly
+#                    share writes;
+#   <name>-checked   of a pull request's run, on whatever branch.
+#
+# Either counts only where the run was of a branch of this repository, never
+# a fork's, and where HEAD's history holds its commit, so the code that wrote
+# it is code that landed. And it counts only where it was made after the
+# backlog, or its commit follows the backlog's: what was proven before was
+# taken off the backlog when it was made, and a mutant missed since is not
+# proven by it.
 #
 # It asks the API through `gh api`, or the command KIT_LEDGER_API names,
-# and needs GH_TOKEN with `actions: read` and GITHUB_REPOSITORY.
+# which takes `--paginate --slurp` before a path it reads every page of, and
+# needs GH_TOKEN with `actions: read` and GITHUB_REPOSITORY.
 set -euo pipefail
 
 name="${1:?usage: kit-ledger.sh <name> <directory>}"
@@ -28,12 +41,12 @@ read -r -a api <<<"${KIT_LEDGER_API:-gh api}"
 mkdir -p "$directory"
 
 # Each artifact of a name that is not expired, of a run on one of the
-# branches of this repository rather than of a fork, newest first: id,
-# commit, made.
+# branches named, or on any where none is, of this repository rather than of
+# a fork, newest first: id, commit, made.
 listed() {
-  "${api[@]}" "repos/${GITHUB_REPOSITORY:?}/actions/artifacts?name=${1}&per_page=100" |
-    jq -r --arg branches "$branches" '[.artifacts[]
-      | select((.expired | not) and (.workflow_run.head_branch | IN($branches | splits(" +")))
+  "${api[@]}" --paginate --slurp "repos/${GITHUB_REPOSITORY:?}/actions/artifacts?name=${1}&per_page=100" |
+    jq -r --arg branches "${2-}" '[.[].artifacts[]
+      | select((.expired | not) and ($branches == "" or (.workflow_run.head_branch | IN($branches | splits(" +"))))
                and .workflow_run.head_repository_id == .workflow_run.repository_id)]
       | sort_by(.created_at) | reverse | .[] | "\(.id)\t\(.workflow_run.head_sha)\t\(.created_at)"'
 }
@@ -62,17 +75,33 @@ while IFS=$'\t' read -r id commit created; do
     base="$commit" made="$created"
     break
   fi
-done < <(listed "$name")
+done < <(listed "$name" "$branches")
 
-if [[ -n "$base" ]]; then
-  echo "kit-ledger: the backlog of ${base}, kept ${made}"
+# Whether a commit of HEAD's history follows the one the push's own mutants
+# are listed from.
+since="${base:-${FALLBACK:-}}"
+follows() {
+  local commit="$1"
+  [[ -n "$since" && "$commit" != "$since" ]] && git merge-base --is-ancestor "$since" "$commit" 2>/dev/null
+}
+
+# Fetches each proof listed on stdin that counts.
+proofs() {
+  local id commit created
   while IFS=$'\t' read -r id commit created; do
-    [[ -n "$id" && "$created" > "$made" ]] || continue
-    if held "$commit"; then
+    [[ -n "$id" ]] || continue
+    held "$commit" || continue
+    if [[ -n "$made" && "$created" > "$made" ]] || follows "$commit"; then
       fetch "$id" "$commit" "${directory}/proven-${id}"
       echo "kit-ledger: what was proven at ${commit}, kept ${created}"
     fi
-  done < <(listed "${name}-proven")
+  done
+}
+
+proofs < <(listed "${name}-proven" "$branches")
+proofs < <(listed "${name}-checked")
+if [[ -n "$base" ]]; then
+  echo "kit-ledger: the backlog of ${base}, kept ${made}"
 else
   echo "kit-ledger: no push to ${branches} kept a ledger that HEAD's history holds"
 fi

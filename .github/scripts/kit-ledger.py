@@ -13,7 +13,8 @@ next ones rather than asked again whole. The last push's backlog, the
 mutants it left unproven named at its commit, is in <ledger>/backlog
 (kit-ledger.sh fetches it), and the mutants a later run elsewhere proved,
 as whole.yml's nightly share does, each at its own commit, in
-<ledger>/proven-*. Each directory holds `commit` and a list of names, one
+<ledger>/proven-*, as a pull request's run does of the commit it checked.
+Each directory holds `commit` and a list of names, one
 to a line, as cargo-mutants writes them: `<file>:<line>:<column>: <what>`.
 Every list is read without the terminal's colours, which cargo-mutants
 writes into `--list` where CARGO_TERM_COLOR is `always`, as it is in the
@@ -26,7 +27,12 @@ line, and one on a line the diff changes, or in a file it removes, is
 dropped, since the change's own mutants, <own>, which the caller listed
 from the diff since the backlog's commit, are made from those lines anew.
 It drops what was proven since and what is no mutant of HEAD (<every>, the
-whole list, read where the backlog is not empty), and writes
+whole list, read where the backlog is not empty). One of the change's own is
+dropped too where a proof names it and nothing changed it since the proof's
+commit: <ledger>/proven-*/since.txt lists the mutants of what changed since
+(kit-since.sh), as a line changed elsewhere in a function changes the mutant
+that replaces it whole, and a proof without that list proves none of the
+change's own. Then it writes
 <out>/selected.txt, the change's mutants first and then the backlog's
 oldest, up to what the shards test in their time (MUTANTS_PER_SHARD, as
 shards.py reads it), which shards.py deals over the shards, and
@@ -177,16 +183,22 @@ def at_head(directory: pathlib.Path, listed: str) -> list[str]:
 def plan(ledger: pathlib.Path, own: list[str], every: list[str], out: pathlib.Path, cap: int = CAP) -> str:
     backlog = at_head(ledger / "backlog", "backlog.txt") if (ledger / "backlog").is_dir() else []
     proven: set[str] = set()
+    checked: set[str] = set()
     for directory in sorted(ledger.glob("proven-*")):
-        proven.update(at_head(directory, "proven.txt"))
+        found = set(at_head(directory, "proven.txt"))
+        proven |= found
+        if (directory / "since.txt").is_file():
+            checked |= found - set(names(directory / "since.txt"))
     there = set(every)
     carried = [name for name in backlog if name not in proven and name in there]
-    wanted = unique([*own, *carried])
+    left = [name for name in own if name not in checked]
+    wanted = unique([*left, *carried])
     out.mkdir(parents=True, exist_ok=True)
     (out / "selected.txt").write_text("".join(f"{name}\n" for name in wanted[:cap]))
     (out / "carried.txt").write_text("".join(f"{name}\n" for name in wanted[cap:]))
     before = len(names(ledger / "backlog" / "backlog.txt"))
-    return (f"kit-ledger: {len(own)} mutants of the change, and {len(carried)} of the {before} left "
+    return (f"kit-ledger: {len(own)} mutants of the change, {len(own) - len(left)} of them proven at the "
+            f"commit that brought them, and {len(carried)} of the {before} left "
             f"unproven before, the rest proven since, made anew by the change or made no more; "
             f"{min(len(wanted), cap)} taken, {max(0, len(wanted) - cap)} carried to the next push")
 

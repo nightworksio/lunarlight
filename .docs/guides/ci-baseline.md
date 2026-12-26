@@ -123,6 +123,19 @@ next push takes those off what is carried. A push with no ledger to read,
 such as a project's first, takes the change since the last commit where
 its mutants passed.
 
+A pull request's proof counts on the branch it lands on. Its run keeps what
+its shards caught, at its head, as `<caller>-mutants-ledger-checked`, and a
+push takes those off its own change before it counts what it can test. So a
+push that lands checked work tests what no run has proven, whatever the runs
+before it left red.
+
+Such a proof is taken only where it can be trusted: the run was of the
+repository's own branch and never a fork's, the pushed history holds the
+commit, and nothing changed the mutant since, which `kit-since.sh` asks of
+the tier's own `mutants-list`. What a pull request missed, or never
+reported, is proven by nothing. Only the head of a branch that stands on
+its base is kept, as the tree the run tested is then the head's own.
+
 The bases job deals the mutants a run takes round-robin over the shards,
 and each shard's command is handed its own names alone, in the file
 `MUTANTS_SELECTED` names: cargo-mutants compiles every name it is handed

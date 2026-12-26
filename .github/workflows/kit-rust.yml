@@ -281,7 +281,10 @@ jobs:
   # the change's first, up to what the shards test in their time; the rest
   # is carried to the next push, and whole.yml's nightly share proves what
   # it reaches of it. Without a ledger, as on the first push, the change is
-  # the one since the green base. A pull request takes its change whole.
+  # the one since the green base. A pull request takes its change whole, and
+  # what its run proved at its head comes off the push that brings that head
+  # or a later one, before what the push takes is counted (kit-since.sh), so
+  # a push that lands checked work tests only what no run has proven.
   # They are listed without building, and dealt round-robin over a shard
   # for about every `mutants-per-shard`, 150 by default, each shard's names
   # to a file of its own (shards.py): cargo-mutants compiles every name a shard is handed into
@@ -298,6 +301,7 @@ jobs:
       mutants: ${{ steps.bases.outputs.mutants }}
       vectors: ${{ steps.bases.outputs.vectors }}
       shards: ${{ steps.shards.outputs.shards || '[0]' }}
+      checked: ${{ steps.checked.outputs.checked }}
     steps:
       - &history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -345,6 +349,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
           NAME: ${{ inputs.caller }}-mutants-ledger
+          FALLBACK: ${{ steps.bases.outputs.mutants }}
         run: '"${KIT}/.github/scripts/kit-ledger.sh" "$NAME" "${RUNNER_TEMP}/ledger"'
       - id: shards
         if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
@@ -364,6 +369,7 @@ jobs:
           if [ -d "${RUNNER_TEMP}/ledger/backlog" ]; then
             EVENT=everything BASE="" bash -euo pipefail -c "$LIST" > "${RUNNER_TEMP}/every.txt"
           fi
+          "${KIT}/.github/scripts/kit-since.sh" "${RUNNER_TEMP}/ledger"
           python3 "${KIT}/.github/scripts/kit-ledger.py" plan "${RUNNER_TEMP}/ledger" "${RUNNER_TEMP}/own.txt" "${RUNNER_TEMP}/every.txt" "$plan"
           # shards.py reads and writes below the directory it runs in.
           (cd "$RUNNER_TEMP" && python3 "${KIT}/.github/scripts/shards.py" mutants-selection/selected.txt mutants-selection)
@@ -373,6 +379,14 @@ jobs:
           name: ${{ inputs.caller }}-mutants-selection
           path: ${{ runner.temp }}/mutants-selection
           retention-days: 7
+      # Whether what a pull request's run proves holds at its head: the run
+      # checks out the merge with the base, whose tree is the head's own only
+      # where the head stands on the base.
+      - id: checked
+        if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') && github.event_name == 'pull_request' && !inputs.everything }}
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: if git diff --quiet --end-of-options "$HEAD_SHA" HEAD; then echo "checked=yes" >> "$GITHUB_OUTPUT"; fi
 
   smoke:
     needs: kit
@@ -632,6 +646,19 @@ jobs:
           path: ${{ runner.temp }}/ledger/backlog.txt
           if-no-files-found: error
           retention-days: 30
+      # What a pull request's shards proved of its head, whatever the answer,
+      # for the push that lands it (kit-ledger.sh). One that is not kept is
+      # tested again by that push, and fails nothing here.
+      - if: ${{ always() && needs.bases.outputs.checked == 'yes' }}
+        run: python3 "${KIT}/.github/scripts/kit-ledger.py" proven "${RUNNER_TEMP}/mutants-results" "${RUNNER_TEMP}/ledger/proven.txt"
+      - if: ${{ always() && needs.bases.outputs.checked == 'yes' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.caller }}-mutants-ledger-checked
+          path: ${{ runner.temp }}/ledger/proven.txt
+          retention-days: 30
+          overwrite: true
       # The verdict says why mutants were left: missed, baseline, timeout,
       # unreported or carried (kit-ledger.py settle).
       - id: verdict

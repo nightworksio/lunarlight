@@ -157,7 +157,8 @@ class Plan(Scratch):
         self.assertEqual(self.selection(), (
             [*own, "src/a.rs:2:1: replace a with 0", "src/a.rs:6:1: replace b with 0"],
             ["src/b.rs:9:1: replace d with 0"]))
-        self.assertIn("2 mutants of the change, and 3 of the 4 left unproven before", said)
+        self.assertIn("2 mutants of the change, 0 of them proven at the commit that brought them, "
+                      "and 3 of the 4 left unproven before", said)
         self.assertIn("4 taken, 1 carried", said)
 
     def test_what_was_proven_since_and_what_is_no_longer_made_are_dropped(self):
@@ -192,6 +193,45 @@ class Plan(Scratch):
         directory = self.ledger_of(["src/b.rs:1:1: replace kept with 0"])
         (directory / "backlog/commit").write_text("0" * 40)
         self.assertEqual(ledger.main(["plan", str(directory), "own", "every", str(self.root / "out")]), 2)
+
+    def prove(self, directory: pathlib.Path, name: str, at: str, listed: list[str], since: list[str] | None) -> None:
+        write(directory / f"proven-{name}/proven.txt", listed)
+        (directory / f"proven-{name}/commit").write_text(at)
+        if since is not None:
+            write(directory / f"proven-{name}/since.txt", since)
+
+    def test_the_change_s_own_mutants_a_pull_request_proved_are_not_taken_again(self):
+        """Run 51991295045: 4,554 mutants of the change, each proven by the runs of the pull requests that
+        brought them, over a cap of 2,400, so 2,154 were carried."""
+        own = [f"src/a.rs:{line}:{column}: replace x with 0" for line in range(1, 12) for column in range(1, 415)]
+        own = own[:4554]
+        directory = self.ledger_of([])
+        said = ledger.plan(directory, own, own, self.root / "out")
+        self.assertIn("2400 taken, 2154 carried", said)
+        self.prove(directory, "2", self.second, own, [])
+        said = ledger.plan(directory, own, own, self.root / "out")
+        self.assertIn("4554 mutants of the change, 4554 of them proven at the commit that brought them", said)
+        self.assertIn("0 taken, 0 carried", said)
+
+    def test_a_proof_is_no_proof_of_a_mutant_changed_since_or_with_nothing_said_of_what_changed(self):
+        kept, body, missed = (f"src/a.rs:{line}:1: replace f with 0" for line in (1, 2, 3))
+        directory = self.ledger_of([])
+        # The mutant that replaces the whole function on line 2, whose body
+        # changed on another line, is among those of what changed since.
+        self.prove(directory, "1", self.first, [kept, body], [body])
+        ledger.plan(directory, [kept, body, missed], [kept, body, missed], self.root / "out")
+        self.assertEqual(self.selection(), ([body, missed], []))
+        (directory / "proven-1/since.txt").unlink()
+        ledger.plan(directory, [kept, body, missed], [kept, body, missed], self.root / "out")
+        self.assertEqual(self.selection(), ([kept, body, missed], []))
+
+    def test_what_one_proof_says_nothing_of_another_proves(self):
+        first, second = "src/a.rs:1:1: replace f with 0", "src/a.rs:4:1: replace new with 0"
+        directory = self.ledger_of([])
+        self.prove(directory, "1", self.first, [first], [second])
+        self.prove(directory, "2", self.second, [second], [])
+        ledger.plan(directory, [first, second], [first, second], self.root / "out")
+        self.assertEqual(self.selection(), ([], []))
 
     def test_a_commit_that_is_no_hash_is_refused_before_git_reads_it(self):
         directory = self.ledger_of(["src/b.rs:1:1: replace kept with 0"])
@@ -428,8 +468,11 @@ class Fetch(Scratch):
         self.fake = self.root / "fake.py"
         self.fake.write_text("import json, os, sys\n"
                              "answers = json.loads(open(os.environ['FAKE']).read())\n"
-                             "path = sys.argv[1]\n"
-                             "sys.stdout.buffer.write(bytes.fromhex(answers[path]))\n")
+                             "found = bytes.fromhex(answers[sys.argv[-1]])\n"
+                             "pages = {'--paginate', '--slurp'} <= set(sys.argv[1:-1])\n"
+                             "sys.stdout.buffer.write(b'[' + found + b']' if pages else found)\n")
+        self.listing("rust-mutants-ledger-proven", [])
+        self.listing("rust-mutants-ledger-checked", [])
 
     def artifact(self, id_: int, sha: str, created: str, files: dict[str, str], branch: str = "main",
                  fork: bool = False, expired: bool = False) -> dict:
@@ -446,7 +489,7 @@ class Fetch(Scratch):
         self.answers[f"repos/o/r/actions/artifacts?name={name}&per_page=100"] = \
             json.dumps({"artifacts": artifacts}).encode().hex()
 
-    def fetch(self) -> subprocess.CompletedProcess:
+    def fetch(self, **more) -> subprocess.CompletedProcess:
         answers = self.root / "answers.json"
         answers.write_text(json.dumps(self.answers))
         output = self.root / "output"
@@ -455,7 +498,7 @@ class Fetch(Scratch):
                               cwd=self.repository, capture_output=True, text=True, check=False,
                               env={**os.environ, **ISOLATED, "FAKE": str(answers), "GITHUB_REPOSITORY": "o/r",
                                    "KIT_LEDGER_API": f"{sys.executable} {self.fake}", "GITHUB_OUTPUT": str(output),
-                                   "BRANCHES": self.branches})
+                                   "BRANCHES": self.branches, **more})
 
     def base(self) -> str:
         return (self.root / "output").read_text().strip()
@@ -497,6 +540,57 @@ class Fetch(Scratch):
         self.assertEqual(self.fetch().returncode, 0)
         self.assertEqual(self.base(), f"base={self.old}")
 
+    def proofs(self) -> list[str]:
+        return sorted(path.name for path in (self.root / "ledger").glob("proven-*"))
+
+    def test_a_pull_request_s_proof_of_a_commit_after_the_backlog_s_counts_whenever_it_was_made(self):
+        """Runs 51979504522 and 51991295045: the pull requests' runs proved every mutant of their heads before
+        the pushes that landed them, so before and after the backlog both, and on branches of their own."""
+        landed = commit(self.repository, {"a": "3"})
+        self.listing("rust-mutants-ledger", [
+            self.artifact(1, self.new, "2026-12-26T01:32:10Z", {"backlog.txt": ""})])
+        self.listing("rust-mutants-ledger-checked", [
+            self.artifact(2, landed, "2026-12-26T18:00:00Z", {"proven.txt": "after\n"}, branch="integration/a"),
+            self.artifact(3, landed, "2026-12-25T18:00:00Z", {"proven.txt": "before\n"}, branch="integration/b"),
+            self.artifact(4, landed, "2026-12-26T18:00:00Z", {"proven.txt": "fork\n"}, branch="topic", fork=True),
+            self.artifact(5, "f" * 40, "2026-12-26T18:00:00Z", {"proven.txt": "elsewhere\n"}, branch="topic"),
+            self.artifact(6, landed, "2026-12-26T18:00:00Z", {"proven.txt": "gone\n"}, branch="topic", expired=True),
+            # Of the backlog's own commit or one before it: the backlog was
+            # made with it, so a mutant it holds was missed since.
+            self.artifact(7, self.new, "2026-12-26T01:00:00Z", {"proven.txt": "same\n"}, branch="topic"),
+            self.artifact(8, self.old, "2026-12-26T01:00:00Z", {"proven.txt": "old\n"}, branch="topic"),
+            self.artifact(9, self.new, "2026-12-26T02:00:00Z", {"proven.txt": "again\n"}, branch="topic")])
+        run = self.fetch()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.base(), f"base={self.new}")
+        self.assertEqual(self.proofs(), ["proven-2", "proven-3", "proven-9"])
+        self.assertEqual((self.root / "ledger/proven-3/commit").read_text().strip(), landed)
+
+    def test_a_proof_under_the_nightly_s_name_is_read_of_the_pushed_branches_alone(self):
+        self.listing("rust-mutants-ledger", [
+            self.artifact(1, self.old, "2026-12-01T00:00:00Z", {"backlog.txt": ""})])
+        self.listing("rust-mutants-ledger-proven", [
+            self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"}, branch="topic"),
+            self.artifact(3, self.new, "2026-11-30T00:00:00Z", {"proven.txt": "x\n"})])
+        self.assertEqual(self.fetch().returncode, 0)
+        self.assertEqual(self.proofs(), ["proven-3"])
+
+    def test_without_a_backlog_the_proofs_after_the_fallback_count(self):
+        self.listing("rust-mutants-ledger", [])
+        self.listing("rust-mutants-ledger-checked", [
+            self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"}, branch="topic"),
+            self.artifact(3, self.old, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"}, branch="topic")])
+        self.assertEqual(self.fetch(FALLBACK=self.old).returncode, 0)
+        self.assertEqual(self.base(), "base=")
+        self.assertEqual(self.proofs(), ["proven-2"])
+
+    def test_without_a_backlog_or_a_fallback_no_proof_counts(self):
+        self.listing("rust-mutants-ledger", [])
+        self.listing("rust-mutants-ledger-checked", [
+            self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"proven.txt": "x\n"}, branch="topic")])
+        self.assertEqual(self.fetch(FALLBACK="").returncode, 0)
+        self.assertEqual(self.proofs(), [])
+
     def test_without_a_backlog_head_holds_there_is_no_base(self):
         self.listing("rust-mutants-ledger", [self.artifact(2, "f" * 40, "2026-12-03T00:00:00Z", {"backlog.txt": ""})])
         run = self.fetch()
@@ -504,6 +598,60 @@ class Fetch(Scratch):
         self.assertEqual(self.base(), "base=")
         self.assertIn("no push to main kept a ledger", run.stdout)
         self.assertFalse((self.root / "ledger/backlog").exists())
+
+
+class Since(Scratch):
+    """kit-since.sh, whose LIST names a mutant of each file changed since BASE."""
+
+    LIST = 'echo "$EVENT $BASE" >> ../ran; git diff --name-only "$BASE" HEAD | sed "s/$/:1:1: x/"'
+
+    def setUp(self):
+        super().setUp()
+        self.repository = self.root / "repository"
+        self.repository.mkdir()
+        git(self.repository, "init", "-q")
+        self.commits = [commit(self.repository, {name: "1"}) for name in ["a", "b", "c"]]
+
+    def since(self, proofs: dict[str, str], listing: str = LIST, **more) -> tuple[subprocess.CompletedProcess, dict]:
+        for name, at in proofs.items():
+            write(self.root / f"ledger/proven-{name}/commit", [at])
+        (self.root / "ledger").mkdir(exist_ok=True)
+        run = subprocess.run(["bash", str(HERE / "kit-since.sh"), str(self.root / "ledger")], cwd=self.repository,
+                             env={**os.environ, **ISOLATED, "LIST": listing, **more}, capture_output=True, text=True,
+                             check=False)
+        found = {path.parent.name.removeprefix("proven-"): path.read_text().splitlines()
+                 for path in (self.root / "ledger").glob("proven-*/since.txt")}
+        return run, found
+
+    def ran(self) -> list[str]:
+        path = self.root / "ran"
+        return path.read_text().splitlines() if path.exists() else []
+
+    def test_each_commit_is_listed_once_as_a_push_from_it_and_head_not_at_all(self):
+        first, second, head = self.commits
+        run, found = self.since({"1": first, "2": second, "3": second, "4": head})
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(found, {"1": ["b:1:1: x", "c:1:1: x"], "2": ["c:1:1: x"], "3": ["c:1:1: x"], "4": []})
+        self.assertEqual(sorted(self.ran()), sorted([f"push {first}", f"push {second}"]))
+
+    def test_a_list_that_cannot_be_made_leaves_the_proof_without_one(self):
+        run, found = self.since({"1": self.commits[0]}, "echo half; exit 3")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(found, {})
+        self.assertIn(f"::warning::kit-since: what changed since {self.commits[0]} could not be listed", run.stdout)
+
+    def test_the_newest_commits_are_listed_up_to_the_most(self):
+        for at, name in enumerate(["a", "b", "c"]):
+            git(self.repository, "-c", "core.commentChar=;", "tag", name, self.commits[at])
+        with unittest.mock.patch.dict(os.environ, {"GIT_COMMITTER_DATE": "2030-01-01T00:00:00Z"}):
+            newest = commit(self.repository, {"d": "1"})
+        commit(self.repository, {"e": "1"})
+        _, found = self.since({"1": self.commits[0], "2": newest}, MOST="1")
+        self.assertEqual(found, {"2": ["e:1:1: x"]})
+
+    def test_a_ledger_with_no_proof_lists_nothing(self):
+        run, found = self.since({})
+        self.assertEqual((run.returncode, found, self.ran()), (0, {}, []), run.stderr)
 
 
 class Workflows(unittest.TestCase):
@@ -520,6 +668,21 @@ class Workflows(unittest.TestCase):
                       kit)
         self.assertIn("          pattern: ${{ inputs.caller }}-mutants-shard-*\n", kit)
         self.assertIn("          name: ${{ inputs.caller }}-mutants-shard-${{ matrix.shard }}\n", kit)
+
+    def test_a_pull_request_s_proof_is_kept_at_its_head_under_the_name_a_push_reads(self):
+        kit = self.read("workflows/kit-rust.yml")
+        script = (HERE / "kit-ledger.sh").read_text()
+        self.assertIn('listed "${name}-checked")', script)
+        keep = kit.index("          name: ${{ inputs.caller }}-mutants-ledger-checked\n")
+        step = kit[kit.rindex("\n      - if:", 0, keep):keep]
+        self.assertIn("needs.bases.outputs.checked == 'yes'", step)
+        self.assertIn("      checked: ${{ steps.checked.outputs.checked }}\n", kit)
+        checked = kit[kit.index("      - id: checked\n"):]
+        self.assertIn("github.event_name == 'pull_request' && !inputs.everything }}", checked.splitlines()[1])
+        self.assertIn('git diff --quiet --end-of-options "$HEAD_SHA" HEAD; then', checked)
+        self.assertIn("          FALLBACK: ${{ steps.bases.outputs.mutants }}\n", kit)
+        # Listed before the plan reads what the lists say.
+        self.assertLess(kit.index('kit-since.sh" "${RUNNER_TEMP}/ledger"'), kit.index('kit-ledger.py" plan '))
 
     def test_whole_keeps_its_proofs_under_the_name_the_gate_s_ledger_reads(self):
         self.assertRegex(self.read("workflows/ci.yml"),
