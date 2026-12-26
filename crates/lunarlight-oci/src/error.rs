@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_http::{HttpError, TooLong, UnansweredKind};
+use lunarlight_http::{ServiceAnswer, UnansweredKind};
 
 /// What went wrong.
 ///
@@ -190,10 +190,11 @@ impl fmt::Display for Kind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     kind: Kind,
-    status: Option<u16>,
-    long: Option<TooLong>,
+    /// What was answered, or why nothing was: the status, the limit an
+    /// answer too long was read within and the client's account, as every
+    /// client of a service holds them.
+    answered: ServiceAnswer,
     origin: Option<String>,
-    unanswered: Option<HttpError>,
 }
 
 impl Error {
@@ -201,17 +202,15 @@ impl Error {
     pub(crate) const fn new(kind: Kind) -> Self {
         Self {
             kind,
-            status: None,
-            long: None,
+            answered: ServiceAnswer::NONE,
             origin: None,
-            unanswered: None,
         }
     }
 
     /// An error of `kind`, the registry having answered `status`.
     pub(crate) fn answered(kind: Kind, status: u16) -> Self {
         Self {
-            status: Some(status),
+            answered: ServiceAnswer::of(status),
             ..Self::new(kind)
         }
     }
@@ -230,16 +229,6 @@ impl Error {
         Self { origin, ..self }
     }
 
-    /// The client's `error`: nothing answered.
-    #[must_use]
-    pub fn unanswered(error: HttpError) -> Self {
-        let kind = Kind::Unanswered(error.unanswered());
-        Self {
-            unanswered: Some(error),
-            ..Self::new(kind)
-        }
-    }
-
     /// What went wrong.
     #[must_use]
     pub const fn reason(&self) -> Kind {
@@ -253,22 +242,6 @@ impl Error {
         self.kind.name()
     }
 
-    /// The status the registry or its token service answered with, where
-    /// it answered one that is part of the reason.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.status
-    }
-
-    /// The most bytes of a body that were read, where it was longer: the
-    /// limit that held, as the client read the answer or the registry's
-    /// limits read the manifest, which may be less than the request asked
-    /// for where an egress policy reads less.
-    #[must_use]
-    pub const fn most(&self) -> Option<usize> {
-        TooLong::most_of(self.long)
-    }
-
     /// The origin a redirect, a page, an upload or a token service led to,
     /// where that is the reason, or that of the token service that
     /// answered: its scheme, host and port, and never the rest of the URL,
@@ -277,45 +250,15 @@ impl Error {
     pub fn origin(&self) -> Option<&str> {
         self.origin.as_deref()
     }
-
-    /// The client's account of why nothing answered, where nothing did.
-    #[must_use]
-    pub const fn unanswered_by(&self) -> Option<&HttpError> {
-        self.unanswered.as_ref()
-    }
 }
 
 /// The reason, then the most bytes read of a body too long, the status and
 /// the origin where there are any.
-/// Nothing answered: the client's error, as [`Error::unanswered`] keeps
-/// it, so that [`run`](crate::run) hands it on as a flow's own.
-impl From<HttpError> for Error {
-    fn from(error: HttpError) -> Self {
-        Self::unanswered(error)
-    }
-}
-
-/// An answer longer than is read, named by the limit that held.
-impl From<TooLong> for Error {
-    fn from(long: TooLong) -> Self {
-        Self {
-            long: Some(long),
-            ..Self::new(Kind::TooLong)
-        }
-    }
-}
-
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(error) = &self.unanswered {
-            return write!(f, "{}: {error}", self.kind);
-        }
-        fmt::Display::fmt(&self.kind, f)?;
-        if let Some(long) = self.long {
-            write!(f, "{}", long.clause())?;
-        }
-        if let Some(status) = self.status {
-            write!(f, " ({status})")?;
+        self.answered.fmt_after(&self.kind, f)?;
+        if self.answered.unanswered_by().is_some() {
+            return Ok(());
         }
         if let Some(origin) = &self.origin {
             write!(f, " at {origin}")?;
@@ -324,11 +267,28 @@ impl fmt::Display for Error {
     }
 }
 
+lunarlight_http::answers!(Error.answered:
+    /// The registry's, or its token service's.
+    status,
+    /// The limit held as the client read the answer or as the registry's
+    /// limits read the manifest.
+    most,
+    unanswered_by,
+);
+
+// A flow hands a client's error on as its own, and an answer longer than
+// is read is named by the limit that held.
+lunarlight_http::answers!(Error.answered where
+    unanswered => Kind::Unanswered,
+    too_long => Kind::TooLong,
+);
+
 impl std::error::Error for Error {}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lunarlight_http::HttpError;
     use lunarlight_secret::SecretText;
 
     #[test]

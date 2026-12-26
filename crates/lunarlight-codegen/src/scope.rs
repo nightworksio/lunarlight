@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::casing::Casing;
+use crate::Casing;
 use crate::language::Language;
 use crate::reserved::Place;
 

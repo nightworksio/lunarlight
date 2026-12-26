@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "push/onto-an-array-of-lines-without-a-last-comma",
+  "input": {
+    "text": "a = [\n  1,\n  2 # two\n]\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "integer": 3
+    }
+  },
+  "expect": {
+    "ok": "a = [\n  1,\n  2, # two\n  3\n]\n"
+  }
+}

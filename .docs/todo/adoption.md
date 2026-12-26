@@ -411,7 +411,7 @@ which is taken when; each box earns its place by P8's rule.
       is percent-encoded and held to the schemes. A plain `fn` keeps
       `Options` `Copy` and `Debug`; it has no equality. Rust only, as the
       crate is, with vectors that name the function by a word.
-- [ ] **P9.166 `markdown`: the links of a document.** (agent:
+- [ ] **P9.188 `markdown`: the links of a document.** (agent:
       `lunarlight-extractor`, M) `links(text, &Options)` lists each link
       and image with its kind, destination, title, label and the bytes of
       all of it and of its text, and each link reference definition, read
@@ -488,3 +488,14 @@ which is taken when; each box earns its place by P8's rule.
       with the caller. The owner's choices: a bare `pt` is Brazil's
       Portuguese, as CLDR reads it, and a kept part's tag is read within
       a fixed bound.
+- [ ] **P9.187 `prose`: whether a text is prose or a token.** (agent:
+      `lunarlight-extractor`, M) A new L2 crate, `lunarlight-prose`:
+      `kind(text, &Thresholds)` answers `Prose`, `Url`, `Email`, `Path`,
+      `Identifier` with its style, `CssClasses`, `Number`, `Pattern` (a
+      date or printf), `Mime`, `Regex`, `Symbol`, `Blank` or `Other`, the
+      first that fits in one order. The owner's choices: its name; Rust,
+      TypeScript and PHP; a separate `Other` for a text that fits no kind
+      and is too short to call prose; and one capitalised word, `Save`,
+      is prose. Only the first 16 KiB are read. A pure TypeScript
+      package and the extension's `Lunarlight\Prose\Prose`, with vectors
+      under `vectors/prose/`.

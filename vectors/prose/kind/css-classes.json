@@ -1,0 +1,36 @@
+{
+  "component": "prose",
+  "case": "kind/css-classes",
+  "input": {
+    "texts": [
+      "btn btn-primary",
+      "flex items-center justify-between",
+      "text-sm font-bold",
+      "nav__item nav__item--active",
+      "md:w-1/2 lg:w-1/3",
+      "-mt-2 px-4",
+      "hover:underline",
+      "save changes",
+      "a well-known fact",
+      "Btn btn-primary",
+      "see https://example.com",
+      "btn-primary"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "btn btn-primary": "css_classes",
+      "flex items-center justify-between": "css_classes",
+      "text-sm font-bold": "css_classes",
+      "nav__item nav__item--active": "css_classes",
+      "md:w-1/2 lg:w-1/3": "css_classes",
+      "-mt-2 px-4": "css_classes",
+      "hover:underline": "css_classes",
+      "save changes": "prose",
+      "a well-known fact": "prose",
+      "Btn btn-primary": "prose",
+      "see https://example.com": "prose",
+      "btn-primary": "identifier:kebab"
+    }
+  }
+}

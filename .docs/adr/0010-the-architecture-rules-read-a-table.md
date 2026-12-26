@@ -7,9 +7,9 @@
 
 `lunarlight-arch` holds the rules of AGENTS.md as tests
 ([ADR-0001](0001-independent-components-in-layers.md)). Each rule needs
-facts: which layer a crate is in, whether it is an adapter, which sibling
-it may name, whether it may hold `unsafe`, which runtimes no core crate may
-reach.
+facts: which layer a crate is in and at which rank, whether it is an
+adapter, which sibling it may name, whether it may hold `unsafe`, which
+runtimes no core crate may reach.
 
 Any workspace of independent crates in layers needs the same rules, with
 other crates and other layers. Where the facts are written into the rules,
@@ -24,8 +24,8 @@ exists to end (SPEC 1.3).
    prints nothing. A test asserts that the answer is empty.
 
 2. **A table is plain data,** built when the crate that holds it is
-   compiled: a `Row` for each crate, with its layer, its role, the
-   siblings it may name, whether it may hold `unsafe` and which bans on
+   compiled: a `Row` for each crate, with its layer, its rank within it,
+   its role, the siblings it may name, whether it may hold `unsafe` and which bans on
    ambient I/O it lifts, and beside the rows what no core crate may reach
    and what is only ever a development or an optional dependency.
 

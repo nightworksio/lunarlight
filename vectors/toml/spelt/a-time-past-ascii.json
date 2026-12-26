@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-time-past-ascii",
+  "input": {
+    "text": "0７:32:00"
+  },
+  "expect": {
+    "ok": null
+  }
+}

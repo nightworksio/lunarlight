@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-date-and-more",
+  "input": {
+    "text": "1979-05-27x"
+  },
+  "expect": {
+    "ok": null
+  }
+}

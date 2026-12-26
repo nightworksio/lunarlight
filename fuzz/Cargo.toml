@@ -39,6 +39,9 @@ lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
 lunarlight-crypto-rustcrypto = { path = "../crates/lunarlight-crypto-rustcrypto", default-features = false, features = ["ed25519", "rsa"] }
 lunarlight-csv = { path = "../crates/lunarlight-csv" }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
+# With the languages the target reads alone: Blade, PHP and what `script`
+# reads, and no Rust, which would bring a parser no target runs.
+lunarlight-facts = { path = "../crates/lunarlight-facts", default-features = false, features = ["blade", "php", "script"] }
 lunarlight-feed = { path = "../crates/lunarlight-feed" }
 lunarlight-forge = { path = "../crates/lunarlight-forge" }
 lunarlight-gateway = { path = "../crates/lunarlight-gateway" }
@@ -49,6 +52,9 @@ lunarlight-gzip = { path = "../crates/lunarlight-gzip" }
 lunarlight-hls = { path = "../crates/lunarlight-hls" }
 lunarlight-ical = { path = "../crates/lunarlight-ical" }
 lunarlight-ident = { path = "../crates/lunarlight-ident" }
+# A domain name in any script written in ASCII and in Unicode, and the
+# grammar of a host name, each a target's own subject.
+lunarlight-idna = { path = "../crates/lunarlight-idna" }
 lunarlight-llm = { path = "../crates/lunarlight-llm" }
 lunarlight-http = { path = "../crates/lunarlight-http" }
 lunarlight-ip = { path = "../crates/lunarlight-ip" }
@@ -70,6 +76,7 @@ lunarlight-oauth = { path = "../crates/lunarlight-oauth" }
 lunarlight-oci = { path = "../crates/lunarlight-oci" }
 # How a target polls a future once, where its implementations answer at once.
 lunarlight-port = { path = "../crates/lunarlight-port" }
+lunarlight-prose = { path = "../crates/lunarlight-prose" }
 lunarlight-redact = { path = "../crates/lunarlight-redact" }
 lunarlight-registry = { path = "../crates/lunarlight-registry" }
 lunarlight-schedule = { path = "../crates/lunarlight-schedule" }
@@ -89,6 +96,9 @@ lunarlight-tar = { path = "../crates/lunarlight-tar" }
 # cryptography, which a push is written through.
 lunarlight-testkit = { path = "../crates/lunarlight-testkit", default-features = false, features = ["clock", "crypto", "rand"] }
 lunarlight-token = { path = "../crates/lunarlight-token" }
+lunarlight-toml = { path = "../crates/lunarlight-toml" }
+# A trace's context, read from what another service sends.
+lunarlight-trace = { path = "../crates/lunarlight-trace" }
 lunarlight-translate = { path = "../crates/lunarlight-translate" }
 # Where the grapheme clusters of any text end.
 lunarlight-unicode = { path = "../crates/lunarlight-unicode" }
@@ -387,6 +397,16 @@ test = false
 doc = false
 bench = false
 
+# `prose::kind` asked what any text is under any thresholds: one answer
+# however often it is asked, the same for the bytes it reads alone, and the
+# thresholds deciding between prose and other only.
+[[bin]]
+name = "prose_kind"
+path = "fuzz_targets/prose_kind.rs"
+test = false
+doc = false
+bench = false
+
 # Every key reader of `crypto`, each key it reads written back and read again.
 [[bin]]
 name = "crypto_keys"
@@ -464,6 +484,15 @@ bench = false
 [[bin]]
 name = "locale_read"
 path = "fuzz_targets/locale_read.rs"
+test = false
+doc = false
+bench = false
+
+# The words of address `locale` finds in any text, for every language that
+# has them and for the tag the text starts with.
+[[bin]]
+name = "locale_address"
+path = "fuzz_targets/locale_address.rs"
 test = false
 doc = false
 bench = false
@@ -549,12 +578,22 @@ test = false
 doc = false
 bench = false
 
-# The `.env`, INI and TOML readers and editors of `config`, its regions and
-# its marker, each read back as what it wrote, and any byte of any text read
-# as where a TOML reader refused it.
+# The `.env`, INI and PHP readers and editors of `config`, its regions and
+# its marker, each read back as what it wrote.
 [[bin]]
 name = "config_edit"
 path = "fuzz_targets/config_edit.rs"
+test = false
+doc = false
+bench = false
+
+# The reader, the editor and the string writer of `toml`: a file read back
+# as what was written, a value where the file says it is, any text written
+# as a string that reads back, and any byte of any text read as where a TOML
+# reader refused it.
+[[bin]]
+name = "toml_edit"
+path = "fuzz_targets/toml_edit.rs"
 test = false
 doc = false
 bench = false
@@ -836,6 +875,55 @@ bench = false
 [[bin]]
 name = "browser_shots"
 path = "fuzz_targets/browser_shots.rs"
+test = false
+doc = false
+bench = false
+
+# The readers of `http` that take a field or a part of a URL a stranger
+# wrote: a cookie and a jar, a `Link`, a structured field, a range, a media
+# type, a path template, a form, an escape and a reference, each within its
+# bounds and what its writer writes read back as itself.
+[[bin]]
+name = "http_fields"
+path = "fuzz_targets/http_fields.rs"
+test = false
+doc = false
+bench = false
+
+# `url::Url::parse` and `join` over any text: what is read is written one
+# way, each part where its place says, and a login never shown.
+[[bin]]
+name = "url_parse"
+path = "fuzz_targets/url_parse.rs"
+test = false
+doc = false
+bench = false
+
+# `idna`'s `to_ascii` and `to_unicode` under any options, each read again as
+# itself, its host check under any rules, an A-label, Punycode and NFC.
+[[bin]]
+name = "idna_to_ascii"
+path = "fuzz_targets/idna_to_ascii.rs"
+test = false
+doc = false
+bench = false
+
+# `trace`'s readers of a `traceparent`, a `tracestate` and a request's
+# headers, each written back and read as itself, and of a gRPC answer.
+[[bin]]
+name = "trace_context"
+path = "fuzz_targets/trace_context.rs"
+test = false
+doc = false
+bench = false
+
+# `facts`' readers of Blade, PHP, Vue, JavaScript and TypeScript over any
+# text: every location within the source between two characters, on its
+# line and at its column, and every fact that names another naming one
+# that is there.
+[[bin]]
+name = "facts_read"
+path = "fuzz_targets/facts_read.rs"
 test = false
 doc = false
 bench = false

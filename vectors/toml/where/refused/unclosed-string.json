@@ -1,0 +1,24 @@
+{
+  "component": "toml",
+  "case": "where/refused/unclosed-string",
+  "input": {
+    "text": "name = \"a\"\nmode = \"fast\n",
+    "span": {
+      "start": 23,
+      "end": 23
+    },
+    "message": "invalid basic string, expected `\"`"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 23,
+      "line": 2,
+      "column": 13,
+      "path": [
+        "mode"
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

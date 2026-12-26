@@ -1,0 +1,15 @@
+{
+  "component": "toml",
+  "case": "rename/a-dotted-key-in-an-inline-table",
+  "input": {
+    "text": "t = { a.b = 1, c = 2 }\n",
+    "path": [
+      "t",
+      "a"
+    ],
+    "key": "x"
+  },
+  "expect": {
+    "ok": "t = { x.b = 1, c = 2 }\n"
+  }
+}

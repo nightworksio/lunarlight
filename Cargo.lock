@@ -1758,6 +1758,7 @@ dependencies = [
  "lunarlight-pace",
  "lunarlight-port",
  "lunarlight-problem",
+ "lunarlight-prose",
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-registry",
@@ -1785,6 +1786,7 @@ dependencies = [
  "lunarlight-store-sqlite-dialect",
  "lunarlight-tar",
  "lunarlight-token",
+ "lunarlight-toml",
  "lunarlight-trace",
  "lunarlight-translate",
  "lunarlight-unicode",
@@ -2089,12 +2091,12 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-testkit",
+ "lunarlight-toml",
  "lunarlight-yaml",
  "php-ast",
  "php-rs-parser",
  "serde",
  "serde_json",
- "toml",
 ]
 
 [[package]]
@@ -2689,6 +2691,7 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-problem",
  "lunarlight-testkit",
+ "lunarlight-unicode",
  "serde_json",
 ]
 
@@ -2726,12 +2729,12 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-testkit",
+ "lunarlight-toml",
  "lunarlight-xml",
  "lunarlight-yaml",
  "markdown",
  "serde",
  "serde_json",
- "toml",
  "unicode-segmentation",
 ]
 
@@ -3244,6 +3247,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-prose"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-named",
+ "lunarlight-testkit",
+ "lunarlight-unicode",
+ "lunarlight-url",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-rand"
 version = "0.0.0"
 dependencies = [
@@ -3669,6 +3684,19 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-toml"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-calendar",
+ "lunarlight-lines",
+ "lunarlight-problem",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]

@@ -271,14 +271,23 @@ fn an_answer_that_is_no_success_is_refused_with_what_was_said_withheld() {
         .unwrap_err();
     assert_eq!(error.reason(), IdTokenKind::Refused);
     assert_eq!(error.status(), Some(403));
-    let said = error.said().unwrap();
+    let said = error.said().unwrap().as_str();
     assert!(!said.contains(&token), "{said}");
     assert!(
         error
             .to_string()
             .starts_with("GitHub Actions refused the request for an ID token with 403: ")
     );
-    assert!(std::error::Error::source(&error).is_some());
+    // The call's refusal is beneath, and no client's account of a silence.
+    let beneath = std::error::Error::source(&error);
+    assert!(beneath.is_some());
+    assert_eq!(
+        beneath
+            .and_then(|beneath| beneath.downcast_ref::<CallError>())
+            .map(CallError::status),
+        Some(403)
+    );
+    assert_eq!(error.unanswered_by(), None);
 }
 
 #[test]
@@ -345,10 +354,18 @@ fn the_flow_asks_once_and_reads_the_answer() {
 #[test]
 fn nothing_answering_is_unreachable() {
     let url = SecretText::plain("https://token.example");
-    let error = IdTokenError::from(HttpError::new(UnansweredKind::Unconnected, &url, "refused"));
+    let http = HttpError::new(UnansweredKind::Unconnected, &url, "refused");
+    let error = IdTokenError::from(http.clone());
     assert_eq!(error.reason(), IdTokenKind::Unreachable);
-    assert!(error.http().is_some());
-    assert!(std::error::Error::source(&error).is_some());
+    assert_eq!(error.unanswered_by(), Some(&http));
+    assert_eq!(
+        std::error::Error::source(&error).map(ToString::to_string),
+        Some(http.to_string())
+    );
+    assert_eq!(
+        (error.status(), error.said(), error.most()),
+        (None, None, None)
+    );
     assert!(
         error
             .to_string()
@@ -369,7 +386,7 @@ fn nothing_answering_the_ci_asked_names_it() {
         (error.reason(), error.ci()),
         (IdTokenKind::Unreachable, Some(Ci::GithubActions))
     );
-    assert!(error.http().is_some());
+    assert!(error.unanswered_by().is_some());
 }
 
 #[test]

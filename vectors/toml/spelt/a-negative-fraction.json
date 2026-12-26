@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-negative-fraction",
+  "input": {
+    "text": "-0.01"
+  },
+  "expect": {
+    "ok": "float"
+  }
+}

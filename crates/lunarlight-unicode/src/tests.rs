@@ -12,6 +12,8 @@ fn every_file_names_the_one_version() {
         ("numeric", include_str!("../data/numeric.txt")),
         ("white-space", include_str!("../data/white-space.txt")),
         ("marks", include_str!("../data/marks.txt")),
+        ("word", include_str!("../data/word.txt")),
+        ("small-letters", include_str!("../data/small-letters.txt")),
         ("graphemes", include_str!("../data/graphemes.txt")),
         (
             "grapheme-break-test",

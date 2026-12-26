@@ -1,0 +1,25 @@
+{
+  "component": "toml",
+  "case": "where/refused/invalid-type-in-a-table",
+  "input": {
+    "text": "[server]\nport = \"x\"\nhost = \"h\"\n",
+    "span": {
+      "start": 16,
+      "end": 19
+    },
+    "message": "invalid type: string \"x\", expected u16"
+  },
+  "expect": {
+    "ok": {
+      "error": "invalid_type",
+      "at": 16,
+      "line": 2,
+      "column": 8,
+      "path": [
+        "server",
+        "port"
+      ],
+      "fix": "Write the value as the type the setting takes, such as text in quotes."
+    }
+  }
+}

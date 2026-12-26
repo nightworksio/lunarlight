@@ -1,5 +1,29 @@
 //! The constants the twins in other languages hold themselves to, written
 //! into `tables.json` for their tests to read: the limits a document is
-//! read within where its caller sets none.
+//! read within where its caller sets none, the most bytes of a digest and
+//! of a resource, the most bytes of an inbox's answer that are read, and
+//! the greatest count a collection states.
 
-lunarlight_testkit::limits_tables!(crate::Limits);
+use lunarlight_testkit::tables::Tables;
+use serde_json::json;
+
+use crate::outbox::MOST_ANSWER_BYTES;
+use crate::webfinger::MOST_RESOURCE;
+use crate::{Limits, MOST_COUNT, MOST_DIGEST};
+
+#[test]
+fn the_tables_are_the_constants() {
+    let limits = Limits::new();
+    Tables::new(env!("CARGO_MANIFEST_DIR"))
+        .check(&json!({
+            "LIMITS": {
+                "bytes": limits.most_bytes(),
+                "depth": limits.most_depth(),
+            },
+            "MOST_ANSWER_BYTES": MOST_ANSWER_BYTES,
+            "MOST_COUNT": MOST_COUNT,
+            "MOST_DIGEST": MOST_DIGEST,
+            "MOST_RESOURCE": MOST_RESOURCE,
+        }))
+        .unwrap();
+}

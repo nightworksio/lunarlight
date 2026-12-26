@@ -254,6 +254,50 @@ in [L1 values](l1.md).
   that is not UTF-8 is refused as `syntax` at its first byte that is no
   part of a character.
 
+## L1 `lunarlight-toml` (Rust + TS)
+
+- A TOML file another program owns, read and edited a value at a time with every
+  other byte as it was. `Toml::read` reads the file's structure as TOML 1.1 has
+  it: its headers, arrays of tables, dotted and quoted keys, strings with their
+  escapes, arrays and inline tables, each with where it is written. How a number
+  or a date is spelt is left to the reader of the program the file is for.
+- A file answers the `Value` at a key path, each step a key of a table or the
+  index of an item of an array from `0`; `keys`, the keys of a table in the
+  file's order; `len`, the items of an array; and `span`, the bytes a value is
+  written in. A table no one value writes answers the empty span at the first
+  byte that names it.
+- `set`, `put`, `insert`, `insert_at`, `remove`, `rename`, `push`, `clear`,
+  `splice` and `comment` change the file where a person would. A line added
+  takes the line end of the file's first line, as `lines` reads it, and lines
+  are taken out as `lines` takes them.
+- `quoted` and `quote_into` are the one writer of a TOML string: a basic string
+  on one line. They escape what such a string cannot hold as it is, `"`, `\` and
+  the control characters U+0000 to U+001F and U+007F: by its short escape where
+  TOML 1.0 has one, `\b`, `\t`, `\n`, `\f` and `\r`, and by `\u` and four
+  capital hexadecimal digits otherwise. Every other character is written as it
+  is, those past ASCII among them, which TOML lets a string hold. So every TOML
+  1.0 reader reads back the text. `bare` reads a word written without quotes as
+  the boolean or the integer it holds.
+- `spelt` says what a word written without quotes is where it is spelt as TOML
+  spells one, a `Spelt`: a boolean, an integer of any size, a float, a date and
+  a time with their offset or of no one place, a date, or a time. A decimal
+  integer has no leading zero, a `_` stands only between two digits, a float has
+  digits on both sides of its `.`, a date is of the calendar, and a time's
+  seconds may be left out, as TOML 1.1 lets them. `Toml::spelling` holds every
+  such value of a file to it and refuses the first that is none as `toml`, at
+  its first byte: reading leaves that to the program the file is for.
+- A file is read within `Limits`, a mebibyte and a hundred thousand lines by
+  default, and arrays and inline tables nest at most `MOST_DEPTH`, 80, deep. A
+  file past a bound is refused whole, and so is an edit that would make one.
+- An `Error` is a `Kind`, the byte, the line and the column it is at, and the
+  key path of its setting, never a part of the file. A `Refused` holds the
+  `Reason` a TOML reader, or the program, refuses the file for, and carries a
+  fix. `Error::refused` reads another reader's refusal into that place, and
+  `Error::setting` places a setting a program refuses by a check of its own.
+  Behind the `problem` feature it explains itself as a `Problem`.
+- The TypeScript package is pure, and reads, edits, writes and refuses as the
+  crate does. Vectors under `vectors/toml/`.
+
 ## L1 `lunarlight-sse` (Rust + TS, ext)
 
 - `sse` reads, writes and resumes Server-Sent Events as the HTML standard
@@ -370,13 +414,10 @@ in [L1 values](l1.md).
 ## L1 `lunarlight-codegen` (Rust + TS, ext)
 
 - `codegen` is what a code generator writes for Rust, TypeScript (which
-  JavaScript reads alike), PHP and Python. `words` splits a name into runs
-  of ASCII letters and digits, and again where an upper-case letter follows
-  a lower-case one or begins a word after an acronym, a digit carrying on
-  its word; every other character, beyond ASCII among them, parts words, so
-  a generated name holds no letter that looks like another. `Casing` joins
-  the words in five cases, the same in every language (`HttpServer`, never
-  `HTTPServer`), with `_` between two runs of digits.
+  JavaScript reads alike), PHP and Python. A name is split by `words` and
+  joined by a `Casing`, which are `named`'s and exported here too, so a
+  generated name holds no letter that looks like another and is cased the
+  same in every language.
 - Each language's reserved words for a type, a function, a variable and a
   member are written out from the source each cites: the Rust Reference
   (edition 2024), ECMAScript 2025 and TypeScript's checker, the PHP Manual
@@ -470,14 +511,14 @@ in [L1 values](l1.md).
   of backticks one longer than the longest it holds, a space inside each
   where it starts or ends with a backtick or a space. Nothing in it is
   escaped, so it is for a reader of Markdown.
-- `Generator` writes the types of a client from `schema`'s model, a sideways
-  edge SPEC 2.2 lists: a file for each type, in the order of their paths,
-  each opening with a comment that says it is generated. The document's
-  type takes the root's name (`Root` by default), and a type written in
-  place takes one made from where it is (`PetOwner`, `PetTagsItem`,
-  `ShapeCircle`). `mod.rs` and `index.ts` are no type's file, and every
-  other name the generator keeps for itself starts with `_` and a letter,
-  which no name made from words does.
+- `Generator` writes the types of a client from `schema`'s model, a rank
+  below it in its own layer (SPEC 2.2): a file for each type, in the order
+  of their paths, each opening with a comment that says it is generated.
+  The document's type takes the root's name (`Root` by default), and a
+  type written in place takes one made from where it is (`PetOwner`,
+  `PetTagsItem`, `ShapeCircle`). `mod.rs` and `index.ts` are no type's
+  file, and every other name the generator keeps for itself starts with
+  `_` and a letter, which no name made from words does.
 - A named type keeps its name where every language writes a type by it, a
   capital and then letters, digits and `_` (`PanelArray_of_Downloader`),
   and takes one made of its words otherwise (`body-setup-answer` makes
@@ -487,8 +528,8 @@ in [L1 values](l1.md).
   one member that is always there, no two of one member, as serde writes an
   enum tagged by its variants' names, names each of those after its member
   (`Answer` and `indexer-protocol` make `AnswerIndexerProtocol`), by the
-  casing the vectors of `casing/` hold. Any other union names an option by
-  its place (`AnswerOption2`).
+  casing the vectors of `named`'s `casing/` hold. Any other union names an
+  option by its place (`AnswerOption2`).
 - `names` (Rust alone, for a writer of clients) answers the name a
   language writes each named type by.
 - `objects` (Rust alone, for a writer of clients) answers the name a
@@ -588,10 +629,10 @@ in [L1 values](l1.md).
   vectors under `generate/` hold the files each language writes for a
   schema.
 - The extension's `Lunarlight\Codegen\…` answers every kind of
-  `vectors/codegen/` over the crate: the enums `Language`, `Casing`,
-  `Place` and `Quote`, each language's and casing's operations a method of
-  its case (`Language::Rust->identifier()`, `Casing::Snake->of()`,
-  `Casing::words()`), a `Style` and an `Indent`, a `Writer` whose calls
+  `vectors/codegen/` over the crate: the enums `Language`, `Place` and
+  `Quote`, each language's operations a method of its case
+  (`Language::Rust->identifier()`, which takes `Lunarlight\Named\Casing`),
+  a `Style` and an `Indent`, a `Writer` whose calls
   each answer the writer itself, so they chain, with `Writer::inert()` and
   `Writer::span()` for what a doc comment is handed and
   `Writer::property()` for a property's name, and a `Generator` of a

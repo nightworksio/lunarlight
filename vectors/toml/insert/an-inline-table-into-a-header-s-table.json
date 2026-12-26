@@ -1,0 +1,24 @@
+{
+  "component": "toml",
+  "case": "insert/an-inline-table-into-a-header-s-table",
+  "input": {
+    "text": "[q]\n",
+    "path": [
+      "q"
+    ],
+    "key": "write",
+    "typed": {
+      "inline": [
+        {
+          "key": "token",
+          "value": {
+            "integer": 1
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "[q]\nwrite = { token = 1 }\n"
+  }
+}

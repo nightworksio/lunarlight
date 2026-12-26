@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/an-offset-date-time-in-small-letters",
+  "input": {
+    "text": "1979-05-27t07:32:00z"
+  },
+  "expect": {
+    "ok": "offset_date_time"
+  }
+}

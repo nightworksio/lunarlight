@@ -1,0 +1,29 @@
+{
+  "component": "prose",
+  "case": "thresholds/least-letters",
+  "input": {
+    "texts": [
+      "ok",
+      "OK",
+      "yes",
+      "x",
+      "\u4f60\u597d",
+      "user_id",
+      "42"
+    ],
+    "thresholds": {
+      "least_letters": 3
+    }
+  },
+  "expect": {
+    "ok": {
+      "ok": "other",
+      "OK": "other",
+      "yes": "prose",
+      "x": "other",
+      "\u4f60\u597d": "other",
+      "user_id": "identifier:snake",
+      "42": "number"
+    }
+  }
+}

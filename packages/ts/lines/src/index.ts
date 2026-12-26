@@ -16,6 +16,8 @@
  *   for a text asked about once.
  * - {@link firstEnd} is the {@link LineEnd} a text's first line ends in, the one every editor
  *   writes the lines it adds to the text with, and {@link LINE_ENDS} each line end itself.
+ * - {@link without} is a text with some of it taken out, as an editor takes lines out of a file: no
+ *   empty line is left at its end.
  * - {@link Place} is where a reader that refuses a text says the fault is: the byte and its line,
  *   written `line 3`. {@link Refusal} is the error such a reader gives, and {@link Limits} the bytes
  *   and the depth it takes on, with the reader's own defaults.
@@ -58,4 +60,5 @@ export {
     lineOf,
     linesIn,
     split,
+    without,
 } from './split.ts';

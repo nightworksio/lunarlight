@@ -74,11 +74,18 @@ this is what each of them holds:
   and in a PO header, `messageformat_placeholders`, every syntax, each
   placeholder read back alone from its own bytes, and compared, and
   `messageformat_pseudo`, one written pseudo-localised and read back.
-- `locale_read` over every reader of `locale` and a name in any spelling read
-  by the system told.
-- Two of `http`: `http_challenge` over `WWW-Authenticate`, and `http_host`,
-  any text held to the host-name grammar and to the special-use names it ends
-  in.
+- Two of `locale`: `locale_read` over every reader and a name in any
+  spelling read by the system told, and `locale_address`, each word of
+  address in any text read back alone.
+- `prose_kind`: any text told what it is under any thresholds, the same
+  however often it is asked and for the bytes it reads alone, with and without
+  the white space around them, the thresholds deciding between prose and other
+  alone.
+- Three of `http`: `http_challenge` over `WWW-Authenticate`; `http_host`, any
+  text held to the host-name grammar and to the special-use names it ends in;
+  and `http_fields`, a cookie and a jar, a `Link`, a structured field, a
+  range, a media type, a path template, a form, an escape and a reference,
+  each within its bounds and what its writer writes read back as itself.
 - Two of `yaml`: `yaml_read` within its bounds however its aliases multiply,
   and `yaml_edit`, every `set` and `put` read again holding what it wrote with
   every other value as it was.
@@ -132,11 +139,13 @@ this is what each of them holds:
 - `forge_read`: any answer to any of a forge's calls.
 - `forge_event`: any headers and body read as a forge's delivery within its
   limits, a push listing no more commits than are read.
-- `config_edit`: a `.env`, an INI and a TOML file read back as themselves, a
-  value set read back with every other setting as it was, a TOML value renamed
-  and taken out, a region put and taken out, a marked file the caller's until
-  a byte of it changes, and any byte of any text read as where a TOML reader
-  refused it.
+- `config_edit`: a `.env`, an INI and a PHP file read back as themselves, a
+  value set read back with every other setting as it was, a region put and
+  taken out, and a marked file the caller's until a byte of it changes.
+- `toml_edit`: a TOML file read back as itself, a value put read back with
+  every other setting as it was, a value renamed and taken out, every value
+  where the file says it is written, any text written as a string that reads
+  back, and any byte of any text read as where a TOML reader refused it.
 - Two of `llm`: `llm_read`, any answer of each provider with any status,
   anything a host's binding hands back or throws, and any decision of
   TypeSafe's, an answer that meets its schema or its questions or a refusal of
@@ -172,3 +181,15 @@ this is what each of them holds:
 - `ci_read`: any workflow, action file, `uses:`, ID token held or answered,
   and answer of GitHub Actions' results service, a token never shown by a
   refusal.
+- `url_parse`: any text read as a URL, and another against it, what is read
+  written one way and read again as itself, each part where its place says and
+  a login never shown.
+- `idna_to_ascii`: any text written in ASCII and in Unicode under any options
+  of UTS #46, each read again as itself, held to a host name's grammar under
+  any rules, and read as an A-label, as Punycode and into NFC.
+- `trace_context`: any `traceparent`, `tracestate` and headers of a request, a
+  context written back and carried on read as itself, a value of the state
+  never shown, and a gRPC answer's message and status.
+- `facts_read`: any text read as Blade, PHP, Vue, JavaScript and TypeScript,
+  every location within the source between two characters, on its line and at
+  its column, and every fact that names another naming one that is there.

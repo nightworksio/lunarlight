@@ -45,7 +45,7 @@ use super::collision::Collision;
 use super::open::{opened, told_apart};
 use super::shapes;
 use super::width::Width;
-use crate::casing::Casing;
+use crate::Casing;
 use crate::doc::{blockless, inert};
 use crate::language::Language;
 use crate::reserved::Place;

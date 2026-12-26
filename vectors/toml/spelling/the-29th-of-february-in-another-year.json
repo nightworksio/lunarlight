@@ -1,0 +1,15 @@
+{
+  "component": "toml",
+  "case": "spelling/the-29th-of-february-in-another-year",
+  "input": {
+    "text": "day = 1979-02-29\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 6,
+      "line": 1,
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

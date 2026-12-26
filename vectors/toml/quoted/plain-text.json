@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "quoted/plain-text",
+  "input": {
+    "text": "plain"
+  },
+  "expect": {
+    "ok": "\"plain\""
+  }
+}

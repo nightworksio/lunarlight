@@ -1,0 +1,25 @@
+{
+  "component": "toml",
+  "case": "where/refused/invalid-value",
+  "input": {
+    "text": "[server]\nport = 70000\nhost = \"h\"\n",
+    "span": {
+      "start": 16,
+      "end": 21
+    },
+    "message": "invalid value: integer `70000`, expected u16"
+  },
+  "expect": {
+    "ok": {
+      "error": "invalid_value",
+      "at": 16,
+      "line": 2,
+      "column": 8,
+      "path": [
+        "server",
+        "port"
+      ],
+      "fix": "Write a value the setting takes."
+    }
+  }
+}

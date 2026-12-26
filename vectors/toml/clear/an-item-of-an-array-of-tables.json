@@ -1,0 +1,14 @@
+{
+  "component": "toml",
+  "case": "clear/an-item-of-an-array-of-tables",
+  "input": {
+    "text": "[[p]]\nn = 1\n[[p]]\nn = 2\n",
+    "path": [
+      "p",
+      "0"
+    ]
+  },
+  "expect": {
+    "ok": "[[p]]\n[[p]]\nn = 2\n"
+  }
+}

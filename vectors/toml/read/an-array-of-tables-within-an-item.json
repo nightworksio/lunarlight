@@ -1,0 +1,57 @@
+{
+  "component": "toml",
+  "case": "read/an-array-of-tables-within-an-item",
+  "input": {
+    "text": "[[p]]\nn = 1\n[[p.q]]\nm = 1\n[[p.q]]\nm = 2\n[[p]]\nn = 2\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "path": [
+            "p",
+            "0",
+            "n"
+          ],
+          "value": {
+            "integer": 1
+          }
+        },
+        {
+          "path": [
+            "p",
+            "0",
+            "q",
+            "0",
+            "m"
+          ],
+          "value": {
+            "integer": 1
+          }
+        },
+        {
+          "path": [
+            "p",
+            "0",
+            "q",
+            "1",
+            "m"
+          ],
+          "value": {
+            "integer": 2
+          }
+        },
+        {
+          "path": [
+            "p",
+            "1",
+            "n"
+          ],
+          "value": {
+            "integer": 2
+          }
+        }
+      ]
+    }
+  }
+}

@@ -10,7 +10,8 @@
 //! statuses, variables, one read or one made, a job started again, a pull
 //! request queued or taken out of its queue, security alerts, and an
 //! organization's packages, a package's versions or its activity, or many
-//! files read in one GraphQL query or written in one GraphQL commit. The
+//! files read in one GraphQL query or written in one GraphQL commit, or
+//! whose account the token is, a status set or a check run made. The
 //! second picks the status from a few a forge answers with. With a `Link`,
 //! the text up to the first newline is its value and the rest is the body;
 //! without, all of it is the body.
@@ -116,7 +117,10 @@ single!(
     lunarlight_forge::InstallationToken,
     lunarlight_forge::Tag,
     lunarlight_forge::Milestone,
-    lunarlight_forge::Variable
+    lunarlight_forge::Variable,
+    lunarlight_forge::Identity,
+    lunarlight_forge::CommitStatus,
+    lunarlight_forge::CheckRun
 );
 
 /// A token revoked finds nothing.
@@ -163,7 +167,7 @@ fuzz_target!(|data: &[u8]| {
     // one, and a GitHub merge queue's of GitHub's, below its base.
     let graphql = base.strip_suffix("/v4").unwrap_or(&base).to_owned();
     let owner = repository.api().organization("acme").unwrap();
-    match (first >> 2) % 42 {
+    match (first >> 2) % 45 {
         0 => answered(repository.issue(7).unwrap(), response, &base, None),
         1 => answered(repository.pull(7).unwrap(), response, &base, None),
         2 => answered(repository.commit("abc").unwrap(), response, &base, None),
@@ -339,6 +343,19 @@ fuzz_target!(|data: &[u8]| {
             ];
             if let Ok(flow) = repository.texts(&files) {
                 answered(flow, response, &graphql, None);
+            }
+        }
+        41 => answered(repository.api().identity(), response, &base, None),
+        42 => {
+            let passed = lunarlight_forge::NewStatus::new(lunarlight_forge::StatusState::Passed);
+            if let Ok(flow) = repository.set_status(SHA, &passed.context("lint")) {
+                answered(flow, response, &base, None);
+            }
+        }
+        43 => {
+            let run = lunarlight_forge::NewCheckRun::new("lint", SHA);
+            if let Ok(flow) = repository.create_check_run(&run) {
+                answered(flow, response, &base, None);
             }
         }
         38 => {

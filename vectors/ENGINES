@@ -1,9 +1,11 @@
+lunarlight-slack
 lunarlight-redact
 lunarlight-webhook
 lunarlight-statement
 lunarlight-messageformat
 lunarlight-facts
 lunarlight-markdown
+lunarlight-prose
 lunarlight-aws
 lunarlight-aws-lambda
 lunarlight-feed
@@ -31,3 +33,5 @@ lunarlight-jsonld
 lunarlight-translate
 lunarlight-mcp
 lunarlight-browser
+lunarlight-activitypub
+lunarlight-chat

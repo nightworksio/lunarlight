@@ -1,7 +1,7 @@
 //! The cases of `vendors/`: a provider's request, its answer read, and a
 //! message sent through providers in turn.
 
-use lunarlight_http::{Headers, IdempotencyKey, Request, Response, UnansweredKind};
+use lunarlight_http::{Headers, HttpError, IdempotencyKey, Request, Response, UnansweredKind};
 use lunarlight_mail::Message;
 use lunarlight_mail::vendors::{Api, Error, Extras, InTurn, Next, Outcome, Provider};
 use lunarlight_secret::Secret;
@@ -243,7 +243,7 @@ fn turned(turn: Turn, message: &Message, extras: &Extras) -> Json {
                             .into_iter()
                             .find(|how| how.name() == unanswered)
                             .expect("a kind of unanswered");
-                        waiting.unanswered(how)
+                        waiting.unanswered(HttpError::new(how, &request.url, "nothing answered"))
                     }
                 }
             }

@@ -390,6 +390,12 @@ Not now, each with what would change that:
       `lunarlight-architect`, M) A per-layer allow-list of outside crates and
       a list of the runtime crates no core crate may reach, checked over every
       workspace (Q1.1).
+- [ ] **P7.7 `toml`.** (agent: `lunarlight-extractor`, then
+      `lunarlight-bindings`, L) A TOML file read and edited in place at L1,
+      with the one writer of a TOML string, the spelling of a value
+      written without quotes, vectors and a TS package. `config` hands its
+      `Toml` on under its own name, and `markdown` reads and writes TOML
+      front matter through it. Left: the checks of its batch.
 
 ---
 
@@ -687,9 +693,9 @@ What the projects that build on Lunarlight ask for next, each box with
 the owner's choices, is in a file of its own part:
 
 - [P9.1 to P9.63](.docs/todo/features.md): new components and modules.
-- [P9.64 to P9.129, P9.157 to P9.161 and P9.162](.docs/todo/adoption.md):
+- [P9.64 to P9.129, P9.157 to P9.162, P9.187 and P9.188](.docs/todo/adoption.md):
   what adoption needs.
-- [P9.130 to P9.156, P9.163 to P9.169, P9.173 to P9.179 and P9.181 to P9.183](.docs/todo/growth.md): what a
+- [P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.179, P9.181 to P9.183, P9.189 and P9.190](.docs/todo/growth.md): what a
   self-hosted application, its clients and its plugins need.
 
 ---

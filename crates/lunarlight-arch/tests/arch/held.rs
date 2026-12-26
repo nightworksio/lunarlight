@@ -1,9 +1,9 @@
 use std::path::{Path, PathBuf};
 
-use lunarlight_arch::table::{CARRIERS, SPEC, TABLE};
+use lunarlight_arch::table::{CARRIERS, Layer, SPEC, TABLE, WITHOUT_TABLES};
 use lunarlight_arch::{
     Workspace, graph, manifests, readmes, runners, scratch, shape, source, spec, strays, twice,
-    umbrella, vectors, versions, workspace,
+    twins, umbrella, vectors, versions, workspace,
 };
 
 /// The root workspace, with the crates of every workspace the table lists
@@ -64,6 +64,11 @@ fn every_open_finding_is_still_found() {
         .map(ToString::to_string)
         .collect();
     found.extend(
+        graph::ranks(&TABLE, &workspace)
+            .iter()
+            .map(ToString::to_string),
+    );
+    found.extend(
         source::findings(&TABLE, &workspace)
             .expect("every source can be read")
             .iter()
@@ -84,6 +89,10 @@ fn every_open_finding_is_still_found() {
     found.extend(readmes::findings(&TABLE, &workspace).expect("every README can be read"));
     found.extend(runners::check(&TABLE, &workspace.root).expect("the runners can be read"));
     found.extend(
+        twins::check(&TABLE, SPEC.languages, WITHOUT_TABLES, &workspace.root)
+            .expect("the packages can be read"),
+    );
+    found.extend(
         umbrella::findings(&TABLE, &workspace, &CARRIERS).expect("every library can be read"),
     );
     found.extend(spec::findings(&TABLE, &SPEC, &workspace).expect("the specification can be read"));
@@ -98,6 +107,36 @@ fn every_open_finding_is_still_found() {
         file!(),
         mended.join("\n  ")
     );
+}
+
+/// SPEC 2.4: an application takes each feature crate of Moth without the
+/// others. Mail stands a rank above them all, so the ranks alone would let
+/// it name any: it names auth, whose port it implements, and no other
+/// feature crate names one.
+#[test]
+fn of_moth_s_feature_crates_mail_alone_names_another_which_is_auth() {
+    let feature = |name: &str| {
+        TABLE
+            .rows
+            .iter()
+            .any(|row| row.name == name && row.layer == Layer::MothFeatures)
+    };
+    let workspace = workspace();
+    let mut edges: Vec<(&str, &str)> = workspace
+        .packages
+        .iter()
+        .filter(|package| feature(&package.name))
+        .flat_map(|package| {
+            package
+                .dependencies
+                .iter()
+                .filter(|to| feature(&to.name) && to.name != package.name)
+                .map(|to| (package.name.as_str(), to.name.as_str()))
+        })
+        .collect();
+    edges.sort_unstable();
+    edges.dedup();
+    assert_eq!(edges, [("lunarlight-moth-mail", "lunarlight-moth-auth")]);
 }
 
 /// Every Cargo workspace under the root is one the rules read: a crate in a
@@ -118,6 +157,18 @@ fn the_dependency_graph_keeps_its_rules() {
         .map(ToString::to_string)
         .collect();
     held("the dependency graph breaks a rule", &broken);
+}
+
+/// SPEC 2.2: a crate's rank within its layer is the one its dependencies
+/// give it, 0 where it names none of its layer and else one above the
+/// highest rank it names there.
+#[test]
+fn every_rank_is_the_one_its_crate_s_dependencies_give_it() {
+    let broken: Vec<String> = graph::ranks(&TABLE, &workspace())
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    held("a crate's rank is not what it names", &broken);
 }
 
 /// AGENTS.md rules 3 and 5: no suppressed lint, no way to stop the process
@@ -184,6 +235,16 @@ fn every_vector_is_in_the_format() {
 fn every_vector_runner_reads_its_whole_directory() {
     let broken = runners::check(&TABLE, &workspace().root).expect("the runners can be read");
     held("a vector runner can pass over a vector", &broken);
+}
+
+/// AGENTS.md rule 4: a crate that has a package in another language writes
+/// its constants into `tables.json`, where a test of the package reads
+/// them, and a crate listed as declaring none declares none.
+#[test]
+fn every_crate_with_a_twin_writes_its_tables() {
+    let broken = twins::check(&TABLE, SPEC.languages, WITHOUT_TABLES, &root())
+        .expect("the packages can be read");
+    held("a twin has no tables of its crate to read", &broken);
 }
 
 /// Every crate that is taken has a README, which is its crate doc as

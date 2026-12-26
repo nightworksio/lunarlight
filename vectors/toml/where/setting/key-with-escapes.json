@@ -1,0 +1,22 @@
+{
+  "component": "toml",
+  "case": "where/setting/key-with-escapes",
+  "input": {
+    "text": "\"a\\u0062\" = 1\n",
+    "path": [
+      "ab"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 0,
+      "line": 1,
+      "column": 1,
+      "path": [
+        "ab"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

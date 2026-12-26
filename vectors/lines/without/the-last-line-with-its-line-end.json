@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/the-last-line-with-its-line-end",
+  "input": {
+    "text": "a\nb\n",
+    "ends": "all",
+    "ranges": [[2, 4]]
+  },
+  "expect": {
+    "ok": "a\n"
+  }
+}

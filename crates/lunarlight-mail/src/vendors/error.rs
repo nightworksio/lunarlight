@@ -2,10 +2,8 @@
 //! message was not taken.
 
 use std::fmt;
-use std::time::Duration;
 
-use lunarlight_http::{Credential, UnansweredKind};
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_http::{Credential, HttpError, ServiceAnswer, UnansweredKind};
 
 use super::Provider;
 
@@ -168,12 +166,11 @@ impl fmt::Display for Kind {
 pub struct Error {
     kind: Kind,
     provider: Provider,
-    status: Option<u16>,
-    code: Option<String>,
-    retry_after: Option<Duration>,
-    said: Option<Quoted>,
+    /// What the provider answered: the status, its code, the wait it
+    /// asked for and what its answer said, or the client's account of a
+    /// request nothing answered, as every client of a service holds them.
+    answered: ServiceAnswer,
     sizes: Option<(usize, usize)>,
-    unanswered: Option<UnansweredKind>,
     /// Whether it is about a message sent before, whose `Message-ID` was
     /// asked for, rather than one to send: the message is sent all the
     /// same.
@@ -186,12 +183,8 @@ impl Error {
         Self {
             kind,
             provider,
-            status: None,
-            code: None,
-            retry_after: None,
-            said: None,
+            answered: ServiceAnswer::NONE,
             sizes: None,
-            unanswered: None,
             read_back: false,
         }
     }
@@ -203,10 +196,11 @@ impl Error {
         self
     }
 
-    /// That the request to `provider` went unanswered, as `how` says.
-    pub(crate) fn unanswered_as(provider: Provider, how: UnansweredKind) -> Self {
+    /// That the request to `provider` went unanswered, as the client's
+    /// `error` says.
+    pub(crate) fn unanswered_as(provider: Provider, error: HttpError) -> Self {
         Self {
-            unanswered: Some(how),
+            answered: ServiceAnswer::unanswered(error),
             ..Self::new(Kind::Unanswered, provider)
         }
     }
@@ -216,24 +210,6 @@ impl Error {
     pub(crate) fn sized(self, count: usize, most: usize) -> Self {
         Self {
             sizes: Some((count, most)),
-            ..self
-        }
-    }
-
-    /// The same error, the provider having answered `status` with its own
-    /// `code`, asked to wait `retry_after`, and said `said`.
-    pub(crate) fn answered(
-        self,
-        status: u16,
-        code: Option<String>,
-        retry_after: Option<Duration>,
-        said: Option<Quoted>,
-    ) -> Self {
-        Self {
-            status: Some(status),
-            code,
-            retry_after,
-            said,
             ..self
         }
     }
@@ -257,42 +233,6 @@ impl Error {
         self.provider
     }
 
-    /// The status the provider answered with, where its answer is the
-    /// reason.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.status
-    }
-
-    /// The provider's own name for the refusal, such as Postmark's `406`,
-    /// Resend's `validation_error` or Amazon SES's `MessageRejected`, where
-    /// it named one of ASCII letters, digits and `_`, of at most
-    /// [`MOST_CODE`](super::MOST_CODE) bytes.
-    #[must_use]
-    pub fn code(&self) -> Option<&str> {
-        self.code.as_deref()
-    }
-
-    /// How long the provider asked to be left alone, by its `Retry-After`.
-    /// The wait is the provider's word, with no ceiling: whoever waits
-    /// decides how long is too long.
-    #[must_use]
-    pub const fn retry_after(&self) -> Option<Duration> {
-        self.retry_after
-    }
-
-    /// What the provider's answer said, at most
-    /// [`MOST_SAID`](lunarlight_http::call::MOST_SAID) characters of it
-    /// with every credential withheld, where it answered with a body that
-    /// was read.
-    ///
-    /// It is not part of the error's `Display`: a provider's words may name
-    /// a recipient's address, so a caller that logs them chooses to.
-    #[must_use]
-    pub const fn said(&self) -> Option<&Quoted> {
-        self.said.as_ref()
-    }
-
     /// How many bytes the message is, or how many recipients it names, and
     /// how many it may, where its size is the reason.
     #[must_use]
@@ -301,10 +241,10 @@ impl Error {
     }
 
     /// How far the request got where it went unanswered, as the caller's
-    /// client said.
+    /// client said: the kind of [`unanswered_by`](Self::unanswered_by).
     #[must_use]
-    pub const fn unanswered(&self) -> Option<UnansweredKind> {
-        self.unanswered
+    pub fn unanswered(&self) -> Option<UnansweredKind> {
+        self.unanswered_by().map(HttpError::unanswered)
     }
 
     /// Whether it is about a message sent before, whose `Message-ID` was
@@ -321,8 +261,8 @@ impl Error {
     /// be asked again, or the request went unanswered for a reason other
     /// than one that refuses it again, as `lunarlight_http` tells one.
     #[must_use]
-    pub const fn transient(&self) -> bool {
-        match self.unanswered {
+    pub fn transient(&self) -> bool {
+        match self.unanswered() {
             Some(how) => !how.refused_before_sending(),
             None => matches!(
                 self.kind,
@@ -347,8 +287,8 @@ impl Error {
     /// request went unanswered after its connection was made, so it may
     /// have been taken, and sending it elsewhere may send it twice.
     #[must_use]
-    pub const fn perhaps_taken(&self) -> bool {
-        match self.unanswered {
+    pub fn perhaps_taken(&self) -> bool {
+        match self.unanswered() {
             Some(how) => how.connected(),
             None => false,
         }
@@ -361,13 +301,17 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.provider, self.kind)?;
-        match (self.status, &self.code, self.unanswered) {
+        match (
+            self.answered.status(),
+            self.answered.code(),
+            self.unanswered(),
+        ) {
             (Some(status), Some(code), _) => write!(f, " ({status} {code})")?,
             (Some(status), None, _) => write!(f, " ({status})")?,
             (None, _, Some(how)) => write!(f, " ({})", how.name())?,
             _ => {}
         }
-        if let Some(wait) = self.retry_after {
+        if let Some(wait) = self.answered.retry_after() {
             write!(f, ", and asked to wait {} s", wait.as_secs_f64())?;
         }
         if let Some((count, most)) = self.sizes {
@@ -381,6 +325,31 @@ impl fmt::Display for Error {
         Ok(())
     }
 }
+
+lunarlight_http::answers!(Error.answered:
+    status,
+    /// A provider's own name for the refusal, such as Postmark's `406`,
+    /// Resend's `validation_error` or Amazon SES's `MessageRejected`, where
+    /// it named one of ASCII letters, digits and `_`, of at most
+    /// [`MOST_CODE`](super::MOST_CODE) bytes.
+    code,
+    /// By the provider's `Retry-After`. The wait is the provider's word,
+    /// with no ceiling: whoever waits decides how long is too long.
+    retry_after,
+    /// At most [`MOST_SAID`](lunarlight_http::call::MOST_SAID) characters
+    /// of the provider's answer, where it answered with a body that was
+    /// read.
+    ///
+    /// It is not part of the error's `Display`: a provider's words may name
+    /// a recipient's address, so a caller that logs them chooses to.
+    said,
+    /// The URL it tried and its own words, without any credential. The
+    /// error's own message leaves both out, and says only how far the
+    /// request got.
+    unanswered_by,
+);
+
+lunarlight_http::answers!(Error.answered where answered);
 
 impl std::error::Error for Error {}
 

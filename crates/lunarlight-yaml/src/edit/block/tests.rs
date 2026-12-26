@@ -50,6 +50,24 @@ fn a_text_of_nothing_or_of_line_ends_alone_is_a_block_of_no_lines() {
 }
 
 #[test]
+fn a_text_of_nothing_is_quoted_where_a_deeper_line_after_the_block_would_be_read_as_its_own() {
+    // A tab is no indentation, so the line it is on holds something, a
+    // space deep: the first line a block of no lines would be read from.
+    assert_eq!(written("a: >\n  x\n \t\n", "a", ""), "a: ''\n \t\n");
+    // So would a comment that stands deeper than the key and less deep
+    // than the block's lines.
+    let text = "a: |\n    x\n  # c\nb: 1\n";
+    assert_eq!(written(text, "a", ""), "a: ''\n  # c\nb: 1\n");
+    // A text of lines says where they start, and the comment stays one.
+    assert_eq!(written(text, "a", "y"), "a: |-\n    y\n  # c\nb: 1\n");
+    // A block that says its indentation reads no line less deep than that.
+    assert_eq!(written("a: >2\n  x\n \t\n", "a", ""), "a: ''\n \t\n");
+    // Nor does any block of no lines read a tab right after its header.
+    let text = "a: |\n  x\n\t\nb: 1\n";
+    assert_eq!(written(text, "a", ""), "a: ''\n\t\nb: 1\n");
+}
+
+#[test]
 fn a_text_that_keeps_its_line_ends_is_quoted_where_blank_lines_follow() {
     let text = "a: |\n  x\n\nb: 1\n";
     assert_eq!(written(text, "a", "y\n\n"), "a: \"y\\n\\n\"\n\nb: 1\n");

@@ -1,0 +1,25 @@
+{
+  "component": "locale",
+  "case": "address/unknown",
+  "input": {
+    "address_marks": [
+      "du och ni",
+      "Sie du vous tu",
+      ""
+    ],
+    "language": "sv"
+  },
+  "expect": {
+    "ok": {
+      "du och ni": {
+        "addressing": "unknown"
+      },
+      "Sie du vous tu": {
+        "addressing": "unknown"
+      },
+      "": {
+        "addressing": "unknown"
+      }
+    }
+  }
+}

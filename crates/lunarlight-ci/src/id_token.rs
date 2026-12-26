@@ -24,12 +24,11 @@ use lunarlight_crypto::jws::Compact;
 use lunarlight_http::percent::{self, Kept};
 use lunarlight_http::{
     Base, CallError, Credential, Flow, HttpError, MediaReading, Method, Plain, Request, Response,
-    Step, media,
+    ServiceAnswer, Step, media,
 };
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
-use crate::answered::Answered;
 use crate::job::{Ci, Variables};
 
 /// The most bytes an ID token is read in. A CI's token is a JWT of a
@@ -498,7 +497,7 @@ pub enum IdTokenKind {
     Unreadable,
     /// The token is not meant for the audience asked.
     Audience,
-    /// Nothing answered the request, as [`IdTokenError::http`] says.
+    /// Nothing answered the request, as [`IdTokenError::unanswered_by`] says.
     Unreachable,
 }
 
@@ -533,7 +532,7 @@ impl IdTokenKind {
 pub struct IdTokenError {
     kind: IdTokenKind,
     ci: Option<Ci>,
-    answered: Answered,
+    answered: ServiceAnswer,
 }
 
 impl IdTokenError {
@@ -541,7 +540,7 @@ impl IdTokenError {
         Self {
             kind,
             ci,
-            answered: Answered::NONE,
+            answered: ServiceAnswer::NONE,
         }
     }
 
@@ -553,7 +552,7 @@ impl IdTokenError {
             _ => IdTokenKind::Refused,
         };
         Self {
-            answered: Answered::called(call),
+            answered: ServiceAnswer::from(call),
             ..Self::new(kind, Some(ci))
         }
     }
@@ -575,40 +574,13 @@ impl IdTokenError {
     pub const fn ci(&self) -> Option<Ci> {
         self.ci
     }
-
-    /// The status the CI answered with, where it answered.
-    #[must_use]
-    pub fn status(&self) -> Option<u16> {
-        self.answered.status()
-    }
-
-    /// What the CI said of a refusal, with every credential withheld.
-    #[must_use]
-    pub fn said(&self) -> Option<&str> {
-        self.answered.said()
-    }
-
-    /// Why nothing answered, where nothing did.
-    #[must_use]
-    pub const fn http(&self) -> Option<&HttpError> {
-        self.answered.http.as_ref()
-    }
-
-    /// The most bytes of an answer too long that were read: the limit that
-    /// held as the client read it, which may be less than the request asked
-    /// for where an egress policy reads less, and nothing where the answer
-    /// names none. A message names it.
-    #[must_use]
-    pub fn most(&self) -> Option<usize> {
-        self.answered.most()
-    }
 }
 
 impl IdTokenError {
     /// Nothing answered the request to `ci`, as `http` says.
     fn unreachable(http: HttpError, ci: Option<Ci>) -> Self {
         Self {
-            answered: Answered::unanswered(http),
+            answered: ServiceAnswer::unanswered(http),
             ..Self::new(IdTokenKind::Unreachable, ci)
         }
     }
@@ -664,7 +636,7 @@ impl fmt::Display for IdTokenError {
                 if let Some(status) = self.status() {
                     write!(f, " with {status}")?;
                 }
-                if let Some(said) = self.said().filter(|said| !said.is_empty()) {
+                if let Some(said) = self.said().filter(|said| !said.as_str().is_empty()) {
                     write!(f, ": {said}")?;
                 }
                 Ok(())
@@ -687,13 +659,21 @@ impl fmt::Display for IdTokenError {
                     "the ID token from {ci} is not meant for the audience asked"
                 )
             }
-            IdTokenKind::Unreachable => match &self.answered.http {
+            IdTokenKind::Unreachable => match self.answered.unanswered_by() {
                 Some(http) => write!(f, "the request for an ID token went unanswered: {http}"),
                 None => f.write_str("the request for an ID token went unanswered"),
             },
         }
     }
 }
+
+lunarlight_http::answers!(IdTokenError.answered:
+    status,
+    said,
+    unanswered_by,
+    /// Nothing where the answer names no limit. A message names it.
+    most,
+);
 
 impl std::error::Error for IdTokenError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

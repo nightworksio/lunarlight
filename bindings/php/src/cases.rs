@@ -16,6 +16,7 @@ use ext_php_rs::enum_::RegisteredEnum;
     feature = "codegen",
     feature = "crypto",
     feature = "locale",
+    feature = "named",
     feature = "statement"
 ))]
 use ext_php_rs::flags::DataType;
@@ -24,6 +25,7 @@ use ext_php_rs::flags::MethodFlags;
     feature = "codegen",
     feature = "crypto",
     feature = "locale",
+    feature = "named",
     feature = "statement",
     feature = "webhook"
 ))]
@@ -35,6 +37,7 @@ use ext_php_rs::{args::Arg, convert::FromZval};
     feature = "ident",
     feature = "ip",
     feature = "locale",
+    feature = "named",
     feature = "units",
     feature = "webhook"
 ))]
@@ -46,6 +49,7 @@ use ext_php_rs::{convert::FromZendObject, zend::ExecuteData};
     feature = "ident",
     feature = "ip",
     feature = "locale",
+    feature = "named",
     feature = "statement",
     feature = "units",
     feature = "webhook"
@@ -65,8 +69,7 @@ use ext_php_rs::{convert::IntoZval, exception::PhpException, types::Zval};
     feature = "webhook",
     feature = "yaml"
 ))]
-/// Registers the enum `T`, with its cases and `methods`, each a method of
-/// its cases.
+/// Registers the enum `T`, with its cases and `methods`, each of a case.
 ///
 /// # Errors
 ///
@@ -132,6 +135,7 @@ pub(crate) fn register_with<T: RegisteredEnum + RegisteredClass>(
     feature = "ident",
     feature = "ip",
     feature = "locale",
+    feature = "named",
     feature = "units",
     feature = "webhook"
 ))]
@@ -159,7 +163,7 @@ pub(crate) fn bytes() -> Arg<'static> {
     Arg::new("bytes", DataType::String).sensitive()
 }
 
-#[cfg(any(feature = "codegen", feature = "locale"))]
+#[cfg(any(feature = "codegen", feature = "locale", feature = "named"))]
 /// The parameter `text` of a method of a case: a string from someone
 /// else, a name or a description, which no trace shows.
 pub(crate) fn text() -> Arg<'static> {
@@ -170,6 +174,7 @@ pub(crate) fn text() -> Arg<'static> {
     feature = "codegen",
     feature = "crypto",
     feature = "locale",
+    feature = "named",
     feature = "statement",
     feature = "webhook"
 ))]
@@ -211,6 +216,7 @@ pub(crate) fn maybe<'a, T: FromZval<'a>>(
     feature = "codegen",
     feature = "crypto",
     feature = "locale",
+    feature = "named",
     feature = "statement",
     feature = "webhook"
 ))]
@@ -230,6 +236,7 @@ pub(crate) fn invalid(name: &str) -> PhpException {
     feature = "ident",
     feature = "ip",
     feature = "locale",
+    feature = "named",
     feature = "statement",
     feature = "units",
     feature = "webhook"

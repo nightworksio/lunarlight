@@ -1,0 +1,23 @@
+{
+  "component": "toml",
+  "case": "push/a-table-onto-an-array-of-tables",
+  "input": {
+    "text": "[[bin]]\nname = \"a\"\n\n[other]\n",
+    "path": [
+      "bin"
+    ],
+    "typed": {
+      "table": [
+        {
+          "key": "name",
+          "value": {
+            "text": "b"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "[[bin]]\nname = \"a\"\n\n[[bin]]\nname = \"b\"\n\n[other]\n"
+  }
+}

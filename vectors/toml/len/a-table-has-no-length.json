@@ -1,0 +1,13 @@
+{
+  "component": "toml",
+  "case": "len/a-table-has-no-length",
+  "input": {
+    "text": "[t]\nx = 1\n",
+    "path": [
+      "t"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

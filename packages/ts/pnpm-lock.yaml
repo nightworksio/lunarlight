@@ -376,6 +376,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-named':
+        specifier: workspace:^
+        version: link:../named
       '@nightworksio/lunarlight-schema':
         specifier: workspace:^
         version: link:../schema
@@ -391,6 +394,9 @@ importers:
       '@nightworksio/lunarlight-encoding':
         specifier: workspace:^
         version: link:../encoding
+      '@nightworksio/lunarlight-toml':
+        specifier: workspace:^
+        version: link:../toml
       '@nightworksio/lunarlight-yaml':
         specifier: workspace:^
         version: link:../yaml
@@ -840,6 +846,18 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  prose:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-named':
+        specifier: workspace:^
+        version: link:../named
+      '@nightworksio/lunarlight-url':
+        specifier: workspace:^
+        version: link:../url
+
   redact:
     dependencies:
       '@nightworksio/lunarlight-bytes':
@@ -1016,6 +1034,15 @@ importers:
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret
+
+  toml:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-calendar':
+        specifier: workspace:^
+        version: link:../calendar
 
   trace:
     dependencies:

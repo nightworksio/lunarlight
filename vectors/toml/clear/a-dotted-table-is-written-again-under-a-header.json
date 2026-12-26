@@ -1,0 +1,13 @@
+{
+  "component": "toml",
+  "case": "clear/a-dotted-table-is-written-again-under-a-header",
+  "input": {
+    "text": "a.b = 1\nc = 2\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": "c = 2\n\n[a]\n"
+  }
+}

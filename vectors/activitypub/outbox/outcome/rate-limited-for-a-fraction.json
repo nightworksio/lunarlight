@@ -12,8 +12,8 @@
   },
   "expect": {
     "ok": {
-      "after": 1.5,
       "outcome": "later",
+      "retry_after": 1.5,
       "status": null
     }
   }

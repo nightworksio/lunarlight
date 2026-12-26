@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "span/characters-counted-in-bytes",
+  "input": {
+    "text": "\"é\" = \"ü\"\n",
+    "path": [
+      "é"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "start": 7,
+      "end": 11
+    }
+  }
+}

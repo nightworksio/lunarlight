@@ -1,0 +1,17 @@
+{
+  "component": "toml",
+  "case": "insert/a-key-into-a-table-only-named-on-the-way",
+  "input": {
+    "text": "[a.b]\nx = 1\n",
+    "path": [
+      "a"
+    ],
+    "key": "c",
+    "typed": {
+      "text": "d"
+    }
+  },
+  "expect": {
+    "ok": "[a.b]\nx = 1\n\n[a]\nc = \"d\"\n"
+  }
+}

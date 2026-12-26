@@ -255,7 +255,7 @@ impl Target {
             .then(|| waited(vendor, document.as_ref(), response))
             .flatten();
         Err(Error::of(kind, vendor)
-            .answered(response.status, code, retry_after, said)
+            .answered(response.status, code.as_deref(), retry_after, said)
             .worded(
                 worded(vendor, document.as_ref()),
                 needed(self, document.as_ref()),

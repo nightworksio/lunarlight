@@ -1,0 +1,19 @@
+{
+  "component": "toml",
+  "case": "comment/an-entry-of-an-inline-table",
+  "input": {
+    "text": "t = { k = 1 }\n",
+    "path": [
+      "t",
+      "k"
+    ],
+    "comment": "c"
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 6,
+      "line": 1
+    }
+  }
+}

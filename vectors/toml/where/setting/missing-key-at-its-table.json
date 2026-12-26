@@ -1,0 +1,24 @@
+{
+  "component": "toml",
+  "case": "where/setting/missing-key-at-its-table",
+  "input": {
+    "text": "[server]\nport = 1\n",
+    "path": [
+      "server",
+      "host"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 1,
+      "line": 1,
+      "column": 2,
+      "path": [
+        "server",
+        "host"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

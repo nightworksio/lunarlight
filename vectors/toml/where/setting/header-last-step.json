@@ -1,0 +1,24 @@
+{
+  "component": "toml",
+  "case": "where/setting/header-last-step",
+  "input": {
+    "text": "[a.b]\nc = 1\n",
+    "path": [
+      "a",
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 3,
+      "line": 1,
+      "column": 4,
+      "path": [
+        "a",
+        "b"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

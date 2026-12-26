@@ -3,11 +3,12 @@
 Part of [SPEC.md](../../SPEC.md), whose section 2.2 places every layer
 and says what a component of each may use. These are the engines that
 read what a site publishes for others to read: its feeds, its robots.txt
-and sitemaps, and the data its pages hold; and the one that has a
-browser show a page.
+and sitemaps, and the data its pages hold; the one that has a browser
+show a page; and what a server of the fediverse is found and known by.
 
 The others are in [L2 engines](l2.md),
-[L2 engines that speak to services](l2-services.md) and
+[L2 engines that speak to services](l2-services.md),
+[L2 engines that speak to chats](l2-chat.md) and
 [L2 engines that read what people write](l2-text.md).
 
 ## L2 `lunarlight-feed` (Rust only)
@@ -260,3 +261,51 @@ The others are in [L2 engines](l2.md),
   where a page was not shot, or `2` where it could not begin. The
   browser is killed and its profile removed on every return; a signal
   that ends the command ends it first.
+
+## L2 `lunarlight-activitypub` (Rust + TS)
+
+- ActivityPub without a runtime: the documents a server is found and known
+  by, read within bounds; what an inbox checks of a delivery before
+  anything reads it; and a delivery, a fetch and a discovery as requests,
+  each sent by whatever client the caller holds. A request reaches a host
+  a stranger named, so it is sent through a client that reaches only
+  public addresses, such as `egress`'s.
+- A document is read as plain JSON, by the names Activity Streams gives its
+  members, once it names the Activity Streams context: no JSON-LD
+  processor runs and no context is fetched. It is read whole within
+  `Limits` before any of it is used, and an object with a key twice is
+  refused. A count is held to 2^53 − 1, which every language reads alike.
+  The `Content-Type` a server answers with is read strictly by default,
+  and leniently where the caller's `Rules` choose that reading for servers
+  that write it otherwise.
+- `Ids` say what an id may be and the origin it is on, and an id is
+  compared as the URL parser writes it. An `Actor`'s inbox and shared
+  inbox are on its own origin, and `key` says what the document a key id
+  names says of that key: `Owned` by an actor, or `Claimed` by one whose
+  own document must list it. An id's host is held to `http`'s
+  `HostName`, as a WebFinger account's is: `_`, a label over 63 bytes, a
+  hyphen at a label's edge and the root's dot are refused.
+- `Inbox` checks a `Delivery` in two steps, so that one that fails what can
+  be seen of it costs no fetch: the signature covers the target, `Host`,
+  `Date` and `Digest` or `Content-Digest` (RFC 9530); it was made within
+  the window of the clock; the `Host` is the inbox's own; every digest is
+  the body's; then the key is held by the actor whose document lists it,
+  the signature is the key's, and the activity names that actor as its
+  own. The signature is read and checked by `signature`'s `cavage`,
+  through `crypto`'s `Verifier`, which is why the crate stands a rank
+  above the engines that use none.
+- `outbox` writes a delivery as a request signed through a `Signer`, and
+  reads the inbox's answer as an `Outcome`. `webfinger` (RFC 7033) and
+  `nodeinfo` ask, read and write their documents, each written with its
+  members in one fixed order. A `NodeInfo` document is written with the
+  server's own metadata after its `nodeName`, in the order given, a name
+  written twice kept the first time. Asked for sorted, it is written as
+  RFC 8785 writes it, every object's members, the metadata's included,
+  sorted by key, and metadata with no such form is refused. `media`
+  names the media types.
+- A key, a signature and a header are never shown by an error, which says
+  what went wrong by its `Kind`, with a server's status where that is the
+  reason; behind the `problem` feature it explains itself as a `Problem`.
+- The TypeScript package is pure, and reads JSON, URLs and keys with the
+  `json`, `http` and `crypto` packages. Vectors under
+  `vectors/activitypub/`.

@@ -31,12 +31,12 @@ use std::fmt;
 
 use lunarlight_crypto::jws::Compact;
 use lunarlight_http::{
-    Base, CallError, Credential, HttpError, MediaReading, Method, Plain, Request, Response, base,
+    Base, CallError, Credential, HttpError, MediaReading, Method, Plain, Request, Response,
+    ServiceAnswer, base,
 };
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
-use crate::answered::Answered;
 use crate::job::Variables;
 
 /// Where the results service is, as the runner hands it to an action.
@@ -655,7 +655,7 @@ pub enum ResultsKind {
     Unanswered,
     /// The service did not keep what it was asked to.
     NotKept,
-    /// Nothing answered the request, as [`ResultsError::http`] says.
+    /// Nothing answered the request, as [`ResultsError::unanswered_by`] says.
     Unreachable,
 }
 
@@ -684,14 +684,14 @@ impl ResultsKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResultsError {
     kind: ResultsKind,
-    answered: Answered,
+    answered: ServiceAnswer,
 }
 
 impl ResultsError {
     const fn new(kind: ResultsKind) -> Self {
         Self {
             kind,
-            answered: Answered::NONE,
+            answered: ServiceAnswer::NONE,
         }
     }
 
@@ -702,7 +702,7 @@ impl ResultsError {
             _ => ResultsKind::Refused,
         };
         Self {
-            answered: Answered::called(call),
+            answered: ServiceAnswer::from(call),
             ..Self::new(kind)
         }
     }
@@ -718,39 +718,12 @@ impl ResultsError {
     pub const fn kind(&self) -> &'static str {
         self.kind.name()
     }
-
-    /// The status the service answered with, where it answered.
-    #[must_use]
-    pub fn status(&self) -> Option<u16> {
-        self.answered.status()
-    }
-
-    /// What the service said of a refusal, with every credential withheld.
-    #[must_use]
-    pub fn said(&self) -> Option<&str> {
-        self.answered.said()
-    }
-
-    /// Why nothing answered, where nothing did.
-    #[must_use]
-    pub const fn http(&self) -> Option<&HttpError> {
-        self.answered.http.as_ref()
-    }
-
-    /// The most bytes of an answer too long that were read: the limit that
-    /// held as the client read it, which may be less than the request asked
-    /// for where an egress policy reads less, and nothing where the answer
-    /// names none. A message names it.
-    #[must_use]
-    pub fn most(&self) -> Option<usize> {
-        self.answered.most()
-    }
 }
 
 impl From<HttpError> for ResultsError {
     fn from(http: HttpError) -> Self {
         Self {
-            answered: Answered::unanswered(http),
+            answered: ServiceAnswer::unanswered(http),
             ..Self::new(ResultsKind::Unreachable)
         }
     }
@@ -775,7 +748,7 @@ impl fmt::Display for ResultsError {
                 if let Some(status) = self.status() {
                     write!(f, " with {status}")?;
                 }
-                if let Some(said) = self.said().filter(|said| !said.is_empty()) {
+                if let Some(said) = self.said().filter(|said| !said.as_str().is_empty()) {
                     write!(f, ": {said}")?;
                 }
                 Ok(())
@@ -789,13 +762,21 @@ impl fmt::Display for ResultsError {
                 f.write_str("the results service answered with what its method does not")
             }
             ResultsKind::NotKept => f.write_str("the results service did not keep what it was asked to"),
-            ResultsKind::Unreachable => match &self.answered.http {
+            ResultsKind::Unreachable => match self.answered.unanswered_by() {
                 Some(http) => write!(f, "the results service went unanswered: {http}"),
                 None => f.write_str("the results service went unanswered"),
             },
         }
     }
 }
+
+lunarlight_http::answers!(ResultsError.answered:
+    status,
+    said,
+    unanswered_by,
+    /// Nothing where the answer names no limit. A message names it.
+    most,
+);
 
 impl std::error::Error for ResultsError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

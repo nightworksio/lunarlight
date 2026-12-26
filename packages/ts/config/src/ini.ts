@@ -1,11 +1,20 @@
 // An INI file, read and written as Qt's settings read and write it, without disturbing it, as the
 // Rust crate's `Ini` does after Qt 6's `qsettings.cpp`.
 
-import { cut, lower, trimmed, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    cut,
+    lineEnd,
+    lower,
+    placed,
+    taken,
+    trimmed,
+    trimmedEnd,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 
-import { ConfigError, placed } from './error.ts';
+import { ConfigError } from './error.ts';
 import { Limits } from './limits.ts';
-import { breaks, lineEnd, lineStart, linesOf, taken } from './lines.ts';
+import { breaks, lineStart, linesOf } from './lines.ts';
 import { escaped, escapedKey, IniValue, unescaped, unescapedKey } from './qt.ts';
 
 /** What Qt trims from a key and a section's name: ASCII's white space and a vertical tab. */

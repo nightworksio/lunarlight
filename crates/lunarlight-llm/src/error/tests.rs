@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use lunarlight_http::HttpError;
 use lunarlight_secret::SecretText;
 
 use super::*;
@@ -59,7 +60,7 @@ fn what_is_known_is_shown_after_the_reason() {
         .waiting(Some(Duration::from_secs(30)))
         .saying(Some(Quoted::new("slow down")));
     assert_eq!(error.status(), Some(429));
-    assert_eq!(error.wait(), Some(Duration::from_secs(30)));
+    assert_eq!(error.retry_after(), Some(Duration::from_secs(30)));
     assert_eq!(error.said().map(Quoted::as_str), Some("slow down"));
     assert_eq!(
         error.to_string(),
@@ -79,7 +80,7 @@ fn what_is_known_is_shown_after_the_reason() {
     assert_eq!(
         (
             bare.status(),
-            bare.wait(),
+            bare.retry_after(),
             bare.said(),
             bare.at(),
             bare.keyword()

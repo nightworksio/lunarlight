@@ -21,9 +21,11 @@
 // how it reads depends on what this writer does not know: where the block is not a value of a
 // block mapping or an item of a block sequence whose `-` is on its line, as the document's own
 // value is, since an indentation indicator counts from the column of what holds the block and
-// readers count differently for a document's own value; where an indicator would pass 9; and
-// where blank lines after the block would join a text that keeps its last line ends. Such a text is
-// written as any other is.
+// readers count differently for a document's own value; where an indicator would pass 9; where
+// blank lines after the block would join a text that keeps its last line ends; and where a line
+// that is none of its own follows a block of no lines, a comment or a tab deeper than what holds it
+// or a tab right after its header, which a reader takes for its first line or refuses. Such a text
+// is written as any other is.
 
 import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
 
@@ -73,6 +75,9 @@ export function block(
             return undefined;
         }
     }
+    if (lines.length === 0 && borrows(chars, end, holder)) {
+        return undefined;
+    }
     if ((breaks > 1 || (breaks === 1 && lines.length === 0)) && blankAfter(chars, end)) {
         return undefined;
     }
@@ -89,6 +94,20 @@ export function block(
     const extra = lines.length === 0 ? breaks : Math.max(0, breaks - 1);
     written += after.repeat(extra + (end === chars.length && extra > 0 ? 1 : 0));
     return [end, written];
+}
+
+/**
+ * Whether a block of no lines that ends at `end`, held at `holder`, would be read from a line of
+ * the text after it, which is none of its own.
+ *
+ * A reader takes the column of a block's lines from the first line after its header that holds
+ * more than spaces, where the block does not say it, and refuses that line where the block does and
+ * it stands less deep than it says but deeper than what holds the block. It refuses a tab that
+ * starts the line after the header whatever the block says.
+ */
+function borrows(chars: readonly string[], end: number, holder: number): boolean {
+    const [next] = lines(chars, end);
+    return next?.[1].startsWith('\t') === true || detected(chars, end, holder) !== undefined;
 }
 
 /** The line end at `end`, which follows the block's last line, or nothing at the end of the text. */

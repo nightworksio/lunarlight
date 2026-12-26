@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "insert_at/first-in-the-file-s-table",
+  "input": {
+    "text": "a = 1\nb = 2\n",
+    "path": [],
+    "index": 0,
+    "key": "k",
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": "k = 1\na = 1\nb = 2\n"
+  }
+}

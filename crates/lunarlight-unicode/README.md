@@ -13,6 +13,9 @@ each component asks its question of them:
   `is_alphanumeric` and `is_white_space`, the classes a word is
   read by.
 - `is_mark`, whether a character is a combining mark, of any script.
+- `is_word_character`, whether a character is of a word where a text
+  is looked through for whole words, and `small_letter`, the small
+  letter of a capital, by which a word is found in any case.
 - `grapheme`, where each extended grapheme cluster of a text ends, as
   UAX #29 says: what a reader takes for one character, which a limit
   set in characters counts and a text held to it is cut between.

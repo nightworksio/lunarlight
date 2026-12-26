@@ -44,6 +44,7 @@ fn placed(
         name,
         short: name.strip_prefix("pre-").unwrap_or(name),
         part,
+        rank: 0,
         role,
         packages: packages.to_vec(),
         carried: carried.to_vec(),
@@ -239,6 +240,86 @@ fn a_diagram_is_refused_for_each_crate_it_leaves_out_or_names_wrongly() {
     );
 }
 
+/// The crates of [`crates`] with ranks: `b` a rank above `a`, the adapter
+/// `c-x` and the backend `c-one` a rank above `c`, and `c-two` a rank
+/// above them.
+fn ranked() -> Vec<Crate> {
+    let at = |name: &str| match name {
+        "pre-b" | "pre-c-x" | "pre-c-one" => 1,
+        "pre-c-two" => 2,
+        _ => 0,
+    };
+    crates()
+        .into_iter()
+        .map(|placed| Crate {
+            rank: at(placed.name),
+            ..placed
+        })
+        .collect()
+}
+
+#[test]
+fn a_mark_of_the_diagram_is_a_dot_and_the_digits_of_a_rank() {
+    assert_eq!(mark(".0"), Some(0));
+    assert_eq!(mark(".1"), Some(1));
+    assert_eq!(mark(".255"), Some(255));
+    for name in [
+        ".256", ".", ".x", ".1x", ".+1", ".-1", "1", "a.1", "..1", ". 1",
+    ] {
+        assert_eq!(mark(name), None, "{name}");
+    }
+}
+
+#[test]
+fn a_diagram_that_names_each_crate_at_its_rank_is_kept() {
+    let crates = ranked();
+    let text = "```\nL0 base   a\n          .1 b\nL1 top    c\n          .1 c-x\n          c-<backend>\n          .2 c-two\nbindings  ext\n```\n";
+    assert_eq!(
+        diagram(&known(&crates), "S", &numbered(text), "### 2.2 "),
+        Vec::<String>::new(),
+        "a mark holds over the lines after it, and a layer's line starts at rank 0 again"
+    );
+    let text =
+        "```\nL0 base .0 a .1 b\nL1 top .2 c-two .1 c-<backend> (+ c-x) .0 c\nbindings ext\n```\n";
+    assert_eq!(
+        diagram(&known(&crates), "S", &numbered(text), "### 2.2 "),
+        Vec::<String>::new(),
+        "the marks of a line come in any order, and what a `(+ …)` holds is at the line's rank"
+    );
+}
+
+#[test]
+fn a_diagram_is_refused_for_each_crate_it_names_at_another_rank() {
+    let crates = ranked();
+    let text = "```\nL0 base   a · b\nL1 top    .1 c c-x\n          .2 c-one\n          c-two\nbindings  .1 ext\n```\n";
+    assert_eq!(
+        diagram(&known(&crates), "S", &numbered(text), "### 2.2 "),
+        [
+            "S:2: the diagram names `b` at rank 0 of L0 base, where the table places it at rank 1",
+            "S:3: the diagram names `c` at rank 1 of L1 top, where the table places it at rank 0",
+            "S:4: the diagram names `c-one` at rank 2 of L1 top, where the table places it at rank 1",
+            "S:6: the diagram names `ext` at rank 1 of bindings, where the table places it at rank 0",
+        ]
+    );
+    // A placeholder stands for the crates of the rank it is written at.
+    let text = "```\nL0 base   a .1 b\nL1 top    c c-<backend>\n          .1 c-x\n          .2 c-two c-<other>\nbindings  ext\n```\n";
+    assert_eq!(
+        diagram(&known(&crates), "S", &numbered(text), "### 2.2 "),
+        [
+            "S:3: the diagram's `c-<backend>` stands for no crate of L1 top the line leaves out",
+            "S:5: the diagram's `c-<other>` stands for no crate of L1 top the line leaves out",
+            "S: the diagram leaves `c-one` out of L1 top",
+        ]
+    );
+    // What is no mark is a name.
+    let text =
+        "```\nL0 base   a .x .1 b\nL1 top    c .1 c-x c-<backend> .2 c-two\nbindings  ext\n```\n";
+    assert_eq!(
+        diagram(&known(&crates), "S", &numbered(text), "### 2.2 "),
+        ["S:2: the diagram names `.x` in L0 base, where the table places no such crate"]
+    );
+}
+
 #[test]
 fn a_table_that_says_truly_what_each_component_has_is_kept() {
     let crates = crates();
@@ -398,7 +479,10 @@ impl Tree {
 
 const ROWS: &[Row<u8>] = &[
     Row::new("pre-a", 0, Role::Core),
-    Row::new("pre-b", 0, Role::Core),
+    Row {
+        rank: 1,
+        ..Row::new("pre-b", 0, Role::Core)
+    },
     Row::new("pre-ext", 2, Role::Host),
     Row::new("pre-wasm", 2, Role::Host),
     Row::new("tool", 9, Role::Tooling),
@@ -447,7 +531,7 @@ fn the_specification_is_read_from_the_tree_and_judged_whole() {
     let tree = Tree::new("whole");
     tree.write(
         "SPEC.md",
-        "## 2\n### 2.2 Layers\n```\nL0 base a · b\nbindings ext · wasm\n```\n### 2.3 Bindings\n| Component | Go | TypeScript | `ext` |\n|-|-|-|-|\n| `a` | package | no | yes |\n",
+        "## 2\n### 2.2 Layers\n```\nL0 base a .1 b\nbindings ext · wasm\n```\n### 2.3 Bindings\n| Component | Go | TypeScript | `ext` |\n|-|-|-|-|\n| `a` | package | no | yes |\n",
     );
     tree.write(
         "l0.md",
@@ -501,7 +585,7 @@ fn the_page_that_sums_the_components_up_is_read_from_the_tree_with_its_layers() 
     let tree = Tree::new("overview");
     tree.write(
         "SPEC.md",
-        "### 2.2 Layers\n```\nL0 base a · b\nbindings ext · wasm\n```\n### 2.3 Bindings\n| Component | Go | TypeScript | `ext` |\n|-|-|-|-|\n| `a` | package | no | yes |\n",
+        "### 2.2 Layers\n```\nL0 base a .1 b\nbindings ext · wasm\n```\n### 2.3 Bindings\n| Component | Go | TypeScript | `ext` |\n|-|-|-|-|\n| `a` | package | no | yes |\n",
     );
     tree.write(
         "l0.md",

@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "span/a-basic-string",
+  "input": {
+    "text": "title = \"a\" # c\n",
+    "path": [
+      "title"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "start": 8,
+      "end": 11
+    }
+  }
+}

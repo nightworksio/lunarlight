@@ -1,0 +1,11 @@
+{
+  "component": "toml",
+  "case": "clear/the-file-s-own-table",
+  "input": {
+    "text": "a = 1\n# c\n[t]\nx = 1\n",
+    "path": []
+  },
+  "expect": {
+    "ok": "# c\n"
+  }
+}

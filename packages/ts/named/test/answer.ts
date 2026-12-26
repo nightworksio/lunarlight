@@ -3,7 +3,7 @@
 // `cases.ts` hands over as `kind`.
 
 import { type Fields, fields, list, number, text } from '../../tools/vectors.ts';
-import { Budget, edits, nearest, within } from '../src/index.ts';
+import { Budget, CASINGS, cased, edits, nearest, within, words } from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
@@ -26,6 +26,14 @@ export function answer(input: Fields): unknown {
             const { name, known, budget } = fields(rest, ['name', 'known', 'budget']);
             const found = nearest(text(name), list(known).map(text), budgetOf(budget));
             return { nearest: found ?? null };
+        }
+        case 'words': {
+            const { text: said } = fields(rest, ['text']);
+            return { words: words(text(said)) };
+        }
+        case 'casing': {
+            const { text: said } = fields(rest, ['text']);
+            return Object.fromEntries(CASINGS.map((one) => [one, cased(text(said), one)]));
         }
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);

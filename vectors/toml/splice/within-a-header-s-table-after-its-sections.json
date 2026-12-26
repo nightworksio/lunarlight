@@ -1,0 +1,19 @@
+{
+  "component": "toml",
+  "case": "splice/within-a-header-s-table-after-its-sections",
+  "input": {
+    "text": "[tool]\nx = 1\n[other]\n",
+    "path": [
+      "tool",
+      "app"
+    ],
+    "from": "# presets\n[preset.dark] # the dark one\n# colours\nbg = \"#000\"   # black\nfg = 1\n\n[preset.dark.extra]\nk = true\n\n[other]\nz = 0\n",
+    "from_path": [
+      "preset",
+      "dark"
+    ]
+  },
+  "expect": {
+    "ok": "[tool]\nx = 1\n\n[tool.app] # the dark one\n# colours\nbg = \"#000\"   # black\nfg = 1\n\n[tool.app.extra]\nk = true\n[other]\n"
+  }
+}

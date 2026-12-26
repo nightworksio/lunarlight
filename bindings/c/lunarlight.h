@@ -545,6 +545,24 @@ enum LunarlightStatus lunarlight_tag_direction(const struct LunarlightTag *tag,
                                                struct LunarlightStr *out,
                                                struct LunarlightFailure *failure);
 
+// What is known of how the language addresses its reader, as JSON, with
+// the words it does so with where it has them.
+enum LunarlightStatus lunarlight_tag_addressing(const struct LunarlightTag *tag,
+                                                struct LunarlightBuffer *out,
+                                                struct LunarlightFailure *failure);
+
+// The words of the text at `text` that address its reader, as JSON, each
+// with where it is in bytes of the text.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_tag_address_marks(const struct LunarlightTag *tag,
+                                                   const uint8_t *text,
+                                                   size_t text_len,
+                                                   struct LunarlightBuffer *out,
+                                                   struct LunarlightFailure *failure);
+
 // Frees `tag`. A null `tag` is nothing to free.
 void lunarlight_tag_free(struct LunarlightTag *tag);
 

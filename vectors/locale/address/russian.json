@@ -1,0 +1,521 @@
+{
+  "component": "locale",
+  "case": "address/russian",
+  "input": {
+    "address_marks": [
+      "Вы и ты, «вам» — Твоё… Ваше: тебя!\nВас",
+      "для вас и для Вас, ВАС",
+      "Мы благодарим Вас за Ваше письмо.",
+      "ты",
+      "Ты",
+      "ТЫ",
+      "твое",
+      "твоё",
+      "твоё",
+      "ТВОЁ",
+      "выход",
+      "увы",
+      "тыква",
+      "вы",
+      "с тобой, с тобою, о тебе, твой, твоя, твои",
+      "твоего, твоей, твоему, твою, твоим, твоём, твоем, твоих, твоими",
+      "с вами, ваш, ваша, ваши, вашего, вашей, вашему, вашу, вашим, вашем, ваших, вашими",
+      "С Вами, Ваш, Ваша, Ваши, Вашего, Вашей, Вашему, Вашу, Вашим, Вашем, Ваших, Вашими",
+      "Bы"
+    ],
+    "language": "ru"
+  },
+  "expect": {
+    "ok": {
+      "Вы и ты, «вам» — Твоё… Ваше: тебя!\nВас": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Вы",
+            "ambiguous": true,
+            "start": 0,
+            "end": 4
+          },
+          {
+            "address": "informal",
+            "word": "ты",
+            "ambiguous": false,
+            "start": 8,
+            "end": 12
+          },
+          {
+            "address": "formal",
+            "word": "вам",
+            "ambiguous": true,
+            "start": 16,
+            "end": 22
+          },
+          {
+            "address": "informal",
+            "word": "твоё",
+            "ambiguous": false,
+            "start": 29,
+            "end": 37
+          },
+          {
+            "address": "formal",
+            "word": "Ваше",
+            "ambiguous": true,
+            "start": 41,
+            "end": 49
+          },
+          {
+            "address": "informal",
+            "word": "тебя",
+            "ambiguous": false,
+            "start": 51,
+            "end": 59
+          },
+          {
+            "address": "formal",
+            "word": "Вас",
+            "ambiguous": true,
+            "start": 61,
+            "end": 67
+          }
+        ]
+      },
+      "для вас и для Вас, ВАС": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "вас",
+            "ambiguous": true,
+            "start": 7,
+            "end": 13
+          },
+          {
+            "address": "formal",
+            "word": "Вас",
+            "ambiguous": false,
+            "start": 24,
+            "end": 30
+          }
+        ]
+      },
+      "Мы благодарим Вас за Ваше письмо.": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Вас",
+            "ambiguous": false,
+            "start": 26,
+            "end": 32
+          },
+          {
+            "address": "formal",
+            "word": "Ваше",
+            "ambiguous": false,
+            "start": 38,
+            "end": 46
+          }
+        ]
+      },
+      "ты": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "ты",
+            "ambiguous": false,
+            "start": 0,
+            "end": 4
+          }
+        ]
+      },
+      "Ты": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "ты",
+            "ambiguous": false,
+            "start": 0,
+            "end": 4
+          }
+        ]
+      },
+      "ТЫ": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "ты",
+            "ambiguous": false,
+            "start": 0,
+            "end": 4
+          }
+        ]
+      },
+      "твое": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "твое",
+            "ambiguous": false,
+            "start": 0,
+            "end": 8
+          }
+        ]
+      },
+      "твоё": {
+        "addressing": "words",
+        "marks": []
+      },
+      "твоё": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "твоё",
+            "ambiguous": false,
+            "start": 0,
+            "end": 8
+          }
+        ]
+      },
+      "ТВОЁ": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "твоё",
+            "ambiguous": false,
+            "start": 0,
+            "end": 8
+          }
+        ]
+      },
+      "выход": {
+        "addressing": "words",
+        "marks": []
+      },
+      "увы": {
+        "addressing": "words",
+        "marks": []
+      },
+      "тыква": {
+        "addressing": "words",
+        "marks": []
+      },
+      "вы": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "вы",
+            "ambiguous": true,
+            "start": 0,
+            "end": 4
+          }
+        ]
+      },
+      "с тобой, с тобою, о тебе, твой, твоя, твои": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "тобой",
+            "ambiguous": false,
+            "start": 3,
+            "end": 13
+          },
+          {
+            "address": "informal",
+            "word": "тобою",
+            "ambiguous": false,
+            "start": 18,
+            "end": 28
+          },
+          {
+            "address": "informal",
+            "word": "тебе",
+            "ambiguous": false,
+            "start": 33,
+            "end": 41
+          },
+          {
+            "address": "informal",
+            "word": "твой",
+            "ambiguous": false,
+            "start": 43,
+            "end": 51
+          },
+          {
+            "address": "informal",
+            "word": "твоя",
+            "ambiguous": false,
+            "start": 53,
+            "end": 61
+          },
+          {
+            "address": "informal",
+            "word": "твои",
+            "ambiguous": false,
+            "start": 63,
+            "end": 71
+          }
+        ]
+      },
+      "твоего, твоей, твоему, твою, твоим, твоём, твоем, твоих, твоими": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "informal",
+            "word": "твоего",
+            "ambiguous": false,
+            "start": 0,
+            "end": 12
+          },
+          {
+            "address": "informal",
+            "word": "твоей",
+            "ambiguous": false,
+            "start": 14,
+            "end": 24
+          },
+          {
+            "address": "informal",
+            "word": "твоему",
+            "ambiguous": false,
+            "start": 26,
+            "end": 38
+          },
+          {
+            "address": "informal",
+            "word": "твою",
+            "ambiguous": false,
+            "start": 40,
+            "end": 48
+          },
+          {
+            "address": "informal",
+            "word": "твоим",
+            "ambiguous": false,
+            "start": 50,
+            "end": 60
+          },
+          {
+            "address": "informal",
+            "word": "твоём",
+            "ambiguous": false,
+            "start": 62,
+            "end": 72
+          },
+          {
+            "address": "informal",
+            "word": "твоем",
+            "ambiguous": false,
+            "start": 74,
+            "end": 84
+          },
+          {
+            "address": "informal",
+            "word": "твоих",
+            "ambiguous": false,
+            "start": 86,
+            "end": 96
+          },
+          {
+            "address": "informal",
+            "word": "твоими",
+            "ambiguous": false,
+            "start": 98,
+            "end": 110
+          }
+        ]
+      },
+      "с вами, ваш, ваша, ваши, вашего, вашей, вашему, вашу, вашим, вашем, ваших, вашими": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "вами",
+            "ambiguous": true,
+            "start": 3,
+            "end": 11
+          },
+          {
+            "address": "formal",
+            "word": "ваш",
+            "ambiguous": true,
+            "start": 13,
+            "end": 19
+          },
+          {
+            "address": "formal",
+            "word": "ваша",
+            "ambiguous": true,
+            "start": 21,
+            "end": 29
+          },
+          {
+            "address": "formal",
+            "word": "ваши",
+            "ambiguous": true,
+            "start": 31,
+            "end": 39
+          },
+          {
+            "address": "formal",
+            "word": "вашего",
+            "ambiguous": true,
+            "start": 41,
+            "end": 53
+          },
+          {
+            "address": "formal",
+            "word": "вашей",
+            "ambiguous": true,
+            "start": 55,
+            "end": 65
+          },
+          {
+            "address": "formal",
+            "word": "вашему",
+            "ambiguous": true,
+            "start": 67,
+            "end": 79
+          },
+          {
+            "address": "formal",
+            "word": "вашу",
+            "ambiguous": true,
+            "start": 81,
+            "end": 89
+          },
+          {
+            "address": "formal",
+            "word": "вашим",
+            "ambiguous": true,
+            "start": 91,
+            "end": 101
+          },
+          {
+            "address": "formal",
+            "word": "вашем",
+            "ambiguous": true,
+            "start": 103,
+            "end": 113
+          },
+          {
+            "address": "formal",
+            "word": "ваших",
+            "ambiguous": true,
+            "start": 115,
+            "end": 125
+          },
+          {
+            "address": "formal",
+            "word": "вашими",
+            "ambiguous": true,
+            "start": 127,
+            "end": 139
+          }
+        ]
+      },
+      "С Вами, Ваш, Ваша, Ваши, Вашего, Вашей, Вашему, Вашу, Вашим, Вашем, Ваших, Вашими": {
+        "addressing": "words",
+        "marks": [
+          {
+            "address": "formal",
+            "word": "Вами",
+            "ambiguous": false,
+            "start": 3,
+            "end": 11
+          },
+          {
+            "address": "formal",
+            "word": "Ваш",
+            "ambiguous": false,
+            "start": 13,
+            "end": 19
+          },
+          {
+            "address": "formal",
+            "word": "Ваша",
+            "ambiguous": false,
+            "start": 21,
+            "end": 29
+          },
+          {
+            "address": "formal",
+            "word": "Ваши",
+            "ambiguous": false,
+            "start": 31,
+            "end": 39
+          },
+          {
+            "address": "formal",
+            "word": "Вашего",
+            "ambiguous": false,
+            "start": 41,
+            "end": 53
+          },
+          {
+            "address": "formal",
+            "word": "Вашей",
+            "ambiguous": false,
+            "start": 55,
+            "end": 65
+          },
+          {
+            "address": "formal",
+            "word": "Вашему",
+            "ambiguous": false,
+            "start": 67,
+            "end": 79
+          },
+          {
+            "address": "formal",
+            "word": "Вашу",
+            "ambiguous": false,
+            "start": 81,
+            "end": 89
+          },
+          {
+            "address": "formal",
+            "word": "Вашим",
+            "ambiguous": false,
+            "start": 91,
+            "end": 101
+          },
+          {
+            "address": "formal",
+            "word": "Вашем",
+            "ambiguous": false,
+            "start": 103,
+            "end": 113
+          },
+          {
+            "address": "formal",
+            "word": "Ваших",
+            "ambiguous": false,
+            "start": 115,
+            "end": 125
+          },
+          {
+            "address": "formal",
+            "word": "Вашими",
+            "ambiguous": false,
+            "start": 127,
+            "end": 139
+          }
+        ]
+      },
+      "Bы": {
+        "addressing": "words",
+        "marks": []
+      }
+    }
+  }
+}

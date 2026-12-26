@@ -1,0 +1,46 @@
+{
+  "component": "prose",
+  "case": "kind/pattern-printf",
+  "input": {
+    "texts": [
+      "%s",
+      "%d",
+      "%s %d",
+      "%s: %s",
+      "%s \u2013 %s",
+      "%1$s",
+      "%2$s / %1$s",
+      "%-5.2f",
+      "%05d",
+      "%ld",
+      "%d%%",
+      "%@",
+      "Hello %s",
+      "%d items",
+      "%s \u4ef6",
+      "100%",
+      "%"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "%s": "pattern:printf",
+      "%d": "pattern:printf",
+      "%s %d": "pattern:printf",
+      "%s: %s": "pattern:printf",
+      "%s \u2013 %s": "pattern:printf",
+      "%1$s": "pattern:printf",
+      "%2$s / %1$s": "pattern:printf",
+      "%-5.2f": "pattern:printf",
+      "%05d": "pattern:printf",
+      "%ld": "pattern:printf",
+      "%d%%": "pattern:printf",
+      "%@": "pattern:printf",
+      "Hello %s": "prose",
+      "%d items": "prose",
+      "%s \u4ef6": "prose",
+      "100%": "number",
+      "%": "symbol"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "toml",
+  "case": "where/read/a-line-ending-backslash-in-a-string-of-one-line",
+  "input": {
+    "text": "a = \"x\\\ny\"\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 6,
+      "line": 1,
+      "column": 7,
+      "path": [
+        "a"
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

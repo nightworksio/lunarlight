@@ -10,10 +10,10 @@ component.
 
 | Layer | Components |
 |---|---|
-| base | `secret` · `clock` · `rand` · `lines` · `glob` · `port` · `shown` · `backoff` · `named` · `ip` · `cbor` · `units` · `slack` · `bytes` · `calendar` · `idna` · `encoding` · `unicode` · `lock` |
-| values | `http` · `socket` · `problem` · `locale` · `xml` · `json` · `yaml` · `sse` · `version` · `schedule` · `codegen` · `csv` · `ident` · `gitconfig` · `tar` · `gzip` · `schema` · `url` · `trace` · `crypto` (+ three adapters) |
-| engines | `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` (+ Lambda's runtime API) · `feed` · `signature` · `oauth` · `codeowners` · `hls` · `ci` · `oci` · `mail` · `gateway` · `forge` · `config` · `llm` · `token` · `webpush` · `ical` · `webauthn` · `session` · `registry` · `crawl` · `jsonld` · `translate` · `mcp` · `browser` |
-| edges | `egress` (+ reqwest, tokio connections, Workers fetch, Workers connections, Spin and Fastly adapters) · `pace` · `store` (+ an adapter per backend) · `files` (+ the host's file system) · `activitypub` · `chat` · `native` · `trace-grpc` |
+| base | `secret` · `clock` · `rand` · `lines` · `glob` · `port` · `shown` · `backoff` · `named` · `ip` · `cbor` · `units` · `bytes` · `calendar` · `idna` · `encoding` · `unicode` · `lock` |
+| values | `http` · `socket` · `problem` · `locale` · `xml` · `json` · `yaml` · `toml` · `sse` · `version` · `schedule` · `codegen` · `csv` · `ident` · `gitconfig` · `tar` · `gzip` · `schema` · `url` · `trace` · `crypto` (+ three adapters) |
+| engines | `slack` · `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` (+ Lambda's runtime API) · `feed` · `signature` · `oauth` · `codeowners` · `hls` · `ci` · `oci` · `mail` · `gateway` · `forge` · `config` · `llm` · `token` · `webpush` · `ical` · `webauthn` · `session` · `registry` · `crawl` · `jsonld` · `translate` · `mcp` · `browser` · `prose` · `activitypub` · `chat` |
+| edges | `egress` (+ reqwest, tokio connections, Workers fetch, Workers connections, Spin and Fastly adapters) · `pace` · `store` (+ an adapter per backend) · `files` (+ the host's file system) · `native` · `trace-grpc` |
 | proof | `testkit` · `cassette` · `doctor` |
 
 Each crate's README, under `crates/lunarlight-<name>/`, is its crate doc:
@@ -28,9 +28,9 @@ how the extension, the module and the packages carry them.
 |---|---|---|
 | `redact` · `webhook` · `statement` | extension | package, module |
 | `token` · `webauthn` · `session` | | package, module |
-| `locale` · `messageformat` · `secret` · `clock` · `cbor` · `named` · `shown` · `backoff` · `glob` · `ip` · `units` · `json` · `sse` · `problem` · `csv` · `yaml` · `schedule` · `codegen` · `crypto` · `crypto-rustcrypto` · `crawl` · `jsonld` · `http` · `ident` · `trace` · `socket` | extension | package |
+| `locale` · `messageformat` · `secret` · `clock` · `cbor` · `named` · `shown` · `backoff` · `glob` · `ip` · `units` · `json` · `sse` · `problem` · `csv` · `yaml` · `schedule` · `codegen` · `crypto` · `crypto-rustcrypto` · `crawl` · `jsonld` · `http` · `ident` · `trace` · `socket` · `prose` | extension | package |
 | `egress` · `egress-tokio` (its WebSocket) | extension | |
-| `activitypub` · `cassette` · `config` · `doctor` · `forge` (+ its six families of calls) · `gateway` · `mail` · `oauth` · `ical` · `webpush` · `version` · `ci` · `lines` · `pace` · `calendar` · `schema` · `url` · `idna` · `hls` · `mcp` · `browser` · `bytes` and `encoding` (which the other packages share) | | package |
+| `activitypub` · `cassette` · `config` · `toml` · `doctor` · `forge` (+ its six families of calls) · `gateway` · `mail` · `oauth` · `ical` · `webpush` · `version` · `ci` · `lines` · `pace` · `calendar` · `schema` · `url` · `idna` · `hls` · `mcp` · `browser` · `bytes` and `encoding` (which the other packages share) | | package |
 
 No other component has a PHP class or a TypeScript package.
 [SPEC.md](../SPEC.md) 2.3 says why each row is as it is.

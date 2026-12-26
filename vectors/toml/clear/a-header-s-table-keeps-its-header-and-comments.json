@@ -1,0 +1,13 @@
+{
+  "component": "toml",
+  "case": "clear/a-header-s-table-keeps-its-header-and-comments",
+  "input": {
+    "text": "[t] # keep\n# about x\nx = 1\ny.z = 2\n[t.u]\nk = 1\n\n[v]\nw = 1\n",
+    "path": [
+      "t"
+    ]
+  },
+  "expect": {
+    "ok": "[t] # keep\n# about x\n\n[v]\nw = 1\n"
+  }
+}

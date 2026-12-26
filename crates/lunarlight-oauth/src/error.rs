@@ -4,8 +4,8 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_crypto::CryptoError;
-use lunarlight_http::TooLong;
 use lunarlight_http::base::Fault;
+use lunarlight_http::{ServiceAnswer, TooLong};
 use lunarlight_rand::RandomError;
 
 /// Why a request cannot be written, or an answer gives nothing to use.
@@ -94,11 +94,11 @@ impl Reason {
 #[non_exhaustive]
 pub struct Error {
     reason: Reason,
-    status: Option<u16>,
-    code: Option<String>,
+    /// What the service answered: the status, the code it named a refusal
+    /// by, the wait it asked for and the limit an answer too long was read
+    /// within, as every client of a service holds them.
+    answered: ServiceAnswer,
     number: Option<u64>,
-    wait: Option<Duration>,
-    long: Option<TooLong>,
     crypto: Option<Box<CryptoError>>,
     fault: Option<Fault>,
     endpoint: Option<Box<str>>,
@@ -109,11 +109,8 @@ impl Error {
     pub(crate) const fn new(reason: Reason) -> Self {
         Self {
             reason,
-            status: None,
-            code: None,
+            answered: ServiceAnswer::NONE,
             number: None,
-            wait: None,
-            long: None,
             crypto: None,
             fault: None,
             endpoint: None,
@@ -139,10 +136,10 @@ impl Error {
 
     /// A refusal, answered with `status` where it came in a response,
     /// named by `code` and `number`.
-    pub(crate) fn refused(status: Option<u16>, code: Option<String>, number: Option<u64>) -> Self {
+    pub(crate) fn refused(status: Option<u16>, code: Option<&str>, number: Option<u64>) -> Self {
+        let answered = status.map_or(ServiceAnswer::NONE, ServiceAnswer::of);
         Self {
-            status,
-            code,
+            answered: answered.coded(code),
             number,
             ..Self::new(Reason::Refused)
         }
@@ -151,8 +148,7 @@ impl Error {
     /// The service answered `status`, asking to wait `wait` where it said.
     pub(crate) fn busy(status: u16, wait: Option<Duration>) -> Self {
         Self {
-            status: Some(status),
-            wait,
+            answered: ServiceAnswer::of(status).waiting(wait),
             ..Self::new(Reason::Busy)
         }
     }
@@ -177,38 +173,11 @@ impl Error {
         self.reason.name()
     }
 
-    /// The status the service answered with, where it answered.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.status
-    }
-
-    /// The error code a refusal named, such as `invalid_grant`, where it
-    /// named one OAuth's way.
-    #[must_use]
-    pub fn code(&self) -> Option<&str> {
-        self.code.as_deref()
-    }
-
     /// The first number of the `error_codes` some services add to a
     /// refusal, where there is one.
     #[must_use]
     pub const fn number(&self) -> Option<u64> {
         self.number
-    }
-
-    /// How long a busy service asked to be left alone, where it said.
-    #[must_use]
-    pub const fn retry_after(&self) -> Option<Duration> {
-        self.wait
-    }
-
-    /// The most bytes of an answer that were read, where it was longer:
-    /// the limit that held, the least of the request's as its client read
-    /// it and the most this crate reads of an answer.
-    #[must_use]
-    pub const fn most(&self) -> Option<usize> {
-        TooLong::most_of(self.long)
     }
 
     /// Why the signer did not sign, where it did not.
@@ -251,7 +220,7 @@ impl From<RandomError> for Error {
 impl From<TooLong> for Error {
     fn from(long: TooLong) -> Self {
         Self {
-            long: Some(long),
+            answered: long.into(),
             ..Self::new(Reason::TooLarge)
         }
     }
@@ -259,20 +228,17 @@ impl From<TooLong> for Error {
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.reason.says())?;
-        if let Some(long) = self.long {
-            write!(f, "{}", long.clause())?;
-        }
-        match (&self.code, self.number) {
+        write!(f, "{}{}", self.reason.says(), self.answered.clause())?;
+        match (self.answered.code(), self.number) {
             (Some(code), Some(number)) => write!(f, ": {code} ({number})")?,
             (Some(code), None) => write!(f, ": {code}")?,
             (None, Some(number)) => write!(f, ": {number}")?,
             (None, None) => {}
         }
-        if let Some(status) = self.status {
+        if let Some(status) = self.answered.status() {
             write!(f, ", status {status}")?;
         }
-        if let Some(wait) = self.wait {
+        if let Some(wait) = self.answered.retry_after() {
             write!(f, ", for {}s", wait.as_secs())?;
         }
         if let Some(crypto) = &self.crypto {
@@ -287,6 +253,17 @@ impl fmt::Display for Error {
         Ok(())
     }
 }
+
+lunarlight_http::answers!(Error.answered:
+    status,
+    /// Such as `invalid_grant`, where a refusal named one OAuth's way.
+    code,
+    /// Where a busy service said.
+    retry_after,
+    /// The limit that held is the least of the request's as its client
+    /// read it and the most this crate reads of an answer.
+    most,
+);
 
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

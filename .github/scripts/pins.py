@@ -36,6 +36,11 @@ CLDR = "unicode-org/cldr-json"
 REGISTERED = re.compile(r"([a-z0-9]+(?:-[a-z0-9]+)*) (\d{4}-\d{2}-\d{2})")
 RELEASED = re.compile(r"cldr[ ;](\d+(?:\.\d+)*)")
 UNICODE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)* unicode (\d+\.\d+\.\d+)")
+# A file made from nothing outside the repository: the words its crate's own
+# script holds, which no release of anything is newer than. Its first line
+# says what it holds and that it is written by hand, `address hand-written`,
+# so that a file is passed over because it says so and never by its name.
+HAND_WRITTEN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)* hand-written")
 IANA = "https://www.iana.org/assignments/{0}/{0}"
 # The Unicode Character Database's latest release names its version in the
 # ReadMe of its directory, as `version 18.0.0 of the`.
@@ -143,7 +148,8 @@ class Data(NamedTuple):
 def data(root: pathlib.Path) -> list[Data]:
     """Every file of a crate's `data/` that holds data, with what its first
     lines say it was made from: a line for each registry, or one for CLDR or
-    for Unicode.
+    for Unicode. A file whose first line says it is written by hand is made
+    from nothing, and is pinned to nothing.
     A file is read whether or not anything here knows its name. One whose
     first line names neither, or that names what neither REGISTRIES nor
     SOURCES holds, is refused rather than passed over: its age could not be
@@ -157,10 +163,13 @@ def data(root: pathlib.Path) -> list[Data]:
 def made_from(path: pathlib.Path, name: str) -> list[Data]:
     """What the first lines of the data file at `path`, `name` from the
     repository's root, say it was made from: CLDR or Unicode on the first
-    line, or a line for each registry."""
+    line, or a line for each registry, and nothing where the first line
+    says the file is written by hand."""
     named = []
     with path.open() as file:
         line = file.readline().rstrip("\n")
+        if HAND_WRITTEN.fullmatch(line):
+            return []
         if match := RELEASED.fullmatch(line):
             return [Data(name, "cldr", match.group(1))]
         if match := UNICODE.fullmatch(line):
@@ -170,7 +179,7 @@ def made_from(path: pathlib.Path, name: str) -> list[Data]:
             line = file.readline().rstrip("\n")
     if not named:
         raise ValueError(f"{name} begins with neither a registry and its date, `cldr` nor `unicode`,"
-                         " so pins.py cannot tell its age")
+                         " so pins.py cannot tell its age, and does not say it is `hand-written`")
     for registry, _ in named:
         if registry not in REGISTRIES and registry not in SOURCES:
             raise ValueError(f"{name} is of {registry}, whose date pins.py does not know where to read")

@@ -4,6 +4,7 @@ use crate::table::{self, CASSETTE, PROBLEM, RUNTIMES, TABLE, TESTKIT};
 
 mod framework;
 mod moth;
+mod ranks;
 
 /// The real table's crates, with no edge between them.
 fn placed() -> Workspace {
@@ -120,8 +121,8 @@ fn a_crate_of_the_same_layer_may_not_be_named() {
 }
 
 #[test]
-fn an_adapter_may_name_the_component_it_adapts_and_no_other_sibling() {
-    let adapter = "lunarlight-egress-reqwest";
+fn an_adapter_names_what_it_adapts_and_no_adapter_of_its_own_rank() {
+    let adapter = "lunarlight-egress-fetch";
     let workspace = with(adapter, dependency("lunarlight-egress", Kind::Normal));
     assert_eq!(violations(&TABLE, &workspace), []);
     let workspace = with(adapter, dependency("lunarlight-egress-spin", Kind::Normal));
@@ -134,6 +135,53 @@ fn an_adapter_may_name_the_component_it_adapts_and_no_other_sibling() {
         violations(&TABLE, &workspace),
         [sideways("lunarlight-egress", adapter)]
     );
+}
+
+#[test]
+fn a_crate_names_the_lower_ranks_of_its_own_layer_and_none_above() {
+    for (from, to) in [
+        ("lunarlight-secret", "lunarlight-port"),
+        ("lunarlight-secret", "lunarlight-idna"),
+        ("lunarlight-idna", "lunarlight-unicode"),
+        ("lunarlight-units", "lunarlight-named"),
+        ("lunarlight-socket", "lunarlight-http"),
+        ("lunarlight-codegen", "lunarlight-schema"),
+        ("lunarlight-codegen", "lunarlight-json"),
+        ("lunarlight-gateway", "lunarlight-slack"),
+        ("lunarlight-chat", "lunarlight-gateway"),
+        ("lunarlight-chat", "lunarlight-markdown"),
+        ("lunarlight-activitypub", "lunarlight-signature"),
+        ("lunarlight-native", "lunarlight-egress"),
+        ("lunarlight-egress-reqwest", "lunarlight-native"),
+        ("lunarlight-store-d1", "lunarlight-store-js"),
+        ("lunarlight-store-js", "lunarlight-store-sqlite-dialect"),
+        ("lunarlight-store-spin", "lunarlight-store-postgres-dialect"),
+        ("lunarlight-php", "lunarlight-bridge"),
+    ] {
+        let workspace = with(from, dependency(to, Kind::Normal));
+        assert_eq!(violations(&TABLE, &workspace), [], "{from} -> {to}");
+        let workspace = with(to, dependency(from, Kind::Dev));
+        assert_eq!(
+            violations(&TABLE, &workspace),
+            [sideways(to, from)],
+            "{to} -> {from}"
+        );
+    }
+    for (from, to) in [
+        ("lunarlight-clock", "lunarlight-rand"),
+        ("lunarlight-socket", "lunarlight-sse"),
+        ("lunarlight-store-spin", "lunarlight-store-sqlite"),
+        ("lunarlight-gateway", "lunarlight-activitypub"),
+        ("lunarlight-egress-reqwest", "lunarlight-egress-tokio"),
+        ("lunarlight-php", "lunarlight-wasm"),
+    ] {
+        let workspace = with(from, dependency(to, Kind::Normal));
+        assert_eq!(
+            violations(&TABLE, &workspace),
+            [sideways(from, to)],
+            "{from} -> {to}"
+        );
+    }
 }
 
 #[test]
@@ -499,7 +547,7 @@ fn each_violation_of_the_layers_names_its_crates_and_the_fix() {
                 from: from(),
                 to: to(),
             },
-            "lunarlight-a depends on lunarlight-b, which is in its own layer; move what they share into a lower layer",
+            "lunarlight-a depends on lunarlight-b, which is in its own layer and at no lower rank; move what they share lower, or give lunarlight-a the rank above the one lunarlight-b has",
         ),
         (
             Violation::Adapter {
@@ -585,6 +633,15 @@ fn each_violation_of_what_a_crate_names_says_its_crates_and_the_fix() {
         (
             Violation::Publishable { name: from() },
             "lunarlight-a could be published, and no crate of the workspace may be; set `publish = false`",
+        ),
+        (
+            Violation::Rank {
+                name: from(),
+                rank: 3,
+                due: 1,
+                table: "crates/lunarlight-arch/src/table.rs",
+            },
+            "lunarlight-a is at rank 3 of its layer, and the crates of its layer it names put it at rank 1; write `rank: 1` in the row of lunarlight-a in crates/lunarlight-arch/src/table.rs",
         ),
     ];
     for (violation, message) in said {

@@ -1,0 +1,28 @@
+{
+  "component": "prose",
+  "case": "kind/email",
+  "input": {
+    "texts": [
+      "someone@example.com",
+      "first.last+tag@sub.example.co.uk",
+      "USER@EXAMPLE.ORG",
+      "a@b.co",
+      "me@home",
+      "@handle",
+      "name@example",
+      "a..b@example.com"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "someone@example.com": "email",
+      "first.last+tag@sub.example.co.uk": "email",
+      "USER@EXAMPLE.ORG": "email",
+      "a@b.co": "email",
+      "me@home": "prose",
+      "@handle": "prose",
+      "name@example": "prose",
+      "a..b@example.com": "prose"
+    }
+  }
+}

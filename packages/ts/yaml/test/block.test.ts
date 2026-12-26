@@ -54,6 +54,21 @@ describe('a text set over a literal block', () => {
         expect(written(text, 'a', '\n\n')).toBe('a: |+\n\n\nb: 1\n');
     });
 
+    test('of nothing is quoted where a deeper line after it would be read as its own', () => {
+        // A tab is no indentation, so the line it is on holds something, a space deep: the first
+        // line a block of no lines would be read from.
+        expect(written('a: >\n  x\n \t\n', 'a', '')).toBe("a: ''\n \t\n");
+        // So would a comment that stands deeper than the key and less deep than the block's lines.
+        const text = 'a: |\n    x\n  # c\nb: 1\n';
+        expect(written(text, 'a', '')).toBe("a: ''\n  # c\nb: 1\n");
+        // A text of lines says where they start, and the comment stays one.
+        expect(written(text, 'a', 'y')).toBe('a: |-\n    y\n  # c\nb: 1\n');
+        // A block that says its indentation reads no line less deep than that.
+        expect(written('a: >2\n  x\n \t\n', 'a', '')).toBe("a: ''\n \t\n");
+        // Nor does any block of no lines read a tab right after its header.
+        expect(written('a: |\n  x\n\t\nb: 1\n', 'a', '')).toBe("a: ''\n\t\nb: 1\n");
+    });
+
     test('that keeps its line ends is quoted where blank lines follow', () => {
         expect(written('a: |\n  x\n \nb: 1\n', 'a', 'y\n\n')).toBe('a: "y\\n\\n"\n \nb: 1\n');
     });

@@ -1,0 +1,19 @@
+{
+  "component": "toml",
+  "case": "insert_at/into-a-dotted-table-in-an-inline-table",
+  "input": {
+    "text": "t = { a.b = 1, a.c = 2 }\n",
+    "path": [
+      "t",
+      "a"
+    ],
+    "index": 0,
+    "key": "k",
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": "t = { a.k = 1, a.b = 1, a.c = 2 }\n"
+  }
+}

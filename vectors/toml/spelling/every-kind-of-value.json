@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelling/every-kind-of-value",
+  "input": {
+    "text": "a = 1_000\nb = -0.5e3\nc = true\nd = 1979-05-27 07:32:00Z\ne = 07:32\nf = +inf\ng = 1979-05-27T07:32:00\nh = 1979-05-27\n"
+  },
+  "expect": {
+    "ok": true
+  }
+}

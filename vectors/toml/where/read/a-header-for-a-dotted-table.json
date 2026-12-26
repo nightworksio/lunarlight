@@ -1,0 +1,20 @@
+{
+  "component": "toml",
+  "case": "where/read/a-header-for-a-dotted-table",
+  "input": {
+    "text": "a.b.c = 1\n[a.b]\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "duplicate_key",
+      "at": 13,
+      "line": 2,
+      "column": 4,
+      "path": [
+        "a",
+        "b"
+      ],
+      "fix": "Keep one of the two, or move one into the table it belongs in."
+    }
+  }
+}

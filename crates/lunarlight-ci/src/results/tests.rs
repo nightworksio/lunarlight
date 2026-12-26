@@ -477,13 +477,22 @@ fn a_refusal_keeps_its_status_and_what_was_said_withheld() {
         (error.reason(), error.status()),
         (ResultsKind::Refused, Some(401))
     );
-    assert!(!error.said().unwrap().contains(&token));
+    assert!(!error.said().unwrap().as_str().contains(&token));
     assert!(
         error
             .to_string()
             .starts_with("the results service refused the request with 401: ")
     );
-    assert!(std::error::Error::source(&error).is_some());
+    // The call's refusal is beneath, and no client's account of a silence.
+    let beneath = std::error::Error::source(&error);
+    assert!(beneath.is_some());
+    assert_eq!(
+        beneath
+            .and_then(|beneath| beneath.downcast_ref::<CallError>())
+            .map(CallError::status),
+        Some(401)
+    );
+    assert_eq!(error.unanswered_by(), None);
     let long = answer(200, &"x".repeat(10)).within(4);
     let refused = read_finalized(&long).unwrap_err();
     assert_eq!(
@@ -506,10 +515,18 @@ fn a_refusal_keeps_its_status_and_what_was_said_withheld() {
 #[test]
 fn nothing_answering_is_unreachable() {
     let url = SecretText::plain("https://results.example");
-    let error = ResultsError::from(HttpError::new(UnansweredKind::Unconnected, &url, "down"));
+    let http = HttpError::new(UnansweredKind::Unconnected, &url, "down");
+    let error = ResultsError::from(http.clone());
     assert_eq!(error.reason(), ResultsKind::Unreachable);
-    assert!(error.http().is_some());
-    assert!(std::error::Error::source(&error).is_some());
+    assert_eq!(error.unanswered_by(), Some(&http));
+    assert_eq!(
+        std::error::Error::source(&error).map(ToString::to_string),
+        Some(http.to_string())
+    );
+    assert_eq!(
+        (error.status(), error.said(), error.most()),
+        (None, None, None)
+    );
     assert!(
         error
             .to_string()
@@ -533,7 +550,7 @@ fn every_kind_has_its_name_and_its_sentence() {
         let error = ResultsError::new(kind);
         assert_eq!((error.reason(), error.kind()), (kind, name));
         assert_eq!((error.status(), error.said()), (None, None));
-        assert!(error.http().is_none());
+        assert!(error.unanswered_by().is_none());
         assert!(std::error::Error::source(&error).is_none());
         assert!(error.to_string().contains("the "), "{error}");
     }

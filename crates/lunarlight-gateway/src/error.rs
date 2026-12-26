@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::Credential;
+use lunarlight_http::{Credential, ServiceAnswer};
 use lunarlight_json::{Refusal, Refused};
 use lunarlight_secret::withheld::Quoted;
 
@@ -126,9 +126,9 @@ pub struct Error {
     reason: Reason,
     at: Option<usize>,
     code: Option<u16>,
-    status: Option<u16>,
-    said: Option<Quoted>,
-    wait: Option<Duration>,
+    /// The status and the word of a refusal, and the wait of a send
+    /// refused, as every client of a service holds them.
+    answered: ServiceAnswer,
 }
 
 impl Error {
@@ -138,9 +138,7 @@ impl Error {
             reason,
             at: None,
             code: None,
-            status: None,
-            said: None,
-            wait: None,
+            answered: ServiceAnswer::NONE,
         }
     }
 
@@ -164,8 +162,7 @@ impl Error {
     /// where it named it.
     pub(crate) fn refused(status: u16, said: Option<&str>) -> Self {
         Self {
-            status: Some(status),
-            said: said.map(Quoted::new),
+            answered: ServiceAnswer::of(status).saying(said.map(Quoted::new)),
             ..Self::new(Reason::Refused)
         }
     }
@@ -174,7 +171,7 @@ impl Error {
     /// `wait`.
     pub(crate) fn limited(wait: Duration) -> Self {
         Self {
-            wait: Some(wait),
+            answered: ServiceAnswer::NONE.waiting(Some(wait)),
             ..Self::new(Reason::Limited)
         }
     }
@@ -202,26 +199,6 @@ impl Error {
     #[must_use]
     pub const fn code(&self) -> Option<u16> {
         self.code
-    }
-
-    /// The status the platform answered with, for [`Reason::Refused`].
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.status
-    }
-
-    /// The error code the platform named a refusal by, where it is a short
-    /// word.
-    #[must_use]
-    pub const fn said(&self) -> Option<&Quoted> {
-        self.said.as_ref()
-    }
-
-    /// How long until the rate limit lets one more through, for
-    /// [`Reason::Limited`].
-    #[must_use]
-    pub const fn wait(&self) -> Option<Duration> {
-        self.wait
     }
 }
 
@@ -251,18 +228,29 @@ impl fmt::Display for Error {
         if let Some(code) = self.code {
             write!(f, ", with close code {code}")?;
         }
-        if let Some(status) = self.status {
+        if let Some(status) = self.answered.status() {
             write!(f, ", with status {status}")?;
         }
-        if let Some(said) = &self.said {
+        if let Some(said) = self.answered.said() {
             write!(f, ", saying {said}")?;
         }
-        if let Some(wait) = self.wait {
+        if let Some(wait) = self.answered.retry_after() {
             write!(f, ", for {} ms more", wait.as_millis())?;
         }
         Ok(())
     }
 }
+
+lunarlight_http::answers!(Error.answered:
+    /// For [`Reason::Refused`].
+    status,
+    /// The error code the platform named a refusal by, where it is a short
+    /// word.
+    said,
+    /// How long until the rate limit lets one more through, for
+    /// [`Reason::Limited`].
+    retry_after,
+);
 
 impl std::error::Error for Error {}
 
@@ -328,12 +316,17 @@ mod tests {
         assert_eq!(Error::refused(401, None).said(), None);
 
         let limited = Error::limited(Duration::from_millis(1_500));
-        assert_eq!(limited.wait(), Some(Duration::from_millis(1_500)));
+        assert_eq!(limited.retry_after(), Some(Duration::from_millis(1_500)));
         assert!(limited.to_string().ends_with(", for 1500 ms more"));
 
         let plain = Error::new(Reason::NotReady);
         assert_eq!(
-            (plain.offset(), plain.code(), plain.status(), plain.wait()),
+            (
+                plain.offset(),
+                plain.code(),
+                plain.status(),
+                plain.retry_after()
+            ),
             (None, None, None, None)
         );
         let boxed: Box<dyn std::error::Error> = Box::new(plain);

@@ -13,6 +13,14 @@
 //! from such a text could be what another reader reads as something else.
 //! `12`, `true` and a value written as nothing are what the core schema of
 //! YAML 1.2 says, and no text.
+//!
+//! TOML is read by `lunarlight-toml`, and a new value is written as it
+//! writes a string. Front matter whose structure that reader refuses is
+//! refused here: a key or a table written twice, or a string, an array or
+//! an inline table that is not written as TOML writes one. So is a
+//! number, a date or a time that is not spelt as TOML spells one, though
+//! none is a field: front matter is TOML whole, as the generator of the
+//! site it is for reads it.
 
 mod toml;
 mod write;

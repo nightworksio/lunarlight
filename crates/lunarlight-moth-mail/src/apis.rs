@@ -87,7 +87,7 @@ impl<H: Http> Apis<H> {
             next = match next {
                 Next::Send(request, waiting) => match self.http.send(request).await {
                     Ok(response) => waiting.answered(&response),
-                    Err(unanswered) => waiting.unanswered(unanswered.unanswered()),
+                    Err(error) => waiting.unanswered(error),
                 },
                 Next::Done(outcome) => return outcome,
             };

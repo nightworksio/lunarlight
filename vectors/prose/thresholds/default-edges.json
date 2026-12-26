@@ -1,0 +1,26 @@
+{
+  "component": "prose",
+  "case": "thresholds/default-edges",
+  "input": {
+    "texts": [
+      "ok",
+      "x",
+      "ab12",
+      "ab123",
+      "a1 b2",
+      "Hello \ud83c\udf89\ud83c\udf89\ud83c\udf89\ud83c\udf89\ud83c\udf89",
+      "Hi \ud83c\udf89\ud83c\udf89\ud83c\udf89"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "ok": "prose",
+      "x": "other",
+      "ab12": "prose",
+      "ab123": "other",
+      "a1 b2": "prose",
+      "Hello \ud83c\udf89\ud83c\udf89\ud83c\udf89\ud83c\udf89\ud83c\udf89": "prose",
+      "Hi \ud83c\udf89\ud83c\udf89\ud83c\udf89": "other"
+    }
+  }
+}

@@ -1,0 +1,2934 @@
+{
+  "component": "locale",
+  "case": "address/listed",
+  "input": {
+    "address_words": [
+      "cs",
+      "de",
+      "es",
+      "es-AR",
+      "es-PY",
+      "es-UY",
+      "fr",
+      "it",
+      "nl",
+      "pl",
+      "pt",
+      "pt-PT",
+      "ro",
+      "ru",
+      "uk"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "cs": {
+        "addressing": "words",
+        "formal": [
+          {
+            "word": "Vy",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vás",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vám",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vámi",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Váš",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vaše",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vaši",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vaší",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vašeho",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vašemu",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vašem",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vaším",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vašich",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vašim",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vašimi",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "vy",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vás",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vám",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vámi",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "váš",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vaše",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vaši",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vaší",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vašeho",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vašemu",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vašem",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vaším",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vašich",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vašim",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vašimi",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          }
+        ],
+        "informal": [
+          {
+            "word": "ty",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ti",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tě",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tebe",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tobě",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tebou",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tvůj",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tvoje",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tvoji",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tvojí",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tvá",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tvé",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tvou",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tví",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tvého",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tvému",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tvém",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tvým",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tvých",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tvými",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          }
+        ]
+      },
+      "de": {
+        "addressing": "words",
+        "formal": [
+          {
+            "word": "Sie",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ihnen",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ihr",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ihre",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ihrem",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ihren",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ihrer",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ihres",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          }
+        ],
+        "informal": [
+          {
+            "word": "du",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "dich",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "dir",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "dein",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "deine",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "deinem",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "deinen",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "deiner",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "deines",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ihr",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "euch",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "euer",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "eure",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "eurem",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "euren",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "eurer",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "eures",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          }
+        ]
+      },
+      "es": {
+        "addressing": "words",
+        "formal": [
+          {
+            "word": "usted",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ud",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vd",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ustedes",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "uds",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vds",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "su",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "sus",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "suyo",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "suya",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "suyos",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "suyas",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          }
+        ],
+        "informal": [
+          {
+            "word": "tú",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "te",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ti",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "contigo",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tu",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tus",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuyo",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuya",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuyos",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuyas",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vosotros",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vosotras",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "os",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vuestro",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vuestra",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vuestros",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vuestras",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          }
+        ]
+      },
+      "es-AR": {
+        "addressing": "words",
+        "formal": [
+          {
+            "word": "usted",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ud",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vd",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ustedes",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "uds",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vds",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "su",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "sus",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "suyo",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "suya",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "suyos",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "suyas",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          }
+        ],
+        "informal": [
+          {
+            "word": "tú",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "te",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ti",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "contigo",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tu",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tus",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuyo",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuya",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuyos",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuyas",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vosotros",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vosotras",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "os",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vuestro",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vuestra",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vuestros",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vuestras",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vos",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          }
+        ]
+      },
+      "es-PY": {
+        "addressing": "words",
+        "formal": [
+          {
+            "word": "usted",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ud",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vd",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ustedes",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "uds",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vds",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "su",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "sus",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "suyo",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "suya",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "suyos",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "suyas",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          }
+        ],
+        "informal": [
+          {
+            "word": "tú",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "te",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ti",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "contigo",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tu",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tus",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuyo",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuya",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuyos",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuyas",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vosotros",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vosotras",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "os",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vuestro",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vuestra",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vuestros",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vuestras",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vos",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          }
+        ]
+      },
+      "es-UY": {
+        "addressing": "words",
+        "formal": [
+          {
+            "word": "usted",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ud",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vd",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ustedes",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "uds",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vds",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "su",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "sus",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "suyo",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "suya",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "suyos",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "suyas",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          }
+        ],
+        "informal": [
+          {
+            "word": "tú",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "te",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ti",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "contigo",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tu",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tus",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuyo",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuya",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuyos",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuyas",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vosotros",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vosotras",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "os",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vuestro",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vuestra",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vuestros",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vuestras",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vos",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          }
+        ]
+      },
+      "fr": {
+        "addressing": "words",
+        "formal": [
+          {
+            "word": "vous",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "votre",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vos",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vôtre",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vôtres",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          }
+        ],
+        "informal": [
+          {
+            "word": "tu",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "te",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "t'",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "t’",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "toi",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ta",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tes",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tien",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tienne",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tiennes",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ton",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tiens",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          }
+        ]
+      },
+      "it": {
+        "addressing": "words",
+        "formal": [
+          {
+            "word": "Lei",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Suo",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Sua",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Suoi",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Sue",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Voi",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vi",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vostro",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vostra",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vostri",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Vostre",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "La",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "Le",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          }
+        ],
+        "informal": [
+          {
+            "word": "tu",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "te",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ti",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuo",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tua",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuoi",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tue",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          }
+        ]
+      },
+      "nl": {
+        "addressing": "words",
+        "formal": [
+          {
+            "word": "u",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "uw",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "uwe",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "uzelf",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          }
+        ],
+        "informal": [
+          {
+            "word": "je",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "jij",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "jou",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "jouw",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "jouwe",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "jezelf",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "jullie",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          }
+        ]
+      },
+      "pl": {
+        "addressing": "words",
+        "formal": [
+          {
+            "word": "Pan",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Pana",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Panu",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Panem",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Panie",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Panowie",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Panów",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Panom",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Panami",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Panach",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Pani",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Panią",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Pań",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Paniom",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Paniami",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Paniach",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Państwo",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Państwa",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Państwu",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Państwem",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "pan",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "pana",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "panu",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "panem",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "panie",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "panowie",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "panów",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "panom",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "panami",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "panach",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "pani",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "panią",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "pań",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "paniom",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "paniami",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "paniach",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "państwo",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "państwa",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "państwu",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "państwem",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          }
+        ],
+        "informal": [
+          {
+            "word": "ty",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ciebie",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "cię",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tobie",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tobą",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "twój",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "twoja",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "twoje",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "twoi",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "twojego",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "twojej",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "twojemu",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "twoją",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "twoim",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "twoich",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "twoimi",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "wy",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "was",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "wam",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "wami",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "wasz",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "wasza",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "wasze",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "wasi",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "waszego",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "waszej",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "waszemu",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "waszą",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "waszym",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "waszych",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "waszymi",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ci",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          }
+        ]
+      },
+      "pt": {
+        "addressing": "words",
+        "formal": [
+          {
+            "word": "senhor",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "senhora",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "senhores",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "senhoras",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vosso",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vossa",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vossos",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vossas",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          }
+        ],
+        "informal": [
+          {
+            "word": "tu",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "te",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ti",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "contigo",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "teu",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tua",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "teus",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuas",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          }
+        ]
+      },
+      "pt-PT": {
+        "addressing": "words",
+        "formal": [
+          {
+            "word": "senhor",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "senhora",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "senhores",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "senhoras",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vosso",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vossa",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vossos",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vossas",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "você",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          }
+        ],
+        "informal": [
+          {
+            "word": "tu",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "te",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ti",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "contigo",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "teu",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tua",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "teus",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tuas",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          }
+        ]
+      },
+      "ro": {
+        "addressing": "words",
+        "formal": [
+          {
+            "word": "dumneavoastră",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "dumneavoastra",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "dvs",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "dv",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "vă",
+            "exact": false,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          }
+        ],
+        "informal": [
+          {
+            "word": "tu",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tine",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "te",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ție",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ţie",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "îți",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "îţi",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ți",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ţi",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tău",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ta",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tăi",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "tale",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          }
+        ]
+      },
+      "ru": {
+        "addressing": "words",
+        "formal": [
+          {
+            "word": "Вы",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вас",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вам",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вами",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ваш",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ваша",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ваше",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ваши",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вашего",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вашей",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вашему",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вашу",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вашим",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вашем",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ваших",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вашими",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "вы",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вас",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вам",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вами",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ваш",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ваша",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ваше",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ваши",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вашего",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вашей",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вашему",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вашу",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вашим",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вашем",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ваших",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вашими",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          }
+        ],
+        "informal": [
+          {
+            "word": "ты",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "тебя",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "тебе",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "тобой",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "тобою",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твой",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоя",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоё",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твое",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твои",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоего",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоей",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоему",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твою",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоим",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоём",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоем",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоих",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоими",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          }
+        ]
+      },
+      "uk": {
+        "addressing": "words",
+        "formal": [
+          {
+            "word": "Ви",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вас",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вам",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вами",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ваш",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ваша",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ваше",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ваші",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вашого",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вашої",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вашому",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вашій",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вашу",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вашим",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вашою",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Ваших",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "Вашими",
+            "exact": true,
+            "ambiguous": false,
+            "ambiguous_at_start": true
+          },
+          {
+            "word": "ви",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вас",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вам",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вами",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ваш",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ваша",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ваше",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ваші",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вашого",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вашої",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вашому",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вашій",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вашу",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вашим",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вашою",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "ваших",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "вашими",
+            "exact": true,
+            "ambiguous": true,
+            "ambiguous_at_start": false
+          }
+        ],
+        "informal": [
+          {
+            "word": "ти",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "тебе",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "тобі",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "тобою",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твій",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоя",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоє",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твої",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твого",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоєї",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоєму",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоїй",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твою",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоїм",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоєю",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоїх",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          },
+          {
+            "word": "твоїми",
+            "exact": false,
+            "ambiguous": false,
+            "ambiguous_at_start": false
+          }
+        ]
+      }
+    }
+  }
+}

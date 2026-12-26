@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{Credential, HttpError, TooLong, UnansweredKind};
+use lunarlight_http::{Credential, ServiceAnswer, TooLong, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 use crate::Limits;
@@ -193,13 +193,12 @@ impl fmt::Display for Kind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     kind: Kind,
-    status: Option<u16>,
-    wait: Option<Duration>,
-    said: Option<Box<Quoted>>,
+    /// What the provider answered, or why nothing did: the status, the
+    /// wait, what was said, the limit an answer too long was read within
+    /// and the client's account, as every client of a service holds them.
+    answered: ServiceAnswer,
     place: Option<Box<Place>>,
     stopped: Option<Box<Stopped>>,
-    long: Option<TooLong>,
-    unanswered: Option<Box<HttpError>>,
 }
 
 /// The place an error is about, and the schema's keyword there. Boxed,
@@ -226,13 +225,9 @@ impl Error {
     pub const fn new(kind: Kind) -> Self {
         Self {
             kind,
-            status: None,
-            wait: None,
-            said: None,
+            answered: ServiceAnswer::NONE,
             place: None,
             stopped: None,
-            long: None,
-            unanswered: None,
         }
     }
 
@@ -248,7 +243,7 @@ impl Error {
     /// An error of `kind`, the provider having answered `status`.
     pub(crate) fn answered(kind: Kind, status: u16) -> Self {
         Self {
-            status: Some(status),
+            answered: ServiceAnswer::of(status),
             ..Self::new(kind)
         }
     }
@@ -256,14 +251,17 @@ impl Error {
     /// The same error, quoting `said`, which is withheld as it is kept.
     pub(crate) fn saying(self, said: Option<Quoted>) -> Self {
         Self {
-            said: said.map(Box::new),
+            answered: self.answered.saying(said),
             ..self
         }
     }
 
     /// The same error, saying how long the provider asked to be left alone.
     pub(crate) fn waiting(self, wait: Option<Duration>) -> Self {
-        Self { wait, ..self }
+        Self {
+            answered: self.answered.waiting(wait),
+            ..self
+        }
     }
 
     /// The same error, about the place `at`, a JSON Pointer, and the
@@ -287,16 +285,6 @@ impl Error {
         Self { stopped, ..self }
     }
 
-    /// The client's `error`: nothing answered.
-    #[must_use]
-    pub fn unanswered(error: HttpError) -> Self {
-        let kind = Kind::Unanswered(error.unanswered());
-        Self {
-            unanswered: Some(Box::new(error)),
-            ..Self::new(kind)
-        }
-    }
-
     /// What went wrong.
     #[must_use]
     pub const fn reason(&self) -> Kind {
@@ -308,46 +296,6 @@ impl Error {
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         self.kind.name()
-    }
-
-    /// The status the provider answered with, where that is part of the
-    /// reason.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.status
-    }
-
-    /// The most bytes of an answer that were read, where it was longer:
-    /// the limit that held, which may be less than the request asked for
-    /// where an egress policy reads less.
-    #[must_use]
-    pub const fn most(&self) -> Option<usize> {
-        TooLong::most_of(self.long)
-    }
-
-    /// How long the provider asked to be left alone, by its `Retry-After`,
-    /// the reset of its rate limit, or the delay Gemini writes in its
-    /// answer, where it said.
-    ///
-    /// The wait is the provider's own word and has no ceiling: whoever
-    /// waits decides how long is too long.
-    #[must_use]
-    pub const fn wait(&self) -> Option<Duration> {
-        self.wait
-    }
-
-    /// What was said, with anything that reads as a credential withheld,
-    /// cut to the characters the [`Limits`](crate::Limits) quote and
-    /// withheld again, as [`Quoted::excerpt`] cuts every quote: the
-    /// provider's message for a refused request, the model's own words for
-    /// a refusal, and the start of what it wrote for an answer that is not
-    /// JSON or does not meet the schema.
-    ///
-    /// A prompt may hold anything, and a provider or a model may repeat it,
-    /// so what is quoted is the caller's to show with care.
-    #[must_use]
-    pub fn said(&self) -> Option<&Quoted> {
-        self.said.as_deref()
     }
 
     /// The place the error is about, as a JSON Pointer: in the schema for a
@@ -383,45 +331,15 @@ impl Error {
     pub fn usage(&self) -> Option<Usage> {
         self.stopped.as_deref().and_then(|stopped| stopped.usage)
     }
-
-    /// The client's account of why nothing answered, where nothing did.
-    #[must_use]
-    pub fn unanswered_by(&self) -> Option<&HttpError> {
-        self.unanswered.as_deref()
-    }
-}
-
-/// Nothing answered: the client's error, as [`Error::unanswered`] keeps
-/// it, so that [`run`](crate::run) hands it on as a call's own.
-impl From<HttpError> for Error {
-    fn from(error: HttpError) -> Self {
-        Self::unanswered(error)
-    }
-}
-
-/// An answer longer than is read, named by the limit that held.
-impl From<TooLong> for Error {
-    fn from(long: TooLong) -> Self {
-        Self {
-            long: Some(long),
-            ..Self::new(Kind::TooLong)
-        }
-    }
 }
 
 /// The reason, then the status, the place, the provider's word, the wait
 /// and what was said, where there are any.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(error) = &self.unanswered {
-            return write!(f, "{}: {error}", self.kind);
-        }
-        fmt::Display::fmt(&self.kind, f)?;
-        if let Some(long) = self.long {
-            write!(f, "{}", long.clause())?;
-        }
-        if let Some(status) = self.status {
-            write!(f, " ({status})")?;
+        self.answered.fmt_after(&self.kind, f)?;
+        if self.answered.unanswered_by().is_some() {
+            return Ok(());
         }
         if let (Some(at), Some(keyword)) = (self.at(), self.keyword()) {
             write!(f, " at `{at}`, by `{keyword}`")?;
@@ -429,15 +347,43 @@ impl fmt::Display for Error {
         if let Some(stop) = self.stop() {
             write!(f, ", stopping for `{stop}`")?;
         }
-        if let Some(wait) = self.wait {
+        if let Some(wait) = self.answered.retry_after() {
             write!(f, "; wait {}s", wait.as_secs())?;
         }
-        if let Some(said) = &self.said {
+        if let Some(said) = self.answered.said() {
             write!(f, ": {said}")?;
         }
         Ok(())
     }
 }
+
+lunarlight_http::answers!(Error.answered:
+    status,
+    /// By the provider's `Retry-After`, the reset of its rate limit, or
+    /// the delay Gemini writes in its answer.
+    ///
+    /// The wait is the provider's own word and has no ceiling: whoever
+    /// waits decides how long is too long.
+    retry_after,
+    /// It is cut to the characters the [`Limits`](crate::Limits) quote and
+    /// withheld again, as [`Quoted::excerpt`] cuts every quote: the
+    /// provider's message for a refused request, the model's own words for
+    /// a refusal, and the start of what it wrote for an answer that is not
+    /// JSON or does not meet the schema.
+    ///
+    /// A prompt may hold anything, and a provider or a model may repeat it,
+    /// so what is quoted is the caller's to show with care.
+    said,
+    most,
+    unanswered_by,
+);
+
+// A flow hands a client's error on as its own, and an answer longer than
+// is read is named by the limit that held.
+lunarlight_http::answers!(Error.answered where
+    unanswered => Kind::Unanswered,
+    too_long => Kind::TooLong,
+);
 
 impl std::error::Error for Error {}
 

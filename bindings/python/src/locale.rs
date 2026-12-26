@@ -1,6 +1,6 @@
 //! `locale`: language tags, the ranges someone asks for, `Accept-Language`,
-//! and how systems spell a language, each read from its bytes as the
-//! bridge reads them. Several tags or ranges are a JSON list of their
+//! how systems spell a language and the words a language addresses its
+//! reader with, each read from its bytes as the bridge reads them. Several tags or ranges are a JSON list of their
 //! texts, and a choice among them is its position in that list.
 
 use lunarlight_bridge::locale as bridge;
@@ -86,6 +86,18 @@ impl Tag {
     /// Which way the language is written: `ltr` or `rtl`.
     fn direction(&self) -> PyResult<&'static str> {
         answered(|| self.0.direction())
+    }
+
+    /// What is known of how the language addresses its reader, and its
+    /// words where it has them, as JSON.
+    fn addressing(&self) -> PyResult<String> {
+        answered(|| self.0.addressing())
+    }
+
+    /// The words of `text` that address its reader, each with where it is
+    /// in the bytes of the text's UTF-8, as JSON.
+    fn address_marks(&self, text: &str) -> PyResult<String> {
+        answered(|| self.0.address_marks(text))
     }
 }
 

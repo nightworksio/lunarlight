@@ -33,6 +33,12 @@ specific first. `Tag.read_spelled` and `Tag.spelled` read and write a
 language as POSIX, Android and others spell it, and `Tag.read_any_spelled`
 tells the system from the marks only it makes.
 
+`Tag.addressing()` is the words a language addresses its reader with,
+formally and informally, as German `Sie` and `du`: or that it has one way
+only, or that nothing is known of it. `Tag.address_marks(text)` finds them
+in a text, each with whether it is ambiguous and its `start` and `end`,
+which count bytes of `text.encode()` as they do in every language.
+
 A refusal raises `TagError`, with the engine's `kind` and the `subtag` it
 is refused for. Every answer is the engine's, the answer of the Rust crate,
 the PHP extension and the TypeScript package to the cases of

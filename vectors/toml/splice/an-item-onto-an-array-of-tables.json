@@ -1,0 +1,18 @@
+{
+  "component": "toml",
+  "case": "splice/an-item-onto-an-array-of-tables",
+  "input": {
+    "text": "[[presets]]\nname = \"mine\"\n",
+    "path": [
+      "presets"
+    ],
+    "from": "[[presets]]\nname = \"a\"\n[[presets]] # second\nname = \"b\" # bee\n[presets.opts]\nx = 1\n",
+    "from_path": [
+      "presets",
+      "1"
+    ]
+  },
+  "expect": {
+    "ok": "[[presets]]\nname = \"mine\"\n\n[[presets]] # second\nname = \"b\" # bee\n[presets.opts]\nx = 1\n"
+  }
+}

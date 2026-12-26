@@ -217,6 +217,13 @@ fn front_matter_not_in_its_language_is_refused_where_it_goes_wrong() {
         ("---\ntitle: [\n---\n", 12, 2),
         ("+++\ntitle = \n+++\n", 12, 2),
         ("+++\n= 1\n+++\n", 4, 2),
+        // A value written without quotes is spelt as TOML spells one.
+        ("+++\nn = 012\n+++\n", 8, 2),
+        ("+++\ntitle = 'a'\nd = 1979-13-01\n+++\n", 20, 3),
+        ("+++\nlist = [1, 2.]\n+++\n", 15, 2),
+        ("+++\n[hero]\nat = 07:32:00Z\n+++\n", 16, 3),
+        // One spelt as none is refused before what nests too deep is.
+        ("+++\na = { b = { c = 1__0 } }\n+++\n", 20, 2),
         // The parser counts characters, and the place is in bytes.
         ("---\né: [\n---\n", 9, 2),
     ] {
@@ -245,7 +252,8 @@ fn front_matter_larger_or_deeper_than_the_limits_is_refused() {
         ("---\na: b\n---\n", 0, 4),
         ("+++\na = [[1]]\n+++\n", 2, 9),
         ("+++\na = [{ b = 1 }]\n+++\n", 2, 9),
-        ("+++\n[a.b]\nc = 1\n+++\n", 2, 4),
+        // A table a header opens is where its key names it.
+        ("+++\n[a.b]\nc = 1\n+++\n", 2, 7),
         ("+++\na = { b = 1 }\n+++\n", 1, 8),
         ("+++\n+++\n", 0, 4),
     ] {
@@ -412,6 +420,20 @@ fn a_value_that_would_change_another_field_or_the_fences_is_written_otherwise() 
         "+++\na = \"\"\"\nc\n+++\nd\"\"\"\n+++\n"
             .replace("\"\"\"\nc\n+++\nd\"\"\"", "\"c\\n+++\\nd\"")
     );
+}
+
+#[test]
+fn a_yaml_block_set_to_nothing_reads_back_as_nothing_whatever_line_follows_it() {
+    // A tab is no indentation, so the line after the block holds
+    // something, a space deep: a block of no lines would be read from it.
+    let text = "---\na: >\n  x\n \t\n---\nBody\n";
+    let written = set(text, &["a"], "").expect("it is written");
+    assert_eq!(written, "---\na: ''\n \t\n---\nBody\n");
+    let values: Vec<String> = read(&written)
+        .into_iter()
+        .map(|(_, value, _)| value)
+        .collect();
+    assert_eq!(values, [String::new()]);
 }
 
 #[test]

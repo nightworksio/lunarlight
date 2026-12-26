@@ -1,17 +1,18 @@
 # Languages, messages and text
 
-Language tags, translated messages, Markdown, places in a text, globs,
-names and Unicode's tables, each read the same in every language that
-ships it.
+Language tags, translated messages, Markdown, what a text is, places in
+a text, globs, names and Unicode's tables, each read the same in every
+language that ships it.
 
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`locale`](#locale) | language tags, `Accept-Language` and the best match | yes | yes | yes |
 | [`messageformat`](#messageformat) | ICU MessageFormat 1 and 2, CLDR plurals, gettext | yes | yes | yes |
 | [`markdown`](#markdown) | Markdown and MDX with spans, front matter edited in place | yes | | |
+| [`prose`](#prose) | whether a text is prose or a token | yes | yes | yes |
 | [`lines`](#lines) | a byte offset as a line and a column, and back | yes | | yes |
 | [`glob`](#glob) | `*`, `?` and `**` matched in bounded time | yes | yes | yes |
-| [`named`](#named) | an enum written as one name, and the name a typo meant | yes | yes | yes |
+| [`named`](#named) | an enum written as one name, the name a typo meant, a name's words and case | yes | yes | yes |
 | [`unicode`](#unicode) | what Unicode says of a character, from one set of tables | yes | | |
 
 ## `locale`
@@ -50,6 +51,21 @@ self::assertSame(['Dutch', 'Nederlands'], [$dutch->englishName(), $dutch->ownNam
 self::assertSame('nl', (string) Tag::named('nederlands'));
 self::assertSame([Direction::Ltr, Direction::Rtl], [$dutch->direction(), Tag::parse('he')->direction()]);
 self::assertSame('pt_BR', Spelling::Posix->write(Tag::parse('pt-BR')));
+```
+
+The words a language addresses its reader with, formally and
+informally, found in a text with their bytes:
+
+<!-- from: crates/lunarlight-locale/src/address.rs -->
+
+```rust
+use lunarlight_locale::{Address, Tag};
+
+let german = "de".parse::<Tag>()?.addressing().words().expect("German has both");
+let marks = german.marks("Haben Sie dein Konto?");
+assert_eq!(marks[0].range(), 6..9);
+assert_eq!(marks[0].address(), Address::Formal);
+assert_eq!(marks[1].word().as_str(), "dein");
 ```
 
 Also here: `maximize` and `minimize` by CLDR's likely subtags, the
@@ -154,6 +170,32 @@ See the
 [crate README](../../crates/lunarlight-markdown/README.md) and
 [the spec](../spec/l2-text.md).
 
+## `prose`
+
+Whether a text is written for a person or for a machine: a URL, a path,
+an identifier, class names, a number, a pattern. The first kind that
+fits is the answer:
+
+<!-- from: crates/lunarlight-prose/src/lib.rs -->
+
+```rust
+use lunarlight_prose::{Kind, PatternKind, Style, Thresholds, kind};
+
+let thresholds = Thresholds::new();
+assert_eq!(kind("Save changes", &thresholds), Kind::Prose);
+assert_eq!(kind("https://example.com/a", &thresholds), Kind::Url);
+assert_eq!(kind("user_id", &thresholds), Kind::Identifier(Style::Snake));
+assert_eq!(kind("yyyy-MM-dd", &thresholds), Kind::Pattern(PatternKind::Date));
+assert_eq!(kind("x", &thresholds), Kind::Other);
+```
+
+A text that fits no token is prose where it has enough letters and
+words, which `Thresholds` sets, and `Other` where it has not. Only the
+first 16 KiB of a text are read.
+
+See the [crate README](../../crates/lunarlight-prose/README.md),
+[the spec](../spec/l2-text.md) and [`vectors/prose`](../../vectors/prose).
+
 ## `lines`
 
 A place as a line and a column, in characters, bytes or UTF-16 units,
@@ -227,8 +269,9 @@ See the [crate README](../../crates/lunarlight-named/README.md),
 
 What Unicode says of a character, at one version of Unicode for every
 component that asks: whether it is a letter, a small letter, a number,
-white space or a combining mark, where a grapheme cluster ends, the
-properties IDNA's rules read, and UTS #46's mapping.
+white space, a combining mark or of a word, a capital's small letter,
+where a grapheme cluster ends, the properties IDNA's rules read, and
+UTS #46's mapping.
 
 <!-- from: crates/lunarlight-unicode/src/lib.rs -->
 
@@ -242,6 +285,6 @@ assert_eq!(idna::Tables::get().composed('e', '\u{301}'), Some('\u{e9}'));
 assert_eq!(uts46::Mapping::get().status('A'), uts46::Status::Mapped(&['a']));
 ```
 
-`secret`, `codegen` and `idna` read characters through it. See the
+`secret`, `codegen`, `idna` and `locale` read characters through it. See the
 [crate README](../../crates/lunarlight-unicode/README.md) and
 [the spec](../spec/l0.md).

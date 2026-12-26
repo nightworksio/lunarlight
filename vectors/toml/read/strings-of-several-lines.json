@@ -1,0 +1,37 @@
+{
+  "component": "toml",
+  "case": "read/strings-of-several-lines",
+  "input": {
+    "text": "a = \"\"\"\nfirst \\\n    second\"\"\"\nb = '''\nkept \\ as is\n'''\nc = \"\"\"x\"\"\"\"\"\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "path": [
+            "a"
+          ],
+          "value": {
+            "text": "first second"
+          }
+        },
+        {
+          "path": [
+            "b"
+          ],
+          "value": {
+            "text": "kept \\ as is\n"
+          }
+        },
+        {
+          "path": [
+            "c"
+          ],
+          "value": {
+            "text": "x\"\""
+          }
+        }
+      ]
+    }
+  }
+}

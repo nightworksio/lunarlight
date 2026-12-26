@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/a-capital-not-a-number",
+  "input": {
+    "text": "NaN"
+  },
+  "expect": {
+    "ok": null
+  }
+}

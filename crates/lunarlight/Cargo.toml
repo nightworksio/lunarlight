@@ -66,7 +66,6 @@ base = [
   "rand",
   "secret",
   "shown",
-  "slack",
   "unicode",
   "units",
 ]
@@ -86,6 +85,7 @@ values = [
   "socket",
   "sse",
   "tar",
+  "toml",
   "trace",
   "url",
   "version",
@@ -93,8 +93,10 @@ values = [
   "yaml",
 ]
 engines = [
+  "activitypub",
   "aws",
   "browser",
+  "chat",
   "ci",
   "codeowners",
   "config",
@@ -113,10 +115,12 @@ engines = [
   "messageformat",
   "oauth",
   "oci",
+  "prose",
   "redact",
   "registry",
   "session",
   "signature",
+  "slack",
   "statement",
   "token",
   "translate",
@@ -125,8 +129,6 @@ engines = [
   "webpush",
 ]
 edges = [
-  "activitypub",
-  "chat",
   "egress",
   "files",
   "pace",
@@ -304,6 +306,7 @@ problem = [
   "lunarlight-store?/problem",
   "lunarlight-tar?/problem",
   "lunarlight-token?/problem",
+  "lunarlight-toml?/problem",
   "lunarlight-trace?/problem",
   "lunarlight-translate?/problem",
   "lunarlight-url?/problem",
@@ -315,6 +318,7 @@ problem = [
   "lunarlight-yaml?/problem",
 ]
 rand = ["dep:lunarlight-rand"]
+prose = ["dep:lunarlight-prose"]
 redact = ["dep:lunarlight-redact"]
 registry = ["dep:lunarlight-registry"]
 schedule = ["dep:lunarlight-schedule"]
@@ -347,6 +351,7 @@ store-sqlite = ["dep:lunarlight-store-sqlite"]
 tar = ["dep:lunarlight-tar"]
 store-sqlite-dialect = ["dep:lunarlight-store-sqlite-dialect"]
 token = ["dep:lunarlight-token"]
+toml = ["dep:lunarlight-toml"]
 trace = ["dep:lunarlight-trace"]
 translate = ["dep:lunarlight-translate"]
 unicode = ["dep:lunarlight-unicode"]
@@ -426,6 +431,7 @@ lunarlight-oci = { workspace = true, optional = true }
 lunarlight-pace = { workspace = true, optional = true }
 lunarlight-port = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
+lunarlight-prose = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-registry = { workspace = true, optional = true }
@@ -451,6 +457,7 @@ lunarlight-store-spin = { workspace = true, optional = true }
 lunarlight-tar = { workspace = true, optional = true }
 lunarlight-store-sqlite-dialect = { workspace = true, optional = true }
 lunarlight-token = { workspace = true, optional = true }
+lunarlight-toml = { workspace = true, optional = true }
 lunarlight-trace = { workspace = true, optional = true }
 lunarlight-translate = { workspace = true, optional = true }
 lunarlight-unicode = { workspace = true, optional = true }

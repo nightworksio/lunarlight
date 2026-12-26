@@ -46,6 +46,10 @@
     "empty",
     "character"
   ],
+  "FORM": {
+    "MOST_BYTES": 1048576,
+    "MOST_FIELDS": 1000
+  },
   "FORM_KINDS": [
     "too_long",
     "too_many",

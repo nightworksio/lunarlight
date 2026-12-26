@@ -56,6 +56,9 @@
 //!   text ends no line and hides none. An implementation also keeps `at`
 //!   as it is, and finds the same line in the text where the bytes are
 //!   UTF-8.
+//! - `without/…`: `input` adds `ranges`, the bytes taken out of the text,
+//!   each of whole characters and starting at or after the one before it.
+//!   `expect` is `{ "ok": <text> }`: what is left.
 //!
 //! An error is its kind: `past_end`, `inside_character`, `no_line` or
 //! `no_column`; and of `decode/…`, `too_large`, `not_utf8`,
@@ -69,7 +72,7 @@ mod runner {
 
     use lunarlight_lines::{
         Decoding, Ends, Error, LineEnd, Lines, Measure, Position, Reason, Refusal, Unit, first_end,
-        line_of, split,
+        line_of, split, without,
     };
     use lunarlight_testkit::vectors::{Vector, unhex};
     use serde::Deserialize;
@@ -96,6 +99,9 @@ mod runner {
         windows_1252: bool,
         at: Option<usize>,
         ellipsis: Option<String>,
+        /// The bytes taken out of the text, each as `[start, end]`.
+        #[serde(default)]
+        ranges: Vec<[usize; 2]>,
     }
 
     #[derive(Deserialize, Default, Clone, Copy)]
@@ -174,6 +180,9 @@ mod runner {
             return decoded(input);
         } else if case.starts_with("refusal/") {
             Ok(Json::from(refused(input)))
+        } else if case.starts_with("without/") {
+            let ranges = input.ranges.iter().map(|&[start, end]| start..end);
+            Ok(Json::from(without(&input.text, input.ends.into(), ranges)))
         } else {
             panic!("{case} is no kind of case this runner knows");
         };

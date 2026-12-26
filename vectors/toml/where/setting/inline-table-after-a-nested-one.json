@@ -1,0 +1,24 @@
+{
+  "component": "toml",
+  "case": "where/setting/inline-table-after-a-nested-one",
+  "input": {
+    "text": "a = { b = { c = 1 }, c = 2 }\n",
+    "path": [
+      "a",
+      "c"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 21,
+      "line": 1,
+      "column": 22,
+      "path": [
+        "a",
+        "c"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

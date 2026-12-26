@@ -56,6 +56,7 @@ the areas.
 - [`crypto`](components/crypto.md#crypto) and three adapters: signatures,
   keys, JWS, X.509, password hashes.
 - [`json`](components/formats.md#json), [`yaml`](components/formats.md#yaml),
+  [`toml`](components/formats.md#toml),
   [`xml`](components/formats.md#xml), [`csv`](components/formats.md#csv),
   [`gitconfig`](components/formats.md#gitconfig),
   [`tar`](components/formats.md#tar),
@@ -90,6 +91,8 @@ the areas.
 - [`messageformat`](components/text.md#messageformat),
   [`markdown`](components/text.md#markdown): translated messages, and
   Markdown with spans.
+- [`prose`](components/text.md#prose): whether a text is prose or a
+  token.
 - [`config`](components/formats.md#config): `.env`, INI and TOML edited
   in place.
 - [`feed`](components/web.md#feed), [`crawl`](components/web.md#crawl),
@@ -179,6 +182,7 @@ links each layer's page:
 | [l2-web.md](spec/l2-web.md) | L2, the engines that read the web |
 | [l2-services.md](spec/l2-services.md) | L2, the engines that speak to services |
 | [l2-forge.md](spec/l2-forge.md) | L2, the engine that speaks to a forge |
+| [l2-chat.md](spec/l2-chat.md) | L2, the engines that speak to chats |
 | [l2-signin.md](spec/l2-signin.md) | L2, the engines of sign-in |
 | [l3.md](spec/l3.md) | L3, the edges |
 | [l3-storage.md](spec/l3-storage.md) | L3, the edges that keep data |

@@ -38,6 +38,17 @@ export {
 export { isList, JSON_DEPTH, jsonMembers, jsonObject, jsonTree } from './json.ts';
 export { Limits } from './limits.ts';
 export {
+    bytesBefore,
+    columnOf,
+    indentAt,
+    lineEnd,
+    type Placed,
+    placed,
+    taken,
+    withSetting,
+    type Worded,
+} from './lined.ts';
+export {
     asSecond,
     dateAt,
     epochNanos,
@@ -49,6 +60,7 @@ export {
     secondInDate,
 } from './instant.ts';
 export { Numbers } from './numbers.ts';
+export { pairs } from './pairs.ts';
 export { fromPunycode, punycode } from './punycode.ts';
 export { HOST_RANDOM, type Random, draw } from './random.ts';
 export { ByteReader } from './reader.ts';

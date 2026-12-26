@@ -40,7 +40,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // http and secret share, and for Punycode, near 900 of it, which schema and secret share, and
     // for the line end a text is written with. Raised near 100 for the character class a table of
     // Unicode's is made into.
-    bytes: 8_500,
+    // Raised near 500 for what the editors of a file of lines share: a byte's line and column, the
+    // line end a file keeps, a line's indentation and a text with some of it taken out.
+    bytes: 9_000,
     // A date as the days from 1970 and back, by Howard Hinnant's algorithms, whether a year is a
     // leap year, and the days of a month.
     calendar: 500,
@@ -58,34 +60,26 @@ const BUDGETS: Readonly<Record<string, number>> = {
     clock: 400,
     // A `.env` and an INI reader and editor, Qt's escapes and typed values with them, regions, the
     // marker, dotted paths, the check that a value set reads back, an error's column and key path,
-    // a TOML reader's refusal read at its setting through the file's structure, near 2,000 of it,
-    // a setting a program refuses found from its key path by the same reading, and the sentence
-    // that says how to put each of their reasons right; and TOML edited in place, near 4,800 of
-    // it: the file's whole structure read as a TOML reader reads it, its tables, keys, strings,
-    // arrays and inline tables with where each is written and each refusal of it, and the edits of
-    // json's session, a value set or put with a key added where a person would write it, a key
-    // inserted, renamed or taken out. YAML is `yaml`'s and SHA-256 `bytes`'. Raised near 550 for a
-    // table written in braces wherever it goes, its own kind of value with its equality and writer;
-    // a comment written above the line that names a path, with the walk that refuses one within
-    // braces; and whether headers write a table, which tells an array of tables from an array.
-    // Raised near 6,700 for a PHP file that returns an array, edited in place: its own reader of
-    // PHP's strings, heredocs, comments, brackets and integer keys in every base, the edits of
-    // json's session with each string's quotes and escapes kept, and the layout a person writes,
-    // aligned `=>` and trailing commas among it.
-    config: 23_600,
-    // The four languages' reserved words, each casing, the literal of each and the writer; the
-    // characters that show as nothing are `shown`'s. Raised for the generator of a client's types
-    // from a schema's model: the plan that names every type, and the writer of each language, near
-    // 4,500 of it; the model is `schema`'s. Raised for open types, which types can hold a value
-    // the schema does not say yet and the type of one in each language, near 2,300 of it; and for
-    // phpstan's types of the arrays json_decode gives in PHP, near 900; for options named by their
-    // one member, near 100; and for a type's name kept as it is, near 50. Raised near 1,000 for a
-    // scope of names: the names taken and the number that frees one, a text cased and reported,
-    // each refusal with what it says, and the character beyond ASCII a name would lose. Raised
-    // for the tables a scope reads those by, Unicode's Alphabetic, its numbers and its combining
-    // marks, the crate's own, near 6,600 of it. Raised near 2,200 for the files of Rust and
-    // TypeScript as rustfmt and Prettier write them: where each breaks a line that is over its
-    // width, how each sorts what a file names, and a number as Prettier spells one.
+    // and a refusal of the TOML made this package's. YAML is `yaml`'s, TOML `toml`'s and SHA-256
+    // `bytes`'. Near 6,700 of it is a PHP file that returns an array, edited in place: its own
+    // reader of PHP's strings, heredocs, comments, brackets and integer keys in every base, the
+    // edits of json's session with each string's quotes and escapes kept, and the layout a person
+    // writes, aligned `=>` and trailing commas among it.
+    config: 16_900,
+    // The four languages' reserved words, the literal of each and the writer; the characters that
+    // show as nothing are `shown`'s, and a name's words and casings `named`'s. Raised for the
+    // generator of a client's types from a schema's model: the plan that names every type, and the
+    // writer of each language, near 4,500 of it; the model is `schema`'s. Raised for open types,
+    // which types can hold a value the schema does not say yet and the type of one in each
+    // language, near 2,300 of it; and for phpstan's types of the arrays json_decode gives in PHP,
+    // near 900; for options named by their one member, near 100; and for a type's name kept as it
+    // is, near 50. Raised near 1,000 for a scope of names: the names taken and the number that
+    // frees one, a text cased and reported, each refusal with what it says, and the character
+    // beyond ASCII a name would lose. Raised for the tables a scope reads those by, Unicode's
+    // Alphabetic, its numbers and its combining marks, the crate's own, near 6,600 of it. Raised
+    // near 2,200 for the files of Rust and TypeScript as rustfmt and Prettier write them: where
+    // each breaks a line that is over its width, how each sorts what a file names, and a number as
+    // Prettier spells one.
     codegen: 24_600,
     // A robots.txt read line by line, its groups gathered for a crawler, a path and a rule
     // percent-encoded alike and matched with one place to go back to, its steps counted; a sitemap
@@ -305,11 +299,13 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // part was read from; the refusal and the limits are `bytes`', as is reading UTF-8. Raised for
     // a text shortened to a limit between graphemes, with an ellipsis, and for the line end a text
     // is written with.
-    lines: 3_300,
-    // The five files every implementation reads, whole: IANA's subtag registry, and CLDR's likely
-    // subtags, aliases, and names of languages with the table a name is folded by. They are near
-    // 40,000 of it; the code that reads a tag is the rest.
-    locale: 47_100,
+    lines: 3_500,
+    // The six files every implementation reads, whole: IANA's subtag registry, CLDR's likely
+    // subtags, aliases, and names of languages with the table a name is folded by, and the words
+    // of address. They are near 41,300 of it. The characters of a word and a capital's small
+    // letter are Unicode's tables, the Unicode crate's own, near 7,000 of it; the code that reads
+    // a tag and finds a word is the rest.
+    locale: 57_000,
     // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
     mail: 8_900,
     // Each provider's request written and its answer read, Postmark, Resend, Mailgun, Microsoft
@@ -327,9 +323,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // the escapes of both syntaxes, the bounds of its options, and the segments, conditions and
     // names of a plain message of Laravel.
     messageformat: 23_300,
-    // The distance of two names counted by code point and the budget it is held to; ASCII's case
-    // and half a character are `bytes`'.
-    named: 700,
+    // The distance of two names counted by code point and the budget it is held to, and a name
+    // split into its words and joined in each casing; ASCII's case and half a character are
+    // `bytes`'.
+    named: 1_100,
     // Every grant, a device's codes and its polling, a revocation, the answers read, PKCE,
     // discovery and a JWK signer, which signs through `crypto-rustcrypto`; the vendors' entry is
     // `oauth/vendors`. Raised for the bound credentials of a form, which hold its request to their
@@ -348,6 +345,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // length and a depth each held to its bound, and the sentence of each of the seven refusals,
     // which is most of it; the trim and UTF-8 are `bytes`'.
     problem: 2_800,
+    // What a text is: the readers of an address, a media type, a path, a number, the patterns of
+    // printf and of a date in three families of letters, a regular expression's constructs, class
+    // names and an identifier's style, each over code units or characters, and the count of letters
+    // that makes prose; a URL is `url`'s, a name's words `named`'s, and white space `bytes`'.
+    prose: 4_800,
     // With what it hands the wasm module, how it puts the module's answers back together, its own
     // code for each part, which answers where no module is, the values learned, where each marker
     // stands in the text it was given, and how much of a run of text an IBAN or a BSN is; the length
@@ -405,6 +407,17 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // for TOTP: its secret read and written in base32, a code's truncation and the window it is
     // checked over, the bound of a step taken, and what it hands the module.
     token: 6_800,
+    // A TOML reader's refusal read at its setting through the file's structure, near 2,000 of it,
+    // a setting a program refuses found from its key path by the same reading, and the sentence
+    // that says how to put each of their reasons right; and TOML edited in place, the rest of
+    // it: the file's whole structure read as a TOML reader reads it, its tables, keys, strings,
+    // arrays and inline tables with where each is written and each refusal of it, the edits of
+    // json's session, a value set or put with a key added where a person would write it, a key
+    // inserted, renamed or taken out, a table written in braces wherever it goes, a comment
+    // written above the line that names a path, and what a file answers of a path: its keys, an
+    // array's length and the bytes a value is written in. Its error and its limits are its own.
+    // Raised for how a value written without quotes is spelt, a number, a date or a time.
+    toml: 11_400,
     // W3C Trace Context read and written, a tracer, a meter and a logger with their queues and
     // limits, OTLP written in JSON and in protobuf with gRPC's framing, Prometheus' text, and each
     // attribute through the caller's redactor; the clock and the random bytes are `clock`'s and

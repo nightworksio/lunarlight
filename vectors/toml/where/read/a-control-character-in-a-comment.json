@@ -1,0 +1,19 @@
+{
+  "component": "toml",
+  "case": "where/read/a-control-character-in-a-comment",
+  "input": {
+    "text": "a = 1 # \n"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": 8,
+      "line": 1,
+      "column": 9,
+      "path": [
+        "a"
+      ],
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

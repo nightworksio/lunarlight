@@ -1,0 +1,13 @@
+{
+  "component": "toml",
+  "case": "sectioned/a-table-only-named-on-the-way",
+  "input": {
+    "text": "[t]\nk = 1\nd.e = 1\ni = { x = 1 }\nr = [{ id = 1 }]\n[[p]]\nq = 1\n[s.u]\n",
+    "path": [
+      "s"
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

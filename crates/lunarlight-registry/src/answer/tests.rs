@@ -104,8 +104,8 @@ fn a_refusal_keeps_what_each_registry_says_in_its_own_shape() {
 fn a_rate_limit_says_how_long_to_wait() {
     let limited = refused(&response(429, &[("Retry-After", "30")], ""));
     assert_eq!(limited.reason(), Kind::RateLimited);
-    assert_eq!(limited.wait(), Some(Duration::from_secs(30)));
+    assert_eq!(limited.retry_after(), Some(Duration::from_secs(30)));
     let spent = refused(&response(403, &[("X-RateLimit-Remaining", "0")], ""));
     assert_eq!(spent.reason(), Kind::RateLimited);
-    assert_eq!(spent.wait(), None);
+    assert_eq!(spent.retry_after(), None);
 }

@@ -1,10 +1,11 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 to P9.179 and
-P9.181 to P9.183: what a self-hosted application, its clients and its
-plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
-rules and every other package. Each box lands whole, with its vectors, its
-twins and its docs, as a pull request of its own or a stack of them.
+Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.179,
+P9.181 to P9.183, P9.189 and P9.190: what a self-hosted application, its
+clients and its plugins need of the kit. [TODO.md](../../TODO.md) holds
+the order, the rules and every other package. Each box lands whole, with
+its vectors, its twins and its docs, as a pull request of its own or a
+stack of them.
 
 ## Clients written from a contract
 
@@ -151,6 +152,11 @@ twins and its docs, as a pull request of its own or a stack of them.
 
 - [ ] **P9.152 `http`: a host and an origin checked apart, and a query's
       pairs as they were written.** (agent: `lunarlight-extractor`, S)
+- [ ] **P9.170 `locale`: the words of address.** (agent:
+      `lunarlight-extractor`, M) The words eleven languages address a
+      reader with, formally and informally, and where a text has them:
+      whole words, each with its bytes and whether it is ambiguous, and
+      no verdict. In every twin, with vectors and a fuzz target.
 - [ ] **P9.153 `shown` and text for a terminal.** (agent:
       `lunarlight-extractor`, S) A byte that is no text shown as `\xx`, a
       bounded cut, and lines wrapped to a width.
@@ -183,7 +189,7 @@ twins and its docs, as a pull request of its own or a stack of them.
       `Limits`, refused as `strict::Unread`, a byte order mark as
       `strict::Mark` says. `llm`, `webhook`, `oci` and `moth` read through
       it; `translate` does once it is on main.
-- [ ] **P9.166 `store`: the keys under a prefix, a page at a time.**
+- [ ] **P9.189 `store`: the keys under a prefix, a page at a time.**
       (agent: `lunarlight-extractor`, M) `Kv::page` answers at most a
       `PageSize` of keys, one to 1000, and a `Cursor` for the next page,
       which crosses a request as a text and is refused under another
@@ -193,7 +199,7 @@ twins and its docs, as a pull request of its own or a stack of them.
       The owner's choices, open: whether `list` and `keys` become the
       paged call; one order for every store, or each store's own; and
       whether DynamoDB and Deno KV read a page alone.
-- [ ] **P9.166 `unicode`: Unicode's tables in one crate.** (agent:
+- [ ] **P9.190 `unicode`: Unicode's tables in one crate.** (agent:
       `lunarlight-architect`, M) Letters, small letters, numbers, white
       space and combining marks, what IDNA reads of a character and
       UTS #46's mapping, each at one version, written by one script from

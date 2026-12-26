@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{Credential, HttpError, TooLong, UnansweredKind};
+use lunarlight_http::{Credential, ServiceAnswer, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 /// What went wrong.
@@ -131,12 +131,11 @@ impl fmt::Display for Kind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     kind: Kind,
-    status: Option<u16>,
-    said: Option<Box<Quoted>>,
+    /// What the registry answered, or why nothing did: the status, the wait,
+    /// what it said, the limit an answer too long was read within and the
+    /// client's account, as every client of a service holds them.
+    answered: ServiceAnswer,
     origin: Option<String>,
-    wait: Option<Duration>,
-    long: Option<TooLong>,
-    unanswered: Option<Box<HttpError>>,
 }
 
 impl Error {
@@ -144,12 +143,8 @@ impl Error {
     pub(crate) const fn new(kind: Kind) -> Self {
         Self {
             kind,
-            status: None,
-            said: None,
+            answered: ServiceAnswer::NONE,
             origin: None,
-            wait: None,
-            long: None,
-            unanswered: None,
         }
     }
 
@@ -157,15 +152,17 @@ impl Error {
     /// `said` where it said anything.
     pub(crate) fn answered(kind: Kind, status: u16, said: Option<Quoted>) -> Self {
         Self {
-            status: Some(status),
-            said: said.map(Box::new),
+            answered: ServiceAnswer::of(status).saying(said),
             ..Self::new(kind)
         }
     }
 
     /// The same error, saying how long the registry asked to be left alone.
     pub(crate) fn waiting(self, wait: Option<Duration>) -> Self {
-        Self { wait, ..self }
+        Self {
+            answered: self.answered.waiting(wait),
+            ..self
+        }
     }
 
     /// An error of `kind`, at `origin`: a scheme, a host and any port.
@@ -174,14 +171,6 @@ impl Error {
             origin,
             ..Self::new(kind)
         }
-    }
-
-    /// The client's `error`: nothing answered.
-    #[must_use]
-    pub fn unanswered(error: HttpError) -> Self {
-        let mut made = Self::new(Kind::Unanswered(error.unanswered()));
-        made.unanswered = Some(Box::new(error));
-        made
     }
 
     /// What went wrong.
@@ -197,65 +186,10 @@ impl Error {
         self.kind.name()
     }
 
-    /// The status the registry answered with, where it answered one that is
-    /// part of the reason.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.status
-    }
-
     /// The origin a listing's next page led to, where that is the reason.
     #[must_use]
     pub fn origin(&self) -> Option<&str> {
         self.origin.as_deref()
-    }
-
-    /// How long the registry asked to be left alone, by its `Retry-After`
-    /// or the reset of its rate limit, where its rate limit was reached and
-    /// it said.
-    #[must_use]
-    pub const fn wait(&self) -> Option<Duration> {
-        self.wait
-    }
-
-    /// The most bytes of an answer that were read, where it was longer:
-    /// the limit that held as the client read it, which may be less than
-    /// the request asked for where an egress policy reads less.
-    #[must_use]
-    pub const fn most(&self) -> Option<usize> {
-        TooLong::most_of(self.long)
-    }
-
-    /// What the registry said of a refusal, with anything that reads as a
-    /// credential withheld: a reason a person can act on, such as crates.io
-    /// saying who it wants a request to name.
-    #[must_use]
-    pub fn said(&self) -> Option<&Quoted> {
-        self.said.as_deref()
-    }
-
-    /// The client's account of why nothing answered, where nothing did.
-    #[must_use]
-    pub fn unanswered_by(&self) -> Option<&HttpError> {
-        self.unanswered.as_deref()
-    }
-}
-
-/// Nothing answered: the client's error, as [`Error::unanswered`] keeps it,
-/// so that [`run`](crate::run) hands it on as a flow's own.
-impl From<HttpError> for Error {
-    fn from(error: HttpError) -> Self {
-        Self::unanswered(error)
-    }
-}
-
-/// An answer longer than is read, named by the limit that held.
-impl From<TooLong> for Error {
-    fn from(long: TooLong) -> Self {
-        Self {
-            long: Some(long),
-            ..Self::new(Kind::TooLong)
-        }
     }
 }
 
@@ -263,28 +197,41 @@ impl From<TooLong> for Error {
 /// the wait and what the registry said, where there are any.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.kind)?;
-        if let Some(error) = &self.unanswered {
-            return write!(f, ": {error}");
-        }
-        if let Some(long) = self.long {
-            write!(f, "{}", long.clause())?;
-        }
-        if let Some(status) = self.status {
-            write!(f, " ({status})")?;
+        self.answered.fmt_after(&self.kind, f)?;
+        if self.answered.unanswered_by().is_some() {
+            return Ok(());
         }
         if let Some(origin) = &self.origin {
             write!(f, " at {origin}")?;
         }
-        if let Some(wait) = self.wait {
+        if let Some(wait) = self.answered.retry_after() {
             write!(f, "; it resets in {}s", wait.as_secs())?;
         }
-        match &self.said {
+        match self.answered.said() {
             Some(said) => write!(f, ": {said}"),
             None => Ok(()),
         }
     }
 }
+
+lunarlight_http::answers!(Error.answered:
+    status,
+    /// By its `Retry-After` or the reset of its rate limit, where the
+    /// registry's rate limit was reached and it said.
+    retry_after,
+    most,
+    /// A reason a person can act on, such as crates.io saying who it wants
+    /// a request to name.
+    said,
+    unanswered_by,
+);
+
+// A flow hands a client's error on as its own, and an answer longer than
+// is read is named by the limit that held.
+lunarlight_http::answers!(Error.answered where
+    unanswered => Kind::Unanswered,
+    too_long => Kind::TooLong,
+);
 
 impl std::error::Error for Error {}
 

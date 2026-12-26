@@ -12,6 +12,11 @@ read by: Unicode's Alphabetic, Lowercase and White_Space, and the numbers of any
 general category Nd, Nl or No. `marks.txt` holds every combining mark: each character whose
 general category is Mn, Mc or Me.
 
+`word.txt` holds the characters a word is made of, where a text is looked through for whole
+words: each whose general category is a letter, a mark, a number, a connector or a format
+character, but for the zero width space. `small-letters.txt` holds the small letter of each
+capital that has one of a single character.
+
 `graphemes.txt` holds what says where a grapheme cluster ends, as UAX #29 reads a text: the
 Grapheme_Cluster_Break of each character, with its Indic_Conjunct_Break and whether it is
 Extended_Pictographic, every character on one line at most. `grapheme-break-test.txt` holds
@@ -39,7 +44,9 @@ which this reads:
 - `extracted/DerivedJoiningType.txt`: the joining type;
 - `Scripts.txt`: the script;
 - `UnicodeData.txt`: what a character is taken apart into, its sixth field, from which the
-  normalization forms are made here as UAX #15 says;
+  normalization forms are made here as UAX #15 says, and its small letter, its fourteenth;
+- `SpecialCasing.txt`: the characters that are small as others than `UnicodeData.txt` says,
+  whatever is around them;
 - `DerivedNormalizationProps.txt`: Full_Composition_Exclusion, the composites NFC does not make;
 - `CaseFolding.txt`: the full case folding, its lines of status C and F;
 - `auxiliary/GraphemeBreakProperty.txt`: Grapheme_Cluster_Break;
@@ -80,6 +87,7 @@ ALPHABETIC = "alphabetic.txt"
 LOWERCASE = "lowercase.txt"
 NUMERIC = "numeric.txt"
 WHITE_SPACE = "white-space.txt"
+SPECIAL_CASING = "SpecialCasing.txt"
 
 # The version of Unicode every property is read at.
 UNICODE = "17.0.0"
@@ -94,6 +102,7 @@ FILES = {
     "DerivedNormalizationProps.txt": "71fd6a206a2c0cdd41feb6b7f656aa31091db45e9cedc926985d718397f9e488",
     "PropList.txt": "130dcddcaadaf071008bdfce1e7743e04fdfbc910886f017d9f9ac931d8c64dd",
     "Scripts.txt": "9f5e50d3abaee7d6ce09480f325c706f485ae3240912527e651954d2d6b035bf",
+    SPECIAL_CASING: "efc25faf19de21b92c1194c111c932e03d2a5eaf18194e33f1156e96de4c9588",
     UNICODE_DATA: "2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c",
     BREAKS: "d6b51d1d2ae5c33b451b7ed994b48f1f4dc62b2272a5831e7fd418514a6bae89",
     BREAK_TEST: "e2d134d2c52919bace503ebb6a551c1855fe1a1faec18478c78fff254a1793ec",
@@ -122,6 +131,12 @@ LETTER_DIGITS = {"Ll", "Lu", "Lo", "Nd", "Lm", "Mn", "Mc"}
 # The general categories of a combining mark, and of a number of any kind.
 MARKS = {"Mn", "Mc", "Me"}
 NUMBERS = {"Nd", "Nl", "No"}
+# What a word is made of: the first letter of the general category of a letter, a mark and a
+# number, and the categories of a connector, as `_`, and of a format character, as a soft hyphen.
+WORD_KINDS = "LMN"
+WORD_CATEGORIES = {"Pc", "Cf"}
+# The zero width space, a format character that is there to part two words, and so is of none.
+ZERO_WIDTH_SPACE = 0x200B
 
 # The bidirectional classes a label may hold besides L, which is every other one's: those RFC
 # 5893's Bidi rule names, then those it names none of, which it takes in no label.
@@ -276,9 +291,14 @@ class Characters:
         # What each character is taken apart into: whether only a compatibility form takes it
         # apart, which UnicodeData.txt marks with a tag such as `<wide>`, and the parts.
         self.decompositions = {}
+        # What each character is small as, where that is not itself: one character by
+        # UnicodeData.txt, and whatever SpecialCasing.txt says instead of a character alone.
+        small = {}
         # A line of UnicodeData.txt holds no comment, and a name may hold any character.
         for line in lines_of(Path(ucd, UNICODE_DATA), UNICODE_DATA):
             fields = line.split(";")
+            if fields[13]:
+                small[int(fields[0], 16)] = (int(fields[13], 16),)
             parts = fields[5].split()
             if parts:
                 tagged = parts[0].startswith("<")
@@ -288,6 +308,16 @@ class Characters:
             parts: point
             for point, (tagged, parts) in self.decompositions.items()
             if not tagged and len(parts) == 2 and point not in excluded["Full_Composition_Exclusion"]
+        }
+        # A line of SpecialCasing.txt that ends in a condition, a field more, says what a
+        # character is among others, and nothing of it alone.
+        for fields in read(ucd, SPECIAL_CASING):
+            if len(fields) == 5:
+                small[int(fields[0], 16)] = tuple(int(part, 16) for part in fields[1].split())
+        # The small letter of each capital that has one of a single character. The capital `İ`
+        # of Turkish is small as two, an `i` and a dot above, and so has none.
+        self.small = {
+            point: parts[0] for point, parts in small.items() if len(parts) == 1 and parts[0] != point
         }
         # The full case folding: the lines of status C, common, and F, full.
         self.folds = {
@@ -476,6 +506,27 @@ def set_lines(name, line, points):
     return [f"{name} unicode {UNICODE}", f"{line} {ranges(points)}"]
 
 
+def word(unicode, point):
+    """Whether `point` is of a word."""
+    category = unicode.category(point)
+    return (category[0] in WORD_KINDS or category in WORD_CATEGORIES) and point != ZERO_WIDTH_SPACE
+
+
+def small_lines(small):
+    """The lines of small-letters.txt: each run of capitals, `first-last` or one alone, and
+    after a `=` the small letter of the first, the others' following it in order."""
+    runs = []
+    for point in sorted(small):
+        if runs and runs[-1][1] == point - 1 and small[point] - small[runs[-1][0]] == point - runs[-1][0]:
+            runs[-1][1] = point
+        else:
+            runs.append([point, point])
+    words = [
+        (f"{first:x}" if first == last else f"{first:x}-{last:x}") + f"={small[first]:x}" for first, last in runs
+    ]
+    return [f"small-letters unicode {UNICODE}", f"small {' '.join(words)}"]
+
+
 def grapheme_lines(unicode):
     """The lines of graphemes.txt: a line for each name of GRAPHEMES, in its order."""
     lines = {name: set() for name in GRAPHEMES.values()}
@@ -585,6 +636,25 @@ COPIES = [
                 NUMERIC,
                 "NUMERIC",
                 "/** The numbers of any kind: the version they are of, then their runs of code points. */\n",
+            ),
+        ],
+    ),
+    Copy(
+        "packages/ts/locale/src/unicode.ts",
+        "// What a word is made of and a capital's small letter, as the Rust crate `lunarlight-locale`\n"
+        "// reads them through `lunarlight-unicode`: the files `word.txt` and `small-letters.txt` of\n"
+        "// `crates/lunarlight-unicode/data`, whose README says what their lines hold. Its `regenerate.py`\n"
+        "// writes the files and these copies of them, and a test holds each copy to its file.\n",
+        [
+            (
+                "word.txt",
+                "WORD",
+                "/** The characters of a word: the version they are of, then their runs of code points in hex. */\n",
+            ),
+            (
+                "small-letters.txt",
+                "SMALL_LETTERS",
+                "/** The small letters: their version, then each run of capitals and its first small letter. */\n",
             ),
         ],
     ),
@@ -791,6 +861,8 @@ def tables(ucd, table, data):
         NUMERIC: set_lines("numeric", "N", (point for point in points if unicode.category(point) in NUMBERS)),
         WHITE_SPACE: set_lines("white-space", "White_Space", unicode.white),
         "marks.txt": set_lines("marks", "mark", (point for point in points if unicode.category(point) in MARKS)),
+        "word.txt": set_lines("word", "part", (point for point in points if word(unicode, point))),
+        "small-letters.txt": small_lines(unicode.small),
         "graphemes.txt": grapheme_lines(unicode),
         "grapheme-break-test.txt": break_test_lines(ucd),
         "idna.txt": idna_lines(unicode, points, pvalid, held),

@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelling/a-file-of-no-value",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": true
+  }
+}

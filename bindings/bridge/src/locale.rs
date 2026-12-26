@@ -1,5 +1,6 @@
-//! Language tags, the ranges someone asks for, `Accept-Language`, and how
-//! systems spell a language their own way.
+//! Language tags, the ranges someone asks for, `Accept-Language`, how
+//! systems spell a language their own way, and the words a language
+//! addresses its reader with.
 //!
 //! A tag or a range is read from its bytes, as the engine reads bytes: their
 //! length first, and then that they are UTF-8. A refusal is a [`Failure`] of
@@ -13,6 +14,7 @@
 
 use std::ptr;
 
+use lunarlight_locale::{Address, AddressWords};
 use serde_json::{Map, Value, json};
 
 use crate::failure::{Failure, read, tag, written};
@@ -126,6 +128,74 @@ impl Tag {
     #[must_use]
     pub fn direction(&self) -> &'static str {
         self.0.direction().name()
+    }
+
+    /// What is known of how the language addresses its reader, as JSON:
+    /// `addressing`, which is `words`, `one_way` or `unknown`, and with
+    /// `words` the lists `formal` and `informal` of its words, each
+    /// `{ "word", "exact", "ambiguous", "ambiguous_at_start" }`.
+    ///
+    /// `unknown` says no list is held, and nothing of the language.
+    #[must_use]
+    pub fn addressing(&self) -> String {
+        let (mut answer, words) = self.known();
+        if let Some(words) = words {
+            for address in [Address::Formal, Address::Informal] {
+                let listed: Vec<Value> = words
+                    .words()
+                    .filter(|word| word.address() == address)
+                    .map(|word| {
+                        json!({
+                            "word": word.as_str(),
+                            "exact": word.is_exact(),
+                            "ambiguous": word.is_ambiguous(),
+                            "ambiguous_at_start": word.is_ambiguous_at_start(),
+                        })
+                    })
+                    .collect();
+                answer.insert(address.name().to_owned(), json!(listed));
+            }
+        }
+        written(&answer)
+    }
+
+    /// The words of `text` that address its reader, as JSON: `addressing`,
+    /// as [`Tag::addressing`] answers it, and with `words` the list `marks`,
+    /// each `{ "address", "word", "ambiguous", "start", "end" }`, in the
+    /// order of the text.
+    ///
+    /// `start` and `end` are bytes of the text's UTF-8, the end not
+    /// included, whatever the host counts a text in.
+    #[must_use]
+    pub fn address_marks(&self, text: &str) -> String {
+        let (mut answer, words) = self.known();
+        if let Some(words) = words {
+            let marks: Vec<Value> = words
+                .marks(text)
+                .iter()
+                .map(|mark| {
+                    let range = mark.range();
+                    json!({
+                        "address": mark.address().name(),
+                        "word": mark.word().as_str(),
+                        "ambiguous": mark.is_ambiguous(),
+                        "start": range.start,
+                        "end": range.end,
+                    })
+                })
+                .collect();
+            answer.insert("marks".to_owned(), json!(marks));
+        }
+        written(&answer)
+    }
+
+    /// What is known of how the language addresses its reader, as the
+    /// answer every question of it starts with, and its words where it has
+    /// them.
+    fn known(&self) -> (Map<String, Value>, Option<AddressWords>) {
+        let addressing = self.0.addressing();
+        let answer = [("addressing".to_owned(), json!(addressing.name()))];
+        (answer.into_iter().collect(), addressing.words())
     }
 }
 

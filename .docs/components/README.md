@@ -17,8 +17,8 @@ in it.
 | [HTTP, URLs and addresses](http.md) | `http` · `url` · `ip` · `idna` · `sse` · `socket` |
 | [Outbound requests](egress.md) | `egress` and its adapters · `pace` · `native` |
 | [Time, chance and waiting](time.md) | `clock` · `rand` · `port` · `backoff` · `lock` · `calendar` · `schedule` · `ical` |
-| [Formats](formats.md) | `json` · `yaml` · `xml` · `csv` · `config` · `gitconfig` · `tar` · `gzip` · `schema` · `codegen` · `cbor` · `units` · `bytes` · `encoding` |
-| [Languages, messages and text](text.md) | `locale` · `messageformat` · `markdown` · `lines` · `glob` · `named` · `unicode` |
+| [Formats](formats.md) | `json` · `yaml` · `toml` · `xml` · `csv` · `config` · `gitconfig` · `tar` · `gzip` · `schema` · `codegen` · `cbor` · `units` · `bytes` · `encoding` |
+| [Languages, messages and text](text.md) | `locale` · `messageformat` · `markdown` · `prose` · `lines` · `glob` · `named` · `unicode` |
 | [Bank statements and identifiers](money.md) | `statement` · `ident` |
 | [Reading the web](web.md) | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` · `browser` |
 | [Talking to services](services.md) | `oauth` · `aws` · `aws-lambda` · `llm` · `mail` · `chat` · `slack` · `gateway` · `mcp` · `forge` · `registry` · `oci` · `translate` |

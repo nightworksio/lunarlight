@@ -1,12 +1,12 @@
 //! `Lunarlight\Codegen\…`: what a code generator writes for each language
-//! it writes, over the crate: names split into words, cased and kept clear
-//! of each language's reserved words, string literals that read back as
+//! it writes, over the crate: names cased as `Lunarlight\Named\Casing`
+//! says and kept clear of each language's reserved words, string literals that read back as
 //! exactly their text, lines indented with doc comments and comments that
 //! nothing in their text can end early, and a client's types written from
 //! a JSON Schema.
 //!
-//! A language, a casing and a place are enums, and what the crate asks of
-//! a language or a casing is a method of its case, as `Language::Rust->
+//! A language and a place are enums, and what the crate asks of a language
+//! is a method of its case, as `Language::Rust->
 //! identifier(…)`, each registered by hand when PHP starts the extension
 //! (`cases`). `Place` has a case named `Function`, a word of PHP's, which
 //! `#[php_enum]` refuses, so its cases are registered by their names.
@@ -18,7 +18,6 @@
 //! vectors read them, so PHP needs no schema of its own. A `Scope` holds the
 //! names of one scope as the crate's does, and takes one a call at a time.
 
-mod casing;
 mod collided;
 mod generate;
 mod language;
@@ -31,7 +30,6 @@ use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::exception::PhpException;
 
-pub(crate) use casing::Casing;
 pub(crate) use collided::{Collided, Collision};
 pub(crate) use generate::{File, Generator, Unread};
 pub(crate) use language::{Language, Place, Quote, Style};
@@ -39,6 +37,8 @@ pub(crate) use scope::{Named, Scope, Unnamed};
 pub(crate) use writer::{Indent, Writer};
 
 use crate::cases;
+// A casing is `named`'s, which a language takes to write an identifier in.
+pub(crate) use crate::named::Casing;
 use crate::thrown::Made;
 
 /// `refusal` held by the object `hold` makes of it, in its own words, to be
@@ -73,6 +73,5 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 /// Where PHP refuses one, which it does only for a name in use.
 pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
     cases::plain::<Place>()?;
-    casing::startup()?;
     language::startup()
 }

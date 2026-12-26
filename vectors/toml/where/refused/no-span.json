@@ -1,0 +1,19 @@
+{
+  "component": "toml",
+  "case": "where/refused/no-span",
+  "input": {
+    "text": "port = 99999999999999999999\n",
+    "span": null,
+    "message": "integer number overflowed"
+  },
+  "expect": {
+    "ok": {
+      "error": "toml",
+      "at": null,
+      "line": null,
+      "column": null,
+      "path": null,
+      "fix": "Correct the file at that place, as TOML writes it."
+    }
+  }
+}

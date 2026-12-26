@@ -24,7 +24,7 @@
 use std::fmt;
 
 use jiff::Timestamp;
-use lunarlight_http::{Method, Request, Response, TooLong, http_date, status};
+use lunarlight_http::{Method, Request, Response, ServiceAnswer, TooLong, http_date, status};
 use lunarlight_secret::SecretText;
 use lunarlight_secret::withheld::Quoted;
 
@@ -344,17 +344,19 @@ fn absent(response: &Response) -> bool {
 /// not at all: a page a proxy answered with may echo the request, and so
 /// the key.
 fn refusal(response: &Response) -> S3Error {
-    let mut refused = S3Error::new(S3Kind::Refused);
-    refused.status = Some(response.status);
+    let refused = |answered| S3Error {
+        answered,
+        ..S3Error::new(S3Kind::Refused)
+    };
+    let answered = ServiceAnswer::of(response.status);
     let text = response.body.as_deref().map(said).unwrap_or_default();
     let Some(document) = document(&text) else {
-        return refused;
+        return refused(answered);
     };
-    refused.code = code(document).map(str::to_owned);
-    refused.said = element(document, "Message")
+    let message = element(document, "Message")
         .filter(|message| !message.is_empty())
         .map(|message| Quoted::excerpt(message, MOST_SAID));
-    refused
+    refused(answered.coded(code(document)).saying(message))
 }
 
 /// What S3's error document in `text` holds, between its `<Error>` and
@@ -427,20 +429,17 @@ impl S3Kind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct S3Error {
     kind: S3Kind,
-    status: Option<u16>,
-    code: Option<String>,
-    said: Option<Quoted>,
-    long: Option<TooLong>,
+    /// What S3 answered: the status, the code and what it said, and the
+    /// limit an object too large was read within, as every client of a
+    /// service holds them.
+    answered: ServiceAnswer,
 }
 
 impl S3Error {
     const fn new(kind: S3Kind) -> Self {
         Self {
             kind,
-            status: None,
-            code: None,
-            said: None,
-            long: None,
+            answered: ServiceAnswer::NONE,
         }
     }
 
@@ -455,41 +454,13 @@ impl S3Error {
     pub const fn kind(&self) -> &'static str {
         self.kind.name()
     }
-
-    /// The status of a refusal.
-    #[must_use]
-    pub const fn status(&self) -> Option<u16> {
-        self.status
-    }
-
-    /// The code a refusal names, such as `AccessDenied` or `NoSuchBucket`,
-    /// where it names one of ASCII letters and digits.
-    #[must_use]
-    pub fn code(&self) -> Option<&str> {
-        self.code.as_deref()
-    }
-
-    /// What a refusal's error document said in its `Message`, at most
-    /// [`MOST_SAID`] characters of it with every credential withheld.
-    #[must_use]
-    pub const fn said(&self) -> Option<&Quoted> {
-        self.said.as_ref()
-    }
-
-    /// The most bytes of an object that were read, where it held more: the
-    /// limit that held, the least of the request's as its client read it
-    /// and the bound [`object`] was given.
-    #[must_use]
-    pub const fn most(&self) -> Option<usize> {
-        TooLong::most_of(self.long)
-    }
 }
 
 /// An object larger than the read, named by the limit that held.
 impl From<TooLong> for S3Error {
     fn from(long: TooLong) -> Self {
         Self {
-            long: Some(long),
+            answered: long.into(),
             ..Self::new(S3Kind::TooLarge)
         }
     }
@@ -506,30 +477,42 @@ impl fmt::Display for S3Error {
             ),
             S3Kind::Refused => {
                 f.write_str("S3 answered")?;
-                if let Some(status) = self.status {
+                if let Some(status) = self.answered.status() {
                     write!(f, " {status}")?;
                 }
-                if let Some(code) = &self.code {
+                if let Some(code) = self.answered.code() {
                     write!(f, ", {code}")?;
                 }
-                if let Some(said) = &self.said {
+                if let Some(said) = self.answered.said() {
                     write!(f, ": {said}")?;
                 }
                 Ok(())
             }
-            S3Kind::TooLarge => {
-                f.write_str("the object holds more than the read takes")?;
-                match self.long {
-                    Some(long) => write!(f, "{}", long.clause()),
-                    None => Ok(()),
-                }
-            }
+            S3Kind::TooLarge => write!(
+                f,
+                "the object holds more than the read takes{}",
+                self.answered.clause()
+            ),
             S3Kind::Undated => {
                 f.write_str("S3 answered an object and not when it was last put")
             }
         }
     }
 }
+
+lunarlight_http::answers!(S3Error.answered:
+    status,
+    /// Such as `AccessDenied` or `NoSuchBucket`, where a refusal names one
+    /// of ASCII letters and digits.
+    code,
+    /// At most [`MOST_SAID`] characters of the `Message` of a refusal's
+    /// error document.
+    said,
+    /// For an object that held more than was read: the limit that held is
+    /// the least of the request's as its client read it and the bound
+    /// [`object`] was given.
+    most,
+);
 
 impl std::error::Error for S3Error {}
 

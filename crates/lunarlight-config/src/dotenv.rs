@@ -18,7 +18,9 @@
 use std::fmt;
 use std::ops::Range;
 
-use crate::lined::{Line, line_end, lines, taken};
+use lunarlight_lines::{Ends, without};
+
+use crate::lined::{Line, line_end, lines};
 use crate::{Error, Kind, Limits};
 
 mod quoted;
@@ -271,7 +273,8 @@ impl Dotenv {
     pub fn remove(&mut self, key: &str) -> Result<(), Error> {
         self.found(key)?;
         let lines = self.entries.iter().filter(|entry| entry.key == key);
-        let text = taken(&self.text, lines.map(|entry| entry.start..entry.end));
+        let taken = lines.map(|entry| entry.start..entry.end);
+        let text = without(&self.text, Ends::Newline, taken);
         // What is left is shorter and has fewer lines, so it reads within
         // the limits the file was read within; it is read again so that
         // every place in it is where it is.

@@ -1,0 +1,26 @@
+{
+  "component": "toml",
+  "case": "where/setting/dotted-key-under-a-header",
+  "input": {
+    "text": "[t]\nu.v = 1\n",
+    "path": [
+      "t",
+      "u",
+      "v"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "refused_setting",
+      "at": 6,
+      "line": 2,
+      "column": 3,
+      "path": [
+        "t",
+        "u",
+        "v"
+      ],
+      "fix": "Change the setting at that place to one this application takes."
+    }
+  }
+}

@@ -2,6 +2,8 @@ import { type Fields, fields, list, text } from '../../tools/vectors.ts';
 import {
     AcceptLanguage,
     Range,
+    type AddressWord,
+    type Addressing,
     Spelling,
     Tag,
     TagError,
@@ -29,6 +31,8 @@ const ASKED = [
     'named',
     'direction',
     'iso_639_1',
+    'address_words',
+    'address_marks',
 ];
 
 /**
@@ -36,11 +40,12 @@ const ASKED = [
  * the vector says `base64`, each text is the base64 of bytes, and those are read.
  */
 export function answer(input: Fields): unknown {
-    const { available, spelling, base64, ...rest } = fields(input, [
+    const { available, spelling, base64, language, ...rest } = fields(input, [
         ...ASKED,
         'available',
         'spelling',
         'base64',
+        'language',
     ]);
     const tags = list(available).map((tag) => Tag.parse(text(tag)));
     const [asked, given] = Object.entries(rest)[0] ?? [];
@@ -102,9 +107,50 @@ export function answer(input: Fields): unknown {
             return each((one) => Tag.parse(one).direction());
         case 'iso_639_1':
             return each(isIso6391);
+        case 'address_words':
+            return each((one) => addressWords(Tag.parse(one).addressing()));
+        case 'address_marks':
+            return each((one) => addressMarks(Tag.parse(text(language)).addressing(), one));
         default:
             throw new TypeError('the vector asks nothing');
     }
+}
+
+/** A word of address as the vectors describe it. */
+function described({ word, exact, ambiguous, ambiguousAtStart }: AddressWord): unknown {
+    return { word, exact, ambiguous, ambiguous_at_start: ambiguousAtStart };
+}
+
+/** What is known of how a language addresses its reader, and its words by the way they do. */
+function addressWords(known: Addressing): unknown {
+    if (typeof known === 'string') {
+        return { addressing: known };
+    }
+    const of = (address: string) =>
+        known.words.filter((word) => word.address === address).map(described);
+    return { addressing: 'words', formal: of('formal'), informal: of('informal') };
+}
+
+/**
+ * The words of address in a text. Each is where it says, by bytes and by the string's own units:
+ * the text there is the word, in any case unless it is exact.
+ */
+function addressMarks(known: Addressing, one: string): unknown {
+    if (typeof known === 'string') {
+        return { addressing: known };
+    }
+    const bytes = new TextEncoder().encode(one);
+    const marks = known
+        .marks(one)
+        .map(({ word, address, ambiguous, start, end, index, length }) => {
+            const there = one.slice(index, index + length);
+            const same = word.exact ? there === word.word : there.toLowerCase() === word.word;
+            if (!same || new TextDecoder().decode(bytes.subarray(start, end)) !== there) {
+                throw new Error(`${there} at ${String(start)} is not ${word.word}`);
+            }
+            return { address, word: word.word, ambiguous, start, end };
+        });
+    return { addressing: 'words', marks };
 }
 
 /** The bytes the base64 `text` stands for. */

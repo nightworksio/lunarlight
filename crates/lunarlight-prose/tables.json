@@ -1,0 +1,72 @@
+{
+  "CLASS_MARKS": "-_:",
+  "EXTENSION": 12,
+  "ICU_CORE": "yYMLdDhHKkmsS",
+  "ICU_LETTERS": "GyYuQqMLwWdDFEecahHKkmsSzZOvVXx",
+  "KINDS": [
+    "prose",
+    "url",
+    "email",
+    "path",
+    "identifier",
+    "css_classes",
+    "number",
+    "pattern",
+    "mime",
+    "regex",
+    "symbol",
+    "blank",
+    "other"
+  ],
+  "MIME_TYPES": [
+    "application",
+    "audio",
+    "example",
+    "font",
+    "haptics",
+    "image",
+    "message",
+    "model",
+    "multipart",
+    "text",
+    "video"
+  ],
+  "OPAQUE_SCHEMES": [
+    "about",
+    "blob",
+    "data",
+    "javascript",
+    "magnet",
+    "mailto",
+    "sms",
+    "tel",
+    "urn"
+  ],
+  "PATH_MARKS": "-_.~@%,=",
+  "PATTERNS": [
+    "date",
+    "printf"
+  ],
+  "PHP_CORE": "YymndjHGhgis",
+  "PHP_LETTERS": "dDjlNSwzWFmMntLoYyaABgGhHisuveIOPpTZcrU",
+  "PRINTF_CONVERSIONS": "diouxXeEfFgGaAcspn@",
+  "READ": 16384,
+  "REGEX_FLAGS": "ADJUXdgimsuvxy",
+  "REGEX_META": "\\^$.|?*+()[]{}",
+  "REGEX_SIGNALS": 2,
+  "STRFTIME_CONVERSIONS": "aAbBcCdDeFgGhHIjklmMnpPrRsStTuUVwWxXyYzZ+%",
+  "STYLES": [
+    "snake",
+    "screaming",
+    "kebab",
+    "camel",
+    "pascal",
+    "dotted"
+  ],
+  "THRESHOLDS": {
+    "least_letter_share": 0.5,
+    "least_letters": 2,
+    "least_words": 1
+  },
+  "UNIT_LETTERS": 4
+}

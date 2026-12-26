@@ -103,6 +103,12 @@
 //!   it, and [`Response::json_body`] hands the caller's JSON reader the
 //!   body of a success, or a [`CallError`] that quotes what a refusal said,
 //!   withheld.
+//! - A [`ServiceAnswer`], what a service answered as the error of every
+//!   client of one holds it and answers it: the status, the service's
+//!   code, the wait it asked for as `retry_after()`, what it `said()`,
+//!   withheld, and why nothing answered.
+//!   [`answers!`] writes a client's error
+//!   those methods, and `fmt_after` the opening of its message.
 //! - A request's [`Target`] held to the one normal form every reader of it
 //!   agrees on, so a gate that checks a path and the service that serves
 //!   it read the same one.
@@ -215,6 +221,7 @@ pub mod reference;
 mod refusal;
 mod request;
 mod response;
+mod service_answer;
 pub mod session;
 mod shared;
 pub mod status;
@@ -257,6 +264,7 @@ pub use range::{ByteRange, ByteRangeError, ByteRanges, ContentRange, PartError};
 pub use refusal::Refusal;
 pub use request::{Request, WithBody};
 pub use response::Response;
+pub use service_answer::ServiceAnswer;
 pub use session::{Session, SessionError, SessionKind, Signed};
 pub use target::{Target, TargetError, TargetKind};
 pub use template::{FillError, PathTemplate, TemplateError, encode_segment, is_segment_value};

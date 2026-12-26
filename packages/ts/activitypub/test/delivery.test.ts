@@ -217,19 +217,19 @@ test('an inbox’s answer says whether to deliver again, and after how long', ()
         outbox.outcome({ status, headers, body: new Uint8Array() });
     expect(answer(202)).toEqual({ kind: 'delivered' });
     expect(answer(410)).toEqual({ kind: 'gone' });
-    expect(answer(599)).toEqual({ kind: 'later', after: undefined });
+    expect(answer(599)).toEqual({ kind: 'later', retryAfter: undefined });
     expect(answer(404)).toEqual({ kind: 'refused', status: 404 });
     expect(answer(429, [['Retry-After', '1'.repeat(65)]])).toEqual({
         kind: 'later',
-        after: undefined,
+        retryAfter: undefined,
     });
     expect(answer(429, [['Retry-After', '1'.repeat(25)]])).toEqual({
         kind: 'later',
-        after: undefined,
+        retryAfter: undefined,
     });
     expect(answer(429, [['Retry-After', '1'.repeat(19)]])).toEqual({
         kind: 'later',
-        after: BigInt('1'.repeat(19)) * 1_000_000_000n,
+        retryAfter: BigInt('1'.repeat(19)) * 1_000_000_000n,
     });
 });
 

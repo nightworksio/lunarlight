@@ -1,0 +1,24 @@
+{
+  "component": "toml",
+  "case": "where/refused/a-character-ending-as-a-byte-order-mark-does",
+  "input": {
+    "text": "\u1effa = 1\n",
+    "span": {
+      "start": 7,
+      "end": 8
+    },
+    "message": "invalid type: integer `1`, expected a string"
+  },
+  "expect": {
+    "ok": {
+      "error": "invalid_type",
+      "at": 7,
+      "line": 1,
+      "column": 6,
+      "path": [
+        "\u1effa"
+      ],
+      "fix": "Write the value as the type the setting takes, such as text in quotes."
+    }
+  }
+}

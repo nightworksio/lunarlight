@@ -10,6 +10,11 @@
 //! A layer is any type with an order: the caller's own enum, whose variants
 //! are listed lowest first, reads best. A crate may name a crate whose
 //! layer compares as less than its own.
+//!
+//! Within a layer a row has a rank, [`Row::rank`], and a crate may name a
+//! crate of its own layer whose rank is lower than its own. So the order a
+//! layer's crates are built in is written where the layers are, and
+//! [`crate::graph::ranks`] holds each rank to what the crate names.
 
 /// What a crate is allowed to be built on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,10 +77,16 @@ pub struct Row<L> {
     pub name: &'static str,
     /// The layer it is in.
     pub layer: L,
+    /// Its rank within its layer: 0 for a crate that names none of its
+    /// layer, and one more than the highest rank it names there for any
+    /// other. A crate names the crates of its own layer that have a lower
+    /// rank, and none at its own or above.
+    pub rank: u8,
     /// Whether it is a core crate, a runtime adapter, a host crate or
     /// tooling.
     pub role: Role,
-    /// The crates of its own layer it may name. The prose that goes with
+    /// The crates of its own layer it may name whatever their rank, and
+    /// which its own rank is not counted from. The prose that goes with
     /// the table gives each its reason.
     pub siblings: &'static [&'static str],
     /// The adapters a core crate may name as a normal or a build dependency.
@@ -109,8 +120,8 @@ pub struct Row<L> {
 }
 
 impl<L> Row<L> {
-    /// A row with nothing allowed beyond its place: no sibling, no adapter
-    /// but for its tests, no `unsafe`, no way to stop the process, every ban
+    /// A row with nothing allowed beyond its place: the lowest rank of its
+    /// layer, no sibling, no adapter but for its tests, no `unsafe`, no way to stop the process, every ban
     /// of the workspace, a README that is its crate doc, and no list of
     /// outside crates of its own. Anything more is written over it with
     /// `..`, so a row says only how it differs.
@@ -119,6 +130,7 @@ impl<L> Row<L> {
         Self {
             name,
             layer,
+            rank: 0,
             role,
             siblings: &[],
             adapters: &[],
@@ -275,6 +287,12 @@ pub(crate) struct Fact {
     /// How many rows are in a lower layer. Rows of one layer share a rank,
     /// and a lower layer has a lower rank. Only [`Table::ranked`] fills it.
     pub rank: usize,
+    /// Its rank within its layer, [`Row::rank`].
+    pub within: u8,
+    /// How many rows are placed lower: in a lower layer, or in its own at
+    /// a lower rank within it. A crate may name a crate whose place is
+    /// lower than its own. Only [`Table::ranked`] fills it.
+    pub place: usize,
     /// The row's role.
     pub role: Role,
     /// The crates of its own layer it may name.
@@ -354,11 +372,12 @@ impl Facts {
 
 impl<L> Table<L> {
     /// The table as the rules that do not compare layers read it: every
-    /// rank is 0, no row has its layer's list of outside crates, and none
-    /// is of the framework.
+    /// rank and every place is 0, no row has its layer's list of outside
+    /// crates, and none is of the framework.
     pub(crate) fn facts(&self) -> Facts {
         self.facts_ranked(&|_| Placed {
             rank: 0,
+            place: 0,
             outside: None,
             framework: false,
         })
@@ -376,6 +395,8 @@ impl<L> Table<L> {
                 .map(|(row, placed)| Fact {
                     name: row.name,
                     rank: placed.rank,
+                    within: row.rank,
+                    place: placed.place,
                     role: row.role,
                     siblings: row.siblings,
                     adapters: row.adapters,
@@ -405,6 +426,8 @@ impl<L> Table<L> {
 struct Placed {
     /// [`Fact::rank`].
     rank: usize,
+    /// [`Fact::place`].
+    place: usize,
     /// [`Fact::outside`].
     outside: Outside,
     /// [`Fact::framework`].
@@ -414,14 +437,21 @@ struct Placed {
 impl<L: Ord> Table<L> {
     /// The table with each row ranked by its layer: the number of rows in a
     /// lower layer, which keeps the order of the layers and their equality.
-    /// Each row carries the outside crates [`Table::allows`] lists for its
-    /// layer, and whether its layer is of [`Table::framework`].
+    /// Each row is placed too, by its layer and then its rank within it:
+    /// the number of rows that come before it in that order. Each carries
+    /// the outside crates [`Table::allows`] lists for its layer, and
+    /// whether its layer is of [`Table::framework`].
     pub(crate) fn ranked(&self) -> Facts {
         self.facts_ranked(&|row| Placed {
             rank: self
                 .rows
                 .iter()
                 .filter(|other| other.layer < row.layer)
+                .count(),
+            place: self
+                .rows
+                .iter()
+                .filter(|other| (&other.layer, other.rank) < (&row.layer, row.rank))
                 .count(),
             outside: self
                 .allows
@@ -489,6 +519,7 @@ mod tests {
         let row = std::hint::black_box(Row::new)("a", 2, Role::Adapter { of: "b" });
         assert_eq!(row.name, "a");
         assert_eq!(row.layer, 2);
+        assert_eq!(row.rank, 0);
         assert_eq!(row.role, Role::Adapter { of: "b" });
         assert_eq!(row.siblings.len(), 0);
         assert_eq!(row.adapters.len(), 0);
@@ -520,6 +551,62 @@ mod tests {
             .collect();
         assert_eq!(ranks, [("a", 0), ("b", 1), ("c", 1), ("f", 3)]);
         assert!(TABLE.facts().rows.iter().all(|row| row.rank == 0));
+    }
+
+    /// Two layers, the lower one's rows written after a row of the higher
+    /// and its highest rank above every rank of the higher, so that a place
+    /// read from the order of the rows, or from the ranks alone, is wrong.
+    const RANKED: Table<u8> = Table {
+        rows: &[
+            Row {
+                rank: 1,
+                ..Row::new("high-one", 1, Role::Core)
+            },
+            Row {
+                rank: 2,
+                ..Row::new("low-two", 0, Role::Core)
+            },
+            Row::new("low", 0, Role::Core),
+            Row::new("high", 1, Role::Core),
+            Row {
+                rank: 2,
+                ..Row::new("low-too", 0, Role::Core)
+            },
+        ],
+        ..TABLE
+    };
+
+    #[test]
+    fn a_row_is_placed_by_its_layer_and_then_by_its_rank_within_it() {
+        let placed: Vec<(&str, usize, u8, usize)> = RANKED
+            .ranked()
+            .rows
+            .iter()
+            .map(|row| (row.name, row.rank, row.within, row.place))
+            .collect();
+        assert_eq!(
+            placed,
+            [
+                ("high-one", 3, 1, 4),
+                ("low-two", 0, 2, 1),
+                ("low", 0, 0, 0),
+                ("high", 3, 0, 3),
+                ("low-too", 0, 2, 1),
+            ]
+        );
+        let unplaced: Vec<(usize, u8, usize)> = RANKED
+            .facts()
+            .rows
+            .iter()
+            .map(|row| (row.rank, row.within, row.place))
+            .collect();
+        assert_eq!(
+            unplaced,
+            [(0, 1, 0), (0, 2, 0), (0, 0, 0), (0, 0, 0), (0, 2, 0)],
+            "a row's own rank is carried however the table is read"
+        );
+        let flat: Vec<usize> = TABLE.ranked().rows.iter().map(|row| row.place).collect();
+        assert_eq!(flat, [0, 1, 1, 3], "with no rank a place is the layer's");
     }
 
     #[test]
@@ -566,6 +653,8 @@ mod tests {
             Some(Fact {
                 name: "b",
                 rank: 0,
+                within: 0,
+                place: 0,
                 role: Role::Host,
                 siblings: &[],
                 adapters: &[],

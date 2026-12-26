@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "put/replacing-an-array-of-tables",
+  "input": {
+    "text": "[[p]]\n",
+    "path": [
+      "p"
+    ],
+    "typed": {
+      "integer": 1
+    }
+  },
+  "expect": {
+    "ok": "p = 1\n"
+  }
+}

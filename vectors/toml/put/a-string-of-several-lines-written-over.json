@@ -1,0 +1,16 @@
+{
+  "component": "toml",
+  "case": "put/a-string-of-several-lines-written-over",
+  "input": {
+    "text": "a = \"\"\"\nold\"\"\" # c\n",
+    "path": [
+      "a"
+    ],
+    "typed": {
+      "text": "new"
+    }
+  },
+  "expect": {
+    "ok": "a = \"new\" # c\n"
+  }
+}

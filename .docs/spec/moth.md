@@ -860,9 +860,9 @@ answer are `mail`'s.
   same mail may pass later, the wait a provider asked for, and whether
   the mail may have arrived all the same. The port answers `Unsent`.
 
-A feature crate names no other but one its row lists. `moth-mail` lists
-`moth-auth`, whose port for a notice it implements behind a feature, and
-`moth-auth` names no mail.
+A feature crate names no other but `moth-mail`, a rank above the rest,
+which names `moth-auth`, whose port for a notice it implements behind a
+feature. `moth-auth` names no mail.
 
 ## Observing
 

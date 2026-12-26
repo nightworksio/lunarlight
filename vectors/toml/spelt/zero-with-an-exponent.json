@@ -1,0 +1,10 @@
+{
+  "component": "toml",
+  "case": "spelt/zero-with-an-exponent",
+  "input": {
+    "text": "0e0"
+  },
+  "expect": {
+    "ok": "float"
+  }
+}
