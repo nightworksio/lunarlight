@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/media-type/none",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"datacontenttype\":\"json\"}"
+  },
+  "expect": {
+    "error": "media_type",
+    "attribute": "datacontenttype"
+  }
+}

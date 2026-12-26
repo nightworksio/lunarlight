@@ -1,0 +1,17 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/data/null-is-a-value",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"data\":null}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "data": {
+        "json": "null"
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/time/a-space",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"time\":\"2018-04-05 17:31:00Z\"}"
+  },
+  "expect": {
+    "error": "time",
+    "attribute": "time"
+  }
+}

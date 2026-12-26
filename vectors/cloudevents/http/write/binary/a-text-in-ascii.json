@@ -1,0 +1,45 @@
+{
+  "component": "cloudevents",
+  "case": "http/write/binary/a-text-in-ascii",
+  "input": {
+    "mode": "binary",
+    "events": [
+      {
+        "id": "1",
+        "source": "/s",
+        "type": "t",
+        "datacontenttype": "text/plain; charset=us-ascii",
+        "data": {
+          "text": "e"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "headers": [
+        [
+          "ce-specversion",
+          "1.0"
+        ],
+        [
+          "ce-id",
+          "1"
+        ],
+        [
+          "ce-source",
+          "/s"
+        ],
+        [
+          "ce-type",
+          "t"
+        ],
+        [
+          "content-type",
+          "text/plain; charset=us-ascii"
+        ]
+      ],
+      "body": "e"
+    }
+  }
+}

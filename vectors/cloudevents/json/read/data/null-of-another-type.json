@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/data/null-of-another-type",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"datacontenttype\":\"text/plain\",\"data\":null}"
+  },
+  "expect": {
+    "error": "data",
+    "attribute": "data"
+  }
+}

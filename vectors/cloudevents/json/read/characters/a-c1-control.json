@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/characters/a-c1-control",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"subject\":\"\\u0085\"}"
+  },
+  "expect": {
+    "error": "characters",
+    "attribute": "subject"
+  }
+}

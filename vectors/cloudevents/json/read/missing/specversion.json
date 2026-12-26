@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/missing/specversion",
+  "input": {
+    "document": "{\"id\": \"1\", \"source\": \"/s\", \"type\": \"t\"}"
+  },
+  "expect": {
+    "error": "missing",
+    "attribute": "specversion"
+  }
+}

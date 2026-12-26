@@ -1,0 +1,33 @@
+{
+  "component": "cloudevents",
+  "case": "http/read/binary/a-body-with-a-member-twice",
+  "input": {
+    "headers": [
+      [
+        "ce-specversion",
+        "1.0"
+      ],
+      [
+        "ce-id",
+        "1"
+      ],
+      [
+        "ce-source",
+        "/s"
+      ],
+      [
+        "ce-type",
+        "t"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"a\":1,\"a\":2}"
+  },
+  "expect": {
+    "error": "repeated",
+    "attribute": "data"
+  }
+}

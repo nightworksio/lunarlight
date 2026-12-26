@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/characters/the-last-of-a-plane",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"x\":\"\\ud83f\\udffe\"}"
+  },
+  "expect": {
+    "error": "characters",
+    "attribute": "x"
+  }
+}

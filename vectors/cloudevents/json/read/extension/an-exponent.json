@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/extension/an-exponent",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"n\":5e0}"
+  },
+  "expect": {
+    "error": "type",
+    "attribute": "n"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "component": "cloudevents",
+  "case": "http/write/batched/two-events",
+  "input": {
+    "mode": "batched",
+    "events": [
+      {
+        "id": "1",
+        "source": "/s",
+        "type": "t"
+      },
+      {
+        "id": "2",
+        "source": "/s",
+        "type": "t",
+        "data": {
+          "json": "[1,2]"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "headers": [
+        [
+          "content-type",
+          "application/cloudevents-batch+json"
+        ]
+      ],
+      "body": "[{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\"},{\"specversion\":\"1.0\",\"id\":\"2\",\"source\":\"/s\",\"type\":\"t\",\"data\":[1,2]}]"
+    }
+  }
+}

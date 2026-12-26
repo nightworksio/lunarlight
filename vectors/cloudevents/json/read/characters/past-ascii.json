@@ -1,0 +1,15 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/characters/past-ascii",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"subject\":\"Euro € 😀\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "subject": "Euro € 😀"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/extension/a-name-too-long",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\":\"x\"}"
+  },
+  "expect": {
+    "error": "name"
+  }
+}

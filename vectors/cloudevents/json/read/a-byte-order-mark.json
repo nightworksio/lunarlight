@@ -1,0 +1,14 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/a-byte-order-mark",
+  "input": {
+    "document": "﻿{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "/s",
+      "type": "t"
+    }
+  }
+}

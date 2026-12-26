@@ -1,0 +1,16 @@
+{
+  "component": "cloudevents",
+  "case": "json/write/a-time-that-is-none",
+  "input": {
+    "event": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "time": "2018-04-05"
+    }
+  },
+  "expect": {
+    "error": "time",
+    "attribute": "time"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "cloudevents",
+  "case": "http/read/batched/another-format",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/cloudevents-batch+avro"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "error": "mode"
+  }
+}

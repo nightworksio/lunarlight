@@ -1,0 +1,37 @@
+{
+  "component": "cloudevents",
+  "case": "http/write/binary/least",
+  "input": {
+    "mode": "binary",
+    "events": [
+      {
+        "id": "1",
+        "source": "/s",
+        "type": "t"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "headers": [
+        [
+          "ce-specversion",
+          "1.0"
+        ],
+        [
+          "ce-id",
+          "1"
+        ],
+        [
+          "ce-source",
+          "/s"
+        ],
+        [
+          "ce-type",
+          "t"
+        ]
+      ],
+      "body": ""
+    }
+  }
+}

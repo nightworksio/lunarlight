@@ -1,0 +1,43 @@
+{
+  "component": "cloudevents",
+  "case": "http/read/binary/bytes-at-the-limit",
+  "input": {
+    "headers": [
+      [
+        "ce-specversion",
+        "1.0"
+      ],
+      [
+        "ce-id",
+        "1"
+      ],
+      [
+        "ce-source",
+        "/s"
+      ],
+      [
+        "ce-type",
+        "t"
+      ]
+    ],
+    "body": "ab",
+    "limits": {
+      "bytes": 32
+    }
+  },
+  "expect": {
+    "ok": {
+      "mode": "binary",
+      "events": [
+        {
+          "id": "1",
+          "source": "/s",
+          "type": "t",
+          "data": {
+            "base64": "YWI="
+          }
+        }
+      ]
+    }
+  }
+}

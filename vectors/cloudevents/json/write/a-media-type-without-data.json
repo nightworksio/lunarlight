@@ -1,0 +1,15 @@
+{
+  "component": "cloudevents",
+  "case": "json/write/a-media-type-without-data",
+  "input": {
+    "event": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "datacontenttype": "text/plain"
+    }
+  },
+  "expect": {
+    "ok": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"datacontenttype\":\"text/plain\"}"
+  }
+}

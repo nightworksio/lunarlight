@@ -1,0 +1,19 @@
+{
+  "component": "cloudevents",
+  "case": "http/write/batched/spec-empty",
+  "input": {
+    "mode": "batched",
+    "events": []
+  },
+  "expect": {
+    "ok": {
+      "headers": [
+        [
+          "content-type",
+          "application/cloudevents-batch+json"
+        ]
+      ],
+      "body": "[]"
+    }
+  }
+}

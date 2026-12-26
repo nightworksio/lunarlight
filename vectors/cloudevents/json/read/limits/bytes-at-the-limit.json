@@ -1,0 +1,17 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/limits/bytes-at-the-limit",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\"}",
+    "limits": {
+      "bytes": 55
+    }
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "/s",
+      "type": "t"
+    }
+  }
+}

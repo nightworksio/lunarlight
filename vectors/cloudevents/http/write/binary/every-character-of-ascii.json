@@ -1,0 +1,44 @@
+{
+  "component": "cloudevents",
+  "case": "http/write/binary/every-character-of-ascii",
+  "input": {
+    "mode": "binary",
+    "events": [
+      {
+        "id": "1",
+        "source": "/s",
+        "type": "t",
+        "extensions": {
+          "x": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "headers": [
+        [
+          "ce-specversion",
+          "1.0"
+        ],
+        [
+          "ce-id",
+          "1"
+        ],
+        [
+          "ce-source",
+          "/s"
+        ],
+        [
+          "ce-type",
+          "t"
+        ],
+        [
+          "ce-x",
+          "%20!%22#$%25&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+        ]
+      ],
+      "body": ""
+    }
+  }
+}

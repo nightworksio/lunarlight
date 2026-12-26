@@ -1,0 +1,15 @@
+{
+  "component": "cloudevents",
+  "case": "json/write/a-type-with-a-control",
+  "input": {
+    "event": {
+      "id": "1",
+      "source": "/s",
+      "type": "t\t"
+    }
+  },
+  "expect": {
+    "error": "characters",
+    "attribute": "type"
+  }
+}

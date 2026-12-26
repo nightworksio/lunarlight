@@ -1,0 +1,19 @@
+{
+  "component": "cloudevents",
+  "case": "json/write/a-text-of-json",
+  "input": {
+    "event": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "datacontenttype": "application/json",
+      "data": {
+        "text": "1"
+      }
+    }
+  },
+  "expect": {
+    "error": "data",
+    "attribute": "data"
+  }
+}

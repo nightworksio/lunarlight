@@ -1,0 +1,23 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/spec-xml-text",
+  "input": {
+    "document": "{\n    \"specversion\" : \"1.0\",\n    \"type\" : \"com.example.someevent\",\n    \"source\" : \"/mycontext\",\n    \"id\" : \"B234-1234-1234\",\n    \"time\" : \"2018-04-05T17:31:00Z\",\n    \"comexampleextension1\" : \"value\",\n    \"comexampleothervalue\" : 5,\n    \"unsetextension\": null,\n    \"datacontenttype\" : \"application/xml\",\n    \"data\" : \"<much wow=\\\"xml\\\"/>\"\n}"
+  },
+  "expect": {
+    "ok": {
+      "id": "B234-1234-1234",
+      "source": "/mycontext",
+      "type": "com.example.someevent",
+      "datacontenttype": "application/xml",
+      "time": "2018-04-05T17:31:00Z",
+      "extensions": {
+        "comexampleextension1": "value",
+        "comexampleothervalue": 5
+      },
+      "data": {
+        "text": "<much wow=\"xml\"/>"
+      }
+    }
+  }
+}

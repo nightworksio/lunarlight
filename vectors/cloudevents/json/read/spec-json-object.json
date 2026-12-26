@@ -1,0 +1,23 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/spec-json-object",
+  "input": {
+    "document": "{\n    \"specversion\" : \"1.0\",\n    \"type\" : \"com.example.someevent\",\n    \"source\" : \"/mycontext\",\n    \"subject\": null,\n    \"id\" : \"C234-1234-1234\",\n    \"time\" : \"2018-04-05T17:31:00Z\",\n    \"comexampleextension1\" : \"value\",\n    \"comexampleothervalue\" : 5,\n    \"datacontenttype\" : \"application/json\",\n    \"data\" : {\n        \"appinfoA\" : \"abc\",\n        \"appinfoB\" : 123,\n        \"appinfoC\" : true\n    }\n}"
+  },
+  "expect": {
+    "ok": {
+      "id": "C234-1234-1234",
+      "source": "/mycontext",
+      "type": "com.example.someevent",
+      "datacontenttype": "application/json",
+      "time": "2018-04-05T17:31:00Z",
+      "extensions": {
+        "comexampleextension1": "value",
+        "comexampleothervalue": 5
+      },
+      "data": {
+        "json": "{\n        \"appinfoA\" : \"abc\",\n        \"appinfoB\" : 123,\n        \"appinfoC\" : true\n    }"
+      }
+    }
+  }
+}

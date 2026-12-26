@@ -1,0 +1,14 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/source/spec-a-number",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"1-555-123-4567\",\"type\":\"t\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "1-555-123-4567",
+      "type": "t"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/data/a-number-as-written",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"data\":[1.50,12345678901234567890,1E400]}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "data": {
+        "json": "[1.50,12345678901234567890,1E400]"
+      }
+    }
+  }
+}

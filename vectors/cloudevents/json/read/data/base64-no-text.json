@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/data/base64-no-text",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"data_base64\":null}"
+  },
+  "expect": {
+    "error": "base64",
+    "attribute": "data_base64"
+  }
+}

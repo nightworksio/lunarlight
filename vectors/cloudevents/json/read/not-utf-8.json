@@ -1,0 +1,10 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/not-utf-8",
+  "input": {
+    "document_base64": "eyJpZCI6Iv8ifQ=="
+  },
+  "expect": {
+    "error": "json"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/missing/null",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":null,\"source\":\"/s\",\"type\":\"t\"}"
+  },
+  "expect": {
+    "error": "missing",
+    "attribute": "id"
+  }
+}

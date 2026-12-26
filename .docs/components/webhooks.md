@@ -165,8 +165,9 @@ byte for byte. `Limits` bounds a stranger's event at 1 MiB, 128 levels, 64
 extensions and 1 000 events of a batch. An `Error` is a `Kind`, and names
 the attribute and never its value.
 
-See the [crate README](../../crates/lunarlight-cloudevents/README.md) and
-[the spec](../spec/l1.md).
+See the [crate README](../../crates/lunarlight-cloudevents/README.md),
+[the spec](../spec/l1.md) and
+[`vectors/cloudevents`](../../vectors/cloudevents).
 
 ## `signature`
 

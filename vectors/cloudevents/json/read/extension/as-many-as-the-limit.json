@@ -1,0 +1,21 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/extension/as-many-as-the-limit",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"a\":1,\"b\":2}",
+    "limits": {
+      "extensions": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "extensions": {
+        "a": 1,
+        "b": 2
+      }
+    }
+  }
+}

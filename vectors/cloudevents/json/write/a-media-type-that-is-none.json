@@ -1,0 +1,19 @@
+{
+  "component": "cloudevents",
+  "case": "json/write/a-media-type-that-is-none",
+  "input": {
+    "event": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "datacontenttype": "plain",
+      "data": {
+        "base64": ""
+      }
+    }
+  },
+  "expect": {
+    "error": "media_type",
+    "attribute": "datacontenttype"
+  }
+}

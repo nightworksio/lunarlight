@@ -1,0 +1,10 @@
+{
+  "component": "cloudevents",
+  "case": "json/batch/spec-empty",
+  "input": {
+    "document": "[]"
+  },
+  "expect": {
+    "ok": []
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/extension/of-each-type",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"flag\":false,\"least\":-2147483648,\"most\":2147483647,\"words\":\"a b\",\"none\":\"\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "extensions": {
+        "flag": false,
+        "least": -2147483648,
+        "most": 2147483647,
+        "words": "a b",
+        "none": ""
+      }
+    }
+  }
+}

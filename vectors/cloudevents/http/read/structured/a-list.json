@@ -1,0 +1,16 @@
+{
+  "component": "cloudevents",
+  "case": "http/read/structured/a-list",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/cloudevents+json"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "not_an_event"
+  }
+}

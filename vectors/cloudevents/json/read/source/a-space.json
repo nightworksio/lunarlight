@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/source/a-space",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/a b\",\"type\":\"t\"}"
+  },
+  "expect": {
+    "error": "uri",
+    "attribute": "source"
+  }
+}

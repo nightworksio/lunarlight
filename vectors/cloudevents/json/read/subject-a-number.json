@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/subject-a-number",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"subject\":7}"
+  },
+  "expect": {
+    "error": "type",
+    "attribute": "subject"
+  }
+}

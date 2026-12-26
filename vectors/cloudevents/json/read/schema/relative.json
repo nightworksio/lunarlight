@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/schema/relative",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"dataschema\":\"/schema\"}"
+  },
+  "expect": {
+    "error": "uri",
+    "attribute": "dataschema"
+  }
+}
