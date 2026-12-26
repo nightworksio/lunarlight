@@ -223,34 +223,45 @@ write. What is missing is refused as the application starts.
 
 Each engine takes values and answers values, and names no framework and no
 browser type. `dom` joins them to a page, and a crate a framework is named by
-joins that to the framework. What is left of a box that is in the tree is a
-run of the whole gate over it, and [the page](../guides/try-a-page.md) tried
-by a person with a screen reader.
+joins that to the framework. What a screen reader says of them is tried by
+hand, on [a page made for it](../guides/try-a-page.md).
 
-- [ ] **P10.85 Keyboard shortcuts.** (M) One list of typed values, each with
+- [x] **P10.85 Keyboard shortcuts.** (M) One list of typed values, each with
       its keys, what it does and its scope. A clash, and a key the browser or
       a screen reader has, are refused as it is listed. A text that is typed
       is left alone but for a key with a modifier, and an input method always.
       Sequences have a time, and the list is there for a help page.
-      In the tree: `shortcuts`, its vectors and its twin, and `dom`.
-- [ ] **P10.86 A list, a dialog and the focus.** (L) A list of thousands has
+      `shortcuts`, its vectors and its twin, and `dom`.
+- [x] **P10.86 A list, a dialog and the focus.** (L) A list of thousands has
       one stop of Tab, draws what is near the view and keeps its place by a
       row's key. A dialog gives the focus back, and after any action the
       focus goes where the caller says, or to the next place that is there.
       Arrows follow the direction that is shown, and a text says its language.
-      In the tree: `parts`, its vectors and its twin, and `dom`.
-- [ ] **P10.87 Tabs, a notice and a field.** (S) Tabs show one panel, a notice
+      `parts`, its vectors and its twin, and `dom`.
+- [x] **P10.87 Tabs, a notice and a field.** (S) Tabs show one panel, a notice
       is read aloud where the focus is not, and a field is read with its
-      label, its help and its error. In the tree, as P10.86.
-- [ ] **P10.88 An answer asked for while a person types.** (S) It is asked for
+      label, its help and its error.
+- [x] **P10.88 An answer asked for while a person types.** (S) It is asked for
       once they pause, an older one is dropped, and the last good one shows
       meanwhile. Being checked, checked and not known are told apart, and
-      each is said once. In the tree, as P10.86.
-- [ ] **P10.89 Leaving a text that is not saved.** (S) One guard over a link,
+      each is said once.
+- [x] **P10.89 Leaving a text that is not saved.** (S) One guard over a link,
       back and the closing of the tab, which says what a browser lets each
-      do. In the tree, as P10.86.
+      do.
 - [ ] **P10.90 The page joined to Leptos.** (S) The list of shortcuts, a scope
       and the parts as signals that end with the part of the page that made
       them, over `reactive_graph`, which is Leptos' own and holds its signals.
       It waits for the owner's word on `paste`, which every Leptos is built
       on and which RUSTSEC-2024-0436 says nobody maintains.
+- [ ] **P10.91 The page opened by a browser in CI.** (M) A headless Chrome
+      opens `lunarlight-dom`'s example and is driven by the keyboard alone, by
+      `Input.dispatchKeyEvent`. Tab stops once in the list and the next leaves
+      it. The focus is on Cancel as the dialog opens, on the button that
+      opened it after Escape, and on the neighbour once a row is deleted, the
+      last one too. Nothing acts behind an open dialog, on a letter typed in a
+      field, or during a composition set by `Input.imeSetComposition`. A row
+      that was scrolled away is come back to by an arrow, and the arrows of
+      the tabs turn with the page. `Accessibility.getFullAXTree` has the role,
+      name and state of each part.
+      The runners have Chrome, and `lunarlight-shots` starts one and
+      `lunarlight-browser` writes and reads its frames. Node has no page.
