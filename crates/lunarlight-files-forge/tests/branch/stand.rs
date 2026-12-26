@@ -21,12 +21,12 @@
 //! that run together take turns between a request and its answer.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::future::{Future, poll_fn};
+use std::future::Future;
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::task::Poll;
 
 use lunarlight_forge::{Api, Forge, Repository};
 use lunarlight_http::{Http, HttpError, Method, Request, Response, UnansweredKind, percent};
+use lunarlight_testkit::a_turn;
 use lunarlight_testkit::exchange::response;
 use serde_json::{Value, json};
 
@@ -584,15 +584,7 @@ impl Http for Stand {
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
         let answer = self.answer(&request);
         async move {
-            let mut waited = false;
-            poll_fn(|context| {
-                if std::mem::replace(&mut waited, true) {
-                    return Poll::Ready(());
-                }
-                context.waker().wake_by_ref();
-                Poll::Pending
-            })
-            .await;
+            a_turn().await;
             answer
         }
     }
