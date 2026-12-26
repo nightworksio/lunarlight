@@ -9,7 +9,7 @@
 
 use lunarlight_codegen::{Casing, Language, Place, Writer};
 
-use super::{Answered, Call, HEADER, Piece, Source, going, literal, named};
+use super::{Answered, Call, HEADER, Piece, Source, going, literal, named, what};
 use crate::carrier::Carrier;
 use crate::operation::{Held, Refusal};
 
@@ -708,10 +708,7 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
     } else {
         ERRORS_OF_SEVERAL
     };
-    let doc = operation
-        .doc
-        .as_deref()
-        .map_or_else(|| errors.to_owned(), |doc| format!("{doc}\n\n{errors}"));
+    let doc = what(operation).map_or_else(|| errors.to_owned(), |doc| format!("{doc}\n\n{errors}"));
     writer.doc(&doc);
     if let Some(said) = going(operation) {
         let said = literal(Language::Rust, &said);

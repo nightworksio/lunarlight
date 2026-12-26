@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use lunarlight_codegen::{Casing, Generator, Language, Opened, Place, Quote, Style, names};
+use lunarlight_moth::Keyed;
 
 use crate::contract::Contract;
 use crate::error::{Error, Kind};
@@ -108,6 +109,11 @@ pub struct Source {
 /// `#[\Deprecated]` in PHP and the function's docstring in Python, whose
 /// `warnings.deprecated` a Python before 3.13 has not. So a caller's own
 /// tools say so before the route is gone.
+///
+/// The doc of an operation that is [`keyed`](Operation::keyed) says that a
+/// request names an `Idempotency-Key`. No client writes one: what it sends
+/// through adds the header, as that sends a request again and is to name it
+/// by the same key.
 ///
 /// A value of a path's parameter or of a query is written as RFC 3986
 /// writes a text it holds as itself: every byte but a letter, a digit and
@@ -467,11 +473,29 @@ fn going(operation: &Operation) -> Option<String> {
     Some(said.into_iter().flatten().collect::<Vec<_>>().join("; "))
 }
 
+/// What the function of `operation` does, and that it is asked with an
+/// `Idempotency-Key`, which a client leaves to what it sends through: that
+/// alone knows a request sent again from another of the same words. Nothing
+/// where neither is said.
+fn what(operation: &Operation) -> Option<String> {
+    let keyed = operation.asks_a_key().map(|keyed| match keyed {
+        Keyed::Required => {
+            "Each request names an `Idempotency-Key`, the same where it is sent again, which what sends it adds."
+        }
+        Keyed::Optional => {
+            "A request may name an `Idempotency-Key`, the same where it is sent again, which what sends it adds."
+        }
+    });
+    let said: Vec<&str> = operation.doc.as_deref().into_iter().chain(keyed).collect();
+    (!said.is_empty()).then(|| said.join("\n\n"))
+}
+
 /// The doc of the function of `operation`, with what `mark` makes of what
 /// is said of one that is going below it: nothing where neither is said.
 fn doc(operation: &Operation, mark: impl Fn(String) -> String) -> Option<String> {
     let going = going(operation).map(mark);
-    let docs: Vec<&str> = [&operation.doc, &going]
+    let what = what(operation);
+    let docs: Vec<&str> = [&what, &going]
         .into_iter()
         .filter_map(Option::as_deref)
         .collect();
