@@ -29,9 +29,10 @@
 //! every one may reach a reader of its body.
 //!
 //! A key that is kept from an earlier delivery may be used without
-//! fetching it again. Where a delivery does not hold under a kept key, the
-//! actor may have changed its key since: fetch it again before the delivery
-//! is refused, unless it was fetched a moment ago.
+//! fetching it again, as [`Owned::kept`] holds one. Where a delivery does
+//! not hold under a kept key, the actor may have changed its key since:
+//! fetch it again before the delivery is refused, unless it was fetched a
+//! moment ago.
 
 use std::future::Future;
 

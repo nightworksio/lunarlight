@@ -252,15 +252,60 @@ impl Actor {
     }
 }
 
-/// A key, and the actor it is known to be held by.
+/// A key, and the actor it is known to be held by: by the actor's own
+/// document, as [`key`] and [`Claimed::confirm`] read it, or by the word of
+/// a caller that [`kept`](Self::kept) it from one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Owned {
     key_id: String,
     actor: String,
     key: PublicKey,
+    kept: bool,
 }
 
 impl Owned {
+    /// The key `key_id`, which the caller keeps as `actor`'s from an
+    /// earlier delivery, so that a delivery signed with it is checked with
+    /// no fetch.
+    ///
+    /// No document is read here, so the caller vouches for what one said:
+    /// that `key_id`, `actor` and `key` are the three of one [`Owned`] that
+    /// [`key`] or [`Claimed::confirm`] gave, kept together since where no
+    /// stranger writes. A key taken from anywhere else, such as a
+    /// [`Claimed`] no owner confirmed or the delivery itself, lets whoever
+    /// holds it sign as `actor`.
+    ///
+    /// What needs no document is held as a confirmation holds it: the key's
+    /// id is one `rules` take, and the actor is on its origin. Whether the
+    /// actor lists the key still is not known, which
+    /// [`is_kept`](Self::is_kept) says: where a delivery does not hold
+    /// under a kept key, fetch the key again before the delivery is
+    /// refused.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadId`] where `key_id` is no id `rules` take, and
+    /// [`Kind::Misnamed`] where `actor` is none, or is on another origin.
+    pub fn kept(key_id: &str, actor: &str, key: PublicKey, rules: &Rules) -> Result<Self, Error> {
+        rules.ids.origin(key_id).ok_or(Kind::BadId)?;
+        if !rules.ids.same_origin(actor, key_id) {
+            return Err(Kind::Misnamed.into());
+        }
+        Ok(Self {
+            key_id: key_id.to_owned(),
+            actor: actor.to_owned(),
+            key,
+            kept: true,
+        })
+    }
+
+    /// Whether the caller [`kept`](Self::kept) it, where a document read
+    /// for this delivery would say that the actor lists it.
+    #[must_use]
+    pub const fn is_kept(&self) -> bool {
+        self.kept
+    }
+
     /// The key's id.
     #[must_use]
     pub fn key_id(&self) -> &str {
@@ -341,6 +386,7 @@ impl Claimed {
             key_id: self.key_id,
             actor: self.owner,
             key: self.key,
+            kept: false,
         })
     }
 }
@@ -408,6 +454,7 @@ pub fn key(body: &[u8], key_id: &str, rules: &Rules) -> Result<Found, Error> {
             key_id: key_id.to_owned(),
             actor: id.to_owned(),
             key,
+            kept: false,
         }));
     }
     // A stub of the actor, served at the key's own URL: the actor it names

@@ -27,8 +27,10 @@ What is here:
 - `Actor`, an actor's document, with its inbox and shared inbox held
   to its own origin; `key`, what the document a signature's key id
   names says of that key, `Found` as `Owned` by an actor, or as
-  `Claimed` by one whose own document must list it; and `Activity`,
-  who sends an activity and what it is about.
+  `Claimed` by one whose own document must list it, and
+  `Owned::kept`, a key the caller keeps from an earlier delivery and
+  vouches for; and `Activity`, who sends an activity and what it is
+  about.
 - `fetch`, the request for a document, and `answered`, its answer
   read as one.
 - `Inbox`: what an inbox checks of a `Delivery`. The signature
