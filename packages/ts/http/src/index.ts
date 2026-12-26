@@ -8,7 +8,8 @@
 // target held to its normal form; cookies read and written, and kept in a jar by origin or by host;
 // a JSON call sent and read; an idempotency key made, carried and read, and a UUID's text; how a
 // request went unanswered; a media type read; whether a text is a token of RFC 9110; percent-
-// encoding written and read; a form's fields read within bounds, and a form posted in parts; a
+// encoding written and read; the content coding an answer is sent in, chosen by a request's
+// `Accept-Encoding`, with its `Vary` and its weak `ETag`; a form's fields read within bounds, and a form posted in parts; a
 // listing read back by a poll to where the poll before stopped; byte ranges read, written and answered; the client a request came
 // from as the proxies a server trusts name it, and the headers a proxy drops; a request held to
 // where a local API listens; a conversation with a service held as values, which sends nothing
@@ -47,6 +48,15 @@ export {
     cookieHeader,
     cookiesOf,
 } from './cookie.ts';
+export {
+    ACCEPT_ENCODING,
+    GZIP_CODING,
+    IDENTITY_CODING,
+    MOST_CODINGS,
+    chosenCoding,
+    varying,
+    weakenedTag,
+} from './coding.ts';
 export { Credential, CredentialError, type CredentialKind } from './credential.ts';
 export { httpDate, mailDate } from './date.ts';
 export { isToken } from './field.ts';

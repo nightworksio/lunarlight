@@ -4,19 +4,23 @@ import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import {
+    ACCEPT_ENCODING,
     Authorization,
     FORM_BYTES,
     FORM_FIELDS,
     FORM_TYPE,
+    GZIP_CODING,
     HANDED,
     HTML_TYPE,
     IDEMPOTENCY_HEADER,
+    IDENTITY_CODING,
     JAR_PER_KEY,
     JAR_TOTAL,
     JSON_TYPE,
     LED,
     Link,
     MOST_BYTES,
+    MOST_CODINGS,
     MOST_COOKIE_BYTES,
     MOST_COOKIE_HEADER_BYTES,
     MOST_KEY_BYTES,
@@ -53,6 +57,12 @@ test('the bounds of each reader are the crate’s', () => {
             MOST_PARAMETERS: Authorization.MOST_PARAMETERS,
         },
         CALL: { MOST_SAID },
+        CODING: {
+            ACCEPT_ENCODING,
+            GZIP: GZIP_CODING,
+            IDENTITY: IDENTITY_CODING,
+            MOST_CODINGS,
+        },
         COOKIE: {
             MOST_BYTES: MOST_COOKIE_BYTES,
             MOST_HEADER_BYTES: MOST_COOKIE_HEADER_BYTES,
@@ -88,6 +98,7 @@ test('the bounds of each reader are the crate’s', () => {
             [
                 'AUTHORIZATION',
                 'CALL',
+                'CODING',
                 'COOKIE',
                 'FORM',
                 'HOST',
