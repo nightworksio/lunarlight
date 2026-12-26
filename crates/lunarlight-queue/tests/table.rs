@@ -11,7 +11,7 @@ mod table {
 
     use lunarlight_backoff::Backoff;
     use lunarlight_json::{New, Node, Step};
-    use lunarlight_moth_queue::{
+    use lunarlight_queue::{
         AsideKind, Consumer, Delivery, Failure, Message, MessageId, Polled, Queue, QueueName,
         Queues, Received, Sender, SqlQueue, Tries, Unfit, Verdict,
     };
@@ -250,7 +250,7 @@ mod table {
         assert!(!queue.revive(&jobs(), &id("m-1")).await.unwrap());
         assert_eq!(
             queue.aside(&jobs()).await.unwrap(),
-            Vec::<lunarlight_moth_queue::DeadLetter>::new()
+            Vec::<lunarlight_queue::DeadLetter>::new()
         );
         assert_eq!(queue.poll(&queues).await.unwrap(), polled(0, 1, 0));
         assert_eq!(handled(&log), BTreeMap::from([("m-1".to_owned(), 4)]));

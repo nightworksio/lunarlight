@@ -74,7 +74,7 @@ configuration and hands over:
 - `sql`, the database, Spin's SQLite or a Postgres server, as
   `lunarlight-store-spin` reaches each;
 - `queue`, the queue the application sends to, a table of that
-  database, as `lunarlight-moth-queue`'s `SqlQueue` keeps one;
+  database, as `lunarlight-queue`'s `SqlQueue` keeps one;
 - `egress`, outbound HTTP through `lunarlight-egress-spin`,
   which Spin sends only to the hosts the manifest names under
   `allowed_outbound_hosts`;

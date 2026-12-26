@@ -4,7 +4,7 @@ use std::fmt;
 use std::future::Future;
 
 use js_sys::{Array, Object, Reflect};
-use lunarlight_moth_queue::{Outgoing, QueueName, Sender, SenderError};
+use lunarlight_queue::{Outgoing, QueueName, Sender, SenderError};
 use lunarlight_store_js::message;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
@@ -14,7 +14,7 @@ use worker::worker_sys::Queue;
 use crate::plan::{Planned, batches};
 
 /// The queues of Workers Queues an application sends to, each through the
-/// producer binding the Worker has to it: `lunarlight-moth-queue`'s
+/// producer binding the Worker has to it: `lunarlight-queue`'s
 /// [`Sender`] on this host.
 ///
 /// A message is sent in the envelope `Outgoing::envelope` writes, as text,

@@ -57,7 +57,8 @@ pub enum Layer {
     /// `native` or a database's crate, `store-js`, the glue of the
     /// backends behind a JavaScript binding, and `trace-grpc`, the native
     /// client `trace` sends gRPC through; and above those the three
-    /// backends written with `store-js`.
+    /// backends written with `store-js`, and `queue`, which is tested over
+    /// SQLite.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,
@@ -559,7 +560,11 @@ pub const SPEC: Spec<Layer> = Spec {
         Part {
             layer: Layer::Edges,
             label: "L3 edges",
-            files: &[".docs/spec/l3.md", ".docs/spec/l3-storage.md"],
+            files: &[
+                ".docs/spec/l3.md",
+                ".docs/spec/l3-storage.md",
+                ".docs/spec/l3-work.md",
+            ],
         },
         Part {
             layer: Layer::Proof,

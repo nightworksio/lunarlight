@@ -95,7 +95,7 @@ assert_eq!(response.body(), b"Buy milk");
 |---|---|
 | [`lunarlight-moth`](../../crates/lunarlight-moth/README.md) | the router, extractors, the pipeline, guards, health, jobs, webhooks, streams and sockets, the audit log, `TestHost` |
 | [`lunarlight-moth-sql`](../../crates/lunarlight-moth-sql/README.md) | hand-written SQL with typed parameters, rows read into structs, pages, factories for tests, and migrations |
-| [`lunarlight-moth-queue`](../../crates/lunarlight-moth-queue/README.md) | queues of typed messages, tried again and set aside |
+| [`lunarlight-moth-queue`](../../crates/lunarlight-moth-queue/README.md) | the consumers of an application's queues, over [`lunarlight-queue`](../../crates/lunarlight-queue/README.md) |
 | [`lunarlight-moth-workflow`](../../crates/lunarlight-moth-workflow/README.md) | work in steps that survives a restart |
 | [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md) | sessions, CSRF, bearer tokens, sign-in by password, OAuth and OpenID sign-in, passkeys, policies |
 | [`lunarlight-moth-otel`](../../crates/lunarlight-moth-otel/README.md) | a span per request and job, metrics, Prometheus |

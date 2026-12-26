@@ -17,7 +17,7 @@ use lunarlight_aws::{Credentials, Endpoint, Signer};
 use lunarlight_clock::Clock;
 use lunarlight_http::{Http, Method, Request, Response};
 use lunarlight_json::{New, Options, Step, Value, parse};
-use lunarlight_moth_queue::{DeadLetter, Outgoing, QueueName, Sender, SenderError};
+use lunarlight_queue::{DeadLetter, Outgoing, QueueName, Sender, SenderError};
 use lunarlight_secret::SecretText;
 
 use crate::event::{FIFO, Source};

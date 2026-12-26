@@ -301,6 +301,9 @@ pub use lunarlight_files as files;
 #[cfg(feature = "pace")]
 pub use lunarlight_pace as pace;
 
+#[cfg(feature = "queue")]
+pub use lunarlight_queue as queue;
+
 #[cfg(feature = "store")]
 pub use lunarlight_store as store;
 

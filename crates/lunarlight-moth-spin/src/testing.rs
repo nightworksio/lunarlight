@@ -2,7 +2,7 @@
 //! it is sent to.
 
 use lunarlight_json::{New, Node};
-use lunarlight_moth_queue::{Message, Queue, QueueName, Unfit};
+use lunarlight_queue::{Message, Queue, QueueName, Unfit};
 
 /// A message that holds nothing.
 pub(crate) struct Nudge;

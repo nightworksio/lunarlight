@@ -9,7 +9,7 @@ use lunarlight_egress::{Egress, NoResolver, Policy, Timed, Unkept};
 use lunarlight_egress_fetch::{FetchHttp, FetchTimer};
 use lunarlight_egress_workers::Workers;
 use lunarlight_files_r2::{R2Files, R2Objects};
-use lunarlight_moth_queue::QueueName;
+use lunarlight_queue::QueueName;
 use lunarlight_secret::Secret;
 use lunarlight_store_d1::D1;
 use lunarlight_store_durable_object::Reached;

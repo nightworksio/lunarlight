@@ -312,11 +312,11 @@ WebSocket:
   one `UPDATE` held to the instant it read, runs the job, once, for the
   last instant it missed; a job the table does not know yet runs from its
   next instant on. The tick then polls the queues the application
-  consumes from `moth-queue`'s table, a batch at a time, again while a
+  consumes from `queue`'s table, a batch at a time, again while a
   whole batch was due, as many rounds as its configuration allows. The
   trigger is told what broke, each by its name alone.
 - **What it gives.** The database through `store-spin`, a queue of
-  `moth-queue`'s in its table, `egress-spin`'s client, Spin's key-value
+  `queue`'s in its table, `egress-spin`'s client, Spin's key-value
   stores through `store-spin`, the files port in a bucket of S3's over
   that client through `files-s3`, the system's clock and its random bytes,
   which each request's id is drawn from as well.
@@ -395,7 +395,7 @@ Lambda's runtime API as values over any client.
   an invocation whole, so `Lambda::new` takes an `App<C>`, and no
   connection is held.
 - **Queues.** A Moth queue is the SQS queue of its name, after a prefix,
-  and a message is sent as `moth-queue`'s envelope; on a FIFO queue its
+  and a message is sent as `queue`'s envelope; on a FIFO queue its
   id is its deduplication id and its group. A batch's messages are handed
   to their queues' consumers, each try SQS's `ApproximateReceiveCount`,
   and settled as the verdict says: a message done is left for Lambda to
@@ -413,7 +413,7 @@ Lambda's runtime API as values over any client.
   job that fails fails its invocation as `Moth.JobFailed`, which Lambda
   tries again; a rule that names no job fails as `Moth.UnknownJob`.
 - **What it gives.** `store-dynamodb`'s store in a table, SQS as
-  `moth-queue`'s sender, the files port in an S3 bucket through
+  `queue`'s sender, the files port in an S3 bucket through
   `files-s3`, each directory a marker, `egress-reqwest`'s client, the
   system's clock and its random bytes.
 

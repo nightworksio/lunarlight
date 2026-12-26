@@ -74,7 +74,7 @@
 //!   this Worker's through `lunarlight-store-durable-object`, which the
 //!   object answers in itself. A key-value store is a table of either,
 //!   through `lunarlight-store`'s `SqlKv`.
-//! - **Queues**: `Env::queues`, a sender of `lunarlight-moth-queue`'s
+//! - **Queues**: `Env::queues`, a sender of `lunarlight-queue`'s
 //!   that sends each queue's messages through the producer binding it is
 //!   named with.
 //! - **Files**: `Env::r2`, the kit's files port in an R2 bucket, through
@@ -217,7 +217,7 @@
 //! The queue's own configuration tries a message at least as often as the
 //! application's queue does, so that its last try is the application's to
 //! decide. A message may be delivered twice; `Worker::once` has each
-//! done once by the marks of `lunarlight-moth-queue`'s `Once`.
+//! done once by the marks of `lunarlight-queue`'s `Once`.
 //!
 //! # Workflows
 //!

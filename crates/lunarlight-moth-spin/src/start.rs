@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use lunarlight_clock::SystemClock;
 use lunarlight_moth::{App, Runs};
-use lunarlight_moth_queue::{AppQueues as _, Consumers, SqlQueue};
+use lunarlight_moth_queue::{AppQueues as _, Consumers};
+use lunarlight_queue::SqlQueue;
 use lunarlight_store::Sql;
 
 use crate::config::Config;
@@ -59,7 +60,7 @@ mod tests {
     use std::sync::Arc;
 
     use lunarlight_moth::Feature;
-    use lunarlight_moth_queue::{Consumer, Failure, Received};
+    use lunarlight_queue::{Consumer, Failure, Received};
     use lunarlight_rand::Undrawn;
     use lunarlight_secret::EnvSecrets;
     use lunarlight_store::{Answer, Statement};

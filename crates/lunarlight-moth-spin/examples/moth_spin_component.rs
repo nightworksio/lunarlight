@@ -21,10 +21,11 @@ mod component {
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{App, Body, Fired, Health, Limits, Param, Parameter};
     use lunarlight_moth_auth::{AppAuth, Bearer, Bearers};
-    use lunarlight_moth_queue::{
-        AppQueues, Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Unfit,
-    };
+    use lunarlight_moth_queue::AppQueues;
     use lunarlight_moth_spin::{Config, ConfigError, Host, HostQueue, HostSql};
+    use lunarlight_queue::{
+        Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Unfit,
+    };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_schedule::{Cron, Schedule};
     use lunarlight_secret::{EnvSecrets, Secret, Secrets as _};

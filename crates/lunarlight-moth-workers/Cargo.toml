@@ -32,8 +32,7 @@ lunarlight-rand = { workspace = true, features = ["system"] }
 # The application, whose scheduled jobs a cron trigger fires, and the
 # streams of events and WebSockets it holds open.
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
-# The consumers of the application's queues, the marks that have a message
-# done once, and the sender of Workers Queues.
+# The consumers of the application's queues.
 lunarlight-moth-queue.workspace = true
 # The application's workflows, which Cloudflare's Workflows run, and the
 # instances of them a Workflow binding starts.
@@ -42,6 +41,9 @@ lunarlight-moth-workflow.workspace = true
 lunarlight-json.workspace = true
 # The future of a job's run and of a mark's delivery, boxed.
 lunarlight-port.workspace = true
+# The delivery of a batch's messages, the marks that have a message done
+# once, and the sender of Workers Queues.
+lunarlight-queue.workspace = true
 # Another system's words, every credential in them withheld, and a secret
 # that cannot be printed.
 lunarlight-secret.workspace = true

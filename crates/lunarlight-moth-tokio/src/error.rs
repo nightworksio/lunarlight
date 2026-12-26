@@ -9,7 +9,7 @@ use std::io;
 use lunarlight_egress_tokio::BuildError;
 use lunarlight_moth::StartError;
 #[cfg(feature = "host")]
-use lunarlight_moth_queue::NoVisibility;
+use lunarlight_queue::NoVisibility;
 #[cfg(feature = "host")]
 use lunarlight_store::StoreError;
 pub use lunarlight_store::address::Unaddressed;

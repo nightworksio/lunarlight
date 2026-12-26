@@ -36,11 +36,11 @@ lunarlight-http = { workspace = true, features = ["http"] }
 lunarlight-json.workspace = true
 # The application, its routes answered and its jobs fired.
 lunarlight-moth = { workspace = true, features = ["schedule"] }
-# The queues whose consumers each SQS message is handed to, and the
-# sender SQS is.
-lunarlight-moth-queue.workspace = true
 # The boxed future a queue's delivery answers.
 lunarlight-port.workspace = true
+# The queues whose consumers each SQS message is handed to, and the
+# sender SQS is.
+lunarlight-queue.workspace = true
 # The host's own source of random bytes.
 lunarlight-rand = { workspace = true, features = ["system"] }
 # The credentials and the answers that are each kept out of a log.
@@ -64,6 +64,8 @@ lunarlight-moth = { workspace = true, features = ["health", "limit", "sse"] }
 lunarlight-crypto.workspace = true
 lunarlight-crypto-rustcrypto.workspace = true
 lunarlight-moth-auth.workspace = true
+# The consumers an application keeps, taken out of it for its deliveries.
+lunarlight-moth-queue.workspace = true
 lunarlight-token.workspace = true
 # The schedules of the tests' jobs.
 lunarlight-schedule.workspace = true

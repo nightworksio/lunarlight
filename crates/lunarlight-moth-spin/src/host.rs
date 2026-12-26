@@ -14,7 +14,7 @@ use lunarlight_files::ObjectsError;
 use lunarlight_files_s3::{Bucket, Credentials, S3Files, S3Objects};
 use lunarlight_http::Http;
 use lunarlight_moth::{App, Line, Log};
-use lunarlight_moth_queue::{NoVisibility, SqlQueue};
+use lunarlight_queue::{NoVisibility, SqlQueue};
 use lunarlight_rand::SystemRandom;
 use lunarlight_store::{DynSql, StoreError};
 use lunarlight_store_spin::{Spin, SpinKv, SpinPostgres, SpinPostgresSql, SpinSql, SpinSqlite};

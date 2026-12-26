@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use lunarlight_json::{New, Node, Step};
-use lunarlight_moth_queue::{Consumer, Failure, Message, Queue, Received, Tries, Unfit};
+use lunarlight_queue::{Consumer, Failure, Message, Queue, Received, Tries, Unfit};
 use lunarlight_rand::Undrawn;
 use lunarlight_testkit::{FakeClock, FakeKv, answered};
 
@@ -244,7 +244,7 @@ fn the_letters_of_a_batch_are_sent_in_batches_that_say_where_each_message_is() {
     let letters = letters(&settled);
     assert_eq!(
         letters.unsent,
-        Vec::<(usize, lunarlight_moth_queue::SenderError)>::new()
+        Vec::<(usize, lunarlight_queue::SenderError)>::new()
     );
     let letters = letters.batches;
     let at: Vec<&[usize]> = letters.iter().map(|(at, _)| at.as_slice()).collect();
@@ -271,7 +271,7 @@ fn a_batch_with_nothing_set_aside_has_no_letters() {
     );
     assert_eq!(
         letters.unsent,
-        Vec::<(usize, lunarlight_moth_queue::SenderError)>::new()
+        Vec::<(usize, lunarlight_queue::SenderError)>::new()
     );
 }
 
@@ -283,10 +283,7 @@ fn a_letter_larger_than_a_message_holds_is_unsent_and_the_others_are_sent() {
         panic!("one letter is unsent: {:?}", letters.unsent);
     };
     assert_eq!(*at, 1);
-    assert_eq!(
-        refused.reason(),
-        lunarlight_moth_queue::SenderErrorKind::Refused
-    );
+    assert_eq!(refused.reason(), lunarlight_queue::SenderErrorKind::Refused);
     assert!(
         refused.said().starts_with("the message b is "),
         "{}",

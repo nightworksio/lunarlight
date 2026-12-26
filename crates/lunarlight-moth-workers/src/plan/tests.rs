@@ -1,4 +1,4 @@
-use lunarlight_moth_queue::{Aside, AsideKind, QueueName, SenderErrorKind};
+use lunarlight_queue::{Aside, AsideKind, QueueName, SenderErrorKind};
 
 use super::*;
 
@@ -42,7 +42,7 @@ fn a_wait_is_its_whole_seconds_rounded_up_and_none_past_twelve_hours() {
 
 #[test]
 fn a_message_is_sent_in_its_envelope_held_back_its_whole_seconds() {
-    let queue = lunarlight_moth_queue::Queue::<Note>::new(QueueName::new("mail").unwrap());
+    let queue = lunarlight_queue::Queue::<Note>::new(QueueName::new("mail").unwrap());
     let outgoing = queue
         .outgoing(id("n-1"), &Note)
         .after(Duration::from_millis(2_500));
@@ -70,7 +70,7 @@ fn a_delay_is_written_where_the_message_asks_for_one() {
 
 #[test]
 fn a_message_held_back_past_twelve_hours_is_refused_by_its_id() {
-    let queue = lunarlight_moth_queue::Queue::<Note>::new(QueueName::new("mail").unwrap());
+    let queue = lunarlight_queue::Queue::<Note>::new(QueueName::new("mail").unwrap());
     let outgoing = queue
         .outgoing(id("n-1"), &Note)
         .after(Duration::from_secs(43_201));
@@ -157,12 +157,12 @@ fn its_debug_measures_its_body() {
 /// A message of no fields.
 struct Note;
 
-impl lunarlight_moth_queue::Message for Note {
+impl lunarlight_queue::Message for Note {
     fn json<R>(&self, write: impl FnOnce(&lunarlight_json::New<'_>) -> R) -> R {
         write(&lunarlight_json::New::Object(Vec::new()))
     }
 
-    fn read(_: lunarlight_json::Node<'_>) -> Result<Self, lunarlight_moth_queue::Unfit> {
+    fn read(_: lunarlight_json::Node<'_>) -> Result<Self, lunarlight_queue::Unfit> {
         Ok(Self)
     }
 }

@@ -5,7 +5,7 @@ use lunarlight_aws::Credentials;
 use lunarlight_aws_lambda::Runtime;
 use lunarlight_http::{Headers, Http, Response};
 use lunarlight_json::{New, Node, Step};
-use lunarlight_moth_queue::{Message, QueueName, Unfit};
+use lunarlight_queue::{Message, QueueName, Unfit};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, ScriptedHttp};
 

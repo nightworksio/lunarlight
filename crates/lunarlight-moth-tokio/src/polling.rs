@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_moth::Level;
-use lunarlight_moth_queue::{Queues, SqlQueue};
 use lunarlight_port::{Raced, first};
+use lunarlight_queue::{Queues, SqlQueue};
 use lunarlight_store::Sql;
 
 use crate::notes::Notes;

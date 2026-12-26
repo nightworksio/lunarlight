@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use jiff::Timestamp;
 use lunarlight_moth::Fired;
-use lunarlight_moth_queue::{Consumer, Failure, MessageId, Received};
+use lunarlight_queue::{Consumer, Failure, MessageId, Received};
 use lunarlight_rand::Undrawn;
 use lunarlight_schedule::Schedule;
 use lunarlight_store::{Dialect, FailedKind};

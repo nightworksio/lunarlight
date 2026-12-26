@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lunarlight_http::{Headers, Method, Response};
-use lunarlight_moth_queue::{Consumer, Failure, Queue, Received};
+use lunarlight_queue::{Consumer, Failure, Queue, Received};
 use lunarlight_rand::Undrawn;
 use lunarlight_testkit::{FakeClock, FakeKv, ScriptedHttp, answered};
 

@@ -1,0 +1,145 @@
+# lunarlight-queue
+
+Layer 3, edges: a queue's name, the type of its messages and a handler,
+each message that fails tried again by `backoff`'s and `pace`'s rules,
+and set aside after its last try, with the reason it was.
+
+Work that need not be done while a request waits is sent to a queue, and
+done by a consumer later: a webhook answered at once and acted on after,
+a mail sent, a page fetched again.
+
+Each host has its own queue, or none, and each tells a message, a try
+and a failure its own way. An application names none of that.
+
+It sends a message of its own type, and its handler is handed the
+message back, with its id and the number of its try, and answers whether
+the work was done, may pass if tried again, or never will.
+
+What is here:
+
+- `QueueName` and `MessageId`, each held to what every host takes:
+  a name of lower-case letters, digits and hyphens, and an id of
+  printable ASCII, the one an application gives or one drawn at random.
+- `Message`, a type of the application's that a queue carries,
+  written and read back as JSON through `lunarlight-json`, and
+  `Unfit`, why a value read is no such message.
+- `Queue`, a queue of one type of message and the `Tries` it is
+  held to, and `Sender`, the port a host sends with, with
+  `DynSender` and the `Outgoing` it is handed; `SenderError` is why
+  a sending failed.
+- `Handler`, what does the work of a message, which any async
+  closure over a `Received` message is, and `Handling`, the work
+  it is doing; `Failure`, `pace`'s, why it did not;
+  and `Consumer`, a queue and its handler, which takes a host's
+  `Delivery` and answers a `Verdict`: done, tried again after a
+  wait, or set aside, with an `Aside` that says why.
+- `Queues`, each consumer of an application by its queue's name, for
+  a host that is handed a delivery and the name of its queue.
+- `Once`, which keeps a mark in a store's `Kv` for each message that
+  was done, so that a host that may deliver one twice has it done once.
+- `SqlQueue`, a queue kept in a table of a store's `Sql` database, for
+  a host with a database and no queue of its own: a native process and
+  Spin. Each message is claimed for a while, so that two consumers
+  never take one message, and is taken up again once that while is
+  over. The messages set aside stay in the table, with their reasons,
+  until they are taken up again or let go of.
+
+```rust
+use lunarlight_json::{New, Node, Step};
+use lunarlight_queue::{
+    Consumer, Delivery, Failure, Message, MessageId, Queue, QueueName, Queues, Received, Unfit,
+    Verdict,
+};
+use lunarlight_rand::Undrawn;
+use lunarlight_testkit::answered;
+
+/// A page to fetch again.
+struct Refetch {
+    url: String,
+}
+
+impl Message for Refetch {
+    fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
+        write(&New::Object(vec![("url", New::String(&self.url))]))
+    }
+
+    fn read(node: Node<'_>) -> Result<Self, Unfit> {
+        let url = node.get(Step::Key("url")).and_then(|url| url.as_str());
+        let url = url.ok_or_else(|| Unfit::new("it has no url"))?;
+        Ok(Self { url: url.to_owned() })
+    }
+}
+
+let pages = QueueName::new("pages")?;
+let fetch = |received: Received<Refetch>| async move {
+    match received.into_message().url.as_str() {
+        "" => Err(Failure::never("it names no page")),
+        _ => Ok(()),
+    }
+};
+let queues = Queues::new().with(Consumer::new(Queue::new(pages.clone()), fetch, Undrawn))?;
+let delivery = Delivery::new(MessageId::new("p-1")?, r#"{"url":"/notes"}"#, 1);
+assert_eq!(answered(queues.deliver(&pages, delivery))?, Ok(Verdict::Done));
+```
+
+## A try, a failure and the last try
+
+A message is delivered at least once: a host whose consumer stopped
+half way delivers it again, and so does a host that cannot tell a
+message was done. Its tries are counted from 1, the first included, as
+`lunarlight-pace` counts a request's attempts, and the queue's
+`Tries` says how many it has in all.
+
+A failure that may pass is tried again after `lunarlight-backoff`'s
+doubling wait, spread at random between half of it and all of it, so
+that the messages that failed together, because the service they call
+went down, do not all come back together.
+
+A failure that names its wait, as a service's `Retry-After` does, is
+tried again after that wait, unmoved; one that names a wait longer than
+the queue waits is set aside, as is one that will never pass, which
+trying again would only repeat.
+
+A handler whose work is a request decides between them as
+`lunarlight-pace` decides whether a request is sent again, through
+`Failure::answered`.
+
+A message is set aside after its last try, whatever that try came to,
+even where it stopped without an answer: work that stops every
+consumer that takes it does not stop them all for ever. One that
+cannot be read as its queue's message is set aside at once, as no try
+would read it otherwise. A message set aside keeps its reason, and is
+taken up again by hand.
+
+## Hosts
+
+A host gives the queue it has: Workers Queues on Cloudflare Workers, SQS
+on AWS Lambda, and a table in the SQL store natively and on Spin.
+
+A host whose queue carries one body sends the id and the message in it
+as `Outgoing::envelope` writes them, and reads them back with
+`Delivery::from_envelope`; it does with each delivery what its
+`Verdict` says, and keeps a message set aside as a `DeadLetter`,
+written by `DeadLetter::envelope` where its dead letters are a queue
+of their own.
+
+What polls a table, or is woken by a queue's delivery, is the program's
+own: nothing here starts a task or keeps a thread, so it runs wherever
+a store and a clock do.
+
+With the `problem` feature, which is off by default, each error explains
+itself as a `lunarlight_problem::Problem` under the application's code,
+its own sentence the detail.
+
+A message is the application's, and may hold a person's address or a
+credential. So nothing here prints one: the `Debug` of a delivery, a
+sending and a dead letter shows the length of its message alone, and a
+reason a handler gives has every credential in it withheld before it is
+kept.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is open source under the
+[MIT licence](../../LICENSE-MIT) or the [Apache License 2.0](../../LICENSE-APACHE),
+as you choose.
