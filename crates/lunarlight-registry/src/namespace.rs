@@ -14,9 +14,10 @@ use crate::elsewhere::Elsewhere;
 use crate::error::{Error, Kind};
 use crate::hub::Listing;
 use crate::name::{self, Namespace as Named};
-use crate::registry::{PACKAGIST_LISTING_API, Registry};
+use crate::packagist::VendorListing;
+use crate::registry::Registry;
 use crate::release::Answered;
-use crate::{crates_io, hub, npm, packagist};
+use crate::{crates_io, hub, npm};
 
 /// One package a namespace's listing names.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -104,13 +105,16 @@ enum Stage {
 ///
 /// npm lists the packages an organization owns, and those of its scope are
 /// taken, and others too where [`unscoped`](Self::unscoped) says. A
-/// Packagist vendor is listed by packagist.org, at
-/// [`PACKAGIST_LISTING_API`], which is sent no credential, where the API is
-/// Packagist's own, and by the Composer repository's `packages.json`,
-/// which names its available packages, where it is another, as Private
-/// Packagist's. A crates.io owner is found by its login, and then its
-/// crates listed. Docker Hub lists a namespace's repositories, with
-/// whether each is private.
+/// crates.io owner is found by its login, and then its crates listed.
+/// Docker Hub lists a namespace's repositories, with whether each is
+/// private.
+///
+/// A Packagist vendor is listed by packagist.org, which is sent no
+/// credential, where the API is [Packagist's public one](Api::public); by
+/// the Composer repository's own `packages.json`, which names its available
+/// packages, where it is [at another base](Api::at), as Private
+/// Packagist's; and wherever and however the caller says instead, through
+/// [`Api::vendors_listed_at`].
 ///
 /// A listing that names a package of another vendor or namespace, or a
 /// name that is no package's, is refused: it is not a listing of what was
@@ -186,11 +190,10 @@ impl Namespace {
                 Stage::Owner,
             ),
             Named::Scope(scope) => (format!("{base}{}", npm::org_path(scope)), Stage::First),
-            Named::Vendor(vendor) if self.api.is_public() => (
-                format!("{PACKAGIST_LISTING_API}{}", packagist::vendor_path(vendor)),
-                Stage::First,
-            ),
-            Named::Vendor(_) => (format!("{base}{}", packagist::ROOT), Stage::First),
+            Named::Vendor(vendor) => {
+                let (listing, at) = self.api.vendors();
+                (format!("{at}{}", listing.path(vendor)), Stage::First)
+            }
             Named::Hub(namespace) => {
                 let page = self.api.read_within().most_page();
                 (
@@ -215,7 +218,7 @@ impl Namespace {
         let held = self.named.holds(name);
         match &self.named {
             Named::Scope(_) => Ok(held || (self.unscoped && !name.starts_with('@'))),
-            Named::Vendor(_) if !self.api.is_public() => Ok(held),
+            Named::Vendor(_) if self.api.vendors().0 == VendorListing::Repository => Ok(held),
             _ if held => Ok(true),
             _ => Err(Error::new(Kind::Outside)),
         }
@@ -227,10 +230,7 @@ impl Namespace {
         let plain = |names: Vec<String>| names.into_iter().map(|name| (name, None)).collect();
         Ok(match &self.named {
             Named::Scope(_) => (plain(npm::org_packages(body)?), None),
-            Named::Vendor(_) if self.api.is_public() => {
-                (plain(packagist::vendor_packages(body)?), None)
-            }
-            Named::Vendor(_) => (plain(packagist::available_packages(body)?), None),
+            Named::Vendor(_) => (plain(self.api.vendors().0.packages(body)?), None),
             Named::User(_) | Named::Team(_) => {
                 let (names, query) = crates_io::crates(body)?;
                 let next = query.map(|query| format!("{}/crates{query}", self.api.base()));

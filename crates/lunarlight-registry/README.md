@@ -59,7 +59,10 @@ Each registry is asked as it documents:
   gone: they are expanded as Composer expands them, for the version and
   its time alone, so an answer of many megabytes is never copied once
   for each version. A Private Packagist token is HTTP Basic, with the
-  user `token`.
+  user `token`. A vendor's packages are listed by packagist.org for the
+  public API, and by a repository's own `packages.json` at any other
+  base; `Api::vendors_listed_at` names another place and another
+  `VendorListing`, so a listing moves to no host unsaid.
 - A Python index: a project's page of the Simple API, asked for as PEP
   691's JSON first and PEP 503's HTML after, and read as the media type
   it answers with. A file is of the version its name writes after the

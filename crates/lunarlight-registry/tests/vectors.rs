@@ -9,9 +9,10 @@
 //! the base may be plain `http` to any host; `agent`, who the requests say
 //! ask, none where it is left out; `token`, a token's text; `account`, `{
 //! "username", "token" }`; `pages_by_number`, `true` where each page after
-//! the first is asked for by its number; and `limits`, `{ "answer",
-//! "page", "pages", "versions", "listed" }`, each left out where it is the
-//! reader's own.
+//! the first is asked for by its number; `vendors`, `{ "listing", "base" }`,
+//! how a vendor's packages are listed, as `VendorListing::name` writes it,
+//! and where; and `limits`, `{ "answer", "page", "pages", "versions",
+//! "listed" }`, each left out where it is the reader's own.
 //!
 //! - `normalized/…`: `input` is `{ "project" }`. `expect` is `{ "ok":
 //!   <the project's name as PEP 503 normalizes it> }`.
@@ -57,7 +58,7 @@ mod runner {
     use lunarlight_http::{Headers, Request, Response};
     use lunarlight_registry::{
         Answered, Api, Elsewhere, Error, Flow, Limits, Packages, Registry, Release, Releases, Step,
-        TagOrder, normalized_project,
+        TagOrder, VendorListing, normalized_project,
     };
     use lunarlight_secret::Secret;
     use lunarlight_secret::withheld::Quoted;
@@ -90,6 +91,13 @@ mod runner {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
+    struct Vendors {
+        listing: String,
+        base: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
     struct Validators {
         etag: Option<String>,
         last_modified: Option<String>,
@@ -115,6 +123,7 @@ mod runner {
         token: Option<String>,
         account: Option<Account>,
         pages_by_number: Option<bool>,
+        vendors: Option<Vendors>,
         #[serde(default)]
         limits: Bounds,
         name: Option<String>,
@@ -152,6 +161,11 @@ mod runner {
         }
         if input.pages_by_number == Some(true) {
             api = api.pages_by_number();
+        }
+        if let Some(vendors) = &input.vendors {
+            let listing = VendorListing::named(&vendors.listing);
+            let listing = listing.expect("a listing the vectors name");
+            api = api.vendors_listed_at(&vendors.base, listing)?;
         }
         let bounds = &input.limits;
         let mut limits = Limits::new();

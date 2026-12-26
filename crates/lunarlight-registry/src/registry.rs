@@ -20,7 +20,8 @@ pub const CRATES_IO_API: &str = "https://crates.io/api/v1";
 pub const PACKAGIST_API: &str = "https://repo.packagist.org";
 
 /// Where packagist.org lists a vendor's packages, which its Composer
-/// repository does not.
+/// repository does not: where [`Api::public`](crate::Api::public) asks for
+/// one, and nowhere another API does unless its caller says so.
 pub const PACKAGIST_LISTING_API: &str = "https://packagist.org";
 
 /// `PyPI`'s Simple API (PEP 503 and PEP 691). Any Python index serves the
