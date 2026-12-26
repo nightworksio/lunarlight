@@ -57,8 +57,9 @@
 //!   names of the headers read of its answer beside the ones always read,
 //!   each of the three left out where it is empty. `needs` is left out but
 //!   for `unwinding`, a case asked only of a host whose process outlives a
-//!   panic, and `packing`, one asked only of a host whose platform does not
-//!   pack answers itself. `expect` is `{ "ok": [answer] }`, an answer for
+//!   panic, `packing`, one asked only of a host whose platform does not pack
+//!   answers itself, and `streaming`, one asked only of a host that reads a
+//!   body and sends an answer piece by piece. `expect` is `{ "ok": [answer] }`, an answer for
 //!   each request: `{ "status", "headers" }`, with each of its headers
 //!   named `access-control-…`, `vary`, `allow` or `content-type`, and of
 //!   those the request `reads`, by its name, the values of one name joined
@@ -348,7 +349,7 @@ mod runner {
         );
         // The test host unwinds and packs, so it is asked every case.
         let needs = exchanges.needs.as_deref();
-        let known = ["unwinding", "packing"];
+        let known = ["unwinding", "packing", "streaming"];
         assert!(
             needs.is_none_or(|needs| known.contains(&needs)),
             "{needs:?}"
@@ -360,6 +361,7 @@ mod runner {
             vec!["receipts".to_owned()],
         );
         let app = conformance::application(limiter, once).unwrap();
+        let app = conformance::streaming(app).unwrap();
         let app = app.random(FakeRandom::seeded(1));
         let host = polled(TestHost::start(app)).unwrap().unwrap();
         let answers: Vec<Json> = exchanges

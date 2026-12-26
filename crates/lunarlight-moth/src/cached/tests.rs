@@ -292,3 +292,32 @@ fn a_cached_answer_shows_how_it_is_kept_alone() {
         "Cached { kept: \"public, max-age=60\", .. }"
     );
 }
+
+#[test]
+fn a_body_still_to_be_written_is_no_version_of_its_own() {
+    let tag = HeaderValue::from_static("\"v1\"");
+    let of = |revision: Revision| {
+        let written = move |answer: crate::AnswerStream, asked: Conditions| {
+            let pieces = answer.produced(1, |writer| std::future::ready(writer.end()));
+            let cached = Cached::new(pieces, minute()).version(revision.clone());
+            std::future::ready(cached.etag_of_body().asked(asked))
+        };
+        App::new(()).get("/", written).unwrap()
+    };
+    let asking = |app: &App<()>, held: &HeaderValue| {
+        let request = Request::get("/").header("if-none-match", held);
+        answered(app, request.body(Vec::new()).unwrap())
+    };
+    let empty = EntityTag::of_sha256(Digest::of("").as_bytes());
+    let empty = Revision::new().tagged(empty).write();
+    let (_, empty) = empty.into_iter().next().unwrap();
+    let untold = asking(
+        &of(Revision::new()),
+        &HeaderValue::from_str(&empty).unwrap(),
+    );
+    assert_eq!(untold.status(), StatusCode::OK);
+    assert!(!untold.headers().contains_key("etag"));
+    // The version its handler gives it is its own all the same.
+    let told = of(Revision::new().tagged(EntityTag::read("\"v1\"").unwrap()));
+    assert_eq!(asking(&told, &tag).status(), StatusCode::NOT_MODIFIED);
+}

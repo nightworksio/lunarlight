@@ -25,6 +25,7 @@ use crate::redirect::RedirectError;
 use crate::refusal::Refusal;
 use crate::router::RouteError;
 use crate::start::StartError;
+use crate::stream::BodyFault;
 use crate::test_host::{Unasked, Unmet};
 
 /// What it means that a request was refused: nothing it asked for was
@@ -281,6 +282,14 @@ impl Explain for NonceUndrawn {
 /// A handler that panicked explains itself as the refusal its request is
 /// answered with, which says nothing of the panic.
 impl Explain for Panicked {
+    fn explain(&self, code: Code) -> Problem {
+        Refusal::from(*self).explain(code)
+    }
+}
+
+/// A body that did not go by whole explains itself as the refusal a handler
+/// that reads one answers with.
+impl Explain for BodyFault {
     fn explain(&self, code: Code) -> Problem {
         Refusal::from(*self).explain(code)
     }

@@ -1,7 +1,8 @@
 //! Connections a route holds open past its answer: a stream of server-sent
 //! events, and a WebSocket. A host that can hold one carries it on after
 //! the answer's head; a host that cannot is handed no application that
-//! holds one, which the compiler checks.
+//! holds one, which the compiler checks. A body written piece by piece is
+//! handed to its host beside them, and is held to an end.
 
 #[cfg(any(feature = "sse", feature = "socket"))]
 use std::any::TypeId;
@@ -20,6 +21,7 @@ use crate::events::{EventStream, Events};
 use crate::handler::Handler;
 #[cfg(any(feature = "sse", feature = "socket"))]
 use crate::router::RouteError;
+use crate::stream::write::Pieces;
 #[cfg(feature = "socket")]
 use crate::upgrade::{Accepted, Upgrade};
 #[cfg(any(feature = "sse", feature = "socket"))]
@@ -92,6 +94,12 @@ pub enum Connection {
     Events(Events),
     /// A WebSocket, which its host runs once it has sent the `101`.
     Socket(Accepted),
+    /// The rest of an answer that is written piece by piece, which its host
+    /// sends as it is written. It ends with its answer and is held to a time,
+    /// so an application that answers with one is no [`Held`]: a host that
+    /// sends answers whole says so as it starts one, by leaving out
+    /// [`Runs::streams`](crate::Runs::streams).
+    Body(Pieces),
 }
 
 /// Its kind alone: what it carries is its client's.
@@ -102,11 +110,12 @@ impl fmt::Debug for Connection {
 }
 
 impl Connection {
-    /// Its kind's name: `Events` or `Socket`.
+    /// Its kind's name: `Events`, `Socket` or `Body`.
     const fn kind(&self) -> &'static str {
         match *self {
             Self::Events(_) => "Events",
             Self::Socket(_) => "Socket",
+            Self::Body(_) => "Body",
         }
     }
 
@@ -117,6 +126,22 @@ impl Connection {
     pub fn taken(response: &mut Response) -> Option<Self> {
         let slot = response.extensions_mut().remove::<Slot>()?;
         slot.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+}
+
+impl Pieces {
+    /// The body `response` is still to be written, taken out of it, where that
+    /// is what it holds; any other connection is left where it is.
+    pub(crate) fn held_by(response: &Response) -> Option<Self> {
+        let slot = response.extensions().get::<Slot>()?;
+        let mut held = slot.0.lock().unwrap_or_else(PoisonError::into_inner);
+        match held.take() {
+            Some(Connection::Body(pieces)) => Some(pieces),
+            other => {
+                *held = other;
+                None
+            }
+        }
     }
 }
 
@@ -148,8 +173,13 @@ pub struct Accepted(Infallible, AsHeld);
 #[derive(Clone)]
 pub(crate) struct Slot(Arc<Mutex<Option<Connection>>>);
 
+/// Whether `response` holds a connection, and so has no body of its own.
+#[cfg(feature = "caching")]
+pub(crate) fn holds(response: &Response) -> bool {
+    response.extensions().get::<Slot>().is_some()
+}
+
 /// `response`, holding `connection` for its host to carry on.
-#[cfg(any(feature = "sse", feature = "socket"))]
 pub(crate) fn hold(response: &mut Response, connection: Connection) {
     response
         .extensions_mut()

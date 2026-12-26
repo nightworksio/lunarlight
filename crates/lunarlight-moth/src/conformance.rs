@@ -39,6 +39,10 @@
 //!   carried out once for each `Idempotency-Key` of a client's, by the
 //!   [`Peer`] too. Its answer sets a cookie, which one given again leaves
 //!   out: that is how a client tells the two apart.
+//! - Where [`streaming`] added them, for a host that streams bodies: `POST
+//!   /measured`, how many bytes it was sent, read piece by piece, at most
+//!   [`MOST_STREAMED`]; `POST /copied`, what it was sent, each piece as it
+//!   comes; and `GET /numbers`, one to three, a line each, written so.
 //! - `GET /panicking`, which panics, on a host whose process unwinds.
 //! - `GET /staff`, `desk`, and `GET /staff/{name}`, the `name` the path
 //!   names: the routes of a group, behind its guard, which hides them,
@@ -76,13 +80,16 @@ use lunarlight_rand::Random;
 use lunarlight_store::{Kv, Limit, Limiter, Once, Rate};
 
 use crate::{
-    Answer, Answered, App, Before, Body, Cors, Fails, File, FileAsked, Group, Idempotent, Limits,
-    Packed, Path, Peer, Query, RateLimits, Refusal, Response, RouteError, TrustedProxies,
-    before_fn,
+    Answer, AnswerStream, Answered, App, Before, Body, BodyFault, BodyStream, Cors, Fails, File,
+    FileAsked, Group, Idempotent, Limits, Packed, Path, Peer, Pieces, Query, RateLimits, Refusal,
+    Response, RouteError, StreamBounds, TrustedProxies, before_fn,
 };
 
 /// The most bytes of a body it reads.
 pub const MOST_BODY: usize = 16;
+
+/// The most bytes of a body it reads piece by piece.
+pub const MOST_STREAMED: u64 = 64;
 
 /// How many requests to `GET /limited` one client may send a minute.
 pub const BURST: u32 = 2;
@@ -135,7 +142,11 @@ where
     app.listening(Listening::here(PORT))
         .cors(cors)
         .rate_limits(limits)
-        .limits(Limits::new().body(MOST_BODY))
+        .limits(
+            Limits::new()
+                .body(MOST_BODY)
+                .reading(StreamBounds::new(MOST_STREAMED, Duration::from_secs(60))),
+        )
         .before(Closed)
         .refusals(written)
         .get("/hello", hello)?
@@ -158,6 +169,46 @@ where
         })?
         .group(receipts, |app| app.post("", receipt))?
         .group(retiring(), |app| app.get("", || async { "retired" }))
+}
+
+/// `app`, that of [`application`], with the routes of a host that reads a
+/// body, and answers with one, piece by piece. A host that does neither starts
+/// no application that has them, and serves it without.
+///
+/// # Errors
+///
+/// [`RouteError`] where one cannot be added, which none of them is.
+pub fn streaming(app: App<()>) -> Result<App<()>, RouteError> {
+    app.post("/measured", measured)?
+        .post("/copied", copied)?
+        .get("/numbers", numbers)
+}
+
+/// How many bytes its body has, none of them kept.
+async fn measured(mut body: BodyStream) -> Result<String, BodyFault> {
+    while body.piece().await?.is_some() {}
+    Ok(format!("{} bytes", body.read()))
+}
+
+/// Its body, each piece sent back before the next is read.
+async fn copied(mut body: BodyStream, answer: AnswerStream) -> Pieces {
+    answer.produced(1, |mut writer| async move {
+        while let Some(piece) = body.piece().await? {
+            writer.send(piece).await?;
+        }
+        writer.end()
+    })
+}
+
+/// One to three, a line each.
+async fn numbers(answer: AnswerStream) -> Pieces {
+    let numbers = answer.produced(1, |mut writer| async move {
+        for number in 1..=3 {
+            writer.send(format!("{number}\n")).await?;
+        }
+        writer.end()
+    });
+    numbers.media(HeaderValue::from_static("text/plain; charset=utf-8"))
 }
 
 /// The group of the one route that is going. What it says is a retirement

@@ -25,3 +25,10 @@ fail-fast = { max-fail = 1, terminate = "immediate" }
 [[profile.mutants.overrides]]
 filter = 'package(lunarlight-gateway) & test(/^(driven|discord|slack)::tests::/)'
 priority = 100
+
+# The same of a body that goes by in pieces: its own tests ask for one piece at
+# a time, and a mutant that hands out pieces for ever holds every test that reads
+# one to its end.
+[[profile.mutants.overrides]]
+filter = 'package(lunarlight-moth) & test(/^(pipe|stream)::/)'
+priority = 100

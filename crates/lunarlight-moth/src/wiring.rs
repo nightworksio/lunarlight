@@ -17,6 +17,8 @@ use crate::hosted::Runs;
 use crate::incoming::Incoming;
 use crate::nonce::Source;
 use crate::start::StartError;
+use crate::stream::read::BodyStream;
+use crate::stream::write::AnswerStream;
 
 /// The one thing an extractor takes that something else has to give it,
 /// and what gives it.
@@ -44,9 +46,37 @@ enum Asked {
         what: &'static str,
         by: &'static str,
     },
+    /// The body of a request, or the answer to it, whole: met by every route
+    /// that takes neither piece by piece.
+    Whole { way: Way, what: &'static str },
     /// Nothing: what is taken cannot be made, whatever the application is
     /// handed.
     Fault(String),
+}
+
+/// Which body something reads whole.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Way {
+    /// A request's.
+    Body,
+    /// An answer's, which what keeps one to give again reads whole.
+    #[cfg(feature = "idempotency")]
+    Answer,
+}
+
+impl Way {
+    /// The type that stands for it read or written piece by piece, and what
+    /// that is called.
+    fn streamed(self) -> (TypeId, &'static str) {
+        match self {
+            Self::Body => (TypeId::of::<BodyStream>(), "its body piece by piece"),
+            #[cfg(feature = "idempotency")]
+            Self::Answer => (
+                TypeId::of::<AnswerStream>(),
+                "an answer written piece by piece",
+            ),
+        }
+    }
 }
 
 impl Need {
@@ -116,6 +146,7 @@ impl fmt::Display for Need {
                 write!(f, "the path's `{name}`, which its template does not name")
             }
             Asked::Given { what, by, .. } => write!(f, "{what}, which {by} gives"),
+            Asked::Whole { what, .. } => write!(f, "{what}, which is read whole"),
             Asked::Fault(fault) => f.write_str(fault),
         }
     }
@@ -234,6 +265,63 @@ impl Wiring {
         }
     }
 
+    /// The wiring of an extractor that reads the request's whole body, as
+    /// [`Incoming::body`](crate::Incoming::body) has it, for `what`: "a CSRF
+    /// field", "a form".
+    ///
+    /// Every route gives it but one that takes its body piece by piece, as a
+    /// [`BodyStream`](crate::BodyStream), whose body is not read when the
+    /// extractor asks: an application whose route takes both does not start.
+    pub fn whole_body(what: &'static str) -> Self {
+        Self::of(Need(Asked::Whole {
+            way: Way::Body,
+            what,
+        }))
+    }
+
+    /// The wiring of what keeps an answer whole, for `what`, which one written
+    /// piece by piece is not.
+    #[cfg(feature = "idempotency")]
+    pub(crate) fn whole_answer(what: &'static str) -> Self {
+        Self::of(Need(Asked::Whole {
+            way: Way::Answer,
+            what,
+        }))
+    }
+
+    /// Whether it needs the request's body piece by piece.
+    pub(crate) fn reads_pieces(&self) -> bool {
+        let kind = TypeId::of::<BodyStream>();
+        self.needs.iter().any(|need| need.is_given_by(kind))
+    }
+
+    /// The same, of a whole route: what it reads whole is met, or, where it is
+    /// read or written piece by piece as well, a fault that names both.
+    pub(crate) fn settled(mut self) -> Self {
+        let given: Vec<TypeId> = self
+            .needs
+            .iter()
+            .filter_map(|need| match &need.0 {
+                Asked::Given { kind, .. } => Some(*kind),
+                _ => None,
+            })
+            .collect();
+        self.needs = self
+            .needs
+            .into_iter()
+            .filter_map(|need| {
+                let Asked::Whole { way, what } = need.0 else {
+                    return Some(need);
+                };
+                let (kind, streamed) = way.streamed();
+                given
+                    .contains(&kind)
+                    .then(|| Need::fault(format!("{streamed} beside {what}, which needs it whole")))
+            })
+            .collect();
+        self
+    }
+
     /// This and `other`: what an extractor made of two others needs, a need
     /// of both once.
     pub fn and(mut self, other: Self) -> Self {
@@ -343,7 +431,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// Whether each of its routes is given what its handler takes: by the
     /// route itself, which was asked as it was added, by an admission or
     /// middleware the application took, before it or after, or by the host
-    /// that runs `runs`, which gives it a source of random bytes.
+    /// that runs `runs`, which gives it a source of random bytes and says
+    /// whether it streams.
     ///
     /// # Errors
     ///
@@ -351,11 +440,15 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// the routes were added.
     pub(crate) fn wired(&self, runs: &Runs) -> Result<(), StartError> {
         let source = (self.draws() || runs.is_everything()).then(TypeId::of::<Source>);
+        let streams = runs
+            .is_streaming()
+            .then(|| [TypeId::of::<BodyStream>(), TypeId::of::<AnswerStream>()]);
         let given: Vec<TypeId> = self
             .admissions
             .kinds()
             .chain(self.middleware.kinds())
             .chain(source)
+            .chain(streams.into_iter().flatten())
             .collect();
         let unmet = |unwired: &&Unwired| !given.iter().any(|kind| unwired.need.is_given_by(*kind));
         let unwired: Vec<Unwired> = self.unwired.iter().filter(unmet).cloned().collect();

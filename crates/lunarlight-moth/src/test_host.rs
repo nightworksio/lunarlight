@@ -1,13 +1,19 @@
 //! A host in the test's own process.
 
+use std::collections::VecDeque;
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr};
+use std::task::{Context, Poll};
+use std::time::Duration;
 
 use http::{Method, Request};
+use lunarlight_clock::Timer;
 
 pub use self::answer::{TestAnswer, Unmet};
 pub use self::request::{Actor, TestRequest, Unasked};
-use crate::{App, Hold, Peer, Response, Runs, StartError, Then, Unheld};
+use crate::{
+    App, BodySource, Hold, Peer, Pieces, Response, Runs, StartError, Then, Unheld, Unread,
+};
 
 mod answer;
 mod request;
@@ -157,21 +163,66 @@ impl<C: Send + Sync + 'static, K: Hold> TestHost<C, K> {
     /// reads one, its client put beside it, answered by the application,
     /// and the work the application does after an answer done before the
     /// answer is handed back.
+    ///
+    /// A body its handler takes piece by piece is handed over in pieces of
+    /// 1 KiB, and an answer written piece by piece is read to its end and
+    /// handed back whole: no time ends either. One that broke off has what was
+    /// written before, and says why with
+    /// [`TestAnswer::broke_off`](crate::TestAnswer::broke_off).
     pub fn answer(&self, request: Request<Vec<u8>>) -> impl Future<Output = Response> + Send + '_ {
         let (mut parts, body) = request.into_parts();
-        let mut taken = self.app.taken(&parts.headers);
-        taken.took(&body);
         if let Some(peer) = self.peer {
             parts.extensions.insert(peer);
         }
-        let request = Request::from_parts(parts, taken.into_body());
+        let streamed = self.app.reads_pieces(&parts);
         async move {
-            let answer = self.app.answer(request).await;
+            let mut answer = if streamed {
+                let pieces = body.chunks(PIECE).map(<[u8]>::to_vec).collect();
+                let request = Request::from_parts(parts, Handed(pieces));
+                self.app.answer_pieces(request, Unending, None).await
+            } else {
+                let mut taken = self.app.taken(&parts.headers);
+                taken.took(&body);
+                let request = Request::from_parts(parts, taken.into_body());
+                self.app.answer(request).await
+            };
+            if let Some(pieces) = Pieces::held_by(&answer) {
+                let mut writing = pieces.writing(Unending);
+                while let Some(piece) = writing.piece().await {
+                    match piece {
+                        Ok(piece) => answer.body_mut().extend(piece),
+                        Err(fault) => {
+                            answer.extensions_mut().insert(fault);
+                        }
+                    }
+                }
+            }
             if let Some(after) = self.app.afterwards(Then::Stops) {
                 after.await;
             }
             answer
         }
+    }
+}
+
+/// How many bytes of a body a handler that reads it so is handed at a time.
+const PIECE: usize = 1024;
+
+/// A test's body, handed over a piece at a time.
+struct Handed(VecDeque<Vec<u8>>);
+
+impl BodySource for Handed {
+    fn poll_piece(&mut self, _: &mut Context<'_>) -> Poll<Option<Result<Vec<u8>, Unread>>> {
+        Poll::Ready(self.0.pop_front().map(Ok))
+    }
+}
+
+/// A timer no wait of which ends.
+struct Unending;
+
+impl Timer for Unending {
+    fn sleep(&self, _: Duration) -> impl Future<Output = ()> + Send {
+        std::future::pending()
     }
 }
 

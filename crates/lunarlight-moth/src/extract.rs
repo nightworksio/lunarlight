@@ -377,7 +377,7 @@ impl<C> Extract<C> for Body {
     type Refused = Infallible;
 
     fn wiring() -> Wiring {
-        Wiring::nothing()
+        Wiring::whole_body("its body as bytes")
     }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
@@ -395,7 +395,7 @@ impl<C> Extract<C> for Request<Vec<u8>> {
     type Refused = Infallible;
 
     fn wiring() -> Wiring {
-        Wiring::nothing()
+        Wiring::whole_body("the whole request")
     }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
@@ -420,7 +420,7 @@ impl<C> Extract<C> for Text {
     type Refused = Refusal;
 
     fn wiring() -> Wiring {
-        Wiring::nothing()
+        Wiring::whole_body("its body as text")
     }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {

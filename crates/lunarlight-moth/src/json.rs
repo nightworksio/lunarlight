@@ -95,7 +95,7 @@ impl<C, T: DeserializeOwned> Extract<C> for Json<T> {
     type Refused = Refusal;
 
     fn wiring() -> Wiring {
-        Wiring::nothing()
+        Wiring::whole_body("a JSON document")
     }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {

@@ -162,6 +162,8 @@ where
                 .unwrap_or_else(PoisonError::into_inner) = Some(Box::pin(work));
             response.map(Sent::whole)
         }
+        // An application that writes one starts on a host that says it streams.
+        Connection::Body(_) => response.map(Sent::whole),
     }
 }
 

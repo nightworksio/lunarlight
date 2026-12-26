@@ -64,6 +64,29 @@ fn the_body_limit_is_a_mebibyte_unless_an_application_sets_its_own() {
 }
 
 #[test]
+fn a_body_that_goes_by_in_pieces_has_bounds_of_its_own_either_way() {
+    let usual = StreamBounds::usual();
+    let limits = Limits::new();
+    assert_eq!((limits.most_read(), limits.most_written()), (usual, usual));
+    let bounds = StreamBounds::new(4, std::time::Duration::from_secs(1));
+    let read = limits.reading(bounds);
+    assert_eq!((read.most_read(), read.most_written()), (bounds, usual));
+    let written = limits.writing(bounds);
+    assert_eq!(
+        (written.most_read(), written.most_written()),
+        (usual, bounds)
+    );
+    let mut pipeline = Pipeline::new();
+    pipeline.limits = read;
+    assert_eq!(pipeline.outsized(&HeaderMap::new()), None);
+    assert_eq!(pipeline.outsized(&announcing("4")), None);
+    assert_eq!(
+        pipeline.outsized(&announcing("5")),
+        Some(Refusal::TooLarge { most: 4 })
+    );
+}
+
+#[test]
 fn a_form_in_parts_is_read_within_the_readers_limits_unless_an_application_sets_its_own() {
     use lunarlight_http::multipart::Limits as MultipartLimits;
 

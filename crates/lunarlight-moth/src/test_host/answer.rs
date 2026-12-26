@@ -8,7 +8,7 @@ use lunarlight_http::percent::encode;
 use lunarlight_http::{Kept, MediaType, media};
 use serde_json::Value;
 
-use crate::Response;
+use crate::{BodyFault, Response};
 
 /// The most characters of an answer's body an [`Unmet`] shows.
 const SHOWN: usize = 2048;
@@ -71,6 +71,14 @@ impl TestAnswer {
     #[must_use]
     pub fn into_response(self) -> Response {
         self.0
+    }
+
+    /// Why the answer broke off before its end, where it is one written piece
+    /// by piece that did: a client sees a connection cut short, and never a
+    /// body that ended.
+    #[must_use]
+    pub fn broke_off(&self) -> Option<BodyFault> {
+        self.0.extensions().get().copied()
     }
 
     /// Holds where the answer's status is `status`.

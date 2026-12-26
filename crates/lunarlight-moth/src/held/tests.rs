@@ -9,8 +9,11 @@ use http::header::{ACCESS_CONTROL_ALLOW_ORIGIN, CONTENT_TYPE};
 use http::{Method, Request, StatusCode};
 use lunarlight_port::poll_once;
 
-use crate::testing::{answered, kind, listening};
-use crate::{Answer, App, Connection, Cors, Held, Response, Unheld, Wiring};
+use crate::testing::{answered, incoming, kind, listening};
+use crate::{
+    Answer, AnswerStream, App, Connection, Cors, Extract as _, Held, Limits, Response, Unheld,
+    Wiring,
+};
 
 /// A request of `method` for `path`, sent to `notes.example`, with
 /// `headers`.
@@ -143,6 +146,11 @@ fn a_connection_is_taken_out_of_its_answer_once() {
         Connection::taken(&mut streamed).is_none(),
         "a clone of an answer holds the one connection, which is taken once"
     );
+    let asked = incoming(&[], b"", Limits::new());
+    let (_writer, pieces) = AnswerStream::extract(&asked, &Arc::new(()))
+        .unwrap()
+        .channel(1);
+    assert_eq!(format!("{:?}", Connection::Body(pieces)), "Body");
     let mut plain = answered(&app, request(Method::GET, "/notes", &[]));
     assert!(Connection::taken(&mut plain).is_none());
     assert_eq!(ran.load(Ordering::SeqCst), 2);

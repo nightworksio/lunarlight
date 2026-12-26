@@ -87,6 +87,7 @@ pub trait Feature: Send + Sync + 'static {
 pub struct Runs {
     everything: bool,
     packs: bool,
+    streams: bool,
     kinds: Vec<TypeId>,
 }
 
@@ -104,6 +105,7 @@ impl Runs {
         Self {
             everything: false,
             packs: false,
+            streams: false,
             kinds: Vec::new(),
         }
     }
@@ -116,6 +118,7 @@ impl Runs {
         Self {
             everything: true,
             packs: false,
+            streams: true,
             kinds: Vec::new(),
         }
     }
@@ -149,6 +152,24 @@ impl Runs {
     /// Whether its platform packs the answers.
     pub(crate) const fn is_packing(&self) -> bool {
         self.packs
+    }
+
+    /// The same, handing the application a request's body as it arrives,
+    /// through [`App::answer_pieces`](crate::App::answer_pieces), and sending
+    /// an answer as it is written, by
+    /// [`Connection::Body`](crate::Connection::Body). A host that is handed a
+    /// request whole, or sends an answer whole, leaves this out, and an
+    /// application with a route that takes a
+    /// [`BodyStream`](crate::BodyStream) or an
+    /// [`AnswerStream`](crate::AnswerStream) is refused as it starts.
+    pub const fn streams(mut self) -> Self {
+        self.streams = true;
+        self
+    }
+
+    /// Whether it streams bodies, or starts an application it does not serve.
+    pub(crate) const fn is_streaming(&self) -> bool {
+        self.streams
     }
 
     /// The same, running the part `F` of the application.

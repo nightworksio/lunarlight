@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use http::StatusCode;
 use http::request::Parts;
+use http::{Method, Request, StatusCode};
 
 use super::*;
 use crate::answer::Answered;
@@ -197,7 +197,7 @@ fn a_route_mounted_with_a_wiring_needs_it_besides_its_handler_s() {
     let team = || Need::given::<Team>("a team", "`Teams`");
     let mounted = |wiring: Wiring| {
         App::new(())
-            .mounted(http::Method::POST, "/tools", wiring, sender)
+            .mounted(Method::POST, "/tools", wiring, sender)
             .unwrap()
     };
     assert_eq!(
@@ -352,4 +352,96 @@ fn a_route_that_takes_what_cannot_be_made_never_starts() {
         .get("/broken/{id}", |_: Broken| async {})
         .unwrap();
     assert_eq!(unwired(app), ["GET /broken/{id} takes a body of no schema"]);
+}
+
+/// A handler of a body read piece by piece.
+async fn pieces(_: BodyStream) {}
+
+/// A handler of a body read piece by piece, and of one read whole.
+async fn both(_: BodyStream, _: crate::Body) {}
+
+#[test]
+fn a_body_read_piece_by_piece_and_whole_never_starts_and_either_alone_does() {
+    let app = App::new(())
+        .post("/pieces", pieces)
+        .unwrap()
+        .post("/whole", |_: crate::Body| async {})
+        .unwrap()
+        .post("/both", both)
+        .unwrap()
+        .fallback(both)
+        .unwrap();
+    let started = lunarlight_testkit::answered(app.start(Runs::nothing().streams())).unwrap();
+    let Err(StartError::Unwired { unwired }) = started else {
+        panic!("a route that takes both does not start");
+    };
+    let unwired: Vec<String> = unwired.iter().map(ToString::to_string).collect();
+    let beside = "takes its body piece by piece beside its body as bytes, which needs it whole";
+    assert_eq!(
+        unwired,
+        [
+            format!("POST /both {beside}"),
+            format!("the fallback {beside}"),
+        ]
+    );
+}
+
+#[test]
+fn a_host_that_does_not_stream_refuses_an_application_that_does() {
+    let app = || {
+        App::new(())
+            .post("/pieces", pieces)
+            .unwrap()
+            .get("/written", |_: AnswerStream| async {})
+            .unwrap()
+    };
+    assert_eq!(
+        unwired(app()),
+        [
+            "POST /pieces takes its body piece by piece, which a host that streams gives",
+            "GET /written takes an answer written piece by piece, which a host that streams gives",
+        ]
+    );
+    for runs in [Runs::nothing().streams(), Runs::everything()] {
+        let started = lunarlight_testkit::answered(app().start(runs)).unwrap();
+        assert!(started.is_ok());
+    }
+}
+
+/// What the wiring of `E` reads whole, where a body piece by piece stands
+/// beside it.
+fn refused_beside<E: Extract<()>>() -> Vec<String> {
+    let wiring = <BodyStream as Extract<()>>::wiring().and(E::wiring());
+    let needs = wiring.settled().needs;
+    needs.iter().skip(1).map(ToString::to_string).collect()
+}
+
+#[test]
+fn whatever_reads_a_body_whole_says_what_for() {
+    let whole = |what: &str| {
+        vec![format!(
+            "its body piece by piece beside {what}, which needs it whole"
+        )]
+    };
+    assert_eq!(refused_beside::<crate::Body>(), whole("its body as bytes"));
+    assert_eq!(refused_beside::<crate::Text>(), whole("its body as text"));
+    assert_eq!(
+        refused_beside::<Request<Vec<u8>>>(),
+        whole("the whole request")
+    );
+    assert_eq!(
+        refused_beside::<crate::Json<u8>>(),
+        whole("a JSON document")
+    );
+    assert_eq!(refused_beside::<crate::Form<u8>>(), whole("a form"));
+    assert_eq!(
+        refused_beside::<crate::Multipart>(),
+        whole("a form in parts")
+    );
+    assert_eq!(refused_beside::<Method>(), Vec::<String>::new());
+    // Alone, it needs nothing.
+    let alone = <crate::Body as Extract<()>>::wiring().settled();
+    assert_eq!(alone.needs.len(), 0);
+    let need = format!("{:?}", Wiring::whole_body("a form").needs);
+    assert_eq!(need, r#"[Need("a form, which is read whole")]"#);
 }

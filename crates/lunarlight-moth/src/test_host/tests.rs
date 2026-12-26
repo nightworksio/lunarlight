@@ -6,7 +6,7 @@ use lunarlight_port::Boxed;
 use lunarlight_testkit::answered;
 
 use super::*;
-use crate::{After, Body, Limits};
+use crate::{After, AnswerStream, Body, BodyStream, Limits};
 
 /// `app`, started by a test host.
 fn hosted<C: Send + Sync + 'static>(app: App<C>) -> TestHost<C> {
@@ -93,4 +93,29 @@ fn it_is_shown_as_its_application_and_its_client() {
     let shown = format!("{host:?}");
     assert!(shown.starts_with("TestHost { app: App {"), "{shown}");
     assert!(shown.ends_with("peer: Some(Peer(127.0.0.1)) }"), "{shown}");
+}
+
+#[test]
+fn a_body_is_handed_over_in_pieces_and_an_answer_read_to_its_end() {
+    let copied = |mut body: BodyStream, answer: AnswerStream| async move {
+        answer.produced(1, |mut writer| async move {
+            let mut pieces = 0_usize;
+            while let Some(piece) = body.piece().await? {
+                pieces = pieces.saturating_add(1);
+                writer.send(piece).await?;
+            }
+            writer.send(format!("{pieces}")).await?;
+            writer.end()
+        })
+    };
+    let host = hosted(App::new(()).post("/copied", copied).unwrap());
+    let sent = "a".repeat(2049);
+    let answer = host.post("/copied").body("text/plain", sent.as_str());
+    let answer = answer.answer().unwrap();
+    answer
+        .status(200)
+        .unwrap()
+        .text(&format!("{sent}3"))
+        .unwrap();
+    assert_eq!(answer.broke_off(), None);
 }

@@ -16,6 +16,7 @@ use crate::extract::Extract;
 use crate::feature::FeatureRefusal;
 use crate::file::asked::conditions;
 use crate::file::said;
+use crate::held::holds;
 use crate::incoming::Incoming;
 #[cfg(feature = "compression")]
 use crate::packed::stands_for;
@@ -122,6 +123,11 @@ impl<A> Cached<A> {
     /// The same, its entity tag the SHA-256 of its body, in place of one
     /// its version has: two answers of the same bytes are one version, and
     /// a byte that differs is another.
+    ///
+    /// An answer whose body is still to be written, one of an
+    /// [`AnswerStream`](crate::AnswerStream), has no body to take it of, and
+    /// has the version it was given: two such answers of other bytes would
+    /// have one tag, and a client would keep the first for the second.
     #[must_use]
     pub fn etag_of_body(mut self) -> Self {
         self.of_body = true;
@@ -163,7 +169,7 @@ impl<A: Answer> Answer for Cached<A> {
         if !response.status().is_success() {
             return answered;
         }
-        let revision = if self.of_body {
+        let revision = if self.of_body && !holds(response) {
             let digest = Digest::of(response.body());
             self.revision
                 .tagged(EntityTag::of_sha256(digest.as_bytes()))

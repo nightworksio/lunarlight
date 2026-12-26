@@ -527,12 +527,16 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let written = self.scope.written(template)?;
         #[cfg(feature = "idempotency")]
         let (wiring, handler) = self.scope.repeated(&method, wiring, handler);
-        let Wiring { needs, kept } = self.scope.given(wiring);
+        let pieces = wiring.reads_pieces();
+        let Wiring { needs, kept } = self.scope.given(wiring).settled();
         let route = format!("{method} {written}");
         let handler = self.scope.guarded(keeping(kept, handler));
         let template = self.router.add(method.clone(), &written, handler)?;
         self.unwired
             .extend(Unwired::of(&route, Some(&template), needs));
+        if pieces {
+            self.pipeline.pieces.routes.push(template);
+        }
         #[cfg(feature = "idempotency")]
         if let Some(idempotent) = self.scope.once(&method) {
             let asking = (method.clone(), written.clone(), idempotent.keyed());

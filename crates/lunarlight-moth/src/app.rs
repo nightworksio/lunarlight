@@ -60,6 +60,9 @@ use crate::wiring::{Unwired, Wiring};
 
 mod answering;
 mod carrying;
+mod streaming;
+
+use self::answering::Arrived;
 
 /// A handler with its arguments' types forgotten, as the table holds it.
 pub(crate) type Erased<C> = Box<dyn Fn(Incoming, &Arc<C>) -> Answering + Send + Sync>;
@@ -650,7 +653,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 }
             })
         });
-        let wiring = H::wiring().given(TypeId::of::<Hooked>());
+        let signed = Wiring::whole_body("a webhook's signature");
+        let wiring = H::wiring().and(signed).given(TypeId::of::<Hooked>());
         self.add(Method::POST, template, wiring, erased)?;
         Ok(self)
     }
@@ -819,7 +823,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         &self,
         request: Request<B>,
     ) -> impl Future<Output = Response> + Send + '_ {
-        self.answering(request.map(|body| Ok(body.into())), None)
+        self.answering(request.map(|body| Ok(Arrived::Whole(body.into()))), None)
     }
 
     /// The answer to `request`, which opens a connection its host holds
@@ -838,7 +842,10 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         request: Request<B>,
         admits: &'a (dyn Fn(&Parts) -> Result<(), Refusal> + Sync),
     ) -> impl Future<Output = Response> + Send + 'a {
-        self.answering(request.map(|body| Ok(body.into())), Some(admits))
+        self.answering(
+            request.map(|body| Ok(Arrived::Whole(body.into()))),
+            Some(admits),
+        )
     }
 
     /// The answer to `request`, whose head a host received and whose body

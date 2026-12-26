@@ -296,6 +296,10 @@ impl Idempotent {
     /// What a route held to it is given beside what its handler takes.
     pub(crate) fn wiring(&self) -> Wiring {
         (self.wired)()
+            .and(Wiring::whole_body(
+                "the fingerprint of an `Idempotency-Key`",
+            ))
+            .and(Wiring::whole_answer("an answer given again"))
     }
 
     /// `handler`, asked once for each key.

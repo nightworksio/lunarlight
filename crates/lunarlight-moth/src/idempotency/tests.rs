@@ -695,3 +695,31 @@ fn what_is_kept_is_the_plain_answer_and_one_given_again_is_never_packed() {
     assert!(!again.headers().contains_key("content-encoding"));
     assert_eq!(again.body(), "paid ".repeat(300).as_bytes());
 }
+
+#[test]
+fn a_route_held_to_its_keys_neither_reads_nor_writes_piece_by_piece() {
+    let bench = Bench::default();
+    let work = |_: crate::BodyStream, _: crate::AnswerStream| async {};
+    let app = App::new(())
+        .random(FakeRandom::seeded(2))
+        .group(Group::new("/work").idempotent(bench.idempotent()), |app| {
+            app.post("", work)?.get("", work)
+        })
+        .unwrap();
+    let started = lunarlight_testkit::answered(app.start(crate::Runs::nothing().streams()));
+    let Err(crate::StartError::Unwired { unwired }) = started.unwrap() else {
+        panic!("a request answered once is read and answered whole");
+    };
+    let said: Vec<String> = unwired.iter().map(ToString::to_string).collect();
+    let needs = said.iter().filter(|said| said.contains("piece by piece"));
+    let needs: Vec<&str> = needs.map(String::as_str).collect();
+    assert_eq!(
+        needs,
+        [
+            "POST /work takes its body piece by piece beside the fingerprint of an \
+             `Idempotency-Key`, which needs it whole",
+            "POST /work takes an answer written piece by piece beside an answer given \
+             again, which needs it whole",
+        ]
+    );
+}

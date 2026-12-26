@@ -16,6 +16,7 @@ fn what_a_handler_answers_with_explains_itself_as_the_refusal_it_is() {
     };
     told(&NonceUndrawn, NonceUndrawn.into());
     told(&Panicked, Panicked.into());
+    told(&BodyFault::Shorter, BodyFault::Shorter.into());
     #[cfg(feature = "idempotency")]
     told(
         &IdempotencyRefused::Reused,

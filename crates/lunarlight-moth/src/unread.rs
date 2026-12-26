@@ -1,6 +1,7 @@
 //! Why a request's body was not read whole.
 
 use crate::refusal::Refusal;
+use crate::stream::BodyFault;
 
 /// Why a host could not read the body of a request whose head it read,
 /// which it tells the application with
@@ -23,10 +24,7 @@ pub enum Unread {
 
 impl From<Unread> for Refusal {
     fn from(unread: Unread) -> Self {
-        match unread {
-            Unread::Late => Self::Late,
-            Unread::Broken => Self::Broken,
-        }
+        Self::from(BodyFault::from(unread))
     }
 }
 

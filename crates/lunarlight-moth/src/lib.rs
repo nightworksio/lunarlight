@@ -99,6 +99,8 @@
 //!   `lunarlight-http`'s received.
 //! - [`Extract::wiring`]: what an extractor says something else has to give
 //!   it, a [`Wiring`] of each [`Need`], as [Wiring](#wiring) says.
+//! - [`BodyStream`] and [`AnswerStream`]: a request's body read, and an answer
+//!   written, piece by piece, as [Large bodies](#large-bodies) says.
 //! - [`Answer`]: what a handler returns, a text, bytes, a [`Json`]
 //!   document, a status, a response, a [`Refusal`], a
 //!   `lunarlight_problem::Problem`, or a `Result` of them.
@@ -440,6 +442,26 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
+//! # Large bodies
+//!
+//! A body is read whole before its handler runs, and an answer is held whole
+//! before it is sent, unless the handler takes them otherwise. Then neither
+//! is held, and each end waits for the other:
+//!
+//! - A handler that takes a [`BodyStream`] runs once the request's head is
+//!   there, and reads its body a [`piece`](BodyStream::piece) at a time. One
+//!   that is too long, late, broken off or not as long as it said is a
+//!   [`BodyFault`], which the handler answers with as a refusal.
+//! - A handler that takes an [`AnswerStream`] answers with [`Pieces`], which a
+//!   [`PieceWriter`] writes while they are sent. An answer whose writer was
+//!   not ended breaks off, so that no part is taken for the whole.
+//!
+//! Each is held to [`StreamBounds`] of size and time, set with
+//! [`Limits::reading`] and [`Limits::writing`]. What needs a body whole, such
+//! as a [`Json`] document or the fingerprint of an `Idempotency-Key`, is
+//! refused beside one as the application starts, and so is either on a host
+//! that does not say [`Runs::streams`].
+//!
 //! # Health
 //!
 //! Three routes an application mounts at paths of its own, each a `GET`:
@@ -579,7 +601,6 @@ mod packed;
 mod panics;
 mod param;
 mod peer;
-#[cfg(feature = "sse")]
 mod pipe;
 mod pipeline;
 #[cfg(feature = "problem")]
@@ -589,6 +610,7 @@ mod redirect;
 mod refusal;
 mod router;
 mod start;
+mod stream;
 mod taken;
 mod test_host;
 #[cfg(test)]
@@ -662,6 +684,9 @@ pub use redirect::{Destinations, Redirect, RedirectError};
 pub use refusal::Refusal;
 pub use router::RouteError;
 pub use start::StartError;
+pub use stream::read::{BodySource, BodyStream};
+pub use stream::write::{AnswerStream, PieceWriter, Pieces, PiecesWriting};
+pub use stream::{BodyFault, PolledTimer, StreamBounds};
 pub use taken::Taken;
 pub use test_host::{Actor, TestAnswer, TestHost, TestRequest, Unasked, Unmet};
 pub use unread::Unread;

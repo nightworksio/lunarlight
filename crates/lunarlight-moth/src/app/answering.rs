@@ -23,12 +23,31 @@ use crate::panics::{Panic, Panicked, caught};
 use crate::pipeline::Said;
 use crate::refusal::Refusal;
 use crate::router::Found;
+use crate::stream::read::{Arriving, BodyStream, Slot};
 use crate::unread::Unread;
 use crate::watch::{self, Ended};
 
 /// What lets a request into a connection its host holds, once the
 /// admissions put who sent it beside it, as [`App::answer_admitting`] asks.
-type Admits<'a> = &'a (dyn Fn(&Parts) -> Result<(), Refusal> + Sync);
+pub(super) type Admits<'a> = &'a (dyn Fn(&Parts) -> Result<(), Refusal> + Sync);
+
+/// A request's body, as its host hands it over.
+pub(super) enum Arrived {
+    /// Read whole.
+    Whole(Vec<u8>),
+    /// To be read as it is asked for.
+    Pieces(Arriving),
+}
+
+impl Arrived {
+    /// How many bytes of it are there.
+    fn length(&self) -> usize {
+        match self {
+            Self::Whole(body) => body.len(),
+            Self::Pieces(_) => 0,
+        }
+    }
+}
 
 /// The refusal of the request that `panic` broke, once what it said is
 /// written through `logger`, the request's.
@@ -49,7 +68,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// more is what broke.
     pub(super) fn answering<'a>(
         &'a self,
-        request: Request<Result<Vec<u8>, Unread>>,
+        request: Request<Result<Arrived, Unread>>,
         admits: Option<Admits<'a>>,
     ) -> impl Future<Output = Response> + Send + 'a {
         // The work starts within what catches it, its first steps too.
@@ -64,7 +83,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// held it.
     fn guarded<'a>(
         &'a self,
-        request: Request<Result<Vec<u8>, Unread>>,
+        request: Request<Result<Arrived, Unread>>,
         admits: Option<Admits<'a>>,
     ) -> impl Future<Output = Response> + Send + 'a {
         let (mut parts, body) = request.into_parts();
@@ -80,7 +99,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let preflight = crossing
             .as_mut()
             .and_then(|crossing| crossing.preflight.take());
-        let length = body.as_ref().map(Vec::len).map_err(|unread| *unread);
+        let length = body.as_ref().map(Arrived::length).map_err(|unread| *unread);
         let stopped = self.stopped(&parts, length, preflight);
         #[cfg(feature = "limit")]
         let asked = caught_at_once(|| self.guards.asked(&parts));
@@ -96,7 +115,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                     (refusal.answer(), None)
                 } else {
                     // A body that was not read stopped the request above.
-                    let body = body.unwrap_or_default();
+                    let body = body.unwrap_or(Arrived::Whole(Vec::new()));
                     self.begin(parts, body, logger.clone(), admits)
                         .await
                         .unwrap_or_else(|refusal| (refusal.answer(), None))
@@ -163,7 +182,13 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             return Some(refusal.answer());
         }
         let read = length.unwrap_or_default();
-        if let Some(refusal) = self.pipeline.oversized(&request.headers, read) {
+        let headers = &request.headers;
+        let over = if self.reads_pieces(request) {
+            self.pipeline.outsized(headers)
+        } else {
+            self.pipeline.oversized(headers, read)
+        };
+        if let Some(refusal) = over {
             return Some(refusal.answer());
         }
         if let Err(unread) = length {
@@ -189,10 +214,26 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     async fn begin(
         &self,
         mut parts: Parts,
-        body: Vec<u8>,
+        arrived: Arrived,
         logger: Logger,
         admits: Option<Admits<'_>>,
     ) -> Result<(Answered, Option<Arc<PathTemplate>>), Refusal> {
+        let limits = self.pipeline.limits;
+        let body = match (arrived, self.reads_pieces(&parts)) {
+            (Arrived::Whole(body), false) => body,
+            // Nobody read a body its handler takes whole.
+            (Arrived::Pieces(_), false) => return Err(Refusal::Broken),
+            (arrived, true) => {
+                let arriving = match arrived {
+                    Arrived::Whole(body) => Arriving::whole(body),
+                    Arrived::Pieces(arriving) => arriving,
+                };
+                let most = limits.most_read().most();
+                let stream = BodyStream::new(arriving, &parts.headers, most);
+                parts.extensions.insert(Slot::of(stream));
+                Vec::new()
+            }
+        };
         let (handler, template) = match self.router.find(&parts.method, parts.uri.path(), &mut 0) {
             Found::Route(route) => (&route.handler, Some(Arc::clone(&route.template))),
             Found::Unrouted => (self.fallback.as_ref().ok_or(Refusal::NotFound)?, None),
@@ -214,7 +255,6 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 admits(&parts)?;
             }
             let logger = logger.clone();
-            let limits = self.pipeline.limits;
             let incoming = Incoming::new(parts, body, template.clone(), values, logger, limits);
             Ok::<Answered, Refusal>(handler(incoming, &self.context).await)
         };

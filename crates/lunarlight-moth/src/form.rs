@@ -92,7 +92,7 @@ impl<C, T: DeserializeOwned> Extract<C> for Form<T> {
     type Refused = Refusal;
 
     fn wiring() -> Wiring {
-        Wiring::nothing()
+        Wiring::whole_body("a form")
     }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
@@ -256,7 +256,7 @@ impl<C> Extract<C> for Multipart {
     type Refused = Refusal;
 
     fn wiring() -> Wiring {
-        Wiring::nothing()
+        Wiring::whole_body("a form in parts")
     }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {

@@ -10,7 +10,7 @@ use http::request::Parts;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use lunarlight_clock::Timestamp;
 use lunarlight_http::multipart::Limits as MultipartLimits;
-use lunarlight_http::{SecurityHeaders, media};
+use lunarlight_http::{PathTemplate, SecurityHeaders, media};
 use lunarlight_json::Limits as JsonLimits;
 use lunarlight_trace::SpanContext;
 
@@ -27,6 +27,7 @@ use crate::packed::Compression;
 use crate::panics::caught_at_once;
 use crate::proxies::TrustedProxies;
 use crate::refusal::Refusal;
+use crate::stream::{BodyFault, StreamBounds};
 use crate::taken;
 use crate::watch::{Watch, Watching};
 
@@ -92,6 +93,8 @@ pub struct Limits {
     body: usize,
     json: JsonLimits,
     multipart: MultipartLimits,
+    read: StreamBounds,
+    written: StreamBounds,
 }
 
 impl Limits {
@@ -100,13 +103,16 @@ impl Limits {
     /// otherwise, of 1 MiB nested 128 deep, and a form posted in parts as
     /// `lunarlight-http` reads one unless told otherwise. A form or a JSON
     /// document is a few kilobytes; an application that takes files sets
-    /// its own, for the routes that do.
+    /// its own, for the routes that do. A body that goes by in pieces has 64
+    /// MiB and five minutes, either way.
     #[must_use]
     pub const fn new() -> Self {
         Self {
             body: 1_048_576,
             json: JsonLimits::new(),
             multipart: MultipartLimits::new(),
+            read: StreamBounds::usual(),
+            written: StreamBounds::usual(),
         }
     }
 
@@ -139,6 +145,36 @@ impl Limits {
     pub const fn multipart(mut self, multipart: MultipartLimits) -> Self {
         self.multipart = multipart;
         self
+    }
+
+    /// The same limits, reading a body that goes by in pieces, a
+    /// [`BodyStream`](crate::BodyStream), within `bounds`, whatever
+    /// [`body`](Self::body) says and though
+    /// [`Stage::BodyLimit`] is out.
+    #[must_use]
+    pub const fn reading(mut self, bounds: StreamBounds) -> Self {
+        self.read = bounds;
+        self
+    }
+
+    /// The same limits, answering with a body that goes by in pieces, of an
+    /// [`AnswerStream`](crate::AnswerStream), within `bounds`.
+    #[must_use]
+    pub const fn writing(mut self, bounds: StreamBounds) -> Self {
+        self.written = bounds;
+        self
+    }
+
+    /// What a body read piece by piece is held to.
+    #[must_use]
+    pub const fn most_read(self) -> StreamBounds {
+        self.read
+    }
+
+    /// What an answer written piece by piece is held to.
+    #[must_use]
+    pub const fn most_written(self) -> StreamBounds {
+        self.written
     }
 
     /// The most bytes of a body that are read.
@@ -193,6 +229,15 @@ pub(crate) struct Said<'s> {
     pub(crate) began: Option<Timestamp>,
 }
 
+/// What of an application takes the body of its request piece by piece.
+#[derive(Default)]
+pub(crate) struct Taking {
+    /// The templates of its routes that do, each the one its route holds.
+    pub(crate) routes: Vec<Arc<PathTemplate>>,
+    /// Whether its fallback does.
+    pub(crate) fallback: bool,
+}
+
 /// The stages and what they are set with.
 pub(crate) struct Pipeline {
     /// The stages taken out.
@@ -219,6 +264,8 @@ pub(crate) struct Pipeline {
     pub(crate) compression: Compression,
     /// Its routes that are going, in the order they were added.
     pub(crate) going: Vec<Going>,
+    /// What takes the body of its request piece by piece.
+    pub(crate) pieces: Taking,
     /// Its routes whose requests name an `Idempotency-Key`, each by its
     /// method and its whole template, in the order they were added.
     pub(crate) asking: Vec<(Method, String, Keyed)>,
@@ -244,6 +291,7 @@ impl Pipeline {
             #[cfg(feature = "compression")]
             compression: Compression::new(),
             going: Vec::new(),
+            pieces: Taking::default(),
             asking: Vec::new(),
             watches: Vec::new(),
         }
@@ -306,6 +354,14 @@ impl Pipeline {
         }
         let most = self.limits.most_body();
         taken::over(most, length, taken::announced(headers)).then_some(Refusal::TooLarge { most })
+    }
+
+    /// The refusal of a request with `headers` whose body goes by in pieces,
+    /// where it says it is longer than one may be.
+    pub(crate) fn outsized(&self, headers: &HeaderMap) -> Option<Refusal> {
+        let most = self.limits.most_read().most();
+        let over = taken::announced(headers).is_some_and(|announced| announced > most);
+        over.then(|| BodyFault::TooLarge { most }.into())
     }
 
     /// The response `answered` is written as, with the request's id and its

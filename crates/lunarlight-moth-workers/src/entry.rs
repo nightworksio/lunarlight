@@ -424,7 +424,9 @@ async fn answered(
             evented(events, response)
         }
         Some(Connection::Socket(accepted)) => upgraded(app, accepted, &response, place),
-        None => respond(&Outgoing::from(response)),
+        // An application that writes a body piece by piece starts on a host that
+        // says it streams.
+        Some(Connection::Body(_)) | None => respond(&Outgoing::from(response)),
     }
 }
 

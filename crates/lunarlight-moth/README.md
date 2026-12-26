@@ -100,6 +100,8 @@ assert_eq!(response.body(), b"Buy milk");
   `lunarlight-http`'s received.
 - `Extract::wiring`: what an extractor says something else has to give
   it, a `Wiring` of each `Need`, as Wiring says.
+- `BodyStream` and `AnswerStream`: a request's body read, and an answer
+  written, piece by piece, as Large bodies says.
 - `Answer`: what a handler returns, a text, bytes, a `Json`
   document, a status, a response, a `Refusal`, a
   `lunarlight_problem::Problem`, or a `Result` of them.
@@ -439,6 +441,26 @@ let lines: Vec<String> = received.try_iter().collect();
 assert!(lines.iter().all(|line| !line.contains("Abc123Def456")));
 assert_eq!(lines.get(1).map(String::as_str), Some("info 1 GET /hello answered 200"));
 ```
+
+## Large bodies
+
+A body is read whole before its handler runs, and an answer is held whole
+before it is sent, unless the handler takes them otherwise. Then neither
+is held, and each end waits for the other:
+
+- A handler that takes a `BodyStream` runs once the request's head is
+  there, and reads its body a `piece` at a time. One
+  that is too long, late, broken off or not as long as it said is a
+  `BodyFault`, which the handler answers with as a refusal.
+- A handler that takes an `AnswerStream` answers with `Pieces`, which a
+  `PieceWriter` writes while they are sent. An answer whose writer was
+  not ended breaks off, so that no part is taken for the whole.
+
+Each is held to `StreamBounds` of size and time, set with
+`Limits::reading` and `Limits::writing`. What needs a body whole, such
+as a `Json` document or the fingerprint of an `Idempotency-Key`, is
+refused beside one as the application starts, and so is either on a host
+that does not say `Runs::streams`.
 
 ## Health
 
