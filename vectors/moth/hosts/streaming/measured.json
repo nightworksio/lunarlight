@@ -1,0 +1,54 @@
+{
+  "component": "moth",
+  "case": "hosts/streaming/measured",
+  "input": {
+    "exchanges": [
+      {
+        "method": "POST",
+        "path": "/measured",
+        "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "method": "POST",
+        "path": "/measured",
+        "headers": [
+          [
+            "transfer-encoding",
+            "chunked"
+          ]
+        ],
+        "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "method": "POST",
+        "path": "/measured"
+      }
+    ],
+    "needs": "streaming"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "64 bytes"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "64 bytes"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "0 bytes"
+      }
+    ]
+  }
+}

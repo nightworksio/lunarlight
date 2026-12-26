@@ -1,0 +1,36 @@
+{
+  "component": "moth",
+  "case": "hosts/streaming/copied",
+  "input": {
+    "exchanges": [
+      {
+        "method": "POST",
+        "path": "/copied",
+        "body": "what was sent, sent back"
+      },
+      {
+        "method": "POST",
+        "path": "/copied"
+      }
+    ],
+    "needs": "streaming"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "body": "what was sent, sent back"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "body": ""
+      }
+    ]
+  }
+}

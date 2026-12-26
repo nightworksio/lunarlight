@@ -1,0 +1,35 @@
+{
+  "component": "moth",
+  "case": "hosts/streaming/written",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/numbers"
+      },
+      {
+        "method": "HEAD",
+        "path": "/numbers"
+      }
+    ],
+    "needs": "streaming"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "1\n2\n3\n"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": ""
+      }
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "component": "moth",
+  "case": "hosts/streaming/over",
+  "input": {
+    "exchanges": [
+      {
+        "method": "POST",
+        "path": "/measured",
+        "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "method": "POST",
+        "path": "/measured",
+        "headers": [
+          [
+            "transfer-encoding",
+            "chunked"
+          ]
+        ],
+        "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ],
+    "needs": "streaming"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 413,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "too_large"
+      },
+      {
+        "status": 413,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "too_large"
+      }
+    ]
+  }
+}
