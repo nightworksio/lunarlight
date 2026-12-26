@@ -143,6 +143,70 @@ fn a_cut_may_fall_right_before_a_link() {
 }
 
 #[test]
+fn a_place_is_kept_at_either_edge_of_a_link_and_not_within_one() {
+    let kept = |links: &[(usize, usize)]| -> Vec<usize> {
+        outside(1..=9, links.iter().copied()).collect()
+    };
+    assert_eq!(kept(&[]), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    assert_eq!(kept(&[(2, 5)]), [1, 2, 5, 6, 7, 8, 9]);
+    assert_eq!(kept(&[(0, 3), (3, 5), (7, 9)]), [3, 5, 6, 7, 9]);
+    // Several links end before one place, and one of no text holds none.
+    assert_eq!(
+        kept(&[(0, 0), (0, 1), (4, 4), (6, 9)]),
+        [1, 2, 3, 4, 5, 6, 9]
+    );
+}
+
+#[test]
+fn each_link_and_each_place_of_a_line_is_walked_once() {
+    for count in [100_usize, 400] {
+        let steps = Cell::new(0_usize);
+        let step = || steps.set(steps.get() + 1);
+        let links = (0..count).map(|link| (link * 10 + 2, link * 10 + 8));
+        let kept = outside(
+            (1..=count * 10).inspect(|_| step()),
+            links.inspect(|_| step()),
+        )
+        .count();
+        // Of ten places, the five between a link's edges are left out.
+        assert_eq!(kept, count * 5);
+        assert_eq!(steps.get(), count * 10 + count, "{count} links");
+    }
+}
+
+#[test]
+fn a_line_of_links_alone_is_cut_between_them() {
+    let line = "see https://example.org/a_b?c=1&d=2 ".repeat(200);
+    let parts = cut(&line, &room(piped(), 120, 120));
+    let links: usize = parts
+        .iter()
+        .map(|part| {
+            part.matches("<https://example.org/a_b?c=1&amp;d=2>")
+                .count()
+        })
+        .sum();
+    assert_eq!(links, 200);
+}
+
+#[test]
+fn what_is_measured_of_a_line_of_links_grows_as_the_line_does() {
+    let measured = |links: usize| {
+        let bytes = Cell::new(0_usize);
+        let line = "see https://example.org/a_b?c=1&d=2 ".repeat(links);
+        let parts = piped()
+            .chunk_fitting(&line, |message, _| {
+                bytes.set(bytes.get() + message.body.len());
+                message.body.len() <= 120
+            })
+            .unwrap();
+        assert!(parts.len() >= links / 3, "{} parts", parts.len());
+        bytes.get()
+    };
+    let (short, long) = (measured(100), measured(400));
+    assert!(long <= short * 5, "{short} bytes, then {long}");
+}
+
+#[test]
 fn an_empty_item_goes_with_the_item_after_it() {
     assert_eq!(
         cut("- aaaa\n-\n- bbbb", &room(plain(), 9, 9)),
@@ -729,4 +793,18 @@ fn a_link_of_no_text_that_starts_a_part_keeps_the_space_after_it() {
         cut_anyway(markdown, &room(shown, 40, 40)),
         ["abc", "[https\\:\\/\\/x\\.org\\/n](https://x.org/n)", "b"]
     );
+}
+
+#[test]
+fn a_cut_before_the_first_step_leaves_the_piece_whole() {
+    let piece = Piece {
+        before: Vec::new(),
+        events: vec![Event::Text("word".to_owned())],
+        after: Vec::new(),
+        at: 0,
+    };
+    assert_eq!(at_text(&piece, &[0]), [piece.clone()]);
+    assert_eq!(at_events(&piece, &[0]), [piece.clone()]);
+    assert_eq!(places(&piece, Level::Characters), [1, 2, 3]);
+    assert_eq!(at_text(&piece, &[2]).len(), 2);
 }
