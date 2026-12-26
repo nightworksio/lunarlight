@@ -214,6 +214,8 @@ twins and its docs, as a pull request of its own or a stack of them.
       one.** (agent: `lunarlight-extractor`, M) `Pseudo` writes a message
       of MF1 or MF2 in the syntax it is read in: its letters accented,
       each text lengthened by a share, and all it says in brackets, with
-      every argument, key, markup and tag as its source writes it. The
-      crate, its vectors in `vectors/messageformat/pseudo/`, a fuzz target
-      and every twin carry it.
+      every argument, key, markup and tag as its source writes it. A plain
+      message of Laravel it writes segment by segment, with each
+      condition, `|` and `:name`. The crate, its vectors in
+      `vectors/messageformat/pseudo/`, a fuzz target and every twin carry
+      it.
