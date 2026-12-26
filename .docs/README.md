@@ -153,6 +153,8 @@ application on any host.
 
 - [guides/ci-baseline.md](guides/ci-baseline.md): the CI baseline for a
   project that builds on Lunarlight.
+- [guides/main-stays-green.md](guides/main-stays-green.md): how `main`
+  stays green, and where each thing that could redden it is caught.
 - [guides/release-train.md](guides/release-train.md): the release train,
   which cuts a release from the newest green commit, for Lunarlight and
   for a project that calls the kit.
