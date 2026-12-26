@@ -1,10 +1,10 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 to P9.175, P9.177
-to P9.179 and P9.182: what a self-hosted application, its clients and its
-plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
-rules and every other package. Each box lands whole, with its vectors, its
-twins and its docs, as a pull request of its own or a stack of them.
+Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 to P9.179 and
+P9.182: what a self-hosted application, its clients and its plugins need of
+the kit. [TODO.md](../../TODO.md) holds the order, the rules and every
+other package. Each box lands whole, with its vectors, its twins and its
+docs, as a pull request of its own or a stack of them.
 
 ## Clients written from a contract
 
@@ -228,3 +228,11 @@ twins and its docs, as a pull request of its own or a stack of them.
       condition, `|` and `:name`. The crate, its vectors in
       `vectors/messageformat/pseudo/`, a fuzz target and every twin carry
       it.
+- [ ] **P9.176 `browser`: screenshots of a page's marked elements.**
+      (agent: `lunarlight-extractor`, L) A browser driven over the
+      DevTools Protocol or WebDriver BiDi with no I/O; a run that shoots
+      each page whole and each element marked with an attribute, cut out
+      by the browser, nothing a page answers trusted; and `shots`, the
+      tool that starts a local Chrome, Chromium, Edge or Firefox and
+      writes each PNG and a manifest. Safari is out: it has no WebSocket
+      to drive it over.
