@@ -13,7 +13,13 @@ mod server {
 
     #[tokio::test]
     async fn an_application_is_served_with_no_database() {
-        let app = App::new(()).get("/hello", || async { "hello" }).unwrap();
+        // A job of its own is one this server fires, so it starts all the same.
+        let yearly = lunarlight_testkit::schedule::utc("0 0 1 1 *").unwrap();
+        let app = App::new(())
+            .get("/hello", || async { "hello" })
+            .unwrap()
+            .schedule("report", yearly, |_, _| async { Ok::<(), io::Error>(()) })
+            .unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let (sender, mut said) = mpsc::unbounded_channel();
