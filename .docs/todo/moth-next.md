@@ -132,7 +132,7 @@ write. What is missing is refused as the application starts.
       `AccessToken` as an argument and names its scopes, a refusal is answered
       with the challenge, and the application serves its metadata at its
       well-known path. A token bound by DPoP (RFC 9449) is refused.
-- [ ] **P10.65 Tools for assistants.** (M) `mcp`'s server is mounted at a
+- [x] **P10.65 Tools for assistants.** (M) `mcp`'s server is mounted at a
       route, behind the `Origin` guard and the tokens of P10.64, each tool a
       typed function the application lists.
 
