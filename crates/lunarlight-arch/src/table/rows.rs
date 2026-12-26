@@ -138,6 +138,11 @@ pub(super) const ROWS: &[Component] = &[
     // credential. It converts its error behind the same feature, and names
     // nothing else.
     at(1, core("lunarlight-url", Layer::Values)),
+    // An application's settings, read once into its own type through
+    // `secret`'s port, with the name that was meant for a missing one found
+    // by `named`, both in the layer below. It converts its error behind the
+    // same feature, and names nothing else.
+    at(1, core("lunarlight-settings", Layer::Values)),
     // A tool's directives in comments, read and resolved to the lines each
     // covers. It names nothing.
     core("lunarlight-directive", Layer::Values),

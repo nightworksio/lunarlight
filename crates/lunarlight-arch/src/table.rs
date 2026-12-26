@@ -34,8 +34,8 @@ pub enum Layer {
     /// L1: `problem` and `directive`, which name none of the layer; a rank
     /// above them `http`, `locale`, `xml`, `json`, `yaml`, `toml`, `crypto`,
     /// `version`, `schedule`, `csv`, `ident`, `gitconfig`, `tar`, `gzip`,
-    /// `url` and `merge`; above those `socket`, `sse`, `schema`, `trace` and
-    /// `crypto-rustcrypto`, the adapter of `crypto`; and above those
+    /// `url`, `merge` and `settings`; above those `socket`, `sse`, `schema`,
+    /// `trace` and `crypto-rustcrypto`, the adapter of `crypto`; and above those
     /// `codegen`, `cloudevents` and the adapters `crypto-native` and
     /// `crypto-webcrypto`.
     Values,

@@ -1,0 +1,33 @@
+[package]
+name = "lunarlight-settings"
+description = "An application's settings read once at its start into a type it wrote, from the reader it hands in, with every one that is missing or wrong named at once and none by its value"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The name that was given and most likely meant for one that is missing.
+lunarlight-named.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# The port a setting is read through, and what a setting that is a
+# credential is held in.
+lunarlight-secret.workspace = true
+
+[dev-dependencies]
+# Every vector answered, every wrong answer named at once, and a future that
+# answers at once polled with no runtime.
+lunarlight-testkit = { workspace = true, features = ["vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

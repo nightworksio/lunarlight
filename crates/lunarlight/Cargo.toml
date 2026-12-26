@@ -85,6 +85,7 @@ values = [
   "problem",
   "schedule",
   "schema",
+  "settings",
   "socket",
   "sse",
   "tar",
@@ -335,6 +336,7 @@ problem = [
   "lunarlight-schema?/problem",
   "lunarlight-signature?/problem",
   "lunarlight-session?/problem",
+  "lunarlight-settings?/problem",
   "lunarlight-socket?/problem",
   "lunarlight-sse?/problem",
   "lunarlight-statement?/problem",
@@ -360,6 +362,7 @@ schedule = ["dep:lunarlight-schedule"]
 schema = ["dep:lunarlight-schema"]
 secret = ["dep:lunarlight-secret"]
 session = ["dep:lunarlight-session"]
+settings = ["dep:lunarlight-settings"]
 shown = ["dep:lunarlight-shown"]
 slack = ["dep:lunarlight-slack"]
 signature = ["dep:lunarlight-signature"]
@@ -484,6 +487,7 @@ lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-schema = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-session = { workspace = true, optional = true }
+lunarlight-settings = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }
 lunarlight-signature = { workspace = true, optional = true }
 lunarlight-slack = { workspace = true, optional = true }

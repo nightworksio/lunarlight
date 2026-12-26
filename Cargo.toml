@@ -125,6 +125,7 @@ lunarlight-schedule = { path = "crates/lunarlight-schedule" }
 lunarlight-schema = { path = "crates/lunarlight-schema" }
 lunarlight-secret = { path = "crates/lunarlight-secret" }
 lunarlight-session = { path = "crates/lunarlight-session" }
+lunarlight-settings = { path = "crates/lunarlight-settings" }
 lunarlight-shown = { path = "crates/lunarlight-shown" }
 lunarlight-signature = { path = "crates/lunarlight-signature" }
 lunarlight-signin = { path = "crates/lunarlight-signin", default-features = false }

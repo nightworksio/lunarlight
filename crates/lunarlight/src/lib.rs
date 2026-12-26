@@ -163,6 +163,9 @@ pub use lunarlight_schedule as schedule;
 #[cfg(feature = "schema")]
 pub use lunarlight_schema as schema;
 
+#[cfg(feature = "settings")]
+pub use lunarlight_settings as settings;
+
 #[cfg(feature = "socket")]
 pub use lunarlight_socket as socket;
 

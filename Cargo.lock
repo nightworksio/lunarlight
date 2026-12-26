@@ -1781,6 +1781,7 @@ dependencies = [
  "lunarlight-schema",
  "lunarlight-secret",
  "lunarlight-session",
+ "lunarlight-settings",
  "lunarlight-shown",
  "lunarlight-signature",
  "lunarlight-signin",
@@ -3449,6 +3450,18 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-settings"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-named",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde",
  "serde_json",
 ]
 
