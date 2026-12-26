@@ -22,11 +22,11 @@ use crate::session::Sessions;
 /// [`SameOrigin`](crate::SameOrigin) a handler takes.
 ///
 /// An application admits bearer tokens one way and sessions one way: a
-/// second call of either replaces the first. A route that takes a
-/// [`Bearer`](crate::Bearer) or a [`Session`](crate::Session) of an
-/// application that admits none is answered `500`, with a line in the log
-/// that names what it does not admit, since nothing could ever let a
-/// request past it.
+/// second call of either replaces the first. An application one of whose
+/// routes takes a [`Bearer`](crate::Bearer) or a
+/// [`Session`](crate::Session) and that admits none does not start, since
+/// nothing could ever let a request past the route: its start names the
+/// route, what it takes and which of these gives it.
 ///
 /// ```
 /// use std::sync::Arc;
@@ -174,7 +174,7 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
 /// The admission of bearer tokens. Its ports are trait objects, so it is
 /// one type whatever they are, and the core keeps one of it per
 /// application.
-struct BearerAdmission {
+pub(crate) struct BearerAdmission {
     bearers: Bearers,
     verifier: Box<dyn DynVerifier + Send>,
     clock: Box<dyn Clock + Send>,
@@ -199,7 +199,7 @@ impl Admission for BearerAdmission {
 
 /// The admission of sessions, of one type whatever its ports, as the
 /// admission of bearer tokens is.
-struct SessionAdmission {
+pub(crate) struct SessionAdmission {
     sessions: Sessions,
     kv: Box<dyn DynKv + Send>,
     clock: Box<dyn Clock + Send>,

@@ -65,6 +65,20 @@ impl Policy for ListPublic {
     }
 }
 
+/// Whoever holds a bearer token reads what a program does.
+struct ByToken;
+
+impl Policy for ByToken {
+    type Subject = Bearer;
+    type Resource = ();
+
+    const ABILITY: &str = "note.export";
+
+    fn rules(_: &Bearer, (): &()) -> Ruling {
+        Ruling::Allowed
+    }
+}
+
 /// A rule of a subject of the application's own, with no session in it.
 struct Publish;
 
@@ -284,6 +298,24 @@ fn a_request_from_nobody_is_refused_as_its_session_is() {
     assert_eq!(
         asked("/list", Some(Ok(session("ada")))),
         (StatusCode::OK, "listed for ada".to_owned())
+    );
+}
+
+#[test]
+fn a_route_needs_what_admits_its_policy_s_subject() {
+    let app = App::new(())
+        .get("/edit", |_: Allowed<EditNote>| async {})
+        .unwrap()
+        .get("/list", |_: Allowed<ListPublic>| async {})
+        .unwrap()
+        .get("/token", |_: Allowed<ByToken>| async {})
+        .unwrap();
+    assert_eq!(
+        run(app.start()).unwrap_err().to_string(),
+        "the application lacks what its routes take: \
+         GET /edit takes a session, which `AppAuth::sessions` gives; \
+         GET /list takes a session, which `AppAuth::sessions` gives; \
+         GET /token takes a bearer token, which `AppAuth::bearers` gives"
     );
 }
 

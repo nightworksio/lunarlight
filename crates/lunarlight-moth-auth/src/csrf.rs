@@ -19,7 +19,7 @@ use http::header::{CONTENT_TYPE, ORIGIN};
 use http::{HeaderMap, HeaderName, Method};
 use lunarlight_http::form::{Form, Limits as FormLimits};
 use lunarlight_http::percent::decode_text;
-use lunarlight_moth::{Extract, Holds, Incoming};
+use lunarlight_moth::{Extract, Holds, Incoming, Wiring};
 use lunarlight_secret::Secret;
 use lunarlight_session::{Carried, CrossSite, Sent};
 
@@ -210,11 +210,19 @@ fn field(body: &[u8], name: &str) -> Option<Secret<String>> {
 /// A handler that changes something takes it as an argument before any
 /// other that reads its body, so that a request another site sent is
 /// answered before anything is read of it.
+///
+/// Where the application admits no session there is none to forge a request
+/// of, so it needs none: what a browser says of where a request came from
+/// is checked all the same.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SameOrigin;
 
 impl<C: Holds<Csrf>> Extract<C> for SameOrigin {
     type Refused = AuthRefusal;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, AuthRefusal> {
         let session = match incoming.extensions().get::<Admitted>() {

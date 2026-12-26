@@ -21,10 +21,11 @@ use http::{Extensions, HeaderMap};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::Verifier;
 use lunarlight_http::{Authorization, Headers};
-use lunarlight_moth::{Extract, Incoming};
+use lunarlight_moth::{Extract, Incoming, Need, Wiring};
 use lunarlight_store::Kv;
 use lunarlight_token::{Claims, Expect, Keys, Kind, LEEWAY};
 
+use crate::app::BearerAdmission;
 use crate::refused::AuthRefusal;
 use crate::session::Sessions;
 
@@ -213,6 +214,11 @@ struct Carried(Result<Bearer, AuthRefusal>);
 
 impl<C> Extract<C> for Bearer {
     type Refused = AuthRefusal;
+
+    fn wiring() -> Wiring {
+        let by = "`AppAuth::bearers`";
+        Wiring::of(Need::admission::<BearerAdmission>("a bearer token", by))
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, AuthRefusal> {
         Self::admitted(incoming.extensions())
