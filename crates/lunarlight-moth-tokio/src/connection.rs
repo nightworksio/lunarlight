@@ -80,12 +80,14 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
         let io = TokioIo::new(stream);
         match self.connections.protocols {
             Protocols::One => {
-                let connection = one().serve_connection(io, service).with_upgrades();
+                let connection = one(&self.connections)
+                    .serve_connection(io, service)
+                    .with_upgrades();
                 self.run(connection, http1::UpgradeableConnection::graceful_shutdown)
                     .await;
             }
             Protocols::OneAndTwo { streams } => {
-                let connection = one_and_two(streams)
+                let connection = one_and_two(&self.connections, streams)
                     .serve_connection_with_upgrades(io, service)
                     .into_owned();
                 self.run(connection, auto::UpgradeableConnection::graceful_shutdown)
@@ -132,17 +134,22 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
 /// It is `hyper`'s own server of HTTP/1.1, as the one that reads which of
 /// the two a connection speaks cannot be told to speak HTTP/1.1 alone where
 /// it hands an upgraded connection back.
-fn one() -> http1::Builder {
+fn one(connections: &Connections) -> http1::Builder {
     let mut builder = http1::Builder::new();
-    builder.timer(TokioTimer::new());
+    builder
+        .timer(TokioTimer::new())
+        .keep_alive(connections.kept);
     builder
 }
 
 /// What serves a connection in HTTP/1.1 or HTTP/2, as its first bytes say,
 /// each on tokio's timer, `streams` requests of HTTP/2 at a time.
-fn one_and_two(streams: NonZeroU32) -> auto::Builder<TokioExecutor> {
+fn one_and_two(connections: &Connections, streams: NonZeroU32) -> auto::Builder<TokioExecutor> {
     let mut builder = auto::Builder::new(TokioExecutor::new());
-    builder.http1().timer(TokioTimer::new());
+    builder
+        .http1()
+        .timer(TokioTimer::new())
+        .keep_alive(connections.kept);
     builder
         .http2()
         .timer(TokioTimer::new())
