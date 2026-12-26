@@ -49,12 +49,14 @@ that no shard reported, as in a shard that was cancelled, stays. It writes
 `left=` to GITHUB_OUTPUT, what kinds are left of missed, baseline,
 timeout, unreported and carried, joined by `+`. It exits 1 naming the
 backlog where it is not empty, so a carried mutant keeps the tier red
-until a run proves it. `proven` writes what the
-mutants.out directories under <results> proved. `regexes` writes the
-`--re` patterns that take exactly the names of <list>, a hundred to a line,
-so no argument is longer than a system takes (kit-mutants.sh). `lines`
-writes a diff that adds each line a name of <list> is on, as the file in
-this directory has it, for cargo-mutants' `--in-diff` (kit-mutants.sh).
+until a run proves it. Its standard input is the lines of every
+baseline-said.txt (mutants.sh), each why a run was not tested, a tab and a
+mutant of it, so the mutants of one run are told once together. `proven` writes
+what the mutants.out directories under <results> proved. `regexes` writes the
+`--re` patterns that take exactly the names of <list>, a hundred to a line, so
+no argument is longer than a system takes (kit-mutants.sh). `lines` writes a
+diff that adds each line a name of <list> is on, as the file in this directory
+has it, for cargo-mutants' `--in-diff` (kit-mutants.sh).
 
 It exits 2 when it is given what it cannot read."""
 import os
@@ -91,6 +93,9 @@ LEFT = {"missed": "missed", BASELINE: "baseline", TIMED_OUT: "timeout", NOT_REPO
 # mutants a run took whose unmutated tree failed its tests.
 OUTCOMES = {"caught": "caught.txt", "unviable": "unviable.txt", "missed": "missed.txt",
             "timeout": "timeout.txt", "baseline": "baseline-failed.txt"}
+# What is said of the mutants of a run whose unmutated tree failed its tests,
+# where the run says nothing of them itself.
+UNSAID = "the unmutated tree fails its tests"
 
 
 class Unreadable(Exception):
@@ -212,6 +217,19 @@ def outcomes(results: pathlib.Path) -> dict[str, set[str]]:
     return found
 
 
+def untested(said: list[str], failed: set[str]) -> dict[str, set[str]]:
+    """The mutants `failed`, of runs whose unmutated tree failed its tests, by
+    what their run says of it in `said`: the shards that took mutants of the
+    same run say the same. One no line names is said to be of some run."""
+    found: dict[str, set[str]] = {}
+    for line in said:
+        reason, _, name = ESCAPE.sub("", line).strip().partition("\t")
+        if name in failed:
+            found.setdefault(reason, set()).add(name)
+    unsaid = failed.difference(*found.values())
+    return {**found, UNSAID: unsaid} if unsaid else found
+
+
 def summary(text: str) -> None:
     path = os.environ.get("GITHUB_STEP_SUMMARY")
     if path:
@@ -223,7 +241,15 @@ def escaped(text: str) -> str:
     return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
 
-def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path) -> int:
+def why(name: str, found: dict[str, set[str]], carried: list[str]) -> str:
+    """Why the mutant `name` is left, by what `found` says came of it."""
+    for kind, said in [("missed", "missed"), ("timeout", TIMED_OUT), ("baseline", BASELINE)]:
+        if name in found[kind]:
+            return said
+    return CARRIED if name in carried else NOT_REPORTED
+
+
+def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path, said: list[str]) -> int:
     selected, carried = names(selection / "selected.txt"), names(selection / "carried.txt")
     found = outcomes(results)
     proven = found["caught"] | found["unviable"]
@@ -231,13 +257,8 @@ def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path) ->
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("".join(f"{name}\n" for name in left))
 
-    def why(name: str) -> str:
-        for kind, said in [("missed", "missed"), ("timeout", TIMED_OUT), ("baseline", BASELINE)]:
-            if name in found[kind]:
-                return said
-        return CARRIED if name in carried else NOT_REPORTED
-
-    counts = {said: sum(1 for name in left if why(name) == said) for said in LEFT}
+    reasons = {name: why(name, found, carried) for name in left}
+    counts = {said: sum(1 for reason in reasons.values() if reason == said) for said in LEFT}
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as file:
@@ -246,13 +267,23 @@ def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path) ->
     line = (f"{tested} of {len(selected)} mutants taken were proven; {len(left)} are left unproven: "
             + ", ".join(f"{count} {said}" for said, count in counts.items()))
     print(f"kit-ledger: {line}")
-    rows = "".join(f"| `{name}` | {why(name)} |\n" for name in left[:SHOWN])
-    more = f"\nAnd {len(left) - SHOWN} more, in the ledger artifact.\n" if len(left) > SHOWN else ""
+    # A test that failed is one fault however many mutants it was to test, so
+    # those are told in a line for each run.
+    runs = [(reason, sum(1 for name in left if name in listed and reasons[name] == BASELINE))
+            for reason, listed in untested(said, found["baseline"]).items()]
+    together = [f"{reason}: {count} of its mutants {'is' if count == 1 else 'are'} left untested"
+                for reason, count in runs if count]
+    alone = [name for name in left if reasons[name] != BASELINE]
+    rows = "".join(f"| {told} | {BASELINE} |\n" for told in together)
+    rows += "".join(f"| `{name}` | {reasons[name]} |\n" for name in alone[:SHOWN])
+    more = f"\nAnd {len(alone) - SHOWN} more, in the ledger artifact.\n" if len(alone) > SHOWN else ""
     summary(f"### Mutants\n\n{line}.\n\n" + (f"| Mutant | Why |\n| --- | --- |\n{rows}{more}" if left else ""))
-    for name in left[:SHOWN]:
-        print(f"::error::{escaped(f'mutant {why(name)}: {name}')}")
-    if len(left) > SHOWN:
-        print(f"::error::{len(left) - SHOWN} more mutants are left unproven, named in the ledger artifact")
+    for told in together:
+        print(f"::error::{escaped(told)}")
+    for name in alone[:SHOWN]:
+        print(f"::error::{escaped(f'mutant {reasons[name]}: {name}')}")
+    if len(alone) > SHOWN:
+        print(f"::error::{len(alone) - SHOWN} more mutants are left unproven, named in the ledger artifact")
     return 1 if left else 0
 
 
@@ -316,7 +347,8 @@ def main(argv: list[str]) -> int:
                            pathlib.Path(out), cap))
                 return 0
             case ["settle", selection, results, out]:
-                return settle(pathlib.Path(selection), pathlib.Path(results), pathlib.Path(out))
+                return settle(pathlib.Path(selection), pathlib.Path(results), pathlib.Path(out),
+                              sys.stdin.read().splitlines())
             case ["proven", results, out]:
                 found = outcomes(pathlib.Path(results))
                 pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True)

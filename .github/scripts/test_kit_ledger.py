@@ -25,6 +25,8 @@ LIB = "".join(f"line {number}\n" for number in range(1, 11))
 COLOURED = ["src/lib.rs:6:5: replace \x1b[38;5;13madd\x1b[0m \x1b[35m-> i64\x1b[0m with \x1b[33m0\x1b[0m",
             "src/lib.rs:6:7: replace \x1b[33m+\x1b[0m with \x1b[38;5;11m-\x1b[0m in \x1b[38;5;13madd\x1b[0m"]
 PLAIN = ["src/lib.rs:6:5: replace add -> i64 with 0", "src/lib.rs:6:7: replace + with - in add"]
+# Two mutants of files of their own, beside those of `a` and `b`.
+THIRD, FOURTH = "c:1:1: z", "d:1:1: w"
 
 
 def git(root: pathlib.Path, *arguments: str) -> str:
@@ -278,7 +280,7 @@ class Settle(Scratch):
         self.results(0, caught=["a:1:1: x"], missed=[])
         self.results(1, unviable=["a:2:1: y"])
         out = self.root / "ledger/backlog.txt"
-        self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out), 0)
+        self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out, []), 0)
         self.assertEqual(out.read_text(), "")
         self.assertIn("2 of 2 mutants taken were proven; 0 are left", self.summary.read_text())
 
@@ -291,7 +293,7 @@ class Settle(Scratch):
         output = self.root / "output"
         with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said, \
                 unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
-            self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out), 1)
+            self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out, []), 1)
         self.assertEqual(output.read_text(), "left=missed+timeout+unreported+carried\n")
         self.assertEqual(ledger.names(out), ["a:2:1: y", "a:3:1: z", "a:4:1: w", "a:9:1: later"])
         self.assertIn("1 missed, 0 baseline failed, 1 timed out, 1 not reported, 1 carried", said.getvalue())
@@ -302,26 +304,59 @@ class Settle(Scratch):
         # mutants.sh writes what such a run took to baseline-failed.txt
         # beside its outcomes, below the shard's own, and the other runs'
         # outcomes are read as ever.
-        write(self.root / "selection/selected.txt", ["a:1:1: x", "b:1:1: y", "c:1:1: z"])
+        write(self.root / "selection/selected.txt", ["a:1:1: x", "b:1:1: y", THIRD])
         self.results(0, caught=["a:1:1: x"])
         write(self.root / "results/rust-mutants-shard-0/b/mutants.out/baseline-failed.txt", ["b:1:1: y"])
         out = self.root / "ledger/backlog.txt"
         output = self.root / "output"
         with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said, \
                 unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
-            self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out), 1)
+            self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out, []), 1)
         self.assertEqual(output.read_text(), "left=baseline+unreported\n")
-        self.assertEqual(ledger.names(out), ["b:1:1: y", "c:1:1: z"])
+        self.assertEqual(ledger.names(out), ["b:1:1: y", THIRD])
         self.assertIn("1 of 3 mutants taken were proven", said.getvalue())
-        self.assertIn("::error::mutant baseline failed: b:1:1: y", said.getvalue())
-        self.assertIn("::error::mutant not reported: c:1:1: z", said.getvalue())
+        self.assertIn("::error::the unmutated tree fails its tests: 1 of its mutants is left untested\n", said.getvalue())
+        self.assertIn(f"::error::mutant not reported: {THIRD}", said.getvalue())
+
+    def test_the_mutants_of_a_run_whose_baseline_failed_are_told_in_one_line(self):
+        # Two shards took mutants of the run, which says the same in each,
+        # and one a mutant of another run, which says nothing of its own.
+        many = [f"b:{line}:1: y" for line in range(1, ledger.SHOWN + 10)]
+        write(self.root / "selection/selected.txt", [*many, THIRD, FOURTH])
+        why = "the unmutated tree of b fails its tests, and the job `wasm` tells which"
+        for shard, taken in enumerate([many[:20], many[20:]]):
+            write(self.root / f"results/rust-mutants-shard-{shard}/b/mutants.out/baseline-failed.txt", taken)
+        # One that no run's list names is not told of.
+        told = [f"{why}\t{name}" for name in [*many, "b:9999:1: y"]]
+        write(self.root / "results/rust-mutants-shard-0/c/mutants.out/baseline-failed.txt", [THIRD])
+        self.results(2, missed=[FOURTH])
+        out = self.root / "ledger/backlog.txt"
+        with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said:
+            self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out, told), 1)
+        errors = [line for line in said.getvalue().splitlines() if line.startswith("::error::")]
+        self.assertEqual(errors, [f"::error::{why}: {len(many)} of its mutants are left untested",
+                                  "::error::the unmutated tree fails its tests: 1 of its mutants is left untested",
+                                  f"::error::mutant missed: {FOURTH}"])
+        self.assertEqual(ledger.names(out), [*many, THIRD, FOURTH], "each is left for the next push")
+        self.assertIn(f"| {why}: {len(many)} of its mutants are left untested | baseline failed |",
+                      self.summary.read_text())
+        self.assertNotIn("in the ledger artifact", self.summary.read_text())
+
+    def test_what_the_runs_say_is_read_from_standard_input(self):
+        write(self.root / "selection/selected.txt", [THIRD])
+        write(self.root / "results/rust-mutants-shard-0/c/mutants.out/baseline-failed.txt", [THIRD])
+        call = ["settle", *(str(self.root / each) for each in ("selection", "results", "ledger/backlog.txt"))]
+        with unittest.mock.patch("sys.stdin", io.StringIO(f"c does not build\t{THIRD}\n")), \
+                unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said:
+            self.assertEqual(ledger.main(call), 1)
+        self.assertIn("::error::c does not build: 1 of its mutants is left untested\n", said.getvalue())
 
     def test_a_coloured_selection_is_proven_by_the_plain_names_a_shard_reports(self):
         write(self.root / "selection/selected.txt", COLOURED)
         self.results(0, caught=PLAIN[:1], missed=PLAIN[1:])
         out = self.root / "ledger/backlog.txt"
         with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said:
-            self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out), 1)
+            self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out, []), 1)
         self.assertEqual(ledger.names(out), PLAIN[1:])
         self.assertIn("1 missed, 0 baseline failed, 0 timed out, 0 not reported", said.getvalue())
 
@@ -329,7 +364,7 @@ class Settle(Scratch):
         listed = [f"a:{line}:1: x" for line in range(1, ledger.SHOWN + 3)]
         write(self.root / "selection/carried.txt", listed)
         with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said:
-            ledger.settle(self.root / "selection", self.root / "results", self.root / "backlog.txt")
+            ledger.settle(self.root / "selection", self.root / "results", self.root / "backlog.txt", [])
         self.assertEqual(said.getvalue().count("::error::mutant carried"), ledger.SHOWN)
         self.assertIn("::error::2 more mutants are left unproven", said.getvalue())
         self.assertIn("And 2 more, in the ledger artifact.", self.summary.read_text())

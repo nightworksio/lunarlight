@@ -42,7 +42,9 @@
 # deals each over shards of its own. Every run is made, and the first that
 # fails is the answer. A run whose unmutated tree fails its tests is named,
 # and the mutants it took are written beside its outcomes, so the ledger
-# says each was left for its baseline rather than unreported.
+# says each was left for its baseline rather than unreported, once for the
+# run, with the job that ran the same tests as they are and tells which
+# failed.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -78,12 +80,18 @@ BASELINE_FAILED=4
 # Says of a run that tested nothing because its unmutated tree failed its
 # tests which run it was and where its baseline's log is, and writes the
 # mutants it took, `taken`, to baseline-failed.txt beside its outcomes in
-# `out`, so kit-ledger.py says each was left for its baseline.
+# `out`, so kit-ledger.py says each was left for its baseline. Why is in
+# baseline-said.txt, that `job` tells which test failed, on a line for each
+# mutant, before a tab and its name.
 untested() {
-  local who="$1" out="$2" taken="$3"
+  local who="$1" out="$2" taken="$3" job="$4" name said
   echo "mutants: the unmutated tree of ${who} fails its tests, so none of its mutants is tested: ${out}/log/baseline.log says why" >&2
   mkdir -p "$out"
   printf '%s\n' "$taken" >"${out}/baseline-failed.txt"
+  said="the unmutated tree of ${who} fails its tests, and the job \`${job}\` tells which"
+  while IFS= read -r name; do
+    printf '%s\t%s\n' "$said" "$name"
+  done <<<"$taken" >"${out}/baseline-said.txt"
 }
 
 if [[ "$side" != wasm ]]; then
@@ -99,7 +107,7 @@ if [[ "$side" != wasm ]]; then
   code=0
   "${here}/kit-mutants.sh" "${host[@]}" "$@" || code=$?
   if [[ "$code" -eq "$BASELINE_FAILED" ]] && ! "$listing"; then
-    untested "the host's run" mutants.out "$("${here}/kit-mutants.sh" "${host[@]}" "$@" --list || true)"
+    untested "the host's run" mutants.out "$("${here}/kit-mutants.sh" "${host[@]}" "$@" --list || true)" "rust / test"
   fi
   [[ "$status" -ne 0 ]] || status="$code"
 fi
@@ -230,7 +238,8 @@ if [[ "$side" != host ]]; then
     code=0
     "${here}/kit-mutants.sh" "${run[@]}" --output "mutants.out/${crate}" "$@" || code=$?
     if [[ "$code" -eq "$BASELINE_FAILED" ]]; then
-      untested "${crate}, tested by ${tests}," "mutants.out/${crate}/mutants.out" "$taken"
+      untested "${crate}, tested by ${tests}," "mutants.out/${crate}/mutants.out" "$taken" \
+        "$(python3 "${here}/mutants-wasm.py" job "$tests")"
     fi
     [[ "$status" -ne 0 ]] || status="$code"
   done <<<"$crates"

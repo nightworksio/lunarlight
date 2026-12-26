@@ -167,7 +167,19 @@ class TheList(unittest.TestCase):
         self.assertEqual(said("crates").stdout.splitlines(),
                          [f"{crate['package']} {crate['tests']} {','.join(crate.get('test-packages', []))}"
                           for crate in crates])
-        self.assertEqual(said("nothing").returncode, 2)
+        for tests in sorted(wasm.TESTS):
+            with self.subTest(tests=tests):
+                self.assertEqual(said("tested", tests).stdout.split(), wasm.tested(tests, crates))
+                self.assertEqual(said("job", tests).stdout, f"{wasm.JOBS[tests]}\n")
+        for argv in [("nothing",), ("tested", "browser"), ("job", "browser"), ("tested",)]:
+            self.assertEqual(said(*argv).returncode, 2)
+
+    def test_the_crates_whose_tests_test_a_kind_are_its_own_and_those_it_names(self):
+        listed = [{"package": "b", "tests": "spin"}, {"package": "c", "tests": "spin", "test-packages": ["b", "a"]},
+                  {"package": "d", "tests": "node"}]
+        self.assertEqual(wasm.tested("spin", listed), ["a", "b"])
+        self.assertEqual(wasm.tested("node", listed), ["d"])
+        self.assertEqual(wasm.tested("deno", listed), [])
 
 
 class Fakes(unittest.TestCase):
@@ -318,13 +330,19 @@ esac""")
         results = self.root / "mutants.out"
         self.assertEqual((results / "b-worker/mutants.out/baseline-failed.txt").read_text(),
                          "b-worker:1:1: replace f with ()\n")
+        why = ("the unmutated tree of b-worker, tested by workerd, fails its tests, "
+               "and the job `adapters / workerd` tells which")
+        self.assertEqual((results / "b-worker/mutants.out/baseline-said.txt").read_text(),
+                         f"{why}\tb-worker:1:1: replace f with ()\n")
         selection = self.root / "selection"
         selection.mkdir()
         (selection / "selected.txt").write_text(
             "".join(f"{package}:1:1: replace f with ()\n" for package in ["workspace", "a-js", "b-worker"]))
         ledger = __import__("kit-ledger")
+        told = (results / "b-worker/mutants.out/baseline-said.txt").read_text().splitlines()
         with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said:
-            self.assertEqual(ledger.settle(selection, results, self.root / "backlog.txt"), 1)
+            self.assertEqual(ledger.settle(selection, results, self.root / "backlog.txt", told), 1)
+        self.assertIn(f"::error::{why}: 1 of its mutants is left untested", said.getvalue())
         self.assertIn("2 of 3 mutants taken were proven", said.getvalue())
         self.assertIn("1 baseline failed, 0 timed out, 0 not reported", said.getvalue())
 
@@ -338,6 +356,7 @@ esac""")
         self.assertIn("the unmutated tree of the host's run fails its tests", run.stderr)
         self.assertEqual((self.root / "mutants.out/baseline-failed.txt").read_text(),
                          "workspace:1:1: replace f with ()\n")
+        self.assertIn("the job `rust / test` tells which", (self.root / "mutants.out/baseline-said.txt").read_text())
 
     def test_a_side_or_a_package_takes_its_own_runs_alone(self):
         def packages(*argv: str) -> list[str]:

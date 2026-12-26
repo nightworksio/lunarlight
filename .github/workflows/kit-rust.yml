@@ -682,7 +682,12 @@ jobs:
           path: ${{ runner.temp }}/mutants-results
       - id: run
         continue-on-error: true
-        run: python3 "${KIT}/.github/scripts/kit-ledger.py" settle "${RUNNER_TEMP}/mutants-selection" "${RUNNER_TEMP}/mutants-results" "${RUNNER_TEMP}/ledger/backlog.txt"
+        # What the runs whose unmutated tree failed say of it is handed over
+        # (mutants.sh). Where no shard kept anything there is none.
+        run: |
+          mkdir -p "${RUNNER_TEMP}/mutants-results"
+          find "${RUNNER_TEMP}/mutants-results" -name baseline-said.txt -exec cat {} + |
+            python3 "${KIT}/.github/scripts/kit-ledger.py" settle "${RUNNER_TEMP}/mutants-selection" "${RUNNER_TEMP}/mutants-results" "${RUNNER_TEMP}/ledger/backlog.txt"
       - if: ${{ always() && github.event_name == 'push' && !inputs.everything }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
