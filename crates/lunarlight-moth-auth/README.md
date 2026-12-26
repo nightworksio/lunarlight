@@ -25,7 +25,8 @@ What is here:
 - The arguments a handler takes: a `Session`, a `MaybeSession` for a
   page anyone may see, a `Bearer`, an `AccessToken` with the
   `Scopes` its route needs, `SameOrigin` for a request that
-  changes something, an `Allowed` policy, a `Callback` for the
+  changes something and `SameOriginHeader` for one whose body is read
+  piece by piece, an `Allowed` policy, a `Callback` for the
   browser that comes back from a provider, a `Followed` for the
   browser that followed a sign-in link, and an `Outbox` for what a
   password's work and a link's send.

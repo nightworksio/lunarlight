@@ -20,6 +20,10 @@ use crate::session::Session;
 /// Where the application admits no session there is none to forge a request
 /// of, so it needs none: what a browser says of where a request came from
 /// is checked all the same.
+///
+/// It looks for the token in a form's field as well, so it reads the body
+/// whole: a handler that reads its body piece by piece takes
+/// [`SameOriginHeader`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SameOrigin;
 
@@ -27,19 +31,71 @@ impl<C: Holds<Csrf>> Extract<C> for SameOrigin {
     type Refused = AuthRefusal;
 
     fn wiring() -> Wiring {
-        Wiring::whole_body("a CSRF field")
+        Wiring::whole_body_or("a CSRF field", "`SameOriginHeader`")
     }
 
     fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, AuthRefusal> {
-        let session = Session::admitted(incoming.extensions()).ok();
-        <C as Holds<Csrf>>::part(context).check(
-            incoming.method(),
-            incoming.headers(),
-            incoming.body(),
-            session.as_deref(),
-        )?;
+        checked(incoming, context, incoming.body())?;
         Ok(Self)
     }
+}
+
+/// The same as [`SameOrigin`], told by the request's head alone: for a
+/// handler that reads its body piece by piece, as a
+/// [`BodyStream`](lunarlight_moth::BodyStream), such as one that takes a
+/// person's upload.
+///
+/// What a browser says of where a request came from is checked as
+/// [`Csrf::check`] says, and a request that says nothing of it carries its
+/// session's token in the header. A token in a form's field is not looked
+/// for, and such a request is refused before a byte of its body is read: a
+/// page sends the upload with a script, which sets the header.
+///
+/// ```
+/// use lunarlight_moth::{BodyFault, BodyStream};
+/// use lunarlight_moth_auth::{SameOriginHeader, Session};
+///
+/// async fn kept(
+///     _: SameOriginHeader,
+///     session: Session,
+///     mut photo: BodyStream,
+/// ) -> Result<String, BodyFault> {
+///     while photo.piece().await?.is_some() {}
+///     Ok(format!("{} sent {} bytes", session.subject(), photo.read()))
+/// }
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SameOriginHeader;
+
+impl<C: Holds<Csrf>> Extract<C> for SameOriginHeader {
+    type Refused = AuthRefusal;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
+    fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, AuthRefusal> {
+        checked(incoming, context, &[])?;
+        Ok(Self)
+    }
+}
+
+/// Whether the application's own pages sent `incoming`, a form's token looked
+/// for in `body`.
+fn checked<C: Holds<Csrf>>(
+    incoming: &Incoming,
+    context: &Arc<C>,
+    body: &[u8],
+) -> Result<(), AuthRefusal> {
+    let session = Session::admitted(incoming.extensions()).ok();
+    let csrf = <C as Holds<Csrf>>::part(context);
+    csrf.check(
+        incoming.method(),
+        incoming.headers(),
+        body,
+        session.as_deref(),
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]

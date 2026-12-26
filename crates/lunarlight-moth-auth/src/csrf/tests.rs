@@ -1,5 +1,5 @@
 use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
-use lunarlight_moth::App;
+use lunarlight_moth::{App, BodyStream};
 use lunarlight_signin::{Sessions, SignInRefusal};
 
 use super::*;
@@ -101,14 +101,54 @@ fn a_page_s_client_knows_the_token_s_header_and_the_end_of_a_session_by_their_na
 #[test]
 fn a_page_s_field_is_not_looked_for_in_a_body_read_piece_by_piece() {
     let ports = Ports::seeded(1);
-    let uploaded = |_: SameOrigin, _: lunarlight_moth::BodyStream| async {};
+    let uploaded = |_: SameOrigin, _: BodyStream| async {};
     let app = app(&ports).post("/uploads", uploaded).unwrap();
     let runs = lunarlight_moth::Runs::nothing().streams();
     let refused = run(app.start(runs)).err().unwrap();
     assert_eq!(refused.kind(), "unwired");
     let said = refused.to_string();
     assert!(
-        said.contains("a CSRF field, which needs it whole"),
+        said.contains("a CSRF field, which needs it whole: take `SameOriginHeader`"),
         "{said}"
     );
+}
+
+#[test]
+fn an_upload_is_let_in_by_its_head_alone() {
+    let ports = Ports::seeded(1);
+    let form = [("content-type", "application/x-www-form-urlencoded")];
+    let app = app(&ports)
+        .post("/uploads", |_: SameOriginHeader, _: BodyStream| async {})
+        .unwrap()
+        .post("/noted", |_: SameOrigin| async {})
+        .unwrap();
+    let started = ports.started(&Sessions::new(), "a");
+    let token = started.session().csrf().expose();
+    let sent = |path: &str, pairs: &[(&'static str, &str)], body: String| {
+        let mut request = http::Request::post(path).body(body.into_bytes()).unwrap();
+        *request.headers_mut() = browser(&started);
+        for (name, value) in pairs {
+            let value = HeaderValue::from_str(value).unwrap();
+            request.headers_mut().append(*name, value);
+        }
+        run(app.answer(request)).status()
+    };
+    let field = format!("_csrf={token}");
+    assert_eq!(sent("/noted", &form, field.clone()), StatusCode::NO_CONTENT);
+    assert_eq!(sent("/uploads", &form, field), StatusCode::FORBIDDEN);
+    for (pairs, status) in [
+        (("x-csrf-token", token), StatusCode::NO_CONTENT),
+        (("x-csrf-token", "another"), StatusCode::FORBIDDEN),
+        (("sec-fetch-site", "same-origin"), StatusCode::NO_CONTENT),
+        (("sec-fetch-site", "cross-site"), StatusCode::FORBIDDEN),
+    ] {
+        assert_eq!(
+            sent("/uploads", &[pairs], String::new()),
+            status,
+            "{pairs:?}"
+        );
+    }
+    // The application starts where its host streams.
+    let runs = lunarlight_moth::Runs::nothing().streams();
+    assert!(run(app.start(runs)).is_ok());
 }

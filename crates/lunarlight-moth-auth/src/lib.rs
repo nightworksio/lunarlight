@@ -23,7 +23,8 @@
 //! - The arguments a handler takes: a [`Session`], a [`MaybeSession`] for a
 //!   page anyone may see, a [`Bearer`], an [`AccessToken`] with the
 //!   [`Scopes`] its route needs, [`SameOrigin`] for a request that
-//!   changes something, an [`Allowed`] policy, a [`Callback`] for the
+//!   changes something and [`SameOriginHeader`] for one whose body is read
+//!   piece by piece, an [`Allowed`] policy, a [`Callback`] for the
 //!   browser that comes back from a provider, a [`Followed`] for the
 //!   browser that followed a sign-in link, and an [`Outbox`] for what a
 //!   password's work and a link's send.
@@ -118,7 +119,7 @@ pub use access::{AccessRefused, AccessToken, ApiAccess};
 pub use access_key::AccessKey;
 pub use app::AppAuth;
 pub use bearer::Bearer;
-pub use csrf::SameOrigin;
+pub use csrf::{SameOrigin, SameOriginHeader};
 pub use magic::Followed;
 pub use outbox::Outbox;
 pub use policy::{Allowed, Asker};
