@@ -9,6 +9,7 @@ import {
     Refusal,
     child,
     children,
+    holds,
     ownText,
     path,
 } from '../src/xml.ts';
@@ -53,9 +54,10 @@ test('an element is read with its attributes, its text and what it holds', () =>
     );
     expect(document.local).toBe('Doc');
     expect(document.attributes).toEqual([
-        { local: 'Ccy', value: 'EUR' },
-        { local: 'b', value: '1' },
+        { name: 'x:Ccy', local: 'Ccy', value: 'EUR', from: 57, to: 60 },
+        { name: 'b', local: 'b', value: '1', from: 65, to: 66 },
     ]);
+    expect(document.name).toBe('a:Doc');
     expect(document.start).toBe(41);
     expect(ownText(document)).toBe('\n<raw>\n');
     expect(child(document, 'B')?.content).toEqual([{ said: 'one & <two> "\'AB', start: 73 }]);
@@ -67,7 +69,7 @@ test('an element is read with its attributes, its text and what it holds', () =>
 
 test('a value of an attribute has its line ends and tabs made spaces', () => {
     expect(root('<a b="1\r\n2\r3\n4\t5&#10;"/>').attributes).toEqual([
-        { local: 'b', value: '1 2 3 4 5\n' },
+        { name: 'b', local: 'b', value: '1 2 3 4 5\n', from: 6, to: 21 },
     ]);
 });
 
@@ -169,7 +171,17 @@ test('a character is allowed where XML allows it, a pair of surrogates among the
 test('a character XML does not allow is refused once the step that reads it is taken', () => {
     const reader = new Reader('<a>\u0001</a>', 64);
     expect(reader.read()).toEqual({
-        start: { local: 'a', attributes: [], start: 0, content: [] },
+        start: {
+            name: 'a',
+            local: 'a',
+            attributes: [],
+            start: 0,
+            inner: 3,
+            end: 3,
+            empty: false,
+            marked: false,
+            content: [],
+        },
     });
     expect(() => reader.read()).toThrow(new Refusal('malformed', 3));
 });
@@ -190,4 +202,78 @@ test('a line end in text is one line feed, and a tab stays', () => {
 
 test('a comment and an instruction within an element are no part of what it holds', () => {
     expect(root('<a><!--c-->x<?p q?></a>').content).toEqual([{ said: 'x', start: 11 }]);
+});
+
+test('an element says where its parts are written', () => {
+    const document = root('<!-- c --><a b="1">x<c /><d><!--c--></d ></a >');
+    const parts = ({ start, inner, end, empty, marked }: Element): unknown => [
+        start,
+        inner,
+        end,
+        empty,
+        marked,
+    ];
+    expect(parts(document)).toEqual([10, 19, 41, false, false]);
+    expect(children(document, 'c').map(parts)).toEqual([[20, 25, 25, true, false]]);
+    expect(children(document, 'd').map(parts)).toEqual([[25, 28, 36, false, true]]);
+    expect(events('<a><b/></a>').flatMap((event) => ('end' in event ? [event.end] : []))).toEqual([
+        7, 7,
+    ]);
+});
+
+test('a name starts with and holds the characters XML lists for it, and no other', () => {
+    // The first and the last character of each range, and the ones beside it.
+    const starts: readonly (readonly [number, number])[] = [
+        [0x3a, 0x3a],
+        [0x41, 0x5a],
+        [0x5f, 0x5f],
+        [0x61, 0x7a],
+        [0xc0, 0xd6],
+        [0xd8, 0xf6],
+        [0xf8, 0x2ff],
+        [0x370, 0x37d],
+        [0x37f, 0x1fff],
+        [0x200c, 0x200d],
+        [0x2070, 0x218f],
+        [0x2c00, 0x2fef],
+        [0x3001, 0xd7ff],
+        [0xf900, 0xfdcf],
+        [0xfdf0, 0xfffd],
+        [0x10000, 0xeffff],
+    ];
+    const rest: readonly (readonly [number, number])[] = [
+        [0x2d, 0x2e],
+        [0x30, 0x39],
+        [0xb7, 0xb7],
+        [0x300, 0x36f],
+        [0x203f, 0x2040],
+    ];
+    const within = (ranges: typeof starts, point: number): boolean =>
+        ranges.some(([first, last]) => first <= point && point <= last);
+    const named = (name: string): boolean => {
+        try {
+            return root(`<${name}></${name}>`).name === name;
+        } catch {
+            return false;
+        }
+    };
+    for (const [first, last] of [...starts, ...rest]) {
+        for (const point of [first - 1, first, last, last + 1]) {
+            // A half of a surrogate pair is no character, and what ends a name is no part of one.
+            if ((point >= 0xd800 && point < 0xe000) || [0x20, 0x2f].includes(point)) {
+                continue;
+            }
+            const character = String.fromCodePoint(point);
+            const says = point.toString(16);
+            expect(named(character), says).toBe(within(starts, point));
+            expect(named(`a${character}`), says).toBe(within([...starts, ...rest], point));
+        }
+    }
+});
+
+test('XML holds every character but the controls and those that are none', () => {
+    expect(holds('a\t\n\r \u{1F600}\ufffd')).toBe(true);
+    for (const none of ['\u0000', 'a\u001f', '\ufffe', '\uffff']) {
+        expect(holds(none)).toBe(false);
+    }
 });

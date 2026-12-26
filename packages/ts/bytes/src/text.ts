@@ -253,6 +253,15 @@ export function lossy(bytes: Uint8Array): string {
 }
 
 /**
+ * The index `step`, a step of a path, names: decimal digits without a leading zero, as a safe
+ * integer.
+ */
+export function stepIndex(step: string): number | undefined {
+    const index = Number(step);
+    return /^(?:0|[1-9]\d*)$/u.test(step) && Number.isSafeInteger(index) ? index : undefined;
+}
+
+/**
  * How many bytes at the start of `bytes` are UTF-8: where the first piece that is none starts, as
  * Rust's `Utf8Error::valid_up_to` counts them, or all of them where every one is. A lossy reading
  * gives each piece that is none one U+FFFD, so the first character it reads that is not the bytes

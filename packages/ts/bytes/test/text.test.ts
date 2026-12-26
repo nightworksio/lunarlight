@@ -10,6 +10,7 @@ import {
     cut,
     isWhite,
     points,
+    stepIndex,
     trimmed,
     trimmedAscii,
     trimmedEnd,
@@ -159,4 +160,16 @@ test("the code points of a text are each character's, half a character its own u
     expect(points('aé\u{1f600}')).toEqual([0x61, 0xe9, 0x1f600]);
     expect(points('a\udc00')).toEqual([0x61, 0xdc00]);
     expect(points('')).toEqual([]);
+});
+
+test('a step names an index by its digits alone, with no zero before them', () => {
+    expect(['0', '7', '10', '9007199254740991'].map(stepIndex)).toEqual([
+        0, 7, 10, 9_007_199_254_740_991,
+    ]);
+    for (const none of ['', '00', '01', '-1', '+1', ' 1', '1 ', '1x', 'x1', '1.0', '1e3']) {
+        expect(stepIndex(none), none).toBeUndefined();
+    }
+    // One past every index a list can have.
+    expect(stepIndex('9007199254740992')).toBeUndefined();
+    expect(stepIndex('9'.repeat(400))).toBeUndefined();
 });
