@@ -17,6 +17,7 @@ use crate::log::Logger;
 use crate::pipeline::Said;
 use crate::refusal::Refusal;
 use crate::router::Found;
+use crate::unread::Unread;
 use crate::watch::{self, Ended};
 
 /// What lets a request into a connection its host holds, once the
@@ -24,15 +25,15 @@ use crate::watch::{self, Ended};
 type Admits<'a> = &'a (dyn Fn(&Parts) -> Result<(), Refusal> + Sync);
 
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
-    /// The answer to `request`, as [`App::answer`] says, asking `admits`,
+    /// The answer to `request`, its body or why it was not read, as
+    /// [`App::answer`] and [`App::answer_unread`] say, asking `admits`,
     /// where there is one, once the admissions ran.
-    pub(super) fn answering<'a, B: Into<Vec<u8>>>(
+    pub(super) fn answering<'a>(
         &'a self,
-        request: Request<B>,
+        request: Request<Result<Vec<u8>, Unread>>,
         admits: Option<Admits<'a>>,
     ) -> impl Future<Output = Response> + Send + 'a {
         let (mut parts, body) = request.into_parts();
-        let body: Vec<u8> = body.into();
         let pipeline = &self.pipeline;
         let id = pipeline.id(&parts.headers);
         let watching = pipeline.watching(&mut parts, id.as_ref());
@@ -42,7 +43,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let preflight = crossing
             .as_mut()
             .and_then(|crossing| crossing.preflight.take());
-        let stopped = self.stopped(&parts, body.len(), preflight);
+        let length = body.as_ref().map(Vec::len).map_err(|unread| *unread);
+        let stopped = self.stopped(&parts, length, preflight);
         #[cfg(feature = "limit")]
         let asked = self.guards.asked(&parts);
         async move {
@@ -57,12 +59,15 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                     .err();
                 #[cfg(not(feature = "limit"))]
                 let limited: Option<Refusal> = None;
-                match limited {
-                    Some(refusal) => (refusal.answer(), None),
-                    None => match self.begin(parts, body, id.clone(), admits).await {
+                if let Some(refusal) = limited {
+                    (refusal.answer(), None)
+                } else {
+                    // A body that was not read stopped the request above.
+                    let body = body.unwrap_or_default();
+                    match self.begin(parts, body, id.clone(), admits).await {
                         Ok((answered, template)) => (answered, Some(template)),
                         Err(refusal) => (refusal.answer(), None),
-                    },
+                    }
                 }
             };
             let routed = match &route {
@@ -88,21 +93,32 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     }
 
     /// The answer to the request of `request` with a body of `length`
-    /// bytes that its guards give before any route or rate limit is asked,
-    /// where they give one: its refusal where it was sent elsewhere or its
-    /// body is past the limit, and else the answer to its `preflight`,
-    /// where it is a browser's.
+    /// bytes, or of one that was not read, that its guards give before any
+    /// route or rate limit is asked, where they give one: its refusal where
+    /// it was sent elsewhere, its body is past the limit or was not read,
+    /// and else the answer to its `preflight`, where it is a browser's.
+    ///
+    /// A body that was not read is refused before the rate limits, as one
+    /// past the limit is. A limit keeps a client from a handler, and no
+    /// handler sees such a request, so none is got past; counting it would
+    /// give whoever breaks off its bodies a write to the limits' store for
+    /// each, and let a request that did nothing take from the bucket of
+    /// whoever it names.
     pub(super) fn stopped(
         &self,
         request: &http::request::Parts,
-        length: usize,
+        length: Result<usize, Unread>,
         preflight: Option<Result<http::HeaderMap, crate::CorsRefused>>,
     ) -> Option<Answered> {
         if let Err(refusal) = self.guards.here(request) {
             return Some(refusal.answer());
         }
-        if let Some(refusal) = self.pipeline.oversized(&request.headers, length) {
+        let read = length.unwrap_or_default();
+        if let Some(refusal) = self.pipeline.oversized(&request.headers, read) {
             return Some(refusal.answer());
+        }
+        if let Err(unread) = length {
+            return Some(Refusal::from(unread).answer());
         }
         match preflight? {
             Ok(allowed) => {
