@@ -4,7 +4,7 @@ use lunarlight_forge::{Delivery, Error, Event, EventLimits, Forge, Push, Workflo
 use lunarlight_http::Headers;
 use serde_json::{Value as Json, json};
 
-use crate::item::{commit, issue, pull, release};
+use crate::item::{commit, info, issue, pull, release};
 use crate::runner::Input;
 
 pub(crate) fn event(input: Input) -> Result<Json, Error> {
@@ -27,16 +27,19 @@ pub(crate) fn event(input: Input) -> Result<Json, Error> {
     let event = match delivery.read_within(body.as_bytes(), &limits)? {
         Event::Push(push) => pushed(&push),
         Event::Release(event) => json!({
-            "repository": event.repository(), "action": event.action().name(),
+            "repository": event.repository(), "source": info(event.source()),
+            "action": event.action().name(),
             "said": event.said(), "release": release(event.release()),
         }),
         Event::PullRequest(event) => json!({
-            "repository": event.repository(), "action": event.action().name(),
+            "repository": event.repository(), "source": info(event.source()),
+            "action": event.action().name(),
             "said": event.said(), "before": event.before(), "pull": pull(event.pull()),
         }),
         Event::WorkflowRun(run) => ran(&run),
         Event::Issue(event) => json!({
-            "repository": event.repository(), "action": event.action().name(),
+            "repository": event.repository(), "source": info(event.source()),
+            "action": event.action().name(),
             "said": event.said(), "issue": issue(event.issue()),
         }),
         _ => Json::Null,
@@ -59,7 +62,7 @@ pub(crate) fn pushed(push: &Push) -> Json {
         })
         .collect();
     json!({
-        "repository": push.repository(), "ref": push.reference(), "branch": push.branch(),
+        "repository": push.repository(), "source": info(push.source()), "ref": push.reference(), "branch": push.branch(),
         "tag": push.tag(), "before": push.before(), "after": push.after(),
         "created": push.created(), "deleted": push.deleted(), "commits": commits,
         "paths": push.paths(), "total": push.total(), "cut_short": push.cut_short(),
@@ -68,7 +71,7 @@ pub(crate) fn pushed(push: &Push) -> Json {
 
 pub(crate) fn ran(run: &WorkflowRun) -> Json {
     json!({
-        "repository": run.repository(), "id": run.id(), "number": run.number(),
+        "repository": run.repository(), "source": info(run.source()), "id": run.id(), "number": run.number(),
         "attempt": run.attempt(), "workflow": run.workflow(), "event": run.event(),
         "reference": run.reference(), "sha": run.sha(), "state": run.state().name(),
         "said": run.said(), "url": run.url(), "title": run.title(),

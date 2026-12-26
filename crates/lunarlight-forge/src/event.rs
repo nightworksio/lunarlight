@@ -30,7 +30,6 @@ mod release;
 mod run;
 
 use lunarlight_http::{Headers, TooLong};
-use serde::Deserialize;
 
 use crate::answer::json;
 use crate::api::Forge;
@@ -365,18 +364,6 @@ pub enum Event {
     Issue(IssueEvent),
     /// An event not read here, of the [`EventKind::Other`] kind.
     Other,
-}
-
-/// A repository, as GitHub, Forgejo and Gitea name it in a delivery.
-#[derive(Deserialize)]
-struct Named {
-    full_name: String,
-}
-
-/// A project, as GitLab names it in a delivery.
-#[derive(Deserialize)]
-struct Project {
-    path_with_namespace: String,
 }
 
 /// `body` read as GitLab writes its `L` where `forge` is GitLab, and as

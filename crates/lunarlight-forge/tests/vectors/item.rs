@@ -4,7 +4,7 @@ use jiff::Timestamp;
 use lunarlight_encoding::encode_base64;
 use lunarlight_forge::{
     Account, Branch, Check, Comment, Commit, Committed, Ensured, Entry, File, Issue, Kept, Person,
-    PullRequest, Release, Required,
+    PullRequest, Release, RepositoryInfo, Required, Visibility,
 };
 use serde_json::{Value as Json, json};
 
@@ -120,5 +120,21 @@ pub(crate) fn comment(comment: &Comment) -> Json {
     json!({
         "id": comment.id(), "body": comment.body(), "author": account(comment.author()),
         "url": comment.url(), "created": time(Some(comment.created())),
+    })
+}
+
+/// A repository as a forge describes it beside a delivery or a package.
+pub(crate) fn info(info: &RepositoryInfo) -> Json {
+    let properties = info.properties().map(|properties| {
+        properties
+            .iter()
+            .map(|(name, values)| (name.clone(), json!(values)))
+            .collect::<serde_json::Map<_, _>>()
+    });
+    json!({
+        "id": info.id(), "name": info.name(), "title": info.title(), "path": info.path(),
+        "url": info.url(), "visibility": info.visibility().map(Visibility::name),
+        "topics": info.topics(), "properties": properties, "archived": info.archived(),
+        "fork": info.fork(), "template": info.template(), "language": info.language(),
     })
 }

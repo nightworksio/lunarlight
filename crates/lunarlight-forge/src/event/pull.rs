@@ -3,12 +3,13 @@
 
 use serde::Deserialize;
 
-use super::{Named, Project, either};
+use super::either;
 use crate::account::{Account, LabUser};
 use crate::answer::{hook_at, hook_at_any, number};
 use crate::api::Forge;
 use crate::detail::Detail;
 use crate::error::Error;
+use crate::info::{HubInfo, LabInfo, RepositoryInfo};
 use crate::pull::{HubPull, PullRequest, lab_state};
 use crate::state::State;
 
@@ -89,7 +90,7 @@ impl PullAction {
 /// A pull request event, as any of the forges describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PullEvent {
-    repository: String,
+    source: RepositoryInfo,
     action: PullAction,
     said: String,
     before: Option<String>,
@@ -100,7 +101,15 @@ impl PullEvent {
     /// The full path of the repository it is to be merged into.
     #[must_use]
     pub fn repository(&self) -> &str {
-        &self.repository
+        self.source.path()
+    }
+
+    /// The repository it is to be merged into, as the delivery describes
+    /// it: its id, its page, who may see it and the rest a caller routes or
+    /// filters by, each where the forge says.
+    #[must_use]
+    pub const fn source(&self) -> &RepositoryInfo {
+        &self.source
     }
 
     /// What it did to the pull request.
@@ -140,7 +149,7 @@ struct HubEvent {
     action: String,
     pull_request: HubPull,
     before: Option<String>,
-    repository: Named,
+    repository: HubInfo,
 }
 
 /// A merge request's newest commit, as GitLab's hook names it.
@@ -181,7 +190,7 @@ struct LabAttributes {
 #[derive(Deserialize)]
 struct LabEvent {
     user: Option<LabUser>,
-    project: Project,
+    project: LabInfo,
     object_attributes: LabAttributes,
     labels: Option<Vec<LabLabel>>,
 }
@@ -219,7 +228,7 @@ impl LabEvent {
             detail: Detail::lab(&attributes.state),
         };
         Ok(PullEvent {
-            repository: self.project.path_with_namespace,
+            source: self.project.read(),
             action,
             said,
             before: attributes.oldrev,
@@ -240,7 +249,7 @@ pub(super) fn read(forge: Forge, body: &[u8]) -> Result<PullEvent, Error> {
         |event: HubEvent| {
             let pull = event.pull_request.read(forge)?;
             Ok(PullEvent {
-                repository: event.repository.full_name,
+                source: event.repository.read(forge),
                 action: PullAction::hub(forge, &event.action, &pull),
                 said: event.action,
                 before: event.before,

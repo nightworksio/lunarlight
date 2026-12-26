@@ -3,11 +3,12 @@
 
 use serde::Deserialize;
 
-use super::{Named, Project, either};
+use super::either;
 use crate::answer::{Counted, json, number};
 use crate::api::Forge;
 use crate::check::{CheckState, ran_state, run_state, status_state};
 use crate::error::Error;
+use crate::info::{HubInfo, LabInfo, RepositoryInfo};
 
 /// The event GitHub and Gitea name a workflow run's by, whose payload is
 /// GitHub's shape; Forgejo's own names a status after it.
@@ -16,7 +17,7 @@ const WORKFLOW_RUN: &str = "workflow_run";
 /// A CI run, as any of the forges describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorkflowRun {
-    repository: String,
+    source: RepositoryInfo,
     id: u64,
     number: Option<u64>,
     attempt: Option<u64>,
@@ -34,7 +35,15 @@ impl WorkflowRun {
     /// The full path of the repository it ran in.
     #[must_use]
     pub fn repository(&self) -> &str {
-        &self.repository
+        self.source.path()
+    }
+
+    /// The repository it ran in, as the delivery describes it: its
+    /// id, its page, who may see it and the rest a caller routes or filters
+    /// by, each where the forge says.
+    #[must_use]
+    pub const fn source(&self) -> &RepositoryInfo {
+        &self.source
     }
 
     /// Its id on the forge.
@@ -141,14 +150,14 @@ struct HubRun {
 struct HubEvent {
     workflow_run: HubRun,
     workflow: Option<Workflow>,
-    repository: Named,
+    repository: HubInfo,
 }
 
 impl HubEvent {
-    fn read(self) -> WorkflowRun {
+    fn read(self, forge: Forge) -> WorkflowRun {
         let run = self.workflow_run;
         WorkflowRun {
-            repository: self.repository.full_name,
+            source: self.repository.read(forge),
             id: run.id,
             number: run.run_number.map(|number| number.0),
             attempt: run.run_attempt.map(|attempt| attempt.0),
@@ -185,14 +194,14 @@ struct LabAttributes {
 #[derive(Deserialize)]
 struct LabEvent {
     object_attributes: LabAttributes,
-    project: Project,
+    project: LabInfo,
 }
 
 impl LabEvent {
     fn read(self) -> WorkflowRun {
         let pipeline = self.object_attributes;
         WorkflowRun {
-            repository: self.project.path_with_namespace,
+            source: self.project.read(),
             id: pipeline.id,
             number: pipeline.iid.map(|number| number.0),
             attempt: None,
@@ -221,7 +230,7 @@ struct ForgejoRun {
     prettyref: Option<String>,
     commit_sha: Option<String>,
     html_url: Option<String>,
-    repository: Named,
+    repository: HubInfo,
 }
 
 /// A run event, as Forgejo sends it.
@@ -234,7 +243,7 @@ impl ForgejoEvent {
     fn read(self) -> WorkflowRun {
         let run = self.run;
         WorkflowRun {
-            repository: run.repository.full_name,
+            source: run.repository.read(Forge::Forgejo),
             id: run.id,
             number: run.index_in_repo.map(|number| number.0),
             attempt: None,
@@ -262,7 +271,7 @@ pub(super) fn read(forge: Forge, name: &str, body: &[u8]) -> Result<WorkflowRun,
     either(
         forge,
         body,
-        |event: HubEvent| Ok(event.read()),
+        |event: HubEvent| Ok(event.read(forge)),
         |event: LabEvent| Ok(event.read()),
     )
 }

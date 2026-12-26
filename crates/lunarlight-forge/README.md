@@ -191,7 +191,10 @@ What is here:
   a `WorkflowRun`; or an `IssueEvent`, GitLab's `Issue Hook` and
   `Confidential Issue Hook` both an issue, each action read into one
   `ReleaseAction`, `PullAction` or `IssueAction` with the forge's
-  own word kept beside it.
+  own word kept beside it. Each names its repository as the delivery
+  describes it, a `RepositoryInfo` of what the forge says of it: its id,
+  its page, who may see it, its topics and the rest, and what the forge
+  did not say left unsaid.
 - A GitHub App's installation tokens: `App` signs the JWT the app
   asserts itself with, through `lunarlight-crypto`'s
   `Signer`, RS256 and back-dated

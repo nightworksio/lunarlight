@@ -204,19 +204,24 @@
 //! of `pages/…`. A write that reads only whether the forge did it, a
 //! variable's, a run started again or a pull request queued, finds `null`.
 //!
-//! An event is written as JSON too:
+//! An event is written as JSON too, its `source` the repository as the
+//! delivery describes it: `{ "id", "name", "title", "path", "url",
+//! "visibility", "topics", "properties", "archived", "fork", "template",
+//! "language" }`, `properties` an object of each property's values by its
+//! name, and each but the names and the path `null` where the forge does not
+//! say:
 //!
-//! - a push: `{ "repository", "ref", "branch", "tag", "before", "after",
-//!   "created", "deleted", "commits", "paths", "total", "cut_short" }`,
-//!   each commit `{ "commit", "added", "modified", "removed" }`, `commit`
+//! - a push: `{ "repository", "source", "ref", "branch", "tag", "before",
+//!   "after", "created", "deleted", "commits", "paths", "total",
+//!   "cut_short" }`, each commit `{ "commit", "added", "modified", "removed" }`, `commit`
 //!   written as a commit is;
-//! - a release's: `{ "repository", "action", "said", "release" }`;
-//! - a pull request's: `{ "repository", "action", "said", "before", "pull"
-//!   }`;
-//! - a workflow run: `{ "repository", "id", "number", "attempt",
+//! - a release's: `{ "repository", "source", "action", "said", "release" }`;
+//! - a pull request's: `{ "repository", "source", "action", "said",
+//!   "before", "pull" }`;
+//! - a workflow run: `{ "repository", "source", "id", "number", "attempt",
 //!   "workflow", "event", "reference", "sha", "state", "said", "url",
 //!   "title" }`;
-//! - an issue's: `{ "repository", "action", "said", "issue" }`.
+//! - an issue's: `{ "repository", "source", "action", "said", "issue" }`.
 //!
 //! `app/…` is a GitHub App's, in three kinds, each told by its second
 //! directory:

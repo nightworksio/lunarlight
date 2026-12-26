@@ -190,7 +190,10 @@
 //!   a [`WorkflowRun`]; or an [`IssueEvent`], GitLab's `Issue Hook` and
 //!   `Confidential Issue Hook` both an issue, each action read into one
 //!   [`ReleaseAction`], [`PullAction`] or [`IssueAction`] with the forge's
-//!   own word kept beside it.
+//!   own word kept beside it. Each names its repository as the delivery
+//!   describes it, a [`RepositoryInfo`] of what the forge says of it: its id,
+//!   its page, who may see it, its topics and the rest, and what the forge
+//!   did not say left unsaid.
 //! - A GitHub App's installation tokens: [`App`] signs the JWT the app
 //!   asserts itself with, through `lunarlight-crypto`'s
 //!   [`Signer`](lunarlight_crypto::Signer), RS256 and back-dated
@@ -297,6 +300,7 @@ mod hook;
 mod hosts;
 mod identity;
 mod image;
+mod info;
 mod issue;
 mod keep;
 mod list;
@@ -386,6 +390,7 @@ pub use identity::{
     MOST_DISPLAY_NAME, MOST_EMAIL, MOST_EMAILS, MOST_LOGIN, identity_scopes,
 };
 pub use image::{Image, ImageTag};
+pub use info::RepositoryInfo;
 pub use issue::{Issue, NewIssue};
 pub use keep::{Keeping, Kept, On};
 pub use list::{List, Listed};
