@@ -52,6 +52,9 @@ share in 100, and all it says in brackets. Options past their bounds, and
 a message that would be written too long, raise `PseudoRefused` with its
 `kind`.
 
+`laravel(text)` writes a plain message of Laravel segment by segment, with
+its conditions, each `|` and every `:name` as they are.
+
 Every answer is the engine's, the answer of the Rust crate, the PHP
 extension and the TypeScript package to the cases of
 `vectors/messageformat/`.

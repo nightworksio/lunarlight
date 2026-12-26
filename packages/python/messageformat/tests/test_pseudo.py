@@ -17,7 +17,7 @@ SHARE_SAID = "the text is lengthened by 200 in 100 at most"
 LONG = "bracket_too_long"
 LONG_SAID = "a bracket is 16 bytes at most"
 CHARACTER = "bracket_character"
-CHARACTER_SAID = "a bracket holds no control character and none of {}#'\\|.<>"
+CHARACTER_SAID = "a bracket holds no control character and none of {}#'\\|.<>:"
 
 
 def test_the_bounds_are_the_crates() -> None:
@@ -45,6 +45,16 @@ def test_a_message_is_written_in_the_syntax_it_is_read_in() -> None:
     assert Pseudo(True, 0, "", "").write("ab") == "áƀ"
     longest = "é" * 8
     assert Pseudo(False, 0, longest, longest).write("a") == f"{longest}a{longest}"
+
+
+def test_a_plain_message_of_laravel_is_written_by_its_segments() -> None:
+    expanded = Pseudo.preset(EXPANDED)
+    assert expanded.laravel("{0} None|[1,*] Some :n") == "{0} [Ñöñé~~]|[1,*] [Šöɱé~~ :n]"
+    assert expanded.laravel("Hi :Name") == "[Ĥí~ :Name]"
+    # What no syntax of a message reads is a text of Laravel.
+    assert expanded.laravel("{a") == "[{á~]"
+    assert Pseudo.preset("bracketed").laravel("5") == "5"
+    assert Pseudo.preset("bracketed").laravel("5 a") == "[5 a]"
 
 
 @pytest.mark.parametrize(
@@ -106,3 +116,7 @@ def test_what_would_be_written_too_long_is_refused() -> None:
         accented.write(longer, MF1)
     assert refused.value.kind == "pseudo_too_long"
     assert str(refused.value) == f"the pseudo-localised message is longer than {most} bytes"
+    assert len(accented.laravel("a" * (most // 2)).encode()) == most
+    with pytest.raises(PseudoRefused) as refused:
+        accented.laravel(longer)
+    assert refused.value.kind == "pseudo_too_long"
