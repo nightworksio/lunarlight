@@ -98,7 +98,7 @@ impl Desk {
     /// The code of `totp` the step `later` past now.
     fn code(&self, totp: &Totp, later: u64) -> Secret<String> {
         let now = Totp::step_of(self.held.clock.now()).unwrap();
-        let code: Code = totp.code(now + later).unwrap();
+        let code: Code = totp.code(now.saturating_add(later)).unwrap();
         typed(code.expose())
     }
 
