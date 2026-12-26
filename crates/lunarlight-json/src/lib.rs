@@ -16,7 +16,9 @@
 //!   stranger's JSON, which two readers could read as saying two things.
 //!   [`parse_object`] reads a stranger's bytes so in one call, as UTF-8
 //!   and as one object, which is what an answer, a delivery or a record
-//!   is.
+//!   is. [`parse_frame`] reads a text so within its reader's own limits,
+//!   and refuses it as one of the reader's own reasons, a [`Refusal`],
+//!   which is how a message of a connection is read.
 //! - [`Document::set`], [`put`](Document::put), [`insert`](Document::insert),
 //!   [`remove`](Document::remove) and [`rename`](Document::rename) plan an
 //!   edit by path as [`Edits`], which a caller applies with
@@ -40,6 +42,8 @@
 //!   way to it: read within the same [`Limits`] as a document, written
 //!   back escaped, resolved by [`Document::pointed`], and made for any
 //!   value by [`Node::pointer`].
+//! - [`Node::as_u64`] reads a number written in digits alone as the whole
+//!   number it is, to 2⁶⁴ − 1, and never through a double.
 //! - [`Node::duration`] reads a number as a span of time in a [`Unit`],
 //!   the unit of time of `units`, as a service names a wait in a body,
 //!   exactly as it is written in decimal and not through a double, so that
@@ -122,6 +126,7 @@ mod document;
 mod edit;
 mod edits;
 mod error;
+mod frame;
 #[cfg(feature = "serde")]
 mod held;
 mod live;
@@ -147,6 +152,7 @@ pub use canonical::{Integers, number, quote_into, quoted};
 pub use document::{Array, Document, Key, Node, Object, Step, Value};
 pub use edits::{Edits, Replacement};
 pub use error::{Error, Kind};
+pub use frame::{Refusal, Refused, parse_frame};
 #[cfg(feature = "serde")]
 pub use held::canonical;
 /// The unit a number of time counts, which [`Node::duration`] takes: `units`'

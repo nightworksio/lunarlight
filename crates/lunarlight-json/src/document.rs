@@ -273,6 +273,22 @@ impl<'a> Node<'a> {
         }
     }
 
+    /// A whole number from 0 to 2⁶⁴ − 1, as JSON writes one, digits alone,
+    /// or `None` for any other value: a number with a sign, a fraction or
+    /// an exponent, or one past 2⁶⁴ − 1, is none.
+    ///
+    /// An id or a count a service sends is such a number, and read through
+    /// a double it would be another above 2⁵³.
+    #[must_use]
+    pub fn as_u64(&self) -> Option<u64> {
+        match self.value() {
+            // JSON writes no `+` before a number, the one thing besides
+            // digits the parse of a whole number takes.
+            Value::Number(written) => written.parse().ok(),
+            _ => None,
+        }
+    }
+
     /// Its key, when it is the value of a member of an object.
     #[must_use]
     pub fn key(&self) -> Option<Key<'a>> {
