@@ -506,6 +506,58 @@ fn the_rust_client_sends_its_credential_on_each_operation_but_a_public_one() {
 }
 
 #[test]
+fn the_rust_client_sends_the_key_its_caller_hands_it_and_makes_none_up() {
+    let answer = |status: u16, body: &str| Answer {
+        status,
+        headers: Vec::new(),
+        body: body.as_bytes().to_vec(),
+    };
+    let copied = || answer(201, r#"{"text": "copy"}"#);
+    let client = client(vec![
+        answer(503, ""),
+        answer(204, ""),
+        copied(),
+        copied(),
+        answer(204, ""),
+    ]);
+    let key = rust::IdempotencyKey::from_random([0xff; 16]);
+    assert_eq!(key.as_str(), "ffffffff-ffff-4fff-bfff-ffffffffffff");
+    assert!(answered(client.ship_note("a", &key)).unwrap().is_err());
+    answered(client.ship_note("a", &key)).unwrap().unwrap();
+    answered(client.copy_note("a", Some("b"), Some(&key)))
+        .unwrap()
+        .unwrap();
+    answered(client.copy_note("a", None, None))
+        .unwrap()
+        .unwrap();
+    answered(client.forget_note("a")).unwrap().unwrap();
+    let sent = client.transport.sent.lock().unwrap();
+    let keys: Vec<_> = sent
+        .iter()
+        .map(|request| request.idempotency_key.clone())
+        .collect();
+    let held = || Some(key.clone());
+    assert_eq!(keys, [held(), held(), held(), None, None]);
+    assert_eq!(sent[2].target, "/notes/a/copy?to=b");
+}
+
+#[test]
+fn a_key_of_the_rust_client_is_a_text_a_header_carries_as_it_is() {
+    let zeroed = rust::IdempotencyKey::from_random([0; 16]);
+    assert_eq!(zeroed.as_str(), "00000000-0000-4000-8000-000000000000");
+    let key = |text: &str| rust::IdempotencyKey::new(text);
+    let longest = "k".repeat(255);
+    for text in ["a", "a b", "~!", "a\"", longest.as_str()] {
+        let made = key(text).unwrap();
+        assert_eq!(made.as_str(), text);
+    }
+    let longer = "k".repeat(256);
+    for text in ["", " a", "a ", "\"a", "a\nb", "caf\u{e9}", longer.as_str()] {
+        assert_eq!(key(text), None, "{text:?}");
+    }
+}
+
+#[test]
 fn the_rust_client_tells_a_refusal_its_operation_names_from_any_other_error() {
     let answer = |status: u16, body: &str| Answer {
         status,

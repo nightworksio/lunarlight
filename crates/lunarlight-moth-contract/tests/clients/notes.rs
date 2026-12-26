@@ -2,7 +2,7 @@
 //! description for the test that runs each client and for the test that
 //! holds the client in Rust to what its generator writes.
 
-use lunarlight_moth_contract::{Carrier, Contract, Error, Held, Operation, Typed, Types};
+use lunarlight_moth_contract::{Carrier, Contract, Error, Held, Keyed, Operation, Typed, Types};
 
 /// A note, with a member whose JSON name is no identifier and a map.
 pub struct Note;
@@ -73,8 +73,9 @@ impl Typed for Shape {
 /// but a public one sent with a credential in a header of its own, two
 /// that name the problems they refuse with, one that streams events,
 /// two that answer a file, in memory and streamed, one that answers a
-/// list, one that reads a list and answers one or nothing, and one that
-/// answers a file of one content type.
+/// list, one that reads a list and answers one or nothing, one that
+/// answers a file of one content type, and two asked with a key, one that
+/// always is and one that may be.
 pub fn notes() -> Result<Contract, Error> {
     [
         Operation::get("show note", "/notes/{id}")
@@ -113,6 +114,12 @@ pub fn notes() -> Result<Contract, Error> {
             Held::Memory,
             "image/png",
         ),
+        Operation::post("ship note", "/notes/{id}/ship").keyed(Keyed::Required),
+        Operation::post("copy note", "/notes/{id}/copy")
+            .doc("Copies a note.")
+            .query("to", false)
+            .answers::<Note>(201)
+            .keyed(Keyed::Optional),
     ]
     .into_iter()
     .try_fold(Contract::new(), Contract::with)?

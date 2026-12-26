@@ -2,9 +2,10 @@
 //! `fetch`, beside the types.
 
 use lunarlight_codegen::{Casing, Language, Opened, Place, Writer};
+use lunarlight_moth::Keyed;
 use lunarlight_schema::Model;
 
-use super::{Answered, Call, HEADER, Piece, Source, doc, literal, named};
+use super::{Answered, Call, HEADER, Piece, Source, doc, keyed, literal, named};
 use crate::carrier::Carrier;
 use crate::operation::{Held, Refusal};
 
@@ -626,6 +627,10 @@ pub(super) fn files(
         client.blank();
         client.line(QUERY);
     }
+    if keyed::any(calls) {
+        client.blank();
+        client.line(keyed::TYPESCRIPT);
+    }
     if !refused.is_empty() {
         client.blank();
         client.line(REFUSED);
@@ -716,7 +721,14 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
             format!("body: _types.{body}")
         });
     }
+    let key = variable(keyed::NAME);
+    if operation.keyed == Some(Keyed::Required) {
+        parameters.push(format!("{key}: IdempotencyKey"));
+    }
     parameters.extend(call.optional.iter().map(|name| typed(name, "?")));
+    if operation.keyed == Some(Keyed::Optional) {
+        parameters.push(format!("{key}?: IdempotencyKey"));
+    }
     let answer = answer_type(call);
     let name = named(
         Language::TypeScript,
@@ -763,6 +775,12 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
     if call.guarded {
         headers.push("...this.#credentialed()");
     }
+    let held = format!("\"idempotency-key\": {key}.value");
+    let sent = operation.keyed.map(|keyed| match keyed {
+        Keyed::Required => held,
+        Keyed::Optional => format!("...({key} === undefined ? {{}} : {{ {held} }})"),
+    });
+    headers.extend(sent.as_deref());
     writer.line(&format!("headers: {{ {} }},", headers.join(", ")));
     if operation.body.is_some() {
         writer.line("body: _json(body),");

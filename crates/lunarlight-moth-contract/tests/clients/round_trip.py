@@ -2,11 +2,12 @@
 call below says: what it sends, and the types it reads back."""
 
 import json
+import re
 import sys
 
 sys.path.insert(0, sys.argv[1])
 
-from contract import Client, ClientError, Download, Events, Refusal, types  # noqa: E402
+from contract import Client, ClientError, Download, Events, IdempotencyKey, Refusal, types  # noqa: E402
 
 
 class Fake:
@@ -237,5 +238,33 @@ picture = Client(picturing, "s3cret").show_picture("n 1")
 assert picture == Download(None, "image/png", b"\x89PNG"), picture
 assert picturing.sent[0][:2] == ("GET", "/notes/n%201/picture"), picturing.sent[0]
 assert picturing.sent[0][2] == {"accept": "image/png", "x-token": "s3cret"}, picturing.sent[0]
+
+keyed = Fake([(503, b""), (204, b""), (201, b'{"text": "copy"}'), (201, b'{"text": "copy"}')])
+keying = Client(keyed, "s3cret")
+key = IdempotencyKey.random()
+assert re.fullmatch("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", key.value), key
+assert key != IdempotencyKey.random()
+try:
+    keying.ship_note("a", idempotency_key=key)
+except ClientError as error:
+    assert error.status == 503, error
+else:
+    raise AssertionError("an answer of 503 was taken")
+keying.ship_note("a", idempotency_key=key)
+keying.copy_note("a", to="b", idempotency_key=key)
+keying.copy_note("a")
+named = [headers.get("idempotency-key") for _, _, headers, _ in keyed.sent]
+assert named == [key.value, key.value, key.value, None], named
+assert keyed.sent[2][1] == "/notes/a/copy?to=b", keyed.sent[2]
+assert all(sent[2]["x-token"] == "s3cret" for sent in keyed.sent), keyed.sent
+for text in ("a", "a b", "~!", 'a"', "k" * 255):
+    assert IdempotencyKey(text).value == text
+for text in ("", " a", "a ", '"a', "a\nb", "a\n", "caf\u00e9", "k" * 256):
+    try:
+        IdempotencyKey(text)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError(f"{text!r} was taken as a key")
 
 print("it conforms")

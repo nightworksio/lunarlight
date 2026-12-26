@@ -9,6 +9,7 @@ use Contract\Client;
 use Contract\ClientError;
 use Contract\Download;
 use Contract\Events;
+use Contract\IdempotencyKey;
 use Contract\Refusal;
 use Contract\Streams;
 use Contract\Transport;
@@ -282,5 +283,36 @@ holds($picture == new Download(null, 'image/png', "\x89PNG"), 'the picture was n
 holds(array_slice($picturing->sent[0], 0, 2) === ['GET', '/notes/n%201/picture'], 'the picture was asked for at ' . $picturing->sent[0][1]);
 holds($picturing->sent[0][2]['accept'] === 'image/png', 'the picture was asked for as ' . $picturing->sent[0][2]['accept']);
 holds(($picturing->sent[0][2]['x-token'] ?? '') === 's3cret', 'the picture was asked for with no credential');
+
+$keyed = new Fake([[503, ''], [204, ''], [201, '{"text": "copy"}'], [201, '{"text": "copy"}']]);
+$keying = new Client($keyed, 's3cret');
+$key = IdempotencyKey::random();
+holds(preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/', $key->value) === 1, 'the key drawn is ' . $key->value);
+holds($key->value !== IdempotencyKey::random()->value, 'two keys drawn are one');
+try {
+    $keying->shipNote('a', $key);
+    throw new RuntimeException('an answer of 503 was taken');
+} catch (ClientError $error) {
+    holds($error->status === 503, "the error of 503 said {$error->status}");
+}
+$keying->shipNote('a', $key);
+$keying->copyNote('a', 'b', $key);
+$keying->copyNote('a');
+$named = array_map(static fn (array $sent): ?string => $sent[2]['idempotency-key'] ?? null, $keyed->sent);
+holds($named === [$key->value, $key->value, $key->value, null], 'the keys sent are ' . var_export($named, true));
+holds($keyed->sent[2][1] === '/notes/a/copy?to=b', 'the copy was asked for at ' . $keyed->sent[2][1]);
+foreach ($keyed->sent as $sent) {
+    holds($sent[2]['x-token'] === 's3cret', 'a request with a key was sent with no credential');
+}
+foreach (['a', 'a b', '~!', 'a"', str_repeat('k', 255)] as $text) {
+    holds((new IdempotencyKey($text))->value === $text, "the key {$text} is not as it was given");
+}
+foreach (['', ' a', 'a ', '"a', "a\nb", "a\n", "caf\u{e9}", str_repeat('k', 256)] as $text) {
+    try {
+        new IdempotencyKey($text);
+        throw new RuntimeException('a text that is no key was taken: ' . $text);
+    } catch (InvalidArgumentException) {
+    }
+}
 
 echo "it conforms\n";

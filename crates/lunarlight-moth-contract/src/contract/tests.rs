@@ -1,3 +1,5 @@
+use lunarlight_moth::Keyed;
+
 use super::*;
 use crate::operation::Held;
 use crate::testing::{NewNote, Note, Notes, Shape, notes};
@@ -234,6 +236,18 @@ fn a_status_that_is_no_success_is_refused() {
                 .is_ok()
         );
     }
+}
+
+#[test]
+fn a_parameter_named_as_the_key_an_operation_is_asked_with_is_refused() {
+    let list = || Operation::post("list", "/list").query("Idempotency-Key", false);
+    for keyed in [Keyed::Required, Keyed::Optional] {
+        assert_eq!(
+            refused(list().keyed(keyed)),
+            (Kind::Parameter, "Idempotency-Key".to_owned())
+        );
+    }
+    assert!(notes().with(list()).is_ok());
 }
 
 #[test]

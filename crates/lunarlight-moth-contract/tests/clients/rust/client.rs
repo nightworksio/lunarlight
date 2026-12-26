@@ -18,6 +18,50 @@ pub struct Request {
     /// The credential, where the operation is sent with one, which the
     /// transport sends in the header [`Credential::header`] names.
     pub credential: Option<Credential>,
+    /// The key the request is named by, where the caller gave one, which the
+    /// transport sends as `idempotency-key`.
+    pub idempotency_key: Option<IdempotencyKey>,
+}
+
+/// The name of one request, by which the service carries it out once however
+/// often it is sent. Make one for each request, keep it, and hand over the
+/// same one to send that request again; another request has another.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct IdempotencyKey(String);
+
+impl IdempotencyKey {
+    /// The key `text`, or none where no header carries it as it is: it is at
+    /// most 255 printable ASCII characters and spaces, with no space at an
+    /// end and no `"` first.
+    pub fn new(text: impl Into<String>) -> Option<Self> {
+        let text = text.into();
+        let carried = !text.is_empty()
+            && text.len() <= 255
+            && text.bytes().all(|byte| matches!(byte, b' '..=b'~'))
+            && !text.starts_with([' ', '"'])
+            && !text.ends_with(' ');
+        carried.then_some(Self(text))
+    }
+
+    /// A key of `bytes`, written as a random UUID. Draw them from a source
+    /// nobody can guess, anew for each request, and keep the key for the
+    /// retry.
+    pub fn from_random(bytes: [u8; 16]) -> Self {
+        let drawn = u128::from_be_bytes(bytes) & !(0b1111 << 76) & !(0b11 << 62);
+        let mut text = String::with_capacity(36);
+        for (at, digit) in format!("{:032x}", drawn | (0b0100 << 76) | (0b10 << 62)).char_indices() {
+            if matches!(at, 8 | 12 | 16 | 20) {
+                text.push('-');
+            }
+            text.push(digit);
+        }
+        Self(text)
+    }
+
+    /// The key, as its header writes it.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 /// An answer, as a transport received it.
@@ -79,8 +123,8 @@ pub trait Transport {
 
     /// Sends `request`, with `accept` as it says, with
     /// `content-type: application/json` where it has a body, and with the
-    /// header of its credential where it holds one, and answers what the
-    /// service answered.
+    /// header of its credential where it holds one, and of each other field
+    /// that says one, and answers what the service answered.
     fn send(
         &self,
         request: Request,
@@ -226,6 +270,7 @@ impl<T: Transport> Client<T> {
             target: target_,
             body: None,
             credential: self.credential.clone(),
+            idempotency_key: None,
         };
         let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         if !(200..300).contains(&answer_.status) {
@@ -249,6 +294,7 @@ impl<T: Transport> Client<T> {
             target: target_,
             body: Some(body_),
             credential: self.credential.clone(),
+            idempotency_key: None,
         };
         let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         if !(200..300).contains(&answer_.status) {
@@ -270,6 +316,7 @@ impl<T: Transport> Client<T> {
             target: target_,
             body: None,
             credential: None,
+            idempotency_key: None,
         };
         let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         if !(200..300).contains(&answer_.status) {
@@ -294,6 +341,7 @@ impl<T: Transport> Client<T> {
             target: target_,
             body: Some(body_),
             credential: self.credential.clone(),
+            idempotency_key: None,
         };
         let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         if !(200..300).contains(&answer_.status) {
@@ -315,6 +363,7 @@ impl<T: Transport> Client<T> {
             target: target_,
             body: None,
             credential: self.credential.clone(),
+            idempotency_key: None,
         };
         let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         if !(200..300).contains(&answer_.status) {
@@ -337,6 +386,7 @@ impl<T: Transport> Client<T> {
             target: target_,
             body: None,
             credential: self.credential.clone(),
+            idempotency_key: None,
         };
         let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         match answer_.status {
@@ -360,6 +410,7 @@ impl<T: Transport> Client<T> {
             target: target_,
             body: None,
             credential: self.credential.clone(),
+            idempotency_key: None,
         };
         let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         if !(200..300).contains(&answer_.status) {
@@ -382,6 +433,7 @@ impl<T: Transport> Client<T> {
             target: target_,
             body: None,
             credential: self.credential.clone(),
+            idempotency_key: None,
         };
         let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         if !(200..300).contains(&answer_.status) {
@@ -406,6 +458,7 @@ impl<T: Transport> Client<T> {
             target: target_,
             body: None,
             credential: self.credential.clone(),
+            idempotency_key: None,
         };
         let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         if !(200..300).contains(&answer_.status) {
@@ -428,6 +481,7 @@ impl<T: Transport> Client<T> {
             target: target_,
             body: Some(body_),
             credential: self.credential.clone(),
+            idempotency_key: None,
         };
         let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         match answer_.status {
@@ -451,6 +505,7 @@ impl<T: Transport> Client<T> {
             target: target_,
             body: None,
             credential: self.credential.clone(),
+            idempotency_key: None,
         };
         let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         if !(200..300).contains(&answer_.status) {
@@ -461,6 +516,59 @@ impl<T: Transport> Client<T> {
             content_type: header_(&answer_.headers, "content-type"),
             bytes: answer_.body,
         })
+    }
+
+    /// The key names the request, so that it is carried out once: keep it, and hand over the same one to send the request again.
+    ///
+    /// # Errors
+    ///
+    /// [`Error`] where the request was not sent, the service did not answer with a success, or a body was not JSON of its type.
+    pub async fn ship_note(&self, id: &str, idempotency_key: &IdempotencyKey) -> Result<(), Error<T::Error>> {
+        let mut target_ = String::new();
+        target_.push_str("/notes/");
+        target_.push_str(&encoded_(id));
+        target_.push_str("/ship");
+        let request_ = Request {
+            method: "POST",
+            accept: "application/json",
+            target: target_,
+            body: None,
+            credential: self.credential.clone(),
+            idempotency_key: Some(idempotency_key.clone()),
+        };
+        let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
+        if !(200..300).contains(&answer_.status) {
+            return Err(Error::Status(answer_));
+        }
+        Ok(())
+    }
+
+    /// Copies a note.
+    ///
+    /// A key names the request, so that it is carried out once: keep it, and hand over the same one to send the request again. A request without one is carried out each time it is sent.
+    ///
+    /// # Errors
+    ///
+    /// [`Error`] where the request was not sent, the service did not answer with a success, or a body was not JSON of its type.
+    pub async fn copy_note(&self, id: &str, to: Option<&str>, idempotency_key: Option<&IdempotencyKey>) -> Result<super::types::Note, Error<T::Error>> {
+        let mut target_ = String::new();
+        target_.push_str("/notes/");
+        target_.push_str(&encoded_(id));
+        target_.push_str("/copy");
+        query_(&mut target_, &[("to", to.as_slice())]);
+        let request_ = Request {
+            method: "POST",
+            accept: "application/json",
+            target: target_,
+            body: None,
+            credential: self.credential.clone(),
+            idempotency_key: idempotency_key.cloned(),
+        };
+        let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
+        if !(200..300).contains(&answer_.status) {
+            return Err(Error::Status(answer_));
+        }
+        ::serde_json::from_slice(&answer_.body).map_err(Error::Json)
     }
 }
 
@@ -479,6 +587,7 @@ impl<T: Streams> Client<T> {
             target: target_,
             body: None,
             credential: self.credential.clone(),
+            idempotency_key: None,
         };
         let opened_ = self.transport.open(request_).await.map_err(Error::Transport)?;
         match opened_ {
@@ -501,6 +610,7 @@ impl<T: Streams> Client<T> {
             target: target_,
             body: None,
             credential: self.credential.clone(),
+            idempotency_key: None,
         };
         let opened_ = self.transport.open(request_).await.map_err(Error::Transport)?;
         match opened_ {

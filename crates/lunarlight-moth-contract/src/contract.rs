@@ -9,6 +9,7 @@ use lunarlight_json::{New, Options, parse};
 use lunarlight_schema::{Model, Schema};
 
 use crate::carrier::{Carrier, token};
+use crate::client::keyed::NAME;
 use crate::delivery::Delivery;
 use crate::error::{Error, Kind};
 use crate::format::Formats;
@@ -345,7 +346,10 @@ impl Contract {
         }
         self.refused(operation)?;
         kinds(operation.rules.iter().map(String::as_str))?;
-        let mut seen: Vec<String> = Vec::new();
+        // The function of an operation asked with a key takes it by a name
+        // of its own.
+        let key = operation.keyed.map(|_| folded(NAME));
+        let mut seen: Vec<String> = key.into_iter().collect();
         let names = template
             .parameters()
             .chain(operation.query.iter().map(|query| query.name.as_str()));

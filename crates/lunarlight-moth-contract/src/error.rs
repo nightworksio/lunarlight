@@ -24,7 +24,8 @@ pub enum Kind {
     /// A status is not a success, `2xx`.
     Status,
     /// A parameter of the query is given twice, or shares a name with one
-    /// of the path, or is named `body`, the name of the body's own; or a
+    /// of the path, or is named `body`, the name of the body's own, or
+    /// `idempotency_key` where the operation is asked with one; or a
     /// template names the parameters of a route otherwise than another
     /// operation of that route does, which `OpenAPI` takes as two paths
     /// that cannot be told apart.

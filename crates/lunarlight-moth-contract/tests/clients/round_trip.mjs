@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const { Client, ClientError } = await import(pathToFileURL(join(process.argv[2], "client.ts")).href);
+const { Client, ClientError, IdempotencyKey } = await import(pathToFileURL(join(process.argv[2], "client.ts")).href);
 
 const NOTE = {
   text: "hi",
@@ -217,5 +217,27 @@ assert.deepEqual(sent.at(-1).slice(0, 3), [
   "https://service.test/notes/n%201/picture",
   { accept: "image/png", "x-token": "s3cret" },
 ]);
+
+answers.push([503, ""], [204, ""], [201, '{"text": "copy"}'], [201, '{"text": "copy"}']);
+const key = IdempotencyKey.random();
+assert.match(key.value, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u);
+assert.notEqual(key.value, IdempotencyKey.random().value);
+await assert.rejects(client.shipNote("a", key), (error) => error instanceof ClientError && error.status === 503);
+await client.shipNote("a", key);
+await client.copyNote("a", "b", key);
+await client.copyNote("a");
+const keyed = sent.slice(-4);
+assert.deepEqual(
+  keyed.map(([, , headers]) => headers["idempotency-key"]),
+  [key.value, key.value, key.value, undefined],
+);
+assert.equal(keyed[2][1], "https://service.test/notes/a/copy?to=b");
+assert.ok(keyed.every(([, , headers]) => headers["x-token"] === "s3cret"));
+for (const text of ["a", "a b", "~!", 'a"', "k".repeat(255)]) {
+  assert.equal(new IdempotencyKey(text).value, text);
+}
+for (const text of ["", " a", "a ", '"a', "a\nb", "a\n", "caf\u00e9", "k".repeat(256)]) {
+  assert.throws(() => new IdempotencyKey(text), RangeError);
+}
 
 console.log("it conforms");

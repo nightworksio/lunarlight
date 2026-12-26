@@ -3,8 +3,9 @@
 //! types.
 
 use lunarlight_codegen::{Casing, Language, Place, Writer};
+use lunarlight_moth::Keyed;
 
-use super::{Answered, Call, HEADER, Piece, Source, doc, literal, named};
+use super::{Answered, Call, HEADER, Piece, Source, doc, keyed, literal, named};
 use crate::carrier::Carrier;
 use crate::operation::{Held, Refusal};
 
@@ -95,6 +96,11 @@ const GUARDED: &str = r#"    def __init__(self, transport: Transport, credential
         """The header of the credential, where the client holds one."""
         if self._credential is None:
             return {}"#;
+
+/// The last import of [`OPENING`], and the same with what a key is drawn
+/// from after it, which a client of an operation asked with a key imports.
+const PARSE: &str = "import urllib.parse as _parse\n";
+const UUID: &str = "import urllib.parse as _parse\nimport uuid as _uuid\n";
 
 /// Where the client's constructor starts in [`OPENING`], which a guarded
 /// contract's client writes otherwise.
@@ -285,13 +291,18 @@ fn refusals(writer: &mut Writer, refused: &[&Refusal]) {
 /// Writes what `client.py` holds before its operations, of a credential
 /// sent as `carrier` says where the contract has one, and leaves the
 /// client's class open.
-fn opening(writer: &mut Writer, carrier: Option<&Carrier>) {
+fn opening(writer: &mut Writer, carrier: Option<&Carrier>, keys: bool) {
+    let opening = if keys {
+        OPENING.replace(PARSE, UUID)
+    } else {
+        OPENING.to_owned()
+    };
     let Some(carrier) = carrier else {
-        writer.line(OPENING);
+        writer.line(&opening);
         writer.indent();
         return;
     };
-    let (start, _) = OPENING.split_at(OPENING.find(CONSTRUCTOR).unwrap_or(OPENING.len()));
+    let (start, _) = opening.split_at(opening.find(CONSTRUCTOR).unwrap_or(opening.len()));
     writer.line(start.replace(
         "\"\"\"The service's operations, each sent through its transport.\"\"\"",
         "\"\"\"The service's operations, each sent through its transport, and each but a\n    public one with its credential.\"\"\"",
@@ -357,10 +368,10 @@ def _sent(
     accept: str = "application/json",
 ) -> tuple[int, bytes, dict[str, str]]:
     """Sends a request that asks for `accept`, of `body` as JSON where it is
-    not None, and with the header of a credential where it is
-    `credentialed`, and answers the status, the body and the headers of its
-    answer, which is a success; an error of one of `refused` where its
-    problem says so."""
+    not None, and with the headers of `credentialed`, a credential's and a
+    key's, and answers the status, the body and the headers of its answer,
+    which is a success; an error of one of `refused` where its problem says
+    so."""
     headers, sent = _headed(accept, body, credentialed)
     status, answer, answered = transport.send(method, target, headers, sent)
     if not 200 <= status <= 299:
@@ -379,9 +390,8 @@ def _answered(status: int, answer: bytes, hint: object) -> _typing.Any:
 def _headed(
     accept: str, body: object, credentialed: dict[str, str] | None
 ) -> tuple[dict[str, str], bytes | None]:
-    """The headers of a request that asks for `accept`, with the header of a
-    credential where it is `credentialed`, and its body, `body` as JSON
-    where it is not None."""
+    """The headers of a request that asks for `accept`, with those of
+    `credentialed`, and its body, `body` as JSON where it is not None."""
     headers = {"accept": accept, **(credentialed or {})}
     sent = None
     if body is not None:
@@ -584,6 +594,10 @@ pub(super) fn files(
     if calls.iter().any(|call| call.events().is_some()) {
         exported.push("Events");
     }
+    let keys = keyed::any(calls);
+    if keys {
+        exported.push("IdempotencyKey");
+    }
     if streamed {
         exported.push("Opened");
     }
@@ -600,7 +614,7 @@ pub(super) fn files(
     let mut client = Writer::new(Language::Python);
     client.comment(HEADER);
     client.blank();
-    opening(&mut client, carrier);
+    opening(&mut client, carrier, keys);
     for call in calls {
         client.blank();
         operation(&mut client, call);
@@ -614,6 +628,9 @@ pub(super) fn files(
         client.blank();
     }
     let mut written = Vec::new();
+    if keys {
+        written.push(keyed::PYTHON);
+    }
     if calls.iter().any(Call::streamed) {
         written.push(STREAMED);
     }
@@ -720,7 +737,8 @@ fn answer_and_hint(call: &Call<'_>) -> (String, String) {
 
 /// The parameters of the method of `call`: the path's, and after `*`,
 /// which has each of the rest given by its name, the query's that are
-/// required, the body, and the query's that may be left out.
+/// required, the body, the key each request is named by, the query's that
+/// may be left out, and the key where it may be.
 fn parameters(call: &Call<'_>) -> Vec<String> {
     let operation = call.operation;
     let mut parameters: Vec<String> = vec![RECEIVER.to_owned()];
@@ -729,8 +747,10 @@ fn parameters(call: &Call<'_>) -> Vec<String> {
             .iter()
             .map(|name| format!("{}: str", variable(name))),
     );
-    let keywords =
-        !call.required.is_empty() || operation.body.is_some() || !call.optional.is_empty();
+    let keywords = !call.required.is_empty()
+        || operation.body.is_some()
+        || !call.optional.is_empty()
+        || operation.keyed.is_some();
     if keywords {
         parameters.push("*".to_owned());
     }
@@ -750,11 +770,18 @@ fn parameters(call: &Call<'_>) -> Vec<String> {
             format!("body: _types.{body}")
         });
     }
+    let key = variable(keyed::NAME);
+    if operation.keyed == Some(Keyed::Required) {
+        parameters.push(format!("{key}: IdempotencyKey"));
+    }
     parameters.extend(
         call.optional
             .iter()
             .map(|name| typed(name, " | None = None")),
     );
+    if operation.keyed == Some(Keyed::Optional) {
+        parameters.push(format!("{key}: IdempotencyKey | None = None"));
+    }
     parameters
 }
 
@@ -809,10 +836,21 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
     };
     let answered =
         call.file().is_some() || call.single().is_none_or(|single| single.answer.is_some());
-    let credentialed = if call.guarded {
-        ", self._credentialed()"
+    let key = variable(keyed::NAME);
+    let held = format!("{{\"idempotency-key\": {key}.value}}");
+    let mut headers = Vec::new();
+    if call.guarded {
+        headers.push("self._credentialed()".to_owned());
+    }
+    headers.extend(operation.keyed.map(|keyed| match keyed {
+        Keyed::Required => held,
+        Keyed::Optional => format!("({{}} if {key} is None else {held})"),
+    }));
+    // Two are one mapping of both.
+    let credentialed = if headers.is_empty() {
+        String::new()
     } else {
-        ""
+        format!(", {}", headers.join(" | "))
     };
     let named: Vec<String> = operation
         .refusals

@@ -104,7 +104,7 @@ one that breaks a client.
   lets it be taken out on that day and no sooner. One of a route that is
   asked with an `Idempotency-Key`, as `lunarlight_moth::Group::idempotent`
   has it, names the header in the document and the kind of each problem a
-  key is refused by.
+  key is refused by, and each client's function takes the key.
 - `Client` writes a client of the contract in Rust, TypeScript, PHP
   or Python: the types through `lunarlight-codegen`'s generator, and
   the operations beside them, over a transport of the caller's. Two

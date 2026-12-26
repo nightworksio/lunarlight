@@ -4,13 +4,13 @@
 use std::collections::BTreeMap;
 
 use lunarlight_codegen::{Casing, Generator, Language, Opened, Place, Quote, Style, names};
-use lunarlight_moth::Keyed;
 
 use crate::contract::Contract;
 use crate::error::{Error, Kind};
 use crate::media::{EVENTS, EVERY, JSON};
 use crate::operation::{Form, Held, Operation, Piece, Refusal, pieces};
 
+pub(crate) mod keyed;
 mod php;
 mod python;
 mod rust;
@@ -110,10 +110,13 @@ pub struct Source {
 /// `warnings.deprecated` a Python before 3.13 has not. So a caller's own
 /// tools say so before the route is gone.
 ///
-/// The doc of an operation that is [`keyed`](Operation::keyed) says that a
-/// request names an `Idempotency-Key`. No client writes one: what it sends
-/// through adds the header, as that sends a request again and is to name it
-/// by the same key.
+/// An operation that is [`keyed`](Operation::keyed) has an argument of its
+/// own for the `Idempotency-Key`, one that is always given where each request
+/// names one, and may be left out where a request may. It is the client's
+/// `IdempotencyKey`, which holds no text a header does not carry. No function
+/// makes one up, as a request is sent again by the key it was sent by first:
+/// the caller makes one, with `IdempotencyKey`'s `random`, or `from_random`
+/// of bytes it drew itself in Rust, and keeps it.
 ///
 /// A value of a path's parameter or of a query is written as RFC 3986
 /// writes a text it holds as itself: every byte but a letter, a digit and
@@ -282,8 +285,8 @@ impl Client {
 
 /// One operation, as a client's function calls it: its template in
 /// pieces, and its parameters in the order a function takes them, the
-/// path's, the query's that are required, the body, and the query's that
-/// may be left out.
+/// path's, the query's that are required, the body, the key each request is
+/// named by, the query's that may be left out, and the key where it may be.
 struct Call<'c> {
     operation: &'c Operation,
     pieces: Vec<Piece<'c>>,
@@ -473,20 +476,13 @@ fn going(operation: &Operation) -> Option<String> {
     Some(said.into_iter().flatten().collect::<Vec<_>>().join("; "))
 }
 
-/// What the function of `operation` does, and that it is asked with an
-/// `Idempotency-Key`, which a client leaves to what it sends through: that
-/// alone knows a request sent again from another of the same words. Nothing
-/// where neither is said.
+/// What the function of `operation` does, and what it says of its
+/// `Idempotency-Key`: nothing where neither is said.
 fn what(operation: &Operation) -> Option<String> {
-    let keyed = operation.asks_a_key().map(|keyed| match keyed {
-        Keyed::Required => {
-            "Each request names an `Idempotency-Key`, the same where it is sent again, which what sends it adds."
-        }
-        Keyed::Optional => {
-            "A request may name an `Idempotency-Key`, the same where it is sent again, which what sends it adds."
-        }
-    });
-    let said: Vec<&str> = operation.doc.as_deref().into_iter().chain(keyed).collect();
+    let said: Vec<&str> = [operation.doc.as_deref(), keyed::said(operation)]
+        .into_iter()
+        .flatten()
+        .collect();
     (!said.is_empty()).then(|| said.join("\n\n"))
 }
 

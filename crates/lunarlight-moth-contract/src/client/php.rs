@@ -2,10 +2,10 @@
 //! the reader and writer of the types' JSON, beside the types.
 
 use lunarlight_codegen::{Casing, Language, Place, Writer, objects};
-
+use lunarlight_moth::Keyed;
 use lunarlight_schema::Model;
 
-use super::{Answered, Call, HEADER, Piece, Source, going, literal, named, what};
+use super::{Answered, Call, HEADER, Piece, Source, going, keyed, literal, named, what};
 use crate::carrier::Carrier;
 use crate::operation::{Held, Refusal};
 
@@ -192,6 +192,9 @@ pub(super) fn files(
         files.push(("Refusal.php", refusal));
     }
     let mut written = Vec::new();
+    if keyed::any(calls) {
+        written.push(("IdempotencyKey.php", keyed::PHP));
+    }
     if calls.iter().any(|call| call.events().is_some()) {
         written.push(("Events.php", streamed::EVENTS));
     }
@@ -377,7 +380,14 @@ fn heading(writer: &mut Writer, call: &Call<'_>, class: &impl Fn(&str) -> String
             format!("{} $body", class(body))
         });
     }
+    let key = variable(keyed::NAME);
+    if operation.keyed == Some(Keyed::Required) {
+        parameters.push(format!("IdempotencyKey ${key}"));
+    }
     parameters.extend(call.optional.iter().map(|name| typed(name, false)));
+    if operation.keyed == Some(Keyed::Optional) {
+        parameters.push(format!("?IdempotencyKey ${key} = null"));
+    }
     let answer = match single {
         _ if call.events().is_some() => "Events".to_owned(),
         _ if call.file() == Some(Held::Stream) => "Opened".to_owned(),
@@ -441,6 +451,14 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
         format!("{headers} + $this->_credentialed()")
     } else {
         headers
+    };
+    let key = variable(keyed::NAME);
+    let headers = match operation.keyed {
+        Some(Keyed::Required) => format!("{headers} + ['idempotency-key' => ${key}->value]"),
+        Some(Keyed::Optional) => {
+            format!("{headers} + (${key} === null ? [] : ['idempotency-key' => ${key}->value])")
+        }
+        None => headers,
     };
     let method = literal(Language::Php, operation.method.as_str());
     let sent = streamed::Sent {

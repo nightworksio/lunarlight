@@ -8,8 +8,9 @@
 //! linter reads as a name left unused.
 
 use lunarlight_codegen::{Casing, Language, Place, Writer};
+use lunarlight_moth::Keyed;
 
-use super::{Answered, Call, HEADER, Piece, Source, going, literal, named, what};
+use super::{Answered, Call, HEADER, Piece, Source, going, keyed, literal, named, what};
 use crate::carrier::Carrier;
 use crate::operation::{Held, Refusal};
 
@@ -99,8 +100,8 @@ pub trait Transport {
 
     /// Sends `request`, with `accept` as it says, with
     /// `content-type: application/json` where it has a body, and with the
-    /// header of its credential where it holds one, and answers what the
-    /// service answered.
+    /// header of its credential where it holds one, and of each other field
+    /// that says one, and answers what the service answered.
     fn send(
         &self,
         request: Request,
@@ -397,7 +398,8 @@ pub(super) fn files(
     client.blank();
     client.module_doc("The service's operations, over a transport of the caller's.");
     client.blank();
-    opening(&mut client, carrier, !refused.is_empty());
+    let keys = keyed::any(calls);
+    opening(&mut client, carrier, !refused.is_empty(), keys);
     let encoded = calls
         .iter()
         .any(|call| call.queried() || !call.path.is_empty());
@@ -434,7 +436,7 @@ pub(super) fn files(
                     "credential: None,"
                 }
             });
-            operation(&mut client, call, sent);
+            operation(&mut client, call, sent, keys);
         }
         client.close("}");
     }
@@ -490,15 +492,22 @@ pub(super) fn files(
 
 /// Writes what `client.rs` holds before its operations: the request, the
 /// answer, the transport, the error, of a refusal where the contract
-/// names one, and the client, and the credential where the contract has
-/// one.
-fn opening(writer: &mut Writer, carrier: Option<&Carrier>, refused: bool) {
+/// names one, and the client, the credential where the contract has one, and
+/// the key where an operation is asked with one.
+fn opening(writer: &mut Writer, carrier: Option<&Carrier>, refused: bool, keys: bool) {
     writer.line(REQUEST);
     if carrier.is_some() {
         writer.line(REQUEST_CREDENTIAL);
     }
+    if keys {
+        writer.line(keyed::RUST_FIELD);
+    }
     writer.line("}");
     writer.blank();
+    if keys {
+        writer.line(keyed::RUST);
+        writer.blank();
+    }
     if refused {
         writer.line(
             &OPENING
@@ -697,8 +706,9 @@ fn received(writer: &mut Writer, call: &Call<'_>, transport: &str) {
 }
 
 /// Writes the function of `call`, of a client that holds a credential
-/// where `credential` is how its request takes it.
-fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
+/// where `credential` is how its request takes it, and whose requests say
+/// the key they are named by where `keys`.
+fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>, keys: bool) {
     let operation = call.operation;
     let single = call.single();
     let errors = if call.events().is_some() || call.file().is_some() {
@@ -731,7 +741,14 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
             format!("body: &super::types::{body}")
         });
     }
+    let key = variable(keyed::NAME);
+    if operation.keyed == Some(Keyed::Required) {
+        parameters.push(format!("{key}: &IdempotencyKey"));
+    }
     parameters.extend(call.optional.iter().map(|name| typed(name, "Option<&str>")));
+    if operation.keyed == Some(Keyed::Optional) {
+        parameters.push(format!("{key}: Option<&IdempotencyKey>"));
+    }
     let answer = match (call.events(), single) {
         (Some((_, event)), _) => format!("Events<T::Stream, super::types::{event}>"),
         _ if call.file() == Some(Held::Stream) => "Opened<T::Stream>".to_owned(),
@@ -772,6 +789,14 @@ fn operation(writer: &mut Writer, call: &Call<'_>, credential: Option<&str>) {
     writer.line(&format!("body: {body},"));
     if let Some(credential) = credential {
         writer.line(credential);
+    }
+    if keys {
+        let sent = match operation.keyed {
+            Some(Keyed::Required) => format!("Some({key}.clone())"),
+            Some(Keyed::Optional) => format!("{key}.cloned()"),
+            None => "None".to_owned(),
+        };
+        writer.line(&format!("{key}: {sent},"));
     }
     writer.close("};");
     let transport = if credential.is_some() {
