@@ -80,9 +80,11 @@
 //!   host's name, which asks the forge it is; `forge` and `host`, which ask
 //!   the API that forge answers at on that host; or `forge` and `api`,
 //!   which ask whether that API is a server of its own rather than the
-//!   forge's public instance. `expect` is `{ "ok": { "forge", "api",
-//!   "server" } }`, each `null` where the input does not ask it, `forge`
-//!   also where the host is of no forge known.
+//!   forge's public instance, and the host of the container registry beside
+//!   it. `expect` is `{ "ok": { "forge", "api", "server", "registry" } }`,
+//!   each `null` where the input does not ask it, `forge` also where the
+//!   host is of no forge known, and `registry` where the API does not tell
+//!   it.
 //!
 //! A `call` is an object of one key:
 //!

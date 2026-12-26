@@ -1,5 +1,6 @@
 //! The API a forge's host answers at, the forge a host is, and whether an
-//! API is a server of its own rather than the forge's public instance.
+//! API is a server of its own rather than the forge's public instance, and
+//! the host of the container registry beside an API.
 //!
 //! A person names a forge by the host its web pages are at, as a remote's
 //! URL or a link to an issue does; a client asks the forge's API. These
@@ -26,6 +27,12 @@ pub const CODEBERG_HOST: &str = "codeberg.org";
 /// company of its own, `<tenant>.ghe.com`, whose API is at
 /// `api.<tenant>.ghe.com`.
 pub const GHE_COM: &str = ".ghe.com";
+
+/// The host of the container registry of github.com.
+const GITHUB_REGISTRY: &str = "ghcr.io";
+
+/// The host of the container registry of GitLab.com.
+const GITLAB_REGISTRY: &str = "registry.gitlab.com";
 
 /// The host of `forge`'s public instance.
 const fn public_host(forge: Forge) -> &'static str {
@@ -97,6 +104,35 @@ pub fn forge_of(host: &str) -> Option<Forge> {
         .find(|forge| public_host(*forge) == host)
 }
 
+/// Where the host of an API stands among its forge's: what
+/// [`is_server`] and [`container_registry_of`] both tell by.
+enum Placed {
+    /// The forge's public instance.
+    Public,
+    /// Any other instance, by the host of its web pages, with any port:
+    /// a `tenant` of GHE.com, which GitHub runs, or a server run by whoever
+    /// runs it.
+    At { host: String, tenant: bool },
+}
+
+/// Where the API of `forge` at `api` stands, by its origin; nothing where
+/// it is no API's URL.
+fn placed(forge: Forge, api: &str) -> Option<Placed> {
+    let origin = Base::new(api, Plain::Allowed).ok()?.origin();
+    let public = Base::new(public_api(forge), Plain::Refused).ok()?.origin();
+    if origin == public {
+        return Some(Placed::Public);
+    }
+    let (_, host) = origin.split_once("://")?;
+    let web = host
+        .strip_prefix("api.")
+        .filter(|web| forge == Forge::GitHub && tenant(web));
+    Some(Placed::At {
+        host: web.unwrap_or(host).to_owned(),
+        tenant: web.is_some(),
+    })
+}
+
 /// Whether the API at `api` is a server of `forge`'s own, run by whoever
 /// runs it, rather than the forge's public instance or, on GitHub, a
 /// GHE.com tenant, which GitHub runs: what a caller tells apart where a
@@ -105,21 +141,33 @@ pub fn forge_of(host: &str) -> Option<Forge> {
 /// of its host does not change it; what is no API's URL is no server.
 #[must_use]
 pub fn is_server(forge: Forge, api: &str) -> bool {
-    let Ok(base) = Base::new(api, Plain::Allowed) else {
-        return false;
-    };
-    let origin = base.origin();
-    let public = Base::new(public_api(forge), Plain::Refused).map(|public| public.origin());
-    if public.is_ok_and(|public| public == origin) {
-        return false;
+    matches!(placed(forge, api), Some(Placed::At { tenant: false, .. }))
+}
+
+/// The host of the container registry beside `forge`'s API at `api`, with
+/// any port, as an image's name begins with it: `ghcr.io` for github.com,
+/// `containers.<host>` for a GHE.com tenant and for a GitHub Enterprise
+/// Server, which has one where its administrator turned on subdomain
+/// isolation; `registry.gitlab.com` for GitLab.com; and on Forgejo the
+/// instance's own host. Nothing for a self-managed GitLab, whose
+/// administrator chooses the host and the port and whose API names them
+/// with each [`Image`](crate::Image), and for what is no API's URL.
+#[must_use]
+pub fn container_registry_of(forge: Forge, api: &str) -> Option<String> {
+    match (forge, placed(forge, api)?) {
+        (Forge::GitHub, Placed::Public) => Some(GITHUB_REGISTRY.to_owned()),
+        (Forge::GitHub, Placed::At { host, .. }) => Some(format!("containers.{host}")),
+        (Forge::GitLab, Placed::Public) => Some(GITLAB_REGISTRY.to_owned()),
+        (Forge::GitLab, Placed::At { .. }) => None,
+        (Forge::Forgejo, Placed::Public) => Some(CODEBERG_HOST.to_owned()),
+        (Forge::Forgejo, Placed::At { host, .. }) => Some(host),
     }
-    let host = origin.split_once("://").map_or("", |(_, host)| host);
-    !(forge == Forge::GitHub && host.strip_prefix("api.").is_some_and(tenant))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::api::{CODEBERG_API, GITHUB_API, GITLAB_API};
 
     #[test]
     fn a_public_instance_s_host_names_its_forge_and_its_own_api() {
@@ -193,5 +241,43 @@ mod tests {
         }
         assert!(!is_server(Forge::GitHub, "git.example"));
         assert!(!is_server(Forge::GitHub, "ftp://git.example"));
+    }
+
+    #[test]
+    fn a_registry_is_beside_its_api_where_the_forge_places_it() {
+        for (forge, api, registry) in [
+            (Forge::GitHub, GITHUB_API, Some("ghcr.io")),
+            (
+                Forge::GitHub,
+                "https://api.Acme.ghe.com/",
+                Some("containers.acme.ghe.com"),
+            ),
+            (
+                Forge::GitHub,
+                "https://ghe.example/api/v3",
+                Some("containers.ghe.example"),
+            ),
+            (Forge::GitLab, GITLAB_API, Some("registry.gitlab.com")),
+            (Forge::GitLab, "https://git.example/api/v4", None),
+            (Forge::Forgejo, CODEBERG_API, Some("codeberg.org")),
+            (
+                Forge::Forgejo,
+                "http://git.example:3000/api/v1",
+                Some("git.example:3000"),
+            ),
+            // A host of GHE.com's form is a server of another forge's own.
+            (
+                Forge::Forgejo,
+                "https://api.acme.ghe.com/api/v1",
+                Some("api.acme.ghe.com"),
+            ),
+            (Forge::GitHub, "ghe.example", None),
+        ] {
+            assert_eq!(
+                container_registry_of(forge, api).as_deref(),
+                registry,
+                "{api}"
+            );
+        }
     }
 }
