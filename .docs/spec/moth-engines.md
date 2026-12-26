@@ -34,9 +34,9 @@ among them. `queue` and `sql` are tested over SQLite in memory,
 - **The feature crate** for what names `App`, `Hold`, a start step, a job
   of an application, an extractor, an answer or a route.
 
-A feature crate re-exports nothing of its engine: an application names
-`lunarlight-queue` for a `Consumer` and `lunarlight-moth-queue` for
-`app.queue(consumer)`. An engine re-exports what its own caller writes
+A feature crate re-exports nothing of its engine, which `lunarlight-arch`
+holds: an application names `lunarlight-queue` for a `Consumer` and
+`lunarlight-moth-queue` for `app.queue(consumer)`. An engine re-exports what its own caller writes
 beside it, as `queue` does `Failure`.
 
 An engine keeps its `problem` feature off, as every component does. The
@@ -56,6 +56,8 @@ the same whoever runs it:
 
 ## Sign-in
 
-`moth-auth` holds its engine and its extractors in one crate. Its parts
-below it are components: `session`, `token`, `oauth`, `webauthn`, `webhook`
-and `crypto`'s `password`.
+`moth-auth` holds its engine and its extractors in one crate, over the
+components `session`, `token`, `oauth`, `webauthn`, `webhook` and
+`crypto`'s `password`. Its `Session`, its `Bearer` and its refusals are
+what a handler takes and answers, by traits of Moth's core that only the
+crate of the trait or of the type may implement.
