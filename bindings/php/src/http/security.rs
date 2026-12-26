@@ -35,7 +35,13 @@ kinds!(
     /// What a page tells the site a link or a request of it goes to of its
     /// own address.
     ReferrerPolicy = "Lunarlight\\Http\\Referrer", default NoReferrer, into security::Referrer, [
-        /// Nothing.
+        /// Nothing, not to its own origin either. A form of such a page
+        /// that posts, to its own origin too, is sent with `Origin: null`
+        /// (Fetch, "append a request `Origin` header",
+        /// <https://fetch.spec.whatwg.org/#append-a-request-origin-header>),
+        /// which a service that holds an `Origin` to its own refuses.
+        /// `SameOrigin` tells another site as little and leaves the
+        /// `Origin` whole.
         NoReferrer = "NoReferrer": "no-referrer",
         /// The whole address to its own origin, and nothing to another.
         SameOrigin = "SameOrigin": "same-origin",
@@ -79,8 +85,9 @@ impl SecurityHeaders {
     const HSTS_SECONDS: i64 = 31_536_000;
 
     /// Every part, as strict as a page that is all its own can be held:
-    /// `Csp::strict()`, a year of TLS alone for this host, `nosniff`, no
-    /// referrer, and no framing.
+    /// `Csp::strict()`, a year of TLS alone for this host, `nosniff`,
+    /// `Referrer::SameOrigin`, which tells another site nothing and leaves
+    /// a page's own forms their `Origin`, and no framing.
     pub fn strict() -> Self {
         Self(Some(security::SecurityHeaders::strict()))
     }
