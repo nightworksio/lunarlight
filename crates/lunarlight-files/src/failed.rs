@@ -25,6 +25,19 @@ pub enum FilesErrorKind {
     /// The file holds more bytes than the read's bound, or the directory
     /// more names than the listing's.
     TooLarge,
+    /// A directory lies as many levels below the one listed as the listing
+    /// goes, so what it holds would lie deeper. Nothing below it was read.
+    TooDeep,
+    /// The cursor a listing was asked to go on after is not one this
+    /// listing gave: it was made for another kind of implementation, for
+    /// another root, another directory or another depth, or its text was
+    /// changed. Nothing was listed by it.
+    BadCursor,
+    /// What a listing is pinned to is gone: its pages are read at one
+    /// state of the files, as a commit is, and the implementation holds
+    /// that state no more. Nothing was listed, and the listing is started
+    /// again to be read at the state there is.
+    Expired,
     /// A directory on the way is somebody else's, and the write was asked
     /// to be in the writer's own.
     NotOwned,
@@ -49,6 +62,9 @@ impl FilesErrorKind {
         match self {
             Self::Escaped => "escaped",
             Self::TooLarge => "too_large",
+            Self::TooDeep => "too_deep",
+            Self::BadCursor => "bad_cursor",
+            Self::Expired => "expired",
             Self::NotOwned => "not_owned",
             Self::Absent => "absent",
             Self::Refused => "refused",
@@ -61,6 +77,9 @@ impl FilesErrorKind {
         match self {
             Self::Escaped => "a link or something other than a plain file stands on the way",
             Self::TooLarge => "it holds more than the read takes",
+            Self::TooDeep => "it lies deeper than the listing goes",
+            Self::BadCursor => "the cursor is not one this listing gave",
+            Self::Expired => "what the listing is pinned to is gone",
             Self::NotOwned => "a directory on the way is somebody else's",
             Self::Absent => "a directory on the way is not there",
             Self::Refused => "the platform refused",
@@ -113,6 +132,32 @@ impl FilesError {
             place,
             format_args!("the listing takes at most {most} {unit}"),
         )
+    }
+
+    /// The directory `path` lies `depth` levels below the one listed, which
+    /// is as deep as the listing goes, so its files would lie deeper.
+    #[must_use]
+    pub fn too_deep(path: &Below, depth: usize) -> Self {
+        let unit = if depth == 1 { "level" } else { "levels" };
+        Self::new(
+            FilesErrorKind::TooDeep,
+            path,
+            format_args!("the listing goes {depth} {unit} deep"),
+        )
+    }
+
+    /// The cursor a listing of `place` was asked to go on after is not one
+    /// it gave. Nothing of the cursor is quoted: it is a stranger's text.
+    #[must_use]
+    pub fn bad_cursor(place: Place<'_>) -> Self {
+        Self::at(FilesErrorKind::BadCursor, place, "")
+    }
+
+    /// What the listing of `place` is pinned to is gone, so its next page
+    /// cannot be read as the pages before were.
+    #[must_use]
+    pub fn expired(place: Place<'_>) -> Self {
+        Self::at(FilesErrorKind::Expired, place, "start the listing again")
     }
 
     /// `path` holds more than `most` bytes.
@@ -242,6 +287,51 @@ mod tests {
     }
 
     #[test]
+    fn a_directory_too_deep_names_how_deep_the_listing_goes() {
+        let error = FilesError::too_deep(&path(), 2);
+        assert_eq!(error.reason(), FilesErrorKind::TooDeep);
+        assert_eq!(error.path(), "state/kept.json");
+        assert_eq!(error.detail(), "the listing goes 2 levels deep");
+        assert_eq!(
+            FilesError::too_deep(&path(), 1).detail(),
+            "the listing goes 1 level deep"
+        );
+        assert_eq!(
+            FilesError::too_deep(&path(), 0).detail(),
+            "the listing goes 0 levels deep"
+        );
+    }
+
+    #[test]
+    fn a_listing_whose_pin_is_gone_says_to_start_again() {
+        let error = FilesError::expired(Place::Root);
+        assert_eq!(error.reason(), FilesErrorKind::Expired);
+        assert_eq!(
+            error.to_string(),
+            ".: what the listing is pinned to is gone: start the listing again"
+        );
+        assert_eq!(
+            FilesError::expired(Place::Below(&path())).path(),
+            path().as_str()
+        );
+    }
+
+    #[test]
+    fn a_cursor_refused_names_the_place_and_quotes_nothing() {
+        let error = FilesError::bad_cursor(Place::Root);
+        assert_eq!(error.reason(), FilesErrorKind::BadCursor);
+        assert_eq!(
+            error.to_string(),
+            ".: the cursor is not one this listing gave"
+        );
+        let below = path();
+        assert_eq!(
+            FilesError::bad_cursor(Place::Below(&below)).path(),
+            "state/kept.json"
+        );
+    }
+
+    #[test]
     fn each_kind_has_its_name_and_its_words() {
         for (kind, name, said) in [
             (FilesErrorKind::Escaped, "escaped", "a link"),
@@ -249,6 +339,21 @@ mod tests {
                 FilesErrorKind::TooLarge,
                 "too_large",
                 "more than the read takes",
+            ),
+            (
+                FilesErrorKind::TooDeep,
+                "too_deep",
+                "it lies deeper than the listing goes",
+            ),
+            (
+                FilesErrorKind::BadCursor,
+                "bad_cursor",
+                "the cursor is not one this listing gave",
+            ),
+            (
+                FilesErrorKind::Expired,
+                "expired",
+                "what the listing is pinned to is gone",
             ),
             (FilesErrorKind::NotOwned, "not_owned", "somebody else's"),
             (FilesErrorKind::Absent, "absent", "is not there"),

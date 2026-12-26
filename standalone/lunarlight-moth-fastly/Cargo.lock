@@ -710,6 +710,7 @@ dependencies = [
 name = "lunarlight-files"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-encoding",
  "lunarlight-glob",
  "lunarlight-port",
  "lunarlight-secret",

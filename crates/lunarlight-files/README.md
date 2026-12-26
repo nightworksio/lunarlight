@@ -42,13 +42,22 @@ What is here:
   when it was last changed. `DynFiles` is its twin as a trait object.
 - `Entry`, a name in a listed directory, with its `EntryKind`, and
   `Place`, where a listing reads: the root or a directory below it.
+- `Walk`, how the files below a directory are listed, of that
+  directory alone or however deep, within bounds on its depth, on the
+  files it names in all and on those of one page. A page is a
+  `Walked`: each file a `Found`, in the order of the bytes of its
+  path, and the `Cursor` the next page is asked for with.
+- `Listing` and `Descent`, what an implementation fills a page
+  through, so that each reads a cursor, orders the files and holds the
+  bounds as every other does.
 - `FilesError`, why an implementation did not do what it was asked,
   `FilesErrorKind::Unsupported` among its reasons, for what an
   implementation cannot do in one step and so does not do; and
   `Error`, why a path was refused.
 - `Objects`, the port of a store of whole objects by key, a bucket,
-  which has no directories, with `DynObjects` and `ObjectsError`;
-  and `ObjectFiles`, the `Files` kept in one, each directory a
+  which has no directories, with `DynObjects` and `ObjectsError`,
+  and `Keys`, what it names of the keys below a prefix; and
+  `ObjectFiles`, the `Files` kept in one, each directory a
   marker, so that a file and a directory are kept apart in a bucket as
   they are on a disk.
 
@@ -57,6 +66,38 @@ of their own: `lunarlight-files-std`, over the standard library and, on
 Unix, the directory-handle calls, whose promises on each platform are
 written there; and for each kind of bucket an adapter of its own,
 which writes the `Objects` its files are kept in.
+
+## A cursor
+
+A `Cursor` is text an implementation made: the kind of
+implementation, whether the listing goes deep, how many files the pages
+before named, the path of the last of them, and what the implementation
+pinned the listing to, as a branch's files pin a commit. It holds no
+secret, so a program hands it to its own caller and takes it back.
+
+What comes back is a stranger's text. It is read within
+`MOST_CURSOR_BYTES`, and refused as `FilesErrorKind::BadCursor`
+unless it is, to the byte, what this kind of implementation writes for
+a listing as deep, and its path is one as a `Below` keeps it, below
+the directory listed and no deeper than the listing goes.
+
+It ends in a sum of that text, of the directory listed and of what the
+implementation names its root by: a bucket, a directory of the host, a
+repository and a branch. Neither is written in it, so a cursor is taken
+only at the root and the directory it was made for.
+
+The sum tells a cursor that was cut, retyped or carried elsewhere; it is
+no seal. A cursor somebody wrote by its form names a place in a listing
+they could ask for from its start, and a count that bounds their own
+listing alone.
+
+Of a pinned listing they name the pin too, and so any state the
+implementation still holds, as any commit whose id they know. A program
+that lets a stranger list a branch and not its other commits keeps the
+cursor, and hands out a name for it.
+
+A listing whose pin is gone is refused as
+`FilesErrorKind::Expired`, and is started again.
 
 ## Credentials
 
