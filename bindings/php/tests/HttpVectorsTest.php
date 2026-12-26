@@ -106,7 +106,7 @@ final class HttpVectorsTest extends VectorsTestCase
                 'form' => self::form($path, $input),
                 'host' => self::host($path, $input),
                 'idempotency' => self::idempotency($path, $input),
-                'local' => self::admits($input),
+                'local' => self::admits($path, $input),
                 'mail-date' => self::seconds(HttpDate::mail($input->text('text'))),
                 'media' => self::media($input),
                 'percent' => self::percent($path, $input),
@@ -399,8 +399,11 @@ final class HttpVectorsTest extends VectorsTestCase
         }
     }
 
-    /** Whether the request of a case below `local/admits/` is let through where its API listens. */
-    private static function admits(Input $input): bool
+    /**
+     * Whether the request of a case below `local/` is let through where its API listens: by its `Host` and its
+     * `Origin`, or by the one of them its directory names.
+     */
+    private static function admits(string $path, Input $input): bool
     {
         $place = $input->object('listening');
         $listening = Listening::here($place->number('port'));
@@ -413,7 +416,14 @@ final class HttpVectorsTest extends VectorsTestCase
         foreach ($place->texts('names') as $name) {
             $listening = $listening->named(HostName::of($name));
         }
-        $listening->admits(self::headers($input));
+        $headers = self::headers($input);
+        if (str_starts_with($path, 'local/host/')) {
+            $listening->admitsHost($headers);
+        } elseif (str_starts_with($path, 'local/origin/')) {
+            $listening->admitsOrigin($headers);
+        } else {
+            $listening->admits($headers);
+        }
 
         return true;
     }

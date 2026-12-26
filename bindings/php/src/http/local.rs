@@ -90,4 +90,28 @@ impl Listening {
             .admits(&headers.0)
             .map_err(NotHere::thrown)
     }
+
+    /// That the one `Host` of `headers` names a name this answers to at
+    /// its port, whatever the `Origin` says.
+    ///
+    /// # Errors
+    ///
+    /// A `NotHere` of `host` where it does not, and as `encrypted()`.
+    pub fn admits_host(&self, headers: &Headers) -> Result<(), PhpException> {
+        held(self.0.as_ref())?
+            .admits_host(&headers.0)
+            .map_err(NotHere::thrown)
+    }
+
+    /// That the `Origin` of `headers`, where it has one, names an origin
+    /// this listens at, whatever the `Host` says.
+    ///
+    /// # Errors
+    ///
+    /// A `NotHere` of `origin` where it does not, and as `encrypted()`.
+    pub fn admits_origin(&self, headers: &Headers) -> Result<(), PhpException> {
+        held(self.0.as_ref())?
+            .admits_origin(&headers.0)
+            .map_err(NotHere::thrown)
+    }
 }
