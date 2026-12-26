@@ -10,6 +10,45 @@ The core writes a line for each request, answer, refusal and problem, and
 each line a handler writes through its `Logger`. `App::log` names where
 they go; [routing](routing.md#the-pipeline) shows one held in a test.
 
+A line is a text for a person, and fields for a machine where you add
+them. Every field passes the redactor, by its name and by its value:
+
+<!-- from: crates/lunarlight-moth/src/log.rs -->
+
+```rust
+async fn order(logger: Logger) -> &'static str {
+    logger.info("an order was placed");
+    // Each line this one writes says which order.
+    let logger = logger.with([field("order.id", "o-17"), field("order.lines", 3)]);
+    logger.info("its payment was asked for");
+    logger.warning("its payment is late");
+    "placed"
+}
+```
+
+`LogLines` writes lines as text or as JSON lines, and each host has a sink
+for what its platform reads best. On a native process, `Queued` writes them
+on a thread of its own, so a slow output holds no request up:
+
+<!-- from: crates/lunarlight-moth-tokio/src/queued.rs -->
+
+```rust
+let app = App::new(()).log(Queued::stderr(LogForm::Json)?);
+```
+
+`recorded` sends them to an OTLP collector too, each in its request's span:
+
+<!-- from: crates/lunarlight-moth-otel/src/lib.rs -->
+
+```rust
+let app = App::new(())
+    .recorded(&logger, Arc::clone(&collector))
+    .post("/orders", order)?;
+```
+
+What a field may be named, how much of one is kept and what each host
+writes are in [Moth's logs](../spec/moth-logs.md).
+
 A host's own lines pass the same redactor through `host_line`:
 
 <!-- from: crates/lunarlight-moth/src/log.rs -->

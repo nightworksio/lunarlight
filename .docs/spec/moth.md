@@ -219,13 +219,13 @@ on for each part below):
   in hexadecimal, or counted out where the host gives no source. Each
   request and its answer is a line, as is each refusal and problem (an
   error where the status is a 5xx), and so is each line a handler writes
-  through its logger, each with the request's id. Every line passes
-  through `redact` first, and where no redactor could be built a line
-  saying so is written in its place. A host's own lines, that it listens
-  or that the application did not start, pass through the application's
-  redactor, or one of the rules that ship where it holds no application,
-  and are written alike, by the core's one function, to the host's own
-  log.
+  through its logger, each with the request's id, typed fields and the
+  span it was written in. Every line passes through `redact` first, and
+  where no redactor could be built a line saying so is written in its
+  place. A host's own lines, that it listens or that the application did
+  not start, pass through the application's redactor, or one of the rules
+  that ship where it holds no application. [Moth's logs](moth-logs.md) say
+  what a line holds and where each host writes it.
 - **A body limit.** A body longer than the limit, 1 MiB unless the
   application sets its own, or a `Content-Length` that announces one, is
   refused `too_large` before the request is routed, and the limit is what
