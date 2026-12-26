@@ -261,14 +261,35 @@ registries images and packages are published to; the others are in
   copied once for each version; its development branches are read apart,
   at `~dev`. A Python index's page is asked for as PEP 691's JSON first
   and PEP 503's HTML after, read as the media type it answers with, and
-  refused at another major version of the Simple API (PEP 629).
+  refused at another major version of the Simple API (PEP 629). One
+  answered as `application/json`, which PEP 691 declines as an alias, is
+  read only where its body is a page of the first major version, of the
+  project asked for.
 - crates.io's and Docker Hub's versions are read a page at a time: the
   first page alone, or back to a moment (`Versions::since`) within
-  `Limits::most_pages`. A next page is followed only below the API it was
-  asked of, and one anywhere else is refused as `Elsewhere`. An answer is
-  read within each registry's own bytes, 32 MiB of an npm packument or a
-  Python project's page, 16 MiB of Packagist's metadata and 4 MiB of a
-  page, and its versions and packages within `Limits`. Every JSON answer
-  is read through `json`'s strict reader. A credential is a secret, and a
-  refusal keeps what the registry said with anything that reads as a
-  credential withheld. Vectors under `vectors/registry/`.
+  `Limits::most_pages`. A page reaches back as far as the time its
+  listing is ordered by says: `created_at` on crates.io, a yanked version
+  among them, and `last_updated` on Docker Hub, never the push before it.
+  Docker Hub's tags are listed by name where `Versions::tags_by` says, and
+  then reach back to no moment.
+- A next page is followed only below the API it was asked of. One
+  anywhere else is sent no request: it ends the listing, which is handed
+  over as far as it was read, `whole` false, with `Elsewhere` and its
+  origin. `Api::pages_by_number` asks a mirror of Docker Hub for each page
+  by its number, below the mirror's own base, whatever URL it hands on.
+- A Packagist vendor is listed by packagist.org's `list.json` for
+  `Api::public`, and by the Composer repository's own `packages.json` for
+  an API at a base; `Api::vendors_listed_at` names the base and the
+  `VendorListing` instead. The credential goes there only where it is
+  below the API's base.
+- `Packages::counted` is how many repositories Docker Hub counts in a
+  namespace, and `Namespace::first_page` reads no further, as Docker Hub
+  refuses the pages past the first hundred without an account. A listing
+  that names a package outside the namespace is refused as `Outside`, and
+  `Error::named` is that name, what reads as a credential withheld.
+- An answer is read within each registry's own bytes, 32 MiB of an npm
+  packument or a Python project's page, 16 MiB of Packagist's metadata
+  and 4 MiB of a page, and its versions and packages within `Limits`.
+  Every JSON answer is read through `json`'s strict reader. A credential
+  is a secret, and a refusal keeps what the registry said with anything
+  that reads as a credential withheld. Vectors under `vectors/registry/`.
