@@ -32,7 +32,7 @@ import math
 import os
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any, ClassVar, Final, Literal, NamedTuple, TypeVar, final
 
 import lunarlight_native
@@ -165,9 +165,8 @@ One = str | bool | int | float
 """A text, a flag, a whole number of 64 bits or a double."""
 
 Value = One | Sequence[str] | Sequence[bool] | Sequence[int] | Sequence[float]
-"""What an attribute says: a text, a flag, a whole number of 64 bits or a
-double, or a list or a tuple of values of one of these kinds. A whole number
-among doubles is a double, as Python takes one for the other."""
+"""What an attribute says: one, or a list or a tuple of ones of one kind. A
+whole number among doubles is a double, as Python takes one for the other."""
 
 Attributes = Mapping[str, Value] | Iterable[tuple[str, Value]]
 """Attributes, by key."""
@@ -375,23 +374,18 @@ def _attribute(key: str, value: Value) -> dict[str, Any]:
     if len(kinds) > 1:
         raise TypeError("a list says values of one kind")
     # An empty list says nothing of its kind, so it is one of texts.
-    kind = next(iter(kinds), "text")
-    return {"key": key, f"{kind}s": [said for _, said in values]}
+    return {"key": key, f"{next(iter(kinds), 'text')}s": [said for _, said in values]}
 
 
 def _said(value: object) -> tuple[str, One]:
-    """The kind of ``value`` as the bridge names it, and the value as it
-    reads it."""
+    """The kind of ``value`` as the bridge names it, and the value it reads."""
     if isinstance(value, bool):
         return "bool", value
     if isinstance(value, int):
         return "int", value
     if isinstance(value, float):
-        if math.isnan(value):
-            return "double", "NaN"
-        if math.isinf(value):
-            return "double", "Infinity" if value > 0 else "-Infinity"
-        return "double", value
+        # Python's own JSON writes one that is no number by the bridge's names.
+        return "double", value if math.isfinite(value) else json.dumps(value)
     if isinstance(value, str):
         return "text", value
     raise TypeError("an attribute's value is a str, a bool, an int or a float, or a list of one of them")
@@ -424,14 +418,7 @@ class Limits:
     series: int = 2000
 
     def _written(self) -> dict[str, int]:
-        return {
-            "records": self.records,
-            "batch": self.batch,
-            "attributes": self.attributes,
-            "value": self.value,
-            "wait_ms": self.wait_ms,
-            "series": self.series,
-        }
+        return asdict(self)
 
 
 @final
