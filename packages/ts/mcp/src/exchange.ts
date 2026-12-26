@@ -93,8 +93,8 @@ export class Exchange {
         }
         const request = read.one;
         if (request instanceof RpcInvalid || request.version !== '2.0') {
-            const { id } = request;
-            return refused(usable(id) ? id : null, RPC_FAILURES.invalidRequest);
+            const named = usable(request.id) ? request.id : null;
+            return refused(named, RPC_FAILURES.invalidRequest);
         }
         const { id } = request;
         if (id === undefined) {
