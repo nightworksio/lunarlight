@@ -391,7 +391,8 @@ type Admits<'a> = &'a (dyn Fn(&Parts) -> Result<(), Refusal> + Sync);
 /// `app`'s answer to the request of `head`, its body read from `request`
 /// as far as the application reads one, and let in by `admits` where it
 /// opens a connection the host holds; a stream of events it answers with
-/// is handed to `keep` before it is written.
+/// is handed to `keep` before it is written. A body that broke off is
+/// `app`'s to refuse, and a line of the host's says so.
 async fn answered(
     app: &dyn Application,
     head: Parts,
@@ -404,7 +405,12 @@ async fn answered(
         && let Some(body) = request.body()
         && read(&body, &mut taken).await.is_err()
     {
-        return unserved(Some(app), &Unserved::Body);
+        said(Some(app), "the request's body broke off before it was read");
+        let head = http::Request::from_parts(head, ());
+        let refused = app
+            .answer_unread(head, lunarlight_moth::Unread::Broken)
+            .await;
+        return respond(&Outgoing::from(refused));
     }
     let place = SecretText::plain(head.uri.path());
     let asked = http::Request::from_parts(head, taken.into_body());

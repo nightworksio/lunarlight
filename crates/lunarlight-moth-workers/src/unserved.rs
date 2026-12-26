@@ -18,8 +18,6 @@ pub(crate) enum Unserved {
     Unstarted,
     /// The request's head cannot be held as an `http` request.
     Head(Unread),
-    /// The request's body broke off before it was read.
-    Body,
     /// The binding a request is sent on through is not one the Worker
     /// has, by its name in the Worker's configuration.
     Unbound(String),
@@ -40,7 +38,7 @@ impl Unserved {
     pub(crate) const fn common(&self) -> Option<lunarlight_moth::Unserved> {
         match self {
             Self::Unstarted => Some(lunarlight_moth::Unserved::Unstarted),
-            Self::Head(_) | Self::Body => Some(lunarlight_moth::Unserved::Unread),
+            Self::Head(_) => Some(lunarlight_moth::Unserved::Unread),
             Self::Unbound(_) | Self::Unforwarded | Self::Unupgraded | Self::Unheld => None,
         }
     }
@@ -77,7 +75,6 @@ impl fmt::Display for Unserved {
         match self {
             Self::Unstarted => f.write_str("the application is not started"),
             Self::Head(unread) => unread.fmt(f),
-            Self::Body => f.write_str("the request's body broke off before it was read"),
             Self::Unbound(name) => write!(f, "the Worker has no binding `{name}`"),
             Self::Unforwarded => {
                 f.write_str("the Durable Object the request was sent on to did not answer it")

@@ -118,10 +118,13 @@
 //! `lunarlight_moth::Unserved` says:
 //!
 //! - `503` where it did not build or start;
-//! - `400` where the request cannot be held as an `http` request or its
-//!   body broke off;
+//! - `400` where the request cannot be held as an `http` request;
 //! - `500` where the Worker's configuration lacks a binding the request is
 //!   sent on through.
+//!
+//! A request whose body breaks off before it is read is the application's
+//! to refuse, as [`Refusal::Broken`](lunarlight_moth::Refusal::Broken),
+//! and a line on the console says so.
 //!
 //! A status Fetch sends no response with, outside 200 to 599, is answered
 //! `500`.

@@ -5,7 +5,7 @@ use std::time::SystemTime;
 
 use http::request::Parts;
 use http::{HeaderMap, Request};
-use lunarlight_moth::{App, Hold, JobError, Level, Line, Refusal, Response, Taken, Then};
+use lunarlight_moth::{App, Hold, JobError, Level, Line, Refusal, Response, Taken, Then, Unread};
 use lunarlight_moth_queue::{AppQueues, Queues};
 use lunarlight_moth_workflow::{AppWorkflows, Workflows};
 use lunarlight_port::Boxed;
@@ -29,6 +29,10 @@ pub(crate) trait Application {
 
     /// The application's answer to `request`.
     fn answer(&self, request: Request<Vec<u8>>) -> Boxed<'_, Response>;
+
+    /// The application's answer to `request`, whose body the host could not
+    /// read whole, as `unread` says.
+    fn answer_unread(&self, request: Request<()>, unread: Unread) -> Boxed<'_, Response>;
 
     /// The application's answer to `request`, which opens a connection
     /// the host holds, once `admits` let in what its admissions found.
@@ -77,6 +81,10 @@ impl<C: Send + Sync + 'static, K: Hold> Application for App<C, K> {
 
     fn answer(&self, request: Request<Vec<u8>>) -> Boxed<'_, Response> {
         Box::pin(App::answer(self, request))
+    }
+
+    fn answer_unread(&self, request: Request<()>, unread: Unread) -> Boxed<'_, Response> {
+        Box::pin(App::answer_unread(self, request, unread))
     }
 
     fn answer_admitting<'a>(
