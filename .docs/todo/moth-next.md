@@ -157,7 +157,7 @@ write. What is missing is refused as the application starts.
 
 ## Running it
 
-- [ ] **P10.69 Logs a machine reads.** (M) A line has typed fields, the trace
+- [x] **P10.69 Logs a machine reads.** (M) A line has typed fields, the trace
       and the span it belongs to, by OpenTelemetry's log model, written as
       text, as JSON or over OTLP. Each field passes the redactor.
 - [ ] **P10.70 Settings as one type.** (M) An application reads its settings
