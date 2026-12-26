@@ -1,10 +1,13 @@
 // Builds the example `conformance_component`, the application every host is held to,
 // serves it in Spin, and asks it the shared suite of vectors/moth/hosts/ over HTTP;
-// prints that it conforms, or each answer that was not the one its case expects.
+// prints that it conforms, or each answer that was not the one its case expects. Its
+// files are kept in a stand-in for S3 of this script's own, which holds each request
+// Spin sends to its signature.
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { REGION, s3 } from "../../lunarlight-files-s3/tests/s3.mjs";
 import { conform, hello, overHttp, panicked, said, started } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const built = execFileSync(
@@ -13,6 +16,8 @@ const built = execFileSync(
   { cwd: join(import.meta.dirname, ".."), encoding: "utf8", maxBuffer: 2 ** 30, stdio: ["ignore", "pipe", "inherit"] },
 );
 const wasm = JSON.parse(built.match(/"[^"]*conformance_component\.wasm"/)[0]);
+
+const bucket = await s3();
 
 // The application in a directory of its own, whose key-value store starts empty.
 const home = mkdtempSync(join(process.argv[2], "spin-conformance-"));
@@ -32,6 +37,8 @@ component = "web"
 [component.web]
 source = "app.wasm"
 key_value_stores = ["default"]
+allowed_outbound_hosts = [${JSON.stringify(bucket.url)}]
+environment = { AWS_REGION = "${REGION}", AWS_ENDPOINT_URL_S3 = ${JSON.stringify(bucket.url)} }
 `,
 );
 
@@ -56,8 +63,9 @@ try {
   const up = (port) =>
     (host = spawn("spin", ["up", "--listen", `127.0.0.1:${port}`], { cwd: home, stdio: ["ignore", "ignore", "inherit"] }));
   const { port, gone } = await started(up, (port) => hello(overHttp(port)));
-  said(await Promise.race([asked(port, { unwinds: false, files: false }), gone]));
+  said(await Promise.race([asked(port, { unwinds: false }), gone]));
 } finally {
   host?.kill();
+  bucket.end();
   rmSync(home, { recursive: true, force: true });
 }
