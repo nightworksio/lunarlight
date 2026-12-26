@@ -128,9 +128,12 @@ pull request of its own or a stack of them.
 - [ ] **P9.146 `webauthn`: the FIDO Metadata Service, and roots for each
       model.** (agent: `lunarlight-extractor`, L) With them, App Attest
       without the caller's key id.
-- [ ] **P9.147 `crypto`: a leaf under a CA with name constraints, a
+- [x] **P9.147 `crypto`: a leaf under a CA with name constraints, a
       PKCS#12 bundle read, and the names of a certificate.** (agent:
-      `lunarlight-extractor`, L)
+      `lunarlight-extractor`, L) A chain is held to the name constraints of
+      its authorities, `x509::Authority` issues a certificate within its
+      own, and `RustCrypto::unbundled` reads a bundle by its password, in
+      Rust, TypeScript and PHP, with vectors.
 - [ ] **P9.148 Sigstore, keyless.** (agent: `lunarlight-extractor`, L) A
       signature of cosign's and a DSSE bundle checked by Fulcio's identity
       and Rekor's signed entry timestamp.
