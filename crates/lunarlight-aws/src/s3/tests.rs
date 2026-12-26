@@ -317,6 +317,7 @@ fn each_kind_has_its_name() {
         (S3Kind::Refused, "refused"),
         (S3Kind::TooLarge, "too_large"),
         (S3Kind::Undated, "undated"),
+        (S3Kind::Listing, "bad_listing"),
     ] {
         assert_eq!(kind.name(), name);
         assert_ne!(S3Error::new(kind).to_string(), "");
