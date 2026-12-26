@@ -1,20 +1,23 @@
 //! A branch, as a key-value store.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use lunarlight_forge::{
-    Change, Committing, EntryKind, Error, FileAt, Forge, Kind, MOST_CHANGED, MOST_TEXTS,
-    Repository, Revision,
+    Change, Committing, Error, Forge, Kind, MOST_CHANGED, Repository, Revision,
 };
 use lunarlight_http::{Http, run};
 use lunarlight_rand::Random;
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
-use crate::key::{directory, key_of, mark, path, taken};
+use crate::key::{mark, path, taken};
 use crate::remembered::Remembered;
-use crate::stored::{drawn, read, written};
+use crate::stored::{drawn, foreign, read, written};
+
+mod listing;
+
+pub use listing::Listing;
 
 /// How many times a write is tried where the forge refuses it as a conflict
 /// while the file still holds what the caller expects. GitHub refuses a
@@ -60,8 +63,12 @@ struct Held {
 /// GitHub's and GitLab's GraphQL APIs a hundred to a query, and through the
 /// REST API one request each where the forge has none, refuses the query,
 /// or answers a file that is not text, or not whole. [`keys`](Kv::keys)
-/// reads the tree alone. A file another wrote at a key's path is refused,
-/// so keep the store below a directory of its own.
+/// reads the tree alone.
+///
+/// A file another wrote at a key's path is refused as
+/// [`Foreign`](lunarlight_store::FailedKind::Foreign), and a
+/// [`listing`](BranchKv::listing) passes over it and names its key; one
+/// anywhere else in the branch is passed over by both.
 ///
 /// [`Limits`]: lunarlight_forge::Limits
 pub struct BranchKv<H, R> {
@@ -212,8 +219,11 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         path: &str,
     ) -> Result<Option<(Stamped, Revision)>, StoreError> {
         let flow = self.repository.file(reference, path).map_err(failed)?;
-        let Some(file) = run(flow, &self.http).await.map_err(failed)? else {
-            return Ok(None);
+        let file = match run(flow, &self.http).await {
+            Ok(Some(file)) => file,
+            Ok(None) => return Ok(None),
+            Err(error) if matches!(error.reason(), Kind::NotAFile) => return Err(foreign()),
+            Err(error) => return Err(failed(error)),
         };
         let revision = file.revision().clone();
         Ok(Some((read(file.into_content())?, revision)))
@@ -470,122 +480,6 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         }
         Ok(())
     }
-
-    /// The value of each of `listed`, read through the forge's GraphQL API
-    /// a hundred at a time where it has one that reads them, and through
-    /// its REST API where it has none, refuses the query, or answers a file
-    /// it does not hold whole as text; none where the file is gone.
-    ///
-    /// # Errors
-    ///
-    /// Where a file is not one the store wrote, or the forge does not
-    /// answer, or answers that it may later.
-    async fn values(&self, listed: &[Listed]) -> Result<Vec<Option<Vec<u8>>>, StoreError> {
-        let mut values = Vec::with_capacity(listed.len());
-        for some in listed.chunks(MOST_TEXTS) {
-            let asked: Vec<FileAt> = some
-                .iter()
-                .map(|listed| {
-                    FileAt::new(listed.at.as_deref().unwrap_or(&self.branch), &listed.path)
-                })
-                .collect();
-            for (answered, file) in self.texts(&asked).await?.into_iter().zip(&asked) {
-                let value = match answered {
-                    Some(content) => Some(read(content)?.value),
-                    None => self
-                        .read_at(file.reference(), file.path())
-                        .await?
-                        .map(|(stamped, _)| stamped.value),
-                };
-                values.push(value);
-            }
-        }
-        Ok(values)
-    }
-
-    /// What the forge's GraphQL API answers of each of `asked`: nothing of
-    /// any where the forge has none that reads them, or it refuses the
-    /// query, as where the token may not use it, so each is read through
-    /// the REST API.
-    ///
-    /// # Errors
-    ///
-    /// Where it does not answer, or answers that it may later.
-    async fn texts(&self, asked: &[FileAt]) -> Result<Vec<Option<Vec<u8>>>, StoreError> {
-        let none = || vec![None; asked.len()];
-        let Ok(flow) = self.repository.texts(asked) else {
-            return Ok(none());
-        };
-        match run(flow, &self.http).await {
-            Ok(read) => Ok(read),
-            Err(error) if error.transient() => Err(failed(error)),
-            Err(_) => Ok(none()),
-        }
-    }
-
-    /// The file of each value below `prefix`, longer than it, as the tree
-    /// of the prefix's directory lists them, and where each is read: on
-    /// GitHub, a file the store wrote that the tree lists as it was before
-    /// the write is read at the write's commit, or passed over where the
-    /// write removed it, and one it made that the tree does not list yet is
-    /// read there too.
-    ///
-    /// # Errors
-    ///
-    /// Where the tree is longer than is read, or the forge does not answer.
-    async fn listed(&self, prefix: &[String]) -> Result<Vec<Listed>, StoreError> {
-        let below = directory(&self.root, prefix)?;
-        let tree = self
-            .repository
-            .tree(
-                &self.branch,
-                Some(below.as_str()).filter(|below| !below.is_empty()),
-            )
-            .map_err(failed)?;
-        let entries = match run(tree, &self.http).await.map_err(failed)? {
-            Some(listed) if !listed.whole() => {
-                return Err(StoreError::refused(
-                    "the tree below the prefix is longer than is read: raise the API's limits",
-                ));
-            }
-            Some(listed) => listed.into_items(),
-            None => Vec::new(),
-        };
-        let mut files: BTreeMap<String, (Vec<String>, Option<Revision>)> = BTreeMap::new();
-        for entry in entries {
-            let Some(key) = key_of(&self.root, entry.path()) else {
-                continue;
-            };
-            if entry.kind() == EntryKind::File && key.len() > prefix.len() {
-                let revision = Revision::new(entry.sha());
-                files.insert(entry.path().to_owned(), (key, Some(revision)));
-            }
-        }
-        let mut at = BTreeMap::new();
-        for (path, wrote) in self.remembered.below(&below) {
-            let seen = files.get(&path).and_then(|(_, revision)| revision.as_ref());
-            if !wrote.before(seen) {
-                self.remembered.forget(&path);
-                continue;
-            }
-            if wrote.gone {
-                files.remove(&path);
-                continue;
-            }
-            if let Some(key) = key_of(&self.root, &path).filter(|key| key.len() > prefix.len()) {
-                files.entry(path.clone()).or_insert((key, None));
-                at.insert(path, wrote.commit);
-            }
-        }
-        Ok(files
-            .into_iter()
-            .map(|(path, (key, _))| Listed {
-                key,
-                at: at.remove(&path),
-                path,
-            })
-            .collect())
-    }
 }
 
 /// Whether `change`, a branch's first commit, keeps out of the paths the
@@ -601,14 +495,6 @@ fn apart(root: &str, change: &Change) -> Result<(), StoreError> {
         ));
     }
     Ok(())
-}
-
-/// The file of a value a tree lists, and the commit it is read at where it
-/// is not read at the branch.
-struct Listed {
-    key: Vec<String>,
-    path: String,
-    at: Option<String>,
 }
 
 impl<H, R> fmt::Debug for BranchKv<H, R> {
@@ -680,20 +566,18 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
         Ok(deleted.is_some())
     }
 
+    /// Every value below `prefix`, and refused as
+    /// [`Foreign`](lunarlight_store::FailedKind::Foreign) where one path
+    /// there holds what the store did not write, as a list has nowhere to
+    /// say it left one out; [`listing`](Self::listing) passes over it and
+    /// names it.
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
-        let listed = self.listed(prefix).await?;
-        let values = self.values(&listed).await?;
-        // A file deleted since the tree was read is passed over.
-        Ok(listed
-            .into_iter()
-            .zip(values)
-            .filter_map(|(listed, value)| {
-                Some(Pair {
-                    key: listed.key,
-                    value: value?,
-                })
-            })
-            .collect())
+        let listing = self.listing(prefix).await?;
+        if listing.passed.is_empty() {
+            Ok(listing.pairs)
+        } else {
+            Err(foreign())
+        }
     }
 
     /// One read of the tree of the prefix's directory, with none of the
@@ -701,12 +585,13 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
     /// within the API's [`Limits`](lunarlight_forge::Limits), and a list
     /// reads it so before it reads every value.
     ///
-    /// A file at a key's path is listed as the key's whoever wrote it, as
-    /// its value is not read; [`get`](Kv::get) refuses one the store did
-    /// not write.
+    /// What stands at a key's path is listed as the key's whoever wrote it,
+    /// as its value is not read; [`get`](Kv::get) refuses one the store did
+    /// not write, as [`Foreign`](lunarlight_store::FailedKind::Foreign).
     async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
-        let listed = self.listed(prefix).await?;
-        Ok(listed.into_iter().map(|listed| listed.key).collect())
+        let standing = self.standing(prefix).await?;
+        let written = standing.files.into_iter().map(|listed| listed.key);
+        Ok(written.chain(standing.others).collect())
     }
 }
 
