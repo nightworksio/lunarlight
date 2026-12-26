@@ -21,7 +21,7 @@ import {
     Variable,
     VariableOptions,
 } from '../src/index.ts';
-import { account, time, whichOf } from './item.ts';
+import { account, info, time, whichOf } from './item.ts';
 
 /** What a call of the rest of a repository may be named. */
 export const REST_CALLS: readonly string[] = [
@@ -163,6 +163,12 @@ export function restFlow(asked: Repository, name: string, value: unknown): Flow<
     }
 }
 
+/** The repository a package is linked to, as a vector writes one, or `null`. */
+function linkedTo(found: Package): unknown {
+    const linked = found.linked();
+    return linked === undefined ? null : info(linked);
+}
+
 /**
  * An item of the rest of a repository or an owner, as a vector writes it, or nothing where it is
  * none.
@@ -263,6 +269,7 @@ export function restWritten(found: unknown): unknown {
             tags: found.tags(),
             repository: found.repository() ?? null,
             repository_id: found.repositoryId() ?? null,
+            linked: linkedTo(found),
             visibility: found.visibility() ?? null,
             url: found.url() ?? null,
             created: time(found.created()),

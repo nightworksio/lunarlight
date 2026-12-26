@@ -9,6 +9,7 @@ import type { Page, Weighed } from './account.ts';
 import type { Api } from './api.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
+import { type RepositoryInfo, hubInfo, infoAt } from './info.ts';
 import { Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
 import { queried, segment } from './names.ts';
@@ -36,7 +37,7 @@ interface PackageFields {
     readonly kind: string;
     readonly version: string | undefined;
     readonly tags: readonly string[];
-    readonly repository: string | undefined;
+    readonly linked: RepositoryInfo | undefined;
     readonly repositoryId: number | undefined;
     readonly visibility: Visibility | undefined;
     readonly url: string | undefined;
@@ -96,7 +97,18 @@ export class Package {
      * Forgejo's, and the project of a package a GitLab group lists.
      */
     repository(): string | undefined {
-        return this.#of.repository;
+        return this.#of.linked?.path;
+    }
+
+    /**
+     * The repository it is linked to, as the forge describes it beside the package: GitHub's and
+     * Forgejo's with who may see it, its topics, its custom properties and the rest, each where the
+     * forge says, and the project of a package a GitLab group lists by its path and its id alone. A
+     * repository may be seen by fewer than the package's own {@link Package.visibility} says, so a
+     * caller that shows both holds them to the stricter.
+     */
+    linked(): RepositoryInfo | undefined {
+        return this.#of.linked;
     }
 
     /**
@@ -135,20 +147,14 @@ export class Package {
     }
 }
 
-/**
- * The full path and the id of the repository a package names as its `repository`, where it names
- * one.
- */
-function linked(found: Members): {
-    repository: string | undefined;
-    repositoryId: number | undefined;
-} {
+/** The repository a package of `forge` names as its `repository`, and its id, where it names one. */
+function linkedIn(
+    forge: Forge,
+    found: Members,
+): { linked: RepositoryInfo | undefined; repositoryId: number | undefined } {
     const repository = maybe(found, 'repository');
-    if (repository === undefined) {
-        return { repository: undefined, repositoryId: undefined };
-    }
-    const named = members(repository);
-    return { repository: text(named, 'full_name'), repositoryId: maybeNumber(named, 'id') };
+    const linked = repository === undefined ? undefined : hubInfo(forge, repository);
+    return { linked, repositoryId: linked?.id };
 }
 
 /** What Forgejo calls an owner seen by anyone signed in. */
@@ -165,14 +171,14 @@ function joVisibility(found: Members): Visibility | undefined {
 }
 
 /** A package, as GitHub lists an owner's. */
-function hubPackage(node: Node): Package {
+function hubPackage(forge: Forge, node: Node): Package {
     const found = members(node);
     const read = {
         id: number(found, 'id'),
         name: text(found, 'name'),
         kind: text(found, 'package_type'),
         url: maybeText(found, 'html_url'),
-        ...linked(found),
+        ...linkedIn(forge, found),
         visibility: maybeText(found, 'visibility'),
         created: maybeText(found, 'created_at'),
         updated: maybeText(found, 'updated_at'),
@@ -188,7 +194,7 @@ function hubPackage(node: Node): Package {
 }
 
 /** A package's version, as GitLab lists a project's or a group's. */
-function labPackage(node: Node): Package {
+function labPackage(_: Forge, node: Node): Package {
     const found = members(node);
     const links = maybe(found, '_links');
     const read = {
@@ -196,13 +202,14 @@ function labPackage(node: Node): Package {
         name: text(found, 'name'),
         version: maybeText(found, 'version'),
         kind: text(found, 'package_type'),
-        repository: maybeText(found, 'project_path'),
+        path: maybeText(found, 'project_path'),
         repositoryId: maybeNumber(found, 'project_id'),
         created: maybeText(found, 'created_at'),
         url: links === undefined ? undefined : maybeText(members(links), 'web_path'),
     };
     return Package.of({
         ...read,
+        linked: read.path === undefined ? undefined : infoAt(read.path, { id: read.repositoryId }),
         visibility: undefined,
         tags: [],
         created: atAny(read.created),
@@ -211,7 +218,7 @@ function labPackage(node: Node): Package {
 }
 
 /** A package's version, as Forgejo lists an owner's. */
-function joPackage(node: Node): Package {
+function joPackage(forge: Forge, node: Node): Package {
     const found = members(node);
     const read = {
         id: number(found, 'id'),
@@ -219,7 +226,7 @@ function joPackage(node: Node): Package {
         version: maybeText(found, 'version'),
         kind: text(found, 'type'),
         url: maybeText(found, 'html_url'),
-        ...linked(found),
+        ...linkedIn(forge, found),
         visibility: joVisibility(found),
         created: maybeText(found, 'created_at'),
     };
@@ -239,7 +246,7 @@ type ReadOne = (forge: Forge, node: Node) => Package;
 
 /** A package of `forge`'s registry as it lists it. */
 function anyPackage(forge: Forge, node: Node): Package {
-    return { github: hubPackage, gitlab: labPackage, forgejo: joPackage }[forge](node);
+    return { github: hubPackage, gitlab: labPackage, forgejo: joPackage }[forge](forge, node);
 }
 
 /**
@@ -280,7 +287,7 @@ function hubVersion(kind: string, name: string, node: Node): Package {
         kind: read.kind ?? kind,
         version: read.version,
         tags: read.tags,
-        repository: undefined,
+        linked: undefined,
         repositoryId: undefined,
         visibility: undefined,
         url: read.url,
