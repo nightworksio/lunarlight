@@ -1,0 +1,94 @@
+{
+  "component": "facts",
+  "case": "blade/errors/unclosed-php-comment",
+  "input": {
+    "language": "blade",
+    "source": "@lang('b' // c"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  6,
+                  9,
+                  1,
+                  7
+                ],
+                "text": {
+                  "pieces": [
+                    "b"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            0,
+            14,
+            1,
+            1
+          ],
+          "kind": "directive",
+          "name": "lang"
+        }
+      ],
+      "comments": [
+        {
+          "at": [
+            10,
+            14,
+            1,
+            11
+          ],
+          "kind": "line",
+          "text": " c"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            5,
+            6,
+            1,
+            6
+          ],
+          "code": "syntax"
+        },
+        {
+          "at": [
+            14,
+            14,
+            1,
+            15
+          ],
+          "code": "expected"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            6,
+            9,
+            1,
+            7
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}
