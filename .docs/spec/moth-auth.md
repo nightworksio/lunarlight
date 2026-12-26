@@ -210,6 +210,14 @@ it, names for the log.
   rules, held to the nonce kept and to the access token and the code its
   hashes name. A sign-in at an `OpenID` provider asks for the scope
   `openid` beside the application's.
+- **A provider's keys.** An application hands over the keys an ID token is
+  checked with, or `oauth`'s `ProviderKeys`, which fetches and keeps them:
+  `Provider::finish_kept` and `poll_device_kept`. The token is then held to
+  its form, its issuer, its audience and its times first, and its key looked
+  for after, so the provider is asked for no key of a token that could not
+  pass. A key the provider does not publish, or one that does not fit, is
+  `id_token`, `401`; keys that could not be read are `provider_keys`, and a
+  provider that did not answer `unreachable`, each `502`.
 - **A device's sign-in.** On a device with no browser of its own (RFC
   8628) the device code is kept in the store under a token the cookie
   `__Host-device` names for as long as the provider's codes last, and its
