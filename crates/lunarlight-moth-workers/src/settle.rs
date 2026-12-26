@@ -7,8 +7,8 @@ use lunarlight_queue::{
 };
 use lunarlight_store::Kv;
 
-use lunarlight_moth_workflow::{Stop, StopKind};
 use lunarlight_queue::SenderError;
+use lunarlight_workflow::{Stop, StopKind};
 
 use crate::plan::{MOST_DELAY_SECONDS, Planned, grouped, seconds, too_large};
 

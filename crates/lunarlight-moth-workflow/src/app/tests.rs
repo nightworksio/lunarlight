@@ -6,16 +6,12 @@ use std::time::{Duration, SystemTime};
 
 use lunarlight_testkit::schedule::utc;
 use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+use lunarlight_workflow::{
+    Attempt, Failure, Flow, InstanceId, Instances, LIFETIME, Status, Steps, Stop, Tries, Workflow,
+    WorkflowName,
+};
 
 use super::*;
-use crate::Failure;
-use crate::engine::LIFETIME;
-use crate::instances::{Instances, Status};
-use crate::name::{InstanceId, WorkflowName};
-use crate::steps::{Attempt, Steps};
-use crate::stop::Stop;
-use crate::tries::Tries;
-use crate::workflow::{Flow, Workflow};
 
 fn orders() -> Workflows {
     let body = |steps: Steps, input: String| async move {

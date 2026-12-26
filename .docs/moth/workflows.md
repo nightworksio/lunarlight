@@ -1,9 +1,13 @@
 # Workflows
 
-[`lunarlight-moth-workflow`](../../crates/lunarlight-moth-workflow/README.md)
-runs work in steps that survives a restart: an order charged, its goods
-reserved, its receipt sent an hour later. What a step answered is
+A workflow is work in steps that survives a restart: an order charged, its
+goods reserved, its receipt sent an hour later. What a step answered is
 recorded before the next runs, so a restart does not charge twice.
+
+[`lunarlight-workflow`](../../crates/lunarlight-workflow/README.md) runs
+one, and works without Moth.
+[`lunarlight-moth-workflow`](../../crates/lunarlight-moth-workflow/README.md)
+keeps an application's for its host.
 
 | Host | How it runs a workflow |
 |---|---|
@@ -91,4 +95,5 @@ match status.ok_or(StatusCode::NOT_FOUND)? {
 Nothing prints an input or a step's value: the `Debug` of a workflow and
 its steps shows their names alone.
 
-The specification is [moth.md](../spec/moth.md#workflows).
+The specification is [l3-work.md](../spec/l3-work.md), and how each host
+runs one is in [moth.md](../spec/moth.md#workflows).

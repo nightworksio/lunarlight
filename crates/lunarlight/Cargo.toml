@@ -139,6 +139,7 @@ edges = [
   "queue",
   "sql",
   "store",
+  "workflow",
 ]
 proof = [
   "cassette",
@@ -252,6 +253,7 @@ oauth = [
 ]
 oci = ["dep:lunarlight-oci"]
 pace = ["dep:lunarlight-pace"]
+workflow = ["dep:lunarlight-workflow"]
 sql = ["dep:lunarlight-sql"]
 queue = ["dep:lunarlight-queue"]
 port = ["dep:lunarlight-port"]
@@ -310,6 +312,7 @@ problem = [
   "lunarlight-oauth?/problem",
   "lunarlight-oci?/problem",
   "lunarlight-pace?/problem",
+  "lunarlight-workflow?/problem",
   "lunarlight-sql?/problem",
   "lunarlight-queue?/problem",
   "lunarlight-redact?/problem",
@@ -454,6 +457,7 @@ lunarlight-pace = { workspace = true, optional = true }
 lunarlight-port = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-prose = { workspace = true, optional = true }
+lunarlight-workflow = { workspace = true, optional = true }
 lunarlight-sql = { workspace = true, optional = true }
 lunarlight-queue = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }

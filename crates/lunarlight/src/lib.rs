@@ -307,6 +307,9 @@ pub use lunarlight_queue as queue;
 #[cfg(feature = "sql")]
 pub use lunarlight_sql as sql;
 
+#[cfg(feature = "workflow")]
+pub use lunarlight_workflow as workflow;
+
 #[cfg(feature = "store")]
 pub use lunarlight_store as store;
 

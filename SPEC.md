@@ -258,7 +258,7 @@ L3 edges     .0 egress · pace · store · files
              .1 cache · native · egress-fetch · egress-spin · egress-workers
                 egress-fastly · store-postgres-dialect · store-sqlite-dialect
                 store-dynamodb · store-forge · store-fastly-kv · files-std
-                files-s3 · files-r2 · files-forge
+                files-s3 · files-r2 · files-forge · workflow
              .2 egress-reqwest · egress-tokio · trace-grpc · store-js
                 store-postgres · store-spin · store-sqlite
              .3 store-d1 · store-deno-kv · store-durable-object · queue
@@ -327,9 +327,11 @@ What stands above another in its own layer, and why:
   `store-js`, the glue they share.
 - **L3, over `pace` and `store`.** `queue` has a message tried again by the
   rule `pace` decides failed work by, and keeps its marks and its table
-  through `store`, and `sql` runs its statements and its migrations over
-  it. A rank counts a crate's tests, and theirs are run over
-  `store-sqlite`.
+  through `store`, `sql` runs its statements and its migrations over it,
+  and `workflow` keeps its instances in it, each under its lease, and
+  tries a step again as `queue` does a message.
+- **L3, over an adapter, for its tests.** A rank counts a crate's tests:
+  those of `queue` and `sql` are run over `store-sqlite`.
 - **Adapters.** An adapter uses the component it adapts, so it stands a
   rank above it. `egress-fastly` and `store-fastly-kv` are each in a
   workspace of its own. `crypto-native` uses `crypto-rustcrypto` for what
@@ -423,7 +425,7 @@ Each layer's components are described in a file of their own:
   work](.docs/spec/l3-work.md): `egress`, `native`, `trace-grpc`, `pace`, `store`, `cache`,
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `files`,
   `files-std`, `files-s3`, `files-r2`, `files-forge`, `queue`,
-  `sql`.
+  `sql`, `workflow`.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
 
 ### 2.3 Bindings

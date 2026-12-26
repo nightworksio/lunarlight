@@ -13,10 +13,10 @@ use std::time::Duration;
 
 use js_sys::{Array, Function, Object, Promise, Reflect};
 use lunarlight_http::{isomorphic, isomorphic_bytes};
-use lunarlight_moth_workflow::{
+use lunarlight_store_js::{member, message};
+use lunarlight_workflow::{
     InstanceError, InstanceId, Instances, Journal, Started, Status, Stop, Work, WorkflowName,
 };
-use lunarlight_store_js::{member, message};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise};
@@ -25,7 +25,7 @@ use crate::instance::{platform_id, status};
 use crate::settle::First;
 
 /// The instances of an application's workflows in one Workflow of
-/// Cloudflare's, through the Worker's binding to it: `lunarlight-moth-workflow`'s
+/// Cloudflare's, through the Worker's binding to it: `lunarlight-workflow`'s
 /// [`Instances`] on this host.
 ///
 /// The Workflow's class is `Flow` of this crate's `worker.js`, which runs
@@ -127,7 +127,7 @@ impl Instances for WorkersWorkflows {
 /// `step.sleep`.
 ///
 /// The platform tries no step again itself: the tries and the waits
-/// between them are `lunarlight-moth-workflow`'s, decided and recorded as
+/// between them are `lunarlight-workflow`'s, decided and recorded as
 /// steps of their own, so that a workflow tries as often, and waits as
 /// long, on every host.
 ///

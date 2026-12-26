@@ -34,8 +34,7 @@ lunarlight-rand = { workspace = true, features = ["system"] }
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
 # The consumers of the application's queues.
 lunarlight-moth-queue.workspace = true
-# The application's workflows, which Cloudflare's Workflows run, and the
-# instances of them a Workflow binding starts.
+# The application's workflows, which Cloudflare's Workflows run.
 lunarlight-moth-workflow.workspace = true
 # A double written as ECMAScript writes it, in a data point's blob.
 lunarlight-json.workspace = true
@@ -52,6 +51,9 @@ lunarlight-store.workspace = true
 # A meter's metrics, each point written to Analytics Engine as a data
 # point.
 lunarlight-trace.workspace = true
+# The steps of a workflow recorded in the platform's, and the instances of
+# them a Workflow binding starts.
+lunarlight-workflow.workspace = true
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 # The kit's adapters for a Worker: egress through `fetch` and through

@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-moth-workflow"
-description = "Steps of a Moth application that survive a restart, over the store's lease or a host's own workflows"
+description = "The workflows of a Moth application, kept for its host or run over a store from a scheduled job"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,44 +11,31 @@ publish.workspace = true
 
 [features]
 default = ["problem"]
-# Every error explains itself as a `lunarlight_problem::Problem` under the
-# application's code. On by default, as Moth's core is, since an
-# application answers each error as a problem; the crate of problems stays
-# an optional dependency, for an application that answers otherwise.
-problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-pace/problem", "lunarlight-store/problem"]
+# Every error of a workflow explains itself as a
+# `lunarlight_problem::Problem` under the application's code. On by
+# default, as Moth's core is, since an application answers each error as a
+# problem; an application that answers otherwise turns it off.
+problem = ["lunarlight-moth/problem", "lunarlight-workflow/problem"]
 
 [dependencies]
-# The doubling wait between two tries of a step, spread at random.
-lunarlight-backoff.workspace = true
-# The time a lease is judged by, and an instance is due at.
+# The time an engine's leases are judged by.
 lunarlight-clock.workspace = true
 # The application the workflows are kept in, and the scheduled job that
 # runs them over a store.
 lunarlight-moth = { workspace = true, features = ["schedule"] }
-# The boxed future of a try's work and of a run, which every port's twin
-# answers.
-lunarlight-port.workspace = true
-# The gate that has the steps of a run renew its lease one at a time,
-# with no runtime; and why a try failed, with the rule that says whether
-# it is made again.
-lunarlight-pace.workspace = true
-# Each error explained, with the `problem` feature.
-lunarlight-problem = { workspace = true, optional = true }
-# The draws that spread a wait.
+# The draws that spread a wait of an engine's.
 lunarlight-rand.workspace = true
 # When the job that runs the workflows over a store fires.
 lunarlight-schedule.workspace = true
-# A reason kept with every credential in it withheld.
-lunarlight-secret.workspace = true
-# How an input and a step's value are written and read back, the store
-# the engine keeps its instances in, and the lease that has one runner run
-# an instance at a time.
-lunarlight-store = { workspace = true, features = ["lease"] }
+# The store an engine keeps its instances in.
+lunarlight-store.workspace = true
+# The engine: the workflows, and the runs of their instances over a store.
+lunarlight-workflow.workspace = true
 
 [dev-dependencies]
-# The fakes: a key-value store in memory, a clock the tests move, draws
-# the tests know, a schedule on UTC's wall clock, and the check that a
-# future answers at once.
+# The fakes: a key-value store in memory, a clock, draws the tests know, a
+# schedule on UTC's wall clock, and the check that a future answers at
+# once.
 lunarlight-testkit = { workspace = true, features = ["clock", "rand", "schedule", "store"] }
 
 [lints]

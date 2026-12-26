@@ -6,11 +6,11 @@ use jiff::tz::TimeZone;
 use lunarlight_http::Listening;
 use lunarlight_json::{New, Node};
 use lunarlight_moth::{After, Feature, Fired, Limits};
-use lunarlight_moth_workflow::{Flow, Steps, Stop, Workflow, WorkflowName};
 use lunarlight_queue::{Consumer, Failure, Message, Queue, QueueName, Received, Unfit};
 use lunarlight_rand::Undrawn;
 use lunarlight_schedule::{Cron, Schedule};
 use lunarlight_testkit::answered;
+use lunarlight_workflow::{Flow, Steps, Stop, Workflow, WorkflowName};
 
 use super::*;
 

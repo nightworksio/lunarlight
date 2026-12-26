@@ -14,7 +14,9 @@
 //!   [`FakeKv`], [`FakeBucket`], [`FakeFiles`], [`FakeObjects`] and
 //!   [`FakeKept`] do what their port says, in memory, and [`FakeKept`] can
 //!   be told to fail or to lose its writes to another process.
-//!   [`FakeSender`] keeps each message a queue is sent. [`FakeFunction`] and
+//!   [`FakeSender`] keeps each message a queue is sent, [`FakeInstances`]
+//!   each instance of a workflow it is asked to start, and [`FakeJournal`]
+//!   the record of each step. [`FakeFunction`] and
 //!   [`FakeServe`] answer an invocation and a request as the test says,
 //!   and keep what they were handed. [`FakeCrypto`] signs, verifies, seals
 //!   and agrees keys with no cryptography in it, for the test of what
@@ -127,7 +129,8 @@
     feature = "queue",
     feature = "socket",
     feature = "store",
-    feature = "webhook"
+    feature = "webhook",
+    feature = "workflow"
 ))]
 mod awaited;
 #[cfg(feature = "store-spin")]
@@ -156,7 +159,8 @@ pub mod golden;
     feature = "queue",
     feature = "rand",
     feature = "socket",
-    feature = "store"
+    feature = "store",
+    feature = "workflow"
 ))]
 mod held;
 pub mod hosted;
@@ -217,6 +221,8 @@ pub mod vectors;
 mod websocket;
 #[cfg(any(feature = "egress", feature = "http"))]
 mod when;
+#[cfg(feature = "workflow")]
+mod workflow;
 
 #[cfg(test)]
 mod testing;
@@ -276,3 +282,5 @@ pub use texts::every_text;
 pub use time::{FakeClock, FakeTimer};
 #[cfg(feature = "socket")]
 pub use websocket::{ScriptedWebSocket, ScriptedWebSockets};
+#[cfg(feature = "workflow")]
+pub use workflow::{FakeInstances, FakeJournal};

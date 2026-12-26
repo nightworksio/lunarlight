@@ -589,6 +589,10 @@ pub(super) const ROWS: &[Component] = &[
     // its lease. It is tested over SQLite, through `store-sqlite`, which it
     // stands a rank above.
     at(3, core("lunarlight-sql", Layer::Edges)),
+    // Work in steps that survives a restart, each record kept in `store`'s
+    // keys and values under its lease, a try decided by the rule `pace`
+    // decides failed work by.
+    at(1, core("lunarlight-workflow", Layer::Edges)),
     // The golden files: a fixture directory is listed and read, an opt-in
     // variable asks for the goldens to be written again, and the tests make
     // their own directories to read. A test's scratch directory is made
