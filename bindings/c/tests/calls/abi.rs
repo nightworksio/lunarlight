@@ -18,6 +18,7 @@ fn every_component_carried_is_named_with_the_version_of_the_build() {
     let mut carried = vec![];
     for (on, name) in [
         (cfg!(feature = "cassette"), "cassette"),
+        (cfg!(feature = "cloudevents"), "cloudevents"),
         (cfg!(feature = "doctor"), "doctor"),
         (cfg!(feature = "egress"), "egress"),
         (cfg!(feature = "locale"), "locale"),

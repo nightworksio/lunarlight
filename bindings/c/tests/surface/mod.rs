@@ -12,6 +12,8 @@
 
 #[cfg(feature = "cassette")]
 pub mod cassette;
+#[cfg(feature = "cloudevents")]
+pub mod cloudevents;
 #[cfg(feature = "doctor")]
 pub mod doctor;
 #[cfg(feature = "egress")]

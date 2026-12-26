@@ -18,6 +18,9 @@ mod surface;
 #[path = "../../../bridge/tests/vectors/cassette.rs"]
 mod cassette;
 #[cfg(test)]
+#[path = "../../../bridge/tests/vectors/cloudevents.rs"]
+mod cloudevents;
+#[cfg(test)]
 #[path = "../../../bridge/tests/vectors/doctor.rs"]
 mod doctor;
 #[cfg(test)]

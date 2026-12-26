@@ -337,6 +337,48 @@ enum LunarlightStatus lunarlight_recorder_cassette(const struct LunarlightRecord
 // free.
 void lunarlight_recorder_free(struct LunarlightRecorder *recorder);
 
+// The events of the message whose headers are the JSON list of
+// `[name, value]` at `headers` and whose body is at `body`, read within
+// the limits the JSON at `limits` sets: `{ "mode", "events" }`. A document
+// is the body of a message whose one header is its media type.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_cloudevents_received(const uint8_t *headers,
+                                                      size_t headers_len,
+                                                      const uint8_t *body,
+                                                      size_t body_len,
+                                                      const uint8_t *limits,
+                                                      size_t limits_len,
+                                                      struct LunarlightBuffer *out,
+                                                      struct LunarlightFailure *failure);
+
+// The parts of the event the JSON at `event` writes as its parts, each
+// held to its rule.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_cloudevents_checked(const uint8_t *event,
+                                                     size_t event_len,
+                                                     struct LunarlightBuffer *out,
+                                                     struct LunarlightFailure *failure);
+
+// The message that carries the events the JSON list at `events` writes as
+// their parts, in the mode named at `mode`, `binary`, `structured` or
+// `batched`: `{ "headers", "body" }`, the body in base64.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_cloudevents_message(const uint8_t *mode,
+                                                     size_t mode_len,
+                                                     const uint8_t *events,
+                                                     size_t events_len,
+                                                     struct LunarlightBuffer *out,
+                                                     struct LunarlightFailure *failure);
+
 // The report the JSON at `report` writes, each secret of its evidence the
 // one at its place among the handles of `secrets`, which are lent for the
 // call.

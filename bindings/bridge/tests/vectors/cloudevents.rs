@@ -3,7 +3,8 @@
 #![cfg(feature = "cloudevents")]
 
 use crate::surface::Failure;
-use crate::surface::cloudevents::{BATCH_JSON, EVENT_JSON, message, received};
+use crate::surface::cloudevents::{message, received};
+use lunarlight_bridge::cloudevents::{BATCH_JSON, EVENT_JSON};
 use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_testkit::vectors::{Vector, answer_vectors};
 use serde_json::{Value, json};
