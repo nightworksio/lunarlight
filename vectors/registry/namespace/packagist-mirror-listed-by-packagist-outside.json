@@ -18,6 +18,7 @@
     ]
   },
   "expect": {
-    "error": "outside"
+    "error": "outside",
+    "named": "evil/b"
   }
 }
