@@ -176,6 +176,8 @@ export async function minted(
         readonly purpose: string;
         readonly lasts: number;
         readonly subject?: string | undefined;
+        readonly issuer?: string | undefined;
+        readonly audience?: string | undefined;
     },
     random: Random = HOST_RANDOM,
 ): Promise<{ token: Token; hash: Hash; issued: Date; expires: Date }> {
@@ -190,6 +192,8 @@ export async function minted(
         // A number no token lasts is refused as one that lasts none.
         lasts: Number.isSafeInteger(lasts) ? Math.max(lasts, 0) : 0,
         subject: mint.subject,
+        issuer: mint.issuer,
+        audience: mint.audience,
         now: millis(clock),
     };
     const nonce = drawn(random, NONCE_BYTES);
@@ -215,6 +219,7 @@ export interface Read {
     readonly issued: number;
     readonly expires: number;
     readonly subject: string | null;
+    readonly issuer: string | null;
     readonly hash: string;
     readonly until: number;
 }
@@ -225,8 +230,12 @@ export function read(
     keys: readonly (readonly [string, SharedKey | PublicKey])[],
     clock: Clock,
     presented: string,
-    purpose: string,
-    leeway: number,
+    expect: {
+        readonly purpose: string;
+        readonly leeway: number;
+        readonly issuer?: string | undefined;
+        readonly audience?: string | undefined;
+    },
 ): Promise<Read> {
     const secrets: string[] = [];
     const request = {
@@ -235,8 +244,10 @@ export function read(
             // An Ed25519 key, the only public key a token is read under, always writes its JWK.
             jwk: lent(key instanceof SharedKey ? sharedJwk(key) : String(key.toJwk()), secrets),
         })),
-        purpose,
-        leeway,
+        purpose: expect.purpose,
+        leeway: expect.leeway,
+        issuer: expect.issuer,
+        audience: expect.audience,
         now: millis(clock),
         token: lent(presented, secrets),
     };

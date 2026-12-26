@@ -36,11 +36,13 @@ export async function answer(input: Fields): Promise<unknown> {
 }
 
 async function mint(input: Fields): Promise<unknown> {
-    const { signing, purpose, lasts, subject, now, nonce } = fields(input, [
+    const { signing, purpose, lasts, subject, issuer, audience, now, nonce } = fields(input, [
         'signing',
         'purpose',
         'lasts',
         'subject',
+        'issuer',
+        'audience',
         'now',
         'nonce',
     ]);
@@ -54,7 +56,13 @@ async function mint(input: Fields): Promise<unknown> {
             : Signing.ed25519(text(id), private_ ?? refuse(`${text(id)} is no key that signs`));
     const minted = await signer.mint(
         clock(now),
-        { purpose: text(purpose), lasts: whole(lasts), subject: optional(subject) },
+        {
+            purpose: text(purpose),
+            lasts: whole(lasts),
+            subject: optional(subject),
+            issuer: optional(issuer),
+            audience: optional(audience),
+        },
         drawing(text(nonce)),
     );
     return {
@@ -70,10 +78,21 @@ async function read(input: Fields): Promise<unknown> {
         keys: entries,
         token,
         purpose,
+        issuer,
+        audience,
         now,
         leeway,
         written: spent,
-    } = fields(input, ['keys', 'token', 'purpose', 'now', 'leeway', 'written']);
+    } = fields(input, [
+        'keys',
+        'token',
+        'purpose',
+        'issuer',
+        'audience',
+        'now',
+        'leeway',
+        'written',
+    ]);
     let keys = Keys.none();
     for (const entry of list(entries)) {
         const { id, jwk } = fields(entry, ['id', 'jwk']);
@@ -90,6 +109,8 @@ async function read(input: Fields): Promise<unknown> {
     let claims = await keys.read(clock(now), text(token), {
         purpose: text(purpose),
         leeway: leeway === undefined ? undefined : whole(leeway),
+        issuer: optional(issuer),
+        audience: optional(audience),
     });
     if (spent !== undefined) {
         claims = claims.once(spent === true);
@@ -100,6 +121,7 @@ async function read(input: Fields): Promise<unknown> {
         issued: written(claims.issued),
         expires: written(claims.expires),
         subject: claims.subject ?? null,
+        issuer: claims.issuer ?? null,
         hash: claims.hash().toString(),
         until: written(claims.spend.until),
     };

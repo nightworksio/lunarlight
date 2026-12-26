@@ -1,21 +1,23 @@
 // Every key a token is read under, and the claims of a token that holds.
 
-import { secondInDate } from '@nightworksio/lunarlight-bytes';
+import { secondInDate, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
-import { type Algorithm, PublicKey, SharedKey } from '@nightworksio/lunarlight-crypto';
+import { type Algorithm, Compact, PublicKey, SharedKey } from '@nightworksio/lunarlight-crypto';
 import { verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
-import { ED25519_BYTES, HMAC_BYTES, LEEWAY, MOST_LIFE } from './bounds.ts';
-import { TokenError } from './error.ts';
-import { at, name, read, signed } from './format.ts';
+import { ED25519_BYTES, HMAC_BYTES, LEEWAY, MOST_LIFE, MOST_TOKEN_BYTES } from './bounds.ts';
+import { type Kind, TokenError } from './error.ts';
+import { at, carried, isFor, name, said, typ } from './format.ts';
 import { Hash } from './hash.ts';
 import { keyId, strong } from './signing.ts';
 import { handed, read as readThrough } from './wasm.ts';
 
 /**
- * What a token is read for: the purpose it must carry, and how far the clocks may be apart. The
- * leeway forgives a token issued by a host whose clock is a little ahead, and one presented a
+ * What a token is read for: the purpose it must carry, who must have made it for whom where that is
+ * named, and how far the clocks may be apart.
+ *
+ * The leeway forgives a token issued by a host whose clock is a little ahead, and one presented a
  * little after it expired; it is at most `MOST_LIFE`, so no leeway makes a token last for ever.
  */
 export interface Expect {
@@ -23,6 +25,17 @@ export interface Expect {
     readonly purpose: string;
     /** The seconds the clocks may be apart, `LEEWAY` where it is left out: less than none is none. */
     readonly leeway?: number | undefined;
+    /**
+     * Who must have made it: a token that says another did, or says nothing, is refused. Where it is
+     * left out, who a token says made it is not asked, and `Claims.issuer` says it.
+     */
+    readonly issuer?: string | undefined;
+    /**
+     * Who the reader is: a token for others, or one that does not say whom it is for, is refused.
+     * Where it is left out, a token that says whom it is for is refused too, since it is not said to
+     * be the reader.
+     */
+    readonly audience?: string | undefined;
 }
 
 /**
@@ -49,6 +62,8 @@ export class Claims {
     readonly expires: Date;
     /** What it is about, in the words of whoever minted it, where they wrote it. */
     readonly subject: string | undefined;
+    /** Who it says made it, where it says: the issuer that was expected, where one was. */
+    readonly issuer: string | undefined;
     /** How it is spent, where it is used once. */
     readonly spend: Spend;
 
@@ -59,6 +74,7 @@ export class Claims {
         issued: Date,
         expires: Date,
         subject: string | undefined,
+        issuer: string | undefined,
         spend: Spend,
     ) {
         this.keyId = keyId;
@@ -66,6 +82,7 @@ export class Claims {
         this.issued = issued;
         this.expires = expires;
         this.subject = subject;
+        this.issuer = issuer;
         this.spend = spend;
     }
 
@@ -141,77 +158,88 @@ export class Keys {
      * The claims of `presented`, where it is a token for what `expect` says, signed under one of
      * these keys, at the time `clock` reads.
      *
-     * It is read in this order, and refused at the first step it fails: the purpose expected
-     * (`bad_purpose`), the form (`malformed`), the version (`unknown_version`), the key id
-     * (`unknown_key`), the signature (`bad_signature`), the purpose (`wrong_purpose`) and the times
-     * (`not_yet_valid`, `expired`). Nothing a token claims is believed before its signature holds.
+     * It is read in this order, and refused at the first step it fails: what is expected
+     * (`bad_purpose`, `bad_issuer`, `bad_audience`), the form (`malformed`), the key id
+     * (`unknown_key`), the algorithm, which is that key's (`wrong_algorithm`), the signature
+     * (`bad_signature`), the purpose (`wrong_purpose`), the claims (`malformed`), the issuer
+     * (`wrong_issuer`), the audience (`wrong_audience`) and the times (`not_yet_valid`, `expired`).
+     * Nothing a token claims is read before its signature holds.
      */
     async read(clock: Clock, presented: string, expect: Expect): Promise<Claims> {
         const asked = handed();
         if (asked !== undefined) {
             const leeway = leewayOf(expect.leeway ?? LEEWAY);
-            const said = await readThrough(
-                asked,
-                this.#keys,
-                clock,
-                presented,
-                expect.purpose,
+            const answer = await readThrough(asked, this.#keys, clock, presented, {
+                ...expect,
                 leeway,
-            );
+            });
             return new Claims(
-                said.key_id,
-                said.purpose,
-                at(said.issued),
-                at(said.expires),
-                said.subject ?? undefined,
-                { hash: Hash.read(said.hash), until: at(said.until) },
+                answer.key_id,
+                answer.purpose,
+                at(answer.issued),
+                at(answer.expires),
+                answer.subject ?? undefined,
+                answer.issuer ?? undefined,
+                { hash: Hash.read(answer.hash), until: at(answer.until) },
             );
         }
-        if (!name(expect.purpose)) {
+        const { purpose, issuer, audience } = expect;
+        if (!name(purpose)) {
             throw new TokenError('bad_purpose');
         }
-        const parts = read(presented);
-        const key = this.#key(parts.keyId);
-        if (key === undefined) {
+        if (issuer !== undefined && !carried(issuer)) {
+            throw new TokenError('bad_issuer');
+        }
+        if (audience !== undefined && !carried(audience)) {
+            throw new TokenError('bad_audience');
+        }
+        const token = or('malformed', () => Compact.read(presented, MOST_TOKEN_BYTES));
+        // The id picks one of the keys held, and is no place to look for another; and the key says
+        // the algorithm, which the header has only to agree with.
+        const id = token.keyId();
+        const key = id === undefined ? undefined : this.#key(id);
+        if (id === undefined || key === undefined) {
             throw new TokenError('unknown_key');
         }
-        if (!(await holds(key, signed(parts.signed), parts.signature))) {
+        or('wrong_algorithm', () => token.algorithm([algorithmOf(key)]));
+        if (!(await holds(key, utf8(token.signingInput()), token.signature()))) {
             throw new TokenError('bad_signature');
         }
-        if (parts.purpose !== expect.purpose) {
+        // Nothing of the header or the claims is believed before this.
+        if (token.member('typ') !== typ(purpose)) {
             throw new TokenError('wrong_purpose');
+        }
+        const claims = said(or('malformed', () => token.unverifiedClaims()));
+        if (issuer !== undefined && claims.issuer !== issuer) {
+            throw new TokenError('wrong_issuer');
+        }
+        if (!isFor(claims.audiences, audience)) {
+            throw new TokenError('wrong_audience');
         }
         const now = secondInDate(clock.now());
         const leeway = leewayOf(expect.leeway ?? LEEWAY);
-        if (now + leeway < parts.issued) {
+        if (now + leeway < claims.begins) {
             throw new TokenError('not_yet_valid');
         }
-        const until = parts.expires + leeway;
+        const until = claims.expires + leeway;
         // A clock that reads no time reads no token as in its life.
         if (Number.isNaN(now) || now >= until) {
             throw new TokenError('expired');
         }
         return new Claims(
-            parts.keyId,
-            parts.purpose,
-            at(parts.issued),
-            at(parts.expires),
-            parts.subject,
-            {
-                hash: Hash.of(presented),
-                until: at(until),
-            },
+            id,
+            purpose,
+            at(claims.issued),
+            at(claims.expires),
+            claims.subject,
+            claims.issuer,
+            { hash: Hash.of(presented), until: at(until) },
         );
     }
 
     /** Each id and the algorithm its key reads, never a key. */
     toJSON(): Record<string, Algorithm> {
-        return Object.fromEntries(
-            this.#keys.map(([id, key]) => [
-                id,
-                key instanceof SharedKey ? 'HmacSha256' : 'Ed25519',
-            ]),
-        );
+        return Object.fromEntries(this.#keys.map(([id, key]) => [id, algorithmOf(key)]));
     }
 
     #key(id: string): SharedKey | PublicKey | undefined {
@@ -230,6 +258,20 @@ export class Keys {
     }
 }
 
+/** The one algorithm `key` checks. */
+function algorithmOf(key: SharedKey | PublicKey): Algorithm {
+    return key instanceof SharedKey ? 'HmacSha256' : 'Ed25519';
+}
+
+/** What `ask` answers of a token, or the refusal `kind` where the JWS reader refuses it. */
+function or<T>(kind: Kind, ask: () => T): T {
+    try {
+        return ask();
+    } catch {
+        throw new TokenError(kind);
+    }
+}
+
 /**
  * Whether `signature` is `key`'s of `message`. A signature of another length than the key's is
  * checked by no key of its kind, and refused without asking; a key that could not check is
@@ -240,12 +282,11 @@ async function holds(
     message: Uint8Array<ArrayBuffer>,
     signature: Uint8Array<ArrayBuffer>,
 ): Promise<boolean> {
-    const shared = key instanceof SharedKey;
-    if (signature.length !== (shared ? HMAC_BYTES : ED25519_BYTES)) {
+    if (signature.length !== (key instanceof SharedKey ? HMAC_BYTES : ED25519_BYTES)) {
         return false;
     }
     try {
-        return await verify(shared ? 'HmacSha256' : 'Ed25519', key, message, signature);
+        return await verify(algorithmOf(key), key, message, signature);
     } catch (error) {
         throw new TokenError('crypto', String(error));
     }

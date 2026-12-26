@@ -1,22 +1,15 @@
 // One-time codes: a few digits a person types from a mail, kept as a keyed hash of what they are
 // for, whose they are and the digits.
 
-import {
-    type Bytes,
-    type Random,
-    isLowerHex,
-    longerThan,
-    utf8,
-    wellFormed,
-} from '@nightworksio/lunarlight-bytes';
+import { type Bytes, type Random, isLowerHex, utf8 } from '@nightworksio/lunarlight-bytes';
 import { fromHex, hex } from '@nightworksio/lunarlight-encoding';
 import type { SharedKey } from '@nightworksio/lunarlight-crypto';
 import { hmac, hmacHolds } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { Secret, inspectedAs, inspectedAsRedacted, same } from '@nightworksio/lunarlight-secret';
 
-import { FEWEST_DIGITS, MOST_DIGITS, MOST_SUBJECT_BYTES } from './bounds.ts';
+import { FEWEST_DIGITS, MOST_DIGITS } from './bounds.ts';
 import { TokenError } from './error.ts';
-import { name } from './format.ts';
+import { carried, name } from './format.ts';
 import { strong } from './signing.ts';
 import { drawn } from './token.ts';
 import { codeHolds, codeKept, codeMinted, handed } from './wasm.ts';
@@ -298,12 +291,7 @@ function asked(purpose: string, subject: string): void {
     if (!name(purpose)) {
         throw new TokenError('bad_purpose');
     }
-    // A subject is text as Rust holds it, and Rust holds no half of a character.
-    if (
-        subject === '' ||
-        longerThan(subject, MOST_SUBJECT_BYTES) ||
-        wellFormed(subject) !== subject
-    ) {
+    if (!carried(subject)) {
         throw new TokenError('bad_subject');
     }
 }

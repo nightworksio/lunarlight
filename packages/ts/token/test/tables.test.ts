@@ -16,7 +16,6 @@ import {
     HASH_PREFIX,
     HMAC_BYTES,
     KINDS,
-    LABEL,
     LEEWAY,
     MOST_LIFE,
     MOST_NAME_BYTES,
@@ -25,7 +24,6 @@ import {
     MOST_TOKEN_BYTES,
     NONCE_BYTES,
     RANDOM_BYTES,
-    TOKEN_VERSION,
     TOTP_DIGITS,
     TOTP_FEWEST_SECRET_BYTES,
     TOTP_MOST_DIGITS,
@@ -34,7 +32,7 @@ import {
     TOTP_SECRET_BYTES,
     TOTP_STEP,
     TOTP_WINDOW,
-    VERSION_PREFIX,
+    TYPE_SUFFIX,
     refused,
     says,
 } from '../src/index.ts';
@@ -53,7 +51,6 @@ test('every bound and every kind is the Rust crate’s', () => {
         HASH_PREFIX,
         HMAC_BYTES,
         KINDS: KINDS.map((kind) => [kind, says(kind), refused(kind)]),
-        LABEL,
         LEEWAY,
         MOST_LIFE,
         MOST_NAME_BYTES,
@@ -70,7 +67,6 @@ test('every bound and every kind is the Rust crate’s', () => {
         TOTP_SECRET_BYTES,
         TOTP_STEP,
         TOTP_WINDOW,
-        VERSION: TOKEN_VERSION,
-        VERSION_PREFIX,
+        TYPE_SUFFIX,
     }).toEqual(tables('token'));
 });

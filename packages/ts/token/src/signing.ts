@@ -1,19 +1,21 @@
 // The one key new tokens are signed with, and the tokens it mints.
 
 import type { Clock } from '@nightworksio/lunarlight-clock';
-import { type Algorithm, PrivateKey, SharedKey, base64url } from '@nightworksio/lunarlight-crypto';
-import { type Random, sign } from '@nightworksio/lunarlight-crypto-rustcrypto';
-import { longerThan, secondInDate, wellFormed } from '@nightworksio/lunarlight-bytes';
-
 import {
-    FEWEST_KEY_BYTES,
-    MOST_LIFE,
-    MOST_SECOND,
-    MOST_SUBJECT_BYTES,
-    NONCE_BYTES,
-} from './bounds.ts';
+    type Algorithm,
+    JwtClaims,
+    PrivateKey,
+    SharedKey,
+    base64url,
+    jwtHeader,
+    sign as signed,
+} from '@nightworksio/lunarlight-crypto';
+import { type Random, sign } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import { secondInDate, utf8 } from '@nightworksio/lunarlight-bytes';
+
+import { FEWEST_KEY_BYTES, MOST_LIFE, MOST_SECOND, NONCE_BYTES } from './bounds.ts';
 import { TokenError } from './error.ts';
-import { at, name, signed, unsigned } from './format.ts';
+import { at, carried, name, typ } from './format.ts';
 import type { Hash } from './hash.ts';
 import { Token, drawn } from './token.ts';
 import { handed, minted } from './wasm.ts';
@@ -33,6 +35,17 @@ export interface Mint {
      * reads it, so an id and never a secret.
      */
     readonly subject?: string | undefined;
+    /**
+     * Who made it, its `iss`, for a token read by an application that takes them from more than one:
+     * as long as a subject at most.
+     */
+    readonly issuer?: string | undefined;
+    /**
+     * Whom it is for alone, its `aud`, for an issuer whose tokens more than one application reads, so
+     * that none of them can present to another what was presented to it. Whoever reads it has to name
+     * itself, as `Expect.audience`. As long as a subject at most.
+     */
+    readonly audience?: string | undefined;
 }
 
 /** A token that was minted, with what its owner keeps of it. */
@@ -71,7 +84,7 @@ export function strong(key: SharedKey): SharedKey {
  *
  * HMAC-SHA-256 under a shared key is the default: the application that mints a token is the one
  * that reads it. Ed25519 is for one that mints tokens another reads, which holds only the public
- * half. The key, not the token, says which: a token names no algorithm, so none can be asked for.
+ * half. The key, not the token, says which: a token that names another algorithm is refused.
  * A key is rotated by signing with a new one while `Keys` still reads under the old.
  */
 export class Signing {
@@ -117,17 +130,17 @@ export class Signing {
      * A token as `mint` asks, signed with this key, issued at the second `clock` reads, with its
      * nonce drawn from `random`, the host's own where none is given.
      *
-     * It is refused, in the order they are asked, as `bad_purpose`, `bad_lasts` and `bad_subject`
-     * where `mint` is outside what a token carries, `bad_time` where the clock reads before 1970 or
-     * so late that the token would expire past `MOST_SECOND`, `unrandom` where `random` had no
-     * bytes to give, and `crypto` where the key could not sign.
+     * It is refused, in the order they are asked, as `bad_purpose`, `bad_lasts`, `bad_subject`,
+     * `bad_issuer` and `bad_audience` where `mint` is outside what a token carries, `bad_time` where
+     * the clock reads before 1970 or so late that the token would expire past `MOST_SECOND`,
+     * `unrandom` where `random` had no bytes to give, and `crypto` where the key could not sign.
      */
     async mint(clock: Clock, mint: Mint, random?: Random): Promise<Minted> {
         const asked = handed();
         if (asked !== undefined) {
             return minted(asked, this.#id, this.#key, clock, mint, random);
         }
-        const { purpose, subject } = mint;
+        const { purpose, subject, issuer, audience } = mint;
         const lasts = Math.floor(mint.lasts);
         if (!name(purpose)) {
             throw new TokenError('bad_purpose');
@@ -135,15 +148,14 @@ export class Signing {
         if (!(lasts >= 1 && lasts <= MOST_LIFE)) {
             throw new TokenError('bad_lasts');
         }
-        // A subject is text as Rust holds it, and Rust holds no half of a character: one, which
-        // its UTF-8 would write as U+FFFD, is refused.
-        if (
-            subject !== undefined &&
-            (subject === '' ||
-                longerThan(subject, MOST_SUBJECT_BYTES) ||
-                wellFormed(subject) !== subject)
-        ) {
-            throw new TokenError('bad_subject');
+        for (const [text, refusal] of [
+            [subject, 'bad_subject'],
+            [issuer, 'bad_issuer'],
+            [audience, 'bad_audience'],
+        ] as const) {
+            if (text !== undefined && !carried(text)) {
+                throw new TokenError(refusal);
+            }
         }
         const issued = secondInDate(clock.now());
         // Asked before the sum, which then stays exact. A clock that reads no time is no second.
@@ -152,15 +164,29 @@ export class Signing {
         }
         const expires = issued + lasts;
         const nonce = drawn(random, NONCE_BYTES);
-        const written = unsigned(this.#id, purpose, issued, expires, nonce, subject);
-        let signature: Uint8Array;
+        const algorithm = this.algorithm();
+        const header = jwtHeader(algorithm, this.#id, typ(purpose));
+        // In the order RFC 7519 names the claims.
+        const claims = [
+            ['iss', issuer] as const,
+            ['sub', subject] as const,
+            ['aud', audience] as const,
+        ]
+            .reduce(
+                (made, [claim, text]) => (text === undefined ? made : made.text(claim, text)),
+                new JwtClaims(),
+            )
+            .number('exp', expires)
+            .number('iat', issued)
+            .text('jti', base64url(nonce))
+            .written();
         try {
-            signature = await sign(this.algorithm(), this.#key, signed(written));
+            const made = await signed(sign, algorithm, this.#key, utf8(header), utf8(claims));
+            const token = new Token(made.expose());
+            return { token, hash: token.hash(), issued: at(issued), expires: at(expires) };
         } catch (error) {
             throw new TokenError('crypto', String(error));
         }
-        const token = new Token(`${written}.${base64url(signature)}`);
-        return { token, hash: token.hash(), issued: at(issued), expires: at(expires) };
     }
 
     /** Its id and its algorithm, never its key. */

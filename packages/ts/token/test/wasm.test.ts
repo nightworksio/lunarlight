@@ -152,7 +152,7 @@ test('a module of another version is refused, and the own code answers', async (
     expect(await useWasm(fake('0.0.0-other'))).toBe(false);
     expect(whyNot()).toContain('0.0.0-other');
     const minted = await Signing.hmac('k1', KEY).mint(NOW, { purpose: 'invite', lasts: 60 });
-    expect(minted.token.expose()).toMatch(/^llt1\./u);
+    expect(minted.token.expose()).toMatch(/^eyJ[\w-]+\.eyJ[\w-]+\.[\w-]{43}$/u);
 });
 
 test('what no token lasts and no clock reads is handed as what the module refuses', async () => {
