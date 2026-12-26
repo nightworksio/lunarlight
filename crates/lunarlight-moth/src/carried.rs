@@ -1,7 +1,7 @@
 //! What an answer carries that its handler did not write: the security
-//! headers of its application or its group, and what is left of the limits
-//! that counted its request, held for each request beside it until its
-//! answer is written.
+//! headers of its application or its group, what is left of the limits
+//! that counted its request, and that its route is going, held for each
+//! request beside it until its answer is written.
 //!
 //! What is written depends on what answered: a group may have headers of
 //! its own, and a page's nonce is drawn only where its handler asked for
@@ -11,12 +11,12 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use http::header::CACHE_CONTROL;
+use http::header::{CACHE_CONTROL, LINK};
 use http::request::Parts;
 use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 #[cfg(feature = "limit")]
 use lunarlight_http::quota::{self, Policy, Standing};
-use lunarlight_http::{Nonce, SecurityHeaders};
+use lunarlight_http::{Nonce, Retirement, SecurityHeaders};
 use lunarlight_rand::Random;
 
 use crate::nonce::{self, NonceUndrawn};
@@ -53,6 +53,8 @@ struct Held {
     security: Option<Arc<SecurityHeaders>>,
     /// The answer's nonce, where its handler took one.
     nonce: Option<Nonce>,
+    /// That the route is going, as the innermost group that says so has it.
+    retirement: Option<Arc<Retirement>>,
     /// What each limit that counted the request allows.
     #[cfg(feature = "limit")]
     policies: Vec<Policy>,
@@ -77,6 +79,7 @@ impl Carried {
             held: Mutex::new(Held {
                 security,
                 nonce: None,
+                retirement: None,
                 #[cfg(feature = "limit")]
                 policies: Vec::new(),
                 #[cfg(feature = "limit")]
@@ -102,6 +105,12 @@ impl Carried {
         if let Some(held) = &mut self.held().security {
             *held = Arc::clone(security);
         }
+    }
+
+    /// Says in the answer that its route is going, as `retirement` says, in
+    /// place of what was held before.
+    pub(crate) fn retired(&self, retirement: &Arc<Retirement>) {
+        self.held().retirement = Some(Arc::clone(retirement));
     }
 
     /// Says in the answer that the limits of `policies` counted the
@@ -167,6 +176,17 @@ impl Carried {
             .flat_map(|security| security.write(held.nonce.as_ref(), self.0.encrypted));
         for (name, value) in written {
             put(answer, name, &value);
+        }
+        let going = held.retirement.iter().flat_map(|route| route.write());
+        for (name, value) in going {
+            if name == LINK.as_str() {
+                // Its links are more of whatever links the handler wrote.
+                if let Ok(value) = HeaderValue::from_str(&value) {
+                    answer.append(LINK, value);
+                }
+            } else {
+                put(answer, name, &value);
+            }
         }
         #[cfg(not(feature = "limit"))]
         let _ = status;

@@ -183,3 +183,48 @@ fn a_page_that_takes_the_nonce_names_it_in_its_policy_and_is_kept_by_no_cache() 
     }
     assert_ne!(drawn.first(), drawn.last(), "each answer has its own");
 }
+
+/// A route deprecated on `day` of June 2026.
+fn going(day: u8) -> Retirement {
+    Retirement::read(&format!("2026-06-{day:02}T00:00:00Z"), None).unwrap()
+}
+
+#[test]
+fn every_answer_of_a_route_that_is_going_says_so_a_refusal_among_them_and_no_other_does() {
+    let linked = || async {
+        let mut answer = Response::new(Vec::new());
+        let next = HeaderValue::from_static("</?page=2>; rel=\"next\"");
+        answer.headers_mut().insert(LINK, next);
+        answer
+    };
+    let hidden = |_: &Parts| Err(Refusal::NotFound);
+    let app = App::new(())
+        .get("/new", linked)
+        .unwrap()
+        .group(
+            Group::new("/old").retired(going(1).followed_by("/new").unwrap()),
+            |app| {
+                app.get("", linked)?
+                    .group(Group::new("/hidden").guard(hidden), |app| {
+                        app.get("", linked)
+                    })?
+                    .group(Group::new("/later").retired(going(2)), |app| {
+                        app.get("", linked)
+                    })
+            },
+        )
+        .unwrap();
+    let next = r#"</?page=2>; rel="next""#;
+    let follows = r#"</new>; rel="successor-version""#;
+    for (path, since, links) in [
+        ("/new", None, vec![next]),
+        ("/old", Some("@1780272000"), vec![next, follows]),
+        ("/old/hidden", Some("@1780272000"), vec![follows]),
+        ("/old/later", Some("@1780358400"), vec![next]),
+    ] {
+        let answer = answered(&app, get(path));
+        assert_eq!(said(&answer, "deprecation"), since, "{path}");
+        let written: Vec<_> = answer.headers().get_all(LINK).iter().collect();
+        assert_eq!(written, links, "{path}");
+    }
+}

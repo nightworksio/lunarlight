@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use http::Method;
 use http::request::Parts;
-use lunarlight_http::{PathTemplate, SecurityHeaders, TemplateError};
+use lunarlight_http::{PathTemplate, Retirement, SecurityHeaders, TemplateError};
 
 use crate::answer::{Answer, Answered};
 use crate::app::{App, Erased};
@@ -37,10 +37,12 @@ type Guard = Arc<dyn Fn(&Parts) -> Result<(), Refusal> + Send + Sync>;
 
 /// What one group holds each request to a route of its by, in the order
 /// a request passes them: its guards, its rate limits, its middleware; and
-/// the security headers of its answers, where it has its own.
+/// what its answers carry, security headers of its own and that its routes
+/// are going.
 #[derive(Clone, Default)]
 struct Layer {
     security: Option<Arc<SecurityHeaders>>,
+    retirement: Option<Arc<Retirement>>,
     guards: Vec<Guard>,
     #[cfg(feature = "limit")]
     limits: Option<Arc<RateLimits>>,
@@ -53,6 +55,9 @@ impl Layer {
     fn carry(&self, carried: &Carried) {
         if let Some(security) = &self.security {
             carried.secured(security);
+        }
+        if let Some(retirement) = &self.retirement {
+            carried.retired(retirement);
         }
     }
 
@@ -223,6 +228,46 @@ impl Group {
     #[must_use]
     pub fn security_headers(mut self, headers: SecurityHeaders) -> Self {
         self.layer.security = Some(Arc::new(headers));
+        self
+    }
+
+    /// The same group, each answer of a route of it saying that the route
+    /// is going, as `retirement` says, in place of what a group around it
+    /// says.
+    ///
+    /// The answer carries `lunarlight-http`'s [`Retirement`]: a
+    /// `Deprecation` of the day the route is deprecated from, a `Sunset` of
+    /// the day it goes where that is decided, and a `Link` to what follows
+    /// it and to where the change is explained. The route answers as it did
+    /// until it is taken out of the application. A contract that describes
+    /// it says the same, as `lunarlight-moth-contract` has it, and refuses a
+    /// route that is taken out before its day.
+    ///
+    /// One route is retired by a group of no prefix that holds it alone:
+    ///
+    /// ```
+    /// use std::task::Poll;
+    ///
+    /// use lunarlight_http::Retirement;
+    /// use lunarlight_moth::{App, Group};
+    ///
+    /// let going = Retirement::read("2026-06-30T00:00:00Z", Some("2027-06-30T00:00:00Z"))?
+    ///     .followed_by("/v2/notes")?;
+    /// let app = App::new(()).group(Group::new("").retired(going), |app| {
+    ///     app.get("/v1/notes", || async { "notes" })
+    /// })?;
+    /// let request = http::Request::get("/v1/notes").body(Vec::<u8>::new())?;
+    /// let Poll::Ready(answer) = lunarlight_port::poll_once(app.answer(request)) else {
+    ///     return Err("the handler answers at once".into());
+    /// };
+    /// assert_eq!(answer.headers()["deprecation"], "@1782777600");
+    /// assert_eq!(answer.headers()["sunset"], "Wed, 30 Jun 2027 00:00:00 GMT");
+    /// assert_eq!(answer.headers()["link"], r#"</v2/notes>; rel="successor-version""#);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    pub fn retired(mut self, retirement: Retirement) -> Self {
+        self.layer.retirement = Some(Arc::new(retirement));
         self
     }
 }

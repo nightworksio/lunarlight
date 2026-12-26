@@ -157,7 +157,8 @@
 //!   [`before_fn`] makes one of a function.
 //! - [`App::group`]: routes that share a [`Group`]'s prefix, guards, rate
 //!   limits and middleware, each a route of the one flat table under its
-//!   whole template.
+//!   whole template; and what their answers carry, security headers of
+//!   their own, and that they are going, with [`Group::retired`].
 //! - [`App::fallback`]: the handler of each path no route matches, behind
 //!   the guards, the limits, the admissions and the middleware a route is
 //!   behind.
