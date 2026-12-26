@@ -27,8 +27,8 @@ mod worker {
     use lunarlight_json::{New, Node, Step};
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
-        App, EventStream, Events, Fired, Health, Held, Limits, Logger, Path, Refusal, Response,
-        RouteError, Text, Upgrade, Upgraded,
+        App, EventStream, Events, Fired, Health, Held, Limits, Logger, Param, Parameter, Refusal,
+        Response, RouteError, Text, Upgrade, Upgraded,
     };
     use lunarlight_moth_auth::{AppAuth, Bearer, Bearers, Session, Sessions};
     use lunarlight_moth_queue::{
@@ -182,19 +182,26 @@ mod worker {
         Workflows::new().with(Workflow::new(flow, body))
     }
 
-    /// The instance a request's path names, `/flows/{id}`.
-    fn instance(path: &Path) -> Result<InstanceId, StatusCode> {
-        let id: String = path.parse("id").map_err(|_| StatusCode::BAD_REQUEST)?;
-        InstanceId::new(&id).map_err(|_| StatusCode::BAD_REQUEST)
+    /// The order a request's path names, `/flows/{id}`.
+    struct OrderId;
+
+    impl Parameter for OrderId {
+        const NAME: &str = "id";
+        type Value = String;
+    }
+
+    /// The instance of the order `id`.
+    fn instance(id: &str) -> Result<InstanceId, StatusCode> {
+        InstanceId::new(id).map_err(|_| StatusCode::BAD_REQUEST)
     }
 
     /// Starts an order of the body's word, once under its id.
     async fn order(
         notes: Arc<Notes>,
-        path: Path,
+        Param(id): Param<OrderId>,
         Text(word): Text,
     ) -> Result<StatusCode, StatusCode> {
-        let id = instance(&path)?;
+        let id = instance(&id)?;
         let started = notes.orders.start(&notes.flows, &id, &word).await;
         match started.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)? {
             Started::Created => Ok(StatusCode::CREATED),
@@ -204,8 +211,8 @@ mod worker {
 
     /// Where an order stands, by the name of its status, and why where it
     /// failed.
-    async fn ordered(notes: Arc<Notes>, path: Path) -> Result<String, StatusCode> {
-        let id = instance(&path)?;
+    async fn ordered(notes: Arc<Notes>, Param(id): Param<OrderId>) -> Result<String, StatusCode> {
+        let id = instance(&id)?;
         let status = notes.orders.status(&notes.flows, &id).await;
         let status = status.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
         match status.ok_or(StatusCode::NOT_FOUND)? {
@@ -243,9 +250,16 @@ mod worker {
         "hello from a Worker"
     }
 
-    async fn room(path: Path) -> Result<String, Refusal> {
-        let room: String = path.parse("room")?;
-        Ok(format!("hello from {room}"))
+    /// The room a path names.
+    struct RoomName;
+
+    impl Parameter for RoomName {
+        const NAME: &str = "room";
+        type Value = String;
+    }
+
+    async fn room(Param(room): Param<RoomName>) -> String {
+        format!("hello from {room}")
     }
 
     async fn note(notes: Arc<Notes>, Text(word): Text) -> Result<StatusCode, StatusCode> {
@@ -315,10 +329,20 @@ mod worker {
         }
     }
 
+    /// Whom a path names.
+    struct Subject;
+
+    impl Parameter for Subject {
+        const NAME: &str = "subject";
+        type Value = String;
+    }
+
     /// A session begun for the subject the path names, as a sign-in that
     /// proved who they are begins one, and the cookie that carries it.
-    async fn sign_in(notes: Arc<Notes>, path: Path) -> Result<Response, Refusal> {
-        let subject: String = path.parse("subject")?;
+    async fn sign_in(
+        notes: Arc<Notes>,
+        Param(subject): Param<Subject>,
+    ) -> Result<Response, Refusal> {
         let (kv, headers) = (&*notes.kv, http::HeaderMap::new());
         let random = SystemRandom;
         let started = notes
@@ -364,8 +388,18 @@ mod worker {
         listed(notes, "SELECT name || ' ' || due FROM fired ORDER BY due").await
     }
 
-    async fn send(notes: Arc<Notes>, path: Path) -> Result<StatusCode, StatusCode> {
-        let word: String = path.parse("word").map_err(|_| StatusCode::BAD_REQUEST)?;
+    /// The word a path writes.
+    struct Written;
+
+    impl Parameter for Written {
+        const NAME: &str = "word";
+        type Value = String;
+    }
+
+    async fn send(
+        notes: Arc<Notes>,
+        Param(word): Param<Written>,
+    ) -> Result<StatusCode, StatusCode> {
         let id = MessageId::new(&word).map_err(|_| StatusCode::BAD_REQUEST)?;
         let queue = QueueName::new("work").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
         let queue = Queue::new(queue);
@@ -387,8 +421,10 @@ mod worker {
     /// The table of the Durable Object's database, made where it is not.
     const KEPT: &str = "CREATE TABLE IF NOT EXISTS kept (word TEXT NOT NULL)";
 
-    async fn keep(notes: Arc<Notes>, path: Path) -> Result<StatusCode, StatusCode> {
-        let word: String = path.parse("word").map_err(|_| StatusCode::BAD_REQUEST)?;
+    async fn keep(
+        notes: Arc<Notes>,
+        Param(word): Param<Written>,
+    ) -> Result<StatusCode, StatusCode> {
         let insert = "INSERT INTO kept (word) VALUES (?1)";
         let statements = vec![
             Statement::change(KEPT, Vec::new()),
