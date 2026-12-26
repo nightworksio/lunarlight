@@ -254,7 +254,9 @@ fn a_link_asked_for_is_sent_and_signs_its_holder_in_once() {
     };
     assert_eq!((address.as_str(), *lasts), (ADA, MAGIC_LASTS));
     let token = token_of(&notices[0]);
-    assert!(token.starts_with("llt1.link-1.magic-link."), "{token}");
+    let written = lunarlight_crypto::jws::Compact::read(&token).unwrap();
+    assert_eq!(written.key_id(), Some("link-1"));
+    assert_eq!(written.member("typ"), Some("magic-link+jwt"));
     let link = format!("{ROUTE}?token={token}");
     assert_eq!(letter.link().expose(), &link);
     assert_eq!(letter.subject(), "Sign in to Notes");
@@ -657,8 +659,8 @@ fn a_handler_takes_what_the_browser_followed_and_shows_none_of_it() {
         String::from_utf8(run(app.answer(request)).body().clone()).unwrap()
     };
     assert_eq!(
-        asking("https://notes.example/sign-in/link?token=llt1.a.b"),
-        "Followed { .. } Some(\"llt1.a.b\") true"
+        asking("https://notes.example/sign-in/link?token=a.b.c"),
+        "Followed { .. } Some(\"a.b.c\") true"
     );
     assert_eq!(
         asking("https://notes.example/sign-in/link"),

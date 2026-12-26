@@ -161,14 +161,14 @@ mod tests {
             .unwrap()
             .html("<a href=\"{link}\">Sign in</a> or paste {link}")
             .unwrap();
-        let address = "https://notes.example/in?next=/a&b='c'&token=llt1.k.p";
+        let address = "https://notes.example/in?next=/a&b='c'&token=k.p.s";
         let letter = mail.written(link(address));
         assert_eq!(letter.subject(), "Sign in to Notes");
         assert_eq!(
             letter.text().expose(),
-            "Follow https://notes.example/in?next=/a&b='c'&token=llt1.k.p to sign in."
+            "Follow https://notes.example/in?next=/a&b='c'&token=k.p.s to sign in."
         );
-        let escaped = "https://notes.example/in?next=/a&amp;b=&#39;c&#39;&amp;token=llt1.k.p";
+        let escaped = "https://notes.example/in?next=/a&amp;b=&#39;c&#39;&amp;token=k.p.s";
         assert_eq!(
             letter.html().unwrap().expose(),
             &format!("<a href=\"{escaped}\">Sign in</a> or paste {escaped}")
@@ -220,13 +220,13 @@ mod tests {
             .unwrap()
             .html("<a href=\"{link}\">in</a>")
             .unwrap();
-        let letter = mail.written(link("https://notes.example/in?token=llt1.secret"));
+        let letter = mail.written(link("https://notes.example/in?token=k.secret.s"));
         let shown = format!("{letter:?}");
         assert!(
             shown.starts_with("Letter { subject: \"Sign in\", "),
             "{shown}"
         );
-        assert!(!shown.contains("llt1.secret"), "{shown}");
+        assert!(!shown.contains("k.secret.s"), "{shown}");
         assert!(!shown.contains("notes.example"), "{shown}");
         assert!(!shown.contains("Follow"), "{shown}");
     }
