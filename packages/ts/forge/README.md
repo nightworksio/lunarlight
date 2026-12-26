@@ -112,8 +112,8 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   branch does not hold what it expects, as each forge tells by its own
   statuses, and nothing is written. GitLab compares the last commit that
   changed a file in place of its blob sha; GitHub takes several files
-  through its Git data API, which compares each at the branch's head and
-  moves the branch on from that head alone. A blob sha is the hash of what
+  through its Git data API, compares each at the branch's head and moves the
+  branch on from that head alone, as `Committing` says. A blob sha is the hash of what
   a file holds, so a file written back as it was has the sha it had: a
   caller that must tell each write from every other writes something new
   into each. `commitFilesFrom` writes a change on the commit a caller

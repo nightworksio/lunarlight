@@ -37,6 +37,21 @@ function response(status: number, body: string | Uint8Array | null): HttpRespons
     return { status, headers: [], body };
 }
 
+const READ =
+    'query($owner: String!, $name: String!, $ref: String!) { ' +
+    'repository(owner: $owner, name: $name) { id ref(qualifiedName: $ref) { target { oid } } } }';
+const MOVE =
+    'mutation($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }';
+
+/** The answer to the read of the repository's node id, its branch at `oid`. */
+function standingAt(oid: string): string {
+    return `{"data":{"repository":{"id":"R1","ref":{"target":{"oid":"${oid}"}}}}}`;
+}
+
+/** The answer that says the branch was moved, and the one that refuses to move it. */
+const MOVED = '{"data":{"updateRefs":{"clientMutationId":null}}}';
+const REFUSED = '{"data":{"updateRefs":null},"errors":[{"message":"no such move"}]}';
+
 describe('files on a branch', () => {
     test('a change and a file show no content', () => {
         const change = Change.new('m')
@@ -159,7 +174,10 @@ describe('files on a branch', () => {
             for (const sha of ['b1', 't1', 'c1']) {
                 requests.push(sent(ladder.answer(response(201, `{"sha":"${sha}"}`))));
             }
-            const done = ladder.answer(response(201, '{}'));
+            if (head !== undefined) {
+                requests.push(sent(ladder.answer(response(200, standingAt('h9')))));
+            }
+            const done = ladder.answer(response(200, MOVED));
             expect(done.act === 'done' && done.found.commit()).toBe('c1');
             return requests.map(
                 (request) =>
@@ -178,7 +196,26 @@ describe('files on a branch', () => {
         expect(asked({ commit: 'h', tree: 't' }).slice(1)).toEqual([
             `POST ${at}/trees {"base_tree":"t","tree":${tree}}`,
             `POST ${at}/commits {"message":"m","parents":["h"],"tree":"t1"}`,
-            `PATCH ${at}/refs/heads/b/c {"force":false,"sha":"c1"}`,
+            `POST https://api.github.com/graphql ${JSON.stringify({
+                query: READ,
+                variables: { name: 'b', owner: 'a', ref: 'refs/heads/b/c' },
+            })}`,
+            `POST https://api.github.com/graphql ${JSON.stringify({
+                query: MOVE,
+                variables: {
+                    input: {
+                        refUpdates: [
+                            {
+                                afterOid: 'c1',
+                                beforeOid: 'h',
+                                force: false,
+                                name: 'refs/heads/b/c',
+                            },
+                        ],
+                        repositoryId: 'R1',
+                    },
+                },
+            })}`,
         ]);
         const forced = movedReference(repository, 'b/c', 'c2', true);
         expect(exposedBody(forced)).toBe('{"force":true,"sha":"c2"}');
@@ -367,9 +404,12 @@ describe('a change committed from the head a caller names', () => {
         expect(JSON.parse(exposedBody(tree) as string)).toMatchObject({ base_tree: 't1' });
         const commit = sent(flow.answer(response(201, '{"sha":"t2"}')));
         expect(JSON.parse(exposedBody(commit) as string)).toMatchObject({ parents: ['h 1'] });
-        const moved = sent(flow.answer(response(201, '{"sha":"c2"}')));
-        expect(JSON.parse(exposedBody(moved) as string)).toEqual({ sha: 'c2', force: false });
-        const done = flow.answer(response(200, '{"ref":"refs/heads/main","object":{"sha":"c2"}}'));
+        sent(flow.answer(response(201, '{"sha":"c2"}')));
+        const moved = sent(flow.answer(response(200, standingAt('h9'))));
+        expect(JSON.parse(exposedBody(moved) as string)).toMatchObject({
+            variables: { input: { refUpdates: [{ beforeOid: 'h 1', afterOid: 'c2' }] } },
+        });
+        const done = flow.answer(response(200, MOVED));
         expect(done.act === 'done' && done.found.commit()).toBe('c2');
     });
 
@@ -390,8 +430,9 @@ describe('a change committed from the head a caller names', () => {
         for (const sha of ['b1', 'b2', 't2', 'c2']) {
             flow.answer(response(201, `{"sha":"${sha}"}`));
         }
-        const refusal = '{"message":"Update is not a fast forward"}';
-        expect(kindOf(() => flow.answer(response(422, refusal)))).toBe('conflict');
+        flow.answer(response(200, standingAt('h1')));
+        flow.answer(response(200, REFUSED));
+        expect(kindOf(() => flow.answer(response(200, standingAt('h9'))))).toBe('conflict');
     });
 
     test('is written as any change where the forge compares in the commit itself', () => {
@@ -424,5 +465,102 @@ describe('a change committed from the head a caller names', () => {
         }
         expect(kindOf(() => github.commitFilesFrom('main', Change.new('m'), 'h1'))).toBe('empty');
         expect(kindOf(() => github.commitFilesFrom('main', Change.new('m'), ''))).toBe('bad_name');
+    });
+});
+
+describe("GitHub's branch moved to a commit of several files", () => {
+    const change = Change.new('m').delete('a', new Revision('r')).delete('b', new Revision('r'));
+    const GRAPHQL = 'POST https://api.github.com/graphql';
+    const REST = 'PATCH https://api.github.com/repos/a/b/git/refs/heads/main';
+
+    /**
+     * What a commit `c1` made on the head `h1` comes to where the requests after it are answered
+     * `answers`: those requests, and what the flow found or failed with.
+     */
+    function moved(...answers: HttpResponse[]): {
+        asked: string[];
+        commit?: string | undefined;
+        failed?: unknown;
+    } {
+        const ladder = new Ladder(Api.github().repository('a/b'), 'main', change, {
+            commit: 'h1',
+            tree: 't',
+        });
+        ladder.first();
+        ladder.answer(response(201, '{"sha":"t1"}'));
+        const asked = [sent(ladder.answer(response(201, '{"sha":"c1"}')))];
+        const named = (): string[] => asked.map(({ method, url }) => `${method} ${url.expose()}`);
+        for (const answer of answers) {
+            let step: Step<Committed>;
+            try {
+                step = ladder.answer(answer);
+            } catch (failed) {
+                return { asked: named(), failed };
+            }
+            if (step.act === 'done') {
+                return { asked: named(), commit: step.found.commit() };
+            }
+            asked.push(step.request);
+        }
+        return { asked: named() };
+    }
+
+    test.each([
+        [401, '{"message":"Bad credentials"}'],
+        [403, '{"message":"Resource not accessible by integration"}'],
+        [404, '{"message":"Not Found"}'],
+        [200, '{"errors":[{"type":"FORBIDDEN","message":"no"}]}'],
+        [200, '{"data":{"repository":null},"errors":[{"type":"NOT_FOUND","path":["repository"]}]}'],
+        [200, '<html>'],
+    ])('is moved through REST where GraphQL answers %i %s', (status, body) => {
+        const read = response(status, body);
+        expect(moved(read, response(200, '{}'))).toEqual({ asked: [GRAPHQL, REST], commit: 'c1' });
+        const { failed } = moved(read, response(422, '{"message":"Update is not a fast forward"}'));
+        expect(failed).toMatchObject({ kind: 'conflict', said: 'Update is not a fast forward' });
+    });
+
+    test.each([
+        [502, '{"message":"Bad Gateway"}', 'answered'],
+        [429, '', 'rate_limited'],
+        [200, '{"errors":[{"type":"RATE_LIMITED"}]}', 'rate_limited'],
+    ])('is not moved where GraphQL answers %i %s and may answer later', (status, body, kind) => {
+        const { asked, failed } = moved(response(status, body));
+        expect(asked).toEqual([GRAPHQL]);
+        expect(failed).toMatchObject({ kind });
+    });
+
+    const failing = response(502, '{"message":"Bad Gateway"}');
+    const refusing = response(200, REFUSED);
+    test.each([
+        [failing, response(200, standingAt('h1')), 'answered', 'Bad Gateway'],
+        [failing, response(200, standingAt('h9')), 'conflict', undefined],
+        [
+            failing,
+            response(200, '{"data":{"repository":{"id":"R1","ref":null}}}'),
+            'missing',
+            undefined,
+        ],
+        [failing, response(503, ''), 'answered', 'Bad Gateway'],
+        // A move refused is one the branch did not hold still for, though GitHub may read it as it
+        // was before another's write.
+        [refusing, response(200, standingAt('h1')), 'conflict', 'no such move'],
+        [refusing, response(503, ''), 'conflict', 'no such move'],
+    ])('is settled by where it is where that is not said (%#)', (move, read, kind, said) => {
+        const { asked, failed } = moved(response(200, standingAt('h1')), move, read);
+        expect(asked).toEqual([GRAPHQL, GRAPHQL, GRAPHQL]);
+        expect(failed).toMatchObject({ kind, said });
+        // The status is the first answer's where its error stands, and none where the read tells.
+        expect((failed as ForgeError).status).toBe(said === undefined ? undefined : move.status);
+    });
+
+    test('is at the commit where a read finds it there', () => {
+        for (const move of [failing, refusing]) {
+            const { commit } = moved(
+                response(200, standingAt('h1')),
+                move,
+                response(200, standingAt('c1')),
+            );
+            expect(commit).toBe('c1');
+        }
     });
 });
