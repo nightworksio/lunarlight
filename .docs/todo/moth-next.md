@@ -152,14 +152,14 @@ write. What is missing is refused as the application starts.
       kept for a time, worked out once however many ask, and served stale
       while it is worked out again, as RFC 5861 means it. A key names whom a
       value is for where it is not for everyone.
-- [ ] **P10.67 Uploads straight to storage.** (M) The files port signs a link
+- [x] **P10.67 Uploads straight to storage.** (M) The files port signs a link
       by which a client puts or gets one object for a time, held to a size, a
       media type and a checksum. A directory of the host answers by a signed
       route.
-      The kit has its half: `files`' three ports, `files-s3`'s `S3Links` and
-      `R2Links`, and the `Grants` a signed route checks. Left is Moth's: the
-      route that serves a directory by its grants, holding a body to its
-      upload, and the ports in an application's context on each host.
+      The kit's half is `files`' three ports, `files-s3`'s `S3Links` and
+      `R2Links`, the `Grants` a signed route checks, and `StagedFiles`, a file
+      written in pieces. Moth's is `moth-files`, the route that serves a
+      directory by its grants.
 - [ ] **P10.68 The reader's language.** (M) After the pilot of `translate`: a
       request's language is found by RFC 4647 among those an application has,
       handed to the handler as a value, and pages, mails and problems are
