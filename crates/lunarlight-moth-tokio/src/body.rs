@@ -13,13 +13,14 @@ use std::time::Duration;
 use http::header::CONNECTION;
 use http::{HeaderValue, Request, Response, Version};
 use hyper::body::{Body, Bytes, Frame, SizeHint};
-use lunarlight_moth::{App, Connection, Hold, Taken, Unread, Writing};
+use lunarlight_moth::{App, Connection, Hold, Taken, Unread, Unserved, Writing};
 use lunarlight_port::{Boxed, Raced, first};
 use lunarlight_secret::SecretText;
 use tokio::sync::watch;
 
 use crate::notes::Notes;
 use crate::open::{Holding, Open};
+use crate::places::{Place, Places};
 use crate::socket::served;
 use crate::task::stopped;
 use crate::timer::TokioTimer;
@@ -35,6 +36,8 @@ pub(crate) struct Carrying {
     pub(crate) body: Duration,
     /// The streams the connection holds open.
     pub(crate) holding: Holding,
+    /// The places of what the process holds open.
+    pub(crate) held: Arc<Places>,
     /// The work over the socket the connection was upgraded to, where it
     /// was.
     pub(crate) socket: Arc<Mutex<Option<Boxed<'static, ()>>>>,
@@ -43,12 +46,19 @@ pub(crate) struct Carrying {
 
 impl Carrying {
     /// What carries on the answers of a connection of a process that `told`
-    /// says stops, each request's body waited `body` for.
-    pub(crate) fn new(told: watch::Receiver<bool>, body: Duration, notes: Notes) -> Self {
+    /// says stops, each request's body waited `body` for, and what holds a
+    /// connection open given one of the places `held`.
+    pub(crate) fn new(
+        told: watch::Receiver<bool>,
+        body: Duration,
+        held: Arc<Places>,
+        notes: Notes,
+    ) -> Self {
         Self {
             told,
             body,
             holding: Holding::none(),
+            held,
             socket: Arc::default(),
             notes,
         }
@@ -81,7 +91,10 @@ impl Carrying {
 /// An answer that holds a stream of events is sent as the stream is
 /// written, paced by tokio's timer, and ends as the process stops. One
 /// that upgrades the request to a WebSocket leaves its work in
-/// `carrying`, to be run over the connection `hyper` hands back.
+/// `carrying`, to be run over the connection `hyper` hands back. Either
+/// takes a place among those the process holds open, and where none is
+/// free the host answers [`Unserved::Crowded`]: the application answered
+/// by then, so its own line in the log says so, and the host's the rest.
 pub(crate) async fn respond<C, K, B>(
     app: &App<C, K>,
     mut request: Request<B>,
@@ -121,29 +134,35 @@ where
             refused
         }
     };
-    let streamed = match Connection::taken(&mut response) {
-        Some(Connection::Events(events)) => Some(Sent::Streamed {
-            writing: events.writing(TokioTimer),
-            stop: Box::pin(stopped(carrying.told.clone())),
-            _open: carrying.holding.open(),
-        }),
-        Some(Connection::Socket(accepted)) => {
-            let work = served(
-                upgrade,
-                accepted,
-                carrying.told.clone(),
-                place,
-                carrying.notes.clone(),
-            );
+    let Some(connection) = Connection::taken(&mut response) else {
+        return response.map(Sent::whole);
+    };
+    let Some(held) = carrying.held.held(&carrying.notes) else {
+        return Unserved::Crowded.response().map(Sent::whole);
+    };
+    match connection {
+        Connection::Events(events) => {
+            let streamed = Sent::Streamed {
+                writing: events.writing(TokioTimer),
+                stop: Box::pin(stopped(carrying.told.clone())),
+                _kept: (carrying.holding.open(), held),
+            };
+            response.map(|_| streamed)
+        }
+        Connection::Socket(accepted) => {
+            let told = carrying.told.clone();
+            let notes = carrying.notes.clone();
+            let work = async move {
+                served(upgrade, accepted, told, place, notes).await;
+                drop(held);
+            };
             *carrying
                 .socket
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner) = Some(Box::pin(work));
-            None
+            response.map(Sent::whole)
         }
-        None => None,
-    };
-    response.map(|bytes| streamed.unwrap_or_else(|| Sent::whole(bytes)))
+    }
 }
 
 /// The bytes of `body`, read into `taken` as far as it wants them.
@@ -173,8 +192,9 @@ pub(crate) enum Sent {
     Streamed {
         writing: Writing,
         stop: Boxed<'static, ()>,
-        /// What keeps the connection past its life, until the stream ends.
-        _open: Open,
+        /// What keeps the connection past its life until the stream ends,
+        /// and the stream's place among those held.
+        _kept: (Open, Place),
     },
 }
 
