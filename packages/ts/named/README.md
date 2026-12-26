@@ -31,8 +31,9 @@ suggestion, since a far guess misleads more than none.
   `Ki`, and then the first listed, so the order of the list says which
   to rather suggest.
 - `Budget.STANDARD` allows one edit, or one for every three characters
-  of a longer name; `Budget.of(fewest, lettersPerEdit)` any other, and
-  `allows` says how many edits it allows a name.
+  of a longer name; `Budget.of(fewest, lettersPerEdit)` any other;
+  `Budget.adding(fewest, lettersPerEdit)` the two together, which `adds`
+  tells; and `allows` says how many edits it allows a name.
 - `edits` is the Levenshtein distance of two texts, in characters, case
   counting.
 - `within` is that distance between two texts already split into

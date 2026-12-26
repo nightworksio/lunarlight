@@ -343,8 +343,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     messageformat: 23_300,
     // The distance of two names counted by code point and the budget it is held to, and a name
     // split into its words and joined in each casing; ASCII's case and half a character are
-    // `bytes`'.
-    named: 1_100,
+    // `bytes`'. Raised near 40 for a budget whose share of the length adds to its fewest.
+    named: 1_200,
     // Every grant, a device's codes and its polling, a revocation, the answers read, PKCE,
     // discovery and a JWK signer, which signs through `crypto-rustcrypto`; the vendors' entry is
     // `oauth/vendors`. Raised for the bound credentials of a form, which hold its request to their

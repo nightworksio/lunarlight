@@ -45,9 +45,12 @@ function budgetOf(given: unknown): Budget {
     if (given === undefined) {
         return Budget.STANDARD;
     }
-    const { fewest, letters_per_edit: lettersPerEdit } = fields(given, [
-        'fewest',
-        'letters_per_edit',
-    ]);
-    return Budget.of(number(fewest), number(lettersPerEdit));
+    const {
+        fewest,
+        letters_per_edit: lettersPerEdit,
+        adds,
+    } = fields(given, ['fewest', 'letters_per_edit', 'adds']);
+    return adds === true
+        ? Budget.adding(number(fewest), number(lettersPerEdit))
+        : Budget.of(number(fewest), number(lettersPerEdit));
 }
