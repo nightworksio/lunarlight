@@ -1381,6 +1381,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-cloudevents"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-problem",
+ "lunarlight-schema",
+ "lunarlight-trace",
+]
+
+[[package]]
 name = "lunarlight-codegen"
 version = "0.0.0"
 dependencies = [
@@ -1650,6 +1663,7 @@ dependencies = [
  "lunarlight-bridge",
  "lunarlight-cbor",
  "lunarlight-clock",
+ "lunarlight-cloudevents",
  "lunarlight-codegen",
  "lunarlight-crawl",
  "lunarlight-crypto",

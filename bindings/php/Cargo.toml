@@ -24,6 +24,7 @@ lunarlight-backoff = { path = "../../crates/lunarlight-backoff" }
 lunarlight-bridge = { path = "../bridge", default-features = false }
 lunarlight-cbor = { path = "../../crates/lunarlight-cbor" }
 lunarlight-clock = { path = "../../crates/lunarlight-clock" }
+lunarlight-cloudevents = { path = "../../crates/lunarlight-cloudevents" }
 lunarlight-codegen = { path = "../../crates/lunarlight-codegen" }
 lunarlight-crawl = { path = "../../crates/lunarlight-crawl" }
 lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
@@ -100,7 +101,7 @@ doctest = false
 [features]
 default = ["base", "crypto-rustcrypto", "edges", "egress-tokio", "engines", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
-values = ["codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "trace", "yaml"]
+values = ["cloudevents", "codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "trace", "yaml"]
 engines = ["crawl", "jsonld", "messageformat", "prose", "redact", "statement", "webhook"]
 edges = ["egress"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
@@ -109,6 +110,10 @@ backoff = ["dep:lunarlight-backoff", "dep:jiff", "dep:serde", "dep:serde_json"]
 cbor = ["dep:lunarlight-cbor"]
 # A clock's instants, read and written as PHP's dates.
 clock = ["dep:lunarlight-clock", "dep:jiff"]
+# An event as CloudEvents 1.0 writes one, read and written as the crate
+# reads and writes it; the headers of a message that carries one, and the
+# request it is sent as, are `http`'s.
+cloudevents = ["dep:lunarlight-cloudevents", "http"]
 # Names, literals, comments and a client's types, written for each
 # language as the crate writes them; the types from the documents of a
 # JSON Schema, read through the schema crate.
@@ -201,6 +206,7 @@ named = ["dep:lunarlight-named"]
 problem = [
   "dep:lunarlight-problem",
   "backoff",
+  "lunarlight-cloudevents?/problem",
   "lunarlight-codegen?/problem",
   "lunarlight-crawl?/problem",
   "lunarlight-crypto?/problem",
@@ -272,6 +278,7 @@ lunarlight-bridge.workspace = true
 lunarlight-backoff = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
+lunarlight-cloudevents = { workspace = true, optional = true }
 lunarlight-codegen = { workspace = true, optional = true }
 lunarlight-crawl = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }

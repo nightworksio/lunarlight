@@ -9,6 +9,7 @@ use DateTimeImmutable;
 use Lunarlight\Backoff\Breaker;
 use Lunarlight\Backoff\Bucket;
 use Lunarlight\Clock\StoppedClock;
+use Lunarlight\CloudEvents;
 use Lunarlight\Codegen;
 use Lunarlight\Crypto;
 use Lunarlight\Csv;
@@ -517,6 +518,20 @@ final class NoTraceShowsTest extends TestCase
             'a part that is no part' => [static fn(): mixed => Schedule\Part::parse(self::SECRET)],
             'a weekly window that is none' => [static fn(): mixed => Schedule\Weekly::parse(self::SECRET, 'UTC')],
             'a problem told to wait less than nothing' => [static fn(): mixed => self::problem()->withRetryAfter(-1)],
+            'a document that is no event' => [static fn(): mixed => CloudEvents\Event::fromJson(self::SECRET)],
+            'a batch that is none' => [static fn(): mixed => CloudEvents\Event::batchFromJson(self::SECRET)],
+            'an extension of a control character' => [
+                static fn(): mixed => new CloudEvents\Event('1', '/', 't')->withExtension('a', self::SECRET . "\n"),
+            ],
+            'an event whose data is not JSON' => [
+                static fn(): mixed => new CloudEvents\Event('1', '/', 't')->withJson(self::SECRET),
+            ],
+            'a message whose body is no event' => [
+                static fn(): mixed => CloudEvents\Received::read(
+                    Http\Headers::received([['content-type', CloudEvents\Message::EVENT_JSON]]),
+                    self::SECRET,
+                ),
+            ],
             'an event id that breaks its line' => [static fn(): mixed => new Sse\Frame()->id(self::SECRET . "\n")],
             'an event id no header carries' => [static fn(): mixed => Sse\Reconnect::resuming(self::SECRET . ' ')],
             'a stream past its limit' => [

@@ -6,7 +6,7 @@ that travels with a message is made over.
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`webhook`](#webhook) | verifying a vendor's delivery, and signing one as a vendor would | yes | yes | yes |
-| [`cloudevents`](#cloudevents) | an event as CloudEvents 1.0 writes one, in JSON and over HTTP | yes | | yes |
+| [`cloudevents`](#cloudevents) | an event as CloudEvents 1.0 writes one, in JSON and over HTTP | yes | yes | yes |
 | [`signature`](#signature) | HTTP message signatures, digests and Data Integrity proofs | yes | | |
 
 ## `webhook`
@@ -149,6 +149,19 @@ assert_eq!(message.body, br#"{"total":1250}"#);
 
 let received = Received::read(&message.headers, &message.body, &limits)?;
 assert_eq!(received.mode, Mode::Binary);
+```
+
+<!-- from: bindings/php/tests/CloudEventsClassesTest.php -->
+
+```php
+$event = new Event('7f3a', '/orders', 'com.example.order.placed')
+    ->withTime('2026-12-26T09:30:00Z')
+    ->withExtension('tenant', 'acme')
+    ->withJson('{"total":1250}');
+$message = Message::binary($event);
+$received = Received::read($message->headers(), $message->body());
+self::assertSame(Mode::Binary, $received->mode);
+self::assertSame('{"total":1250}', $received->events()[0]->data()?->text());
 ```
 
 <!-- from: packages/ts/cloudevents/test/message.test.ts -->
