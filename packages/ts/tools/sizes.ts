@@ -320,6 +320,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // stdio, and streamable HTTP's gate, ids and stream; JSON-RPC is `json`'s, a schema's check
     // `schema`'s, a media type `http`'s and an event's frame `sse`'s.
     mcp: 9_900,
+    // Two maps merged by their keys with the judge of values of JSON, and two texts by their
+    // lines: the shortest difference of each side from the base, the two woven into parts, and a
+    // conflict written between markers; the order of the keys and a limit's count are `bytes`'.
+    merge: 3_200,
     // Both syntaxes read and written byte for byte as the Rust crate does, the rounding of a number
     // as ICU4X rounds it, gettext's Plural-Forms, and CLDR's rules for every language with the
     // samples of each category.
