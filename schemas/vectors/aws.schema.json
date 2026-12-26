@@ -72,6 +72,16 @@
           "required": [
             "s3_answer"
           ]
+        },
+        {
+          "required": [
+            "policy"
+          ]
+        },
+        {
+          "required": [
+            "s3_form"
+          ]
         }
       ],
       "type": "object"

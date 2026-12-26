@@ -1,0 +1,29 @@
+{
+  "component": "aws",
+  "case": "s3/request/put-as-a-media-type",
+  "input": {
+    "s3_request": {
+      "operation": "put_as",
+      "bucket": "notes",
+      "key": "in/photo.png",
+      "region": "eu-west-1",
+      "media_type": "Image/PNG"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes/in/photo.png",
+      "headers": [
+        [
+          "Content-Type",
+          "image/png"
+        ]
+      ],
+      "body": "",
+      "sealed": false,
+      "most": 8192,
+      "repeatable": false
+    }
+  }
+}

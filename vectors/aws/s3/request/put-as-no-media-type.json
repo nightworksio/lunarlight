@@ -1,0 +1,16 @@
+{
+  "component": "aws",
+  "case": "s3/request/put-as-no-media-type",
+  "input": {
+    "s3_request": {
+      "operation": "put_as",
+      "bucket": "notes",
+      "key": "in/photo.png",
+      "region": "eu-west-1",
+      "media_type": "png"
+    }
+  },
+  "expect": {
+    "error": "bad_media_type"
+  }
+}
