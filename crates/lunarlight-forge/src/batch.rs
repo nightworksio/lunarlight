@@ -18,11 +18,10 @@
 use std::collections::BTreeMap;
 
 use lunarlight_http::{Flow, Request, Response, Step};
-use lunarlight_json::strict;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use crate::answer::{at_any, checked};
+use crate::answer::{at_any, checked, json};
 use crate::api::{Api, Forge};
 use crate::error::{Error, Kind};
 use crate::graphql::{GITLAB_PROJECT, data, global_number, request};
@@ -312,8 +311,9 @@ impl Batch {
             .map(|answered| match answered {
                 Err(error) => Ok(Err(error)),
                 Ok(value) => {
-                    let repository: Option<HubRepository> =
-                        strict::from_value(value).map_err(|_| Error::new(Kind::Malformed))?;
+                    // Read from its text, as the member that does not read
+                    // is told of a text.
+                    let repository: Option<HubRepository> = json(value.to_string().as_bytes())?;
                     repository.map(|found| found.read()).transpose().map(Ok)
                 }
             })

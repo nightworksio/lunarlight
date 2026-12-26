@@ -181,6 +181,9 @@ What is here:
   `FORGEJO_IDENTITY_SCOPES`. A login longer than `MOST_LOGIN`, a
   name than `MOST_DISPLAY_NAME`, an address than `MOST_EMAIL` or a
   list of more addresses than `MOST_EMAILS` is `Kind::TooLong`.
+- An answer that is not the JSON it should be is refused with the member
+  that did not read, `Error::detail`, by the name this crate reads it by
+  and never with what the answer holds, which may be a secret.
 - An endpoint no flow here is for: `Api::asking` makes its request, with
   the forge's headers and the token, at a path held below the API, so that
   no path a caller is handed leads the token elsewhere.

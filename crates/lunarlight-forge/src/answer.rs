@@ -69,9 +69,9 @@ pub(crate) fn written(forge: Forge, response: &Response) -> Result<&[u8], Error>
 ///
 /// # Errors
 ///
-/// [`Kind::Malformed`] where it is not.
+/// [`Kind::Malformed`] where it is not, of the member that did not read.
 pub(crate) fn json<T: DeserializeOwned>(body: &[u8]) -> Result<T, Error> {
-    strict::from_slice(body).map_err(|_| Error::new(Kind::Malformed))
+    strict::from_slice(body).map_err(|_| Error::malformed(strict::unread_member::<T>(body)))
 }
 
 /// A `T` read from an object alone where serde reads it from a value it
@@ -297,6 +297,12 @@ mod tests {
             json::<Vec<Named>>(br#"[["a"]]"#).unwrap_err().reason(),
             Kind::Malformed
         );
+        let detail = |body: &str| json::<Vec<Named>>(body.as_bytes()).unwrap_err().detail();
+        assert_eq!(
+            detail(r#"[{"name":"a"},{"name":["s3cret"]}]"#),
+            Some("name")
+        );
+        assert_eq!(detail("[7]"), None);
         // An untagged enum buffers what it reads, and its arm reads that
         // from an object alone too.
         let read = |body: &[u8]| matches!(json::<Either>(body), Ok(Either::Named(Object(_))));
