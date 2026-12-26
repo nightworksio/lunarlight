@@ -48,8 +48,13 @@
 //! - Whether something stands at a path, and when it was last changed, is
 //!   a `HEAD` of the object and of its marker, the time its
 //!   `Last-Modified`.
-//! - A move and a listing are refused as unsupported, as `ObjectFiles`
-//!   says why.
+//! - A directory listed, or the files below one walked, is a `GET` of the
+//!   bucket's keys below its prefix, S3's `ListObjectsV2`, a thousand an
+//!   answer and asked on where the bucket holds more; where it names
+//!   none, a `HEAD` of the directory's name and of each directory on the
+//!   way. The cursor of a walk is bound to the URL of the bucket at its
+//!   endpoint, so a bucket of the same name elsewhere refuses it.
+//! - A move is refused as unsupported, as `ObjectFiles` says why.
 //!
 //! A `PUT` and a `DELETE` may be sent again where they went unanswered, as a
 //! client that retries does: each changes nothing the second time. The
@@ -75,7 +80,7 @@ use std::time::SystemTime;
 use lunarlight_aws::s3::{self, S3Error, S3Kind};
 use lunarlight_aws::{Endpoint, REGION, Rules, Signer, configured, shown_endpoint};
 use lunarlight_clock::Clock;
-use lunarlight_files::{ObjectFiles, Objects, ObjectsError};
+use lunarlight_files::{Keys, ObjectFiles, Objects, ObjectsError};
 use lunarlight_http::{Http, Request, Response};
 
 pub use lunarlight_aws::Credentials;
@@ -139,6 +144,8 @@ impl Bucket {
 /// `C`'s time.
 pub struct S3Objects<H, C> {
     bucket: s3::Bucket,
+    /// The URL of the bucket at its endpoint, which holds no login.
+    place: String,
     signer: Signer,
     http: H,
     clock: C,
@@ -168,6 +175,7 @@ impl<H, C> S3Objects<H, C> {
             .map_err(ObjectsError::refused)?
             .with_rules(Rules::S3);
         Ok(Self {
+            place: endpoint.at(&format!("/{}", bucket.name)),
             bucket: s3::Bucket::new(&bucket.name, &endpoint).map_err(ObjectsError::refused)?,
             signer,
             http,
@@ -253,6 +261,19 @@ impl<H: Http, C: Clock> Objects for S3Objects<H, C> {
         }
         let answer = self.sent(self.bucket.put_absent(key, contents)).await?;
         s3::put_new(&answer).map_err(ObjectsError::refused)
+    }
+
+    async fn list(&self, prefix: &str, after: &str, deep: bool) -> Result<Keys, ObjectsError> {
+        let answer = self.sent(self.bucket.list(prefix, after, deep)).await?;
+        let listed = s3::listed(&answer).map_err(ObjectsError::refused)?;
+        let (keys, prefixes, more) = listed.into_parts();
+        Ok(Keys::new(keys, prefixes, more))
+    }
+
+    /// The URL of the bucket at its endpoint: a bucket of the same name in
+    /// another region, or at another service, is another.
+    fn identity(&self) -> String {
+        self.place.clone()
     }
 
     async fn modified(&self, key: &str) -> Result<Option<SystemTime>, ObjectsError> {

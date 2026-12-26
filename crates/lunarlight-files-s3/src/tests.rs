@@ -1,6 +1,7 @@
+use std::fmt::Write as _;
 use std::time::{Duration, UNIX_EPOCH};
 
-use lunarlight_files::{Below, Files, FilesErrorKind, Kept};
+use lunarlight_files::{Below, Cursor, EntryKind, Files, FilesErrorKind, Kept, Place, Walk};
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
@@ -280,6 +281,180 @@ fn when_a_file_was_last_changed_is_its_object_s_last_modified() {
     assert_eq!(
         undated.detail(),
         "S3 answered an object and not when it was last put"
+    );
+    http.finish().unwrap();
+}
+
+/// Where the keys of the bucket are asked for, with what each listing
+/// adds to it.
+const KEYS: &str =
+    "https://s3.eu-west-1.amazonaws.com/notes?encoding-type=url&list-type=2&max-keys=1000";
+
+/// S3's answer to a listing: what it names, and whether it holds more.
+fn listing(truncated: bool, keys: &[&str], prefixes: &[&str]) -> Response {
+    let mut named = String::new();
+    for key in keys {
+        write!(named, "<Contents><Key>{key}</Key><Size>4</Size></Contents>").unwrap();
+    }
+    for prefix in prefixes {
+        write!(
+            named,
+            "<CommonPrefixes><Prefix>{prefix}</Prefix></CommonPrefixes>"
+        )
+        .unwrap();
+    }
+    let body = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ListBucketResult><Name>notes</Name>\
+         <EncodingType>url</EncodingType><IsTruncated>{truncated}</IsTruncated>{named}\
+         </ListBucketResult>"
+    );
+    answer(200, &body)
+}
+
+#[test]
+fn a_directory_is_listed_by_the_bucket_s_keys_and_asked_on_where_it_holds_more() {
+    let alone = KEYS.replace('?', "?delimiter=%2F&");
+    let http = ScriptedHttp::default()
+        .answering(
+            Method::Get,
+            format!("{alone}&prefix=state%2F"),
+            listing(true, &["state/a+b"], &["state/deep/"]),
+        )
+        .answering(
+            Method::Get,
+            format!("{alone}&prefix=state%2F&start-after=state%2Fdeep%2F%F4%8F%BF%BF"),
+            listing(false, &["state/kept.json"], &[]),
+        );
+    let files = S3Files::new(S3Objects::new(&bucket(), keys(), &http, clock()).unwrap());
+    let state = Below::new("state").unwrap();
+    let listed = answered(files.list(Place::Below(&state), 3))
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    let named: Vec<(&str, EntryKind)> = listed
+        .iter()
+        .map(|entry| (entry.name(), entry.kind()))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            ("a b", EntryKind::File),
+            ("deep", EntryKind::Directory),
+            ("kept.json", EntryKind::File)
+        ]
+    );
+    http.finish().unwrap();
+    for sent in http.sent() {
+        assert!(sent.headers.get("authorization").is_some());
+    }
+}
+
+#[test]
+fn the_files_below_a_directory_are_walked_by_every_key_below_its_prefix() {
+    let http = ScriptedHttp::default()
+        .answering(
+            Method::Get,
+            format!("{KEYS}&prefix=state%2F"),
+            listing(true, &["state/", "state/a%2Bb"], &[]),
+        )
+        .answering(
+            Method::Get,
+            format!("{KEYS}&prefix=state%2F&start-after=state%2Fa%2Bb"),
+            listing(
+                false,
+                &["state/deep/", "state/deep/x", "state/kept.json"],
+                &[],
+            ),
+        )
+        .answering(
+            Method::Get,
+            format!("{KEYS}&prefix=state%2F&start-after=state%2Fdeep%2Fx"),
+            listing(false, &["state/kept.json"], &[]),
+        );
+    let files = S3Files::new(S3Objects::new(&bucket(), keys(), &http, clock()).unwrap());
+    let state = Below::new("state").unwrap();
+    let walk = Walk::deep().by(2);
+    let first = answered(files.walk(Place::Below(&state), walk, &Cursor::start()))
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    let paths = |page: &lunarlight_files::Walked| -> Vec<String> {
+        let found = page.found().iter();
+        found
+            .map(|found| found.path().as_str().to_owned())
+            .collect()
+    };
+    assert_eq!(paths(&first), ["state/a+b", "state/deep/x"]);
+    let next = first.next().unwrap();
+    let last = answered(files.walk(Place::Below(&state), walk, next))
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert_eq!(paths(&last), ["state/kept.json"]);
+    assert_eq!(last.next(), None);
+    http.finish().unwrap();
+}
+
+#[test]
+fn a_bucket_is_told_by_where_it_is_and_takes_no_cursor_of_another() {
+    let http = ScriptedHttp::default().answering(
+        Method::Get,
+        format!("{KEYS}&prefix=state%2F&start-after=state%2Fa"),
+        listing(false, &["state/b"], &[]),
+    );
+    let here = S3Objects::new(&bucket(), keys(), &http, clock()).unwrap();
+    assert_eq!(
+        Objects::identity(&here),
+        "https://s3.eu-west-1.amazonaws.com/notes"
+    );
+    let elsewhere = Bucket {
+        region: "eu-central-1".to_owned(),
+        ..bucket()
+    };
+    let elsewhere = S3Objects::new(&elsewhere, keys(), &http, clock()).unwrap();
+    assert_ne!(Objects::identity(&elsewhere), Objects::identity(&here));
+    // The cursor a walk of `state` in the bucket in `eu-west-1` gives after
+    // `state/a`: the bucket of the same name in another region sends
+    // nothing for it.
+    let cursor = Cursor::new("w1.objects.d.1.73746174652f61..088a6764833d6e3f");
+    let state = Below::new("state").unwrap();
+    let files = S3Files::new(elsewhere);
+    let refused = answered(files.walk(Place::Below(&state), Walk::deep(), &cursor));
+    let refused = refused.unwrap().unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::BadCursor);
+    assert_eq!(http.sent().len(), 0);
+    // The bucket it is of reads it, and asks on after its place.
+    let files = S3Files::new(here);
+    let page = answered(files.walk(Place::Below(&state), Walk::deep(), &cursor));
+    let page = page.unwrap().unwrap().unwrap();
+    assert_eq!(page.found().len(), 1);
+    http.finish().unwrap();
+}
+
+#[test]
+fn a_listing_s3_refuses_or_answers_in_part_is_a_refusal_of_the_directory() {
+    let denied = "<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>";
+    let root = KEYS.replace('?', "?delimiter=%2F&");
+    let http = ScriptedHttp::default()
+        .answering(Method::Get, format!("{root}&prefix="), answer(403, denied))
+        .answering(
+            Method::Get,
+            format!("{KEYS}&prefix="),
+            answer(200, "<ListBucketResult><IsTruncated>false</IsTruncated>"),
+        );
+    let files = S3Files::new(S3Objects::new(&bucket(), keys(), &http, clock()).unwrap());
+    let refused = answered(files.list(Place::Root, 9)).unwrap().unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Refused);
+    assert_eq!(
+        (refused.path(), refused.detail()),
+        (".", "S3 answered 403, AccessDenied: Access Denied")
+    );
+    let cut = answered(files.walk(Place::Root, Walk::deep(), &Cursor::start()));
+    let cut = cut.unwrap().unwrap_err();
+    assert_eq!(cut.reason(), FilesErrorKind::Refused);
+    assert_eq!(
+        cut.detail(),
+        "S3 answered a listing of keys that is not one, or not whole"
     );
     http.finish().unwrap();
 }
