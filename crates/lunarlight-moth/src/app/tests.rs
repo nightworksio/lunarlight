@@ -8,7 +8,7 @@ use lunarlight_port::poll_once;
 use super::*;
 use crate::extract::{Body, Holds, Part, Path, Query, Text};
 use crate::json::Json;
-use crate::log::{Line, kept};
+use crate::log::{Line, Logger, kept};
 use crate::testing::answered;
 
 /// The application's context in these tests: a greeting it holds, and how
