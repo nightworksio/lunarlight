@@ -1,15 +1,16 @@
-//! Layer 2, engines, runtime adapter: a browser's page, for the engine of
-//! shortcuts.
+//! Layer 2, engines, runtime adapter: a browser's page, for the engines of
+//! shortcuts and of a page's parts.
 //!
-//! `lunarlight-shortcuts` reads a press as a value and answers what it comes
-//! to. This crate reads the value from a `KeyboardEvent`, and keeps the key
-//! from the browser where the answer took it. It decides nothing itself and
-//! names no framework, so an application that uses one, or none, puts the
-//! same calls where it likes.
+//! `lunarlight-shortcuts` and `lunarlight-parts` read values and answer
+//! values. This crate reads those values from the page, and does to the page
+//! what is answered. It decides nothing itself and names no framework, so an
+//! application that uses one, or none, puts the same calls where it likes.
+//!
+//! For the shortcuts:
 //!
 //! - `platform` says which keyboard the person is at.
-//! - `press` reads one event, with whether a text is typed where it was
-//!   pressed, inside a shadow root too.
+//! - `press` reads one `KeyboardEvent`, with whether a text is typed where it
+//!   was pressed, inside a shadow root too.
 //! - `listen` asks for the answer to each press on a target, and says what
 //!   is to be done. The `Listener` it answers listens until it is dropped.
 //!
@@ -29,6 +30,23 @@
 //! listener's, and is passed over: a part of the page that uses a key of
 //! its own wins over the page's shortcuts.
 //!
+//! For the parts:
+//!
+//! - `dress` gives an element its attributes, and takes from it those it is
+//!   to lose.
+//! - `pressed` reads the key a part may answer, and `direction` the way the
+//!   part is shown.
+//! - `view`, `height` and `scroll` are for a list that draws only the rows
+//!   near its view.
+//! - `open` and `closed` are for a `<dialog>`, and `settle` puts the focus
+//!   where a plan says after any other action.
+//! - `say` has a notice read aloud. `moment` reads an event's time, and
+//!   `Timer` waits for a person to pause.
+//! - `ask_before_closing` and `stay` hold a page whose text is not saved.
+//!
+//! What only a browser and a screen reader show, no test here does. The page
+//! in `examples/` is for a person to try it with.
+//!
 //! It exists on `wasm32-unknown-unknown`, beside the page: anywhere else
 //! this crate is empty.
 
@@ -39,8 +57,19 @@
 mod keys;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod listener;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod page;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod timer;
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use keys::{listen, platform, press};
+pub use keys::{listen, moment, platform, press};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use listener::Listener;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use page::{
+    ask_before_closing, closed, direction, dress, height, open, pressed, say, scroll, settle, stay,
+    view,
+};
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use timer::Timer;

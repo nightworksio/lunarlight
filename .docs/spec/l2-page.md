@@ -244,5 +244,22 @@ out. What a browser lets a page do differs:
 - A page listens for `beforeunload` only while something is unsaved, since a
   browser may keep a page that listens out of its back-forward cache.
 
+### The page
+
+- `dom`, the adapter `shortcuts` has too, does what is answered. `dress`
+  sets and removes attributes; `pressed` reads a key pressed with no
+  modifier and outside a composition; `direction` is the one the element's
+  style ends up with; `view`, `height` and `scroll` are in whole pixels.
+- `settle` asks each place of a plan to take the focus and goes on to the
+  next where it did not: one that is there and is hidden or disabled takes
+  none. `open` and `closed` do the same for a `<dialog>`.
+- `ask_before_closing` has the browser ask while its listener is held, and
+  `stay` puts the page's address back after the browser went from it.
+- Its tests run in Node, over events that are a browser's and elements that
+  are not. Whether the focus is seen, what Tab reaches and what a screen
+  reader says, only a person in a browser can tell: the page in
+  `crates/lunarlight-dom/examples/` is for that, and
+  [its guide](../guides/try-a-page.md) says what to look for.
+
 The bounds and names are in `tables.json`, which the twins' tests read.
 Vectors under `vectors/parts/`.

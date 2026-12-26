@@ -16,11 +16,15 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use js_sys::{Function, Object, Reflect};
-use lunarlight_dom::{Listener, listen, platform, press};
+use lunarlight_dom::{
+    Listener, Timer, ask_before_closing, closed, direction, dress, height, listen, open, platform,
+    press, pressed, say, scroll, settle, stay, view,
+};
+use lunarlight_parts::{Attribute, Dialog, Direction, Key, Name, Notices, Plan, View};
 use lunarlight_shortcuts::{Answer, Modifier, Platform, Press};
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_test::wasm_bindgen_test;
-use web_sys::{Event, EventTarget, KeyboardEvent};
+use web_sys::{Document, Element, Event, EventTarget, History, KeyboardEvent, Window};
 
 /// The object `members` names, each as its name and its value.
 fn object(members: &[(&str, JsValue)]) -> JsValue {
@@ -47,7 +51,7 @@ fn keydown(members: &[(&str, JsValue)]) -> KeyboardEvent {
 }
 
 /// A press of `key` at `at` milliseconds.
-fn pressed(key: &str, at: f64) -> KeyboardEvent {
+fn keyed(key: &str, at: f64) -> KeyboardEvent {
     keydown(&[("key", key.into()), ("code", key.into()), ("at", at.into())])
 }
 
@@ -67,7 +71,7 @@ fn sent(target: &EventTarget, event: &KeyboardEvent) -> Press {
 fn a_press_is_read_with_all_an_event_holds() {
     let page = element(&[]);
     assert_eq!(
-        sent(&page, &pressed("Escape", 0.0)),
+        sent(&page, &keyed("Escape", 0.0)),
         Press::new("Escape", "Escape")
     );
     for (name, modifier) in [
@@ -98,7 +102,7 @@ fn a_press_is_read_with_all_an_event_holds() {
 #[wasm_bindgen_test]
 fn a_text_is_typed_where_the_event_was_sent() {
     let typing = |members: &[(&str, JsValue)]| {
-        let read = sent(&element(members), &pressed("k", 0.0));
+        let read = sent(&element(members), &keyed("k", 0.0));
         read == Press::new("k", "k").typing(true)
     };
     assert!(typing(&[
@@ -119,6 +123,16 @@ fn a_text_is_typed_where_the_event_was_sent() {
         ("isContentEditable", false.into())
     ]));
     assert!(!typing(&[]));
+}
+
+#[wasm_bindgen_test]
+fn a_listener_that_is_dropped_is_taken_from_its_target() {
+    let source = "(function (name) { this.gone = name; })";
+    let page = element(&[("removeEventListener", js_sys::eval(source).unwrap())]);
+    let listener = Listener::new(&page, "keydown", |_| {}).unwrap();
+    assert!(!Reflect::has(&page, &"gone".into()).unwrap());
+    drop(listener);
+    assert_eq!(of(&page, "gone").as_string().as_deref(), Some("keydown"));
 }
 
 #[wasm_bindgen_test]
@@ -144,7 +158,7 @@ fn a_press_is_kept_from_the_browser_where_it_was_taken() {
     )
     .unwrap();
     let taken = |key: &str, at: f64| {
-        let event = pressed(key, at);
+        let event = keyed(key, at);
         page.dispatch_event(&event).unwrap();
         event.default_prevented()
     };
@@ -156,7 +170,7 @@ fn a_press_is_kept_from_the_browser_where_it_was_taken() {
     assert_eq!(*done.borrow(), ["done"]);
 
     // One that another listener took is that listener's.
-    let used = pressed("a", 1_504.0);
+    let used = keyed("a", 1_504.0);
     used.prevent_default();
     page.dispatch_event(&used).unwrap();
     assert_eq!(asked.borrow().len(), 4);
@@ -179,4 +193,179 @@ fn the_platform_is_what_the_browser_runs_on() {
     let on = |name: JsValue| platform(object(&[("platform", name)]).unchecked_ref());
     assert_eq!(on("MacIntel".into()), Platform::Apple);
     assert_eq!(on("Win32".into()), Platform::Other);
+}
+
+/// A window over the elements `ids`, as `page.js` describes them, shown in
+/// `style`.
+fn window(ids: &str, style: &str) -> Window {
+    made("window", &[("ids", ids.into()), ("style", style.into())]).unchecked_into()
+}
+
+/// The member `name` of `value`.
+fn of(value: &JsValue, name: &str) -> JsValue {
+    Reflect::get(value, &name.into()).unwrap()
+}
+
+/// What was done to `window`, a line each.
+fn done(window: &Window) -> String {
+    let done: js_sys::Array = of(window, "done").unchecked_into();
+    done.join("\n").into()
+}
+
+fn document(window: &Window) -> Document {
+    of(window, "document").unchecked_into()
+}
+
+fn found(window: &Window, id: &str) -> Element {
+    document(window).get_element_by_id(id).unwrap()
+}
+
+#[wasm_bindgen_test]
+fn an_element_is_given_attributes_and_loses_others() {
+    let window = window("row", "ltr");
+    let row = found(&window, "row");
+    let give = |name, value: Option<&str>| {
+        let value = value.map(str::to_owned);
+        dress(&row, &[Attribute { name, value }]).unwrap();
+    };
+    let has = |name: &str| of(&of(&row, "attributes"), name).as_string();
+    give("tabindex", Some("0"));
+    give("hidden", Some(""));
+    assert_eq!(has("tabindex").as_deref(), Some("0"));
+    assert_eq!(has("hidden").as_deref(), Some(""));
+    give("hidden", None);
+    assert_eq!(has("hidden"), None);
+    assert_eq!(has("tabindex").as_deref(), Some("0"));
+}
+
+#[wasm_bindgen_test]
+fn a_part_answers_a_key_that_is_pressed_alone() {
+    let down = |name: &str, value: JsValue| {
+        pressed(&keydown(&[("key", "ArrowDown".into()), (name, value)]))
+    };
+    assert_eq!(down("repeat", true.into()), Some(Key::Down));
+    for name in ["ctrlKey", "altKey", "shiftKey", "metaKey", "isComposing"] {
+        assert_eq!(down(name, true.into()), None, "{name}");
+    }
+    assert_eq!(down("keyCode", 229.into()), None);
+    assert_eq!(pressed(&keydown(&[("key", "k".into())])), None);
+    let filled = js_sys::eval("new Event('keydown')").unwrap();
+    assert_eq!(pressed(filled.unchecked_ref()), None);
+}
+
+#[wasm_bindgen_test]
+fn a_part_is_shown_in_the_direction_its_style_says() {
+    for (style, expected) in [
+        ("rtl", Direction::Rtl),
+        ("ltr", Direction::Ltr),
+        ("", Direction::Ltr),
+    ] {
+        let window = window("row", style);
+        assert_eq!(direction(&window, &found(&window, "row")), expected);
+    }
+}
+
+#[wasm_bindgen_test]
+fn a_list_is_measured_and_scrolled_in_pixels() {
+    let scroller: Element = object(&[
+        ("scrollTop", 40.into()),
+        ("clientHeight", 600.into()),
+        ("offsetHeight", 21.into()),
+    ])
+    .unchecked_into();
+    let seen = View {
+        top: 40,
+        height: 600,
+        beyond: 100,
+    };
+    assert_eq!(view(&scroller, 100), seen);
+    assert_eq!(height(scroller.unchecked_ref()), 21);
+    scroll(&scroller, 90);
+    assert_eq!(view(&scroller, 100).top, 90);
+    scroll(&scroller, u64::MAX);
+    assert_eq!(view(&scroller, 100).top, 2_147_483_647);
+    // Pulled past its start.
+    let pulled: Element =
+        object(&[("scrollTop", (-5).into()), ("clientHeight", 0.into())]).unchecked_into();
+    assert_eq!(view(&pulled, 0).top, 0);
+}
+
+#[wasm_bindgen_test]
+fn the_focus_goes_to_the_first_place_that_takes_it() {
+    let window = window("!disabled toolbar main", "ltr");
+    let page = document(&window);
+    let plan = Plan::new("main").or("gone").or("disabled").or("toolbar");
+    assert_eq!(settle(&page, &plan), Some("toolbar"));
+    assert_eq!(done(&window), "focus disabled\nfocus toolbar");
+    let nowhere = Plan::new("gone");
+    assert_eq!(settle(&page, &nowhere), None);
+}
+
+#[wasm_bindgen_test]
+fn a_dialog_opens_and_gives_the_focus_back() {
+    let window = window("dialog cancel main", "ltr");
+    let page = document(&window);
+    let element = found(&window, "dialog");
+    let back = Plan::new("main").or("opener");
+    let dialog = Dialog::new("dialog", Name::Text("Delete?".to_owned()), back);
+    open(&page, element.unchecked_ref(), &dialog).unwrap();
+    assert_eq!(done(&window), "open dialog");
+    let dialog = dialog.first("cancel");
+    open(&page, element.unchecked_ref(), &dialog).unwrap();
+    assert_eq!(done(&window), "open dialog\nopen dialog\nfocus cancel");
+    assert_eq!(closed(&page, &dialog), Some("main"));
+}
+
+#[wasm_bindgen_test]
+fn a_notice_is_written_in_its_region() {
+    let region = object(&[]);
+    let mut notices = Notices::new();
+    say(region.unchecked_ref(), &mut notices, "Saved");
+    assert_eq!(of(&region, "textContent").as_string().unwrap(), "Saved");
+    say(region.unchecked_ref(), &mut notices, "Saved");
+    let again = of(&region, "textContent").as_string().unwrap();
+    assert_eq!(again, "Saved\u{a0}");
+}
+
+#[wasm_bindgen_test]
+fn the_browser_asks_for_as_long_as_the_page_listens() {
+    let window = window("main", "ltr");
+    let closes = || {
+        let source = "new Event('beforeunload', { cancelable: true })";
+        let event: Event = js_sys::eval(source).unwrap().unchecked_into();
+        window.dispatch_event(&event).unwrap();
+        event.default_prevented()
+    };
+    let listener = ask_before_closing(&window).unwrap();
+    assert!(closes());
+    drop(listener);
+    assert!(!closes());
+}
+
+#[wasm_bindgen_test]
+fn a_page_that_was_left_is_put_back() {
+    let window = window("main", "ltr");
+    let history: History = of(&window, "history").unchecked_into();
+    stay(&history, "/notes/1").unwrap();
+    assert_eq!(done(&window), r#"[null,"","/notes/1"]"#);
+}
+
+#[wasm_bindgen_test]
+fn a_timer_that_is_dropped_does_nothing() {
+    let window = window("main", "ltr");
+    let count = Rc::new(RefCell::new(0));
+    let timer = |after| {
+        let counted = Rc::clone(&count);
+        Timer::new(&window, after, move || *counted.borrow_mut() += 1).unwrap()
+    };
+    let later: Function = of(&window, "later").unchecked_into();
+    let waiting = timer(300);
+    later.call0(&window).unwrap();
+    assert_eq!(*count.borrow(), 1);
+    drop(waiting);
+    assert_eq!(done(&window), "wait 300\nclear 7");
+    drop(timer(u64::MAX));
+    later.call0(&window).unwrap();
+    assert_eq!(*count.borrow(), 1);
+    assert!(done(&window).ends_with("wait 2147483647\nclear 7"));
 }

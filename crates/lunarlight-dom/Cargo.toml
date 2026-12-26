@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-dom"
-description = "What a browser's page tells the engine of shortcuts and is told by it, over the DOM and no framework"
+description = "What a browser's page tells the engines of shortcuts and of a page's parts, and what it is told by them, over the DOM and no framework"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,17 +9,32 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+# A page for a person to try with a keyboard and a screen reader, which
+# examples/page.html loads (.docs/guides/try-a-page.md).
+[[example]]
+name = "page"
+crate-type = ["cdylib"]
+
 # A page exists only beside a browser: anywhere else the crate is empty.
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 js-sys.workspace = true
+lunarlight-parts.workspace = true
 lunarlight-shortcuts.workspace = true
 wasm-bindgen.workspace = true
 # The browser's own interfaces, each by its feature.
 web-sys = { workspace = true, features = [
+  "CssStyleDeclaration",
+  "Document",
+  "Element",
   "Event",
   "EventTarget",
+  "History",
+  "HtmlDialogElement",
+  "HtmlElement",
   "KeyboardEvent",
   "Navigator",
+  "Node",
+  "Window",
 ] }
 
 # The tests run in Node, whose `EventTarget` and `Event` are a browser's. The
@@ -27,6 +42,8 @@ web-sys = { workspace = true, features = [
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dev-dependencies]
 js-sys = { workspace = true, features = ["unsafe-eval"] }
 wasm-bindgen-test.workspace = true
+# What the page of examples/ looks for its rows with.
+web-sys = { workspace = true, features = ["NodeList"] }
 
 [lints]
 workspace = true

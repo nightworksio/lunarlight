@@ -56,6 +56,8 @@ tests = "node"
 files = [
     "crates/lunarlight-dom/src/keys.rs",
     "crates/lunarlight-dom/src/listener.rs",
+    "crates/lunarlight-dom/src/page.rs",
+    "crates/lunarlight-dom/src/timer.rs",
 ]
 
 # Egress through `fetch`.

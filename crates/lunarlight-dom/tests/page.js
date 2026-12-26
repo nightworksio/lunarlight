@@ -27,4 +27,49 @@
     element(fields) {
         return Object.assign(new EventTarget(), fields);
     },
+    // A window with a document of the elements whose ids are the words of `ids`. One after a `!` is
+    // there and takes no focus. It keeps what was done to it in `done`, and calls what waits for a
+    // time by `later`.
+    window({ ids, style }) {
+        const done = [];
+        const waiting = new Map();
+        const document = { activeElement: null, getElementById: (id) => elements.get(id) ?? null };
+        const element = (id, takes) => ({
+            id,
+            attributes: {},
+            setAttribute(name, value) {
+                this.attributes[name] = value;
+            },
+            removeAttribute(name) {
+                delete this.attributes[name];
+            },
+            focus() {
+                done.push(`focus ${id}`);
+                document.activeElement = takes ? this : document.activeElement;
+            },
+            showModal() {
+                done.push(`open ${id}`);
+            },
+        });
+        const named = ids.split(' ').map((id) => [id.replace('!', ''), !id.startsWith('!')]);
+        const elements = new Map(named.map(([id, takes]) => [id, element(id, takes)]));
+        return Object.assign(new EventTarget(), {
+            document,
+            done,
+            history: { pushState: (...given) => done.push(JSON.stringify(given)) },
+            getComputedStyle: () => ({
+                getPropertyValue: (name) => (name === 'direction' ? style : ''),
+            }),
+            setTimeout(then, after) {
+                done.push(`wait ${after}`);
+                waiting.set(7, then);
+                return 7;
+            },
+            clearTimeout(handle) {
+                done.push(`clear ${handle}`);
+                waiting.delete(handle);
+            },
+            later: () => waiting.get(7)?.(),
+        });
+    },
 })

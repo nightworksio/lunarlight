@@ -2376,6 +2376,7 @@ name = "lunarlight-dom"
 version = "0.0.0"
 dependencies = [
  "js-sys",
+ "lunarlight-parts",
  "lunarlight-shortcuts",
  "wasm-bindgen",
  "wasm-bindgen-test",

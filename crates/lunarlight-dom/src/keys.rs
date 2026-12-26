@@ -64,8 +64,10 @@ pub fn press(event: &KeyboardEvent) -> Press {
 }
 
 /// The moment of `event` in whole milliseconds, by the page's own clock,
-/// which never turns back.
-fn moment(event: &Event) -> u64 {
+/// which never turns back: what `Shortcuts::press` and `Asking::typed` are
+/// handed.
+#[must_use]
+pub fn moment(event: &Event) -> u64 {
     let since = Duration::try_from_secs_f64(event.time_stamp() / 1_000.0).unwrap_or_default();
     u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
 }

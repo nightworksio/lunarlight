@@ -347,7 +347,8 @@ What stands above another in its own layer, and why:
   by `webhook`.
 - **L3, over an adapter, for its tests.** A rank counts a crate's tests:
   those of `queue` and `sql` are run over `store-sqlite`.
-- **L2, over a page.** `dom` reads a page's events for `shortcuts`.
+- **L2, over a page.** `dom` reads a page's events for `shortcuts`,
+  and its places, heights and focus for `parts`.
 - **Adapters.** An adapter uses the component it adapts, so it stands a
   rank above it. `egress-fastly` and `store-fastly-kv` are each in a
   workspace of its own. `crypto-native` uses `crypto-rustcrypto` for what

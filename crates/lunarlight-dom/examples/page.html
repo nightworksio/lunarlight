@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width" />
+        <title>Parts of a page, to be tried</title>
+        <style>
+            /* A little of a look, so that the page can be read. Each part is
+               styled by its attributes, as an application would. */
+            body {
+                font: 1rem/1.5 system-ui, sans-serif;
+                margin: 2rem auto;
+                max-width: 48rem;
+                padding: 0 1rem;
+            }
+            :focus-visible {
+                outline: 3px solid;
+                outline-offset: 2px;
+            }
+            #scroller {
+                border: 1px solid;
+                height: 16rem;
+                overflow-y: auto;
+                position: relative;
+            }
+            #rows {
+                position: relative;
+            }
+            #rows > div {
+                box-sizing: border-box;
+                padding: 0.2rem 1rem;
+                position: absolute;
+                width: 100%;
+            }
+            #rows > div:focus-visible {
+                outline-offset: -3px;
+            }
+            [aria-selected='true'] {
+                font-weight: bold;
+                text-decoration: underline;
+            }
+            [aria-invalid='true'] {
+                border-width: 3px;
+            }
+            .said,
+            #notices {
+                clip-path: inset(50%);
+                height: 1px;
+                overflow: hidden;
+                position: absolute;
+                white-space: nowrap;
+                width: 1px;
+            }
+        </style>
+    </head>
+    <body id="page" dir="ltr">
+        <h1 id="title" tabindex="-1">Parts of a page, to be tried</h1>
+        <div id="notices"></div>
+        <p><button id="turn" type="button">Turn the direction of the page</button></p>
+
+        <h2>Shortcuts</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">What it does</th>
+                    <th scope="col">Keys</th>
+                </tr>
+            </thead>
+            <tbody id="shortcuts"></tbody>
+        </table>
+
+        <h2 id="messages">Five thousand messages</h2>
+        <div id="scroller"><div id="rows" aria-labelledby="messages"></div></div>
+        <p><button id="delete" type="button">Delete the message</button></p>
+        <dialog id="sure">
+            <h2 id="sure-title">Delete the message?</h2>
+            <p id="sure-help">It cannot be brought back.</p>
+            <form method="dialog">
+                <button value="delete">Delete</button>
+                <button id="sure-cancel" value="">Cancel</button>
+            </form>
+        </dialog>
+
+        <h2>Tabs</h2>
+        <div id="tabs" aria-label="Chapters">
+            <button id="tabs-one" type="button">One</button>
+            <button id="tabs-two" type="button">Two</button>
+            <button id="tabs-three" type="button">Three</button>
+        </div>
+        <div id="tabs-one_panel">The first chapter.</div>
+        <div id="tabs-two_panel" lang="ar" dir="rtl">الفصل الثاني.</div>
+        <div id="tabs-three_panel">The third chapter.</div>
+
+        <h2>A name that is checked</h2>
+        <p>
+            <label id="name-label" for="name">Name</label>
+            <input id="name" autocomplete="off" />
+            <span id="name-help">A name with an x in it is taken, one with a ? is not answered.</span>
+            <span id="name-error"></span>
+        </p>
+        <p>The check is <output id="name-state" aria-live="off"></output>.</p>
+
+        <h2>A text that is not saved</h2>
+        <p>
+            <label for="text">Text</label>
+            <textarea id="text"></textarea>
+            <button id="save" type="button">Save</button>
+            <span id="text-state">Saved</span>
+        </p>
+        <p><a id="link" href="#elsewhere">Go on to another page</a></p>
+        <dialog id="leave">
+            <h2 id="leave-title">Leave without saving?</h2>
+            <form method="dialog">
+                <button value="leave">Leave</button>
+                <button id="leave-stay" value="">Stay</button>
+            </form>
+        </dialog>
+
+        <script type="module">
+            import start from './built/page.js';
+
+            await start();
+        </script>
+    </body>
+</html>
