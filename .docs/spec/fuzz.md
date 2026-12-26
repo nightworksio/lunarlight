@@ -45,6 +45,9 @@ this is what each of them holds:
 - `gzip_read`: any bytes read as gzip within its limits and small ones, no
   more read out than a bound gives, and a member packed from any bytes, read
   as them and, changed, as any bytes.
+- `gzip_write`: any pieces, flushed anywhere, written as gzip and read again
+  as what went in, the same however they were cut and no longer than the
+  writer says.
 - `ical_read`: any bytes read as calendars within their limits, every
   calendar, event and free/busy answer written back and read as itself, a
   refusal on a line the bytes have, and a year's occurrences, alarms and busy
