@@ -77,6 +77,12 @@ struct State {
     /// How many commits behind the branch's head a read of the branch is
     /// answered, as GitHub may answer one after a write it took.
     lag: u64,
+    /// The commit a read of the branch is answered at, whatever was made
+    /// since, where it stands still.
+    still: Option<u64>,
+    /// How many commits there are once every request to change something
+    /// goes unanswered, as where the store's process ends there.
+    ending: Option<u64>,
     branch: Held,
     /// Whether the next branch GitHub's Git data API makes is refused as
     /// there, as though another made it, while a read says it is not.
@@ -93,6 +99,8 @@ struct State {
     /// The trees it made, by their sha: each file, and what it holds, or
     /// nothing where it is removed.
     trees: BTreeMap<String, Changes>,
+    /// The commit of the branch each it made there is, by its sha.
+    landed: BTreeMap<String, String>,
     /// The commits it made that no branch is at yet, by their sha: the
     /// tree, the parent, where it has one, and the message.
     pending: BTreeMap<String, (String, Option<String>, String)>,
@@ -165,7 +173,24 @@ impl Model {
     /// branch was `commits` commits before its head, as GitHub may answer
     /// one while it checks each write against the head.
     pub fn lagging(&self, commits: u64) {
-        self.state().lag = commits;
+        let mut state = self.state();
+        state.lag = commits;
+        state.still = None;
+    }
+
+    /// Answers each read of the branch as it is at this moment, whatever
+    /// is written to it from here on, until [`lagging`](Self::lagging)
+    /// says otherwise.
+    pub fn standing_still(&self) {
+        let mut state = self.state();
+        state.still = Some(state.commits);
+    }
+
+    /// Answers no request that changes something once `commits` more are
+    /// made, or answers them again.
+    pub fn ending_after(&self, commits: Option<u64>) {
+        let mut state = self.state();
+        state.ending = commits.map(|more| state.commits + more);
     }
 
     /// Refuses the next `writes` writes as though the branch moved on while
@@ -296,6 +321,9 @@ impl Model {
             }
             Some(Failing::Pass) | None => {}
         }
+        if request.method != Method::Get && state.ending.is_some_and(|end| state.commits >= end) {
+            return Ok(answer(503, &json!({"message": "Service Unavailable"})));
+        }
         let (path, query) = below.split_once('?').unwrap_or((&below, ""));
         let query: BTreeMap<String, String> = Form::read(query.as_bytes(), Limits::new())
             .unwrap()
@@ -364,6 +392,12 @@ impl State {
         format!("{:040x}", self.commits)
     }
 
+    /// How many commits the branch has as a read of it is answered.
+    fn seen(&self) -> u64 {
+        self.still
+            .unwrap_or_else(|| self.commits.saturating_sub(self.lag))
+    }
+
     /// GitHub's or Forgejo's answer to `method` at `path`.
     fn hub(
         &mut self,
@@ -383,6 +417,9 @@ impl State {
             let tree = decoded(tree);
             let (reference, below) = tree.split_once(':').unwrap_or((&tree, ""));
             return Some(self.hub_tree(forge, reference, below, query));
+        }
+        if let (Method::Get, Some(commit)) = (method, path.strip_prefix("/git/commits/")) {
+            return Some(self.commit_read(commit));
         }
         if path.starts_with("/git/") {
             return self.git_data(method, path, body);
@@ -404,7 +441,8 @@ impl State {
             return answer(404, &json!({"message": "Branch not found"}));
         }
         let commit = if forge == Forge::GitHub {
-            json!({"sha": self.head(), "commit": {"tree": {"sha": "t"}}})
+            let head = format!("{:040x}", self.seen());
+            json!({"sha": head, "commit": {"tree": {"sha": "t"}}})
         } else {
             json!({"id": self.head()})
         };
@@ -451,11 +489,15 @@ impl State {
             let first = || (reference == format!("{:040x}", 0)).then_some(&EMPTY);
             return self.history.get(reference).or_else(first);
         }
-        if self.lag == 0 {
+        let seen = self.seen();
+        if seen == self.commits {
             return Some(&self.files);
         }
-        let commit = self.commits.checked_sub(self.lag).filter(|at| *at > 0);
-        Some(commit.map_or(&EMPTY, |at| &self.history[&format!("{at:040x}")]))
+        Some(if seen == 0 {
+            &EMPTY
+        } else {
+            &self.history[&format!("{seen:040x}")]
+        })
     }
 
     /// The mode and the type git lists the entry at `path` by.

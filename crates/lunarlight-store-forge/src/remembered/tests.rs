@@ -69,3 +69,22 @@ fn the_paths_below_a_directory_are_those_under_it() {
     assert_eq!(below("").len(), 4);
     assert_eq!(below("u"), Vec::<String>::new());
 }
+
+#[test]
+fn many_written_at_once_are_all_kept_and_then_one_forgotten_a_write() {
+    let remembered = Remembered::default();
+    assert_eq!(remembered.last(), None);
+    let made = (0..=MOST_PATHS).map(|at| format!("p/{at}")).collect();
+    remembered.wrote_many(made, "c1");
+    assert_eq!(remembered.below("p").len(), MOST_PATHS + 1);
+    let first = remembered.get("p/0").unwrap();
+    assert_eq!((first.commit.as_str(), first.gone), ("c1", false));
+    assert!(first.before(None));
+    remembered.wrote("q", "c2", None, false);
+    assert_eq!(remembered.get("p/0"), None);
+    assert_eq!(remembered.below("").len(), MOST_PATHS + 1);
+    assert_eq!(remembered.last().as_deref(), Some("c2"));
+    // A commit that made nothing of the store's is its last all the same.
+    remembered.wrote_many(Vec::new(), "c3");
+    assert_eq!(remembered.last().as_deref(), Some("c3"));
+}
